@@ -1,0 +1,62 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "711eff1a12e119adc1f57e44ba022c4b46bd6023",
+  "places": [
+    {
+      "file": "src/tokens.rs",
+      "line": 187,
+      "code": "    let known = phonemes.chars().enumerate().filter(|&(_, c)| id(c).is_some());",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Characters that are not in the token table are silently dropped from the phoneme input instead of producing an error, so the speech omits part of the given input without saying so."
+    },
+    {
+      "file": "src/tokens.rs",
+      "line": 190,
+      "code": "        if c != ' ' || kept.last().is_some_and(|&(before, _)| before != ' ') {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Repeated spaces are silently collapsed and trailing spaces are later removed, changing the supplied phoneme text without a warning or error."
+    },
+    {
+      "file": "src/tokens.rs",
+      "line": 194,
+      "code": "    if kept.last().is_some_and(|&(last, _)| last == ' ') {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A trailing space is silently removed from the given phonemes rather than refused or reported."
+    },
+    {
+      "file": "src/meaning.rs",
+      "line": 168,
+      "code": "        let plain = word",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The word text is rewritten before the language model reads it (control characters removed, accents stripped, case folded), and nothing reports that the original form was changed."
+    },
+    {
+      "file": "src/meaning.rs",
+      "line": 170,
+      "code": "            .filter(|&c| !matches!(c, '\\0' | '\\u{fffd}') && !is_control(c))",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "NUL, replacement and control characters in the sentence text are silently deleted before use."
+    },
+    {
+      "file": "src/meaning.rs",
+      "line": 172,
+      "code": "            .filter(|&c| get_general_category(c) != Category::NonspacingMark);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Combining accents are silently stripped from words instead of being passed through or refused."
+    },
+    {
+      "file": "src/meaning.rs",
+      "line": 174,
+      "code": "            if self.cased { plain.collect() } else { plain.flat_map(char::to_lowercase).collect() };",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The case of words is silently folded to lowercase whenever the vocabulary has no capitals, without reporting the change."
+    },
+    {
+      "file": "src/meaning.rs",
+      "line": 207,
+      "code": "            out.push(self.unknown);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A word with no known piece is silently replaced by the unknown token instead of reporting the word that the voice model cannot read."
+    }
+  ]
+}

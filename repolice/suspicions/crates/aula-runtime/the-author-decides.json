@@ -1,0 +1,41 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "0e6795e46e04e4b56200c0c26a6ab58c07f8d50e",
+  "places": [
+    {
+      "file": "src/load/graph.rs",
+      "line": 416,
+      "code": "            let with_end = next_to(&format!(\"{specifier}.ts\"));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When a relative import has no extension, aula silently appends `.ts` and completes the path that the author wrote instead of reporting the missing file."
+    },
+    {
+      "file": "src/load/graph.rs",
+      "line": 417,
+      "code": "            let at = [&path, &with_end].into_iter().find(|at| self.is_file(at));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "aula chooses the exact path or the `.ts` path by checking which file exists, so it silently decides which file the author meant when both files exist."
+    },
+    {
+      "file": "src/load/graph.rs",
+      "line": 495,
+      "code": "        let name = path.file_name()?.to_str()?.split('?').next()?.to_lowercase();",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "To suggest another file, aula drops a query suffix and lowercases the name, guessing a different name than the author wrote from a pattern."
+    },
+    {
+      "file": "src/load/graph.rs",
+      "line": 500,
+      "code": "        let same = names.iter().find(|one| one.to_lowercase() == name);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "aula searches the folder names case-insensitively to find which file the author meant and names it as the correction instead of only reporting the missing file."
+    },
+    {
+      "file": "src/load/graph.rs",
+      "line": 503,
+      "code": "            names.iter().find(|one| is_code_file(one) && stem(&one.to_lowercase()) == stem(&name))",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "aula matches files by the same stem with another extension to guess the file the author intended and gives that guess as the path to write."
+    }
+  ]
+}

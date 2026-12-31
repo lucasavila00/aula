@@ -1,0 +1,41 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "971d0a258752608af2ff9f6ef18a5808783c244f",
+  "places": [
+    {
+      "file": "src/text.rs",
+      "line": 39,
+      "code": "    pub fn plain(text: &str) -> SayPart {",
+      "rule": "An export that only tests use.",
+      "reason": "No production code calls SayPart::plain: only tests, the benchmark and doc tests build a SayPart through it, and unlike Say::plain it is not behind the test-support feature."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 178,
+      "code": "    pub fn length(&self) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It formats the clip length as the display string \"{:.1} s\" for aula-check's item, a presentation rule of that report rather than a time this data crate gives."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 215,
+      "code": "    pub fn paragraph_at(&self, line: u32) -> Option<usize> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It resolves a chapter-file line to a paragraph index for aula-check's line targets; only that checker uses this lookup rule."
+    },
+    {
+      "file": "src/narration.rs",
+      "line": 114,
+      "code": "pub fn sample_at(cue: &Cue, word: usize) -> i64 {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "It decides a word's time from the text with punctuation-weighted character counts when no voice spoke, which is a rule of how a time is decided; the crate's What it refuses says that rule belongs elsewhere, and the estimate of a duration without a voice is in aula-script."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 120,
+      "code": "pub enum EmbedKind {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "aula-contract has ClipKind with the same Video and Sound variants and the same lowercase serde form, so the kind of a clip is defined in two packages."
+    }
+  ]
+}

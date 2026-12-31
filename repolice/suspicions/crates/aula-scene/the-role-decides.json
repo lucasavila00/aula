@@ -1,0 +1,251 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "a8860a2f5b65682dc5dc940fc302fa62a88082b8",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 65,
+      "code": "pub mod scene;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The scene module is used outside this crate only by the tests of aula-render and by aula-bench; no product crate imports its types, yet the module exports them all."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 73,
+      "code": "pub use scene::Scene;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Scene is only used by tests and by aula-bench; the product engine serializes through Recording::scene_file and never names Scene."
+    },
+    {
+      "file": "src/record.rs",
+      "line": 543,
+      "code": "    pub fn oracle() -> Self {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Recording::oracle exists only for the oracle-frame tests and is not behind a test feature or a test-only entry."
+    },
+    {
+      "file": "src/record.rs",
+      "line": 548,
+      "code": "    pub fn frame(&mut self, mobjects: &[Mob]) {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Recording::frame is used only by tests and bench code to record without the engine frame sink."
+    },
+    {
+      "file": "src/record.rs",
+      "line": 1134,
+      "code": "    pub fn frames(&self) -> usize {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Recording::frames is called only by tests and the bench; product code reads the frame count through SceneView."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 395,
+      "code": "    pub fn of(file: Rc<ImageFile>) -> Picture {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Picture::of is called outside this crate only by the tests of aula-render to build scenes by hand; the crate itself does not need the constructor exported."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 1052,
+      "code": "    pub fn scene(&self, background: [f64; 3]) -> Scene {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Recording::scene is called only by tests and the bench; the product engine calls Recording::scene_file and never names Scene."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 1072,
+      "code": "    pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Recording::scene_bytes is used only by the crate's lifetime_memory test."
+    },
+    {
+      "file": "src/binary.rs",
+      "line": 219,
+      "code": "    pub fn to_bytes(&self) -> Vec<u8> {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Scene::to_bytes is called only by tests and the bench; product code serializes through Recording::scene_file."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 72,
+      "code": "pub struct Path {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 80,
+      "code": "pub type Outline = Vec<Path>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 85,
+      "code": "pub struct Placed {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 95,
+      "code": "pub type Paint = [f32; 9];",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 98,
+      "code": "pub type Cap = u8;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 100,
+      "code": "pub type Join = u8;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 104,
+      "code": "pub struct Timing {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 126,
+      "code": "pub struct Place {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 138,
+      "code": "pub enum Kind {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 219,
+      "code": "pub struct ShapeKey {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 260,
+      "code": "pub struct Segment {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 270,
+      "code": "pub struct Shape {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 283,
+      "code": "pub struct PictureLayer {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 297,
+      "code": "pub struct LoopLayer {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 308,
+      "code": "pub struct AreaLayer {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 317,
+      "code": "pub enum Content {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 352,
+      "code": "pub enum Space {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 369,
+      "code": "pub struct Layer {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 409,
+      "code": "pub struct AmbientMotionKey {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 423,
+      "code": "pub struct View {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 443,
+      "code": "pub struct ViewKey {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 452,
+      "code": "pub enum ViewKind {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 475,
+      "code": "pub struct ViewSegment {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 483,
+      "code": "pub const TIME: u32 = u32::MAX;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 489,
+      "code": "pub struct Clock {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 502,
+      "code": "pub struct Scene {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The type is public only for the tests of aula-render and for aula-bench, which build small scenes by hand; no product code of another crate uses it."
+    }
+  ]
+}

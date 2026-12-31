@@ -1,0 +1,62 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "6c81e046301e5f43ea9aa9abbac2ddb03deb58ab",
+  "places": [
+    {
+      "file": "src/neural.rs",
+      "line": 116,
+      "code": "    let quoted = r#\"(?<![\\p{L}\\p{N}_\\x{e001}])'(?=[\\p{L}\\p{N}_\\x{e000}])([^\"]*?[\\p{L}\\p{N}_.,!?…\\x{e001}])'(?![\\p{L}\\p{N}_\\x{e000}])\"#;",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A straight apostrophe can be a quotation mark or an apostrophe in a word; this lookaround pattern guesses which one the author meant from the letters around it instead of refusing the ambiguity."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 117,
+      "code": "    let text = regex(&QUOTED, quoted).replace_all(&text, \"\\\"$1\\\"\");",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The text silently rewrites the author's apostrophes into double quotation marks according to the guessed meaning, with no error or note."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 125,
+      "code": "    regex(&TITLE, r\"\\b(Mr|Mrs|Ms)\\.(?=\\s)\").replace_all(text, \"$1\").into_owned()",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A fixed list of titles and a regex decide that the point after Mr, Mrs or Ms is not a sentence end, and the point is removed without asking the author."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 137,
+      "code": "            && next.is_some_and(|n| !n.is_lowercase())",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The sentence splitter uses the capitalization of the next word to decide whether the final mark ends a sentence, so the meaning depends on the surrounding words."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 138,
+      "code": "            && !is_short_word(&text[start..i], &text[i + 1..])",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "Abbreviation, title and label lists decide whether a point ends a sentence, so a form such as an ambiguous initials abbreviation is split silently instead of refused as text-to-words refuses it."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 171,
+      "code": "    let parts = word.split(|c| !is_readable(c)).filter(|part| part.contains(char::is_alphabetic));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The characters of a word with given phonemes are split and parts without a letter are dropped to build the model's context, changing the author's word silently."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 184,
+      "code": "        let word = if word.is_empty() { STAND_IN } else { &word };",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A given word that has nothing readable is replaced by the constant word \"total\" for the model context, without any error or note to the author."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 118,
+      "code": "    let text = regex(&DASH, r\"\\s+[-–—]+\\s+|\\s*(?:–|—|--)\\s*\").replace_all(&text, \" — \");",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Spaced hyphens, en dashes, em dashes and double hyphens are all silently changed into one em dash form, so the author's written mark is not preserved and no note is given."
+    }
+  ]
+}

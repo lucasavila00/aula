@@ -1,0 +1,34 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "971d0a258752608af2ff9f6ef18a5808783c244f",
+  "places": [
+    {
+      "file": "src/text.rs",
+      "line": 93,
+      "code": "        i += inline_form(rest).map_or(c.len_utf8(), |(_, _, length)| length);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The word splitter uses the inline-form pattern to decide where a word ends, so bracketed text that misses the pattern is silently split and read literally instead of producing an error."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 216,
+      "code": "        self.paragraphs.iter().rposition(|p| p.place.as_ref().is_some_and(|at| at.line <= line))",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "It chooses the last paragraph at or before a chapter line, so when several paragraphs share the line or the line has no clear paragraph the code picks one by position instead of reporting the ambiguity."
+    },
+    {
+      "file": "src/narration.rs",
+      "line": 105,
+      "code": "        running += 1.0 + pause_weight(c);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A score made from character counts and punctuation decides where each word starts in the author's text when no word timings exist, so word times come from a guessed pattern."
+    },
+    {
+      "file": "src/timeline.rs",
+      "line": 177,
+      "code": "        .map(|v| scene.frame(clock.sample(v) - start.sample).clamp(0, last))",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An out-of-range scene frame is silently clamped into the scene's frame range instead of reporting that the time lies outside the scene."
+    }
+  ]
+}
