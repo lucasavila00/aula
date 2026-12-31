@@ -19,6 +19,14 @@ let errors = text_to_words("Open 24/7.", Language::English, &[]).unwrap_err();
 assert_eq!(errors[0].text, "24/7");
 ```
 
+It is the front end of the voices of aula: the first step from a text to a sound. `123` becomes "one hundred and twenty
+three" here, so the next step, the model of `aula-voice-g2p`, never gets a digit or a sign. The training of that model
+prepares its texts with this step too. So the model learns only the words that this step writes, and it does not spend its
+size on the ways to write a number, a date or a price.
+
+It does not know the text better than its author. It writes only what has one meaning, so that the author can write `$20`
+and the caption shows `$20`. It leaves each other choice to the author.
+
 It is one crate because the forms of a text, its marks and its short words are one set of rules: the full stop of `e.g.` is
 a part of the word, and not the end of a sentence. It needs no model.
 

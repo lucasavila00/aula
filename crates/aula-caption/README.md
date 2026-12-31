@@ -10,6 +10,10 @@ and of a caption (block, line, outline). A block has one or two lines.
 
 It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 
+`grammar` has a list of small words of each language, such as "the" and "of". It decides only where a line breaks, so that
+"the" is not alone at the end of a line. A wrong choice is a line that looks less good: it never changes a word, a time or
+the voice.
+
 ## What it refuses
 
 - **A font or a text shaper in the picture.** `captioned` shapes the words and saves their outlines, and `picture` reads
