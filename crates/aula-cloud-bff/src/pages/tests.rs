@@ -586,8 +586,12 @@ impl Install {
 
     /// The JSON-RPC answer of the tool `name`: a result or an error.
     async fn answer_of(&self, token: &str, name: &str, arguments: Value) -> Value {
-        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": { "name": name, "arguments": arguments } });
+        self.mcp(token, "tools/call", json!({ "name": name, "arguments": arguments })).await
+    }
+
+    /// The JSON-RPC answer of the MCP server to the agent with the token `token`.
+    async fn mcp(&self, token: &str, method: &str, params: Value) -> Value {
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
         let request = Request::post("/mcp")
             .header(header::HOST, "app.test")
             .header(header::AUTHORIZATION, format!("Bearer {token}"))

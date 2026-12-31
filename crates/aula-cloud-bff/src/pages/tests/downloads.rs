@@ -323,6 +323,10 @@ async fn a_request_that_is_wrong_makes_no_file() {
             "export refused: the video \"Bonds\" has no audio of the voice aula/george. Its voices: nova, dora. To add one, change theme.narration.prebuiltVoices and push".to_owned(),
         ),
         (
+            with(json!({ "narator": "dora" })),
+            "Input validation error: unknown field `narator`, expected one of `link`, `narrator`, `height`, `fps`, `captions`".to_owned(),
+        ),
+        (
             with(json!({ "link": "http://app.test/acme/v/bonds" })),
             "export refused: http://app.test/acme/v/bonds is not a link of a video of this app".to_owned(),
         ),

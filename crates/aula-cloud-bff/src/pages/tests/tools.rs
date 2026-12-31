@@ -1,4 +1,4 @@
-//! The tools `list`, `project` and `draft`: the whole text of each.
+//! The tools `list`, `project` and `draft`: the whole text of each. And an argument that a tool does not have.
 
 use aula_cloud_rules::sites::SiteFile;
 use aula_contract::TEXTS;
@@ -263,5 +263,45 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     ] {
         let refused = install.tool(tool, input).await;
         assert_eq!(json!([refused["isError"], refused["content"][0]["text"]]), json!([true, why]));
+    }
+}
+
+/// Fails when an object in the schema `part` takes a field that it does not name.
+fn is_closed(tool: &Value, part: &Value) {
+    if part["type"] == "object" {
+        assert_eq!(part["additionalProperties"], false, "{tool}: {part}");
+    }
+    match part {
+        Value::Object(fields) => fields.values().for_each(|part| is_closed(tool, part)),
+        Value::Array(parts) => parts.iter().for_each(|part| is_closed(tool, part)),
+        _ => (),
+    }
+}
+
+/// An agent that misspells an argument learns it: its schema and its answer say so, for each tool of the list.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_tool_refuses_an_argument_that_it_does_not_have() {
+    let install = Install::with(|settings| {
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
+    })
+    .await;
+    install.agent().await;
+    let list = install.mcp("ana", "tools/list", json!({})).await["result"]["tools"].take();
+    let list = list.as_array().unwrap();
+    assert!(!list.is_empty());
+    for tool in list {
+        let (name, schema) = (&tool["name"], &tool["inputSchema"]);
+        assert_eq!(schema["type"], "object", "{name}");
+        is_closed(name, schema);
+        let answer = install.tool(name.as_str().unwrap(), json!({ "narator": "dora" })).await;
+        let says = answer["content"][0]["text"].as_str().unwrap();
+        assert_eq!(answer["isError"], true, "{name}: {says}");
+        assert!(
+            says.starts_with("Input validation error: unknown field `narator`, "),
+            "{name}: {says}"
+        );
+        for argument in schema["properties"].as_object().unwrap().keys() {
+            assert!(says.contains(&format!("`{argument}`")), "{name}: {says}");
+        }
     }
 }
