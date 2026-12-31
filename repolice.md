@@ -27,7 +27,7 @@ You can do steps 1 and 2 at the same time. Use a different checkout for each one
 With no instructions, at most three agents work at the same time. Write instructions after the role:
 
 ```text
-/repolice suspect use DeepSeek V4.1 Flash and 12 agents
+/repolice suspect with DeepSeek V4.1 Flash, max 12 agents
 /repolice prove only crates/aula-check
 ```
 
