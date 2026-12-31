@@ -1,12 +1,14 @@
 //! How the render pass measures the [`Pace`] of a chapter: from the narration, its waits and the starts of its moves.
 
 use aula_diagnostic::Location;
-use aula_timing::pace::{Pace, Paragraph, Stretch};
+use aula_timing::pace::{
+    Pace, PaceParagraph, PaceStretch, mean_shot, silence_share, words_a_minute,
+};
 
 use crate::chapter::Chapter;
 
 /// The longer of `best` and `next`: `best` on a tie.
-fn longer(best: Option<Stretch>, next: Stretch) -> Option<Stretch> {
+fn longer(best: Option<PaceStretch>, next: PaceStretch) -> Option<PaceStretch> {
     match best {
         Some(b) if b.seconds >= next.seconds => Some(b),
         _ => Some(next),
@@ -84,14 +86,16 @@ impl Chapter {
             }
             silence += frames;
             let at = seconds(self.frame_of(a) + before(a));
-            longest = longer(longest, Stretch { seconds: seconds(frames), at, place });
+            longest = longer(longest, PaceStretch { seconds: seconds(frames), at, place });
         }
         // A wait in the speech of a cue (at the first word of a say) is a silence of its own.
         for (w, _) in self.waits.iter().zip(&used).filter(|(w, u)| !w.clip && !**u) {
             silence += w.frames;
             let at = seconds(self.frame_of(w.at) + before(w.at));
-            longest =
-                longer(longest, Stretch { seconds: seconds(w.frames), at, place: w.place.clone() });
+            longest = longer(
+                longest,
+                PaceStretch { seconds: seconds(w.frames), at, place: w.place.clone() },
+            );
         }
         // The picture changes at the chapter start (the card) and at each move start.
         let changes: Vec<(i64, Option<Location>)> =
@@ -103,7 +107,7 @@ impl Chapter {
             let end = changes.get(i + 1).map_or(total, |c| c.0);
             still = longer(
                 still,
-                Stretch {
+                PaceStretch {
                     seconds: seconds(end - start),
                     at: seconds(*start),
                     place: place.clone(),
@@ -112,24 +116,31 @@ impl Chapter {
         }
         let moves = self.starts.len();
         let waits: Vec<i64> = self.waits.iter().filter(|w| !w.clip).map(|w| w.frames).collect();
+        let length = seconds(total);
+        let silence = seconds(silence);
+        let shots = moves.saturating_sub(1);
+        let shot_seconds = match (self.starts.first(), self.starts.last()) {
+            (Some(first), Some(last)) => seconds(last - first),
+            _ => 0.0,
+        };
         Some(Pace {
-            seconds: seconds(total),
+            seconds: length,
             words,
-            silence: seconds(silence),
+            words_a_minute: words_a_minute(words, length),
+            silence,
+            silence_share: silence_share(silence, length),
             longest_paragraph: self.paragraph_words().into_iter().fold(
                 None,
                 |best, (words, s, place)| match best {
-                    Some(Paragraph { words: w, .. }) if w >= words => best,
-                    _ => Some(Paragraph { words, seconds: s, place }),
+                    Some(PaceParagraph { words: w, .. }) if w >= words => best,
+                    _ => Some(PaceParagraph { words, seconds: s, place }),
                 },
             ),
             longest_silence: longest,
             longest_still: still,
-            shots: moves.saturating_sub(1),
-            shot_seconds: match (self.starts.first(), self.starts.last()) {
-                (Some(first), Some(last)) => seconds(last - first),
-                _ => 0.0,
-            },
+            shots,
+            shot_seconds,
+            mean_shot: mean_shot(shots, shot_seconds),
             waits: waits.len(),
             wait_seconds: seconds(waits.iter().sum()),
         })

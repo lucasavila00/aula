@@ -8,13 +8,14 @@ use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
+use aula_timing::pace::Pace;
 use aula_timing::timeline::{self, ChapterTimeline};
 use aula_timing::{ChapterText, FPS, Move};
 
 use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
 use crate::types::{
-    ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo, Pace,
+    ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo,
     VideoLength, WordNote,
 };
 
@@ -264,7 +265,7 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             findings: vec![],
             notes: vec![],
             items: items.iter().map(checked_item).collect(),
-            pace: c.pace.as_ref().filter(|_| c.part.is_none()).map(Pace::from),
+            pace: c.pace.as_ref().filter(|_| c.part.is_none()).cloned(),
             line: c.part.as_ref().map(|part| part.line),
         };
         let paragraphs = paragraphs_of(&items);
@@ -308,6 +309,6 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
     }
     let whole = chapters.iter().filter(|c| c.part.is_none());
     let paces: Vec<_> = whole.filter_map(|c| c.pace.clone()).collect();
-    video.video = (!paces.is_empty()).then(|| Pace::from(&aula_timing::pace::Pace::video(&paces)));
+    video.video = (!paces.is_empty()).then(|| Pace::video(&paces));
     video
 }
