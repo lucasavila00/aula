@@ -147,8 +147,6 @@ import { VideoList } from "./videos.tsx";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
-/** The focus ring of a link in a box that cuts what is out of it (a list with round corners): the ring is
- * inside the link. */
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
