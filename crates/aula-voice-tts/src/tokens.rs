@@ -6,7 +6,7 @@
 /// revision `dd4401a9add81ac692d20e240d22ec9dda82cc29` (Apache-2.0).
 /// tests/fixtures/kokoro-tokenizer.json is a copy of that file; a test reads it.
 /// The hyphen between two words is not Kokoro's: it has an id that Kokoro's table leaves free.
-pub const VOCAB: [(char, u32); 116] = [
+const VOCAB: [(char, u32); 116] = [
     ('$', 0),
     (';', 1),
     (':', 2),
@@ -126,7 +126,7 @@ pub const VOCAB: [(char, u32); 116] = [
 ];
 
 /// The pad token: the model call has it at both ends.
-pub const PAD: u32 = 0;
+const PAD: u32 = 0;
 
 /// The most phonemes of one call of the narrator: about 15 s of speech, the longest training clip.
 /// A call speaks one sentence, and a longer sentence is an error.
@@ -138,13 +138,8 @@ const STRESS: &str = "ˈˌ";
 const NASAL: char = '\u{303}';
 
 /// The token id of `phoneme`, if the table has it.
-pub fn id(phoneme: char) -> Option<u32> {
+fn id(phoneme: char) -> Option<u32> {
     VOCAB.iter().find(|(c, _)| *c == phoneme).map(|&(_, id)| id)
-}
-
-/// True for a symbol that a reading can use: a phoneme of the table that is not the pad `$`.
-pub fn is_phoneme(c: char) -> bool {
-    c != '$' && id(c).is_some()
 }
 
 /// True for a phoneme that is a sound: a letter of the table that is not a stress mark. In
@@ -163,9 +158,32 @@ pub fn is_nasal(c: char) -> bool {
     c == NASAL
 }
 
+/// The input of the model for some phonemes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tokens {
+    /// The token ids: a pad, the id of each one of `phonemes`, and a pad.
+    pub ids: Vec<u32>,
+    /// The phonemes that the voice knows, with one space between two words and none at the ends.
+    pub phonemes: String,
+    /// The place of each one of `phonemes` in the characters of the text that [`Tokens::of`] got.
+    pub places: Vec<usize>,
+}
+
+impl Tokens {
+    /// Those of `phonemes`. A character that is not in the token table has no token.
+    pub fn of(phonemes: &str) -> Tokens {
+        let (phonemes, places) = keep_vocab(phonemes);
+        let mut ids = Vec::with_capacity(places.len() + 2);
+        ids.push(PAD);
+        ids.extend(phonemes.chars().filter_map(id));
+        ids.push(PAD);
+        Tokens { ids, phonemes, places }
+    }
+}
+
 /// The phonemes of `phonemes` that are in the table, as Kokoro's tokenizer keeps them, with one
 /// space between two words and none at the ends, and the place of each of them in the characters of `phonemes`.
-pub fn keep_vocab(phonemes: &str) -> (String, Vec<usize>) {
+fn keep_vocab(phonemes: &str) -> (String, Vec<usize>) {
     let known = phonemes.chars().enumerate().filter(|&(_, c)| id(c).is_some());
     let mut kept: Vec<(char, usize)> = Vec::new();
     for (place, c) in known {
@@ -177,11 +195,6 @@ pub fn keep_vocab(phonemes: &str) -> (String, Vec<usize>) {
         kept.pop();
     }
     kept.into_iter().unzip()
-}
-
-/// The ids of the phonemes of `phonemes` that are in the table, and those phonemes (one to one).
-pub fn tokenize(phonemes: &str) -> (Vec<u32>, Vec<char>) {
-    phonemes.chars().filter_map(|c| id(c).map(|id| (id, c))).unzip()
 }
 
 /// The number of words of `phonemes` that the narrator speaks: each run between spaces or
@@ -198,9 +211,18 @@ mod tests {
 
     #[test]
     fn a_phoneme_that_is_not_in_the_table_has_no_token() {
-        assert_eq!(tokenize("a\u{1}b"), (vec![43, 44], vec!['a', 'b']));
-        assert_eq!(keep_vocab(" a\u{1}b  \u{1} a. "), ("ab a.".into(), vec![1, 3, 4, 8, 9]));
-        assert_eq!(keep_vocab(" "), (String::new(), vec![]));
+        assert_eq!(
+            Tokens::of(" a\u{1}b  \u{1} a. "),
+            Tokens {
+                ids: vec![0, 43, 44, 16, 43, 4, 0],
+                phonemes: "ab a.".into(),
+                places: vec![1, 3, 4, 8, 9]
+            }
+        );
+        assert_eq!(
+            Tokens::of(" "),
+            Tokens { ids: vec![0, 0], phonemes: String::new(), places: vec![] }
+        );
     }
 
     #[test]
@@ -212,7 +234,6 @@ mod tests {
         assert!(!is_sound('\u{303}') && !is_sound('→'));
         // A letter that is not in the table is no sound of the narrator.
         assert!(!is_sound('g'));
-        assert!(is_phoneme('a') && !is_phoneme('$') && !is_phoneme('g'));
     }
 
     #[test]

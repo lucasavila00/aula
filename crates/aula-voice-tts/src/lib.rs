@@ -43,7 +43,7 @@ mod weights;
 pub use align::{Phone, Span, align_words};
 
 pub use config::G2p;
-pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, Speech};
+pub use engine::{Engine, Error, Options, Speech};
 pub use rate::Rate;
 pub use warp::{WARP_RATE, warp};
 #[cfg(any(test, feature = "test-support"))]

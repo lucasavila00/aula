@@ -29,10 +29,13 @@ pub mod transformer;
 
 pub use arena::Arena;
 pub use biquad::{Biquad, Filter, Shape, decibels};
-pub use cpu::{is_wide, portable};
+pub use cpu::is_wide;
+#[cfg(any(test, feature = "test-support"))]
+pub use cpu::portable;
 pub use decode::{decode_f16_le, decode_f32_le, decode_i8};
 pub use exp::exp;
 pub use gelu::gelu;
-pub use gemm::{GemmScratch, STRIP, blocks, fill_blocks, gemm, pack, packed_len, strides};
+pub use gemm::{GemmScratch, fill_blocks, gemm, pack, strides};
+use gemm::{STRIP, packed_len};
 pub use norm::{layer_norm_eps, layer_norm_welford};
-pub use simd::V4;
+use simd::V4;

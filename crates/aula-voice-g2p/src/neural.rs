@@ -37,6 +37,9 @@ const BLANK: usize = 0;
 /// The marks around a word with given phonemes, while the text is cleaned and cut.
 const OPEN: char = '\u{e000}';
 const CLOSE: char = '\u{e001}';
+/// The end of the name of the scales of an int8 weight: `x.weight.scale` (float32) has one value for each output channel of
+/// `x.weight`.
+const SCALE: &str = ".scale";
 /// What the model reads for a given word with nothing to read (`_`, `24/7`): a word of the three languages. So the
 /// marks and the words around it have the context of a word.
 const STAND_IN: &str = "total";
@@ -468,7 +471,7 @@ impl NeuralG2p {
             let values = match (tensor.dtype, &shape[..]) {
                 (safetensors::Dtype::F16, [_]) => decode_f16_le(&bytes),
                 (safetensors::Dtype::I8, [_, channels]) => {
-                    let scale = format!("{name}{}", safetensors::SCALE);
+                    let scale = format!("{name}{}", SCALE);
                     let scales = file.tensors.iter().find(|t| t.name == scale);
                     let scales = scales
                         .filter(|t| t.dtype == safetensors::Dtype::F32 && t.shape == [*channels])
@@ -622,7 +625,7 @@ impl NeuralG2p {
         stack(model.shape, &t[decoder], model.slot_layers, x, total, hidden, work);
         let n = model.symbols.len() + 1;
         let scores = &mut scores[..total * n];
-        linear(hidden, total, CHANNELS, &t[2], &t[3], n, scores, false, &mut work.gemm);
+        linear(hidden, total, CHANNELS, &t[2], Some(&t[3]), n, scores, false, &mut work.gemm);
         scores.chunks_exact_mut(n).for_each(log_softmax);
         Ok(scores)
     }

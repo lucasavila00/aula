@@ -15,15 +15,15 @@
 
 use std::sync::Arc;
 
-use crate::config::Settings;
+use crate::config::{G2p, Settings};
 use crate::model::{Model, Scratch};
 use crate::rate::Rate;
-use crate::weights::{CHANNELS, Weights};
+use crate::weights::Weights;
 
 /// The most tokens in one call.
-pub const MAX_TOKENS: usize = 10_000;
+const MAX_TOKENS: usize = 10_000;
 /// The most frames in one call (625 s of audio).
-pub const MAX_FRAMES: usize = 50_000;
+const MAX_FRAMES: usize = 50_000;
 
 /// An error: bad input or a bad weight file. The message says what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,8 +69,8 @@ pub struct Speech {
 }
 
 /// The output of [`Engine::encode`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct Encoding {
+#[cfg(test)]
+pub(crate) struct Encoding {
     /// The output of the encoder of the sound part [tokens, 192].
     pub encoder: Vec<f32>,
     /// The duration logit of each token.
@@ -121,14 +121,16 @@ impl Engine {
         Engine { voice: Arc::clone(&self.voice), scratch: Scratch::default() }
     }
 
-    /// An error when the model does not read the phonemes of the G2P with the name `writes` (`G2p::name`).
-    pub fn check_g2p(&self, writes: &str) -> Result<(), Error> {
-        let reads = self.voice.settings.g2p.name();
+    /// An error when the model does not read the phonemes of `writes`.
+    pub fn check_g2p(&self, writes: G2p) -> Result<(), Error> {
+        let reads = self.voice.settings.g2p;
         if reads == writes {
             return Ok(());
         }
         Err(Error::new(format!(
-            "the model of the voice reads the phonemes of {reads}, and the text has those of {writes}"
+            "the model of the voice reads the phonemes of {}, and the text has those of {}",
+            reads.name(),
+            writes.name()
         )))
     }
 
@@ -137,15 +139,10 @@ impl Engine {
         self.voice.settings.rate
     }
 
-    /// The bytes that the engine holds: the weights and the work space.
-    pub fn memory_bytes(&self) -> usize {
-        self.voice.model.weight_bytes() + self.scratch.bytes()
-    }
-
     /// Chooses the inverse DFT: a matrix product, as ONNX Runtime does (`true`), or an FFT
-    /// (`false`, the default). For tests.
-    #[doc(hidden)]
-    pub fn set_parity(&mut self, parity: bool) {
+    /// (`false`, the default).
+    #[cfg(test)]
+    pub(crate) fn set_parity(&mut self, parity: bool) {
         let voice = Arc::get_mut(&mut self.voice).expect("the only engine of its weights");
         voice.model.set_parity(parity);
     }
@@ -225,20 +222,24 @@ impl Engine {
     }
 
     /// The spectrum that the model asks for in `speech`, the last call of [`Engine::speak`]: for
-    /// each frame, the log magnitude, the phase and the log magnitude of the noise of each bin. For
-    /// tests: its levels do not depend on the phase, and those of the audio do.
+    /// each frame, the log magnitude, the phase and the log magnitude of the noise of each bin. Its levels do not depend on
+    /// the phase, and those of the audio do.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn spectrum(&self, speech: &Speech) -> Vec<f32> {
         self.voice.model.trunk(speech.audio.len() / self.rate().hop(), &self.scratch).to_vec()
     }
 
-    /// The encoder output and the duration logits, for tests that compare the engine with ONNX
-    /// Runtime stage by stage.
-    pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
+    /// The encoder output and the duration logits.
+    #[cfg(test)]
+    pub(crate) fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
         self.check(ids, o)?;
         self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         self.voice.model.encode(ids, &mut self.scratch);
         let logits = self.voice.model.logits(ids, &mut self.scratch).to_vec();
-        Ok(Encoding { encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(), logits })
+        Ok(Encoding {
+            encoder: self.scratch.hidden[..ids.len() * crate::weights::CHANNELS].to_vec(),
+            logits,
+        })
     }
 }
 

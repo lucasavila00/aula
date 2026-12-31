@@ -55,6 +55,9 @@ pub(crate) const LEVEL_IN: &str = "model.head.level_in.weight";
 pub(crate) const VOWELS: &str = "vowel_tokens";
 pub(crate) const READING: &str = "model.reading_tokens.weight";
 pub(crate) const TEXT_STATES: &str = "model.text_states.weight";
+/// The ends of the names of the tables of a model: each row is that of a token, of a voice or of a place. A file has them as
+/// they are, and each other matrix in the layout of the kernels.
+const TABLES: [&str; 3] = ["tokens.weight", "voices.weight", "places.weight"];
 /// The table of the pieces of the language model.
 const TEXT_TABLE: &str = "model.text_model.tokens.weight";
 /// The key of the vocabulary of the language model, in the header of a weight file and in that of model.safetensors.
@@ -398,7 +401,11 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             .iter()
             .find(|t| t.name == *raw_name)
             .ok_or_else(|| raw(format!("model.safetensors has no tensor \"{raw_name}\"")))?;
-        let (shape, bytes) = tensor.engine_layout();
+        let (shape, bytes) = if TABLES.iter().any(|table| name.ends_with(table)) {
+            (tensor.shape.clone(), tensor.bytes.to_vec())
+        } else {
+            tensor.engine_layout()
+        };
         laid.push((name, shape, bytes));
     }
     let entries: Vec<String> = laid

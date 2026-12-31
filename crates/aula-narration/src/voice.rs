@@ -29,7 +29,7 @@ use cached_dag::results::SPEECH_FOLDER;
 use cached_dag::{LockFiles, kept_file};
 
 use crate::lexicon::FrontEnd;
-use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_name};
+use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_of};
 use crate::stored::SpeechKey;
 use crate::text::{Reader, check_symbols};
 
@@ -225,7 +225,7 @@ impl Voice {
         let load = || {
             let weights = read(&*self.files, &self.cache.join(&self.weights))?;
             let engine = Engine::new(&weights).map_err(|error| failed(&error))?;
-            engine.check_g2p(g2p_name(self.language)).map_err(|error| failed(&error))?;
+            engine.check_g2p(g2p_of(self.language)).map_err(|error| failed(&error))?;
             Ok(engine)
         };
         with(&self.models.voices, self.weights.clone(), load, work)

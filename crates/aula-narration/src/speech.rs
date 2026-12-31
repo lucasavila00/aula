@@ -21,7 +21,7 @@ use aula_script::pace::{SentenceSound, speech_by_level};
 use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_g2p::neural::Reading;
-use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
+use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, Tokens};
 use aula_voice_tts::{G2p, Options, Phone, Rate, WARP_RATE, align_words};
 use serde::{Deserialize, Serialize};
 
@@ -74,12 +74,13 @@ pub struct Call {
 impl Call {
     /// That of the reading of a text, and its phonemes that the voice knows.
     fn of(reading: &Reading) -> (Self, String) {
-        let (phonemes, places) = tokens::keep_vocab(&reading.phonemes);
-        let pads = |inside: Vec<u32>| [&[tokens::PAD], &inside[..], &[tokens::PAD]].concat();
-        let words = places.iter().map(|&place| reading.words[place]).collect();
-        let tokens = pads(tokens::tokenize(&phonemes).0);
-        // The word of a pad is 0, none, as the pad itself.
-        (Self { tokens, text: reading.text.clone(), words: pads(words) }, phonemes)
+        let Tokens { ids, phonemes, places } = Tokens::of(&reading.phonemes);
+        // A pad has no word.
+        let mut words = vec![0; ids.len()];
+        for (word, &place) in words[1..].iter_mut().zip(&places) {
+            *word = reading.words[place];
+        }
+        (Self { tokens: ids, text: reading.text.clone(), words }, phonemes)
     }
 
     /// The options of the engine for this call.
@@ -138,15 +139,14 @@ pub struct Said {
     pub frames: Frames,
 }
 
-/// The name of the G2P that writes the tokens of `language`, as a model has it: a model for another one is an error.
+/// The G2P that writes the tokens of `language`: a model for another one is an error.
 #[must_use]
-pub fn g2p_name(language: NarrationLanguage) -> &'static str {
+pub fn g2p_of(language: NarrationLanguage) -> G2p {
     match language {
         NarrationLanguage::En => G2p::AulaEn,
         NarrationLanguage::PtBr => G2p::AulaPt,
         NarrationLanguage::Es => G2p::AulaEs,
     }
-    .name()
 }
 
 /// What the model reads of a sentence, and its phonemes: one for each token between the pads.
@@ -328,23 +328,15 @@ pub fn warped(
         .map_err(|message| Diagnostic::error(message).code("speech-no-sound"))?;
     let length = reference.samples.len() as u32;
     let marks: Vec<u32> = reference.words.iter().map(|&w| w.min(length)).collect();
-    let first = sound.clock(&[sound.start], SAMPLE_RATE).words;
-    let anchors: Vec<(u32, u32)> = marks
-        .first()
-        .zip(first.first())
-        .map(|(&mark, &at)| (mark, at as u32))
-        .into_iter()
-        .collect();
+    let first = sound.clock(&[sound.start], SAMPLE_RATE).words[0] as u32;
     let to_warp = |at: u32| at_rate(SAMPLE_RATE, WARP_RATE.into(), at.into()) as u32;
     let heard = |sound: &[f32]| {
         resampled(sound.to_vec(), SAMPLE_RATE as u32, WARP_RATE).map_err(Diagnostic::error)
     };
     let marks: Vec<u32> = marks.into_iter().map(to_warp).collect();
-    let anchors: Vec<_> =
-        anchors.into_iter().map(|(mark, at)| (to_warp(mark), to_warp(at))).collect();
     let (own, other) = (heard(&reference.samples)?, heard(&samples)?);
-    let words = aula_voice_tts::warp(&own, &other, &marks, &anchors)
-        .map_err(|e| Diagnostic::error(e.0).code("warp-error"))?;
+    let words = aula_voice_tts::warp(&own, &other, &marks, to_warp(first))
+        .map_err(|e| Diagnostic::error(e.to_string()).code("warp-error"))?;
     let words = starts(WARP_RATE.into(), words.into_iter().map(i64::from).collect());
     Ok(SentenceSpeech { samples, words })
 }

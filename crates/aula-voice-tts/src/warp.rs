@@ -2,9 +2,8 @@
 //!
 //! aula-voice speaks the text too, and its word starts are known. `warp` aligns the two sounds
 //! with dynamic time warping (DTW) and gives, for each mark (a sample of the reference), its
-//! sample in the target. Anchors are pairs of samples that are known to match (the starts of the
-//! chunks of a cue): the path goes through each one, and each piece between two anchors is
-//! aligned alone, so an error of the path cannot go past its piece.
+//! sample in the target. The place of the first mark in the target is known: the path goes through it, and the two pieces
+//! before and after it are aligned alone, so the start of a sound changes no later mark.
 //!
 //! - Features: 40 log-mel bands from 80 Hz to 7,600 Hz, a Hann window of 600 samples, an FFT of
 //!   1,024, a hop of 240 samples (10 ms), ln(power + 1e-10), and each band set to mean 0 and
@@ -19,6 +18,7 @@
 //! It is plain arithmetic in `f32` with musl's math (`libm`), so it gives the same result on each
 //! target. It runs once for each cue: it allocates its buffers for each call (ADR 01, rule 5).
 
+use crate::Error;
 use crate::fft::Plan;
 
 /// Samples a second of both sounds.
@@ -27,15 +27,11 @@ pub const WARP_RATE: u32 = 24_000;
 const WINDOW: usize = 600;
 const FFT: usize = 1024;
 /// The hop of the features, in samples (10 ms).
-pub const WARP_HOP: usize = 240;
+const WARP_HOP: usize = 240;
 /// The mel bands and their edges, in Hz.
 const BANDS: usize = 40;
 const LOW: f32 = 80.0;
 const HIGH: f32 = 7_600.0;
-
-/// An error of the inputs of `warp`.
-#[derive(Debug, PartialEq, Eq)]
-pub struct WarpError(pub String);
 
 /// The log-mel features of `sound`: one row of `BANDS` numbers for each frame, and the number of
 /// frames. [`normalized`] makes them ready for the cost.
@@ -219,47 +215,36 @@ fn piece(
 }
 
 /// For each mark (a sample of `reference`), its sample in `target`, on the DTW path of the two
-/// sounds. The path goes through each anchor (a reference sample and its target sample, in
-/// order): a mark at an anchor gets its target sample. An error when a mark or an anchor is past
-/// the end of its sound, or when the anchors are not in order.
+/// sounds. The path goes through the first mark, whose sample in `target` is `first`. An error when a sound is empty, or
+/// when a mark or `first` is past the end of its sound.
 pub fn warp(
     reference: &[f32],
     target: &[f32],
     marks: &[u32],
-    anchors: &[(u32, u32)],
-) -> Result<Vec<u32>, WarpError> {
+    first: u32,
+) -> Result<Vec<u32>, Error> {
     let (rlen, tlen) = (reference.len(), target.len());
     if rlen == 0 || tlen == 0 {
-        return Err(WarpError("the warp needs two sounds that are not empty".into()));
+        return Err(Error::new("the warp needs two sounds that are not empty"));
     }
     if let Some(mark) = marks.iter().find(|&&m| m as usize > rlen) {
-        return Err(WarpError(format!(
+        return Err(Error::new(format!(
             "the mark {mark} is past the end of the reference ({rlen} samples)"
         )));
     }
-    let mut last = (0u32, 0u32);
-    for &(r, t) in anchors {
-        if r as usize > rlen || t as usize > tlen {
-            return Err(WarpError(format!(
-                "the anchor ({r}, {t}) is past the end of a sound ({rlen} and {tlen} samples)"
-            )));
-        }
-        if r < last.0 || t < last.1 {
-            return Err(WarpError(format!(
-                "the anchor ({r}, {t}) comes before the anchor ({}, {})",
-                last.0, last.1
-            )));
-        }
-        last = (r, t);
+    if first as usize > tlen {
+        return Err(Error::new(format!(
+            "the place {first} of the first mark is past the end of the target ({tlen} samples)"
+        )));
     }
     let plan = Plan::new(FFT);
     let (filters, window) = (mel_filters(), hann());
     let (a, rframes) = features(reference, &plan, &filters, &window);
     let (b, tframes) = features(target, &plan, &filters, &window);
     let frame = |sample: u32, frames: usize| (sample as usize / WARP_HOP).min(frames);
-    // The pieces: from (0, 0), through each anchor, to the ends.
+    // The pieces: from (0, 0), through the first mark, to the ends.
     let mut edges = vec![(0u32, 0u32)];
-    edges.extend(anchors.iter().copied().filter(|&(r, t)| (r, t) != (0, 0)));
+    edges.extend(marks.first().map(|&mark| (mark, first)).filter(|&edge| edge != (0, 0)));
     let mut out = vec![0u32; marks.len()];
     for (k, &(r0, t0)) in edges.iter().enumerate() {
         let next = edges.get(k + 1).copied();
@@ -329,7 +314,7 @@ mod tests {
     fn a_sound_against_itself_gives_each_mark_back() {
         let a = sound(3.0, 1);
         let marks: Vec<u32> = (0..30).map(|k| (k * 10 * WARP_HOP) as u32).collect();
-        assert_eq!(warp(&a, &a, &marks, &[]).unwrap(), marks);
+        assert_eq!(warp(&a, &a, &marks, 0).unwrap(), marks);
     }
 
     #[test]
@@ -341,7 +326,7 @@ mod tests {
         b.extend_from_slice(&a[middle..]);
         // The mark at the place of the silence is on both sides of it: it is not in the list.
         let marks: Vec<u32> = (1..40).map(|k| k * 2_400 + 1_200).collect();
-        let got = warp(&a, &b, &marks, &[]).unwrap();
+        let got = warp(&a, &b, &marks, marks[0]).unwrap();
         for (&mark, &at) in marks.iter().zip(&got) {
             let moved = i64::from(at) - i64::from(mark);
             let expected = if mark as usize >= middle { 12_000 } else { 0 };
@@ -353,38 +338,31 @@ mod tests {
     }
 
     #[test]
-    fn an_anchor_keeps_a_change_of_the_second_piece_out_of_the_first() {
+    fn a_change_before_the_first_mark_moves_no_mark() {
         let a = sound(4.0, 3);
         let mut b = sound(4.0, 3);
-        let anchors = [(48_000u32, 48_000u32)];
-        let marks: Vec<u32> = (1..20).map(|k| k * 2_400).collect();
-        let before = warp(&a, &b, &marks, &anchors).unwrap();
-        // Another second piece: other sounds after the anchor.
-        let other = sound(2.0, 9);
-        b[48_000..].copy_from_slice(&other);
-        let after = warp(&a, &b, &marks, &anchors).unwrap();
-        assert_eq!(before, after);
-        // A mark at the anchor gets its target sample.
-        assert_eq!(warp(&a, &b, &[48_000], &[(48_000, 50_000)]).unwrap(), vec![50_000]);
+        let marks: Vec<u32> = (20..39).map(|k| k * 2_400).collect();
+        let before = warp(&a, &b, &marks, 48_000).unwrap();
+        // Another start: other sounds before the first mark.
+        b[..48_000].copy_from_slice(&sound(2.0, 9));
+        assert_eq!(warp(&a, &b, &marks, 48_000).unwrap(), before);
+        // The first mark gets its place.
+        assert_eq!(warp(&a, &b, &[48_000], 50_000).unwrap(), vec![50_000]);
     }
 
     #[test]
     fn the_same_input_gives_the_same_output() {
         let (a, b) = (sound(3.0, 4), sound(3.5, 5));
         let marks: Vec<u32> = (0..20).map(|k| k * 3_000).collect();
-        let anchors = [(30_000, 33_000)];
-        assert_eq!(
-            warp(&a, &b, &marks, &anchors).unwrap(),
-            warp(&a, &b, &marks, &anchors).unwrap()
-        );
+        let warped = || warp(&a, &b, &marks, 3_000).unwrap();
+        assert_eq!(warped(), warped());
     }
 
     #[test]
-    fn a_mark_or_an_anchor_out_of_its_sound_is_an_error() {
+    fn a_mark_out_of_its_sound_is_an_error() {
         let a = sound(1.0, 6);
-        assert!(warp(&a, &a, &[30_000], &[]).is_err());
-        assert!(warp(&a, &a, &[0], &[(30_000, 0)]).is_err());
-        assert!(warp(&a, &a, &[0], &[(10_000, 10_000), (5_000, 12_000)]).is_err());
-        assert!(warp(&[], &a, &[], &[]).is_err());
+        assert!(warp(&a, &a, &[30_000], 0).is_err());
+        assert!(warp(&a, &a, &[0], 30_000).is_err());
+        assert!(warp(&[], &a, &[], 0).is_err());
     }
 }

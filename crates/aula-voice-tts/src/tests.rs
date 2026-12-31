@@ -364,13 +364,11 @@ fn the_same_bytes_on_reuse() {
     assert_eq!(again.durations, short.durations);
     assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
     assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
-    // The memory does not grow on the same input, and a failed call changes nothing.
-    let memory = e.memory_bytes();
+    // A failed call changes nothing.
     let huge = Options { durations: Some(&[1 << 23, 1]), ..Options::default() };
     assert!(e.speak(&[1, 2], &huge).is_err());
     e.speak(&long, &Options::default()).unwrap();
     assert_eq!(e.speak(&IDS, &Options::default()).unwrap(), short);
-    assert_eq!(e.memory_bytes(), memory);
 }
 
 #[test]

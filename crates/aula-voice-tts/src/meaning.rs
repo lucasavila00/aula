@@ -12,10 +12,8 @@
 use std::collections::HashMap;
 
 use aula_kernels::layer_norm_eps;
-use aula_kernels::transformer::{
-    POST_NORM_TENSORS, StackWork, linear, post_norm_block, post_norm_tensors, take,
-};
-use aula_kernels::{Arena, blocks, gemm};
+use aula_kernels::transformer::{StackWork, attend, empty, linear, take};
+use aula_kernels::{Arena, gelu};
 use unicode_general_category::{GeneralCategory as Category, get_general_category};
 use unicode_normalization::UnicodeNormalization;
 
@@ -62,10 +60,57 @@ pub(crate) fn tensors(prefix: &str, table: Table, add: &mut dyn FnMut(String, &[
         add(format!("{prefix}.up.bias"), &[INNER]);
     }
     for b in 0..LAYERS {
-        post_norm_tensors::<INNER>(&format!("{prefix}.blocks.{b}"), FEEDFORWARD, add);
+        post_norm_tensors(&format!("{prefix}.blocks.{b}"), add);
     }
     add(format!("{prefix}.mean"), &[STATES]);
     add(format!("{prefix}.scale"), &[STATES]);
+}
+
+/// The tensors of a block of [`post_norm_block`].
+const POST_NORM_TENSORS: usize = 12;
+
+/// Calls `add` with the name and the shape of each tensor of the block `prefix`, in the order of [`post_norm_block`].
+fn post_norm_tensors(prefix: &str, add: &mut dyn FnMut(String, &[usize])) {
+    let (c, f) = (INNER, FEEDFORWARD);
+    let mut layer = |name: &str, weight: &[usize], bias: usize| {
+        add(format!("{prefix}.{name}.weight"), weight);
+        add(format!("{prefix}.{name}.bias"), &[bias]);
+    };
+    layer("attention.qkv", &[c, 3 * c], 3 * c);
+    layer("attention.out", &[c, c], c);
+    layer("norm1", &[c], c);
+    layer("expand", &[c, f], f);
+    layer("project", &[f, c], c);
+    layer("norm2", &[c], c);
+}
+
+/// A transformer block of the form of BERT, in place: attention with no rotary places and a feed-forward part, each with
+/// its layer norm after it. x is [rows, INNER], and `w` are the tensors of [`post_norm_tensors`], each linear weight packed.
+fn post_norm_block(w: &[Vec<f32>], x: &mut [f32], rows: usize, s: &mut StackWork) {
+    let x = &mut x[..rows * INNER];
+    let mut rotary = std::mem::replace(&mut s.rotary, empty());
+    let mut h = std::mem::replace(&mut s.h, empty());
+    let mut qkv = std::mem::replace(&mut s.qkv, empty());
+    let mut inner = std::mem::replace(&mut s.inner, empty());
+    // The cosines 1 and the sines 0: no turn.
+    let (cos, sin) = take(&mut rotary, rows * HEAD).split_at_mut(rows * HEAD / 2);
+    cos.fill(1.0);
+    sin.fill(0.0);
+    let hb = take(&mut h, rows * INNER);
+    let qb = take(&mut qkv, rows * 3 * INNER);
+    linear(x, rows, INNER, &w[0], Some(&w[1]), 3 * INNER, qb, false, &mut s.gemm);
+    attend::<INNER, HEAD>(qb, rows, &rotary, hb, s);
+    linear(hb, rows, INNER, &w[2], Some(&w[3]), INNER, x, true, &mut s.gemm);
+    layer_norm_eps(x, rows, INNER, &w[4], &w[5], EPS);
+    let ib = take(&mut inner, rows * FEEDFORWARD);
+    linear(x, rows, INNER, &w[6], Some(&w[7]), FEEDFORWARD, ib, false, &mut s.gemm);
+    gelu(ib);
+    linear(ib, rows, FEEDFORWARD, &w[8], Some(&w[9]), INNER, x, true, &mut s.gemm);
+    layer_norm_eps(x, rows, INNER, &w[10], &w[11], EPS);
+    s.rotary = rotary;
+    s.h = h;
+    s.qkv = qkv;
+    s.inner = inner;
 }
 
 /// The pieces of words that the model knows.
@@ -197,15 +242,6 @@ pub(crate) struct MeaningWork {
 }
 
 impl MeaningWork {
-    /// The floats it holds.
-    pub fn floats(&self) -> usize {
-        self.stack.floats()
-            + self.table.capacity()
-            + self.x.capacity()
-            + self.words.capacity()
-            + self.known.capacity()
-    }
-
     fn grow(&mut self, rows: usize) {
         if rows > self.rows {
             self.rows = rows.next_multiple_of(GROW);
@@ -264,13 +300,13 @@ pub(crate) fn states(
     } else {
         let table = take(&mut s.table, rows * width);
         read(table);
-        linear(table, rows, width, &w[4], &w[5], INNER, x, false, &mut s.stack.gemm);
+        linear(table, rows, width, &w[4], Some(&w[5]), INNER, x, false, &mut s.stack.gemm);
     }
     let means = take(&mut s.words, count * STATES);
     let (mean, scale) = (&w[after], &w[after + 1]);
     for b in 0..LAYERS {
         let t = &w[before + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
-        post_norm_block::<INNER, HEAD>(t, FEEDFORWARD, EPS, x, rows, &mut s.stack);
+        post_norm_block(t, x, rows, &mut s.stack);
         let Some(side) = TAKEN.iter().position(|&layer| layer == b + 1) else { continue };
         for (word, row) in means.as_chunks_mut::<STATES>().0.iter_mut().enumerate() {
             let pieces = s.edges[word]..s.edges[word + 1];
@@ -304,8 +340,7 @@ pub(crate) fn add(
     x: &mut [f32],
     s: &mut StackWork,
 ) {
-    let sizes = blocks(STATES, aula_kernels::transformer::PACKED_K);
-    gemm(&from.known, rows, STATES, weight, CHANNELS, &sizes, None, true, x, &mut s.gemm);
+    linear(&from.known, rows, STATES, weight, None, CHANNELS, x, true, &mut s.gemm);
 }
 
 #[cfg(test)]

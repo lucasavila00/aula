@@ -28,14 +28,7 @@ pub fn strides(n: usize, k: usize) -> (usize, usize) {
     (sn, sk)
 }
 
-/// K in blocks of `size` (the last one shorter).
-pub fn blocks(k: usize, size: usize) -> Vec<usize> {
-    let mut out = Vec::new();
-    write_blocks(k, size, &mut out);
-    out
-}
-
-/// Writes [`blocks`] into `out` and returns how many were written.
+/// Writes K in blocks of `size` (the last one is shorter) into `out`, and returns how many were written.
 /// `out` must already hold one slot per block. This does not allocate.
 pub fn fill_blocks(k: usize, size: usize, out: &mut [usize]) -> usize {
     let size = size.max(1);
@@ -50,23 +43,13 @@ pub fn fill_blocks(k: usize, size: usize, out: &mut [usize]) -> usize {
     n
 }
 
-/// Writes [`blocks`] into `out`. When `out` already has room, this does not allocate.
-pub fn write_blocks(k: usize, size: usize, out: &mut Vec<usize>) {
-    let count = k.div_ceil(size.max(1));
-    if out.len() < count {
-        out.resize(count, 0);
-    }
-    let n = fill_blocks(k, size, out);
-    out.truncate(n);
-}
-
 const R: usize = 4;
-/// Columns in one packed strip. Attention in `aula-voice-tts` uses this same width.
-pub const STRIP: usize = 8;
+/// Columns in one packed strip.
+pub(crate) const STRIP: usize = 8;
 const L: usize = STRIP;
 
 /// The floats of `pack(k, n)`.
-pub fn packed_len(k: usize, n: usize) -> usize {
+pub(crate) fn packed_len(k: usize, n: usize) -> usize {
     n.div_ceil(L) * k * L
 }
 
@@ -94,17 +77,11 @@ pub struct GemmScratch<A: Allocator = Global> {
     block: usize,
 }
 
-impl Default for GemmScratch<Global> {
-    fn default() -> Self {
-        Self::new(1, 1)
-    }
-}
-
 impl GemmScratch<Global> {
-    /// Space for `strips` column strips and a K block of `block` steps.
+    /// Space for products of at most `columns` columns and K blocks of at most `block` steps.
     /// The memory comes from the system allocator.
-    pub fn new(strips: usize, block: usize) -> Self {
-        Self::new_in(strips, block, Global)
+    pub fn new(columns: usize, block: usize) -> Self {
+        Self::new_in(columns, block, Global)
     }
 }
 
@@ -114,9 +91,9 @@ impl<A: Allocator + Clone> GemmScratch<A> {
         Self { acc: Vec::new_in(alloc.clone()), xa: Vec::new_in(alloc), strips: 1, block: 1 }
     }
 
-    /// Space for `strips` column strips and a K block of `block` steps, taken from `alloc`.
-    pub fn new_in(strips: usize, block: usize, alloc: A) -> Self {
-        let strips = strips.max(1);
+    /// As [`GemmScratch::new`], with the memory of `alloc`.
+    pub fn new_in(columns: usize, block: usize, alloc: A) -> Self {
+        let strips = columns.div_ceil(STRIP).max(1);
         let block = block.max(1);
         // strip * row * half.
         let acc_len = strips * R * 2;
@@ -125,11 +102,6 @@ impl<A: Allocator + Clone> GemmScratch<A> {
         let mut xa = Vec::with_capacity_in(block * R, alloc);
         xa.resize(block * R, 0.0);
         Self { acc, xa, strips, block }
-    }
-
-    /// Floats in the work space (each `V4` is four floats).
-    pub fn floats(&self) -> usize {
-        self.xa.len() + self.acc.len() * 4
     }
 }
 
@@ -156,7 +128,7 @@ pub fn gemm<A: Allocator>(
         return;
     }
     let strips = n.div_ceil(L);
-    assert!(strips <= scratch.strips, "gemm scratch has too few column strips");
+    assert!(strips <= scratch.strips, "gemm scratch has too few columns");
     let max_block = sizes.iter().copied().max().unwrap_or(0);
     assert!(max_block <= scratch.block, "gemm scratch K tile is too short");
     let x = &x[..rows * k];
@@ -393,14 +365,9 @@ mod tests {
         assert_eq!(strides(5, 48).1, 1024);
         assert_eq!(strides(100, 48).1, 64);
         assert_eq!(strides(5000, 7).0, 2048);
-        assert_eq!(blocks(640, 256), vec![256, 256, 128]);
-        let mut buf = Vec::with_capacity(8);
-        write_blocks(640, 256, &mut buf);
-        assert_eq!(buf, vec![256, 256, 128]);
-    }
-
-    fn scratch(n: usize, block: usize) -> GemmScratch {
-        GemmScratch::new(n.div_ceil(STRIP), block)
+        let mut sizes = [0; 4];
+        assert_eq!(fill_blocks(640, 256, &mut sizes), 3);
+        assert_eq!(sizes, [256, 256, 128, 0]);
     }
 
     #[test]
@@ -413,7 +380,7 @@ mod tests {
         let x = [1e8f32, 1.0, -1e8];
         let w = pack(&[1.0f32, 1.0, 1.0], 3, 1);
         let mut y = [0.0f32];
-        let mut s = scratch(1, 4);
+        let mut s = GemmScratch::new(1, 4);
         gemm(&x, 1, 3, &w, 1, &[2, 1], Some(&[0.5]), false, &mut y, &mut s);
         assert_eq!(y[0], -1e8 + (1e8 + 1.0) + 0.5);
         let mut y = [0.0f32];
@@ -432,7 +399,7 @@ mod tests {
         let raw: Vec<f32> = (0..12).map(|i| (i - 5) as f32 * 0.25).collect();
         let w = pack(&raw, 3, 4);
         let mut y = [0.0f32; 8];
-        let mut s = scratch(4, 4);
+        let mut s = GemmScratch::new(4, 4);
         gemm(&x, 2, 3, &w, 4, &[2, 1], Some(&[0.5, -0.25, 0.0, 1.0]), false, &mut y, &mut s);
         assert_eq!(
             y.map(f32::to_bits),
@@ -459,7 +426,7 @@ mod tests {
         let bias = [0.25f32, -0.5, 0.0, 1.5, -0.125];
         let sizes = [4usize, 3];
         let mut all = vec![0.0f32; rows * n];
-        let mut s = scratch(n, 8);
+        let mut s = GemmScratch::new(n, 8);
         gemm(&x, rows, k, &w, n, &sizes, Some(&bias), true, &mut all, &mut s);
         for r in 0..rows {
             let mut one = vec![0.0f32; n];
@@ -479,8 +446,10 @@ mod tests {
             for (bias, add) in [(None, false), (None, true), (Some(&bias[..]), true)] {
                 let product = || {
                     let mut y: Vec<f32> = (0..rows * n).map(number).collect();
-                    let mut s = scratch(n, 256);
-                    gemm(&x, rows, k, &w, n, &blocks(k, 256), bias, add, &mut y, &mut s);
+                    let mut s = GemmScratch::new(n, 256);
+                    let mut sizes = [0; 3];
+                    let count = fill_blocks(k, 256, &mut sizes);
+                    gemm(&x, rows, k, &w, n, &sizes[..count], bias, add, &mut y, &mut s);
                     y
                 };
                 for (wide, exact) in product().into_iter().zip(portable(product)) {
