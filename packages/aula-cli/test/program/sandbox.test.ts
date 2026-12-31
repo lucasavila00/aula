@@ -171,7 +171,8 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
   expect(refused.code).toBe(1);
   expect(refused.stdout).toContain("sends requests only to https://");
   expect(refused.stdout).toContain("give --cloud <its origin>");
-  expect([requests, await fs.readdir(made.at("cache-1", "cdn"))]).toEqual([0, []]);
+  const kept = await fs.readdir(made.at("cache-1", "cdn"), { recursive: true, withFileTypes: true });
+  expect([requests, kept.filter((one) => one.isFile())]).toEqual([0, []]);
   // The request goes: no server listens there.
   const sent = await check(2, "--cloud", "http://127.0.0.1:9");
   expect(sent.code).toBe(1);
