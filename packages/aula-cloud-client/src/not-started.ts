@@ -1,8 +1,9 @@
 // The error of a player that did not start, for each page that has a player in a frame: the page of a video and the card.
 //
 // A browser that refuses a frame, or that cannot load its page, shows an empty box, and not each browser tells the page
-// about it. So the page waits for `aula-started`: the server and the card write a script in each page of a player that sends
-// it (`STARTED_SCRIPT` of aula-contract), before the player loads a script or a video. The frame stays below the error: a player that starts late takes its place.
+// about it. So the page waits for `aula-started`. `STARTED_SCRIPT` of aula-contract sends this message: the server and the
+// card write that script in each page of a player, before the code of the player. The frame stays below the error: a player
+// that starts late takes its place.
 
 /** How long a page waits for `aula-started`. */
 export const START_MS = 10_000;
