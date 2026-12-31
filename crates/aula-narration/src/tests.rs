@@ -606,6 +606,10 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         )
     );
     assert_eq!(request("The [gif](/dʒɪf ɪf/) is.").code.as_deref(), Some("say-unread"));
+    // Sounds do not say where the sentence ends, so the fix does not offer them.
+    let point = request("He joined the U.S. Army.");
+    assert!(point.message.starts_with("the text: \"U.S.\" is not clear"), "{}", point.message);
+    assert!(!point.hint.unwrap().contains("`ipa`"));
     for empty in ["", " \n "] {
         assert_eq!(request(empty).message, "the text has no words");
     }

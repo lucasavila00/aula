@@ -3,26 +3,19 @@
 // for no more sentences.
 
 import { settled } from "aula-contract/either";
-import { CrashError, workerCrash } from "aula-ui/crash";
 
+import { Answers } from "./answers.ts";
 import type { SpokenText, VoiceOptions } from "./generated/text-voice.ts";
+import { hearWorker, type PageWorker } from "./page-worker.ts";
 import type { Voice } from "./public.ts";
-import type { SoundOutput } from "./sound-output.ts";
+import { keepRunning, placeOfSound, type SoundOutput } from "./sound-output.ts";
 import type { SentenceSound } from "./text-voice.ts";
 import type { FromTextVoice, ToTextVoice } from "./text-voice-worker.ts";
-
-/** The part of a Web Worker that the page uses. */
-interface TextVoiceWorker {
-  postMessage(message: ToTextVoice, transfer: Transferable[]): void;
-  addEventListener(type: "message", listener: (event: MessageEvent<FromTextVoice>) => void): void;
-  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-  terminate(): void;
-}
 
 /** What a voice uses of the page. */
 export interface VoicePage {
   /** Starts the worker of the voice, whose script is at `script`. */
-  readonly start: () => TextVoiceWorker;
+  readonly start: () => PageWorker<ToTextVoice, FromTextVoice>;
   readonly script: string;
   /** The URL of the WebAssembly file of the voice. */
   readonly module: string;
@@ -42,12 +35,6 @@ const AHEAD = 20;
 /** The milliseconds between two looks at a text that plays. */
 const LOOK = 250;
 
-/** A request with no answer yet. */
-interface Waiting {
-  readonly resolve: (sound: SentenceSound | null | undefined) => void;
-  readonly reject: (error: Error) => void;
-}
-
 /** A text that plays. */
 interface Playing {
   /** The number of its play command, and of its sound. */
@@ -62,33 +49,35 @@ interface Playing {
 
 /** The voice in its worker: the speech of one sentence for each request. */
 class VoiceCalls {
-  readonly #worker: TextVoiceWorker;
-  /** The requests with no answer, from the oldest one. The first one is the open of the voice. */
-  readonly #waiting: Waiting[] = [];
+  readonly #worker: PageWorker<ToTextVoice, FromTextVoice>;
+  /** The first one is that of the open of the voice. */
+  readonly #answers = new Answers<SentenceSound | null | undefined>();
   /** Why the voice speaks no more: the worker stopped, or the page closed it. */
   #ended: Error | null | undefined = null;
   #texts = 0;
+  /** Resolves when the voice can speak. */
+  readonly ready: Promise<unknown>;
 
   constructor(page: VoicePage, options: VoiceOptions) {
     const worker = page.start();
     this.#worker = worker;
-    let listens = false;
-    worker.addEventListener("message", ({ data }) => {
-      if (data.kind === "listens") {
-        listens = true;
-        worker.postMessage({ kind: "open", options, module: page.module }, []);
-      } else if (data.kind === "crash") this.end(new CrashError(data.crash));
-      else if (data.kind === "refused") this.#waiting.shift()?.reject(new Error(data.message));
-      else this.#waiting.shift()?.resolve(data.kind === "sentence" ? data.sound : null);
+    this.ready = this.#answers.next();
+    const listens = hearWorker({
+      worker,
+      script: page.script,
+      hear: (message) => {
+        if (message.kind === "refused") this.#answers.refuse(new Error(message.message));
+        else this.#answers.give(message.kind === "sentence" ? message.sound : null);
+      },
+      failed: (error) => {
+        this.end(error);
+      },
     });
-    worker.addEventListener("error", (event) => {
-      this.end(new CrashError(workerCrash(event, page.script, listens)));
-    });
-  }
-
-  /** Resolves when the voice can speak. */
-  async ready(): Promise<void> {
-    await this.#answer();
+    const open = async (): Promise<void> => {
+      await listens;
+      worker.postMessage({ kind: "open", options, module: page.module }, []);
+    };
+    void open();
   }
 
   /** Stops the worker: `error` is the answer of each request from now on. */
@@ -96,7 +85,7 @@ class VoiceCalls {
     if (this.#ended != null) return;
     this.#ended = error;
     this.#worker.terminate();
-    for (const { reject } of this.#waiting.splice(0)) reject(error);
+    this.#answers.end(error);
   }
 
   /** Throws why the voice speaks no more, when it does not. */
@@ -110,25 +99,19 @@ class VoiceCalls {
     for (let sentence = 0; ; sentence++) {
       this.check();
       this.#worker.postMessage({ kind: "speak", id, text, sentence, rate }, []);
-      const sound = await this.#answer();
+      const sound = await this.#answers.next();
       if (sound == null) throw new Error("the worker gave no sound for a sentence");
       const last = sentence + 1 === sound.sentences;
       yield { sound, last };
       if (last) return;
     }
   }
-
-  #answer(): Promise<SentenceSound | null | undefined> {
-    const { promise, resolve, reject } = Promise.withResolvers<SentenceSound | null | undefined>();
-    this.#waiting.push({ resolve, reject });
-    return promise;
-  }
 }
 
 /** The voice that `options` asks for, when it can speak. */
 export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise<Voice> {
   const calls = new VoiceCalls(page, options);
-  const ready = await settled(calls.ready());
+  const ready = await settled(calls.ready);
   if (ready._tag === "Left") {
     calls.end(new Error("the voice did not load"));
     throw ready.left;
@@ -137,6 +120,8 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
   /** The number of the last command of the output. */
   let command = 0;
   let playing: Playing | null | undefined = null;
+
+  const plays = (one: Playing): boolean => playing === one;
 
   const stop = (): void => {
     if (playing == null) return;
@@ -150,17 +135,14 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     if (message.kind === "segment") playing.clock = message;
     else if (message.at === playing.length) stop();
   });
-  /** Starts the clock again after the browser or the system stopped it. */
-  const wake = async (mine: Playing): Promise<void> => {
-    const woken = await settled(output.resume());
-    if (woken._tag === "Left") mine.fail(woken.left);
-  };
-  output.changed(() => {
-    if (playing != null && !output.running()) void wake(playing);
-  });
+  keepRunning(
+    output,
+    () => playing != null,
+    (error) => playing?.fail(error),
+  );
   /** Looks at the clock while `mine` plays: WebKit does not tell each change of it. */
   const watch = async (mine: Playing): Promise<void> => {
-    while (playing === mine) {
+    while (plays(mine)) {
       output.check();
       await page.wait(LOOK);
     }
@@ -173,12 +155,9 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     let start = 0;
     /** The number and the end of each sentence that the output has. */
     let there: { readonly index: number; readonly limit: number }[] = [];
-    const played = (): number => {
-      const { time, at, moving } = mine.clock;
-      return moving ? at + (output.now() - time) * rate : at;
-    };
+    const played = (): number => placeOfSound(mine.clock, output.now(), rate);
     for await (const { sound, last } of calls.sentences(text, rate)) {
-      if (playing !== mine) return;
+      if (!plays(mine)) return;
       const { samples } = sound;
       const limit = start + samples.length;
       if (last) mine.length = limit;
@@ -190,7 +169,8 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
       if (index === 0) output.send({ kind: "play", id: mine.id, at: 0, limit });
       index++;
       start = limit;
-      while (!last && playing === mine && start - played() > AHEAD * rate) await page.wait(LOOK);
+      const isAhead = (): boolean => plays(mine) && start - played() > AHEAD * rate;
+      if (!last) while (isAhead()) await page.wait(LOOK);
     }
   };
 
@@ -209,7 +189,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
       };
       const spoken = await settled(Promise.race([work(), ended.promise]));
       if (spoken._tag === "Right") return;
-      if (playing === mine) stop();
+      if (plays(mine)) stop();
       throw spoken.left;
     },
     stop,

@@ -43,6 +43,9 @@
 //! | Say which steps a check has, and what each one gives | `aula-check` |
 //! | Mix the speech with the music | `aula-sound` |
 
+// A page only speaks a text. The native build checks that each part has a user.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
+
 mod align;
 pub mod cue;
 mod lexicon;

@@ -4,7 +4,7 @@ export { compiledWasm } from "./compiled-wasm.ts";
 export { keptFile, keptResponse } from "./kept-files.ts";
 export { openVoice } from "./open-voice.ts";
 export { PreparedVoice } from "./prepared-voice.ts";
-export { soundOutput } from "./sound-output.ts";
+export { keepRunning, placeOfSound, soundOutput } from "./sound-output.ts";
 export { serveSound } from "./sound-worklet.ts";
 export { voiceAt } from "./voice-port.ts";
 export { serveVoice } from "./voice-worker.ts";

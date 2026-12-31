@@ -12,7 +12,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), the page that speaks a text (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in the card of a chat (card), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -130,7 +130,7 @@ export const GROUPS: readonly Group[] = [
     packages: PLAYER,
     testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts", "sounds.spec.ts"],
   },
-  { name: "voice", packages: ["packages/aula-homepage"], testMatch: ["voice.spec.ts"] },
+  { name: "voice", packages: ["packages/aula-voice"], testMatch: ["voice.spec.ts"] },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its

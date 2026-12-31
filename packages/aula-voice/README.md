@@ -32,7 +32,7 @@ A page speaks a text with the voice of aula, in English, Portuguese (Brazil) or 
 
 Call `speak` inside a click: a browser starts the sound of a page only there. The page must be on `https` or on `localhost`.
 
-A long text starts to play after its first sentence. The page gives no path, no version and no worker, and needs no bundler. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits.
+A long text starts to play after its first sentence, and the page keeps only the part that plays next. After a call or another interruption, the sound goes on. The page gives no path, no version and no worker, and needs no bundler. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits.
 
 The package has a second entry, `@beff/aula-voice/prepared`, for [prepared sentences](#speak-prepared-sentences).
 
@@ -58,6 +58,7 @@ The package has a second entry, `@beff/aula-voice/prepared`, for [prepared sente
 | `compiledWasm` | The compiled module of a response, also from a server that sends no type of WebAssembly | |
 | `keptFile`, `keptResponse`, `FileStore` | The weights are about 30 MB: the page keeps them, checks their SHA-256, and drops the older versions of the file | `env.useBrowserCache` of Transformers.js |
 | `soundOutput`, `serveSound`, `SoundOutput` | The one audio context and audio worklet of a page: the page's side, and the worklet's side | `Tone.Player` of Tone.js |
+| `keepRunning`, `placeOfSound` | The output starts again after a call or a page in the background, and the place of its sound now. `loadVoice` uses both too | |
 | `ToOutput`, `FromOutput`, `SoundPiece` | The messages of the two sides of the output. `src/sound-worklet.ts` says what each one does. | |
 | `VoiceScope` | The part of the scope of a worker that `serveVoice` uses | |
 

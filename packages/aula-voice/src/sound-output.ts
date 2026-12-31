@@ -72,6 +72,26 @@ export interface SoundOutput {
   made(listener: (rate: number) => void): void;
 }
 
+/** The place of a sound at audio time `time`, from the last change of its clock before then. The place moves `speed` in each
+ * second. */
+export const placeOfSound = (
+  last: { readonly time: number; readonly at: number; readonly moving: boolean },
+  time: number,
+  speed: number,
+): number => last.at + (last.moving ? (time - last.time) * speed : 0);
+
+/** Starts the clock of `output` again each time that the browser or the system stops it while `wanted` is true: a page in the
+ * background, a call. `failed` gets the error of a clock that does not start. */
+export function keepRunning(output: SoundOutput, wanted: () => boolean, failed: (error: unknown) => void): void {
+  const start = async (): Promise<void> => {
+    const started = await settled(output.resume());
+    if (started._tag === "Left") failed(started.left);
+  };
+  output.changed(() => {
+    if (wanted() && !output.running()) void start();
+  });
+}
+
 /** The audio of the browser: its context, the gain of the volume, and the load of the worklet's script. */
 interface Made {
   readonly context: AudioContext;

@@ -52,21 +52,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "a shell that no other package uses",
     ["packages/aula-homepage/build.ts"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-homepage/",
-      web: "voice",
-      webJobs: [
-        {
-          browsers: "chromium firefox webkit",
-          shard: 1,
-          shards: 1,
-          select: "--project=voice-chromium --project=voice-firefox --project=voice-webkit --workers=2",
-        },
-      ],
-    },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-homepage/" },
   ],
   [
     "a package of the fixtures",

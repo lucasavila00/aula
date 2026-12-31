@@ -1,24 +1,16 @@
 {
   "name": "aula-homepage",
   "private": true,
-  "description": "The public website: the homepage, the docs pages and the page of the voice, at the site root, for the person who asks for a video. No player and no engine. Its build derives the favicon and the header's mark from aula's mark (`aula-ui/mark.svg`).",
+  "description": "The homepage and the docs pages of the public website: static pages at the site root, for the person who asks for a video. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`aula-ui/mark.svg`).",
   "type": "module",
   "scripts": {
     "build": "node build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula-voice": "workspace:*",
-    "@cloudflare/kumo": "2.22.0",
-    "aula-contract": "workspace:*",
-    "aula-ui": "workspace:*",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "vite": "^8.4.0"
+    "aula-ui": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0"
+    "@types/node": "^24.19.5"
   }
 }

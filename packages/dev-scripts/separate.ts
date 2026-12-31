@@ -254,7 +254,7 @@ const AULA: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is a site of its own, at the root of the website, with no player. In aula-ui, which it uses, each change of a text of the docs would run the browser tests of the player and of the web app in CI, because these two use aula-ui. In @beff/aula-player, it would do the same.",
     whyThisBoundary:
-      "It has the texts, the pictures and the build of the homepage and of the docs pages, and the page that speaks a text with @beff/aula-voice. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
+      "It has the texts, the pictures and the build of the homepage and of the docs pages. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
   },
   "packages/aula-method": {
     kind: "logic",

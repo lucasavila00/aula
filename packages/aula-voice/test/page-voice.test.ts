@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { pageVoice } from "../src/page-voice.ts";
 import type { SoundOutput } from "../src/sound-output.ts";
 import type { FromOutput, ToOutput } from "../src/sound-worklet.ts";
+import type { FromAnyWorker } from "../src/page-worker.ts";
 import type { FromTextVoice, ToTextVoice } from "../src/text-voice-worker.ts";
 
 // The page's side of a voice that speaks a text, on a fake worker and a fake output. The real ones speak in the browser test
@@ -18,13 +19,22 @@ async function fakeVoice() {
   const sent: ToOutput[] = [];
   let ended = 0;
   let closed = 0;
-  let answer: (message: FromTextVoice) => void = () => undefined;
+  let answer: (message: FromTextVoice | FromAnyWorker) => void = () => undefined;
   let hear: (message: FromOutput) => void = () => undefined;
+  let changed: () => void = () => undefined;
+  let running = true;
+  let time = 0;
+  const resumes: PromiseWithResolvers<void>[] = [];
   const unused = (): never => {
     throw new Error("the voice does not use it");
   };
   const output: SoundOutput = {
-    resume: () => Promise.resolve(),
+    resume: () => {
+      if (running) return Promise.resolve();
+      const resume = Promise.withResolvers<void>();
+      resumes.push(resume);
+      return resume.promise;
+    },
     loaded: () => Promise.resolve(),
     close: () => {
       closed++;
@@ -35,11 +45,13 @@ async function fakeVoice() {
     listen: (listener) => {
       hear = listener;
     },
-    changed: unused,
-    check: unused,
-    now: unused,
+    changed: (listener) => {
+      changed = listener;
+    },
+    check: () => undefined,
+    now: () => time,
     heard: unused,
-    running: unused,
+    running: () => running,
     volume: unused,
     made: unused,
   };
@@ -63,10 +75,12 @@ async function fakeVoice() {
       output,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test reads only the length
       buffer: (samples) => ({ length: samples.length }) as AudioBuffer,
+      wait: flush,
     },
     { language: "en" },
   );
   answer({ kind: "listens" });
+  await flush();
   answer({ kind: "ready" });
   return {
     voice: await opened,
@@ -81,6 +95,20 @@ async function fakeVoice() {
     },
     answer: async (message: FromTextVoice) => {
       answer(message);
+      await flush();
+    },
+    /** The system stops the clock of the output, or it runs again. */
+    clock: (runs: boolean) => {
+      running = runs;
+      changed();
+    },
+    resumes,
+    /** The sound of the last play command moves, and comes to the audio time `seconds`. */
+    plays: async (seconds: number) => {
+      const id = sent.findLast((message) => message.kind === "play")?.id ?? 0;
+      hear({ kind: "segment", id, generation: id, time: 0, at: 0, moving: true });
+      time = seconds;
+      await flush();
       await flush();
     },
     /** The sound of the last play command comes to the sample `at`, where the output has no more. */
@@ -160,4 +188,36 @@ test("a closed voice frees its worker and its output, and each call says why it 
   expect(await sound).toMatchObject({ _tag: "Left" });
   expect(fake.ended()).toEqual([1, 1]);
   await expect(fake.voice.speak("Four.")).rejects.toThrow("the voice is closed: load it again with loadVoice");
+});
+
+test("a clock that the system stops starts again, and one that does not is the error of the text", async () => {
+  const fake = await fakeVoice();
+  const spoken = settled(fake.voice.speak("One."));
+  await fake.speech(100, 1);
+  fake.clock(false);
+  expect(fake.resumes).toHaveLength(1);
+  fake.resumes[0]?.resolve();
+  fake.clock(true);
+  expect(fake.resumes).toHaveLength(1);
+  fake.clock(false);
+  fake.resumes[1]?.reject(new Error("no device"));
+  expect(await spoken).toMatchObject({ left: { message: "no device" } });
+  expect(fake.sent.at(-1)?.kind).toBe("pause");
+  // No text plays: the clock can stop.
+  fake.clock(false);
+  expect(fake.resumes).toHaveLength(2);
+});
+
+test("a long text has some seconds of speech ready, and the output drops the sentences that played", async () => {
+  const fake = await fakeVoice();
+  const spoken = fake.voice.speak("One. Two. Three. Four.");
+  await fake.speech(12 * 48_000, 4);
+  await fake.speech(12 * 48_000, 4);
+  expect(fake.sentences()).toHaveLength(2);
+  await fake.plays(13);
+  expect(fake.sentences()).toHaveLength(3);
+  await fake.speech(12 * 48_000, 4);
+  expect(fake.sent.at(-1)).toMatchObject({ kind: "audio", drop: [0], pieces: [{ index: 2 }] });
+  fake.voice.stop();
+  await spoken;
 });

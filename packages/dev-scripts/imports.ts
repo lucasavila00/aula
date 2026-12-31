@@ -298,8 +298,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-contract"],
   },
   "packages/aula-homepage": {
-    why: "It writes the homepage, the docs pages and the page of the voice of the website. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine. The page of the voice speaks the text of a person, and it is the example of @beff/aula-voice: it uses only its public API. A voice that does not load is a value for that page, the `Either` of aula-contract, so that the page can show why.",
-    imports: ["packages/aula-contract", "packages/aula-ui", "packages/aula-voice"],
+    why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
+    imports: ["packages/aula-ui"],
   },
   "packages/aula-inertia": {
     why: "It is a web framework for the browser: it declares the pages and the actions of a web app one time, with their types, and gives React the links and the actions. It is for any web app, so the pages come from the app that uses it, and it can use no package of aula. The rule for the clicks that a link follows is in the npm package of Inertia.",

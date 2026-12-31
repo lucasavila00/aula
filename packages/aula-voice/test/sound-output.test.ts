@@ -31,7 +31,8 @@ interface FakeSource {
 function fakeContext(now: number, sampleRate: number, worklet: boolean) {
   const gains: FakeGain[] = [];
   /** The modules that the page loads, and the end of each load. */
-  const modules: { url: string; loaded: () => void }[] = [];
+  const modules: { url: string; loaded: () => void; failed: (error: Error) => void }[] = [];
+  let closed = 0;
   const sources: FakeSource[] = [];
   const listeners = new Set<() => void>();
   let state: string = "running";
@@ -53,8 +54,8 @@ function fakeContext(now: number, sampleRate: number, worklet: boolean) {
     audioWorklet: worklet
       ? {
           addModule: (url: string): Promise<void> =>
-            new Promise((resolve) => {
-              modules.push({ url, loaded: resolve });
+            new Promise((resolve, reject) => {
+              modules.push({ url, loaded: resolve, failed: reject });
             }),
         }
       : undefined,
@@ -77,6 +78,10 @@ function fakeContext(now: number, sampleRate: number, worklet: boolean) {
       new Promise((resolve, reject) => {
         resumes.push({ at: state, resolve, reject });
       }),
+    close: (): Promise<void> => {
+      closed++;
+      return closed === 1 ? Promise.resolve() : Promise.reject(new Error("a closed context"));
+    },
     createGain: (): FakeGain => {
       const events: GainEvent[] = [];
       const node: FakeGain = {
@@ -126,6 +131,7 @@ function fakeContext(now: number, sampleRate: number, worklet: boolean) {
     gains,
     sources,
     modules,
+    closed: () => closed,
     resumes,
     /** The browser changes the state. With `quiet`, it sends no `statechange` (WebKit, #862). */
     setState: (next: string, quiet: boolean) => {
@@ -155,14 +161,14 @@ interface FakeNode {
 const SCRIPT = "/assets/sound-worklet.js";
 
 /** The sound output on a fake browser with `context`: what it asked each audio context for, and its nodes. */
-function outputOn(context: AudioContext, userAgent: string) {
+function outputOn(context: AudioContext, userAgent: string, next?: AudioContext | null | undefined) {
   const asked: (AudioContextOptions | null | undefined)[] = [];
   const nodes: FakeNode[] = [];
   const browser = {
     navigator: { userAgent },
     AudioContext: function (options?: AudioContextOptions | null | undefined): AudioContext {
       asked.push(options);
-      return context;
+      return asked.length > 1 && next != null ? next : context;
     },
     AudioWorkletNode: function (_context: BaseAudioContext, name: string, options: AudioWorkletNodeOptions) {
       const node: FakeNode = {
@@ -253,6 +259,23 @@ describe("soundOutput", () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
     for (const listener of node?.port.listeners ?? []) listener({ data: segment } as MessageEvent);
     expect(heard).toEqual([segment]);
+  });
+
+  test("a script of the worklet that did not load: the next click loads it in a new context, and a close closes one time", async () => {
+    const fake = fakeContext(0, 44_100, true);
+    const next = fakeContext(0, 44_100, true);
+    const { audio, nodes } = outputOn(fake.context, CHROME, next.context);
+    const lost = audio.loaded();
+    fake.modules[0]?.failed(new Error("offline"));
+    await expect(lost).rejects.toThrow(`${SCRIPT} did not load`);
+    await audio.resume();
+    expect(fake.closed()).toBe(1);
+    next.modules[0]?.loaded();
+    await audio.loaded();
+    expect(nodes).toHaveLength(1);
+    await Promise.all([audio.close(), audio.close()]);
+    await audio.close();
+    expect(next.closed()).toBe(1);
   });
 
   test("a page with no audio worklet (not secure): an error that says so", () => {

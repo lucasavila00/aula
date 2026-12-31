@@ -1,17 +1,18 @@
 import { describe, expect, test } from "vitest";
 
 import { openVoice } from "../src/open-voice.ts";
-import type { FromVoiceWorker, ToVoiceWorker } from "../src/voice-worker.ts";
+import type { FromAnyWorker } from "../src/page-worker.ts";
+import type { ToVoiceWorker } from "../src/voice-worker.ts";
 
 // The page's side of the worker of a voice, on a fake worker. The speech of the real module is in the tests of aula-cli
 // (test/voice/native.test.ts), and the browser tests speak in the real worker.
 
 function fakeWorker() {
   const posted: { message: ToVoiceWorker; transfer: Transferable[] }[] = [];
-  const messages: ((event: MessageEvent<FromVoiceWorker>) => void)[] = [];
+  const messages: ((event: MessageEvent<FromAnyWorker>) => void)[] = [];
   const errors: ((event: ErrorEvent) => void)[] = [];
   let ended = 0;
-  function addEventListener(type: "message", listener: (event: MessageEvent<FromVoiceWorker>) => void): void;
+  function addEventListener(type: "message", listener: (event: MessageEvent<FromAnyWorker>) => void): void;
   function addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
   function addEventListener(type: string, listener: (event: never) => void): void {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the overloads give each type its listener
@@ -30,9 +31,9 @@ function fakeWorker() {
         ended++;
       },
     },
-    tell: (data: FromVoiceWorker) => {
+    tell: (data: FromAnyWorker) => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
-      for (const listener of messages) listener({ data } as MessageEvent<FromVoiceWorker>);
+      for (const listener of messages) listener({ data } as MessageEvent<FromAnyWorker>);
     },
     /** The worker did not load: the event of a script that is not there has no message. */
     lost: () => {

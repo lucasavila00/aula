@@ -7,8 +7,6 @@
 // list of the docs pages and its Next link. Every link between the pages is relative, so the
 // site works under `/aula/`.
 //
-// The page of the voice (`voice/`) is the one page with a script of its own: voice-build.ts builds it from src/.
-//
 // `<say>` in a fragment is a message to the agent: this file writes it as a blue box with a Copy button.
 //
 // The mark and the styles are not committed copies (#1533). Each form is derived here from its one
@@ -24,12 +22,9 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { KUMO_BODY } from "aula-ui/kumo";
 import { faviconLink, inlineMark } from "aula-ui/mark";
 import { PAGE_STYLE_MEDIA } from "aula-ui/page-tokens";
 import { stylesheet } from "aula-ui/stylesheet";
-
-import { buildVoicePage } from "./voice-build.ts";
 
 /** The homepage: its fragment and its title. */
 const HOME = {
@@ -37,12 +32,6 @@ const HOME = {
   title: "aula: narrated explainer videos, made by your AI agent",
   description:
     "aula makes narrated explainer videos. You ask your AI agent for a video, and you watch it at a link on your computer or as a video file in your chat.",
-};
-/** The page that speaks a text with @beff/aula-voice: its folder in the site and its title. */
-const VOICE = {
-  path: "voice/",
-  title: "Hear the voice of aula",
-  description: "Write a text and hear it in your browser, in English, Portuguese or Spanish.",
 };
 /** The docs pages in their order: the fragment, the folder in the site and the description. The
  * name of a page (its title, its link in the list, its Next link) is the `<h1>` of its fragment. */
@@ -69,7 +58,7 @@ const read = (file: string): string => readFileSync(new URL(file, import.meta.ur
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
 const css = await stylesheet({
   folder: import.meta.dirname,
-  files: ["build.ts", "*.html", "docs/*.html", "src/*.tsx"],
+  files: ["build.ts", "*.html", "docs/*.html"],
 });
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
@@ -121,7 +110,6 @@ function page(path: string, slots: { title: string; description: string; body: s
     ...pictures,
     ...slots,
     docsLinks,
-    kumo: KUMO_BODY,
     path,
     root: depth === 0 ? "./" : "../".repeat(depth),
   };
@@ -154,14 +142,6 @@ const write = (path: string, html: string): void => {
 
 const home = read(`./${HOME.file}`).trim();
 write("", page("", { title: HOME.title, description: HOME.description, body: home }));
-const script = await buildVoicePage(join(folder, VOICE.path));
-write(
-  VOICE.path,
-  page(VOICE.path, {
-    ...VOICE,
-    body: `<div id="voice" class="min-h-[70vh]"></div><script type="module" src="${script}"></script>`,
-  }),
-);
 docs.forEach((doc, i) => {
   const links = docs.map(
     (other) =>

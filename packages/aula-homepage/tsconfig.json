@@ -1,12 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "lib": ["es2024", "dom", "dom.iterable"],
-    "types": ["node"],
-    "jsx": "react-jsx"
-  },
-  "include": ["build.ts", "voice-build.ts", "src", "test"],
+  "compilerOptions": { "types": ["node"] },
+  "include": ["build.ts", "test"],
   "exclude": ["node_modules"]
 }

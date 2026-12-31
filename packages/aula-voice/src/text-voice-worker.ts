@@ -1,12 +1,11 @@
 // The worker of a voice that speaks a text: it gets the files of the voice, and speaks one sentence at a time for the page
 // (page-voice.ts), in the order of the requests.
 
-import { type Crash, onWorkerError } from "aula-ui/crash";
-
 import { compiledWasm } from "./compiled-wasm.ts";
 import type { SpokenText, VoiceOptions } from "./generated/text-voice.ts";
 import { type FileStore, keptFile, keptResponse } from "./kept-files.ts";
 import { loadFile } from "./load-file.ts";
+import { serveWorker, type WorkerScope } from "./page-worker.ts";
 import { type SentenceSound, TextVoice } from "./text-voice.ts";
 
 /** Page to worker. */
@@ -22,29 +21,22 @@ export type ToTextVoice =
       readonly rate: number;
     };
 
-/** Worker to page: its code runs, the voice is open, the speech of a sentence, the error of aula for the voice or for the text,
- * or an error that stopped the worker. */
+/** Worker to page: the voice is open, the speech of a sentence, or the error of aula for the voice or for the text. */
 export type FromTextVoice =
-  | { readonly kind: "listens" }
   | { readonly kind: "ready" }
   | { readonly kind: "sentence"; readonly sound: SentenceSound }
-  | { readonly kind: "refused"; readonly message: string }
-  | { readonly kind: "crash"; readonly crash: Crash };
+  | { readonly kind: "refused"; readonly message: string };
 
-/** What the worker uses of its global scope. */
-interface TextVoiceScope {
-  readonly store: FileStore;
-  readonly get: (url: string) => Promise<Response>;
-  readonly post: (message: FromTextVoice, transfer: Transferable[]) => void;
-  readonly listen: (listener: (message: ToTextVoice) => void) => void;
-  readonly errors: Parameters<typeof onWorkerError>[0];
-}
-
-/** Runs the voice in a worker: the script of the worker calls it one time. */
-export function serveTextVoice({ store, get, post, listen, errors }: TextVoiceScope): void {
-  onWorkerError(errors, (crash) => {
-    post({ kind: "crash", crash }, []);
-  });
+/** Runs the voice in the worker of `scope`: the script of the worker calls it one time. `store` keeps its files, and `get`
+ * downloads them. */
+export function serveTextVoice(
+  scope: WorkerScope<ToTextVoice, FromTextVoice>,
+  store: FileStore,
+  get: (url: string) => Promise<Response>,
+): void {
+  const post = (message: FromTextVoice, transfer: Transferable[]): void => {
+    scope.postMessage(message, transfer);
+  };
   let voice: TextVoice | null | undefined = null;
   const open = async (options: VoiceOptions, module: string): Promise<void> => {
     const compiled = await loadFile(module, async () => compiledWasm(await get(module)));
@@ -58,7 +50,7 @@ export function serveTextVoice({ store, get, post, listen, errors }: TextVoiceSc
     voice = opened.right;
     post({ kind: "ready" }, []);
   };
-  listen((message) => {
+  serveWorker(scope, (message) => {
     if (message.kind === "open") {
       void open(message.options, message.module);
       return;
@@ -72,5 +64,4 @@ export function serveTextVoice({ store, get, post, listen, errors }: TextVoiceSc
     }
     post({ kind: "sentence", sound: spoken.right }, [spoken.right.samples.buffer]);
   });
-  post({ kind: "listens" }, []);
 }

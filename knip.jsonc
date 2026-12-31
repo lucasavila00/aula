@@ -74,10 +74,6 @@
       // scripts/bundle.ts bundles them by their paths.
       "entry": ["src/{index,worker-file,worklet-file}.ts"],
     },
-    "packages/aula-homepage": {
-      // voice-build.ts names the entry of the page of the voice.
-      "entry": ["src/main-voice.tsx"],
-    },
     "packages/aula-player": {
       // The head script's request for the weight
       // file: early.ts bundles it by its path into the page's head.
