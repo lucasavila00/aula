@@ -47,5 +47,5 @@ const shell = (buttons: readonly string[]): Story => ({
 });
 
 export const NoButton: Story = shell([]);
-export const OneButton: Story = shell(["Invite"]);
+export const OneButton: Story = shell(["Add person"]);
 export const TwoButtons: Story = shell(["Connect your agent", "New project"]);

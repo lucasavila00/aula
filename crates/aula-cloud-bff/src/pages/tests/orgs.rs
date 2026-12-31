@@ -417,8 +417,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             ),
         ),
         ("people/role", json!({ "person": "ana", "role": "writer" })),
-        ("people/invite", json!({ "email": "new@example.com", "role": "reader" })),
-        ("people/cancel-invitation", json!({ "email": "new@example.com", "back": back })),
+        ("people/add", json!({ "email": "new@example.com", "role": "reader" })),
         ("people/remove", json!({ "person": "ana", "back": back })),
         ("org/leave", json!({})),
         ("org/transfer", json!({ "person": "ana" })),
@@ -892,7 +891,7 @@ async fn done(install: &Install) -> Vec<String> {
     items.iter().map(text).collect()
 }
 
-/// The emails that the dialog of an invitation suggests: those of the install, but not those of the organization.
+/// The emails that the dialog **Add person** suggests: those of the install, but not those of the organization.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_admin_gets_the_known_emails_that_are_not_in_the_organization() {
     const KNOWN: &str = "/acme/people/known-emails";
@@ -900,16 +899,12 @@ async fn an_admin_gets_the_known_emails_that_are_not_in_the_organization() {
     for person in ["bruno", "carl", "dora"] {
         install.sign_in(person).await;
     }
-    // Carl and Dora are only in `beta`, which invited two emails. `acme` invited one of these too.
+    // Carl and Dora are only in `beta`.
     install
         .sql(
             "DELETE FROM members WHERE person IN ('carl', 'dora');
              INSERT INTO orgs (id, name) VALUES ('beta', 'Beta');
-             INSERT INTO members (org, person, role) VALUES ('beta', 'carl', 'owner'), ('beta', 'dora', 'reader');
-             INSERT INTO invitations (org, email, role, invited_by, invited_at)
-             SELECT 'beta', email, 'reader', 'carl', now() FROM unnest(ARRAY['eve@other.test', 'zoe@other.test']) email;
-             INSERT INTO invitations (org, email, role, invited_by, invited_at)
-             SELECT id, 'zoe@other.test', 'reader', 'ana', now() FROM orgs WHERE name = 'ACME'",
+             INSERT INTO members (org, person, role) VALUES ('beta', 'carl', 'owner'), ('beta', 'dora', 'reader')",
         )
         .await;
     let emails = async |query: &str| -> Value {
@@ -917,11 +912,10 @@ async fn an_admin_gets_the_known_emails_that_are_not_in_the_organization() {
         assert_eq!(status, StatusCode::OK);
         serde_json::from_slice::<Value>(&body).unwrap()["emails"].take()
     };
-    // Not Ana and Bruno, who are members, and not Zoe, who is invited.
-    assert_eq!(emails("").await, json!(["carl@example.com", "dora@example.com", "eve@other.test"]));
+    // Not Ana and Bruno, who are members.
+    assert_eq!(emails("").await, json!(["carl@example.com", "dora@example.com"]));
     assert_eq!(emails("?q=Dora%40EX").await, json!(["dora@example.com"]));
     assert_eq!(emails("?q=ana").await, json!([]));
-    assert_eq!(emails("?q=zoe").await, json!([]));
 
     // The list has a limit.
     install
@@ -932,91 +926,48 @@ async fn an_admin_gets_the_known_emails_that_are_not_in_the_organization() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_invited_person_is_a_member_at_once_or_at_their_first_sign_in() {
+async fn an_admin_adds_a_person_who_signed_in() {
     let install = Install::new().await;
     let server = &install.server;
     server.sets(|settings| settings.can_auto_join = false).await;
     install.sign_in("carl").await;
     let there = (StatusCode::SEE_OTHER, json!("/acme/people"));
-    let invite = async |email: &str, role: &str| {
-        install.act("people/invite", json!({ "email": email, "role": role })).await
+    let add = async |email: &str, role: &str| {
+        install.act("people/add", json!({ "email": email, "role": role })).await
     };
-    let rows = async || {
-        let (_, props) = install.page("/acme/people").await;
-        let rows = props["people"]["items"].as_array().unwrap().clone();
-        let row = |row: &Value| {
-            let is = if row["id"].is_null() { "invited" } else { "member" };
-            let by = row["roleSet"]["person"].as_str().unwrap_or("nobody");
-            format!(
-                "{} {is} {} {by}",
-                row["email"].as_str().unwrap(),
-                row["role"].as_str().unwrap()
-            )
-        };
-        rows.iter().map(row).collect::<Vec<_>>()
-    };
-    let ana = format!("{ANA} member owner nobody");
-
-    // Carl has an account. Dora has none. An email has no upper case, and a second invitation has another role.
-    assert_eq!(invite("Carl@Example.com ", "admin").await, there);
-    assert_eq!(invite("dora@example.com", "reader").await, there);
-    assert_eq!(invite("DORA@example.com", "writer").await, there);
-    let carl = format!("carl@example.com member admin {ANA}");
-    let dora = format!("dora@example.com invited writer {ANA}");
-    assert_eq!(rows().await, [&*ana, &carl, &dora]);
-
-    let refused = async |email: &str, role: &str| {
-        let (_, page) = invite(email, role).await;
+    let refused = async |email: &str| {
+        let (_, page) = add(email, "reader").await;
         page["props"]["errors"]["email"].as_str().unwrap_or_default().to_owned()
     };
+
+    // An email has no upper case. The person is a member at once.
+    assert_eq!(add("Carl@Example.com ", "admin").await, there);
+    let (_, props) = install.page("/acme/people").await;
+    let row = &props["people"]["items"][1];
+    assert_eq!(
+        (&row["email"], &row["role"], &row["roleSet"]["person"]),
+        (&json!("carl@example.com"), &json!("admin"), &json!(ANA))
+    );
     let member = "carl@example.com is a member. Change the role in the list.";
-    assert_eq!(refused("CARL@example.com", "reader").await, member);
-    for wrong in ["", "dora", "@example.com", "dora@", "dora b@example.com"] {
-        assert_eq!(refused(wrong, "reader").await, "Write an email.", "{wrong}");
-    }
-    assert_eq!(invite("eve@example.com", "owner").await.0, StatusCode::BAD_REQUEST);
-    assert_eq!(rows().await, [&*ana, &carl, &dora]);
+    assert_eq!(refused("CARL@example.com").await, member);
+    assert_eq!(add("carl@example.com", "owner").await.0, StatusCode::BAD_REQUEST);
 
-    // The role of the invitation wins over that of the setting, and the invitation is used one time.
-    server.sets(|settings| settings.can_auto_join = true).await;
-    install.sql("UPDATE orgs SET auto_join = 'admin'").await;
+    // Dora signs in first.
+    let unknown = "Nobody with this email has signed in. Ask them to sign in first, then add them.";
+    assert_eq!(refused("dora@example.com").await, unknown);
     install.sign_in("dora").await;
+    assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin"]);
+    assert_eq!(add("dora@example.com", "writer").await, there);
     assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin", "dora writer"]);
-    assert_eq!(rows().await, [&*ana, &carl, &dora.replace("invited", "member")]);
-
-    // A person with a cancelled invitation does not join. The invitation of another organization stays.
-    let owner = PersonId::of("ana".to_owned());
-    assert!(server.create_org(&address("beta"), "Beta", &owner).await.unwrap());
-    install
-        .sql(
-            "INSERT INTO invitations (org, email, role, invited_by, invited_at)
-             SELECT org, 'eve@example.com', 'writer', 'ana', now() FROM org_addresses WHERE address = 'beta'",
-        )
-        .await;
-    server.sets(|settings| settings.can_auto_join = false).await;
-    assert_eq!(invite("eve@example.com", "reader").await, there);
-    let cancel = json!({ "email": "eve@example.com", "back": "/acme/people" });
-    assert_eq!(install.act("people/cancel-invitation", cancel.clone()).await, there);
-    let gone = install.act("people/cancel-invitation", cancel).await;
-    assert_eq!(gone.0, StatusCode::NOT_FOUND);
-    install.sign_in("eve").await;
-    assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin", "dora writer"]);
-    assert_eq!(members(&install, "beta").await, ["ana owner", "eve writer"]);
 
     assert_eq!(
         done(&install).await,
-        [
-            "cancelled the invitation of eve@example.com",
-            "invited eve@example.com as Reader",
-            "invited dora@example.com as Writer",
-            "invited dora@example.com as Reader",
-            "invited carl@example.com as Admin",
-        ]
-        .map(|text| format!("{ANA} {text}"))
+        ["added dora@example.com as Writer", "added carl@example.com as Admin"]
+            .map(|text| format!("{ANA} {text}"))
     );
 }
 
-/// The keys of a member end when they leave or an organization admin removes them. Only an invitation brings them back.
+/// The keys of a member end when they leave or an organization admin removes them. They come back when an admin adds them.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
     let finance = Finance::new().await;
@@ -1065,7 +1016,7 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
         assert_eq!(asks(&voices).await.status, StatusCode::GONE);
         let answer = said(person, "remote", project.clone()).await;
         assert!(answer.contains("The person is in no organization."), "{answer}");
-        assert!(answer.contains("An admin of an organization can invite them"), "{answer}");
+        assert!(answer.contains("An admin of an organization can add them"), "{answer}");
         let (component, props) = install.page_of(person, "/acme/drafts").await;
         assert_eq!((&*component, &props["status"]), ("Error", &json!(404)));
 
@@ -1074,7 +1025,7 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
         server.add_person(person, &email).await;
         assert!(!members(install, "acme").await.iter().any(|row| row.starts_with(person)));
         let back = json!({ "email": email, "role": "reader" });
-        assert_eq!(install.act("people/invite", back).await, there);
+        assert_eq!(install.act("people/add", back).await, there);
         assert!(members(install, "acme").await.contains(&format!("{person} reader")));
     }
 

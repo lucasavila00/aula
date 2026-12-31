@@ -4,7 +4,7 @@
 | --- | --- |
 | **Reader** | Watch all the videos and all the drafts, read each page of a project, connect an agent, and write issues, comments and answers. |
 | **Writer** | Also make projects, push, publish, make MP4 files, make [narration URLs](#a-narration-url), and change what other people wrote: close an issue, a comment or a draft, and change a name. |
-| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, invite and remove people, and choose who joins. |
+| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, add and remove people, and choose who joins. |
 | **Owner** | Also rename the organization, and transfer it to another member. |
 
 - **A role is for one whole [organization](77-organizations-own-the-projects.md).** A project has no roles. An admin of one organization is not an admin of another one.
@@ -16,19 +16,19 @@
 
 ## Who joins and who goes
 
-- **An organization admin invites an email**, with the role Reader, Writer or Admin. When a person with this email is in aula-cloud, they are a member at once. If not, they become a member at their first sign-in. aula-cloud sends no email.
-- **The field suggests the emails that the install knows:** each person who signed in, and each person whom an organization invited. So an organization admin sees the emails of other organizations too.
-- An invitation is one row for an email in an organization. A second one gives another role. The row goes away when the person joins, or when an organization admin cancels it.
+- **An organization admin adds a person who has an account**, by their email, with the role Reader, Writer or Admin. The person is a member at once.
+- **A person with no account signs in first.** aula-cloud sends no email, so the admin must tell them.
+- **The field suggests the emails of the people of the install.** So an organization admin sees the emails of other organizations too.
 - **An organization admin removes a member, and each member can leave.** The owner does neither: they transfer the organization first.
 - **What the person made stays:** their commits, versions, issues, comments and activity.
-- **Only an invitation brings them back.** An organization that adds each person who signs in does not add them again.
-- The activity of the organization has each invitation, each cancelled one, and each person who left or was removed.
+- **They come back only when an organization admin adds them.** An organization that adds each person who signs in does not add them again.
+- The activity of the organization has each person who was added, was removed or left.
 
 ## Everyone who signs in joins
 
 An organization can add each person who signs in. Its setting **Everyone who signs in joins** has the role that they get: Reader, Writer or Admin. Its first value is **Off**. The owner and the admins change it.
 
-- A person joins at their next sign-in. A member keeps their role, and an invitation gives its own role.
+- A person joins at their next sign-in. A member keeps their role.
 - The switch **Organizations can add everyone who signs in** of the Install Admin Panel lets organizations do this. When it is off, the setting is hidden and does nothing. It keeps its value.
 
 ## An install admin
@@ -60,4 +60,4 @@ A narration URL is a secret URL, for the voices of aula-cloud on the computer of
 
 ## Who a person is
 
-A person is an account, with an id that never changes. The issuer and its subject together find the account. The table `people` has the email, and each sign-in writes it again. Only the invitations and the activity have an email too. So a person keeps their role when their email changes.
+A person is an account, with an id that never changes. The issuer and its subject together find the account. The table `people` has the email, and each sign-in writes it again. Only the activity has an email too. So a person keeps their role when their email changes.

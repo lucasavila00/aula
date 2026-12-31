@@ -81,7 +81,7 @@ rights! {
     ChangeVisibility: "change who watches a project",
     ReadAllNarration: "see the narration of each person",
     ChangeRoles: "see the people and change a role",
-    InvitePeople: "invite a person or cancel an invitation",
+    AddMember: "add a person",
     RemoveMember: "remove a person from the organization",
     ChangeOrgSettings: "change the settings of the organization",
     RenameOrg: "rename the organization",
@@ -111,7 +111,7 @@ impl Right {
             | Self::ChangeVisibility
             | Self::ReadAllNarration
             | Self::ChangeRoles
-            | Self::InvitePeople
+            | Self::AddMember
             | Self::RemoveMember
             | Self::ChangeOrgSettings => Role::Admin,
             Self::RenameOrg | Self::TransferOrg => Role::Owner,

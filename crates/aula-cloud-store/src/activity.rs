@@ -171,17 +171,12 @@ pub enum Action {
         /// The new value.
         became: String,
     },
-    /// An invitation of an email, or a new role of one.
-    PersonInvited {
-        /// The email.
+    /// A new member: an organization admin added them.
+    MemberAdded {
+        /// The email of the person.
         email: String,
-        /// The role that the person gets.
+        /// The role that the person got.
         role: Role,
-    },
-    /// An invitation that an organization admin took back.
-    InvitationCancelled {
-        /// The email.
-        email: String,
     },
     /// A person who is no longer a member: an organization admin removed them.
     MemberRemoved {

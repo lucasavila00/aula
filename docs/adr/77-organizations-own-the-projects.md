@@ -11,7 +11,7 @@ An install of aula-cloud has organizations. An organization has its projects and
 
 Each project is in one organization, and never changes it. A person can be in many organizations, with one account and one sign-in.
 
-One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only four functions add a member: `create_org`, `join_invited` and `join_at_sign_in` of the same file, and `set_owner` (`crates/aula-cloud-bff/src/install_admin_panel.rs`), with which an install admin makes a person the owner. Only `end_membership` takes one out.
+One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only four functions add a member: `create_org` and `join_at_sign_in` of the same file, `add_member` (`crates/aula-cloud-bff/src/people.rs`), with which an organization admin adds a person, and `set_owner` (`crates/aula-cloud-bff/src/install_admin_panel.rs`), with which an install admin makes a person the owner. Only `end_membership` takes one out.
 
 ## How people get an organization
 
@@ -22,7 +22,7 @@ A new install has no organization, and the config names none. Two settings of th
 | **People can make organizations** | A person makes an organization, and is its owner. When it is off, nobody can: an install admin has no exception. |
 | **Organizations can add everyone who signs in** | An organization can [add each person at the sign-in](65-the-roles-in-an-organization.md#everyone-who-signs-in-joins), with a role that it chooses. |
 
-An organization admin can also [invite a person](65-the-roles-in-an-organization.md#who-joins-and-who-goes). This needs no setting.
+An organization admin can also [add a person](65-the-roles-in-an-organization.md#who-joins-and-who-goes). This needs no setting.
 
 The install of a team has one organization, which adds everyone. Then it turns off the first setting. An open install has only the first one.
 

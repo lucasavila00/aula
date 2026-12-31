@@ -395,23 +395,15 @@ pub struct SetRole {
     pub q: Option<String>,
 }
 
-/// Invites the person with an email, and shows the page of the people that has them. When a person with the email is in
-/// aula-cloud, they are a member at once. An email that is invited gets the new role.
+/// Makes the person with an email a member, and shows the page of the people that has them. The person signed in one time or
+/// more.
 #[derive(Deserialize, TS)]
-pub struct Invite {
+pub struct AddMember {
     pub email: String,
     /// Not the owner: only a transfer gives this role.
     pub role: Role,
     /// The search of the page.
     pub q: Option<String>,
-}
-
-/// Takes an invitation back.
-#[derive(Deserialize, TS)]
-pub struct CancelInvitation {
-    pub email: String,
-    /// The page to show again.
-    pub back: String,
 }
 
 /// Removes a member from the organization. The owner cannot be removed.
@@ -1142,8 +1134,8 @@ data! {
     pub struct KnownEmails {
         pub emails: Vec<String>,
     }
-    /// Why the server refused an invitation.
-    pub struct InviteErrors {
+    /// Why the server did not add a person.
+    pub struct AddMemberErrors {
         pub email: String,
     }
     /// Why the server refused the settings of the install: a text for each wrong field.
@@ -2163,8 +2155,7 @@ data! {
         /// A build of an archived project that the person cannot read.
         Hidden,
     }
-    /// The page of the people, only for an organization admin or the owner: each member and each person who is invited, in the
-    /// order of their emails.
+    /// The page of the people, only for an organization admin or the owner: each member, in the order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2173,18 +2164,18 @@ data! {
         /// The name of the organization.
         pub org_name: String,
         pub open_items: OpenItems,
-        /// The link of the [`KnownEmails`] that the organization can invite: `KNOWN_EMAILS`.
+        /// The link of the [`KnownEmails`] that the organization can add: `KNOWN_EMAILS`.
         pub known_emails: String,
         pub people: Page<PersonRow>,
     }
-    /// A member of the organization, or a person who is invited.
+    /// A member of the organization.
     pub struct PersonRow {
-        /// A UUID, for `SetRole`. Null: the person is invited, and is not a member.
-        pub id: Option<String>,
+        /// A UUID, for `SetRole`.
+        pub id: String,
         pub email: String,
         /// Only a transfer changes the role of the owner.
         pub role: Role,
-        /// Who set the role, or who invited the person. Null: nobody changed the first one.
+        /// Who set the role, or who added the person. Null: nobody changed the first one.
         pub role_set: Option<DoneBy>,
         /// Whether the signed-in person can remove this member: not the owner, and not themselves.
         pub removable: bool,

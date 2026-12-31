@@ -169,12 +169,10 @@ aula_inertia::routes! {
 
         // The people and the settings of the organization.
         page "/{org}/people" => PEOPLE(path: OrgPath, query: ListQuery) -> PeopleProps, needs: Right::ChangeRoles;
-        // The emails that the dialog of an invitation suggests.
-        get "/{org}/people/known-emails" => KNOWN_EMAILS(path: OrgPath), needs: Right::InvitePeople;
+        // The emails that the dialog **Add person** suggests.
+        get "/{org}/people/known-emails" => KNOWN_EMAILS(path: OrgPath), needs: Right::AddMember;
         action "/{org}/actions/people/role" => SET_ROLE(path: OrgPath, body: SetRole), needs: Right::ChangeRoles;
-        action "/{org}/actions/people/invite" => INVITE(path: OrgPath, body: Invite), needs: Right::InvitePeople;
-        action "/{org}/actions/people/cancel-invitation"
-            => CANCEL_INVITATION(path: OrgPath, body: CancelInvitation), needs: Right::InvitePeople;
+        action "/{org}/actions/people/add" => ADD_MEMBER(path: OrgPath, body: AddMember), needs: Right::AddMember;
         action "/{org}/actions/people/remove" => REMOVE_MEMBER(path: OrgPath, body: RemoveMember), needs: Right::RemoveMember;
         action "/{org}/actions/org/auto-join" => SET_AUTO_JOIN(path: OrgPath, body: SetAutoJoin), needs: Right::ChangeOrgSettings;
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;

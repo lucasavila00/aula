@@ -650,7 +650,7 @@ impl Tools {
             "Or an install admin can turn on People can make organizations in the Install Admin Panel. The web app shows the organizations of the person"
         };
         format!(
-            "The person is in no organization. An admin of an organization can invite them on its page People. {next}: {page}"
+            "The person is in no organization. An admin of an organization can add them on its page People. {next}: {page}"
         )
     }
 

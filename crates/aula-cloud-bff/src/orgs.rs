@@ -2,7 +2,7 @@
 //! `aula_cloud_store::orgs` has the rows.
 //!
 //! [`Server::memberships`] is the one place that says if a person is a member, and with which role. This file writes who is in an
-//! organization, and who owns it. `people.rs` invites, removes, and changes the other roles.
+//! organization, and who owns it. `people.rs` adds and removes a person, and changes the other roles.
 
 use aula_cloud_contract::{PersonChoice, is_reserved};
 use aula_cloud_rules::Role;
@@ -16,20 +16,6 @@ use crate::projects::no_address;
 use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
-
-/// Makes the person with `email` a member of each organization that invited it, with the role of the invitation.
-pub async fn join_invited(change: &mut PgConnection, person: &PersonId, email: &str) -> Result<()> {
-    sqlx::query!(
-        "WITH invited AS (DELETE FROM invitations WHERE email = $2 RETURNING *)
-         INSERT INTO members (org, person, role, role_by, role_at)
-         SELECT org, $1, role, invited_by, invited_at FROM invited ON CONFLICT DO NOTHING",
-        person.key(),
-        email,
-    )
-    .execute(change)
-    .await?;
-    Ok(())
-}
 
 /// Takes the person `person` out of `org`. `false`: they are not a member, or they are the owner. Nothing changes then.
 pub async fn end_membership(change: &mut PgConnection, org: &OrgId, person: &str) -> Result<bool> {
@@ -57,15 +43,13 @@ pub fn new_address(text: &str) -> Result<OrgAddress, String> {
 }
 
 impl Server {
-    /// Puts a person who signs in, in each organization that invited their email, and then in each one that adds everyone. A
-    /// member keeps their role. A person who left an organization, or was removed, comes back only with an invitation.
+    /// Puts a person who signs in, in each organization that adds everyone. A member keeps their role. A person who left an
+    /// organization, or was removed, comes back only when an admin adds them.
     pub async fn join_at_sign_in(
         &self,
         change: &mut PgConnection,
         person: &PersonId,
-        email: &str,
     ) -> Result<()> {
-        join_invited(change, person, email).await?;
         if !self.store.settings.now().can_auto_join {
             return Ok(());
         }

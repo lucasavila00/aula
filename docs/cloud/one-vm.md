@@ -112,9 +112,10 @@ The person gets an email with a link that works for 12 hours. They choose a pass
 
 Then the person:
 
-1. Opens `https://videos.example.com`, signs in and makes an organization. Its projects are only for its members. To have a person in your organization, [invite them there](install.md#invite-remove-and-leave) too.
-2. In claude.ai, opens **Settings**, then **Connectors**, adds a custom connector with the URL `https://videos.example.com/mcp`, and signs in.
-3. Asks Claude to make a video.
+1. Opens `https://videos.example.com` and signs in.
+2. Makes an organization. Or you [add them to yours](install.md#add-remove-and-leave), after they signed in. The projects of an organization are only for its members.
+3. In claude.ai, opens **Settings**, then **Connectors**, adds a custom connector with the URL `https://videos.example.com/mcp`, and signs in.
+4. Asks Claude to make a video.
 
 A person who loses their password selects **Forgot Password?** on the page of the sign-in.
 

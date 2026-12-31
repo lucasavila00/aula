@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO members (org, person, role, role_by, role_at) VALUES ($1, $2, $3, $4, now())\n             ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0bbd6e7de14883f3b2b7bb8bd48486fbd61589688117bed767d52c03f804cc9f"
+}

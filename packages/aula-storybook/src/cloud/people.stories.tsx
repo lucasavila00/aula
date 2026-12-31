@@ -1,9 +1,9 @@
-// The page People of the aula-cloud web app: a page in the middle of a long list, with long emails, the dialog of an invitation
-// and that of a removal. The first page is in the aula-cloud happy path. Look at each at 1280 px and at 390 px.
+// The page People of the aula-cloud web app: a page in the middle of a long list, with long emails, the dialog that adds a
+// person and that of a removal. The first page is in the aula-cloud happy path. Look at each at 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { InviteErrors } from "aula-cloud-client/contract";
+import type { AddMemberErrors } from "aula-cloud-client/contract";
 import { People } from "aula-cloud-client";
 import { longPeople, people } from "../happy-path/people.ts";
 import { BEN } from "../happy-path/team.ts";
@@ -26,16 +26,16 @@ export const LongList: Story = { args: longPeople };
 export const OnlyTheOwner: Story = {
   args: { ...people, people: { ...people.people, items: people.people.items.slice(0, 1), total: 1 } },
 };
-export const Invites: Story = {
+export const Adds: Story = {
   args: people,
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Invite" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Add person" }));
     await screen.findByRole("dialog");
   },
 };
 const LONG_KNOWN = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 /** The field suggests the emails that the server knows. */
-export const InviteSuggests: Story = {
+export const AddSuggests: Story = {
   args: people,
   render: (args) => (
     <PageStory
@@ -48,14 +48,14 @@ export const InviteSuggests: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Invite" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Add person" }));
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.type(dialog.getByRole("combobox", { name: "Email" }), "a");
     await screen.findByRole("option", { name: "eva@acme.test" });
   },
 };
-/** The refusal of the server is at the field, which has the focus. */
-export const InvitesMember: Story = {
+/** The error of the server is at the field, which has the focus. */
+export const AddsWithNoAccount: Story = {
   args: people,
   render: (args) => (
     <PageStory
@@ -63,15 +63,17 @@ export const InvitesMember: Story = {
       name="People"
       props={args}
       post={async (_action, _params, _body, options) => {
-        options?.onError?.({ email: `${BEN} is a member. Change the role in the list.` } satisfies InviteErrors);
+        options?.onError?.({
+          email: "Nobody with this email has signed in. Ask them to sign in first, then add them.",
+        } satisfies AddMemberErrors);
       }}
     />
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Invite" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Add person" }));
     const dialog = within(await screen.findByRole("dialog"));
-    await userEvent.type(dialog.getByRole("combobox", { name: "Email" }), BEN);
-    await userEvent.click(dialog.getByRole("button", { name: "Invite" }));
+    await userEvent.type(dialog.getByRole("combobox", { name: "Email" }), "elena@acme.test");
+    await userEvent.click(dialog.getByRole("button", { name: "Add" }));
   },
 };
 export const AsksRemove: Story = {

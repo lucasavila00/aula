@@ -29,14 +29,13 @@ const OF_WRITERS: [Name; 11] = [
     Name::MOVE_RUN_TO_TOP,
 ];
 /// The rows that a writer cannot use.
-const OF_ADMINS: [Name; 9] = [
+const OF_ADMINS: [Name; 8] = [
     Name::ARCHIVE_PROJECT,
     Name::SET_VISIBILITY,
     Name::PEOPLE,
     Name::KNOWN_EMAILS,
     Name::SET_ROLE,
-    Name::INVITE,
-    Name::CANCEL_INVITATION,
+    Name::ADD_MEMBER,
     Name::REMOVE_MEMBER,
     Name::SET_AUTO_JOIN,
 ];
@@ -196,8 +195,7 @@ impl Examples<'_> {
             Name::ANSWER_COMMENT => action!(ANSWER_COMMENT),
             Name::CHANGE_COMMENT => action!(CHANGE_COMMENT),
             Name::SET_ROLE => action!(SET_ROLE),
-            Name::INVITE => action!(INVITE),
-            Name::CANCEL_INVITATION => action!(CANCEL_INVITATION),
+            Name::ADD_MEMBER => action!(ADD_MEMBER),
             Name::REMOVE_MEMBER => action!(REMOVE_MEMBER),
             Name::LEAVE_ORG => action!(LEAVE_ORG),
             Name::SET_AUTO_JOIN => action!(SET_AUTO_JOIN),

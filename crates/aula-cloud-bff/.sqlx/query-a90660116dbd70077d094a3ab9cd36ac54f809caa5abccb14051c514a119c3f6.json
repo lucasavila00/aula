@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT email FROM people\n             WHERE has_words($2, email)\n               AND email NOT IN (SELECT email FROM members JOIN people ON people.id = person WHERE org = $1)\n             ORDER BY email LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a90660116dbd70077d094a3ab9cd36ac54f809caa5abccb14051c514a119c3f6"
+}

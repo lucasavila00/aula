@@ -102,7 +102,7 @@ import { NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
-import { InvitePerson, MembersTable } from "./people.tsx";
+import { AddPerson, MembersTable } from "./people.tsx";
 import { PAGE_KIND, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { inQuery, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
@@ -1755,7 +1755,7 @@ export function InstallActivity({
   );
 }
 
-/** The page of the people, only for an organization admin and the owner: each member and each person who is invited, in the order of
+/** The page of the people, only for an organization admin and the owner: each member, in the order of
  * their emails. */
 export function People({
   capabilities,
@@ -1775,7 +1775,7 @@ export function People({
       tab="people"
       title="People"
       tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
-      actions={<InvitePerson capabilities={capabilities} org={page.org} knownEmails={knownEmails} />}
+      actions={<AddPerson capabilities={capabilities} org={page.org} knownEmails={knownEmails} />}
     >
       <ListHead search={search} />
       {people.items.length === 0 ? (

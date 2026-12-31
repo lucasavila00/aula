@@ -1,5 +1,5 @@
-//! The people of an organization: the tables `members` and `invitations`, and the page that lists them. `orgs.rs` writes a row
-//! when a person joins or leaves.
+//! The people of an organization: the table `members`, and the page that lists them. `orgs.rs` writes a row when a person
+//! joins at the sign-in or leaves.
 
 use aula_cloud_contract::{Page, PersonRow};
 use aula_cloud_rules::Role;
@@ -11,15 +11,24 @@ use axum::http::StatusCode;
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::orgs::{end_membership, join_invited};
+use crate::orgs::end_membership;
 use crate::paging::{cursor_of, page};
 use crate::roles::{Allowed, RoleColumn, column};
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
-/// The most emails that the dialog of an invitation suggests.
+/// The most emails that the dialog **Add person** suggests.
 const SUGGESTED: i64 = 8;
+
+/// What [`Server::add_member`] did.
+pub enum Added {
+    Joined,
+    /// The person was a member already, and nothing changes.
+    IsMember,
+    /// Nobody with the email signed in.
+    NoAccount,
+}
 
 /// The answer to a change that only the owner and an install admin can do.
 fn of_owner() -> Reply {
@@ -32,29 +41,24 @@ fn no_person() -> Reply {
 }
 
 impl Server {
-    /// The members of the organization of `by` and the people it invited whose email has `words`, in the order of their emails.
+    /// The members of the organization of `by` whose email has `words`, in the order of their emails.
     async fn rows_of_people(&self, by: &Allowed, words: &[String]) -> Result<Vec<PersonRow>> {
         let rows = sqlx::query!(
-            r#"SELECT id AS "id?", email AS "email!", role AS "role!: RoleColumn", set_at,
-                 (SELECT setters.email FROM people setters WHERE setters.id = set_by) AS set_by
-               FROM (
-                 SELECT id, email, role, role_by AS set_by, role_at AS set_at
-                 FROM members JOIN people ON people.id = person WHERE org = $1
-                 UNION ALL SELECT NULL, email, role, invited_by, invited_at FROM invitations WHERE org = $1
-               ) all_people
-               WHERE has_words($2, email) ORDER BY email, id"#,
+            r#"SELECT id, email, role AS "role: RoleColumn", role_at,
+                 (SELECT setters.email FROM people setters WHERE setters.id = role_by) AS role_by
+               FROM members JOIN people ON people.id = person
+               WHERE org = $1 AND has_words($2, email) ORDER BY email, id"#,
             by.org.id.key(),
             words,
         )
         .fetch_all(&self.store.database)
         .await?;
         let rows = rows.into_iter().map(|row| PersonRow {
-            removable: row.role.0 != Role::Owner
-                && row.id.as_deref().is_some_and(|id| id != by.person.id.key()),
+            removable: row.role.0 != Role::Owner && row.id != by.person.id.key(),
             id: row.id,
             email: row.email,
             role: row.role.0,
-            role_set: done_by(row.set_by, row.set_at),
+            role_set: done_by(row.role_by, row.role_at),
         });
         Ok(rows.collect())
     }
@@ -112,15 +116,13 @@ impl Server {
         Ok(())
     }
 
-    /// The emails with `words` of the people of the install, and of those that an organization invited, in their order. Those of
-    /// the organization of `by` are not there.
+    /// The emails with `words` of the people of the install, in their order. Those of the organization of `by` are not there.
     pub async fn known_emails(&self, by: &Allowed, words: &[String]) -> Result<Vec<String>> {
         sqlx::query_scalar!(
-            r#"SELECT email AS "email!" FROM (SELECT email FROM people UNION SELECT email FROM invitations) known
-               WHERE has_words($2, email) AND email NOT IN (
-                 SELECT email FROM members JOIN people ON people.id = person WHERE org = $1
-                 UNION ALL SELECT email FROM invitations WHERE org = $1
-               ) ORDER BY email LIMIT $3"#,
+            "SELECT DISTINCT email FROM people
+             WHERE has_words($2, email)
+               AND email NOT IN (SELECT email FROM members JOIN people ON people.id = person WHERE org = $1)
+             ORDER BY email LIMIT $3",
             by.org.id.key(),
             words,
             SUGGESTED,
@@ -129,60 +131,39 @@ impl Server {
         .await
     }
 
-    /// Invites `email`, which is in lower case, or gives its invitation a new role. When a person has the email, they are a member
-    /// at once: the newest account, when more than one has it. `false`: this person is a member, and nothing changes.
-    pub async fn invite(&self, by: &Allowed, email: &str, role: Role) -> Result<bool, Failure> {
-        let (org, inviter) = (&by.org.id, by.person.id.key());
+    /// Makes the person with `email`, which is in lower case, a member: the newest account, when more than one has it.
+    pub async fn add_member(
+        &self,
+        by: &Allowed,
+        email: &str,
+        role: Role,
+    ) -> Result<Added, Failure> {
+        let org = &by.org.id;
         let mut change = self.store.database.begin().await?;
-        let person = sqlx::query!(
-            r#"SELECT id AS "id: PersonId", EXISTS (SELECT FROM members WHERE org = $1 AND person = id) AS "is_member!"
-               FROM people WHERE email = $2 ORDER BY created_at DESC LIMIT 1"#,
-            org.key(),
+        let person = sqlx::query_scalar!(
+            "SELECT id FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1",
             email,
         )
         .fetch_optional(&mut *change)
         .await?;
-        if person.as_ref().is_some_and(|person| person.is_member) {
-            return Ok(false);
-        }
-        sqlx::query!(
-            "INSERT INTO invitations (org, email, role, invited_by, invited_at) VALUES ($1, $2, $3, $4, now())
-             ON CONFLICT (org, email) DO UPDATE
-             SET role = excluded.role, invited_by = excluded.invited_by, invited_at = excluded.invited_at",
+        let Some(person) = person else { return Ok(Added::NoAccount) };
+        let added = sqlx::query!(
+            "INSERT INTO members (org, person, role, role_by, role_at) VALUES ($1, $2, $3, $4, now())
+             ON CONFLICT DO NOTHING",
             org.key(),
-            email,
+            person,
             column(role),
-            inviter,
+            by.person.id.key(),
         )
         .execute(&mut *change)
         .await?;
-        if let Some(person) = person {
-            join_invited(&mut change, &person.id, email).await?;
+        if added.rows_affected() == 0 {
+            return Ok(Added::IsMember);
         }
-        let action = Action::PersonInvited { email: email.to_owned(), role };
+        let action = Action::MemberAdded { email: email.to_owned(), role };
         record_of_org(&mut change, by.in_web_app(), org, &action).await?;
         change.commit().await?;
-        Ok(true)
-    }
-
-    /// Takes the invitation of `email` back. `false`: there is none.
-    pub async fn cancel_invitation(&self, by: &Allowed, email: &str) -> Result<bool, Failure> {
-        let org = &by.org.id;
-        let mut change = self.store.database.begin().await?;
-        let cancelled = sqlx::query!(
-            "DELETE FROM invitations WHERE org = $1 AND email = $2",
-            org.key(),
-            email,
-        )
-        .execute(&mut *change)
-        .await?;
-        if cancelled.rows_affected() == 0 {
-            return Ok(false);
-        }
-        let action = Action::InvitationCancelled { email: email.to_owned() };
-        record_of_org(&mut change, by.in_web_app(), org, &action).await?;
-        change.commit().await?;
-        Ok(true)
+        Ok(Added::Joined)
     }
 
     /// Takes the person `id` out of the organization. It does not end the owner, and a person leaves with
