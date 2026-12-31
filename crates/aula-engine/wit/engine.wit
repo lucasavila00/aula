@@ -526,7 +526,7 @@ interface engine {
   enum code-background { rectangle, window }
   /// The settings of `code` (Manim's `Code`). A colour that is none is that of the highlighted code.
   /// The panel behind the code (Manim's `background_config`).
-  record code-background-config {
+  record code-panel-settings {
     buff: f64,
     fill-color: option<color>,
     fill-opacity: f64,
@@ -535,13 +535,13 @@ interface engine {
     corner-radius: f64,
   }
   /// The text of the code (Manim's `paragraph_config`).
-  record code-paragraph-config { font-size: f64, line-spacing: f64 }
+  record code-text-settings { font-size: f64, line-spacing: f64 }
   record code-settings {
     add-line-numbers: bool,
     line-numbers-from: s64,
     background: code-background,
-    background-config: code-background-config,
-    paragraph-config: code-paragraph-config,
+    background-config: code-panel-settings,
+    paragraph-config: code-text-settings,
     /// The face of the code: the mono role unless it names another family or role.
     face: face-style,
   }
