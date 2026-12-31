@@ -48,14 +48,18 @@ test("at the end of a video, the next one of its playlist is one link; a seek hi
 });
 
 test("the seek bar moves from the position of the player, not from the last place that it showed", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: 0 });
   await playEnd(page, "first-video/");
   const count = end(page).getByText("Up next in");
   const seekBar = page.locator("main .seek");
   const width = await seekBar.evaluate((bar) => bar.clientWidth);
-  for (const toEnd of [() => seekBar.press("End"), () => seekBar.click({ position: { x: width - 1, y: 4 } })]) {
+  for (const [minute, toEnd] of [
+    [1, () => seekBar.press("End")],
+    [2, () => seekBar.click({ position: { x: width - 1, y: 4 } })],
+  ] as const) {
+    await end(page).getByRole("button", { name: "Cancel", exact: true }).click();
     // No animation frame comes after Watch again, so the bar still has the value of the end.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.clock.pauseAt(minute * 60_000);
     await page.locator("main .play").click();
     await expect(count).toHaveCount(0);
     await toEnd();
