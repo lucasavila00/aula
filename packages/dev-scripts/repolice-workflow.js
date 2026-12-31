@@ -1,6 +1,7 @@
 // One run of repolice (repolice-crates/repolice-cli), as a script for the Workflow tool of Claude Code: `scriptPath` is
-// this file. It starts one Sonnet agent for each pair to check, and one Opus agent for each accused pair. Commit all
-// changes before it, and change no code before it ends. Then do what prompts/fixer.md of repolice-cli says. To continue a run that stopped, start it again.
+// this file. It starts one Sonnet agent for each pair to check, and one Opus agent for each accused pair. An AI with no
+// such tool starts the agents itself, as prompts/run.md of repolice-cli says. Commit all changes before it, and change no
+// code before it ends. Then do what prompts/fixer.md of repolice-cli says. To continue a run that stopped, start it again.
 // The functions agent, pipeline and log come from the tool. A script of the tool has no files and no Node.
 export const meta = {
   name: "repolice",

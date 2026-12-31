@@ -26,7 +26,7 @@ The commands of a person or an agent:
 | `pnpm build:cloud-images` | The two Docker images of aula-cloud | The jobs `cloud` and `one-vm`, and a release |
 | `pnpm bench`, `pnpm bench:fps`, `pnpm bench:stress` | [The benchmarks](#benchmarks) and [the stress bench](#the-stress-bench) | `bench` and `bench:stress`, only by hand |
 | `pnpm api-surface <crate>` | All that a crate exports, in one Markdown file ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)) | No |
-| `pnpm repolice <command>` | It keeps the state of [repolice](../../repolice-crates/repolice-cli/README.md): the check of each rule of `repolice/rules/` against each package, by agents. Claude Code starts the agents with `repolice-workflow.js` | No |
+| `pnpm repolice <command>` | It keeps the state of [repolice](../../repolice-crates/repolice-cli/README.md): the check of each rule of `repolice/rules/` against each package, by agents. Each AI that starts the agents follows the `prompts/run.md` of repolice; the Workflow tool of Claude Code has `repolice-workflow.js` | No |
 | `node packages/dev-scripts/cloud-sample.ts` | Two sample videos in the aula-cloud of `compose.yaml` ([the guide](../../docs/cloud/compose.md)) | No |
 
 The scripts that only CI and a release call:
