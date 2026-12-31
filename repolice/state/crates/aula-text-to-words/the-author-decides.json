@@ -1,0 +1,56 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "35778e5f8cac003d228b946c569ef51ccd62e298",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/gender.rs",
+      "line": 30,
+      "code": "    let fits = ends.filter(|(end, _)| word.len() > end.len() && word.ends_with(end));",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "For a noun that is not in the gender exceptions list, it infers the noun's gender from a suffix of the word, so a number before that noun is read with the guessed gender instead of refused."
+    },
+    {
+      "file": "src/gender.rs",
+      "line": 126,
+      "code": "        || has(gender.before_year, before) && !counted",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "It uses a list of preceding words to decide that a four-digit number is a year, choosing the self-naming masculine gender from context rather than refusing the year and quantity meanings."
+    },
+    {
+      "file": "src/gender.rs",
+      "line": 196,
+      "code": "                () if one.ends_with(\"as\") || one.ends_with('a') => Some(Feminine),",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It infers the feminine gender of an adjective, and then of the number, from the ending of the word after the number instead of refusing when the gender is not explicit."
+    },
+    {
+      "file": "src/marks.rs",
+      "line": 101,
+      "code": "    let starter = has(facts.starters, word) && !without_closing(next).ends_with('.');",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It looks up the word after a point in the starters list to decide whether the point ends the sentence, so a name whose next word is in that list is cut without an error."
+    },
+    {
+      "file": "src/forms.rs",
+      "line": 469,
+      "code": "    if same || !counts_a_noun(found) { Ok(year) } else { Err(OtherForm) }",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "It chooses between the year and quantity readings of an English four-digit number by inspecting the surrounding words in counts_a_noun, and treats every multiple of 100 as having the same reading instead of refusing."
+    },
+    {
+      "file": "src/maths.rs",
+      "line": 162,
+      "code": "    let word = letters.len() == 3 && letters != \"sin\" && has(facts.function_words, letters);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It uses a list of function words and the length of the letter run to decide whether two or three letters in a formula are a word or a product, giving another reading when the letters are not in the list."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 384,
+      "code": "    let rank = |one: &Answer| (one.length, one.words.is_ok(), one.name != WORDS);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It scores all matching forms by length, by whether they are read, and by whether they are the generic words row, and silently takes the highest-scoring meaning when several forms match."
+    }
+  ]
+}
