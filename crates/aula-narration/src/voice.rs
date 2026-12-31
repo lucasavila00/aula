@@ -34,7 +34,7 @@ use crate::stored::SpeechKey;
 use crate::text::{Reader, check_symbols};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
-pub const SENTENCE_MEMORY: u64 = 120 << 20;
+pub const SENTENCE_MEMORY: u64 = 150 << 20;
 
 /// The first one of `files`, which each language has. `cloud` is the origin of the aula-cloud install that has it.
 fn first(files: &[Pin], cloud: Option<&str>) -> HostedFile {
