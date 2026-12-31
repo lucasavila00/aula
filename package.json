@@ -28,6 +28,7 @@
     "lint": "oxlint --type-aware --deny-warnings packages examples fixtures projects",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
+    "repolice": "cargo run --quiet --locked -p repolice-cli --",
     "api-surface": "node packages/dev-scripts/api-surface.ts",
     "check:static": "node packages/dev-scripts/check-static.ts",
     "check:bundles": "node packages/dev-scripts/check-bundles.ts",

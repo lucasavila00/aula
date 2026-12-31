@@ -26,9 +26,10 @@
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
 # aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
 # aula-cloud-git-build (the git + build server, with the runner of a build: the packages, the program and the limits).
+# repolice-crates/ is no part of aula: repolice (the check of the rules of a repository by agents) moves to its own repository.
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "repolice-crates/*"]
 
 [workspace.package]
 version = "0.1.0"

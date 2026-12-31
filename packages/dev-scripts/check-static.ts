@@ -91,13 +91,15 @@ const readmes: Check[] = hasCargo
       {
         name: "crate READMEs",
         fix: "cargo rdme, in the folder of the crate",
-        commands: readdirSync(path.join(root, "crates"), { withFileTypes: true })
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => ({
-            command: "cargo",
-            args: ["rdme", "--check"],
-            cwd: path.join(root, "crates", entry.name),
-          })),
+        commands: ["crates", "repolice-crates"].flatMap((folder) =>
+          readdirSync(path.join(root, folder), { withFileTypes: true })
+            .filter((entry) => entry.isDirectory())
+            .map((entry) => ({
+              command: "cargo",
+              args: ["rdme", "--check"],
+              cwd: path.join(root, folder, entry.name),
+            })),
+        ),
       },
     ]
   : [];
