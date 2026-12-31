@@ -33,7 +33,7 @@ const bar: InstallSettingsProps["bar"] = {
   org: null,
   ...NO_RIGHTS,
   installAdmin: true,
-  up: { project: null, href: "/", level: null },
+  up: null,
 };
 
 const settings: InstallSettingsProps = {
@@ -113,9 +113,8 @@ const NO_ROWS = { items: [], total: 0, start: 0, size: 10, previousCursor: null,
 const did = (person: string, time: string, text: string): ActivityRow => ({
   person,
   platform: "web",
-  text,
+  text: { before: text, link: null, after: "" },
   times: 1,
-  href: null,
   time,
 });
 const activity: InstallActivityProps = {

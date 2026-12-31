@@ -64,7 +64,6 @@ export const TableRows: Story = {
   ),
 };
 
-/** The last row opens nothing. */
 export const ListRows: Story = {
   render: () => (
     <LayerCard render={<ul />}>
@@ -75,7 +74,6 @@ export const ListRows: Story = {
           {menu(title)}
         </LinkRow>
       ))}
-      <LinkRow as="li">This video is deleted</LinkRow>
     </LayerCard>
   ),
 };

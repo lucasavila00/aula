@@ -40,7 +40,7 @@ use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
 use self::video::bar_of_error;
-use self::view::{View, bar_below_projects, bar_of_no_org, page_head};
+use self::view::{View, bar_below_projects, bar_of_no_member, page_head, root};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::media::UNLISTED;
@@ -198,10 +198,10 @@ impl App for WebApp {
                 let bar = bar_of_error(&view, request.url.path()).await.ok().flatten();
                 bar.unwrap_or_else(|| bar_below_projects(&self.server, &view.member))
             }
-            None => bar_of_no_org(&self.server, person.as_ref()),
+            None => bar_of_no_member(&self.server, person.as_ref()),
         };
-        // The bar has the home page.
-        let back = request.sender().filter(|page| *page != bar.home);
+        // The page has a link to `/` too.
+        let back = request.sender().filter(|page| *page != root());
         let head = page_head(&[&format!("Error {}", status.as_u16())]);
         ErrorProps { bar, head, status: status.as_u16(), message, back }
     }

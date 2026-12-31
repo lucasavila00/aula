@@ -804,9 +804,7 @@ data! {
     pub struct TopBarData {
         /// The address of the organization of the page, or null when the person is not a member of it.
         pub org: Option<String>,
-        /// The link of the mark of aula: the list of the projects of the organization.
-        pub home: String,
-        /// The way up of the page, or null on the first page of the person.
+        /// The way up of the page, or null. It is never `/`: the mark of aula opens that on each page.
         pub up: Option<TopBarUp>,
         /// The draft that a person can review from the page of a video or of a build, or null.
         pub draft: Option<TopBarDraft>,
@@ -826,7 +824,7 @@ data! {
     }
     /// The way up of a page: its place in the app, which is the same from wherever a person came.
     pub struct TopBarUp {
-        /// The name of the project; null for the list of the projects and for `/`, the list of the organizations.
+        /// The name of the project; null for the list of the projects.
         pub project: Option<String>,
         /// The project, its tab that has the page, or the list.
         pub href: String,
@@ -2031,14 +2029,24 @@ data! {
         pub person: String,
         pub platform: Platform,
         /// What the person or their agent did, for example "created the project Finance".
-        pub text: String,
+        pub text: ActivityText,
         /// How many times in a row they did it.
         pub times: usize,
-        /// The page of the project, the draft or the video that `text` names. Null when it is not there now,
-        /// or when `text` names no such thing.
-        pub href: Option<String>,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
+    }
+    /// The sentence of an action. Its three parts together are the text.
+    pub struct ActivityText {
+        pub before: String,
+        /// The project, the draft, the video, the build, the download or the run that the action is about. Null when it has
+        /// no page now, or when there is no such thing: `before` then has all of the sentence.
+        pub link: Option<ActivityLink>,
+        pub after: String,
+    }
+    /// The name of a thing in the text of an action, and its page.
+    pub struct ActivityLink {
+        pub name: String,
+        pub href: String,
     }
     /// The page Narration: the use of the voices that cost money. A person sees their own use, and an organization admin that of all the
     /// people of the organization.

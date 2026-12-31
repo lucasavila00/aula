@@ -34,7 +34,7 @@ use axum::http::HeaderMap;
 use super::changes::base_of;
 use super::drafts::{draft_href, level_of};
 use super::history::version_level;
-use super::view::{Passed, View, bar_of_stranger, missing, page_head, path_of, project_href};
+use super::view::{Passed, View, bar_of_no_member, missing, page_head, path_of, project_href};
 use super::{Stranger, Visitor, WebApp};
 use crate::answer::Failure;
 use crate::embed::code;
@@ -313,7 +313,7 @@ async fn page_of_stranger(
         after = after_video(server, &site, &video.id, link, files).await?;
     }
     Ok(WatchProps {
-        bar: TopBarData { up, ..bar_of_stranger(server, stranger) },
+        bar: TopBarData { up, ..bar_of_no_member(server, stranger.person.as_ref()) },
         head: PageHead { title: video.title, description: video.description },
         frame,
         after,

@@ -1,4 +1,4 @@
-// The top bar of the aula-cloud web app, one line on each page. At the left it has aula's mark (the list of the projects)
+// The top bar of the aula-cloud web app, one line on each page. At the left it has aula's mark, which opens `/`,
 // and the way up; at the right, the avatar. It draws only the data that it gets.
 //
 // The way up of a page directly below a project is one link: the type of the level above and its name. A page with a level
@@ -46,8 +46,7 @@ export interface TopBarProps {
 export const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
 
-/** The link to the level above the page: "‹ Your organizations", "‹ Projects", or "‹ Project" and the name of the
- * project. A long name is cut. */
+/** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A long name is cut. */
 function Up({
   capabilities,
   up,
@@ -65,7 +64,7 @@ function Up({
     >
       <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
       {up.project == null ? (
-        <span className="font-semibold">{up.href === "/" ? "Your organizations" : "Projects"}</span>
+        <span className="font-semibold">Projects</span>
       ) : (
         <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
           <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">
@@ -316,7 +315,7 @@ export function TopBar({
             variant="ghost"
             shape="square"
             className={mark}
-            href={data.home}
+            to="/"
             aria-label="Home"
           >
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}

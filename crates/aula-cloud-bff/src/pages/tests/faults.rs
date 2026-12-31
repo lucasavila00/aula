@@ -29,8 +29,7 @@ fn failed((status, page): (StatusCode, Value), url: &str, user: Option<&str>) {
     let props = &page["props"];
     assert_eq!((&props["status"], &props["message"]), (&json!(500), &json!(SAID)));
     assert_eq!(props["back"], "/acme/projects/finance/drafts?a=1");
-    let home = if user.is_some() { "/acme" } else { "/" };
-    assert_eq!((&props["bar"]["user"], &props["bar"]["home"]), (&json!(user), &json!(home)));
+    assert_eq!(props["bar"]["user"], json!(user));
 }
 
 #[tokio::test(flavor = "multi_thread")]

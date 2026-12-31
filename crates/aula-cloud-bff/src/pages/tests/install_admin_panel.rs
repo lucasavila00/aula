@@ -57,7 +57,7 @@ impl Install {
         let (_, props) = self.page_of("maria", ACTIVITY).await;
         let rows = props["activity"]["items"].as_array().unwrap();
         let text = |row: &Value, field: &str| row[field].as_str().unwrap().to_owned();
-        rows.iter().map(|row| (text(row, "person"), text(row, "text"))).collect()
+        rows.iter().map(|row| (text(row, "person"), text_of_action(row))).collect()
     }
 }
 
@@ -320,7 +320,7 @@ async fn the_activity_of_the_install_is_in_pages() {
     }
     let texts = |props: &Value| {
         let rows = props["activity"]["items"].as_array().unwrap();
-        rows.iter().map(|row| row["text"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        rows.iter().map(text_of_action).collect::<Vec<_>>()
     };
     let (_, first) = install.page_of("maria", ACTIVITY).await;
     assert_eq!(texts(&first).len(), 10);

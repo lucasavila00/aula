@@ -9,7 +9,7 @@ use aula_cloud_contract::{
     TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_rules::sites::SiteFile;
-use aula_cloud_store::orgs::{Org, OrgAddress};
+use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::settings::Settings;
@@ -18,7 +18,6 @@ use aula_contract::SiteVideo;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
-use super::Stranger;
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
@@ -96,27 +95,15 @@ pub fn version_of(version: &VersionRow) -> aula_cloud_contract::Version {
     }
 }
 
-/// Whose top bar it is.
-enum BarOf<'a> {
-    Member(&'a Member),
-    /// The page of an organization, or of none, for a person who is not a member, or with no sign-in.
-    Stranger(Option<&'a Org>, Option<&'a Person>),
-}
-
-/// The top bar of a page below `up`, of no project.
-fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
+/// The top bar of a page of no organization, or of one where the person is not a member. `None`: no sign-in.
+pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData {
     let web_app = &server.web_app;
-    let (member, org, person) = match of {
-        BarOf::Member(member) => (Some(*member), Some(&member.org), Some(&member.person)),
-        BarOf::Stranger(org, person) => (None, *org, *person),
-    };
     TopBarData {
-        org: member.map(|member| member.org.address.to_string()),
-        home: org.map_or_else(root, |org| home(&org.address)),
-        up,
+        org: None,
+        up: None,
         draft: None,
         user: person.map(|person| person.email.clone()),
-        rights: member.map(|member| member.role.rights()).unwrap_or_default(),
+        rights: Vec::new(),
         install_admin: person.is_some_and(|person| server.opens_install_admin_panel(person)),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
@@ -132,6 +119,16 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
     }
 }
 
+/// The top bar of a page of the organization of `member`, below `up`.
+fn bar_of(server: &Server, member: &Member, up: Option<TopBarUp>) -> TopBarData {
+    TopBarData {
+        org: Some(member.org.address.to_string()),
+        up,
+        rights: member.role.rights(),
+        ..bar_of_no_member(server, Some(&member.person))
+    }
+}
+
 /// The bar of a page of `project`.
 fn of_project(bar: TopBarData, project: &Project) -> TopBarData {
     TopBarData { archived: project.archived.is_some(), ..bar }
@@ -140,17 +137,7 @@ fn of_project(bar: TopBarData, project: &Project) -> TopBarData {
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.
 pub fn bar_below_projects(server: &Server, member: &Member) -> TopBarData {
     let up = TopBarUp { project: None, href: home(&member.org.address), level: None };
-    bar_of(server, &BarOf::Member(member), Some(up))
-}
-
-/// The top bar of a page of an organization for anyone.
-pub fn bar_of_stranger(server: &Server, Stranger { org, person }: &Stranger) -> TopBarData {
-    bar_of(server, &BarOf::Stranger(Some(org), person.as_ref()), None)
-}
-
-/// The top bar of a page of no organization.
-pub fn bar_of_no_org(server: &Server, person: Option<&Person>) -> TopBarData {
-    bar_of(server, &BarOf::Stranger(None, person), None)
+    bar_of(server, member, Some(up))
 }
 
 impl View {
@@ -173,11 +160,9 @@ impl View {
         Ok(project)
     }
 
-    /// The top bar of a page of all the projects. It is below the organizations of the person when people make them.
+    /// The top bar of a page of all the projects. It has no way up: the mark of aula opens `/`.
     pub fn bar_of_home(&self) -> TopBarData {
-        let can_create = self.settings.can_create_orgs;
-        let up = can_create.then(|| TopBarUp { project: None, href: root(), level: None });
-        bar_of(&self.server, &BarOf::Member(&self.member), up)
+        bar_of(&self.server, &self.member, None)
     }
 
     /// The top bar of a tab of a project.
@@ -198,7 +183,7 @@ impl View {
 
     fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
         let up = TopBarUp { project: Some(project.name.clone()), href, level };
-        let bar = bar_of(&self.server, &BarOf::Member(&self.member), Some(up));
+        let bar = bar_of(&self.server, &self.member, Some(up));
         of_project(bar, project)
     }
 

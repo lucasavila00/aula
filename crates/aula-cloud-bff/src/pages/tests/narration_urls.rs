@@ -40,10 +40,10 @@ async fn only_an_admin_sees_the_old_actions_on_narration_urls() {
                SELECT id, now(), 'ana', 'mcp', '{"kind":"narrationUrlMade","narrationUrl":3,"name":"For Ben"}' FROM orgs"#,
         )
         .await;
-    let texts = async |person: &str| -> Vec<Value> {
+    let texts = async |person: &str| -> Vec<String> {
         let page = install.activity_of(person, "all").await;
         let items = page["activity"]["items"].as_array().unwrap();
-        items.iter().map(|item| item["text"].clone()).collect()
+        items.iter().map(text_of_action).collect()
     };
     assert_eq!(texts("ana").await, ["made the narration URL For Ben"]);
     assert_eq!(texts("bruno").await, [""; 0]);
