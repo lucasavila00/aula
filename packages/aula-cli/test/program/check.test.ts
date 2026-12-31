@@ -1339,3 +1339,56 @@ test(
     expect(stderr).toMatchInlineSnapshot(`""`);
   },
 );
+
+/** A sound of 1.2 s between two sentences, inside a sentence and at the end of a paragraph. */
+const SOUNDS = `import { AulaChapter, embed, paragraph, say } from "@beff/aula";
+import tone from "./tone.wav";
+export default AulaChapter({
+  id: "tones",
+  heading: say\`Three tones\`,
+  metaphor: "a tone",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`Here is a tone.\`,
+    embed\`between two sentences\`(tone),
+    say\`Now a tone comes after this comma,\`,
+    embed\`inside a sentence\`(tone),
+    say\`and the sentence ends.\`,
+    embed\`at the end of a paragraph\`(tone),
+    paragraph({}, {}),
+    say\`The last paragraph speaks.\`,
+  ],
+});
+`;
+
+test(
+  "timeline gives the second where each clip starts in the video",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson({ one: videoIn(".", "chapter.ts") }, {}),
+      "theme.ts": NO_THEME,
+      "chapter.ts": SOUNDS,
+    });
+    const tone = new URL(import.meta.resolve("fixture-videos/embed-clip/samples/tone.wav"));
+    await fs.copyFile(tone, path.join(written.cwd, "tone.wav"));
+    const { code, stdout } = await written.run(["timeline", "--video", "one", "--json"]);
+    expect(code).toBe(0);
+    const { chapters }: { chapters: { items: { kind: string; text: string; seconds: number }[] }[] } =
+      JSON.parse(stdout);
+    const items = chapters.flatMap((chapter) => chapter.items);
+    // The seconds from the start of each clip to the next words.
+    const toNext = items.flatMap(({ kind, text, seconds }, at) => {
+      const next = items.slice(at).find((item) => item.kind === "say");
+      return kind === "embed" && next != null ? [[text, (next.seconds - seconds).toFixed(2)]] : [];
+    });
+    expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
+      {
+        "at the end of a paragraph": "3.25",
+        "between two sentences": "1.45",
+        "inside a sentence": "1.45",
+      }
+    `);
+  },
+);

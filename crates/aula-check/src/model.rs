@@ -266,11 +266,8 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     // Each chapter, with the timeline items its findings and notes go to.
     let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
     for (i, (c, findings)) in chapters.iter().zip(found).enumerate() {
-        let items = c.text.as_ref().map_or(vec![], |text| {
-            let drawn = c.timeline.as_ref();
-            let starts = drawn.map_or(&[][..], |d| &d.moves);
-            items::timeline(drawn.map(|d| &d.narration), text, starts)
-        });
+        let items =
+            c.text.as_ref().map_or(vec![], |text| items::timeline(c.timeline.as_ref(), text));
         let text = c.text.as_ref();
         let mut chapter = ChapterCheck {
             number: c.number,
