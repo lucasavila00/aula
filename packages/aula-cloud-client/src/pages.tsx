@@ -2070,12 +2070,12 @@ function PlayerPage({
     const after = playlist?.after;
     const next = after == null || after.type === "end" ? [] : [after.next];
     // The message can be false: only a video that the server gave opens.
-    const video = [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
-    if (video == null) return;
-    setLoaded({ src, videos: [...videos, video.frame] });
+    const opened = [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
+    if (opened == null) return;
+    setLoaded({ src, videos: [...videos, opened.frame] });
     onVideo?.();
     // The link that the person clicked is in the player.
-    capabilities.inertia.visit(video.link, { preserveState: true });
+    capabilities.inertia.visit(opened.link, { preserveState: true });
   };
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
