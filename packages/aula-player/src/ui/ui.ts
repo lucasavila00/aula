@@ -70,6 +70,22 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
           ui.send({ type: "awake end", at: edge.now() });
         });
         return;
+      case "countdown": {
+        const from = edge.now();
+        // The clock gives the seconds: a browser runs the timers of a hidden tab late.
+        const wait = (): void => {
+          edge.after(1000, () => {
+            if (store.state.autoplay.countdown?.id !== effect.id) return;
+            ui.send({ type: "countdown", id: effect.id, passed: edge.now() - from });
+            wait();
+          });
+        };
+        wait();
+        return;
+      }
+      case "choose":
+        edge.choose(effect.name);
+        return;
       case "blur":
         edge.blur();
         return;

@@ -40,6 +40,8 @@ export interface UiEdge extends Outside {
   jump(seconds: number): void;
   /** The focus leaves the controls. */
   blur(): void;
+  /** Opens the video `name` and plays it, as a click on it does. */
+  choose(name: string): void;
 }
 
 /** The full screen API of the document, the element with the focus, and its window. */
@@ -55,7 +57,7 @@ export function browserEdge(
   document: FullscreenDocument,
   dom: UiDom,
   outside: Outside,
-  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump" | "focus">,
+  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump" | "focus" | "choose">,
 ): UiEdge {
   return {
     settings: outside.settings,
@@ -75,6 +77,7 @@ export function browserEdge(
     now: page.now,
     toggle: page.toggle,
     jump: page.jump,
+    choose: page.choose,
     blur: () => {
       const focused = document.activeElement;
       if (focused instanceof HTMLElement && dom.player.contains(focused)) focused.blur();

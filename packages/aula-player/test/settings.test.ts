@@ -84,6 +84,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
     captions: viewer({ on: false, size: "large" }),
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
+    autoplay: viewer(false),
     speed: viewer(1.5),
     volume: viewer({ level: 0.5, muted: true }),
     mix: viewer({ ...DEFAULT_MIX, underVoiceLu: 30 }),
@@ -94,6 +95,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
   keepChoice(origin, "captions", picked.captions);
   keepChoice(origin, "captionColors", picked.captionColors);
   keepChoice(origin, "captionWords", picked.captionWords);
+  keepChoice(origin, "autoplay", picked.autoplay);
   keepChoice(origin, "speed", picked.speed);
   keepChoice(origin, "volume", picked.volume);
   keepChoice(origin, "mix", picked.mix);
@@ -203,6 +205,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     captions: VIDEO,
     captionColors: VIDEO,
     captionWords: VIDEO,
+    autoplay: VIDEO,
     speed: VIDEO,
     volume: VIDEO,
     mix: VIDEO,
@@ -233,6 +236,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     captions: VIDEO,
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
+    autoplay: VIDEO,
     speed: viewer(1),
     volume: VIDEO,
     mix: VIDEO,
@@ -257,6 +261,7 @@ test("the video's value comes from the theme of the video: its captions (with th
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
     captionWords: false,
+    autoplay: true,
     speed: 1,
     volume: { level: 1, muted: false },
     mix: DEFAULT_MIX,
@@ -271,6 +276,7 @@ test("the video's value comes from the theme of the video: its captions (with th
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
     captionWords: false,
+    autoplay: true,
     speed: 1,
     volume: { level: 1, muted: false },
     mix: DEFAULT_MIX,

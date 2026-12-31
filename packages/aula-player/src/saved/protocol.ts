@@ -79,5 +79,5 @@ export type FromVideos =
   | { kind: "stilled"; id: number; still: ParagraphStill }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`). */
   | { kind: "slided"; id: number; slides: ChapterSlidesMeta }
-  /** The picture of the request `id`, transferred. */
-  | { kind: "pictured"; id: number; next: NextPicture };
+  /** The picture of the request `id`, transferred. Null: its scene did not load. */
+  | { kind: "pictured"; id: number; next: NextPicture | null | undefined };

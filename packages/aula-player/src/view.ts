@@ -68,12 +68,13 @@ function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): 
 }
 
 /** Moves the focus in the player box `player` to `target` (#1554): the settings button, an item
- * of the menu, or the first item of the context menu. The UI state asks for it right after it sets the
+ * of the menu, the next video of the end screen, or the first item of the context menu. The UI state asks for it right after it sets the
  * new state, in the event that changed it: `commit` commits React's render of that state first, so
  * the element is in the DOM. */
 export function focusPlayer(player: HTMLElement, target: FocusTarget, commit: () => void): void {
   commit();
   if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
+  else if (target === "next") focusOn(player.querySelector<HTMLElement>(".end-screen a"), target);
   else if (target === "context") focusOn(player.querySelector<HTMLElement>(".context-menu [role=menuitem]"), target);
   else focusOn(player.querySelector<HTMLElement>(`[data-item="${target}"]`), target);
 }
@@ -304,7 +305,7 @@ export class Page implements View {
   onFail: () => void = () => undefined;
   /** Called on a click of the write button. Null: the page has no such button. */
   private onWrite: (() => void) | null | undefined = null;
-  /** Called with the name of the video that the viewer clicks in the list. The app chooses it
+  /** Called with the name of the video that the viewer clicks, or that the countdown opens. The app chooses it
    * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
@@ -331,6 +332,7 @@ export class Page implements View {
   /** Shows the playlist `playlist` of the video, and what comes after the video. */
   playlist({ title, videos, after }: VideoPlaylist<ListedVideo>): void {
     this.publish({ playlist: { title, videos }, after });
+    this.send({ type: "next", name: after.type === "end" ? null : after.next.localId, known: true });
   }
 
   /** The video `localId` of the playlist that shows, or the next one. */
@@ -340,9 +342,10 @@ export class Page implements View {
     return [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
   }
 
-  /** The viewer clicked the video `localId`, and the page gets what plays it. Null: the page has it. */
+  /** A video opens. The page gets what plays the video `localId` first. Null: the page has it. */
   opening(localId: string | null | undefined): void {
     this.publish({ opening: localId });
+    this.send({ type: "opens" });
   }
 
   /** The web app did not say yet what it knows of the video `localId`, which the player shows now. The playlist stays when it
@@ -351,6 +354,7 @@ export class Page implements View {
     const { playlist } = this.side.state;
     const stays = playlist?.videos.some((one) => one.localId === localId) === true;
     this.publish({ after: null, ...(stays ? {} : { playlist: null }) });
+    this.send({ type: "next", name: null, known: false });
     this.onWrite = null;
     this.paintWrite();
   }
@@ -363,6 +367,12 @@ export class Page implements View {
     if (this.box.hidden && !hidden) this.seconds = -1;
     this.box.hidden = hidden;
     this.main.dataset["view"] = view;
+    this.send({ type: "player view", shows: !hidden });
+  }
+
+  /** The video is at its end, or it left it. */
+  ended(ended: boolean): void {
+    this.send({ type: "ended", ended });
   }
 
   /** Plays from `seconds`: a click on a chapter, a block or a word of the side column. */
@@ -407,7 +417,8 @@ export class Page implements View {
 
   /** Moves the focus to `target`. An item of the menu gets it when React shows the menu (`mounted`). */
   private focus(target: FocusTarget): void {
-    this.unfocused = this.react == null && target !== "settings" && target !== "context" ? target : null;
+    this.unfocused =
+      this.react == null && target !== "settings" && target !== "context" && target !== "next" ? target : null;
     if (this.unfocused != null) return;
     focusPlayer(this.box, target, () => {
       this.react?.commit();
@@ -491,6 +502,9 @@ export class Page implements View {
       },
       focus: (target) => {
         this.focus(target);
+      },
+      choose: (name) => {
+        this.onViewerChoice(name);
       },
     });
     this.ui = createUi(dom, edge, startState(language, page, mode.ofHost, speaks));
@@ -1205,6 +1219,7 @@ export class Page implements View {
       player.toggle();
     });
     this.writeButton.addEventListener("click", () => {
+      this.send({ type: "write click" });
       this.onWrite?.();
     });
     // The bar follows the viewer's drag or key, before the player seeks.

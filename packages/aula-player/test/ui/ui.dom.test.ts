@@ -127,6 +127,9 @@ const open = (fake: Fake, full: Element | null | undefined, offered?: Offered | 
     jump: (seconds) => {
       fake.player.push(`jump ${String(seconds)}`);
     },
+    choose: (name) => {
+      fake.player.push(`choose ${name}`);
+    },
     // The page's own focus in the player: React commits the new state, then the element gets it.
     focus: (target) => {
       focusPlayer(dom.player, target, commit);

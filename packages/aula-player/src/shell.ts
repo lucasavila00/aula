@@ -98,8 +98,8 @@ export interface Shell {
   stills: () => Stills;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
-  /** Paints the picture of `next`, the next video, `width` pixels wide. */
-  picture: (next: ListedVideo, width: number) => Promise<NextPicture>;
+  /** Paints the picture of `next`, the next video, `width` pixels wide. Null: its files did not load. */
+  picture: (next: ListedVideo, width: number) => Promise<NextPicture | null | undefined>;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** What made the player, in the Info dialog. */

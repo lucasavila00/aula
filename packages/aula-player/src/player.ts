@@ -174,6 +174,9 @@ export interface View {
   /** The video `name` is at `state`: the page names its voice in the Info dialog, and
    * shows its theme and its notice. */
   watched(name: string, state: VideoState): void;
+  /** Playback came to the end of the video (`true`), or it left the end. The view gets it with no animation frame: a hidden
+   * tab has none. */
+  ended(ended: boolean): void;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, and its caption blocks
@@ -465,6 +468,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
     // and another video let it sleep.
     capabilities.page.holdWake(wants(state));
+    const ended = state.kind === "ended";
+    if (ended !== (old.kind === "ended")) view.ended(ended);
     if (state.kind === "paused" && wants(old)) {
       const at = paragraphAt(current.video.chapters, state.at);
       if (at != null) capabilities.page.card?.paused(at);
