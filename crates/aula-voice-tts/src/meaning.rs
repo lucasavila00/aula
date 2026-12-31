@@ -92,11 +92,11 @@ impl Vocabulary {
             number.ok_or_else(|| Error::new(format!("the vocabulary of the voice has no {piece}")))
         };
         let (start, end, unknown) = (special("[CLS]")?, special("[SEP]")?, special("[UNK]")?);
-        // "[CLS]" and the others are no pieces of words.
+        // "[CLS]" and the others are no pieces of words. "ℝ" is a capital with no small letter: a vocabulary of small letters has it.
         let cased = pieces
             .lines()
             .filter(|piece| !piece.starts_with('['))
-            .any(|piece| piece.contains(char::is_uppercase));
+            .any(|piece| piece.contains(|c: char| !c.to_lowercase().eq([c])));
         Ok(Vocabulary { numbers, start, end, unknown, cased })
     }
 
@@ -322,6 +322,18 @@ mod tests {
             vocabulary.cut(word, &mut out);
         }
         assert_eq!(out, [3, 4, 5, 6, 7, 0]);
+    }
+
+    /// The vocabulary of George has "ℝ", and no other capital.
+    #[test]
+    fn a_capital_with_no_small_letter_does_not_keep_the_capitals() {
+        let pieces = ["[UNK]", "[CLS]", "[SEP]", "a", "bank", "\u{211d}"];
+        let vocabulary = Vocabulary::new(&pieces.join("\n")).unwrap();
+        let mut out = Vec::new();
+        for word in ["A", "Bank", "\u{211d}"] {
+            vocabulary.cut(word, &mut out);
+        }
+        assert_eq!(out, [3, 4, 5]);
     }
 
     /// The pieces are those of the tokenizer of ELECTRA-small with these pieces.
