@@ -29,7 +29,8 @@ async function firstScreen(page: Page): Promise<void> {
 /** Checks that the video plays: its sound, and the picture of a chapter. */
 async function plays(page: Page, chapter: string): Promise<void> {
   await expect(main(page)).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  expect(await page.evaluate(() => window.videoSounds)).toBe(1);
+  // The worklet says that the sound started after the player plays.
+  await expect.poll(() => page.evaluate(() => window.videoSounds)).toBe(1);
   await expect(canvas(page)).toHaveAttribute("data-index", chapter);
 }
 
