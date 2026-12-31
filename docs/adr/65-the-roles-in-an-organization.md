@@ -17,6 +17,7 @@
 ## Who joins and who goes
 
 - **An organization admin invites an email**, with the role Reader, Writer or Admin. When a person with this email is in aula-cloud, they are a member at once. If not, they become a member at their first sign-in. aula-cloud sends no email.
+- **The field suggests the emails that the install knows:** each person who signed in, and each person whom an organization invited. So an organization admin sees the emails of other organizations too.
 - An invitation is one row for an email in an organization. A second one gives another role. The row goes away when the person joins, or when an organization admin cancels it.
 - **An organization admin removes a member, and each member can leave.** The owner does neither: they transfer the organization first.
 - **What the person made stays:** their commits, versions, issues, comments and activity.

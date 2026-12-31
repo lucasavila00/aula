@@ -203,7 +203,7 @@ An organization has one owner, the person who made it. On the page **Settings** 
 
 ### Invite, remove and leave
 
-An organization admin selects **Invite** on the page **People**, and gives an email and a role: Reader, Writer or Admin.
+An organization admin selects **Invite** on the page **People**, and gives an email and a role: Reader, Writer or Admin. The field suggests the emails of the people of the install, also of those in other organizations. Another email is possible too.
 
 - When a person with this email signed in before, they are a member at once.
 - If not, **People** shows the email as **Invited**. The person becomes a member at their first sign-in. Capital letters make no difference.

@@ -24,6 +24,7 @@ export const people: PeopleProps = {
   org: "acme",
   orgName: "Acme",
   openItems,
+  knownEmails: "/acme/people/known-emails",
   people: {
     items: [
       person(ANA, "owner"),

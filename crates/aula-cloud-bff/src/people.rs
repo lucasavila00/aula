@@ -18,6 +18,8 @@ use crate::server::Server;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
+/// The most emails that the dialog of an invitation suggests.
+const SUGGESTED: i64 = 8;
 
 /// The answer to a change that only the owner and an install admin can do.
 fn of_owner() -> Reply {
@@ -108,6 +110,23 @@ impl Server {
         .await
         .map_err(Failure::from)?;
         Ok(())
+    }
+
+    /// The emails with `words` of the people of the install, and of those that an organization invited, in their order. Those of
+    /// the organization of `by` are not there.
+    pub async fn known_emails(&self, by: &Allowed, words: &[String]) -> Result<Vec<String>> {
+        sqlx::query_scalar!(
+            r#"SELECT email AS "email!" FROM (SELECT email FROM people UNION SELECT email FROM invitations) known
+               WHERE has_words($2, email) AND email NOT IN (
+                 SELECT email FROM members JOIN people ON people.id = person WHERE org = $1
+                 UNION ALL SELECT email FROM invitations WHERE org = $1
+               ) ORDER BY email LIMIT $3"#,
+            by.org.id.key(),
+            words,
+            SUGGESTED,
+        )
+        .fetch_all(&self.store.database)
+        .await
     }
 
     /// Invites `email`, which is in lower case, or gives its invitation a new role. When a person has the email, they are a member

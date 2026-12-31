@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    InstallSettingsErrors, InviteErrors, NameErrors, RunLog, Shown, TextErrors, Watched,
-    write_components,
+    InstallSettingsErrors, InviteErrors, KnownEmails, NameErrors, RunLog, Shown, TextErrors,
+    Watched, write_components,
 };
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
@@ -25,6 +25,7 @@ pub fn typescript() -> String {
     let watched = file.parser::<Watched>();
     let run_log = file.parser::<RunLog>();
     let name_errors = file.parser::<NameErrors>();
+    let known_emails = file.parser::<KnownEmails>();
     let invite_errors = file.parser::<InviteErrors>();
     let text_errors = file.parser::<TextErrors>();
     let settings_errors = file.parser::<InstallSettingsErrors>();
@@ -49,6 +50,8 @@ pub fn typescript() -> String {
          export const runLogParser = {run_log};\n\n\
          /** The parser of the errors of a form with a name and an address. */\n\
          export const nameErrorsParser = {name_errors};\n\n\
+         /** The parser of the emails that an organization can invite. */\n\
+         export const knownEmailsParser = {known_emails};\n\n\
          /** The parser of the errors of an invitation. */\n\
          export const inviteErrorsParser = {invite_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\

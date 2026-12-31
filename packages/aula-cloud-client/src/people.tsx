@@ -1,21 +1,22 @@
 // The page People of an organization: the button Invite with its dialog, and the table of the members and of the people who are
 // invited.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, DropdownMenu, Input, LayerCard, Select, Table } from "@cloudflare/kumo";
+import { Autocomplete, Badge, Button, DropdownMenu, LayerCard, Select, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
-import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { Face } from "./face.tsx";
 import { FormDialog } from "./form-dialog.tsx";
-import { inviteErrorsParser, type PersonRow, type Role } from "./generated/contract.ts";
+import { inviteErrorsParser, knownEmailsParser, type PersonRow, type Role } from "./generated/contract.ts";
+import { jsonAt } from "./json-answer.ts";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { SaveSelect } from "./save-select.tsx";
-import type { ListSearch } from "./use-list-search.ts";
+import { type ListSearch, withQuery } from "./use-list-search.ts";
 
 type OrgProps = {
   /** The address of the organization. */
@@ -32,19 +33,42 @@ const BELOW = "mt-1 hidden upto640:block";
 export function InvitePerson({
   capabilities,
   org,
-}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  knownEmails,
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  /** The link of the emails that the field suggests. */
+  readonly knownEmails: string;
+}) {
   const field = useRef<HTMLInputElement>(null);
   const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
+  const [suggested, setSuggested] = useState<readonly string[]>([]);
+  /** The text of the newest question for emails: an answer to an older one changes nothing. */
+  const asked = useRef("");
   const [role, setRole] = useState<keyof typeof GIVEN>("reader");
   const [error, setError] = useState<string | null | undefined>(null);
 
+  /** Suggests the emails that have `text`. The field works with no suggestion too, so a failed question shows nothing. */
+  const suggest = async (text: string): Promise<void> => {
+    asked.current = text;
+    if (text === "") {
+      setSuggested([]);
+      return;
+    }
+    const got = await jsonAt(capabilities, withQuery(knownEmails, { q: text }));
+    if (asked.current !== text) return;
+    setSuggested(got._tag === "Left" ? [] : knownEmailsParser.parse(got.right).emails);
+  };
+  const write = (text: string): void => {
+    setEmail(text);
+    setError(null);
+  };
   const change = (next: boolean): void => {
     setOpen(next);
-    setEmail("");
+    write("");
+    void suggest("");
     setRole("reader");
-    setError(null);
   };
   const submit = (): void => {
     void invite.submit(
@@ -72,21 +96,30 @@ export function InvitePerson({
         field={field}
         onSubmit={submit}
       >
-        <Input
-          ref={field}
-          type="email"
-          name="email"
+        <Autocomplete
           label="Email"
+          items={suggested}
+          // The server finds the emails.
+          filter={null}
           value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setError(null);
+          onValueChange={(text, { reason }) => {
+            write(text);
+            void suggest(reason === "item-press" ? "" : text);
           }}
-          autoComplete="off"
           readOnly={invite.pending}
-          className="w-full"
           {...(error == null ? {} : { error })}
-        />
+        >
+          <Autocomplete.InputGroup ref={field} type="email" name="email" />
+          <Autocomplete.Content>
+            <Autocomplete.List>
+              {(known: string) => (
+                <Autocomplete.Item key={known} value={known}>
+                  <span className="wrap-anywhere">{known}</span>
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+          </Autocomplete.Content>
+        </Autocomplete>
         <Select
           label="Role"
           className="w-full"
