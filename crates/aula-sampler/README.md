@@ -116,6 +116,7 @@ workspace lint `unsafe_code` counts as unsafe.
 | Turn a scene into commands, and make the pixels of its pictures | `aula-scene` |
 | Break the lines of a caption | `aula-caption` |
 | Mix the music and the voice, and change the speed | `aula-sound` |
-| Load the module and the files, and play the samples | `aula-engine` and `aula-player`, the packages of the page |
+| Load the module and the files | `aula-engine` and `aula-player`, the packages of the page |
+| Play the samples | The package `@beff/aula-voice` |
 
 <!-- cargo-rdme end -->

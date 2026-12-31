@@ -1,53 +1,69 @@
 # aula-ui
 
-The shared React UI of aula's web apps and the one Tailwind entry of the repository (#2156). It is
-a private core package for the player and the web app of aula-cloud. It has the playlists of videos of a
-project (#2155), the one `Icon` of aula (#2285), the error screen with its bug report (#2266), the page
-colours, and aula's mark.
+## What it is
 
-| File                                                    | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/icon.tsx`, `src/icon-html.ts`                      | The entries `./icon` (`Icon`, for React) and `./icon-html` (`iconHtml` for HTML markup, `ICONS` and `IconName`; it imports no React). One list, `ICONS`: a name has the shapes of a Phosphor icon, or hand-written ones when Phosphor has no good icon. `aula` is aula's mark. Every icon is an inline `<svg>` at 16 px, weight `regular`, in `currentColor`. `iconHtml` gives the same SVG as a string for HTML markup. A name that is not in the list is a type error.                                                                                                                                                                                                                                                                                                                    |
-| `src/playlist.tsx`                                      | The package entry `./playlist`: `Playlists` (one row for each playlist, with its title, a link to its page when it has one, its count of videos, and its video cards with a 16:9 thumbnail, the number and title of each video and its count of chapters), `PlaylistRow`, `PlaylistVideo`, `PlaylistStrings`, `PlaylistsProps` (including `headingLevel` 2 or 3, and `size` "small" for the smaller cards of aula-cloud), `Thumbnail`, `PlayLink` and `onPlainClick`. It takes its data and links as props: a still URL for each video. A plain click on a card or a playlist link calls the host's callback when it gives one; with no callback the anchor opens its `href`.                                                |
-| `src/playlist-page.tsx`, `src/up-link.tsx` | The entries `./playlist-page` and `./up-link`, which only the player uses: the page of a playlist (its head with **Play**, and the numbered list of its videos), and the link up to a playlist. They take their links and their texts as props. |
-| `src/page-header.tsx`, `src/surface.ts` | The entries `./page-header` and `./surface`: the head of a page (its type, its title, its text and its buttons), and the classes of the white box of a page, in the two apps. |
-| `src/crash.ts`, `src/crash-screen.tsx`, `src/report.ts` | The entries `./crash`, `./crash-screen` and `./report`: the error screen of the player and of the aula-cloud web app (#2266). `crashOf` gives the `Crash` of an error that no code handled (its message with one `caused by:` line for each cause, its place and its stack). `CrashScreen` shows it with **Reload**, **Copy a bug report** and the report in a closed block. `bugReport` writes the report in Markdown from the facts that the host gives. Each host passes its text, its facts and its actions.                                                                                                                                                                                                               |
-| `src/app.css` | The one Tailwind entry of the repository: `@import "tailwindcss"`, the Kumo binding, the `@source` lines of this package and of Kumo, the one `@theme` with the tokens of every app, and the `@custom-variant` rules. It has no selector rules. |
-| `scripts/stylesheet.ts` | The entry `./stylesheet`, for the build of an app. `stylesheet` compiles `src/app.css` for the classes of the files that the app names. `earlyStyles` gives only the classes that a page needs before it loads its stylesheet: the player has them for its skeletons. |
-| `scripts/web-build.ts` | The entry `./web-build`, for the Vite build of an app: `reactCompiler`, the plugin of the React Compiler ([ADR 35](../../docs/adr/35-one-react-approach.md)), and `nameFiles`, which puts the hash of each file in its name ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)). |
-| `scripts/bundled-names.ts` | The entry `./bundled-names`: `namedFiles`, the rule of these names. The tests check a finished site with it. |
-| `scripts/npm-licenses.ts` | The entry `./npm-licenses`: `inlinedPackages`, the licenses of the npm packages in a bundle. The web app of aula-cloud and the `aula` program use it. |
+The design system of aula's web pages: the colours, the stylesheet, the mark, the icons, and the React components that more than one page shows. It also has the parts of a build that each of these pages has in the same way.
 
-## The page colours and the mark
+The player, the web app of aula-cloud and the homepage use it. `@beff/aula-voice` uses the form of its errors, and the build of the `aula` program its list of licenses. It is an app in the words of [ADR 21](../../docs/adr/21-every-boundary-is-chosen.md), because its build functions read and write files. So only an app imports it.
 
-These entries import no React, so a build script can use them alone.
+Its components know the words of a list of videos: video, playlist, chapter. They get their data, their links and their texts as props.
 
-| Entry | File | Has |
+## What it refuses
+
+- **A component that only one app shows.** The page of a playlist looks right here, next to the playlists. But only the player shows it, so it is in `aula-player`.
+- **The name of an app.** A component knows no route, no server and no engine. The app gives it a link and a function for the click.
+- **A second palette.** A page uses the colours of Kumo's classes (`text-kumo-default`, `bg-kumo-tint`), which have the values of aula.
+- **A copy of a component of Kumo.** A page takes the component from `@cloudflare/kumo` ([ADR 37](../../docs/adr/37-one-design-system.md)).
+
+## What it exports
+
+The components and what goes with them:
+
+| Export | Why a design system has it | The same in |
 | --- | --- | --- |
-| `./page-tokens` | `src/page-tokens.ts` | The colours of the pages in light and in dark (`PAGE_TOKENS`), and the same colours as CSS: `PAGE_STYLE` for a page with a mode switch, `PAGE_STYLE_MEDIA` for a page in the mode of the system. |
-| `./mark.svg` | `src/mark.svg` | aula's mark. |
-| `./mark` | `src/mark.ts` | The forms of the mark: the favicon and the inline SVG. |
+| `./playlist`: `Playlists`, `PlayLink`, `Thumbnail` | The rows of videos of a site and of a project, and their parts for another list | |
+| `./page-header`: `PageHeader` | The head of a page: its type, its title, its text and its buttons | `PageHeader` of Primer |
+| `./icon`: `Icon` | One look for each icon: an inline `<svg>` in the colour of the text | Phosphor Icons |
+| `./icon-html`: `iconHtml`, `ICONS` | The same icons as text, for a page that shows before React loads | |
+| `./crash-screen`: `CrashScreen` | The screen of an error that no code handled, with **Reload** and **Copy a bug report** | |
+| `./crash`, `./report` | The error as the screen shows it, also when it comes from a worker or from a file that did not load, and the text of the bug report | |
+| `./plain-click`: `plainClick` | The click on a link that the app follows. The browser gets each other click | `Link` of a router |
+| `./dialog-focus`: `focusAfterDialog` | What gets the focus after a dialog of Kumo | |
+| `./clock`: `clockOf` | The text of a time in a video, such as `3:20` | |
 
-`src/mark.svg` is the source of the favicon and of the homepage's mark. To replace the logo, replace `mark.svg` and the shapes of `aula` in `src/icon-html.ts`, which are the same.
+The colours and the mark. These entries import no React, so a build script can use them:
 
-## Work on it
+| Export | Why a design system has it |
+| --- | --- |
+| `./page-tokens`: `PAGE_TOKENS`, `PAGE_STYLE`, `PAGE_STYLE_MEDIA` | The colours in light and in dark mode, and the same as CSS: for a page that chooses its mode, and for a page in the mode of the computer |
+| `./kumo`: `KUMO_BODY` | The classes of the `<body>` that give Kumo the colours of aula |
+| `./mark.svg`, `./mark` | The mark of aula, and its forms: the icon of the page and an inline SVG |
+| `./tailwind.css` | The one Tailwind file of the repository. A test reads it. A page gets its styles from `./stylesheet` |
 
-- `src/` imports React, `@beff/client` and `@cloudflare/kumo` (its
-  binding in the entry). It imports no shell (`aula-player`, `aula-cloud-client`), no other core
-  package and no app stylesheet.
-- Add an icon as one more entry of `ICONS` in `src/icon-html.ts`: copy its path from Phosphor when
-  it has a good icon. Else write the SVG by hand in the same file.
-- A new app with classes calls `stylesheet` in its build and names its files. A new token goes in the one
-  `@theme` of `src/app.css`.
-- The apps use Kumo's colour classes (`text-kumo-default`, `bg-kumo-tint`,
-  `border-kumo-line`). Do not add a second palette: a class with no token makes no CSS and no
-  error, and the boundary test of `dev-scripts` fails on an `app-` colour class.
-- Kumo takes aula's colours ([ADR 37](../../docs/adr/37-one-design-system.md)): the `@theme` binds
-  Kumo's brand, base, tint, line and text tokens to the page tokens, with the WCAG ratio beside
-  each. The binding is `inline`, so it changes each `kumo-*` class. Kumo code that reads the
-  custom property itself gets the same values from `KUMO_BODY` (`src/kumo.ts`), the classes of
-  the `<body>`. The two buttons with white text have their own fill there:
-  `--aula-accent-fill` for the primary button, and `--aula-error-fill` for the button that deletes.
-- `pnpm --filter aula-ui typecheck` checks it.
-- A component is generic: it takes its data as props and names no host. A component of one app is in the package of that app.
-- A component uses Kumo when Kumo has it. The player and the cloud app both use Kumo ([ADR 37](../../docs/adr/37-one-design-system.md)).
+The parts of a build:
+
+| Export | Why it is here |
+| --- | --- |
+| `./stylesheet`: `stylesheet`, `earlyStyles` | The CSS of a page, for the classes of the files that the page names, and the CSS that a page needs before its stylesheet loads |
+| `./web-build`: `reactCompiler`, `nameFiles` | The React Compiler ([ADR 35](../../docs/adr/35-one-react-approach.md)), and the hash of the content in the name of each file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)) |
+| `./bundled-names`: `namedFiles`, `contentOf` | The rule of these names, for the tests that check a finished site |
+| `./npm-licenses`: `inlinedPackages` | The licenses of the npm packages in a bundle |
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Buttons, dialogs, menus, tables and boxes | `@cloudflare/kumo` |
+| The player, the page of a playlist and the loading screens | [`aula-player`](../aula-player/README.md) |
+| The pages of aula-cloud | [`aula-cloud-client`](../aula-cloud-client/README.md) |
+| Catch an error of the page, and choose the texts of the error screen | The one handler of each app |
+| Show each component with example data | `aula-storybook` |
+
+## How to work on it
+
+- **A new icon** is one more entry of `ICONS` in `src/icon-html.ts`. Copy its path from Phosphor. When Phosphor has no good icon, write the SVG by hand.
+- **A new token** goes in the one `@theme` of `src/app.css`. That file has no selector rules. A class with no token makes no CSS and no error.
+- **A new app with classes** calls `stylesheet` in its build and names its files.
+- **Another colour of Kumo:** the `@theme` gives Kumo's tokens the page tokens, with the contrast next to each one. Some code of Kumo reads the CSS variable itself, and `KUMO_BODY` (`src/kumo.ts`) gives it the same value. The fill of the primary button and of the button that deletes are there too.
+- **Another mark:** replace `src/mark.svg`, and the shapes of `aula` in `src/icon-html.ts`, which are the same.
+- `pnpm --filter aula-ui typecheck` checks the types.
