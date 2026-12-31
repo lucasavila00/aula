@@ -38,8 +38,8 @@ fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
 }
 
 /// The narration of the chapter: the heading speaks from 0 s to 1 s (2 words), then 1 s of
-/// pause. PaceParagraph 1 speaks from 2 s to 5 s: "A line ends there." from 2 s, and "It then
-/// restarts." from 4 s. Then 1 s of pause. PaceParagraph 2 speaks "The end comes." from 6 s to 7 s,
+/// pause. Paragraph 1 speaks from 2 s to 5 s: "A line ends there." from 2 s, and "It then
+/// restarts." from 4 s. Then 1 s of pause. Paragraph 2 speaks "The end comes." from 6 s to 7 s,
 /// then 4 s of pause: the audio is 11 s. The narrator spoke `second` words for paragraph 2.
 fn narration(spoken: bool, second: usize) -> Narration {
     let count = |n: usize| spoken.then_some(n);
