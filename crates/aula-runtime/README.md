@@ -212,7 +212,8 @@ code is faster: it uses the wide instructions of the CPU and one thread for each
 A command first gets the model files that it needs, as each other hosted file.
 
 The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-not: `aula-speech/` and `aula-measured/`. `cached-dag` has the limits of the folders of the results, and cleans them.
+not: `aula-speech/` and `aula-measured/`. `asset_cache` of `aula-contract` has the limits
+of the folders of the results, and `cached-dag` cleans them.
 Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
 (`cached-dag`). So the asset cache must be on a file system with locks.
 [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.

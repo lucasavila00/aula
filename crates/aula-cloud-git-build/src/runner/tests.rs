@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
-use cached_dag::{Disk, Folder, FolderLimit, clean};
+use cached_dag::{Folder, FolderLimit, clean};
 use serde_json::json;
 use ssri::Integrity;
 use tempfile::TempDir;
@@ -288,8 +288,9 @@ async fn a_build_downloads_only_the_packages_that_no_build_used() {
     }
     assert_eq!(kept, 3);
     packages(&mut server, &["b"]).await;
-    let limit = FolderLimit { max_gigabytes: 5.0, unused_days: 30 };
-    clean(&[Folder { path: folder.clone(), limit }], SystemTime::now(), &Disk).unwrap();
+    let limit =
+        FolderLimit { bytes: 5_000_000_000, unused: Duration::from_secs(30 * 24 * 60 * 60) };
+    clean(&[Folder { path: folder.clone(), limit }], SystemTime::now()).unwrap();
     assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     let (_, asked) = packages(&mut server, &["a", "b"]).await;
     assert_eq!(asked, ["a"]);

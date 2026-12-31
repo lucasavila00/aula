@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs, thread};
 
+use aula_contract::asset_cache::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 use aula_media::float_wav;
-use cached_dag::results::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 
 use crate::command::{Line, read};
 use crate::hosted::own_cache;

@@ -14,6 +14,28 @@ The `aula` command of the package needs Node 22.15, or 24 or later. `aula export
 
 The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. `reference/site.md` ("The model file") and `reference/narration.md` ("The music bed") of `@beff/aula-method` have the aula-voice release, the download and the music.
 
+## What it is
+
+The npm package of a command line program. In the source of aula, it is also the JavaScript that the program runs for one step of a command, for example the drawing of one chapter.
+
+## What it refuses
+
+A decision of a command. What is an error in a chapter looks right here, because this code runs the chapter. The program decides it, in Rust: this code gives only what the chapter did.
+
+## What it exports
+
+The command `aula`. A project imports nothing from the package.
+
+In the source of aula, `./pack-published` and `./program-file` give the tools the finished package and the program of a checkout. The entries `./test/*` are only for tests: they start the program and read its files. npm has none of them.
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| The API of a chapter | `@beff/aula` |
+| The rules of a method | `@beff/aula-method` |
+| The commands and their checks | The native program: `crates/aula-runtime` and `crates/aula-check` |
+
 ## Upgrading
 
 Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each release.

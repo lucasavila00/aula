@@ -37,13 +37,13 @@ Two questions find the kind. Each answer is a list from the code.
 Four rules go with the kinds:
 
 - aula imports nothing of aula-cloud. For aula-cloud, the code of aula is a library.
-- The kind is of the code that another crate can import. Nobody imports an entry file (`main.rs`, `src/bin/`, the entry of a page). Outside an app, only an entry file opens the outside.
+- The kind is of the code that another crate can import. Nobody imports an entry file (`main.rs`, `src/bin/`, `build.rs`, the entry of a page). Outside an app, only an entry file opens the outside.
 - The tests of a crate have its kind. A test that starts an app is in that app. The stories and the tools are apps.
 - A crate has one kind. A part of another kind that is a whole thing with a known name is its own crate.
 
 A decision that two programs make is a function of the logic, on plain values. A decision of one program stays in that program.
 
-[`separate.ts`](../../packages/dev-scripts/separate.ts) has the kind of each crate and package of aula-cloud, of its libraries, and of the speech and the sound of aula. CI refuses an import that the kind does not permit: the code then moves. CI does not see a number or a text of the product in a library. Only question 1 finds it.
+[`separate.ts`](../../packages/dev-scripts/separate.ts) has the kind of each crate and package, but not yet of the picture, the UI and the authoring API of aula. CI refuses an import that the kind does not permit: the code then moves. CI does not see a number or a text of the product in a library. Only question 1 finds it.
 
 ## When code is its own crate or package
 

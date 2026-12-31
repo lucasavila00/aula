@@ -2,18 +2,39 @@
 
 <!-- cargo-rdme start -->
 
-Runs the work of a program as a graph of nodes (a DAG), and keeps results in folders.
+## What it is
 
-The crate does four things:
+A build system as a library, as the inside of Bazel or Nx: it runs the work of a program as a graph of nodes (a DAG), and
+keeps results in folders. It knows the words of such a system: node, worker, core, memory, file, lock, folder.
 
-- It runs each node when a core and the memory for it are free (`Runner`).
-- Each kept result is made one time, also when two programs need it at the same moment (`Node::file`).
-- The folders of the results stay small: `clean` removes the results that nobody uses.
-- It reads the cores and the memory of the computer (`machine`). The program decides from them what its queue can use.
+## What it refuses
 
-It knows nothing of the program that uses it: the program gives the list of its nodes, the path of each result, and the limit
-of each folder. Only the module `results` is about aula: it has the folders of aula's results with their limits, because the
-`aula` program and the build server of aula-cloud must use the same ones.
+- **What a result is.** The name and the limit of a folder of one program look right here, because the crate cleans that
+  folder. The program gives them, as a `Folder`.
+- **A setting of a person.** A limit is a number of bytes and a time. The names and the errors of a settings file are in the
+  program.
+
+Its API has no word of a product, no voice and no video.
+
+## What it exports
+
+| Concept | Why a build system has it |
+| --- | --- |
+| `Node`, `Runner`, `Queue`, `Worker`, with `Error` and `TooLarge` | The graph. A node runs when a core and the memory for it are free. `ninja` has the same as its jobs |
+| `in_order`, `joined`, `both` | They await many nodes at the same time |
+| `kept_file`, `claim`, `claim_as`, `take_lock`, `Claim`, `Making`, `LockFiles`, `Disk` | One program makes a kept result one time, also when two need it at the same moment |
+| `clean`, `Folder`, `FolderLimit`, `CLEAN_EVERY`, `mark_used` | The folders stay small: the results that nobody uses go |
+| `machine` | The cores and the memory of the computer. The program decides from them what its queue can use |
+
+The feature `test-support` adds `Queue::shuffle`: a test of a program then runs its nodes in another order.
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| The list of the nodes, and what each one does | The program: `aula-runtime`, and the build server of aula-cloud |
+| The names and the limits of the folders of aula | `asset_cache` of `aula-contract` |
+| Start `clean` again and again | The program, each time that `CLEAN_EVERY` ends |
 
 ## The graph
 
@@ -216,12 +237,12 @@ The folder must be on a file system with locks.
 
 Call `clean` every 10 minutes (`CLEAN_EVERY`) with each `Folder`. It does two steps in each one:
 
-1. It removes the files that nobody used for `unused_days`.
-2. When the folder is still larger than `max_gigabytes`, it removes the files with the oldest last use, until the folder fits.
+1. It removes the files that nobody used for the time `unused`.
+2. When the folder is still larger than `bytes`, it removes the files with the oldest last use, until the folder fits.
 
 A result that is gone is made again. These files always stay:
 
-- A file with a use in the last 2 days (`RECENT`), also when the folder is too large.
+- A file with a use in the last 2 days, also when the folder is too large.
 - A file `<name>.part` whose lock a program has. That of a program that was killed has no lock, and goes as each other file.
 
 No folder is removed: a program can write a file into it at the same moment.

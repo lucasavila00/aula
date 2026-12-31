@@ -23,6 +23,9 @@ gives it to the others, and also has the readers of the records.
 
 `link_id` has the form of a link id in an `aula.json`, and the fix of a wrong one: the CLI and the host both give this fix.
 
+`asset_cache` has the name and the limit of each folder where aula keeps a result: `aula` and the build server of a host both
+write and clean these folders.
+
 `typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
 
 ## Change a record

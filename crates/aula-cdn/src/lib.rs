@@ -1,23 +1,39 @@
-//! # What it does
+//! # What it is
 //!
-//! aula does not ship its large files in npm: the voices, the models that read a text, and the music. They are on one host, and this crate has the list of them, `hosted.tsv`. For each file, the list has its key (its path on the host), its size, its SHA-256, its license and its source.
+//! The list of the files on aula's host, as the lock file of a package manager: the address, the size and the hash of each one.
+//! aula does not ship its large files in npm: the voices, the models that read a text, and the music. The list is `hosted.tsv`.
+//! For each file it has its key (its path on the host), its size, its SHA-256, its license and its source.
 //!
-//! The library answers two questions about a file: from which URL does a program get it, and where does it keep it on the computer. It downloads nothing. The program of the crate, `cargo run -p aula-cdn -- <command>`, uploads new files to the host and checks them.
+//! It knows the words of a list of files: host, key, hash, cache, license.
 //!
-//! # Why it has this API
+//! # What it refuses
 //!
-//! | What it exports | Who uses it | Why the user needs it |
-//! | --- | --- | --- |
-//! | `hosted` and `Pin`: a file of the list, by its SHA-256 | `aula-voices` for the voices and the text models, `aula-sound` for the music | These crates know which file a voice or an instrument has. They name the file in a constant, so a file that is not in the list is a compile error, and not a failed download on the computer of a person. |
-//! | `hosted_file` and `HostedFile`: the URL of a file, its place in the asset cache, and its path in a site | `aula-runtime` and `aula-cloud-git-build` download a file. `aula-narration` names the files that a voice needs. `aula-site` writes the URLs in a page. `aula-sound` gives the URL of the license of the music. | The same file can come from aula's host, from an aula-cloud install or from the site itself. All of them must make the same URL and the same path, or a file is not found or is downloaded two times. The download is in the programs, because a page also gets this crate, and it cannot have their network code. |
-//! | `hosted_key`: a file of the list, by its key | `aula-cloud-bff`, which is a mirror of the host. `aula --host hosted`, which the tests in Node use. | The key comes from a request, so the compiler cannot check it. The server must send no request for a key that is not in the list. It also needs the full SHA-256 to check the download, and the key can have only the first 8 digits. |
-//! | `HOSTED_ORIGIN` | `aula-runtime`, `aula-site` for its TypeScript constants, and tests | A command in the sandbox may reach only one origin, and with no install it is this one. No other code has the address of the host. |
-//! | `CDN_FOLDER` | `aula-runtime` | The code of a project may read this folder of the asset cache, and no other one. |
-//! | `has_hash` and `IMMUTABLE` | `aula-cloud-bff`, and the program of this crate | A file with a hash in its name never changes, so a browser can keep it. The host and the mirror must decide this in the same way. |
+//! - **What a file is for.** The name of a voice or of an instrument looks right here, because each one has a file, but
+//!   `aula-voices` and `aula-sound` have it.
+//! - **The download.** A page also gets this crate, and it cannot have the network code of the programs.
 //!
-//! The feature `test-support` adds `ENGINE_FILES`: the SHA-256 and the source of each file that aula must name. A test of `aula-sound` checks that the voices, the text models and the music name each of them. A test of `aula-voices` checks that the version of a voice is the release that its file comes from.
+//! # What it exports
 //!
-//! The library does not say what a file is for. `aula-voices` and `aula-sound` know this.
+//! | Concept | Why it is here |
+//! | --- | --- |
+//! | `hosted` and `Pin`: a file of the list, by its SHA-256 | A crate names its file in a constant. A file that is not in the list is then a compile error, and not a failed download on the computer of a person |
+//! | `hosted_file` and `HostedFile`: the URL of a file, its place in the asset cache, and its path in a site | The same file can come from aula's host, from an aula-cloud install or from the site itself. All programs must make the same URL and the same path |
+//! | `hosted_key`: a file of the list, by its key | A mirror of the host gets the key from a request. It must send no request for a key that is not in the list, and it needs the full SHA-256 to check the download |
+//! | `HOSTED_ORIGIN` | The one place with the address of the host |
+//! | `CDN_FOLDER` | The folder of these files in the asset cache |
+//! | `has_hash` and `IMMUTABLE` | A file with a hash in its name never changes, so a browser can keep it. The host and a mirror must decide this in the same way |
+//!
+//! Only for tests, with the feature `test-support`: `ENGINE_FILES`, the SHA-256 and the source of each file that aula must name.
+//!
+//! The program of the crate has the commands below. A person runs them, and `hosted.yml` runs `public`.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Which file a voice or a text model has | `aula-voices` |
+//! | Which file an instrument has | `aula-sound` |
+//! | Download a file | `aula-runtime`, and the build server of aula-cloud |
 //!
 //! # The program
 //!

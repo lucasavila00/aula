@@ -345,7 +345,7 @@ test("logic opens nothing outside the process", () => {
     const [top, name, ...rest] = file.split("/");
     const inside = rest.join("/");
     // Nobody imports an entry file, so it can open the outside.
-    const isEntry = inside === "src/main.rs" || inside.startsWith("src/bin/");
+    const isEntry = ["src/main.rs", "build.rs"].includes(inside) || inside.startsWith("src/bin/");
     if (SEPARATE[`${top}/${name}`]?.kind !== "logic" || isEntry) return [];
     return outsideCalls(text)
       .filter((at) => !isTestCode(file, text, at))

@@ -6,8 +6,6 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use serde::Deserialize;
-
 use crate::lock::lock_at;
 
 /// The time between two calls of [`clean`].
@@ -16,28 +14,15 @@ pub const CLEAN_EVERY: Duration = Duration::from_secs(600);
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// A file with a use in this time stays.
-pub const RECENT: Duration = Duration::from_secs(2 * DAY.as_secs());
+const RECENT: Duration = Duration::from_secs(2 * DAY.as_secs());
 
 /// How large the folder can be, and how long a file stays in it.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Copy, Debug)]
 pub struct FolderLimit {
-    /// The size of the folder on the disk, in 10^9 bytes. When it is larger, the files that nobody used for the longest time go.
-    pub max_gigabytes: f64,
-    /// A file that nobody used for this number of days goes.
-    pub unused_days: u32,
-}
-
-impl FolderLimit {
-    /// `max_gigabytes` in bytes.
-    #[must_use]
-    pub fn bytes(self) -> u64 {
-        (self.max_gigabytes * 1e9).round() as u64
-    }
-
-    fn unused(self) -> Duration {
-        DAY * self.unused_days
-    }
+    /// The size of the folder on the disk, in bytes. When it is larger, the files that nobody used for the longest time go.
+    pub bytes: u64,
+    /// A file that nobody used for this time goes.
+    pub unused: Duration,
 }
 
 /// A folder with kept results.
@@ -50,35 +35,22 @@ pub struct Folder {
 }
 
 /// A file in a [`Folder`].
-#[derive(Clone, Debug)]
-pub struct Found {
+struct Found {
     /// Its path.
-    pub path: PathBuf,
+    path: PathBuf,
     /// What it takes of the disk, in bytes.
-    pub bytes: u64,
+    bytes: u64,
     /// Its last use.
-    pub used: SystemTime,
+    used: SystemTime,
 }
 
-/// What [`clean`] needs of the file system.
-pub trait CleanFiles {
-    /// Each file in `folder` and in the folders below it.
-    ///
-    /// # Errors
-    ///
-    /// That of the system. A folder that is not there is one too.
+/// What [`clean`] needs of the file system. A test has files with errors that no disk gives when a test asks for them.
+trait CleanFiles {
+    /// Each file in `folder` and in the folders below it. A folder that is not there is an error.
     fn list(&self, folder: &Path) -> io::Result<Vec<Found>>;
     /// The last use of the file `path`.
-    ///
-    /// # Errors
-    ///
-    /// That of the system.
     fn used(&self, path: &Path) -> io::Result<SystemTime>;
     /// Removes the file `path`. `false`: a program writes it, or moved or removed it at this moment.
-    ///
-    /// # Errors
-    ///
-    /// That of the system.
     fn remove(&self, path: &Path) -> io::Result<bool>;
 }
 
@@ -87,7 +59,7 @@ pub trait CleanFiles {
 pub struct Disk;
 
 /// Marks `file` as used now, for a program that reads it only later: sets its modified time when it is older than one day.
-/// [`clean`] keeps a file for [`RECENT`] after its last use, and a look at a time costs less than a new time. The file stays
+/// [`clean`] keeps a file for 2 days after its last use, and a look at a time costs less than a new time. The file stays
 /// as it is when this process cannot change it: that is no error.
 ///
 /// # Errors
@@ -165,13 +137,17 @@ pub(crate) fn present<T>(done: io::Result<T>) -> io::Result<Option<T>> {
 /// # Errors
 ///
 /// One line with the first error. The other files and folders are cleaned.
-pub fn clean(folders: &[Folder], now: SystemTime, files: &dyn CleanFiles) -> Result<(), String> {
+pub fn clean(folders: &[Folder], now: SystemTime) -> Result<(), String> {
+    clean_in(&Disk, folders, now)
+}
+
+fn clean_in(files: &dyn CleanFiles, folders: &[Folder], now: SystemTime) -> Result<(), String> {
     let mut failed = None;
     let mut fails = |error: &io::Error, work: &str, path: &Path| {
         failed.get_or_insert_with(|| format!("cannot {work} {}: {error}", path.display()));
     };
     for Folder { path: folder, limit } in folders {
-        let (most, unused) = (limit.bytes(), limit.unused());
+        let FolderLimit { bytes: most, unused } = *limit;
         let mut found = match present(files.list(folder)) {
             Ok(found) => found.unwrap_or_default(),
             Err(error) => {
@@ -201,4 +177,93 @@ pub fn clean(folders: &[Folder], now: SystemTime, files: &dyn CleanFiles) -> Res
         }
     }
     failed.map_or(Ok(()), Err)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    fn now() -> SystemTime {
+        SystemTime::UNIX_EPOCH + DAY * 1000
+    }
+
+    /// Files in memory: the path, the bytes, and the days since the last use. A file with the name `stuck` cannot be removed,
+    /// and a command reads the file `read` after the cleaning listed it.
+    struct Fake(RefCell<BTreeMap<PathBuf, (u64, u32)>>);
+
+    impl CleanFiles for Fake {
+        fn list(&self, folder: &Path) -> io::Result<Vec<Found>> {
+            let files = self.0.borrow();
+            let inside = files.iter().filter(|(path, _)| path.starts_with(folder));
+            let found: Vec<_> = inside
+                .map(|(path, (bytes, days))| Found {
+                    path: path.clone(),
+                    bytes: *bytes,
+                    used: now() - DAY * *days,
+                })
+                .collect();
+            if found.is_empty() { Err(ErrorKind::NotFound.into()) } else { Ok(found) }
+        }
+        fn used(&self, path: &Path) -> io::Result<SystemTime> {
+            let read = path.ends_with("read");
+            Ok(if read { now() } else { now() - DAY * self.0.borrow()[path].1 })
+        }
+        fn remove(&self, path: &Path) -> io::Result<bool> {
+            if path.ends_with("stuck") {
+                return Err(ErrorKind::PermissionDenied.into());
+            }
+            self.0.borrow_mut().remove(path);
+            Ok(true)
+        }
+    }
+
+    /// What stays of `files` in folders that can have 100 bytes and keep a file for 30 days, and the error.
+    fn left(files: &[(&str, u64, u32)]) -> (Vec<String>, Result<(), String>) {
+        let files = files.iter().map(|(path, bytes, days)| (path.into(), (*bytes, *days)));
+        let files = Fake(RefCell::new(files.collect()));
+        let limit = FolderLimit { bytes: 100, unused: DAY * 30 };
+        let folder = |path: &str| Folder { path: path.into(), limit };
+        let done = clean_in(&files, &[folder("/none"), folder("/a"), folder("/b")], now());
+        let left = files.0.borrow().keys().map(|path| path.display().to_string()).collect();
+        (left, done)
+    }
+
+    #[test]
+    fn the_unused_files_go_and_then_the_oldest_until_the_folder_fits() {
+        let (stay, done) = left(&[
+            ("/a/29-days", 10, 29),
+            ("/a/30-days", 10, 30),
+            ("/a/deep/31-days", 10, 31),
+            ("/b/10-days", 60, 10),
+            ("/b/20-days", 60, 20),
+            ("/b/9-days", 40, 9),
+            ("/cdn/900-days", 900, 900),
+        ]);
+        assert_eq!(stay, ["/a/29-days", "/b/10-days", "/b/9-days", "/cdn/900-days"]);
+        done.unwrap();
+    }
+
+    #[test]
+    fn a_file_of_the_last_2_days_stays() {
+        let (stay, done) = left(&[("/a/new", 200, 0), ("/a/1-day", 200, 1), ("/a/2-days", 1, 2)]);
+        assert_eq!(stay, ["/a/1-day", "/a/new"]);
+        done.unwrap();
+    }
+
+    #[test]
+    fn a_file_that_a_command_reads_during_the_cleaning_stays() {
+        let (stay, done) = left(&[("/a/old", 10, 40), ("/a/read", 10, 40)]);
+        assert_eq!(stay, ["/a/read"]);
+        done.unwrap();
+    }
+
+    #[test]
+    fn an_error_does_not_stop_the_cleaning() {
+        let (stay, done) = left(&[("/a/old", 1, 40), ("/a/stuck", 1, 50), ("/b/old", 1, 40)]);
+        assert_eq!(stay, ["/a/stuck"]);
+        assert_eq!(done.unwrap_err(), "cannot remove /a/stuck: permission denied");
+    }
 }

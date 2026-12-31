@@ -25,6 +25,7 @@ type Kind =
 /** The lines of aula. A line with no `kind` is of a crate or a package whose kind is not found yet (#3982). */
 const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = {
   "crates/aula-bench": {
+    kind: "app",
     whySeparate:
       "It is two programs that aula does not ship: the benchmark, and the one that draws frames for the tests. In aula-render, the `aula` program would get the allocator that counts and the code of the fixed chapter, because Cargo gives the dependencies of each program to its whole crate. In aula-runtime, each benchmark would build V8.",
     whyThisBoundary:
@@ -44,30 +45,35 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the two steps of a caption: the blocks with their times, and the picture of a block. The two share the form of a block, so they are together. The page needs only the second step, and its module contains only that. The frame below a caption is in aula-scene, because a scene is the same with captions and with none.",
   },
   "crates/aula-cdn": {
+    kind: "logic",
     whySeparate:
       "It is the program that checks and uploads the files of aula's host, and `aula`, the page and the two servers of aula-cloud use its list. In aula-contract, each new file on the host would compile almost all of aula again. In aula-voices, the music in the page would need the table of the voices.",
     whyThisBoundary:
       "It has the list of the files, and the address and the place of each one. A crate that uses a file names it with its hash, so which file a voice or an instrument has is in aula-voices and in aula-sound. The download is in the two programs that need a file, because the page, which also gets this crate with the music, cannot have their network code.",
   },
   "crates/aula-check": {
+    kind: "logic",
     whySeparate:
       "`pnpm install` runs its programs `check-types` and `project-types` to write TypeScript types. In aula-runtime, which runs the checks, the install would build V8 for this. In aula-narration, the git + build server of aula-cloud would get the code of the scenes and the shapes, which it does not use.",
     whyThisBoundary:
-      "It has what is right in a project, the model of a check, and the texts that the commands print from it. It gets the files and the results of the steps as values. To run the steps, read the files and start JavaScript is the work of aula-runtime, because this work needs V8. The form of `aula.json` is in aula-contract, because a host of the videos reads it too.",
+      "It has what is right in a project, the model of a check, the targets of a command, the contact sheets of a preview, and the texts that the commands print from the model. It gets the files and the results of the steps as values. To run the steps, read the files and start JavaScript is the work of aula-runtime, because this work needs V8. The form of `aula.json` is in aula-contract, because a host of the videos reads it too.",
   },
   "crates/aula-cli": {
+    kind: "app",
     whySeparate:
       "It is the `aula` program. Its build puts the finished JavaScript of a release in the program, and also the hash of the commit. So it compiles again after each change of that JavaScript and after each commit, and it does not compile before `pnpm build:bare`. In one crate with aula-runtime, all the code of the commands would have these two problems.",
     whyThisBoundary:
       "It has what needs the files of the release or the process itself: the start, the terminal, the sandbox and the installation. The work of a command is in aula-runtime, whose Rust tests then run with no JavaScript of a release.",
   },
   "crates/aula-contract": {
+    kind: "logic",
     whySeparate:
       "The `aula` program, the two servers of aula-cloud and the three WebAssembly modules use its types. In any larger crate, a module of the page would get code that only a program needs, for example the voice models or the rules of a site. `pnpm install` also runs its program to write the types for TypeScript.",
     whyThisBoundary:
-      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages and the link id of a video. It also has the data that a command puts in a page, and the code that writes Rust types as TypeScript, because each crate with such types uses this one. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
+      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages and the link id of a video. It also has the data that a command puts in a page, the names and the limits of the folders that `aula` and the build server both clean, and the code that writes Rust types as TypeScript, because each crate with such types uses this one. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
   },
   "crates/aula-diagnostic": {
+    kind: "logic",
     whySeparate:
       "Each program and the engine report a problem with it. In aula-contract, each change of a record would compile the chapter run, the scene and the renderer again, about 13,000 lines that need only the form of a problem. In aula-timing, each change of the times of a chapter would compile the servers of aula-cloud again, and they know no chapter.",
     whyThisBoundary:
@@ -112,6 +118,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It turns the drawing commands of a frame into pixels and PNG files. To read a scene and find these commands is not in it, because the page needs that part too. To give the frames to ffmpeg is the work of aula-runtime.",
   },
   "crates/aula-runtime": {
+    kind: "app",
     whySeparate:
       "aula-cli contains the finished JavaScript of a release, and compiles again after each change of it and after each commit. In aula-cli, this crate would do the same, and its Rust tests would need a finished release. In a crate that it uses, the servers of aula-cloud would get V8.",
     whyThisBoundary:
@@ -137,6 +144,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the times that need no model: the estimate from the text, the sentences, and the start and the end of the sound in samples. What needs the readings of the words, the answer of a model or the speech of each sentence is in aula-narration.",
   },
   "crates/aula-site": {
+    kind: "logic",
     whySeparate:
       "`pnpm install` runs its program to write the types that the page reads. In aula-runtime, the install would build V8 for this. The frontend server of aula-cloud takes the folder of each page of a video and the media types from it: in aula-runtime it would get V8 too, and in aula-check the scenes and the voice models. In aula-voices, the git + build server would get the pages of a site, which it does not make.",
     whyThisBoundary:
@@ -191,10 +199,11 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the names, the languages and the files of each voice, and the rules on them. It runs no model and reads no file, because the frontend server speaks no sentence.",
   },
   "crates/cached-dag": {
+    kind: "library",
     whySeparate:
-      "It has about 2,600 lines, and the `aula` program and the git + build server of aula-cloud use it. In aula-runtime, the server would get V8. In aula-narration, which both have, each change of how a word sounds would compile the queue, the locks and the cleaning again.",
+      "It has about 2,400 lines, and the `aula` program and the git + build server of aula-cloud use it. In aula-runtime, the server would get V8. In aula-narration, which both have, each change of how a word sounds would compile the queue, the locks and the cleaning again.",
     whyThisBoundary:
-      "It has all that two pieces of work can compete for: the cores, the memory, the lock of a file and the space of a folder. The names of the folders are in it too, because the program that writes a result and the one that cleans it must agree. What a piece of work does is in the crate that gives it.",
+      "It has all that two pieces of work can compete for: the cores, the memory, the lock of a file and the space of a folder. The names and the limits of the folders are in aula-contract, because they are of aula, and this crate works for any program. What a piece of work does is in the crate that gives it.",
   },
   "packages/aula": {
     whySeparate:
@@ -203,12 +212,14 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has what the author of a video calls. A choice of how to make a video is in @beff/aula-method, because a project can choose another method. The entries that only aula's own code uses are in aula-engine, because npm does not have them.",
   },
   "packages/aula-cli": {
+    kind: "app",
     whySeparate:
       "It is a published package: it installs the `aula` program. In @beff/aula, each kit and method would install the program with the player and the native TypeScript, but they need only the types of the API.",
     whyThisBoundary:
       "It has the JavaScript that the program runs in V8, and the build of the package. It also has the helpers that start the program of a checkout and read its files: its own tests need them the most, and they are not in the npm package. The page of the player is a different bundle, for a browser, so its code is in @beff/aula-player and only its finished files are here.",
   },
   "packages/aula-contract": {
+    kind: "logic",
     whySeparate:
       "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message. In aula-engine, the web app would depend on the engine, but it draws no video.",
     whyThisBoundary:
@@ -221,12 +232,14 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the modules that `pnpm install` builds from Rust, their types, and the code that loads and calls them. The names and the defaults that an author sees are in @beff/aula, because the player plays a video with no code of its author.",
   },
   "packages/aula-homepage": {
+    kind: "app",
     whySeparate:
       "It is a site of its own, at the root of the website, with no player. In aula-ui, which it uses, each change of a text of the docs would run the browser tests of the player and of the web app in CI, because these two use aula-ui. In @beff/aula-player, it would do the same.",
     whyThisBoundary:
       "It has the texts, the pictures and the build of the homepage and of the docs pages. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
   },
   "packages/aula-method": {
+    kind: "logic",
     whySeparate:
       "It is a published package that a project can choose or replace. In @beff/aula, each project would get its rules and skills, also a project with another method.",
     whyThisBoundary:
@@ -239,6 +252,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has all that plays a saved video in a browser. It loads no project and runs no chapter: aula-project and @beff/aula do this in the commands, and the page then needs no code of the author.",
   },
   "packages/aula-project": {
+    kind: "logic",
     whySeparate:
       "The `aula` program contains it, and the tests of the player and the golden frames load fixtures with it. @beff/aula-cli contains the finished player, so in that package the player and the commands would need each other. In @beff/aula, a video could import it: this would work in this repository and fail for a user, because npm does not have it. aula-engine is below @beff/aula, which it needs.",
     whyThisBoundary:

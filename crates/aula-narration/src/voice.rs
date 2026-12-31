@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_cdn::{HostedFile, hosted_file};
+use aula_contract::asset_cache::{MEASURED_FOLDER, SPEECH_FOLDER};
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::speech_by_level;
@@ -25,7 +26,6 @@ use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::Engine;
 use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
-use cached_dag::results::{MEASURED_FOLDER, SPEECH_FOLDER};
 use cached_dag::{LockFiles, kept_file};
 
 use crate::cue::MEASURES;

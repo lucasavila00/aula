@@ -100,6 +100,7 @@ impl<N: Node> Queue<N> {
 
     /// Another start order for each `seed` that is not 0. A test of a program uses it: the start order must change no
     /// result.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn shuffle(&self, seed: u64) {
         self.waits().state.shuffle = seed;
     }
