@@ -287,8 +287,14 @@ export function Table(
   table: readonly (readonly Entry[])[],
   opts: TableOptions<ElementConfig> & OwnEntries,
 ): TableMobject;
-export function Table(table: readonly (readonly Entry[])[], opts?: TableOptions<ParagraphOptions>): TableMobject;
-export function Table(table: readonly (readonly Entry[])[], opts: TableOptions<ElementConfig> = {}): TableMobject {
+export function Table(
+  table: readonly (readonly Entry[])[],
+  opts?: TableOptions<ParagraphOptions> | null | undefined,
+): TableMobject;
+export function Table(
+  table: readonly (readonly Entry[])[],
+  opts?: TableOptions<ElementConfig> | null | undefined,
+): TableMobject {
   const {
     rowLabels,
     colLabels,
@@ -305,7 +311,7 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions<E
     elementToMobjectConfig: elementToMobjectConfigValue,
     arrangeInGridConfig: arrangeInGridConfigValue,
     lineConfig: lineConfigValue,
-  } = opts;
+  } = opts ?? {};
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const entriesBackgroundColor = entriesBackgroundColorValue ?? BLACK;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
@@ -366,8 +372,14 @@ export function MathTable(
   table: readonly (readonly Entry[])[],
   opts: TableOptions<ElementConfig> & OwnEntries,
 ): TableMobject;
-export function MathTable(table: readonly (readonly Entry[])[], opts?: TableOptions<TexOptions>): TableMobject;
-export function MathTable(table: readonly (readonly Entry[])[], opts: TableOptions<ElementConfig> = {}): TableMobject {
+export function MathTable(
+  table: readonly (readonly Entry[])[],
+  opts?: TableOptions<TexOptions> | null | undefined,
+): TableMobject;
+export function MathTable(
+  table: readonly (readonly Entry[])[],
+  opts?: TableOptions<ElementConfig> | null | undefined,
+): TableMobject {
   return Table(table, { elementToMobject: entryText((s, c) => MathTex(s, c)), ...opts });
 }
 /** A Table of mobjects as they are (Manim `MobjectTable`). */
@@ -375,10 +387,13 @@ export function MobjectTable(
   table: readonly (readonly Mobject[])[],
   opts: TableOptions<ElementConfig> & OwnEntries,
 ): TableMobject;
-export function MobjectTable(table: readonly (readonly Mobject[])[], opts?: TableOptions<TexOptions>): TableMobject;
 export function MobjectTable(
   table: readonly (readonly Mobject[])[],
-  opts: TableOptions<ElementConfig> = {},
+  opts?: TableOptions<TexOptions> | null | undefined,
+): TableMobject;
+export function MobjectTable(
+  table: readonly (readonly Mobject[])[],
+  opts?: TableOptions<ElementConfig> | null | undefined,
 ): TableMobject {
   return Table(table, { elementToMobject: entryText((s) => Tex(s)), ...opts });
 }
@@ -389,11 +404,11 @@ export function IntegerTable(
 ): TableMobject;
 export function IntegerTable(
   table: readonly (readonly Entry[])[],
-  opts?: TableOptions<DecimalNumberOptions>,
+  opts?: TableOptions<DecimalNumberOptions> | null | undefined,
 ): TableMobject;
 export function IntegerTable(
   table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> = {},
+  opts?: TableOptions<ElementConfig> | null | undefined,
 ): TableMobject {
   return Table(table, { elementToMobject: numberEntry(Integer), ...opts });
 }
@@ -404,11 +419,11 @@ export function DecimalTable(
 ): TableMobject;
 export function DecimalTable(
   table: readonly (readonly Entry[])[],
-  opts?: TableOptions<DecimalNumberOptions>,
+  opts?: TableOptions<DecimalNumberOptions> | null | undefined,
 ): TableMobject;
 export function DecimalTable(
   table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> = {},
+  opts?: TableOptions<ElementConfig> | null | undefined,
 ): TableMobject {
   return Table(table, {
     elementToMobject: numberEntry(DecimalNumber),
@@ -493,8 +508,14 @@ export function Matrix(
   matrix: readonly (readonly Entry[])[],
   opts: MatrixOptions<ElementConfig> & OwnEntries,
 ): MatrixMobject;
-export function Matrix(matrix: readonly (readonly Entry[])[], opts?: MatrixOptions<TexOptions>): MatrixMobject;
-export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions<ElementConfig> = {}): MatrixMobject {
+export function Matrix(
+  matrix: readonly (readonly Entry[])[],
+  opts?: MatrixOptions<TexOptions> | null | undefined,
+): MatrixMobject;
+export function Matrix(
+  matrix: readonly (readonly Entry[])[],
+  opts?: MatrixOptions<ElementConfig> | null | undefined,
+): MatrixMobject {
   const {
     vBuff: vBuffValue,
     hBuff: hBuffValue,
@@ -509,7 +530,7 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
     rightBracket: rightBracketValue,
     stretchBrackets: stretchBracketsValue,
     bracketConfig: bracketConfigValue,
-  } = opts;
+  } = opts ?? {};
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
   const elementToMobject = elementToMobjectValue ?? entryText((s, c) => MathTex(s, c));
@@ -554,11 +575,11 @@ export function DecimalMatrix(
 ): MatrixMobject;
 export function DecimalMatrix(
   matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<DecimalNumberOptions>,
+  opts?: MatrixOptions<DecimalNumberOptions> | null | undefined,
 ): MatrixMobject;
 export function DecimalMatrix(
   matrix: readonly (readonly Entry[])[],
-  opts: MatrixOptions<ElementConfig> = {},
+  opts?: MatrixOptions<ElementConfig> | null | undefined,
 ): MatrixMobject {
   return Matrix(matrix, {
     elementToMobject: numberEntry(DecimalNumber),
@@ -573,11 +594,11 @@ export function IntegerMatrix(
 ): MatrixMobject;
 export function IntegerMatrix(
   matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<DecimalNumberOptions>,
+  opts?: MatrixOptions<DecimalNumberOptions> | null | undefined,
 ): MatrixMobject;
 export function IntegerMatrix(
   matrix: readonly (readonly Entry[])[],
-  opts: MatrixOptions<ElementConfig> = {},
+  opts?: MatrixOptions<ElementConfig> | null | undefined,
 ): MatrixMobject {
   return Matrix(matrix, { elementToMobject: numberEntry(Integer), ...opts });
 }
@@ -586,10 +607,13 @@ export function MobjectMatrix(
   matrix: readonly (readonly Mobject[])[],
   opts: MatrixOptions<ElementConfig> & OwnEntries,
 ): MatrixMobject;
-export function MobjectMatrix(matrix: readonly (readonly Mobject[])[], opts?: MatrixOptions<TexOptions>): MatrixMobject;
 export function MobjectMatrix(
   matrix: readonly (readonly Mobject[])[],
-  opts: MatrixOptions<ElementConfig> = {},
+  opts?: MatrixOptions<TexOptions> | null | undefined,
+): MatrixMobject;
+export function MobjectMatrix(
+  matrix: readonly (readonly Mobject[])[],
+  opts?: MatrixOptions<ElementConfig> | null | undefined,
 ): MatrixMobject {
   return Matrix(matrix, { elementToMobject: entryText((s) => Tex(s)), ...opts });
 }
