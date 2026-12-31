@@ -368,7 +368,6 @@ export default defineConfig({
       {
         files: [
           "packages/aula-voice/src/sound-output.ts",
-          "packages/aula-voice/src/load-file.ts",
           "packages/aula-cli/src/proxy.ts#installed",
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",

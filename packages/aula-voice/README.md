@@ -2,9 +2,9 @@
 
 ## What it is
 
-A voice that speaks in a web page, and the output that plays its sound.
+The voice of aula in a web page, and the output that plays its sound. It opens what they need: the network, the Cache Storage, a worker and the audio device.
 
-It knows only the words of sound: voice, sentence, sample, piece, output. A place in a sound is a number of samples from its start.
+Its API knows only the words of sound: voice, sentence, sample, piece, output. A place in a sound is a number of samples from its start.
 
 The package is private, and has one entry: `@beff/aula-voice/prepared`. It speaks sentences whose sounds and times are prepared: another program found how each word sounds and how long each sound is.
 

@@ -10,18 +10,20 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-// No path of the build machine in the shipped wasm (the panic locations): the crates of the
-// registry, of the checkout and of the standard library (its sources, when the toolchain has the
-// rust-src component) under short names. Cargo adds these flags of `--config` to those of
-// .cargo/config.toml.
-const CARGO_HOME = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
-const SYSROOT = spawnSync("rustc", ["--print", "sysroot"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
-const REMAP = [
-  `--remap-path-prefix=${CARGO_HOME}=/cargo`,
-  `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`,
-  `--remap-path-prefix=${join(SYSROOT, "lib/rustlib/src/rust")}=/rust`,
-];
-const WASM_FLAGS = `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(REMAP)}`;
+/** The flags of the shipped wasm: no path of the build machine in it (the panic locations). The crates of the
+ * registry, of the checkout and of the standard library (its sources, when the toolchain has the
+ * rust-src component) are under short names. Cargo adds these flags of `--config` to those of
+ * .cargo/config.toml. */
+function wasmFlags(): string {
+  const cargoHome = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
+  const sysroot = spawnSync("rustc", ["--print", "sysroot"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+  const remap = [
+    `--remap-path-prefix=${cargoHome}=/cargo`,
+    `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`,
+    `--remap-path-prefix=${join(sysroot, "lib/rustlib/src/rust")}=/rust`,
+  ];
+  return `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(remap)}`;
+}
 
 /** The core wasm module `bytes` with no `name` custom section: the names show only in a JS stack
  * of a wasm trap, and they are about a tenth of the file. */
@@ -186,7 +188,7 @@ function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: 
 
 /** Runs cargo in the checkout, or fails with `what`. */
 export function cargo(args: string[], what: string): void {
-  const run = spawnSync("cargo", ["--config", WASM_FLAGS, ...args], {
+  const run = spawnSync("cargo", ["--config", wasmFlags(), ...args], {
     cwd: ROOT,
     stdio: "inherit",
   });

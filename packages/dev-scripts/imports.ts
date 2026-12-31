@@ -319,8 +319,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/aula-voice": {
-    why: "It is a voice that speaks in a web page, and the output that plays its sound. Any page can use it, so it knows no video and no player. The voice is a small WebAssembly module, as the sampler is: aula-engine has the build of such a module, and the code that puts the values in its memory. An error can come from a worker or from a file that does not load, and aula-ui has the form of such an error that an error screen shows.",
-    imports: ["packages/aula-engine", "packages/aula-ui"],
+    why: "It is the voice of aula, which speaks in a web page, and the output that plays its sound. Any page can use it, so it knows no video and no player. The voice is a small WebAssembly module, as the sampler is: aula-engine has the build of such a module, and the code that puts the values in its memory. An error can come from a worker or from a file that does not load, and aula-ui has the form of such an error that an error screen shows. A load that fails is first a value, the `Either` of aula-contract.",
+    imports: ["packages/aula-contract", "packages/aula-engine", "packages/aula-ui"],
   },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",

@@ -203,7 +203,7 @@ test(
     expect(plain.page).toContain('"live":');
     const live = await liveFiles();
     expect(live.filter((file) => !plain.all.has(`site/${file}`))).toEqual([]);
-    expect(live).toContainEqual(expect.stringMatching(/\/browser-voice-[0-9a-f]{8}\.wasm$/));
+    expect(live).toContainEqual(expect.stringMatching(/\/voice-[0-9a-f]{8}\.wasm$/));
     expect([...plain.all.keys()].filter((file) => /\/code\/|\/aula\.core-/.test(file))).toEqual([]);
   },
 );

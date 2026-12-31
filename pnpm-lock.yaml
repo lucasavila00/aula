@@ -489,6 +489,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
