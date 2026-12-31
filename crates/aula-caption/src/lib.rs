@@ -118,7 +118,7 @@ impl Commands {
         self.shape(op::FILL, at, unit, origin, color, opacity);
     }
 
-    /// Strokes the outline as `Commands::fill` fills it, with a round line `width` units of the
+    /// Strokes the outline as [`Commands::fill`] fills it, with a round line `width` units of the
     /// outline wide.
     fn stroke(&mut self, at: u32, unit: f64, origin: P, color: Color, width: f64) {
         self.shape(op::STROKE, at, unit, origin, color, 1.0);
@@ -162,9 +162,9 @@ fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
     })
 }
 
-/// The caption block of the shape `shape` (`Block::shape`) with the outlines `outlines` of its
-/// video (`CaptionedVideo::outlines`), over the frame, in `size` and `colors`, for a picture
-/// `height` CSS pixels high on the screen (`REFERENCE_HEIGHT` for the export). The commands are in
+/// The caption block of the shape `shape` ([`Block::shape`]) with the outlines `outlines` of its
+/// video ([`CaptionedVideo::outlines`]), over the frame, in `size` and `colors`, for a picture
+/// `height` CSS pixels high on the screen ([`REFERENCE_HEIGHT`] for the export). The commands are in
 /// the pixels of the scene (854×480). With `mark`, the word of that index (in the order of
 /// the words of the lines) is bold and in the colour of the spoken word. The other words and the
 /// place of each word are as with no mark.
@@ -315,7 +315,7 @@ mod tests {
         shapes(c, op::FILL)
     }
 
-    /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as `fills`.
+    /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as [`fills`].
     fn shapes(c: &Commands, wanted: u32) -> Vec<(usize, [f64; 6], [f64; 4])> {
         let mut out = Vec::new();
         let mut i = 0;

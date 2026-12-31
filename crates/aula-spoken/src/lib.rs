@@ -268,7 +268,7 @@ pub(crate) trait Rules {
 
     /// The byte length of the number at the start of `t` (its sign, its digits and its marks), or 0.
     fn number_len(t: &str) -> usize;
-    /// The words of the number `n` (a whole `Rules::number_len`), before a noun of `gender`
+    /// The words of the number `n` (a whole [`Rules::number_len`]), before a noun of `gender`
     /// (None: the number alone).
     fn number(n: &str, gender: Option<Gender>) -> String;
     /// The whole part and the cents of an amount `n`, when it has two decimals.
