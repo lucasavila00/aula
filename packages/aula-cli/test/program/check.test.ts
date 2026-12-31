@@ -134,6 +134,97 @@ test(
   },
 );
 
+/** A theme with a rule that has one finding for each chapter. The second line of its fix has the code of a colour. */
+const RULE_THEME = `export default {
+  rules: {
+    "head-rule": {
+      summary: "A test rule.",
+      options: {},
+      create: () => ({
+        chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
+          report({ message: "the chapter is wrong", hint: "first line\\nsecond line \\u001b[31mred" });
+        },
+      }),
+    },
+  },
+};
+`;
+
+test(
+  "timeline prints a finding as check does: its file when no line above names it, and each line at one column",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson({ one: videoIn(".", "loads.ts", "imports.ts", "throws.ts", "outside.ts") }, {}),
+      "theme.ts": RULE_THEME,
+      "kit/box.ts": "export const box = () => m.Square({ sideLength: 1 );\n",
+      "loads.ts": `import { box } from "./kit/box.ts";\nexport const used = box;\n${CHAPTER}`,
+      // The check of the types finds this import, and the load finds that of outside.ts: they have one fix.
+      "imports.ts": `import type { Size } from "../size.ts";\nexport const size: Size = 1;\n${CHAPTER}`,
+      "throws.ts": CHAPTER.replace('id: "one"', 'id: "throws"').replace(
+        's.warn("test-warning", "a warning of a move");',
+        '\n        throw new Error("the box is not ready", { cause: new Error("no width") });',
+      ),
+      "outside.ts": `import { size } from "../size.ts";\nexport const used = size;\n${CHAPTER}`,
+      "../size.ts": "export type Size = number;\nexport const size = 1;\n",
+    });
+    expect(said(await written.run(["timeline", "--video", "one"]))).toMatchInlineSnapshot(`
+      "imports.ts
+        1:27 warning[import-outside]: "../size.ts" goes out of the folder of aula.json
+             fix: move the file into the folder of aula.json
+      # The video one
+
+      ## 1
+                    kit/box.ts
+                      1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
+
+      ## one
+      Metaphor: a square
+      Ambient motion: off
+      One  imports.ts
+                    6:12 warning[head-rule]: the chapter is wrong
+                         fix: first line
+                              second line \\u{1b}[31mred
+         10       - paragraph
+         11       -   say  Vello draws a square.
+         12       -   show a square fades in (25%)
+                    13:9 warning[test-warning]: a warning of a move
+
+      ## throws
+      Metaphor: a square
+      Ambient motion: off
+      One  throws.ts
+          8       - paragraph
+          9       -   say  Vello draws a square.
+         10       -   show a square fades in (25%)
+                    12:15 error[thrown]: the box is not ready
+                          caused by: no width
+
+      ## 4
+                    outside.ts
+                      1:22 error[import-outside]: "../size.ts" goes out of the folder of aula.json
+
+      one: 3 errors, 3 warnings, 0 open moves, 0 notes
+      exit 1
+      "
+    `);
+    const { code, stdout } = await written.run(["timeline", "--video", "one", "--json"]);
+    const { errors, warnings, chapters } = JSON.parse(stdout);
+    expect({ code, errors, warnings, first: chapters[0].findings[0].location }).toMatchInlineSnapshot(`
+      {
+        "code": 1,
+        "errors": 3,
+        "first": {
+          "col": 51,
+          "file": "kit/box.ts",
+          "line": 1,
+        },
+        "warnings": 3,
+      }
+    `);
+  },
+);
+
 /** An `aula.json` with a line for each video, with these link ids. */
 const linkedJson = (
   linkIds: Readonly<Record<string, string | null | undefined>>,

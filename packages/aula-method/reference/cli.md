@@ -216,6 +216,7 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
+- A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
 - It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card. A video of one chapter does not print the pace of the video.

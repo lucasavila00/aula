@@ -1,8 +1,9 @@
 //! The last lines of `aula preview`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use aula_diagnostic::{Diagnostic, report};
+use aula_diagnostic::Diagnostic;
+use aula_diagnostic::report::{Entry, Printer, Under};
 use aula_narration::chapters::CheckedChapters;
 
 use crate::model::{count, order_check, video_findings, word_notes};
@@ -48,11 +49,13 @@ pub fn preview_end(
     let (errors, warnings) = (found.errors + errors, found.warnings + warnings);
     let stopped = errors > 0;
     let count = count_line(local_id, errors, warnings, found.open_moves, notes);
-    let mut out = report::error_lines(&types);
+    let mut printer = Printer::default();
+    let types: Vec<_> = types.iter().map(Entry::from).collect();
+    let mut out = printer.lines(&types, Under::default(), None);
     out.extend(if stopped {
         let errors = found.findings.iter().filter(|d| d.is_error());
-        let errors: Vec<_> = errors.map(report::Entry::from).collect();
-        report::lines(&errors, Some(local_id), &mut HashSet::new())
+        let errors: Vec<_> = errors.map(Entry::from).collect();
+        printer.lines(&errors, Under::default(), Some(local_id))
     } else {
         written
     });

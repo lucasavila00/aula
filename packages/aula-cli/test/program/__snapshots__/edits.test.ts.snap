@@ -23,8 +23,9 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:8 error[module-error]: the package "a-kit" is not in node_modules
-                  fix: install the package, or correct its name. The path of a file starts with "./"
+              draft/two.ts
+                1:8 error[module-error]: the package "a-kit" is not in node_modules
+                    fix: install the package, or correct its name. The path of a file starts with "./"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -121,8 +122,9 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
-                  fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+              draft/two.ts
+                1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
+                    fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -989,7 +991,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              18:14 error[module-error]: Unexpected token
+              draft/two.ts
+                18:14 error[module-error]: Unexpected token
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1081,8 +1084,9 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1 error[bad-module]: the default export of the module is not an AulaChapter
-                fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
+              draft/two.ts
+                1 error[bad-module]: the default export of the module is not an AulaChapter
+                  fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1187,7 +1191,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:7 error[thrown]: not ready
+              draft/two.ts
+                1:7 error[thrown]: not ready
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1283,7 +1288,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              2:14 error[module-error]: Unexpected token
+              kit/side.ts
+                2:14 error[module-error]: Unexpected token
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1352,7 +1358,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+              draft/two.ts
+                1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
 
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
@@ -1425,8 +1432,9 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
-                   fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+              draft/two.ts
+                1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
+                     fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1496,7 +1504,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:7 error[thrown]: not ready
+              kit/side.ts
+                1:7 error[thrown]: not ready
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
