@@ -93,6 +93,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them. An allocator that counts is in it only for tests, because the two models have such a test.",
   },
   "crates/aula-media": {
+    kind: "logic",
     whySeparate:
       "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, which almost each crate uses, a change of how a file is read would compile almost all of aula again.",
     whyThisBoundary:
@@ -113,6 +114,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has what turns the text of a chapter into the input of a voice, runs the models of aula, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
   },
   "crates/aula-render": {
+    kind: "logic",
     whySeparate:
       "Only native programs draw with it. In the crates of the scene, the engine and the sampler of the page would get its CPU renderer, vello_cpu, but the page draws on a canvas. In aula-runtime, the benchmark of the drawing would build V8.",
     whyThisBoundary:
@@ -126,6 +128,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the command line, V8, all that a command does with files, the network and other programs, and the background process that runs the commands of its clients. That process only gives a command its environment and its end, so it needs the code of the commands. The calculations that a server, the page or the engine also needs are in other crates, because none of these three can have V8.",
   },
   "crates/aula-sampler": {
+    kind: "logic",
     whySeparate:
       "It is a WebAssembly module of its own: each page that plays a video loads it. In aula-engine, the page would download the whole API of the chapters. With aula-browser-voice, it would also download the voice model when no voice speaks in the browser.",
     whyThisBoundary:

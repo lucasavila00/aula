@@ -22,21 +22,21 @@ pub fn clip(
     with_image: bool,
 ) -> Either<Diagnostic, ClipFile> {
     found(name, probed, |clip| match clip {
-        Clip::Image { .. } => Err(format!(
+        Clip::Image => Err(format!(
             "embed: {name:?} is a picture, and a picture goes with a sound: embed`note`(sound, {{ image: picture }})"
         )),
         Clip::Video { .. } if with_image => Err(format!(
             "embed: {name:?} is a video, which has its own picture: leave out {{ image }}"
         )),
-        Clip::Video { seconds, .. } => Ok(ClipFile { kind: ClipKind::Video, seconds }),
-        Clip::Sound { seconds, .. } => Ok(ClipFile { kind: ClipKind::Sound, seconds }),
+        Clip::Video { seconds } => Ok(ClipFile { kind: ClipKind::Video, seconds }),
+        Clip::Sound { seconds } => Ok(ClipFile { kind: ClipKind::Sound, seconds }),
     })
 }
 
 /// Whether the file `name` can be the picture of the sound of an `embed`.
 pub fn clip_image(name: &str, probed: Result<Clip, String>) -> Either<Diagnostic, ()> {
     found(name, probed, |clip| match clip {
-        Clip::Image { .. } => Ok(()),
+        Clip::Image => Ok(()),
         _ => Err(format!("embed: the image {name:?} is not a PNG or JPEG file")),
     })
 }

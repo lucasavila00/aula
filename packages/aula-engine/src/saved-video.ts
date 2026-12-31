@@ -150,11 +150,6 @@ export class SavedVideo {
     this.#check(this.#exports.saved_put(id));
   }
 
-  /** True while a request is in work. */
-  loading(): boolean {
-    return this.#exports.saved_loading() !== 0;
-  }
-
   /** The loaded scenes and pictures near the position, by their file. */
   files(): number[] {
     return this.#words(this.#exports.saved_files());
