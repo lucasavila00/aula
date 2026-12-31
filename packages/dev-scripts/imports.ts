@@ -261,9 +261,9 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-kernels"],
   },
   "crates/aula-voices": {
-    why: "It is the table of the voices of aula, with the facts on them, for example which language a voice speaks. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. The program that needs a voice reports a wrong one, so this crate has no error text. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",
+    why: "It is the table of the voices of aula, with the facts on them, for example which language a voice speaks. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. The program that needs a voice reports a wrong one, so this crate has no error text. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too. The test downloads these files into the asset cache, and cached-dag gives it the lock of each one.",
     imports: ["crates/aula-cdn", "crates/aula-contract"],
-    tests: ["crates/aula-voice-tts"],
+    tests: ["crates/aula-voice-tts", "crates/cached-dag"],
   },
   "crates/cached-dag": {
     why: "It runs a graph of work on the free cores and keeps the results in folders. The program gives it the nodes, the paths and the limits. A program takes its limits from the cores and the memory of the computer or of its container, so the crate also reads these numbers, and the program decides how to divide them. All of it would be the same for a program that makes no videos. So it uses no crate of aula, and each crate that keeps a result can use it.",

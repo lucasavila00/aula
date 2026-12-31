@@ -6,9 +6,12 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::sync::Arc;
 
-use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, IMMUTABLE, has_hash};
+use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, has_hash};
+use cached_dag::{Disk, LockFiles};
 use sha2::{Digest, Sha256};
+use tokio::runtime;
 
 const BUCKET: &str = "r2-assets:aula-assets";
 
@@ -25,6 +28,12 @@ impl Row {
     /// The name of the file: the last part of its key.
     fn name(&self) -> &str {
         self.key.rsplit_once('/').map_or(self.key.as_str(), |(_, name)| name)
+    }
+
+    /// The file, for its place in the asset cache.
+    fn file(&self) -> HostedFile {
+        let (origin, key) = (HOSTED_ORIGIN.to_owned(), self.key.clone());
+        HostedFile { origin, key, sha256: self.sha256.clone() }
     }
 
     /// True when the host serves the file as immutable: its key has the hash of the file, or the
@@ -76,7 +85,7 @@ fn cache() -> PathBuf {
 }
 
 fn cached(row: &Row) -> PathBuf {
-    cache().join(CDN_FOLDER).join(&row.sha256).join(row.name())
+    cache().join(row.file().cache_path())
 }
 
 /// The bytes at `url`, its status and its headers (names in lower case), with curl.
@@ -156,18 +165,22 @@ fn bucket_drift(rows: &[Row]) -> Vec<String> {
 
 fn fetch(rows: &[Row]) -> Vec<String> {
     let mut failures = Vec::new();
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let runtime = runtime::Builder::new_current_thread().enable_time().build().expect("a runtime");
+    let cache = cache();
     for row in rows {
-        if cached(row).exists() {
+        let file = row.file();
+        let started = Download::start(&disk, &cache, &file, Path::metadata);
+        let Some(mut download) = runtime.block_on(started).expect("lock the cache file") else {
             continue;
-        }
+        };
         let bytes = source_bytes(row);
         if let Some(wrong) = row.wrong(&bytes) {
             failures.push(format!("{}: its source {} has {wrong}", row.key, row.source));
             continue;
         }
-        let path = cached(row);
-        fs::create_dir_all(path.parent().expect("a folder")).expect("make the cache folder");
-        fs::write(path, bytes).expect("write the cache file");
+        download.write(&bytes).expect("write the cache file");
+        assert!(download.finish().expect("name the cache file"), "the bytes were checked");
     }
     failures
 }

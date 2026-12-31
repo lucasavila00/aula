@@ -15,7 +15,9 @@ serde_json.workspace = true
 [dev-dependencies]
 aula-cdn = { workspace = true, features = ["test-support"] }
 aula-voice-tts = { workspace = true, features = ["test-support"] }
+cached-dag.workspace = true
 sha2.workspace = true
+tokio = { version = "1", features = ["rt", "time"] }
 
 [lints]
 workspace = true
