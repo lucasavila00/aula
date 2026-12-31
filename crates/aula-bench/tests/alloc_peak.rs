@@ -5,7 +5,7 @@
 //! here (call them from `main`), never in the parallel unit-test suite.
 
 use aula_kernels::allocations::{Counting, measure};
-use aula_render::Behind;
+use aula_scene::Behind;
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -33,6 +33,12 @@ fn the_sampler_does_not_allocate_after_the_first_frame() {
     assert_eq!(used.count, 0, "{frames} frames allocated {} times", used.count);
 }
 
+/// The renderer of the scene of `recording`, which has no picture.
+fn player_of(recording: &aula_scene::Recording) -> aula_render::Player {
+    let no_picture = |name: &str| Err(format!("no picture {name}"));
+    aula_render::Player::load(recording.scene([0.0; 3]).to_bytes(), no_picture).unwrap()
+}
+
 /// The draw keeps the chords and the stroke outlines of the paths that are keys of the scene: a
 /// frame drawn again, and the frames of a hold or of a move of the transform, allocate nothing
 /// in aula's code after the first frame (#826). vello_cpu 0.5 makes its own fine and depth
@@ -58,7 +64,7 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
         label.shift([0.05, 0.0]);
         recording.frame(&shapes);
     }
-    let mut player = aula_render::Player::of(&recording.scene([0.0; 3])).unwrap();
+    let mut player = player_of(&recording);
     player.rgba(0, 1280, 720, None, Behind::World);
     let ((), used) = measure(|| {
         for k in 1..30 {
@@ -66,8 +72,7 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
         }
         player.rgba(29, 1280, 720, None, Behind::World);
     });
-    let mut empty =
-        aula_render::Player::of(&aula_scene::Recording::default().scene([0.0; 3])).unwrap();
+    let mut empty = player_of(&aula_scene::Recording::default());
     empty.rgba(0, 1280, 720, None, Behind::World);
     let ((), render) = measure(|| {
         empty.rgba(0, 1280, 720, None, Behind::World);

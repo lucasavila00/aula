@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use aula_scene::sample::op;
-use aula_scene::{Behind, Sampler, Scene, SceneView};
+use aula_scene::{Behind, Sampler, SceneView};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
 use vello_cpu::kurbo::{
@@ -164,6 +164,16 @@ struct Paths {
     chords: BezPath,
 }
 
+/// A review still: the pixels of a frame, with its guides and what it shows of a clip.
+pub struct Still(pub(crate) Pixmap);
+
+impl Still {
+    /// The PNG file of the still.
+    pub fn png(self) -> Vec<u8> {
+        crate::encode::png(self.0)
+    }
+}
+
 /// A parsed scene, ready to render frames.
 pub struct Player {
     sampler: Sampler,
@@ -202,7 +212,8 @@ impl Player {
     }
 
     /// The player of `scene`, with the pictures that it has.
-    pub fn of(scene: &Scene) -> Result<Player, String> {
+    #[cfg(test)]
+    pub(crate) fn of(scene: &aula_scene::Scene) -> Result<Player, String> {
         Player::load(scene.to_bytes(), |name| {
             let picture = scene.pictures.iter().find(|picture| picture.name() == name);
             picture.map(|p| p.file.bytes.clone()).ok_or_else(|| format!("no picture {name}"))
@@ -222,12 +233,13 @@ impl Player {
     }
 
     /// Number of frames.
-    pub fn frames(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn frames(&self) -> usize {
         self.sampler.scene().frames()
     }
 
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the scene clears the frame).
-    pub fn frame(&mut self, frame: u32) -> &[u8] {
+    pub(crate) fn frame(&mut self, frame: u32) -> &[u8] {
         let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
         draw(
             sampler,
@@ -311,7 +323,7 @@ impl Player {
         frame: u32,
         guides: bool,
         clip: Option<&ClipPicture<'_>>,
-    ) -> Result<Pixmap, String> {
+    ) -> Result<Still, String> {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
         if let Some(clip) = clip {
@@ -333,7 +345,7 @@ impl Player {
                 }
             },
         );
-        Ok(self.pixmap.clone())
+        Ok(Still(self.pixmap.clone()))
     }
 }
 
@@ -682,8 +694,8 @@ mod tests {
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = player.still(10, true, None).unwrap();
-        let clean = player.still(10, false, None).unwrap();
+        let still = player.still(10, true, None).unwrap().0;
+        let clean = player.still(10, false, None).unwrap().0;
         assert_eq!(clean.data_as_u8_slice(), frame.data_as_u8_slice());
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {

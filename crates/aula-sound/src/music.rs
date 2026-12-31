@@ -336,8 +336,9 @@ impl Take {
     /// The take of the WAV file `wav` of the track `track`. An error names the file `name`: the library has no such track, or it is
     /// not a mono 16-bit file with the rate of the library and the length of a loop of the track.
     pub fn read(track: &str, name: &str, wav: &[u8]) -> Result<Arc<Take>, String> {
-        let loop_samples = self::track(track).map(|track| track.loop_samples);
-        Take::of_stem(&aula_media::stem_samples(wav, name, STEM_RATE, loop_samples)?)
+        let samples = stem_samples(track, wav)
+            .map_err(|why| format!("the stem {name} is not a stem of the music library: {why}"))?;
+        Take::of_stem(&samples)
     }
 
     /// The take with the loop `samples` of a file of the library, at `STEM_RATE`. The filter reads the end of the loop
@@ -354,6 +355,25 @@ impl Take {
         let own = resampler.resample(&input, from, 0, count);
         Ok(Take::made(own.into_iter().map(|sample| sample.round() as i16).collect()))
     }
+}
+
+/// The samples of the WAV file `wav` of a stem of the track `track`: mono, at `STEM_RATE`, and as long as a loop of the
+/// track.
+fn stem_samples(track: &str, wav: &[u8]) -> Result<Vec<i16>, String> {
+    let Some(track) = self::track(track) else {
+        return Err(format!("the library has no track {track}"));
+    };
+    let aula_media::Pcm { rate, channels, samples } = aula_media::pcm_samples(wav)?;
+    if channels != 1 {
+        return Err("not mono".into());
+    }
+    if rate != STEM_RATE {
+        return Err(format!("not {STEM_RATE} samples a second"));
+    }
+    if samples.len() != track.loop_samples as usize {
+        return Err(format!("{} samples, not {}", samples.len(), track.loop_samples));
+    }
+    Ok(samples)
 }
 
 /// One stem of a bed: one take of one instrument.
@@ -984,6 +1004,24 @@ mod tests {
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-5
+    }
+
+    #[test]
+    fn a_stem_has_one_channel_the_rate_of_the_library_and_the_length_of_a_loop() {
+        let samples: Vec<i16> = (0..737_280).map(|i| (i % 700) as i16 - 300).collect();
+        let file = aula_media::pcm_wav(&samples, STEM_RATE);
+        assert_eq!(stem_samples(MAJOR_125, &file), Ok(samples.clone()));
+        let why = |track: &str, wav: &[u8]| Take::read(track, "bass-3.wav", wav).unwrap_err();
+        let prefix = "the stem bass-3.wav is not a stem of the music library: ";
+        let mut stereo = file.clone();
+        stereo[22] = 2;
+        assert_eq!(why(MAJOR_125, &stereo), format!("{prefix}not mono"));
+        let fast = aula_media::pcm_wav(&samples, 48_000);
+        assert_eq!(why(MAJOR_125, &fast), format!("{prefix}not 24000 samples a second"));
+        let short = aula_media::pcm_wav(&samples[1..], STEM_RATE);
+        assert_eq!(why(MAJOR_125, &short), format!("{prefix}737279 samples, not 737280"));
+        assert_eq!(why(MAJOR_125, &[0; 10]), format!("{prefix}not a WAV file"));
+        assert_eq!(why("jazz", &file), format!("{prefix}the library has no track jazz"));
     }
 
     #[test]
