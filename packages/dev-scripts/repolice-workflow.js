@@ -67,4 +67,6 @@ const states = await pipeline(
 const count = (state) => states.filter((one) => one === state).length;
 const ok = count("ok");
 const broken = count("broken");
-log(`${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`);
+log(
+  `${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`,
+);
