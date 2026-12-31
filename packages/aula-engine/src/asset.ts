@@ -22,7 +22,7 @@ import { FILE_USES } from "./generated/constants.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { FilePlace } from "./generated/project.ts";
+import type { FilePlace } from "./generated/check.ts";
 import type { ClipFile } from "./generated/interfaces/aula-engine-engine.js";
 import type { ClipSource, MediaSource, StackFrame } from "./run.ts";
 

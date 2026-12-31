@@ -30,12 +30,12 @@ import {
   type ProjectStep,
   type RuleFindings,
   type RulesStep,
+  type RunProject,
   type RunStorageCapability,
   type DrawingAnswer,
   videoText,
 } from "aula-engine";
 import { type Either, settled } from "aula-contract/either";
-import type { RunProject } from "aula-engine/project";
 import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";

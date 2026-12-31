@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use aula_contract::{SiteSettings, ThemeCaptions};
+use aula_contract::{SiteSettings, SnapshotChapter, SnapshotItem, SnapshotVideo, ThemeCaptions};
 use aula_mobject::rate::TABLE;
 use aula_narration::script::Cue;
 use aula_scene::binary::{LayerRef, SegmentRef};
@@ -10,11 +10,11 @@ use aula_scene::scene::{Paint, RATE_TABLE, View};
 use aula_scene::{SceneView, binary};
 use aula_script::narration::Kind;
 use aula_timing::FPS;
+use aula_timing::timeline::Clip;
 use sha2::{Digest, Sha256};
 
 use crate::types::{
-    ChapterBytes, ChapterCheck, CheckedItem, ClipHash, SnapshotBytes, SnapshotChapter,
-    SnapshotMusic, SnapshotVideo,
+    ChapterCheck, CheckedItem, CheckedSnapshot, ClipHash, DrawnChapter, ExampleCard, MusicPick,
 };
 
 /// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
@@ -56,7 +56,7 @@ fn hash_captions(hash: &mut Sha256, captions: ThemeCaptions) {
 }
 
 /// Adds the music of a video to `hash`.
-fn hash_music(hash: &mut Sha256, music: Option<&SnapshotMusic>) {
+fn hash_music(hash: &mut Sha256, music: Option<&MusicPick>) {
     match music {
         Some(music) => {
             hash.update([1]);
@@ -375,38 +375,34 @@ fn hash_carded(hash: &mut Sha256, scene: &[u8], card: Option<&[u8]>, first_move:
 
 /// The picture hash of a chapter: the SHA-256 of its scene and of each of its clips, without the
 /// narration and without the times that come from the narration.
-fn chapter_picture(chapter: &SnapshotChapter, bytes: &ChapterBytes, card: Option<&[u8]>) -> String {
+fn chapter_picture(chapter: &DrawnChapter, clips: &[ClipHash], card: Option<&[u8]>) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"picture");
-    hash_carded(&mut hash, &bytes.scene, card, chapter.first_move, With::Picture);
-    hash_clips(&mut hash, &bytes.clips);
+    hash_carded(&mut hash, &chapter.scene, card, chapter.first_move, With::Picture);
+    hash_clips(&mut hash, clips);
     format!("{:x}", hash.finalize())
 }
 
 /// The fingerprint of a chapter: the SHA-256 of its scene, its narration script, and the place and the SHA-256 of each of
 /// its clips.
-fn chapter_fingerprint(
-    chapter: &SnapshotChapter,
-    bytes: &ChapterBytes,
-    card: Option<&[u8]>,
-) -> String {
+fn chapter_fingerprint(chapter: &DrawnChapter, clips: &[ClipHash], card: Option<&[u8]>) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"chapter");
-    hash_carded(&mut hash, &bytes.scene, card, chapter.first_move, With::Times);
+    hash_carded(&mut hash, &chapter.scene, card, chapter.first_move, With::Times);
     hash_script(&mut hash, &chapter.script);
     hash_u32(&mut hash, chapter.clips.len() as u32);
     for clip in &chapter.clips {
         hash_u32(&mut hash, clip.at as u32);
         hash_u32(&mut hash, clip.samples as u32);
     }
-    hash_clips(&mut hash, &bytes.clips);
+    hash_clips(&mut hash, clips);
     format!("{:x}", hash.finalize())
 }
 
 /// The head of a video: the SHA-256 of its manifest data (its title, description, narrator,
 /// language, notice, captions and music), the scene and the narration script of its title card and
 /// the scene of its thumbnail.
-fn head_fingerprint(v: &SnapshotVideo, bytes: &SnapshotBytes) -> String {
+fn head_fingerprint(v: &CheckedSnapshot, thumbnail: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"head");
     hash_str(&mut hash, &v.checked.title);
@@ -416,14 +412,14 @@ fn head_fingerprint(v: &SnapshotVideo, bytes: &SnapshotBytes) -> String {
     hash_opt_str(&mut hash, v.look.notice.as_deref());
     hash_captions(&mut hash, v.look.captions);
     hash_music(&mut hash, v.look.music.as_ref());
-    hash_bytes(&mut hash, &bytes.title_card);
+    hash_bytes(&mut hash, &v.title_card);
     hash_script(&mut hash, &v.title_script);
-    hash_bytes(&mut hash, &bytes.thumbnail);
+    hash_bytes(&mut hash, thumbnail);
     format!("{:x}", hash.finalize())
 }
 
 /// The hash of each setting of a video. The title is not one: the hash of the default title card does not have it.
-fn settings(v: &SnapshotVideo, bytes: &SnapshotBytes) -> SiteSettings {
+fn settings(v: &CheckedSnapshot, card: Option<&[u8]>) -> SiteSettings {
     let hash_of = |add: &dyn Fn(&mut Sha256)| {
         let mut hash = Sha256::new();
         add(&mut hash);
@@ -432,13 +428,7 @@ fn settings(v: &SnapshotVideo, bytes: &SnapshotBytes) -> SiteSettings {
     SiteSettings {
         // The title card has no move.
         title_card: hash_of(&|hash| {
-            hash_carded(
-                hash,
-                &bytes.title_card,
-                bytes.card.as_ref().map(|card| &*card.title),
-                f64::MAX,
-                With::Picture,
-            );
+            hash_carded(hash, &v.title_card, card, f64::MAX, With::Picture);
         }),
         music: hash_of(&|hash| hash_music(hash, v.look.music.as_ref())),
         captions: hash_of(&|hash| hash_captions(hash, v.look.captions)),
@@ -446,41 +436,51 @@ fn settings(v: &SnapshotVideo, bytes: &SnapshotBytes) -> SiteSettings {
 }
 
 /// One item of a snapshot. It has no source line, no time, no finding and no note.
-fn snapshot_item(item: &CheckedItem) -> aula_contract::SnapshotItem {
-    aula_contract::SnapshotItem { kind: item.kind, text: item.text.clone() }
+fn snapshot_item(item: &CheckedItem) -> SnapshotItem {
+    SnapshotItem { kind: item.kind, text: item.text.clone() }
 }
 
 /// One chapter of a snapshot. Its id is the `name` of the checked chapter.
 fn snapshot_chapter(
     c: &ChapterCheck,
-    chapter: &SnapshotChapter,
-    bytes: &ChapterBytes,
+    chapter: &DrawnChapter,
+    clips: &[ClipHash],
     card: Option<&[u8]>,
-) -> aula_contract::SnapshotChapter {
-    aula_contract::SnapshotChapter {
+) -> SnapshotChapter {
+    SnapshotChapter {
         id: c.name.clone(),
         heading: c.heading.clone(),
-        fingerprint: chapter_fingerprint(chapter, bytes, card),
-        picture: chapter_picture(chapter, bytes, card),
+        fingerprint: chapter_fingerprint(chapter, clips, card),
+        picture: chapter_picture(chapter, clips, card),
         items: c.items.iter().map(snapshot_item).collect(),
     }
 }
 
-/// What the video `v` says and shows, and the hash of each of its settings.
-#[must_use]
-pub fn snapshot_video(
-    v: &SnapshotVideo,
-    bytes: &SnapshotBytes,
-) -> (aula_contract::SnapshotVideo, SiteSettings) {
-    let chapters = v.checked.chapters.iter().zip(&v.chapters).zip(&bytes.chapters);
-    let card = bytes.card.as_ref().map(|card| &*card.chapter);
-    let video = aula_contract::SnapshotVideo {
-        id: v.checked.local_id.clone(),
-        title: v.checked.title.clone(),
-        head: head_fingerprint(v, bytes),
-        chapters: chapters
-            .map(|((c, chapter), bytes)| snapshot_chapter(c, chapter, bytes, card))
-            .collect(),
-    };
-    (video, settings(v, bytes))
+impl CheckedSnapshot {
+    /// The clips of each chapter. The caller hashes their files for [`finish`](Self::finish).
+    pub fn clips(&self) -> impl Iterator<Item = &[Clip]> {
+        self.chapters.iter().map(|chapter| &*chapter.clips)
+    }
+
+    /// What the video says and shows, and the hash of each of its settings. `thumbnail` is the scene of its thumbnail, `card`
+    /// has the scenes of the default card when the video has no card of its own, and `hashes` has those of [`clips`](Self::clips).
+    #[must_use]
+    pub fn finish(
+        &self,
+        thumbnail: &[u8],
+        card: Option<&ExampleCard>,
+        hashes: &[Vec<ClipHash>],
+    ) -> (SnapshotVideo, SiteSettings) {
+        let chapters = self.checked.chapters.iter().zip(&self.chapters).zip(hashes);
+        let of_chapter = card.map(|card| &*card.chapter);
+        let video = SnapshotVideo {
+            id: self.checked.local_id.clone(),
+            title: self.checked.title.clone(),
+            head: head_fingerprint(self, thumbnail),
+            chapters: chapters
+                .map(|((c, chapter), clips)| snapshot_chapter(c, chapter, clips, of_chapter))
+                .collect(),
+        };
+        (video, settings(self, card.map(|card| &*card.title)))
+    }
 }

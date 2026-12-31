@@ -2,7 +2,7 @@
 // message and fix (`fault`), or is the library's own error; nothing between it and the top-level handler
 // of the process touches it. A failure that a caller handles is an `Either` (aula-contract/either).
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { FilePlace } from "./generated/project.ts";
+import type { FilePlace } from "./generated/check.ts";
 
 /** `at` as a message has it: `host` names the file. */
 export function placeOf(

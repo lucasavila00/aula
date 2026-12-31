@@ -8,7 +8,7 @@
 //! | `aula-contract` | `packages/aula-contract/src/generated/contract.ts` |
 //! | `aula-site` | `packages/aula-engine/src/generated/site.ts` |
 //! | `aula-narration` | `packages/aula-engine/src/generated/narration.ts` |
-//! | `aula-check` | `check.ts` and `project.ts` in `packages/aula-engine/src/generated/` |
+//! | `aula-check` | `check.ts` in `packages/aula-engine/src/generated/` |
 //! | `aula-cloud-contract` | `packages/aula-cloud-client/src/generated/contract.ts` |
 //!
 //! Beff makes the parsers from the types.

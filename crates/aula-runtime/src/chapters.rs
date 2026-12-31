@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use aula_check::steps::{ChapterDrawing, ChapterRead};
+use aula_check::types::ChapterFindings;
 use aula_check::video::{ChaptersToCheck, CheckedChapters, CheckedPasses};
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
@@ -179,7 +180,11 @@ fn passes_of(
     // The problems of the title are those of the video.
     let rules = script.texts.get(chapter as usize).filter(|_| chapter > 0);
     let rules = rules.cloned().unwrap_or_default();
-    CheckedPasses { chapter, text, read, rules, order: None, unspoken: Vec::new() }
+    CheckedPasses {
+        chapter,
+        text,
+        findings: ChapterFindings { read, rules, ..ChapterFindings::default() },
+    }
 }
 
 /// The chapters of a video that are read, and the script of the video.
@@ -226,7 +231,7 @@ async fn script_read(
 
 /// The problems of the text of a chapter.
 fn of_text(one: &CheckedPasses) -> impl Iterator<Item = &Diagnostic> {
-    one.read.iter().chain(&one.rules)
+    one.findings.read.iter().chain(&one.findings.rules)
 }
 
 /// The script of `chapters` of a video of `count` chapters, with no other check. `passes` has only the chapters whose
@@ -252,7 +257,8 @@ pub async fn script_of(
     if !lexicon.is_empty() {
         return Err(Failed::Problems(lexicon));
     }
-    let mut wrong: Vec<_> = unread.iter().map(|one| (one.chapter, errors(&one.read))).collect();
+    let mut wrong: Vec<_> =
+        unread.iter().map(|one| (one.chapter, errors(&one.findings.read))).collect();
     passes.retain(|one| {
         let own = script.texts.get(one.chapter as usize).map_or_else(Vec::new, |own| errors(own));
         let speaks = own.is_empty();
@@ -293,12 +299,12 @@ pub async fn checked(
         let orders = async {
             let orders = steps.order(&passes).await.map_err(Some)?;
             for (one, order) in passes.iter_mut().zip(orders) {
-                one.order = Some(order);
+                one.findings.order = Some(order);
             }
             let title = script.texts.first().into_iter().flatten();
             let of_video = script.lexicon.iter().chain(title).any(Diagnostic::is_error);
             let of_order =
-                |one: &CheckedPasses| one.order.iter().flatten().any(Diagnostic::is_error);
+                |one: &CheckedPasses| one.findings.order.iter().flatten().any(Diagnostic::is_error);
             if failed || of_video || !unread.is_empty() || passes.iter().any(of_order) {
                 return Err(None);
             }
@@ -322,11 +328,11 @@ pub async fn checked(
                     let times = own.into_iter().flatten().collect();
                     drawings.push((chapter, ChapterDrawing::new(&cues, times, keeps)?));
                 } else if let Some(one) = passes.iter_mut().find(|one| one.chapter == chapter) {
-                    one.unspoken = silent;
+                    one.findings.unspoken = silent;
                 }
             }
             // A cue with no spoken words stops the clock.
-            if passes.iter().all(|one| one.unspoken.is_empty()) {
+            if passes.iter().all(|one| one.findings.unspoken.is_empty()) {
                 drawn = steps.draw(drawings).await?;
             }
         }

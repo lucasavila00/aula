@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use aula_cdn::{Pin, hosted_file};
-use aula_check::types::SnapshotMusic;
+use aula_check::types::MusicPick;
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::Cue;
 use aula_sound::mix::chapter_sound;
@@ -141,7 +141,7 @@ impl Checking {
     /// The music `music` of a video. It gets the files that are not there.
     pub(super) async fn music(
         &self,
-        SnapshotMusic { track, seed }: &SnapshotMusic,
+        MusicPick { track, seed }: &MusicPick,
     ) -> Result<Arc<Music>, Failed> {
         let pinned = aula_sound::library::pick(track, seed).map_err(no_music)?.files;
         let hosted = pinned.iter().map(|file| hosted_file(file, self.cloud.as_deref())).collect();

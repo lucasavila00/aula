@@ -96,7 +96,7 @@ impl Checking {
         // An open move is a hold of the picture.
         let video =
             VideoToCheck { open_moves_are_errors: false, ..self.video(local_id, loaded, plan) };
-        let (mut video, _) = video.model(passes, findings)?;
+        let (mut video, _) = video.model(passes, vec![], findings)?;
         let mut written = Vec::new();
         if timed && !has_error(&video) {
             let previews = preview_jobs(&targets, &names, |chapter| texts.get(&chapter).cloned())?;

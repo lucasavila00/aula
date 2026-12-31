@@ -14,15 +14,15 @@ use crate::run::has_error;
 use crate::steps::{DrawKeeps, LoadedVideo};
 use crate::targets::{RunPlan, RunTarget, paragraph_cue, unique};
 use crate::types::{
-    ChapterBytes, ChapterDrawn, ChapterFindings, ChapterPart, CheckOptions, CheckedChapter,
-    CheckedVideo, SnapshotBytes, SnapshotChapter, SnapshotVideo,
+    ChapterDrawn, ChapterFindings, ChapterPart, CheckOptions, CheckedChapter, CheckedSnapshot,
+    CheckedVideo, DrawnChapter,
 };
 
 /// The drawing of a chapter, and its bytes: its scene. A check that keeps only the timeline has none.
 pub type Drawing = (ChapterDrawn, Vec<Vec<u8>>);
 
 /// The model of a video, and what its snapshot has: none after an error, and for a check that keeps only the timeline.
-pub type Made = (CheckedVideo, Option<(SnapshotVideo, SnapshotBytes)>);
+pub type Made = (CheckedVideo, Option<CheckedSnapshot>);
 
 /// The part of the chapter `number` that `targets` name: none when one of them is the whole chapter, or when the chapter did not
 /// load. `text` and `name` are those of the chapter.
@@ -77,14 +77,8 @@ pub struct CheckedPasses {
     pub chapter: u32,
     /// Its text, or none for the title card and for a chapter that did not load.
     pub text: Option<Value>,
-    /// The findings of its read.
-    pub read: Vec<Diagnostic>,
-    /// The problems of its text.
-    pub rules: Vec<Diagnostic>,
-    /// The findings of its run in order.
-    pub order: Option<Vec<Diagnostic>>,
-    /// An error for each cue with no word that the narrator can say.
-    pub unspoken: Vec<Diagnostic>,
+    /// The findings of the passes that ran. Those of its timed run come with its drawing.
+    pub findings: ChapterFindings,
 }
 
 /// A video to check.
@@ -98,8 +92,6 @@ pub struct VideoToCheck {
     pub loaded: LoadedVideo,
     /// The targets.
     pub plan: RunPlan,
-    /// The findings of its link id and of its lazy parts.
-    pub parts: Vec<Diagnostic>,
     /// What each drawing gives.
     pub keeps: DrawKeeps,
     /// Makes each open move an error: false for `aula timeline`, the tool to write them.
@@ -119,18 +111,18 @@ impl VideoToCheck {
     #[must_use]
     pub fn passes(&self) -> ChaptersToCheck {
         let all = 0..self.loaded.names.len() as u32;
-        let own = self.loaded.findings.iter().chain(&self.parts);
         ChaptersToCheck {
             text: self.loaded.text.clone(),
             count: self.loaded.last_chapter(),
             chapters: self.plan.chapters.clone().unwrap_or_else(|| all.collect()),
             draws: self.draws(),
             keeps: self.keeps,
-            failed: own.into_iter().any(Diagnostic::is_error),
+            failed: self.loaded.findings.iter().any(Diagnostic::is_error),
         }
     }
 
-    /// The model of the video. `drawn` has the drawing of each chapter that has one, by its index.
+    /// The model of the video. `thumbnail` has the findings of its thumbnail, and `drawn` the drawing of each chapter that has
+    /// one, by its index.
     ///
     /// # Errors
     ///
@@ -138,17 +130,18 @@ impl VideoToCheck {
     pub fn model(
         self,
         checked: CheckedChapters,
+        thumbnail: Vec<Diagnostic>,
         mut drawn: HashMap<u32, Drawing>,
     ) -> Result<Made, Diagnostic> {
         let CheckedChapters { chapters: passes, script, .. } = checked;
         let mut findings = HashMap::new();
-        for one in passes {
-            let chapter = one.chapter;
-            let one = ChapterFindings::of(one)
-                .map_err(|error| Diagnostic::error(format!("the text of a chapter: {error}")))?;
-            findings.insert(chapter, one);
+        for CheckedPasses { chapter, text, findings: own } in passes {
+            let text = text.map(serde_json::from_value).transpose();
+            let text =
+                text.map_err(|error| Diagnostic::error(format!("the text of a chapter: {error}")))?;
+            findings.insert(chapter, (own, text));
         }
-        let Self { local_id, language, loaded, plan, parts, .. } = self;
+        let Self { local_id, language, loaded, plan, .. } = self;
         let mut bytes = HashMap::new();
         let mut run_of = |chapter: u32| {
             let (mut findings, text) = findings.remove(&chapter).unwrap_or_default();
@@ -179,7 +172,7 @@ impl VideoToCheck {
                 part,
             });
         }
-        let mut drawn: Vec<_> = chapters
+        let drawn: Vec<_> = chapters
             .iter()
             .map(|one| {
                 let Some(drawn) = &one.timeline else { return (vec![], f64::INFINITY) };
@@ -188,7 +181,8 @@ impl VideoToCheck {
                 (drawn.clips.clone(), first)
             })
             .collect();
-        let findings = video_findings(loaded.findings, &script).into_iter().chain(parts).collect();
+        let mut findings = video_findings(loaded.findings, &script);
+        findings.extend(thumbnail);
         let model = video_check(
             chapters,
             CheckOptions {
@@ -209,32 +203,24 @@ impl VideoToCheck {
         else {
             return Ok((model, None));
         };
-        let mut shown = Vec::new();
-        for index in &indexes {
-            let own = bytes.remove(index).and_then(|own| own.into_iter().next());
-            let Some(scene) = own else { return Ok((model, None)) };
-            shown.push(ChapterBytes { scene, clips: Vec::new() });
-        }
         let cues = |index: u32| script.cues.get(index as usize).cloned().unwrap_or_default();
+        let mut shown = Vec::with_capacity(indexes.len());
+        for (&index, (clips, first_move)) in indexes.iter().zip(drawn) {
+            let own = bytes.remove(&index).and_then(|own| own.into_iter().next());
+            let Some(scene) = own else { return Ok((model, None)) };
+            shown.push(DrawnChapter { script: cues(index), clips, first_move, scene });
+        }
         let mut all = script.cues.iter().flatten();
         let first = all.find(|cue| matches!(cue.kind, Kind::Paragraph));
-        let said = indexes.iter().zip(drawn.drain(..));
-        let video = SnapshotVideo {
+        let snapshot = CheckedSnapshot {
             checked: model.clone(),
             description: first.map(|cue| cue.text.clone()),
             language,
             look: loaded.look,
             title_script: cues(0),
-            chapters: said
-                .map(|(&index, (clips, first_move))| SnapshotChapter {
-                    script: cues(index),
-                    clips,
-                    first_move,
-                })
-                .collect(),
+            title_card,
+            chapters: shown,
         };
-        // The caller adds the scenes of the thumbnail and of the default card, and the hashes of the clips.
-        let bytes = SnapshotBytes { title_card, thumbnail: vec![], card: None, chapters: shown };
-        Ok((model, Some((video, bytes))))
+        Ok((model, Some(snapshot)))
     }
 }

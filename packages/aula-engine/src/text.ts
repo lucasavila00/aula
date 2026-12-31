@@ -9,7 +9,7 @@ import { getEngine } from "./load.ts";
 import type { Host } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { FilePlace } from "./generated/project.ts";
+import type { FilePlace } from "./generated/check.ts";
 import type { VideoText } from "./generated/narration.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
 import type { Narration } from "./generated/interfaces/aula-engine-engine.js";

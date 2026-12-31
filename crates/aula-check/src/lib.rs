@@ -23,17 +23,15 @@
 //! | `project_rules` | What is right in a project: the modules that its `aula.json` declares, the files that its code can import, and its paths |
 //! | `targets` | The videos and the chapters that the arguments of a command name. A target means the same in each command |
 //! | `steps` | The steps that run the code of a project, for all its videos or for one chapter, and what each one gives. The program and the JavaScript of the project share these types |
-//! | `video` | The check of one video: what it asks of the passes of its chapters, and what it makes of their answers |
-//! | `types` | What a check takes and gives |
-//! | `model` | Each finding one time, on its item, on its chapter or on the video |
+//! | `video` | The check of one video: what it asks of the passes of its chapters, and the model that it makes of their answers. The model has each finding one time: on its item, on its chapter or on the video |
+//! | `types` | What a check takes and gives. A `CheckedSnapshot` makes the hashes of what each chapter of a build shows and says, to find what changed between two builds |
 //! | `text` | The text of a note, and the view of `aula timeline` |
 //! | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
 //! | `project` | The facts of a project that a rule of a theme reads |
 //! | `sheets` | Which frame each tile of a contact sheet of `aula preview` shows |
 //! | `numbers` | A length of time as the commands print it |
-//! | `snapshot` | The hashes of what each chapter of a build shows and says, to find what changed between two builds |
 //!
-//! The program `check-types` writes the types of the steps as TypeScript, and `project-types` those of a project.
+//! The program `check-types` writes the types of a project and of the steps as TypeScript.
 //!
 //! # What it does not do
 //!
@@ -47,13 +45,13 @@
 //! | Draw the tiles of a contact sheet | `aula-render` |
 
 mod items;
-pub mod model;
+mod model;
 pub mod numbers;
 pub mod project;
 pub mod project_rules;
 pub mod run;
 pub mod sheets;
-pub mod snapshot;
+mod snapshot;
 pub mod steps;
 pub mod targets;
 pub mod text;

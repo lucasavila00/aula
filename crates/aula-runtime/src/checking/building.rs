@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use aula_check::project_rules::paths::resolve;
 use aula_check::run::CheckEnd;
-use aula_check::types::SnapshotMusic;
+use aula_check::types::MusicPick;
 use aula_narration::script::VideoText;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::{
@@ -58,7 +58,7 @@ impl Checking {
                 description: first_paragraph(text),
                 chapters: loaded.last_chapter(),
                 notice: loaded.look.notice.clone(),
-                music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
+                music: music.map(|MusicPick { track, seed }| (track, seed)),
             }
         };
         let options = SiteFilesOptions {
