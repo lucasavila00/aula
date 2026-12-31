@@ -265,7 +265,7 @@ impl Packages {
 }
 
 /// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
-pub(super) fn package_of(specifier: &str) -> (&str, &str) {
+fn package_of(specifier: &str) -> (&str, &str) {
     let parts = if specifier.starts_with('@') { 2 } else { 1 };
     match specifier.match_indices('/').nth(parts - 1) {
         Some((at, _)) => (&specifier[..at], &specifier[at + 1..]),
