@@ -4,11 +4,15 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use repolice_core::{Config, Package, Pair, Record, Workspace};
-use serde::Deserialize;
+use repolice_core::{Config, Package, Pair, Workspace};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 const RULES: &str = "repolice/rules";
-const STATE: &str = "repolice/state";
+/// The folder that only the role "suspect" writes.
+pub const SUSPICIONS: &str = "repolice/suspicions";
+/// The folder that only the role "prove" writes.
+pub const OUTCOMES: &str = "repolice/outcomes";
 
 /// A git repository with a `repolice.json`.
 pub struct Repo {
@@ -91,32 +95,39 @@ impl Repo {
         self.git(&["cat-file", "blob", &format!("HEAD:{path}")])
     }
 
-    /// The file of the pair, if it has one.
-    pub fn record(&self, pair: &Pair) -> Result<Option<Record>, String> {
-        let path = record_path(pair);
+    /// The file of the pair in `folder`, if it has one.
+    pub fn read<T: DeserializeOwned>(
+        &self,
+        folder: &str,
+        pair: &Pair,
+    ) -> Result<Option<T>, String> {
+        let path = file_path(folder, pair);
         match fs::read_to_string(self.root.join(&path)) {
-            Ok(text) => {
-                Record::parse(&text).map(Some).map_err(|error| format!("{path} is wrong: {error}."))
-            }
+            Ok(text) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|error| format!("{path} is wrong: {error}.")),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(format!("Cannot read {path}: {error}.")),
         }
     }
 
-    /// Writes the file of the pair. The rename makes the new file complete at each moment.
-    pub fn save(&self, pair: &Pair, record: &Record) -> Result<(), String> {
-        let path = self.root.join(record_path(pair));
+    /// Writes the file of the pair in `folder`. The rename makes the new file complete at each moment.
+    pub fn save<T: Serialize>(&self, folder: &str, pair: &Pair, content: &T) -> Result<(), String> {
+        let text = serde_json::to_string_pretty(content)
+            .expect("texts and numbers are always JSON")
+            + "\n";
+        let path = self.root.join(file_path(folder, pair));
         let new = path.with_extension("new");
         fs::create_dir_all(path.parent().expect("the path has a folder"))
-            .and_then(|()| fs::write(&new, record.text()))
+            .and_then(|()| fs::write(&new, text))
             .and_then(|()| fs::rename(&new, &path))
             .map_err(|error| format!("Cannot write {}: {error}.", path.display()))
     }
 
-    /// Deletes the files of the pairs that are not in `pairs`, and gives their paths.
-    pub fn delete_old_records(&self, pairs: &[Pair]) -> Result<Vec<String>, String> {
-        let current: Vec<String> = pairs.iter().map(record_path).collect();
-        let files = self.git(&["ls-files", "-z", "--cached", "--others", "--", STATE])?;
+    /// Deletes the files in `folder` of the pairs that are not in `pairs`, and gives their paths.
+    pub fn delete_old(&self, folder: &str, pairs: &[Pair]) -> Result<Vec<String>, String> {
+        let current: Vec<String> = pairs.iter().map(|pair| file_path(folder, pair)).collect();
+        let files = self.git(&["ls-files", "-z", "--cached", "--others", "--", folder])?;
         let mut deleted = Vec::new();
         for file in
             files.split_terminator('\0').filter(|file| !current.iter().any(|path| path == file))
@@ -140,8 +151,8 @@ pub fn rule_path(pair: &Pair) -> String {
     format!("{RULES}/{}.md", pair.rule)
 }
 
-fn record_path(pair: &Pair) -> String {
-    format!("{STATE}/{pair}.json")
+fn file_path(folder: &str, pair: &Pair) -> String {
+    format!("{folder}/{pair}.json")
 }
 
 /// The members of a workspace, as its own tool gives them. The package of the root is not one of them.
