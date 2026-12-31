@@ -408,7 +408,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. At its end, also after an error, the command prints the sentences that the server spoke and their cost in US dollars: `12 new sentences, $0.05`. It prints no such line when it asked for no sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
 - The command asks for 8 sentences at the same time. When the provider permits another number, a person can write it in [the settings of the computer](#the-settings-of-the-computer): `{ "limits": { "speechRequestsAtOnce": 2 } }`.
-- An error of the server is `speech-server`, with the text of the server. It is also the error of a person who is over a limit of speech (HTTP 402): the command does not ask for the sentence again. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
+- An error of the server is `speech-server`, with the text of the server. It is also the error of a person who is over a limit of speech (HTTP 402): the command does not ask for the sentence again. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`, and one that speaks another language than the project is `voice-language`. The error gives the voices that you can use.
 
 ## player
 
@@ -437,7 +437,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 - It checks the videos as `aula build` does. Each video must also have a [`linkId`](#the-link-of-a-video) that no other video has. With an error, the build fails and `<out>` has no video.
 - It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). The speech starts when the text of a video is there, and does not wait for the checks. A sentence that is complete stays in the asset cache, also when the build fails or the command stops.
 - It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
-- When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-server`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
+- When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-server`, or `voice-not-live` with no `--speech-server`), when it speaks another language (`voice-language`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
 
 ## Files
 

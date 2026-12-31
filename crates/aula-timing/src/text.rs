@@ -144,9 +144,6 @@ pub struct Embed {
     pub say: usize,
 }
 
-/// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
-pub const EMBED_TAIL: i64 = 15;
-
 /// The notes of a paragraph, from the JSON of JavaScript: `{ "key": …, "values": … }` for each one.
 fn notes<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<(String, Vec<String>)>, D::Error> {
     #[derive(Deserialize)]
@@ -181,11 +178,6 @@ impl Embed {
     /// The length of the clip as the script and the timeline print it: seconds, in frames.
     pub fn length(&self) -> String {
         format!("{:.1} s", self.frames as f64 / crate::clock::FPS)
-    }
-
-    /// The frames that the clip holds: its length and the silence after it.
-    pub fn held(&self) -> i64 {
-        self.frames + EMBED_TAIL
     }
 }
 

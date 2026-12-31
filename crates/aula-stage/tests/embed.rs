@@ -1,5 +1,5 @@
 //! The `embed` row: a prepared clip between two `say` rows. The narration is silent for the clip
-//! and `EMBED_TAIL` frames, as a wait of the narration; the picture holds the same frames.
+//! and 15 more frames, as a wait of the narration; the picture holds the same frames.
 
 #[macro_use]
 mod support;
@@ -13,7 +13,6 @@ use aula_mobject::color::BLACK;
 use aula_stage::{Chapter, FrameSink, Header, Options};
 use aula_timing::EmbedKind;
 use aula_timing::narration::Sentence;
-use aula_timing::text::EMBED_TAIL;
 use support::narration;
 
 struct Count(Rc<RefCell<usize>>);
@@ -75,7 +74,7 @@ fn the_next_say_starts_after_the_tail() {
     let s = render(&|s| s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)), None);
     let after = s.narration();
     // The words of the second say come later by the clip and the tail.
-    assert_eq!(after.cues[1].words[4].start_frame, 142000 + (60 + EMBED_TAIL) * 400);
+    assert_eq!(after.cues[1].words[4].start_frame, 142000 + (60 + 15) * 400);
     assert_eq!(after.cues[1].words[3].start_frame, 102000);
 }
 

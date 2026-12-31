@@ -20,7 +20,7 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 - A voice keeps its id when its model changes. An `aula/…` id that is not in the table is the error `voice-unknown`, and so is an id with another form than `<family>/<speaker>`.
 - To hear a voice, use [`aula speak`](./cli.md#speak).
 - `check`, `timeline` and `preview` make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
-- A voice of aula in another language than the project is the error `voice-language`. `aula check` finds it in both fields. The build of the install checks each voice that is not of aula, and gives `voice-not-on-server`.
+- A voice in another language than the project is the error `voice-language`. `aula check` finds it for a voice of aula, in both fields. Only a speech server knows a voice that is not of aula. So `aula export`, `aula speak`, `aula build --prebuilt` and the build of the install find it for such a voice. When the server does not have the voice, the error is `voice-not-on-server`.
 
 ## Languages
 
