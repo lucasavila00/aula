@@ -3,15 +3,15 @@
 //! with it; `aula export` is at 1×.
 //!
 //! The method is WSOLA (overlap-add with a search for the best match, Verhelst and Roelands 1993),
-//! a time-scale method for speech. The output is made in blocks of [`HOP`] seconds. Block `b` is a
+//! a time-scale method for speech. The output is made in blocks of 15 ms. Block `b` is a
 //! cross-fade from the input at `c[b]` (the end of the frame before it) to the input at
 //! `c[b + 1] - hop` (the start of the next frame). The center of the next frame, `c[b + 1]`, is the
-//! place within [`TOLERANCE`] of its nominal place, `(b + 1) · hop · k`, whose samples are most
+//! place within 10 ms of its nominal place, `(b + 1) · hop · k`, whose samples are most
 //! like the natural continuation of the frame before it (the input at `c[b]`): so the two sounds
 //! of a cross-fade have the same phase, and a voice keeps its pitch. The search is coarse first
-//! (at about [`COARSE_RATE`] samples a second), then fine around the best coarse place.
+//! (at about 6,000 samples a second), then fine around the best coarse place.
 //!
-//! The output sample `j` is the input near sample `j · k`: never more than [`TOLERANCE`] from it.
+//! The output sample `j` is the input near sample `j · k`: never more than 10 ms from it.
 //! So the picture, which runs `k` times faster, stays in sync with the sound.
 //!
 //! At speed 1 the stretch is the identity: its output is its input.

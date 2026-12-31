@@ -52,7 +52,7 @@
 //! This is the layer `UnderVoice`. The bed is `UNDER_VOICE` LU under the voice that speaks, for each voice:
 //! - the loudness of the bed is measured one time, when it loads: all its instruments, each with
 //!   its duck of aula (`Stem::duck_reference_db`);
-//! - the loudness of each cue is measured on the samples of its speech ([`loudness`], LUFS), and
+//! - the loudness of each cue is measured on the samples of its speech (LUFS), and
 //!   counts as `QUIETEST_CUE` at the lowest and `LOUDEST_CUE` at the highest. The target of the
 //!   bed is the distance under it;
 //! - a chapter starts at the target of its first cue. From the start of each cue, the level moves to
