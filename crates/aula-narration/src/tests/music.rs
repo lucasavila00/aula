@@ -131,7 +131,7 @@ fn spoken(model: &Model, cues: &[Cue]) -> Vec<CueSpeech> {
         let sentences = cue.spoken_sentences().unwrap().into_iter();
         let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap().speech).collect();
         let times = speeches.iter().map(|one| stored::time(&stored::bytes(one)).unwrap());
-        let time = time(times.collect(), cue.sentence_pause).unwrap();
+        let time = time(times.collect(), cue.sentence_pause);
         CueSpeech { samples: joined(speeches, cue.sentence_pause), time }
     };
     cues.iter().map(speech).collect()

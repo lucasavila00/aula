@@ -8,7 +8,6 @@ use std::sync::Arc;
 use aula_check::steps::{ChapterDrawing, ChapterRead};
 use aula_check::video::{ChaptersToCheck, CheckedChapters, CheckedPasses};
 use aula_diagnostic::Diagnostic;
-use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
 use cached_dag::both;
 use futures_util::stream::{FuturesOrdered, StreamExt};
@@ -179,7 +178,7 @@ fn passes_of(
     // The problems of the title are those of the video.
     let rules = script.texts.get(chapter as usize).filter(|_| chapter > 0);
     let rules = rules.cloned().unwrap_or_default();
-    CheckedPasses { chapter, text, read, rules, order: None, unspoken: Vec::new() }
+    CheckedPasses { chapter, text, read, rules, order: None }
 }
 
 /// The chapters of a video that are read, and the script of the video.
@@ -315,20 +314,10 @@ pub async fn checked(
             let mut drawings = Vec::new();
             for chapter in draws {
                 let cues: Vec<_> = cues(&chapter).cloned().collect();
-                let own: Vec<Option<CueTime>> = times.by_ref().take(cues.len()).collect();
-                let silent = cues.iter().zip(&own).filter(|(_, time)| time.is_none());
-                let silent: Vec<_> = silent.map(|(cue, _)| cue.no_spoken(chapter)).collect();
-                if silent.is_empty() {
-                    let times = own.into_iter().flatten().collect();
-                    drawings.push((chapter, ChapterDrawing::new(&cues, times, keeps)?));
-                } else if let Some(one) = passes.iter_mut().find(|one| one.chapter == chapter) {
-                    one.unspoken = silent;
-                }
+                let own = times.by_ref().take(cues.len()).collect();
+                drawings.push((chapter, ChapterDrawing::new(&cues, own, keeps)?));
             }
-            // A cue with no spoken words stops the clock.
-            if passes.iter().all(|one| one.unspoken.is_empty()) {
-                drawn = steps.draw(drawings).await?;
-            }
+            drawn = steps.draw(drawings).await?;
         }
     }
     passes.extend(unread);

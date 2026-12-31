@@ -74,8 +74,8 @@ impl StoredVoice {
         read(&*self.cache.files, &path.to_string_lossy())
     }
 
-    /// The time of each of `cues`, those of chapter `chapter`, and the hash of all that [`Self::speech`] gives for them.
-    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Failed> {
+    /// The time of each of `cues`, and the hash of all that [`Self::speech`] gives for them.
+    pub fn times(&self, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Failed> {
         let mut hash = Sha256::new();
         let mut all = Vec::with_capacity(cues.len());
         for cue in cues {
@@ -87,8 +87,7 @@ impl StoredVoice {
                 hash.update(Sha256::digest(&file));
                 Ok::<_, Failed>(stored::time(&file)?)
             });
-            let time = time(times.collect::<Result<_, _>>()?, cue.sentence_pause);
-            all.push(time.ok_or_else(|| cue.no_spoken(chapter as u32))?);
+            all.push(time(times.collect::<Result<_, _>>()?, cue.sentence_pause));
         }
         Ok((all, hash.finalize().into()))
     }

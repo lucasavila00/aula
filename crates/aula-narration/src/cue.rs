@@ -124,21 +124,14 @@ pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
     MeasuredCue { samples, words, sentences, gap, loudness, mids, highs, speech }
 }
 
-/// The time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a
-/// sentence has nothing to say.
+/// The time of a cue from the time of each of its sentences, with `pause` seconds between them.
 #[must_use]
-pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
-    if times.is_empty() {
-        return None;
-    }
+pub fn time(times: Vec<SentenceTime>, pause: f64) -> CueTime {
     let (mut speeches, mut all) = (vec![], Some(0));
-    for time in times {
-        let SentenceTime::Spoken { samples, words, spoken } = time else {
-            return None;
-        };
+    for SentenceTime { samples, words, spoken } in times {
         speeches.push((samples, words));
         all = all.zip(spoken).map(|(all, spoken)| all + spoken);
     }
     let Places { samples, words, sentences } = Places::of(&speeches, gap(pause));
-    Some(CueTime { samples, words, sentences, spoken: all })
+    CueTime { samples, words, sentences, spoken: all }
 }

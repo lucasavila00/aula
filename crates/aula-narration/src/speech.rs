@@ -90,22 +90,15 @@ impl Call {
     }
 }
 
-/// The time of a sentence, or why it has no speech.
+/// The time of a sentence: that of its speech, or a predicted one, which is near it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum SentenceTime {
-    /// It has no phonemes.
-    NoPhonemes,
-    /// Its phonemes have no sound.
-    NoSpoken,
-    /// Its clock: that of its speech, or a predicted one, which is near it.
-    Spoken {
-        /// The samples of the sentence.
-        samples: u32,
-        /// The sample where each word starts.
-        words: Vec<u32>,
-        /// The number of words that the narrator speaks: a number is its words. A stored speech does not have it.
-        spoken: Option<u32>,
-    },
+pub struct SentenceTime {
+    /// The samples of the sentence.
+    pub samples: u32,
+    /// The sample where each word starts.
+    pub words: Vec<u32>,
+    /// The number of words that the narrator speaks: a number is its words. A stored speech does not have it.
+    pub spoken: Option<u32>,
 }
 
 /// The lengths of the tokens of a call.
@@ -161,24 +154,25 @@ pub(crate) fn over_limit(text: &str, phonemes: &str) -> Option<Diagnostic> {
     (count > MAX_CALL_PHONEMES).then(|| crate::text::sentence_too_long(text, &count.to_string()))
 }
 
-/// What the model reads of `sentence`, or `NoPhonemes` or `NoSpoken`. A sentence that is too long for one call of the model
-/// is an error: `aula check` gives it at the line of its text.
-fn read(
-    reader: &mut Reader<'_>,
-    sentence: &SpokenSentence,
-) -> Result<Result<Read, SentenceTime>, Diagnostic> {
+/// Whether a voice says something for `phonemes`, those of a sentence. A sentence of marks only (`…`) has no sound.
+pub(crate) fn has_sound(phonemes: &str) -> bool {
+    phonemes.chars().any(tokens::is_sound)
+}
+
+/// What the model reads of `sentence`. A sentence that is too long for one call of the model, or with no sound, is an error:
+/// `aula check` gives it at the line of its text.
+fn read(reader: &mut Reader<'_>, sentence: &SpokenSentence) -> Result<Read, Diagnostic> {
     let text = sentence.words.join(" ");
     let (call, phonemes) = Call::of(&reader.read(&text)?);
     if let Some(error) = over_limit(&text, &phonemes) {
         return Err(error);
     }
-    if phonemes.is_empty() {
-        return Ok(Err(SentenceTime::NoPhonemes));
+    if !has_sound(&phonemes) {
+        let text = serde_json::Value::from(&*sentence.plain);
+        let error = Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds"));
+        return Err(error.code("speech-no-sound").hint("give words that the narrator can say"));
     }
-    if !phonemes.chars().any(tokens::is_sound) {
-        return Ok(Err(SentenceTime::NoSpoken));
-    }
-    Ok(Ok(Read { phonemes, call }))
+    Ok(Read { phonemes, call })
 }
 
 /// The samples of each sound of one call: phoneme i is token i + 1 of the call, after the first pad. The voice
@@ -286,11 +280,7 @@ pub(crate) fn speak(
     sentence: &SpokenSentence,
     model: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
 ) -> Result<SpokenSpeech, Diagnostic> {
-    let Ok(read) = read(reader, sentence)? else {
-        let text = serde_json::Value::from(&*sentence.plain);
-        let error = Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds"));
-        return Err(error.code("speech-no-sound").hint("give words that the narrator can say"));
-    };
+    let read = read(reader, sentence)?;
     let Said { samples, sound, frames } = model(&read.call)?;
     let spoken = sounds(&read.phonemes, &frames);
     let (predicted, words) = sound_and_words(reader, &sentence.words, &spoken, frames.hop())?;
@@ -317,22 +307,19 @@ pub(crate) fn speak(
 ///
 /// # Errors
 ///
-/// The sentence is too long, or its text cannot be read.
+/// The sentence has nothing to say, it is too long, or its text cannot be read.
 pub(crate) fn predict(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
     model: impl FnOnce(&Call) -> Result<Frames, Diagnostic>,
 ) -> Result<SentenceTime, Diagnostic> {
-    let read = match read(reader, sentence)? {
-        Ok(read) => read,
-        Err(silent) => return Ok(silent),
-    };
+    let read = read(reader, sentence)?;
     let frames = model(&read.call)?;
     let spoken = sounds(&read.phonemes, &frames);
     let (sound, words) = sound_and_words(reader, &sentence.words, &spoken, frames.hop())?;
     let rate = frames.hertz();
     let clock = clock(sound, &words, rate);
-    Ok(SentenceTime::Spoken {
+    Ok(SentenceTime {
         samples: at_rate(rate, SAMPLE_RATE, clock.samples) as u32,
         words: starts(rate, clock.words),
         spoken: Some(spoken_words(&read.phonemes) as u32),
@@ -451,7 +438,7 @@ mod tests {
             // The predicted sound is six tokens: its two edges are equal.
             let samples = lead + 6 * 2 * hop + trail;
             let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
-            assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: Some(2) });
+            assert_eq!(time, SentenceTime { samples, words, spoken: Some(2) });
         }
     }
 
@@ -483,11 +470,11 @@ mod tests {
 
     #[test]
     fn a_sentence_with_no_phonemes_or_no_sound_has_no_speech() {
-        for (text, why) in [("\u{1}", SentenceTime::NoPhonemes), ("...", SentenceTime::NoSpoken)] {
-            assert_eq!(time(text).unwrap(), why);
+        for text in ["\u{1}", "..."] {
             let model = |_: &Call| panic!("the model speaks nothing");
             let error = speak(&mut reader(&mut Letters), &sentence(text), model).err().unwrap();
             assert!(error.message.starts_with("Nothing to say: "), "{}", error.message);
+            assert_eq!(time(text).unwrap_err(), error);
         }
     }
 

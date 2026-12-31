@@ -22,8 +22,6 @@ pub struct ChapterFindings {
     pub order: Option<Vec<Diagnostic>>,
     /// Its timed run.
     pub timing: Vec<Diagnostic>,
-    /// A `cue-no-spoken` for each of its cues with no spoken words.
-    pub unspoken: Vec<Diagnostic>,
 }
 
 /// What the drawing of a chapter gives to a check. After an error it has only the findings.

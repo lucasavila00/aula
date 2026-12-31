@@ -1,18 +1,17 @@
 //! The cues of a script.
 
 use aula_contract::WordSounds;
-use aula_diagnostic::Location;
 use aula_narration::cue::{joined, time};
 use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_script::narration::Kind;
 
-fn cue(place: Option<Location>) -> Cue {
+fn cue() -> Cue {
     Cue {
-        text: "— !".into(),
+        text: String::new(),
         words: vec![],
         kind: Kind::Paragraph,
-        place,
+        place: None,
         pause: 0.0,
         plain: vec![],
         ipa: vec![],
@@ -20,16 +19,6 @@ fn cue(place: Option<Location>) -> Cue {
         sentence_pause: 0.0,
         says: vec![],
     }
-}
-
-#[test]
-fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
-    let d = cue(Some(Location::new("videos/one.ts", 12, 5))).no_spoken(2);
-    assert_eq!(d.message, "cannot narrate paragraph in chapter 2: \"— !\" has no spoken words");
-    assert_eq!(d.code.as_deref(), Some("cue-no-spoken"));
-    assert_eq!(d.hint.as_deref(), Some("give the paragraph words that the narrator can say"));
-    assert_eq!(d.location, Some(Location::new("videos/one.ts", 12, 5)));
-    assert!(cue(None).no_spoken(2).location.is_none());
 }
 
 #[test]
@@ -42,7 +31,7 @@ fn a_cue_has_the_words_the_text_and_the_sounds_of_each_sentence() {
         plain: plain.to_vec(),
         ipa: vec![sounds(2, "sˈiː"), sounds(3, "dˈiː")],
         sentences: sentences.to_vec(),
-        ..cue(None)
+        ..cue()
     };
     let sentences = cue(&plain, &[0, 3]).spoken_sentences().unwrap();
     let [first, second] = &sentences[..] else { panic!("{sentences:?}") };
@@ -77,15 +66,15 @@ fn the_pause_of_a_cue_is_between_the_sounds_of_its_sentences() {
     assert!(made[last..next].iter().all(|&sample| sample == 0.0));
     assert!(made[next..next + 4800].iter().all(|&sample| sample == 0.5));
     // The times have the same places.
-    let times = speeches.map(|SentenceSpeech { samples, words }| SentenceTime::Spoken {
+    let times = speeches.map(|SentenceSpeech { samples, words }| SentenceTime {
         samples: samples.len() as u32,
         words,
         spoken: Some(2),
     });
-    let made_time = time(times.to_vec(), 1.0).unwrap();
+    let made_time = time(times.to_vec(), 1.0);
     assert_eq!(made_time.sentences, [0, second]);
     assert_eq!(made_time.words, [7200, 12_000, second + 7200]);
     assert_eq!((made_time.samples as usize, made_time.spoken), (made.len(), Some(4)));
     // A pause shorter than the two margins is the two margins.
-    assert_eq!(time(times.to_vec(), 0.1).unwrap().sentences, [0, 26_400]);
+    assert_eq!(time(times.to_vec(), 0.1).sentences, [0, 26_400]);
 }

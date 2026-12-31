@@ -14,9 +14,8 @@ use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::text::written;
-use aula_voice_tts::tokens::{self, Tokens};
+use aula_voice_tts::tokens::Tokens;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts};
@@ -225,23 +224,6 @@ impl Cue {
         let word = |at: usize| self.says.get(at).map(|say| say.word as usize);
         word(at).unwrap_or_default()..word(at + 1).unwrap_or(self.words.len())
     }
-
-    /// The error of a cue of chapter `chapter` with no word that the narrator can say.
-    #[must_use]
-    pub fn no_spoken(&self, chapter: u32) -> Diagnostic {
-        let kind = match self.kind {
-            Kind::Title => "title",
-            Kind::Heading => "heading",
-            Kind::Paragraph => "paragraph",
-        };
-        let text = json!(self.text);
-        Diagnostic::error(format!(
-            "cannot narrate {kind} in chapter {chapter}: {text} has no spoken words"
-        ))
-        .code("cue-no-spoken")
-        .at_opt(self.place.clone())
-        .hint(format!("give the {kind} words that the narrator can say"))
-    }
 }
 
 /// The words `[first, end)` of each sentence of a cue of `count` words whose sentences start at
@@ -319,7 +301,7 @@ impl Read {
     }
 
     /// The error of each sentence of `line`, the cue of this text, that is too long for one call of the voice
-    /// ([`speech::over_limit`]), and the words of the cue whose reading is not clear.
+    /// ([`speech::over_limit`]) or that has no sound ([`speech::has_sound`]), and the words of the cue whose reading is not clear.
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let (mut problems, mut guesses) = (vec![], vec![]);
@@ -329,21 +311,23 @@ impl Read {
                 Err(error) => Some(error),
                 Ok(reading) => {
                     guesses.extend(reading.guesses);
-                    speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes)
+                    let phonemes = Tokens::of(&reading.phonemes).phonemes;
+                    speech::over_limit(&text, &phonemes)
+                        .or_else(|| (!speech::has_sound(&phonemes)).then(|| no_spoken(&text)))
                 }
             };
             problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));
         }
         (problems, unclear(&line.words, &guesses, reader.front_end))
     }
+}
 
-    /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
-    /// read has another error ([`Self::listen`]).
-    fn has_sound(&self, reader: &mut Reader<'_>) -> bool {
-        reader
-            .phonemes(&self.said.spoken)
-            .map_or(true, |phonemes| phonemes.chars().any(tokens::is_sound))
-    }
+/// The error of the sentence `text`, with its readings, that has no sound.
+fn no_spoken(text: &str) -> Diagnostic {
+    let text = lexicon::written_words(text);
+    Diagnostic::error(format!("the sentence {text:?} has no spoken words"))
+        .code("sentence-no-spoken")
+        .hint("give it words that the narrator can say, or remove it")
 }
 
 impl SpokenParagraph {
@@ -556,30 +540,20 @@ fn lines(texts: &[Read]) -> Vec<Line> {
 }
 
 impl SayText {
-    /// The title: an empty title, a title with no spoken words, a sentence that is too long, and the problems of its
-    /// `pronounce` words are errors. The first kind that it has is the one to correct.
+    /// The title. When its `pronounce` words have problems, they are the ones to correct, and not those of its sentences.
     fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let place = Some(&self.place);
         let said = say(&self.parts, place, project, reader.front_end, &mut problems);
         let title = Read { said, place: place.cloned(), pause: None, says: vec![] };
-        let error = |code: &str, message: String, hint: &str| {
-            vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
-        };
         let texts = vec![title];
-        let title = &texts[0];
-        let (long, unclear) =
-            lines(&texts).iter().map(|line| title.listen(line, reader)).next().unwrap_or_default();
+        let (found, unclear) = lines(&texts)
+            .iter()
+            .map(|line| texts[0].listen(line, reader))
+            .next()
+            .unwrap_or_default();
         if problems.is_empty() {
-            problems = if !title.has_sound(reader) {
-                error(
-                    "title-no-spoken",
-                    format!("the title {:?} has no spoken words", title.said.text),
-                    "give the title words that the narrator can say",
-                )
-            } else {
-                long
-            };
+            problems = found;
         }
         // The place of a cue is the line of a chapter: the title has none.
         let texts = texts.into_iter().map(|title| Read { place: None, ..title }).collect();
@@ -613,32 +587,10 @@ impl SpokenChapter {
             }
             texts.push(read);
         }
-        for (i, text) in texts.iter().enumerate() {
-            let written = &text.said.text;
-            if written.trim().is_empty() || text.has_sound(reader) {
-                continue;
-            }
-            let (what, code, hint) = if i == 0 {
-                (
-                    "AulaChapter: heading",
-                    "heading-no-spoken",
-                    "give the heading words that the narrator can say",
-                )
-            } else {
-                (
-                    "paragraph",
-                    "paragraph-no-spoken",
-                    "give the say items words that the narrator can say",
-                )
-            };
-            let message = format!("{what} {written:?} has no spoken words");
-            let problem = Diagnostic::error(message).code(code).hint(hint);
-            problems.push(problem.at_opt(text.place.clone()));
-        }
         let mut unclear = Vec::new();
         for (text, line) in texts.iter().zip(lines(&texts)) {
-            let (long, words) = text.listen(&line, reader);
-            problems.extend(long);
+            let (found, words) = text.listen(&line, reader);
+            problems.extend(found);
             unclear.push(words);
         }
         Part { lexicon: vec![], texts, problems, unclear }

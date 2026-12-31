@@ -203,7 +203,7 @@ impl Narrator {
         in_order(all.into_iter().enumerate().map(cue)).await
     }
 
-    /// The predicted time of each of `cues`: `None` for one with nothing to say. The time of a sentence is in the asset cache
+    /// The predicted time of each of `cues`. The time of a sentence is in the asset cache
     /// after the first call. `file` is that of an error of the voice file. `done` gets the number of the cues that have their
     /// time. `place` is that of the video.
     pub async fn times(
@@ -212,7 +212,7 @@ impl Narrator {
         cues: &[&Cue],
         file: &Location,
         done: impl Fn(usize),
-    ) -> Result<Vec<Option<CueTime>>, Failed> {
+    ) -> Result<Vec<CueTime>, Failed> {
         if cues.is_empty() {
             return Ok(Vec::new());
         }

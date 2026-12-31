@@ -83,8 +83,6 @@ pub struct CheckedPasses {
     pub rules: Vec<Diagnostic>,
     /// The findings of its run in order.
     pub order: Option<Vec<Diagnostic>>,
-    /// An error for each cue with no word that the narrator can say.
-    pub unspoken: Vec<Diagnostic>,
 }
 
 /// A video to check.

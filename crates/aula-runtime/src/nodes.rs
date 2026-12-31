@@ -405,7 +405,7 @@ impl cached_dag::Node for VideoNode {
             Self::Speak { sentence } => Output::Speak(context.voice()?.speech(sentence)?.speech),
             Self::Measure { sentence } => Output::Measure(context.voice()?.speech(sentence)?),
             Self::StoredTimes { voice, cues, chapter } => {
-                Output::StoredTimes(voice.times(*chapter, &cues[*chapter])?)
+                Output::StoredTimes(voice.times(&cues[*chapter])?)
             }
             Self::Sheet { scene, out, page, guides } => {
                 let project = &context.of_project()?.project;

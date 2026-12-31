@@ -203,7 +203,6 @@ fn passes(
         rules: vec![finding(Severity::Warning, "rule", "rule", None)],
         order: order.map(<[Diagnostic]>::to_vec),
         timing: timing.to_vec(),
-        unspoken: vec![finding(Severity::Error, "cue-no-spoken", "unspoken", None)],
     }
 }
 
@@ -219,14 +218,8 @@ fn the_passes_of_a_chapter_join_in_their_order() {
         finding(Severity::Warning, "slow", "slow", None),
         finding(Severity::Error, "run", "run", None),
     ];
-    assert_eq!(
-        codes(&joined(&passes(&read, None, &timing))),
-        ["read", "rule", "run", "cue-no-spoken", "slow"]
-    );
-    assert_eq!(
-        codes(&joined(&passes(&read, Some(&order), &[]))),
-        ["order", "rule", "cue-no-spoken"]
-    );
+    assert_eq!(codes(&joined(&passes(&read, None, &timing))), ["read", "rule", "run", "slow"]);
+    assert_eq!(codes(&joined(&passes(&read, Some(&order), &[]))), ["order", "rule"]);
 }
 
 fn moved(line: u32, done: bool) -> Move {
@@ -259,13 +252,7 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
             paragraphs: vec![paragraph],
         }),
         ambient_motion: "off".into(),
-        findings: ChapterFindings {
-            read: vec![],
-            rules: vec![],
-            order: None,
-            timing: vec![],
-            unspoken: vec![],
-        },
+        findings: ChapterFindings { read: vec![], rules: vec![], order: None, timing: vec![] },
         timeline: None,
         pace: None,
         part: None,
@@ -290,11 +277,11 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
 fn a_check_counts_the_findings_and_the_open_moves() {
     let chapter = || chapter_with_moves(vec![moved(5, false), moved(8, true), moved(9, false)]);
     let video = video_check(vec![chapter()], options(false));
-    // The video's own findings, then the title card's: a rule warning and a cue with no words.
-    assert_eq!(codes(&video.findings), ["font", "rule", "cue-no-spoken"]);
+    // The video's own findings, then the title card's rule warning.
+    assert_eq!(codes(&video.findings), ["font", "rule"]);
     // Each finding of the chapter, with no `show-open-move`.
     let text = shown(&video);
-    assert!(text.ends_with("\ndemo: 1 error, 2 warnings, 2 open moves, 0 notes"));
+    assert!(text.ends_with("\ndemo: 0 errors, 2 warnings, 2 open moves, 0 notes"));
     assert!(!text.contains("show-open-move"));
 }
 

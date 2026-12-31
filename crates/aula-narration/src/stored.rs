@@ -101,7 +101,7 @@ pub fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
 pub fn time(bytes: &[u8]) -> Result<SentenceTime, Diagnostic> {
     let SpeechClock { samples, words } =
         SpeechClock::read(&mut &*bytes).map_err(|error| Diagnostic::error(error.to_string()))?;
-    Ok(SentenceTime::Spoken { samples, words, spoken: None })
+    Ok(SentenceTime { samples, words, spoken: None })
 }
 
 /// The file of a measured cue is the JSON of its value.

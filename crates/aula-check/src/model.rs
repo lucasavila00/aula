@@ -26,9 +26,9 @@ impl ChapterFindings {
     ///
     /// The text is not one of a chapter.
     pub fn of(passes: CheckedPasses) -> serde_json::Result<(Self, Option<ChapterText>)> {
-        let CheckedPasses { text, read, rules, order, unspoken, .. } = passes;
+        let CheckedPasses { text, read, rules, order, .. } = passes;
         let text = text.map(serde_json::from_value).transpose()?;
-        Ok((Self { read, rules, order, timing: vec![], unspoken }, text))
+        Ok((Self { read, rules, order, timing: vec![] }, text))
     }
 }
 
@@ -40,13 +40,11 @@ pub fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> 
 }
 
 /// The findings of the passes of one chapter in one list: the order pass (else the read), the
-/// rules of the text, the errors of the timed run, the cues with no spoken words, then the
-/// warnings of the timed run.
+/// rules of the text, the errors of the timed run, then its warnings.
 pub(crate) fn joined(f: &ChapterFindings) -> Vec<Diagnostic> {
     let mut out = f.order.clone().unwrap_or_else(|| f.read.clone());
     out.extend(f.rules.iter().cloned());
     out.extend(f.timing.iter().filter(|d| d.is_error()).cloned());
-    out.extend(f.unspoken.iter().cloned());
     out.extend(f.timing.iter().filter(|d| !d.is_error()).cloned());
     out
 }

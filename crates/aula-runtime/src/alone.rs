@@ -65,11 +65,10 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
             let (speeches, pause): (Vec<SentenceSpeech>, f64) = serde_json::from_value(args)?;
             let time = |one: &SentenceSpeech| {
                 let (samples, words) = (one.samples.len() as u32, one.words.clone());
-                SentenceTime::Spoken { samples, words, spoken: None }
+                SentenceTime { samples, words, spoken: None }
             };
-            let time = cue::time(speeches.iter().map(time).collect(), pause);
-            let (words, sentences) =
-                time.map(|time| (time.words, time.sentences)).unwrap_or_default();
+            let cue::CueTime { words, sentences, .. } =
+                cue::time(speeches.iter().map(time).collect(), pause);
             serde_json::to_string(&Joined {
                 samples: cue::joined(speeches, pause),
                 words,

@@ -578,17 +578,18 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
         [(5, "pronounce: the written part must be one word: \"GB\"".to_owned())]
     );
 
-    let empty = en.script(video("Pipes", &[], "...", &["..."]));
+    let empty = en.script(video("Pipes", &[], "...", &["Wait.", "Wait. … Then it falls.", "—"]));
     assert_eq!(
         errors(&empty.texts[1]),
         [
-            ("heading-no-spoken", 3, "AulaChapter: heading \"...\" has no spoken words"),
-            ("paragraph-no-spoken", 4, "paragraph \"...\" has no spoken words"),
+            ("sentence-no-spoken", 3, "the sentence \"...\" has no spoken words"),
+            ("sentence-no-spoken", 6, "the sentence \"…\" has no spoken words"),
+            ("sentence-no-spoken", 7, "the sentence \"—\" has no spoken words"),
         ]
     );
-    let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
-    let message = "the title \"...\" has no spoken words";
-    assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
+    let dots = en.script(video("Wait. ... Go", &[], "Pipes", &["Yes."]));
+    let message = "the sentence \"...\" has no spoken words";
+    assert_eq!(errors(&dots.texts[0]), [("sentence-no-spoken", 1, message)]);
 }
 
 #[test]
