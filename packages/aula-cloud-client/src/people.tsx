@@ -44,6 +44,7 @@ export function InvitePerson({
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [suggested, setSuggested] = useState<readonly string[]>([]);
+  const [listOpen, setListOpen] = useState(false);
   /** The text of the newest question for emails: an answer to an older one changes nothing. */
   const asked = useRef("");
   const [role, setRole] = useState<keyof typeof GIVEN>("reader");
@@ -101,6 +102,9 @@ export function InvitePerson({
           items={suggested}
           // The server finds the emails.
           filter={null}
+          // An open list hides the rest of the dialog from a screen reader, also when it has no email.
+          open={listOpen && suggested.length > 0}
+          onOpenChange={setListOpen}
           value={email}
           onValueChange={(text, { reason }) => {
             write(text);
@@ -109,7 +113,15 @@ export function InvitePerson({
           readOnly={invite.pending}
           {...(error == null ? {} : { error })}
         >
-          <Autocomplete.InputGroup ref={field} type="email" name="email" />
+          <Autocomplete.InputGroup
+            ref={field}
+            type="email"
+            name="email"
+            // An answer that comes later does not open the list over the next field.
+            onBlur={() => {
+              asked.current = "";
+            }}
+          />
           <Autocomplete.Content>
             <Autocomplete.List>
               {(known: string) => (
