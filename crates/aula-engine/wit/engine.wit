@@ -1355,8 +1355,6 @@ interface engine {
   /// its alt text (the notes of its moves) and whether it has an `embed`. A paragraph past the
   /// narrated ones has the window and the still of the last narrated one.
   record paragraph-view { window: tuple<u32, u32>, still: u32, alt: string, has-embed: bool }
-  /// A chapter of a video: drawn, or the estimate of its narration.
-  variant chapter-source { drawn(drawn-timeline), estimate(narration) }
   /// The speech of one cue in the video: from its first to its last sample.
   record video-cue { start: time, end: time }
   /// A clip in the video.
@@ -1551,10 +1549,10 @@ interface engine {
   // text rules (pure)
   /// The timeline of a video of `chapters` at `fps` video frames a second
   /// (crates/aula-timing/src/timeline.rs): each chapter starts at the sum of the samples before it,
-  /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
+  /// at the rate of the first chapter, and has the video frames from the frame of its start
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.
-  video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
+  video-timeline: func(chapters: list<drawn-timeline>, fps: f64, language: narration-language) -> timed-video;
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;

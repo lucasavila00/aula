@@ -543,11 +543,11 @@ impl Guest for Component {
         scene::parts(&scene)
     }
     fn video_timeline(
-        chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
+        chapters: Vec<bindings::exports::aula::engine::engine::DrawnTimeline>,
         fps: f64,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> bindings::exports::aula::engine::engine::TimedVideo {
-        let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
+        let chapters: Vec<_> = chapters.into_iter().map(convert::timeline).collect();
         convert::video_record(aula_caption::captioned(&chapters, fps, language.into()))
     }
     fn slide_layout(

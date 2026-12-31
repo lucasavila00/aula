@@ -481,7 +481,7 @@ test("each picture of an export at 30 a second has the loop at the place of its 
     }),
   );
   // The frames that `aula export --fps 30` reads of the scene.
-  const { chapters } = getEngine(engine).engine.videoTimeline([{ tag: "drawn", val: timeline }], 30, "en");
+  const { chapters } = getEngine(engine).engine.videoTimeline([timeline], 30, "en");
   const read = [...(chapters[0]?.frames ?? [])];
   const shown = read.filter((k) => k < 3 * FPS);
   expect(shown).toHaveLength(90);

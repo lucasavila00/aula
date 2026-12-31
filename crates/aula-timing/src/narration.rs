@@ -87,37 +87,6 @@ impl Narration {
     pub fn clock(&self) -> Clock {
         Clock { rate: self.sample_rate, fps: FPS }
     }
-
-    /// The narration with silence in it: `waits` are `(sample, samples)`, each `samples` of
-    /// silence before audio sample `sample`. Each time at or after a wait comes later by it.
-    pub fn delayed(&self, waits: &[(i64, i64)]) -> Narration {
-        let shift = |at: i64| at + waits.iter().filter(|w| w.0 <= at).map(|w| w.1).sum::<i64>();
-        Narration {
-            sample_rate: self.sample_rate,
-            end_frame: shift(self.end_frame),
-            cues: self
-                .cues
-                .iter()
-                .map(|c| Cue {
-                    text: c.text.clone(),
-                    spoken: c.spoken,
-                    start_frame: shift(c.start_frame),
-                    speech_start_frame: shift(c.speech_start_frame),
-                    end_frame: shift(c.end_frame),
-                    words: c
-                        .words
-                        .iter()
-                        .map(|w| Word { start_frame: shift(w.start_frame), ..w.clone() })
-                        .collect(),
-                    sentences: c
-                        .sentences
-                        .iter()
-                        .map(|s| Sentence { word: s.word, start_frame: shift(s.start_frame) })
-                        .collect(),
-                })
-                .collect(),
-        }
-    }
 }
 
 const fn pause_weight(c: char) -> f64 {
@@ -160,17 +129,6 @@ pub fn sample_at(cue: &Cue, word: usize) -> i64 {
     estimate as i64
 }
 
-/// Audio sample where the narration waits for word number `word` of `cue`: the start of the
-/// samples of its sentence when the word starts a sentence, so a wait never comes between the
-/// start of a sentence (its soft onset) and its first word. Any other word: its own sample
-/// ([`sample_at`]).
-pub fn wait_sample(cue: &Cue, word: usize) -> i64 {
-    cue.sentences
-        .iter()
-        .find(|s| s.word == word)
-        .map_or_else(|| sample_at(cue, word), |s| s.start_frame)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,20 +160,6 @@ mod tests {
         assert_eq!(sample_at(&cue(true), 1), 300);
         // Past the last word: the end of the speech.
         assert_eq!(sample_at(&cue(true), 4), 1900);
-    }
-
-    #[test]
-    fn a_wait_is_at_the_start_of_a_sentence_or_at_its_word() {
-        let mut c = cue(true);
-        c.sentences =
-            vec![Sentence { word: 0, start_frame: 40 }, Sentence { word: 2, start_frame: 700 }];
-        assert_eq!(wait_sample(&c, 0), 40);
-        assert_eq!(wait_sample(&c, 2), 700);
-        // A word that does not start a sentence, and the end of the speech.
-        assert_eq!(wait_sample(&c, 1), 300);
-        assert_eq!(wait_sample(&c, 4), 1900);
-        // With no sentences, each wait is at its word.
-        assert_eq!(wait_sample(&cue(true), 0), 100);
     }
 
     #[test]

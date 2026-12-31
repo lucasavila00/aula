@@ -16,8 +16,8 @@ use std::ops::Range;
 use aula_sound::loudness::Levels;
 use aula_sound::music::{Bed, Channel, Chapter, SpanKind, Voice, lights, spans};
 use aula_sound::resample::Resampler;
-use aula_timing::SAMPLE_RATE;
-use aula_timing::timeline::{Piece, sound_start};
+use aula_timing::timeline::Piece;
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 
 /// A cue: the title, a heading or a paragraph.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +76,13 @@ pub struct Spoken {
     /// The speech of each sentence that is spoken and near the player.
     speeches: BTreeMap<Sentence, Vec<f32>>,
     music: Music,
+}
+
+/// The sample of the sound of a player at `rate` samples a second and at `speed` where a chapter starts that starts at the
+/// sample `start` of the video.
+fn sound_start(start: usize, rate: u32, speed: f64) -> usize {
+    let seconds = Clock { rate: SAMPLE_RATE, fps: FPS }.seconds(start as i64) / speed;
+    Clock { rate: rate.into(), fps: FPS }.samples(seconds) as usize
 }
 
 impl Cue {
@@ -205,7 +212,7 @@ impl Spoken {
         };
         let end = start + out.len();
         let begin = |chapter: usize| match self.starts.get(chapter) {
-            Some(&start) => sound_start(start as i64, SAMPLE_RATE, rate.into(), speed) as usize,
+            Some(&start) => sound_start(start, rate, speed),
             None => usize::MAX,
         };
         for index in 0..self.chapters.len() {

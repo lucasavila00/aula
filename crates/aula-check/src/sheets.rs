@@ -1,8 +1,7 @@
 //! The contact sheets of `aula preview`: its pictures, and the sheets that tile them.
 
 use aula_diagnostic::Diagnostic;
-use aula_timing::EmbedKind;
-use aula_timing::timeline::motion_frames;
+use aula_timing::{Clock, EmbedKind, FPS};
 use serde::Deserialize;
 use ts_rs::TS;
 
@@ -115,6 +114,17 @@ pub enum TileEmbed {
 /// The size of a picture on a sheet of `motion/`, in pixels: a full sheet is 1920×1080. Claude makes
 /// an image with a side above 2576 pixels smaller before the model sees it.
 const MOTION: (u32, u32) = (480, 270);
+
+/// The motion stills of the scene frames `from..to` of a chapter: one each half second, at the
+/// first frame of that half second, with its second.
+fn motion_frames(from: i64, to: i64) -> Vec<(i64, f64)> {
+    let clock = Clock { rate: 2.0, fps: FPS };
+    (0..)
+        .map(|k| (clock.frame(k), clock.seconds(k)))
+        .skip_while(|&(f, _)| f < from)
+        .take_while(|&(f, _)| f < to)
+        .collect()
+}
 
 /// The sheets of a chapter, or of its paragraph `paragraph` (1 is the first one): `stills/`, the still of each move and
 /// `embed`, at most 3 by 3 on one sheet, and `motion/`, a still each half second, at most 4 by 4. A still has the size of the

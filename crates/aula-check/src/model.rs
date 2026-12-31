@@ -2,6 +2,8 @@
 //! gives ([`ChapterFindings`]). This module joins them, keeps each finding one time and only what the command asked for, and
 //! writes the finding that no pass makes (`show-open-move`). It counts nothing: `run` counts what the command shows.
 
+use std::slice;
+
 use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::{Cue, Script};
@@ -9,7 +11,7 @@ use aula_narration::unclear::UnclearWord;
 use aula_timing::ChapterText;
 use aula_timing::FPS;
 use aula_timing::text::Move;
-use aula_timing::timeline::{self, ChapterTimeline, Timed};
+use aula_timing::timeline::{self, ChapterTimeline};
 
 use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
@@ -124,8 +126,7 @@ fn checked_item(item: &TimelineEntry) -> CheckedItem {
 
 /// The length of a drawn chapter in seconds, on the frame grid of the video.
 fn chapter_seconds(drawn: &ChapterTimeline) -> f64 {
-    let timed = Timed::Drawn(drawn.clone());
-    timeline::video(&[timed], FPS).end.seconds
+    timeline::video(slice::from_ref(drawn), FPS).end.seconds
 }
 
 /// The timeline of the whole video on the clock of the player and of `aula export`: the title card,
@@ -136,7 +137,7 @@ fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline
     }
     let timed = std::iter::once(o.title_timeline.as_ref())
         .chain(chapters.iter().map(|c| c.timeline.as_ref()))
-        .map(|t| t.map(|t| Timed::Drawn(t.clone())))
+        .map(|timeline| timeline.cloned())
         .collect::<Option<Vec<_>>>()?;
     Some(timeline::video(&timed, FPS))
 }

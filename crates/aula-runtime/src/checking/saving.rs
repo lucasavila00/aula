@@ -27,7 +27,7 @@ use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_timing::EmbedKind;
 use aula_timing::FPS;
-use aula_timing::timeline::{Time, Timed, VideoChapter};
+use aula_timing::timeline::{Time, VideoChapter};
 use cached_dag::{both, in_order};
 use serde_json::{Value, to_vec};
 use sha2::{Digest, Sha256};
@@ -529,8 +529,7 @@ impl Checking {
         if !problems.is_empty() {
             return Err(Failed::Problems(problems.concat()));
         }
-        let timed: Vec<_> =
-            made.iter().map(|(one, ..)| Timed::Drawn(one.chapter.clone())).collect();
+        let timed: Vec<_> = made.iter().map(|(one, ..)| one.chapter.clone()).collect();
         let timed = captioned(&timed, FPS, language);
         let of_video = timed.video.chapters.iter().zip(timed.captions);
         let mut chapters = Vec::new();
