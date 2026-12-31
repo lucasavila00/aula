@@ -1,10 +1,13 @@
-//! The steps of a check that run the code of the whole project: the list of its videos, their load and the rules of their
-//! themes. The steps of one chapter are those of `aula-narration`.
+//! The steps that run the code of a project. A step takes data and gives data, so any isolate can do it. A [`ProjectStep`] is
+//! on the videos of the project, for example their load, and a [`ChapterStep`] on one chapter.
 
 use aula_diagnostic::Diagnostic;
-use aula_narration::script::VideoText;
+use aula_narration::cue::CueTime;
+use aula_narration::script::{Cue, VideoText, narration};
 use aula_timing::timeline::ChapterTimeline;
+use aula_timing::{Narration, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use ts_rs::TS;
 
 use crate::project::ProjectFacts;
@@ -76,6 +79,82 @@ pub struct SlideTextsStep {
     pub chapters: Vec<Vec<String>>,
     /// The seconds of the scene that show one paragraph.
     pub seconds: f64,
+}
+
+/// A step of the work on a chapter. A video is its `localId`, and a chapter its index: 0 is the title card.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterStep {
+    /// The `localId` of the video.
+    pub local_id: String,
+    /// The index of the chapter.
+    pub chapter: u32,
+    /// What to do.
+    #[serde(flatten)]
+    pub work: StepWork,
+}
+
+/// What a step does.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(tag = "step", rename_all = "lowercase")]
+pub enum StepWork {
+    /// Reads the text of the chapter: the answer is a [`ChapterRead`].
+    Read,
+    /// Runs the moves in order with no clock: the answer is the findings.
+    Order {
+        /// The text of the read.
+        #[ts(type = "ChapterText | null")]
+        text: Option<Value>,
+    },
+    /// Draws the chapter on its narration.
+    Draw(ChapterDrawing),
+}
+
+/// The narration of a chapter, and what its drawing gives.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct ChapterDrawing {
+    /// The narration.
+    #[ts(type = "Narration")]
+    pub narration: Narration,
+    /// What the drawing gives next to its timeline.
+    pub keeps: DrawKeeps,
+}
+
+impl ChapterDrawing {
+    /// The drawing of the chapter that says `cues` at `times`, the time of each of them.
+    ///
+    /// # Errors
+    ///
+    /// `times` are not those of `cues`: a defect of aula.
+    pub fn new(cues: &[Cue], times: Vec<CueTime>, keeps: DrawKeeps) -> Result<Self, Diagnostic> {
+        let spoken: Vec<_> = times.into_iter().map(Into::into).collect();
+        Ok(Self { narration: narration(cues, &spoken, SAMPLE_RATE)?, keeps })
+    }
+}
+
+/// What a drawing gives next to its timeline.
+#[derive(Clone, Copy, Debug, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum DrawKeeps {
+    /// Nothing.
+    Timeline,
+    /// The scene with its pictures, for a narration that has its sound.
+    Scene,
+    /// The scene, and the names of the pictures and the clips that it shows.
+    Files,
+    /// The scene with its pictures, and the stills of the chapter.
+    Pictures,
+}
+
+/// What the read of a chapter gives.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct ChapterRead {
+    /// Its text, or none when it did not load.
+    #[ts(type = "ChapterText | null")]
+    pub text: Option<Value>,
+    /// The findings.
+    #[ts(type = "Array<Diagnostic>")]
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 /// What the drawing of a chapter gives with its scene. The bytes of the scene and those of `pictures` are next to it. After an

@@ -6,12 +6,11 @@ use aula_sound::loudness::{Levels, levels};
 use aula_timing::narration::Spoken;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::speech::{Call, SentenceSpeech, SentenceTime, SpokenSpeech};
 
 /// The clock of a cue: that of its speech, or a predicted one, which is near it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CueTime {
     /// The samples of the cue.
     pub samples: u32,
@@ -40,7 +39,7 @@ pub(crate) const MEASURES: [&str; 4] =
     ["loudness", "mids", "highs", "the sound at the rate of the video"];
 
 /// The speech of a cue with no samples, measured in its audio.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MeasuredCue {
     /// The samples of the cue.
     pub samples: u32,

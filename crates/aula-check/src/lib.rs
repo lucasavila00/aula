@@ -1,26 +1,50 @@
-//! The rules of a project, and the check of a video: one model of its chapters, their items, the findings and the notes of each item, the times and the
-//! pace. `aula check` and `aula timeline` print it.
+//! # What it is
 //!
-//! | Module | What it has |
+//! The rules and the report of a checker, as a linter has them, but for the videos of aula. It says what a project can have and
+//! what a check asks of a video, and makes one report of the answers. It knows the words of a project and of a video: target,
+//! chapter, item, finding, pace.
+//!
+//! It is one crate because `pnpm install` writes the TypeScript types of the steps from it, and must not build V8 for this.
+//!
+//! # What it refuses
+//!
+//! - **A step that it runs by itself.** `steps` says what a step takes and gives. To run it looks right here, but that needs V8,
+//!   and `aula-runtime` has it.
+//! - **A rule on the look of a video.** The rules of a theme are JavaScript in a kit. Their findings come in as data.
+//!
+//! It opens no file and has no clock: the caller gives the content of each file and the answer of each step.
+//!
+//! # What it exports
+//!
+//! In the order of a command:
+//!
+//! | Module | Why it is here |
 //! | --- | --- |
-//! | `targets` | The videos and the chapters of a command, from its arguments |
-//! | `steps` | The steps that run the code of a project, and what each one gives |
-//! | `project_rules` | The project that an `aula.json` declares, the files that its code can import, and its paths |
-//! | `project` | The facts of a project for the rules of a theme |
-//! | `video` | The check of one video |
+//! | `project_rules` | What is right in a project: the modules that its `aula.json` declares, the files that its code can import, and its paths |
+//! | `targets` | The videos and the chapters that the arguments of a command name. A target means the same in each command |
+//! | `steps` | The steps that run the code of a project, for all its videos or for one chapter, and what each one gives. The program and the JavaScript of the project share these types |
+//! | `video` | The check of one video: what it asks of the passes of its chapters, and what it makes of their answers |
 //! | `types` | What a check takes and gives |
-//! | `model` | The model: each finding one time, on its item, on its chapter or on the video |
-//! | `items` | The items of a chapter, with their times |
+//! | `model` | Each finding one time, on its item, on its chapter or on the video |
 //! | `text` | The text of a note, and the view of `aula timeline` |
 //! | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
-//! | `sheets` | The contact sheets of `aula preview` |
+//! | `project` | The facts of a project that a rule of a theme reads |
+//! | `sheets` | Which frame each tile of a contact sheet of `aula preview` shows |
 //! | `numbers` | A length of time as the commands print it |
-//! | `snapshot` | The snapshot of a build: the hashes of what each chapter shows and says |
+//! | `snapshot` | The hashes of what each chapter of a build shows and says, to find what changed between two builds |
 //!
-//! Only the commands check a video: the engine of the browser has no part of it. It has no
-//! WebAssembly interface, and it opens no file. The caller runs the chapters and gives what each pass found.
+//! The program `check-types` writes the types of the steps as TypeScript, and `project-types` those of a project.
 //!
-//! `src/bin/check-types.rs` gives the types of the check to TypeScript, and `src/bin/project-types.rs` that of a project.
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Read the files, run the steps and print the report | `aula-runtime` |
+//! | Find the problems of the text, and predict the times of its speech | `aula-narration` |
+//! | Find the problems of a chapter while it runs | `aula-stage`, and the rules of the kits |
+//! | The form of one finding, with its place in a file | `aula-diagnostic` |
+//! | The form of `aula.json` and of a snapshot, which a host reads too | `aula-contract` |
+//! | Draw the tiles of a contact sheet | `aula-render` |
 
 mod items;
 pub mod model;

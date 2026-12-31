@@ -1090,7 +1090,7 @@ export class Mobject {
     return this;
   }
   /** The own points of each family member take those of `mobject`'s family, member by member;
-   * the style stays (Manim `match_points`). */
+   * the style stays (Manim `match_points`). `copySubmobjects` has no effect, as in Manim. */
   matchPoints(mobject: Mobject, _opts: { copySubmobjects?: boolean | null | undefined } = {}): this {
     const theirs = mobject.getFamily();
     this.getFamily().forEach((m, i) => {
@@ -3423,6 +3423,7 @@ export type Mobjects = Mobject | readonly Mobjects[];
 export interface VMobjectOptions extends StyleOptions {
   jointType?: LineJointType | null | undefined;
   capStyle?: CapStyleType | null | undefined;
+  /** No effect, as in Manim. */
   closeNewPoints?: boolean | null | undefined;
   preFunctionHandleToAnchorScaleFactor?: number | null | undefined;
   makeSmoothAfterApplyingFunctions?: boolean | null | undefined;

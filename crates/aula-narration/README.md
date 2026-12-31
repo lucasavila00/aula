@@ -13,8 +13,8 @@ file. That server does not have the runtime of the commands.
 
 ## What it refuses
 
-- **A file that it finds by itself, a thread and a connection.** The caller gives the bytes of a model, the interface that
-  reads them, and the speech of a server.
+- **A file that it finds by itself, a thread and a connection.** The caller gives the folder of the model files, the
+  interface that reads them, and the sound of a server.
 - **A rule that the engine or the page needs too.** They must not get the text model. The cut of a sentence at its
   silence looks right here, but `aula-script` has it: the page cuts a sentence as the build does.
 
@@ -30,7 +30,6 @@ Its API has no picture, no music and no command line.
 | `cue` | The sentences of a paragraph one after the other, with their pauses |
 | `stored` | The key, the bytes and the time of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
 | `voice` | A voice of aula in native code. It reads a part of a text, speaks a sentence, predicts its time, and names the files of the speech. A caller keeps its models and sees no phoneme and no token |
-| `chapters` | What each step of the work on a chapter takes and gives. The commands and the JavaScript of the project share these types |
 
 The program `narration-types` writes the types that the project reads as TypeScript.
 
@@ -44,6 +43,7 @@ The program `narration-types` writes the types that the project reads as TypeScr
 | The list of the voices and of their files | `aula-voices` |
 | The pauses, the margins of a sentence, and the estimate with no model | `aula-script` |
 | Get a file, ask a speech server, and keep the speech | `aula-runtime`, and `aula-cloud-git-build` for its server |
+| Say which steps a check has, and what each one gives | `aula-check` |
 | Mix the speech with the music | `aula-sound` |
 
 <!-- cargo-rdme end -->
