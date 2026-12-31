@@ -2,17 +2,52 @@
 
 <!-- cargo-rdme start -->
 
-The frontend server of aula-cloud: the web app, the sign-in, the OAuth server of the MCP clients, MCP, the videos and
-the issues. `docs/adr/46-cloud-server.md` has its design.
+## What it is
 
-It is a separate crate from the git + build server (`crates/aula-cloud-git-build`) because an install can have more
-than one copy of this one: it has no volume, and all that the copies share is in Postgres and in the bucket. The
-two servers share the tables and the rows of `crates/aula-cloud-store`. `src/git_build.rs` sends the calls to the
-other server, and `src/git.rs` sends each clone and push there as a stream. The browser, git and the agent reach only
-this server. When the other one does not answer, what needs only Postgres and the bucket goes on.
+The frontend server of aula-cloud: the one web server that browsers, git clients and agents reach. It has the pages of the web
+app, the sign-in, the OAuth server of the MCP clients, the MCP server, the videos, the issues and the comments.
+`docs/adr/46-cloud-server.md` has its design.
 
-The web app is `packages/aula-cloud-client`. The player is in the package `@beff/aula-cli` of the
-version that a project pins.
+It knows all the words of aula-cloud. An install can have more than one copy of it: it has no volume, and all that the copies share is
+in Postgres and in the bucket.
+
+## What it refuses
+
+- **What needs a disk or a long time:** a repository, a build, the sound of a sentence. The answer to a clone looks right here, because
+  the git client asks this server. But `src/git.rs` only checks the token, and the other server answers.
+- **What the two servers must do in the same way.** A decision on plain values is in `aula-cloud-rules`, and a row that both
+  read is in `aula-cloud-store`.
+- **A path that is not in the table of the routes.** The table says who can ask for each one.
+
+## What it exports
+
+No crate imports it. Its API is its HTTP paths, on the port 8787. `crates/aula-cloud-contract/src/routes.rs` has all of them, with who can ask:
+
+| Path | Who calls it |
+| --- | --- |
+| `/`, `/<org>/…`: the pages and the actions | The web app `aula-cloud-client`, in the browser of a person |
+| `/<org>/v/<link id>`, `/<org>/embed/<link id>` | Anyone with the link of a video of a public project. The second one is for a page of another site |
+| `/<org>/s/…`, `/<org>/card/…` | The player of a video, in the web app and in the card of a chat |
+| `/mcp` | The agent of a person. `src/mcp.rs` has its tools |
+| `/register`, `/authorize`, `/token`, `/.well-known/…` | An MCP client, for its sign-in |
+| `/login`, `/callback` | The browser, before and after the sign-in at the issuer |
+| `/<org>/git/<address>.git/…` | A git client |
+| `/<org>/speech/<token>/…` | The `aula` program on the computer of a member: a narration URL |
+| `/<org>/download/<token>` | A person, with the link of an MP4 file that an agent gave |
+| `/app/…`, `/aula-npm/…`, `/aula-cdn/…` | A browser, for the files of the web app, of a player and of the CDN of aula. A build and the sites of `aula build` read the last one too |
+| `/health` | The probe of the operator: it says if the database answers |
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Keep the repositories, make the builds and the MP4 files, and speak | `aula-cloud-git-build`. `src/git_build.rs` sends the calls to it. When it does not answer, what needs only Postgres and the bucket goes on |
+| Declare the paths, the rights and the data of the pages | `aula-cloud-contract` |
+| Draw a page | `aula-cloud-client` |
+| Say which role has a right, and when a draft can be published | `aula-cloud-rules` |
+| The tables, the queue and the files of the bucket | `aula-cloud-store` |
+| The player of a video | The version of aula that the project pins. The other server puts it in the bucket |
+| Know who a person is | The issuer of the install: this server only asks it |
 
 ## Run it
 
@@ -49,12 +84,13 @@ reads the rows. `src/media.rs` serves the files of the builds from the bucket.
 
 ## What a person does
 
-`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a
-project, a draft, Publish, Retry and Stop. Publish makes no build: the new commit of `main` has the files of
+`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app on
+a project, a draft, an issue, a comment and a run. Publish makes no build: the new commit of `main` has the files of
 the head of the draft, so its build is the build of that head.
 
-`src/sign_in.rs` says who has a sign-in, and `src/orgs.rs` in which organizations this person is. Only the guard in
-`src/routes.rs` and the MCP tools ask the two: `docs/adr/77-organizations-own-the-projects.md`.
+`src/sign_in.rs` says who has a sign-in, and `src/orgs.rs` in which organizations this person is. The guard in
+`src/routes.rs` asks the two for a page and an action. A path with a credential of its own, for example `/mcp`, git or a
+narration URL, asks them in its handler: `docs/adr/77-organizations-own-the-projects.md`.
 
 `src/people.rs` has the members of an organization, and `src/roles.rs` what the role of a person lets them do.
 
@@ -75,7 +111,8 @@ comment stops the publish. A comment and a publish lock the row of the project, 
 `src/undo.rs` lets an agent archive an issue or a comment that it wrote, and nothing of a person.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
-chat. `src/limits.rs` counts the calls of the tools, and the sentences of the narration URLs.
+chat. `src/limits.rs` has the limits of a person: the calls of the tools, the tokens for git, the builds, and the
+sentences with their cost.
 
 ## Tests
 
@@ -84,7 +121,7 @@ first. Each test has a database and a bucket of its own (`test_support` of `aula
 
 `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 
-Each test starts the git + build server too, and reaches it over HTTP.
+These tests, and those of the builds, start the git + build server too, and reach it over HTTP.
 
 `src/builds/tests.rs` builds a project from the push to the player, publishes it, and reads its cards
 over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust-cloud`.

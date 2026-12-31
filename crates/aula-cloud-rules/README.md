@@ -30,7 +30,7 @@ Its API has no table, no transaction, no page and no path of the web app. A sent
 | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
 | `RunState`, `Visibility`, `Captions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows, which a page or a tool has too | The enums of a schema |
 | `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
-| `git` | What a repository has: a commit, a published version, a changed file | `gix`, with its whole code |
+| `git` | What a repository has: a commit, an entry of a folder, a changed file | `gix`, with its whole code |
 | `s2s` | The calls of the frontend server to the git + build server, with their types | A `.proto` file |
 
 ## What it does not do

@@ -277,7 +277,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
     whySeparate:
       "The database code, the git server and the pages of aula-cloud use it. In aula-cloud-contract, each change of a page would compile the database code and the git server again, about 5,600 lines that know no page. In aula-cloud-store, `pnpm install` would build the clients of Postgres and S3 to write the types of the pages.",
     whyThisBoundary:
-      "It has the values that a row, a check and a page must read in the same way, the decisions that two programs make, and the calls between the two servers, whose data are mostly these values. The git server needs the calls too, and it is below the servers. A decision of one program stays in that program. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
+      "It has the values that a row, a check and a page must read in the same way, the decisions that two programs make, and the calls between the two servers, whose data are mostly these values. The git server needs the values of git, and it is below the servers. A decision of one program stays in that program. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
   },
   "crates/aula-cloud-store": {
     kind: "app",

@@ -1,10 +1,59 @@
-//! The git + build server of aula-cloud: the git repositories, what comes after a push, the queue, and the steps of a
-//! build and of a download. `docs/adr/46-cloud-server.md` has its design.
+//! # What it is
 //!
-//! It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
-//! server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
-//! the frontend server, with the calls of `aula_cloud_rules::s2s`: a browser, a git client and an agent never
-//! reach it. The library is only for the tests of the frontend server, which start it.
+//! The git + build server of aula-cloud: a program that keeps the git repositories of the projects on its disk and makes
+//! the videos, as a git host with its own build runner. After a push, it writes the revision in the database and starts a
+//! build. It also makes the MP4 files, and asks the speech servers for each new sentence. `docs/adr/46-cloud-server.md` has
+//! its design.
+//!
+//! It knows all the words of aula-cloud. An install has one copy of it, because the repositories are on one disk.
+//!
+//! # What it refuses
+//!
+//! - **What a person or an agent asks for directly.** The narration URL of a person looks right here, because this server makes the
+//!   speech. But the frontend server (`aula-cloud-bff`) checks who asks, and calls this server.
+//! - **What must work while this server is down:** a video, a list, a sign-in. They need only Postgres and the bucket.
+//! - **An export for its own tests.** The tests of the build runner are in this crate, so the runner is private.
+//!
+//! Its API has no page, tool, role or session.
+//!
+//! # What it exports
+//!
+//! Its API is its HTTP paths, on the port 8080:
+//!
+//! | Path | Who calls it | What it does |
+//! | --- | --- | --- |
+//! | The calls of `aula_cloud_rules::s2s` that read git, for example `/log`, `/tree`, `/squashed` and `/file` | `aula-cloud-bff`, for the pages of the code, of the commits and of the changes | Only this server has the repositories |
+//! | `/make-repository`, `/publish`, `/close-draft` | `aula-cloud-bff`, for a person or an agent | They change git and the rows together |
+//! | `/git/<repository>.git/…` | `aula-cloud-bff`, which passes on each clone, fetch and push | `aula-cloud-git` answers it |
+//! | `/ask-speech` | `aula-cloud-bff`, for the voices, and for a sentence of a narration URL | One server keeps each sentence, so nobody pays for it two times |
+//! | `/narrator/<secret>/voices`, `/narrator/<secret>/speech` | The `aula` program of a build, on the same computer | A build runs the code of other people and gets no token. The secret works until the end of the build |
+//! | `/health` | The probe of the operator | It says if the database answers |
+//!
+//! The paths of `aula-cloud-bff` need the token and the hash of `s2s`. The other two need none.
+//!
+//! A build, a retry and a stop are no calls: each one is a row of the database, which the queue reads. So a person can also ask
+//! for one while this server is down.
+//!
+//! A test of `aula-cloud-bff` uses the two servers together in one process, so the program is a small `main.rs` over a library:
+//!
+//! | Concept | Why it is here |
+//! | --- | --- |
+//! | `config` | The config file. A test makes one, and compares the example with that of the other server |
+//! | `GitBuild`, `router`, `serve`, `serve_until` | The server, its paths, and its life from the start to a signal |
+//! | `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
+//! | `test_support`, only with its feature | A small project, with a false npm and a false speech server |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Check who a person is, and what the person can do | `aula-cloud-bff` |
+//! | Read and write a repository, and check a push | `aula-cloud-git`, a part of this server |
+//! | Say when a person can publish a draft, and what a site changes | `aula-cloud-rules` |
+//! | The tables, the rows of the queue and the files of the bucket | `aula-cloud-store` |
+//! | Say what an MP4 file, a build or a retry is, and add its row | `aula-cloud-store`. Here is only the work |
+//! | Check, draw and speak a video | The `aula` program of the version that the project pins |
+//! | The voices of aula | `aula-narration`: `own_voices.rs` calls it |
 //!
 //! # Run it
 //!
