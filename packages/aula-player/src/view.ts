@@ -896,6 +896,12 @@ export class Page implements View {
     this.paintWrite();
   }
 
+  /** Hides the write button, until the next `takes`. */
+  takesNothing(): void {
+    this.onWrite = null;
+    this.paintWrite();
+  }
+
   private paintWrite(): void {
     const none = this.shownParagraphs.every((chapter) => chapter.length === 0);
     this.writes.hidden(this.writeButton, this.onWrite == null || none);

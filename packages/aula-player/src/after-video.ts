@@ -21,7 +21,7 @@ export function afterVideo(
   const shown = shownAt(listing, localId);
   const after = shown?.kind === "video" ? shown.video.after : null;
   if (after == null || after.type === "end") return after;
-  const player = videoOf(site, after.next);
+  const { files, player } = videoOf(site, after.next);
   const link = new URL(`${player.localId}/`, root).href;
-  return { ...after, next: { title: player.title, link, files: site.files, player } };
+  return { ...after, next: { title: player.title, link, files, player } };
 }

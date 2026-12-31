@@ -2,22 +2,25 @@
 // has it in its own data (page-data.ts). A host that writes the page of one video, as aula-cloud, has the element
 // `aula-start` in it (`Start` of docs/contracts/build-play.md). So the player asks no host for a list of files.
 
-import { type PlayerVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
+import { type NextVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
 import type { PageFile, PageData } from "aula-engine/site";
 import { fault, type NarrationLanguage, VIEWS } from "aula-engine";
 
 import { siteRoot } from "./route.ts";
 
+/** A video of the page: `files` is the absolute URL of the folder of its files (the name of a file comes after it), and
+ * `player` is what the player reads of it. */
+export type PageVideo = Pick<NextVideo, "files" | "player">;
+
 /** The start of a page. */
 export interface PageStart {
   /** The language of the text of the page (#1459). */
   readonly language: NarrationLanguage;
-  /** The absolute URL of the folder of the files of the videos: the name of a file comes after it. */
-  readonly files: string;
-  /** The absolute URL of the root of a static site. Null: the page of a host, which has one video. */
+  /** The absolute URL of the root of a static site. Null: the page of a host. */
   readonly root: string | null | undefined;
-  /** Each video of the page, by its `localId`. */
-  readonly videos: Readonly<Record<string, PlayerVideo>>;
+  /** Each video of the page, by its `localId`. The page of a host starts with one, and gets the next one from the web app
+   * (`aula-after`). */
+  readonly videos: Map<string, PageVideo>;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
   readonly live: PageFile | null | undefined;
 }
@@ -36,24 +39,26 @@ export function hostStart(document: StartDocument): Start | null | undefined {
   return start.value;
 }
 
-/** The start of the page of a host: its one video. */
+/** The start of the page of a host: the video that it opens with. */
 export const hostedPage = ({ files, player }: Start): PageStart => ({
   language: player.language,
-  files,
   root: null,
-  videos: { [player.localId]: player },
+  videos: new Map([[player.localId, { files, player }]]),
   live: null,
 });
 
 /** The start of a page of a static site with the data `data`: all videos of the site. Call it when the page opens
  * (`siteRoot` of route.ts). */
-export const staticPage = ({ language, files, videos, live }: PageData, document: { baseURI: string }): PageStart => ({
-  language,
-  files: new URL(files, siteRoot(document)).href,
-  root: siteRoot(document).href,
-  videos,
-  live,
-});
+export function staticPage({ language, files, videos, live }: PageData, document: { baseURI: string }): PageStart {
+  const root = siteRoot(document);
+  const folder = new URL(files, root).href;
+  return {
+    language,
+    root: root.href,
+    videos: new Map(Object.entries(videos).map(([localId, player]) => [localId, { files: folder, player }])),
+    live,
+  };
+}
 
 /** The root of the router on the page of a host, from the path of the page: the page of the view of `video` is
  * `<root><video>/<path of the view>`. */
@@ -68,9 +73,8 @@ export function hostedRoot(pathname: string, video: string): string {
 }
 
 /** The video `localId` of the page. */
-export const videoOf = ({ videos }: PageStart, localId: string): PlayerVideo =>
-  (Object.hasOwn(videos, localId) ? videos[localId] : null) ??
-  fault(`the page has no video ${localId}`, "build the site again");
+export const videoOf = ({ videos }: PageStart, localId: string): PageVideo =>
+  videos.get(localId) ?? fault(`the page has no video ${localId}`, "build the site again");
 
 /** The voices of a video on the page: the player offers only these. */
 export interface Offered {

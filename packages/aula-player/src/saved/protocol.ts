@@ -5,10 +5,13 @@
 import type { ParagraphTimes, SavedScene } from "aula-contract";
 import type { BedMix } from "aula-engine";
 
+import type { PageVideo } from "../page-start.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** Page to paint worker. */
 export type ToVideos =
+  /** The page has one more video. */
+  | { kind: "add"; video: PageVideo }
   /** Watch video `name`: its states come back with `watch`, the number of this watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; place: Place }

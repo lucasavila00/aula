@@ -19,9 +19,11 @@ const VIDEO = {
   times: { "aula/dora-pt": "a1" },
 };
 
+const FILES = "https://videos.example/s/abc/first-week/";
+
 const START: Start = {
   app: "https://videos.example",
-  files: "https://videos.example/s/abc/first-week/",
+  files: FILES,
   player: VIDEO,
 };
 
@@ -47,20 +49,19 @@ test("both hosts give a start of one form: the page of a host has one video, a s
   const hosted = hostedPage(START);
   expect(hosted).toEqual({
     language: "pt-BR",
-    files: START.files,
     root: null,
-    videos: { "first-week": VIDEO },
+    videos: new Map([["first-week", { files: FILES, player: VIDEO }]]),
     live: null,
   });
   const data = { list: "site-ab.json", language: "pt-BR" as const, version: "ab", files: "aula-mix/" };
   const page = { baseURI: "https://videos.example/site/index.html" };
-  expect(staticPage({ ...data, videos: hosted.videos }, page)).toEqual({
+  expect(staticPage({ ...data, videos: { "first-week": VIDEO } }, page)).toEqual({
     ...hosted,
-    files: "https://videos.example/site/aula-mix/",
+    videos: new Map([["first-week", { files: "https://videos.example/site/aula-mix/", player: VIDEO }]]),
     root: "https://videos.example/site/",
     live: undefined,
   });
-  expect(videoOf(hosted, "first-week")).toBe(VIDEO);
+  expect(videoOf(hosted, "first-week")).toEqual({ files: FILES, player: VIDEO });
   expect(() => videoOf(hosted, "missing")).toThrow("the page has no video missing");
 });
 

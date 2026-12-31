@@ -6,6 +6,7 @@
 import type { SavedScene } from "aula-contract";
 import type { BedMix } from "aula-engine";
 
+import type { PageVideo } from "../page-start.ts";
 import type { ChapterSlidesMeta, FromVideos, NextPicture, ParagraphStill, ToVideos } from "./protocol.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
@@ -19,6 +20,8 @@ export interface VideosPort {
 
 /** The videos in the paint worker. */
 export interface Videos {
+  /** Adds a video to those of the start of the page. */
+  add(video: PageVideo): void;
   /** Loads `name`, and gives its state to `changed` at once, then after each change, until the next watch. The files and
    * the sound of the video before it are dropped. */
   watch(name: string, changed: (state: VideoState) => void): void;
@@ -108,6 +111,9 @@ export function videosClient(port: VideosPort): Videos {
   port.start();
 
   return {
+    add: (video) => {
+      port.postMessage({ kind: "add", video });
+    },
     watch: (name, listener) => {
       watch++;
       changed = listener;

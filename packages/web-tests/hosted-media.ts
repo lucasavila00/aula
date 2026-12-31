@@ -22,6 +22,9 @@ import { GOLDEN_SITE, HOSTED_SITE } from "./sites.ts";
 /** The video of the server. */
 export const VIDEO = "a-late-video";
 
+/** Two other videos of the server, of the same build. */
+export const [SECOND, THIRD] = ["a-long-music-video", "a-second-music-video"] as const;
+
 /** Whether the server has the file at `path` now. */
 export type Has = (path: string) => boolean;
 
@@ -91,7 +94,8 @@ function startOf(site: string, media: string, id: string, app: string): Start {
   if (player == null) throw new Error(`the host has no video ${id}`);
   return { app: new URL(app).origin, files: `${media}${id}/`, player };
 }
-export const videoStart = (media: string): Start => startOf(HOSTED_SITE, media, VIDEO, "http://127.0.0.1/");
+export const videoStart = (media: string, id: string = VIDEO): Start =>
+  startOf(HOSTED_SITE, media, id, "http://127.0.0.1/");
 
 /** The name of the picture of the video. */
 export function videoPicture(): string {
@@ -119,7 +123,8 @@ const hostedServer = async (
 ) => {
   const sounds = new Set(ids.flatMap((id) => soundsOf(site, id)));
   return siteServer(site, (path, response, request) => {
-    const [, id = "", name = ""] = /^\/([^/]+)\/(.*)$/.exec(path) ?? [];
+    // The folder of a video of a public project is below its link id: `/key-<link id>/<video>/`.
+    const [, folder = "/", id = "", name = ""] = /^(\/(?:key-[^/]+\/)?)([^/]+)\/(.*)$/.exec(path) ?? [];
     const view = path.endsWith("/");
     if (ids.includes(id) && !view) {
       const file = fileOf(site, name);
@@ -152,20 +157,20 @@ const hostedServer = async (
     }
     response.writeHead(200, mediaHeaders(file));
     if (view) {
-      const start = startOf(site, `http://${request.headers.host ?? ""}/`, id, app());
+      const start = startOf(site, `http://${request.headers.host ?? ""}${folder}`, id, app());
       response.end(videoPage(site, voiced == null ? start : { ...start, player: voiced(start.player) }));
     } else response.end(readFileSync(file));
     return true;
   });
 };
 
-/** The server of the site of `HOSTED_SITE`, for the web app at `app`. The page of the video has the voices of `voiced`. */
+/** The server of the site of `HOSTED_SITE`, for the web app at `app`. The page of a video has the voices of `voiced`. */
 export const mediaServer = (
   app: () => string,
   has: Has,
   heard: Heard | null | undefined,
   voiced?: ((player: PlayerVideo) => PlayerVideo) | null | undefined,
-) => hostedServer(HOSTED_SITE, [VIDEO], app, has, heard, voiced);
+) => hostedServer(HOSTED_SITE, [VIDEO, SECOND, THIRD], app, has, heard, voiced);
 
 /** The server of the videos `ids` on the clock of the golden frames. */
 export const goldenServer = (ids: readonly string[]) =>

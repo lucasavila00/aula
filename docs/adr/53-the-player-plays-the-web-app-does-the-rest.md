@@ -14,7 +14,7 @@ When a feature of the web app needs the player, the two send [messages](../contr
 
 A button is in the player only when a person needs it on the video, also in full screen, such as the button **New issue**. It sends an event, and the web app has the rest.
 
-The next video at the end is in the player for the same reason. The web app says which one it is, and the player only shows it.
+The next video at the end is in the player for the same reason. The web app says which one it is. A click plays it in the open player, because a browser plays sound only in a document that a person clicked. The player then sends an event, and the web app [opens the page of that video around the same frame](../contracts/build-play.md#the-next-video-in-the-open-player).
 
 ## Why
 

@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import { VIEWS } from "aula-engine";
 import { video } from "../fixtures/listing.ts";
 import { COURSE, LOADED, openPage, pageShell, showIntro, type TestPage } from "../fixtures/page.ts";
-import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
+import { appRouter, placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
 
@@ -266,4 +266,19 @@ test("each page of the app on a site (the site paths that aula build writes) sho
       const router = await at(`${ROOT.pathname}${one.localId}/${view.path}x/`);
       expect(() => placeOf(router)).toThrow(/no view/);
     }
+});
+
+test("on the page of a host, another video is in the place of the one before in the history, at its own root", async () => {
+  const history = createMemoryHistory({ initialEntries: ["/v/key-a/ab/intro/article/"] });
+  const router = siteRouter(pageShell({}, null, [], "en").shell, new URL("https://host.example/v/key-a/ab/"), history);
+  await router.load();
+  const app = appRouter(router, (id) => new URL(`https://host.example/v/key-of-${id}/ab/`));
+  const moved = new Promise<void>((resolve) => {
+    app.changed(resolve);
+  });
+  app.push("goodhart");
+  await moved;
+  expect(history.location.pathname).toBe("/v/key-of-goodhart/ab/goodhart/");
+  expect(app.current()).toEqual({ video: "goodhart", view: "video" });
+  expect(history.length).toBe(1);
 });

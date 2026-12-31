@@ -16,8 +16,8 @@ import { Banner, Button, DropdownMenu, Empty, LayerCard, LinkButton, Table, Text
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import { useAction } from "aula-inertia/react";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { navigate, useAction } from "aula-inertia/react";
+import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp } from "./app.ts";
 import { CodeBrowser, CodeDiff } from "./code.tsx";
@@ -238,7 +238,7 @@ function ProjectShell({
 
 /** A video in the player of its aula version, in a frame. The name of the frame gives the
  * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
- * that loaded gets it again. */
+ * that loaded gets it again. A frame that loaded also gets `takes` and `after`, and gets them again for another video. */
 function VideoFrame({
   capabilities,
   title,
@@ -248,6 +248,7 @@ function VideoFrame({
   onWrite,
   onNarrator,
   onView,
+  onNext,
 }: PlayerHeard & {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
@@ -258,17 +259,25 @@ function VideoFrame({
   after: VideoProps["after"];
 }) {
   const { subscribe, mode } = capabilities.appearance;
+  /** How many times the frame loaded: each new document gets everything again. */
+  const [loads, setLoads] = useState(0);
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
-      ref={(frame) => (frame == null ? undefined : onPlayer(frame, { onWrite, onNarrator, onView }))}
+      ref={(frame) => {
+        if (frame == null) return undefined;
+        if (loads > 0) {
+          if (takes != null) sendTakes(frame, takes);
+          if (after != null) sendAfter(frame, after);
+        }
+        return onPlayer(frame, { onWrite, onNarrator, onView, onNext });
+      }}
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
       src={src}
       onLoad={({ currentTarget: frame }) => {
         sendMode(frame, mode());
-        if (takes != null) sendTakes(frame, takes);
-        if (after != null) sendAfter(frame, after);
+        setLoads((before) => before + 1);
       }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className="block h-full w-full border-0"
@@ -2047,40 +2056,69 @@ export function ListedProject({
 
 /** The page of a player: the top bar and the frame, which fill the window less 4 rem, so the start of `below` is in view.
  * The Article and the Markdown are longer than the window. There, the frame goes to the end of the window and `below` does
- * not show, so only the text scrolls. */
+ * not show, so only the text scrolls.
+ *
+ * After a click on the next video in the player, the player shows that video in the same document, so its sound can play. The
+ * page then visits that video and keeps its frame. Each other visit gives a new frame, paused. */
 function PlayerPage({
   capabilities,
+  video,
   bar,
   frame,
+  onNext,
   below,
   children,
 }: {
-  readonly capabilities: Capabilities<AppearanceCapability>;
+  readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability>;
+  /** What names the video: all around the frame starts again for another one. */
+  readonly video: string;
   readonly bar: ReactNode;
-  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "onView">;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "onView" | "onNext">;
+  /** A person opened the next video in the player. */
+  readonly onNext?: (() => void) | null | undefined;
   readonly below: ReactNode;
   /** The dialogs. */
   readonly children?: ReactNode | null | undefined;
 }) {
-  /** The view of the last message, and its video: the next video starts at its picture. */
-  const [shown, setShown] = useState<{ src: string; view: ShownView }>({ src: frame.src, view: "video" });
-  const reads = shown.src === frame.src && (shown.view === "article" || shown.view === "markdown");
+  /** The URL that the frame loaded, and the videos that its player showed since then, the one of now last: each by the URL of
+   * its own frame. */
+  const [loaded, setLoaded] = useState({ src: frame.src, videos: [frame.src] });
+  // A URL that is not of these videos is a new load: for example, that of a new version of the video.
+  const { src, videos } = loaded.videos.includes(frame.src) ? loaded : { src: frame.src, videos: [frame.src] };
+  /** The player shows the video of this page. After a click on the next video, it does not until the page of that one comes. */
+  const same = videos.at(-1) === frame.src;
+  /** The view of the last message, and the frame that sent it: a new frame starts at the picture. */
+  const [shown, setShown] = useState<{ src: string; view: ShownView }>({ src, view: "video" });
+  const reads = shown.src === src && (shown.view === "article" || shown.view === "markdown");
+  const { takes, after } = frame;
+  const openNext = (): void => {
+    if (!same || after == null || after.type === "end") return;
+    setLoaded({ src, videos: [...videos, after.next.files] });
+    onNext?.();
+    navigate(capabilities, { href: after.next.link }, { preserveState: true });
+  };
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className={`flex flex-col ${reads ? "h-dvh" : "h-[calc(100dvh-4rem)]"}`}>
-        {bar}
+        <Fragment key={video}>{bar}</Fragment>
         <main className="grid min-h-0 flex-1">
           <VideoFrame
-            key={frame.src}
+            key={src}
             capabilities={capabilities}
             {...frame}
-            onView={(view) => setShown({ src: frame.src, view })}
+            src={src}
+            takes={same ? takes : null}
+            after={same ? after : null}
+            onView={(view) => setShown({ src, view })}
+            onNext={openNext}
           />
         </main>
       </div>
       {/* It keeps what a person wrote in it. */}
-      <div hidden={reads}>{below}</div>
-      {children}
+      <div key={video} hidden={reads}>
+        {below}
+      </div>
+      <Fragment key={`dialogs of ${video}`}>{children}</Fragment>
     </div>
   );
 }
@@ -2107,8 +2145,8 @@ function DraftLine({
 }
 
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
- * video in a frame, then its issues or, on a draft, the comments on it and the issues that the draft closes. Each
- * video gets a new frame. The address bar keeps the app's URL. */
+ * video in a frame, then its issues or, on a draft, the comments on it and the issues that the draft closes. The address bar
+ * keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
@@ -2144,6 +2182,12 @@ export function Video({
   return (
     <PlayerPage
       capabilities={capabilities}
+      video={video.linkId}
+      onNext={() => {
+        setAt(0);
+        setWriting(false);
+        way.forget();
+      }}
       bar={
         <>
           <DocumentHead head={head} />
@@ -2548,9 +2592,11 @@ export function Watch({
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
 }) {
   const { title, description } = head;
+  const { url } = usePage();
   return (
     <PlayerPage
       capabilities={capabilities}
+      video={url}
       bar={
         <>
           <DocumentHead head={head} />

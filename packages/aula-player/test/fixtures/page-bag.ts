@@ -120,7 +120,7 @@ export interface FakePage {
 
 /** The files of a site with no video. */
 export const FILES: FilesLike = {
-  start: { language: "en", files: "https://host.example/site/aula-mix/", root: null, videos: {}, live: null },
+  start: { language: "en", root: null, videos: new Map(), live: null },
   listing: unused,
   clip: unused,
   music: null,

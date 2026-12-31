@@ -1,6 +1,6 @@
 // The files of the page (`FilesLike`): what the page lists, and the clips of its videos. `aula build` writes the site list of a
 // static site at its root (ADR 04), and the data of the page names it (`PageData.list`): its name has the hash of its content, so a
-// page never reads a list of another build (#1314). The page of a host lists its one video, from its start.
+// page never reads a list of another build (#1314). The page of a host lists the videos of its start.
 //
 // The site list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads,
@@ -29,19 +29,16 @@ function decode(url: string, bytes: Uint8Array): SiteList {
   return decoded.data;
 }
 
-/** What the page of a host lists: its one video. The page has no list page, which shows the description of a video, the
- * number of its chapters and its thumbnail. */
+/** What the page of a host lists: its videos, each in a playlist of its own. The page has no list page, which shows the
+ * description of a video, the number of its chapters and its thumbnail. */
 const listingOf = ({ videos }: PageStart): Listing => {
-  const [video] = Object.values(videos);
-  if (video == null) return fault("the start of the page has no video", "report it");
-  const { localId, title } = video;
-  const listed = { title, description: null };
-  return {
-    title,
-    description: null,
-    playlists: [{ id: localId, ...listed, videos: [{ localId, ...listed, chapters: 0, thumbnail: "" }] }],
-    pages: false,
-  };
+  const playlists = [...videos.values()].map(({ player: { localId, title } }) => {
+    const listed = { title, description: null };
+    return { id: localId, ...listed, videos: [{ localId, ...listed, chapters: 0, thumbnail: "" }] };
+  });
+  const [first] = playlists;
+  if (first == null) return fault("the start of the page has no video", "report it");
+  return { title: first.title, description: null, playlists, pages: false };
 };
 
 /** The files of the page with the start `start`. `download` gets the bytes at a URL (an HTTP error throws). `list` is the
@@ -53,10 +50,10 @@ export function siteFiles(
   list: string | null | undefined,
 ): FilesLike & AsyncDisposable {
   const lazies = Lazy.scope();
-  const getClip = lazies.keyed((name: string) => download(`${start.files}${name}`));
+  const getClip = lazies.keyed(download);
   const files = {
     start,
-    clip: (name: string) => settled(getClip(name)),
+    clip: (url: string) => settled(getClip(url)),
     [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
   };
   if (list == null) return { ...files, listing: () => Promise.resolve(listingOf(start)), music: null };

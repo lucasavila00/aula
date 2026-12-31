@@ -154,7 +154,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   page.clipUrls((clip) =>
     getClipUrlMemoized(capabilities, clip, (name) => {
       const files = capabilities.files.files() ?? fault("the page has no files", "report it");
-      return files.clip(name);
+      const video = chosenVideo() ?? fault("a clip has no video", "report it");
+      return files.clip(`${videoOf(site, video).files}${name}`);
     }),
   );
   const player = createPlayer(capabilities, page);
@@ -201,7 +202,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         return;
       case "choose":
         {
-          const { narrator: initial, voices } = videoOf(site, effect.name);
+          const { narrator: initial, voices } = videoOf(site, effect.name).player;
           const ids = voices.map(({ id }) => id);
           const { narrator } = readSettings(capabilities.settings, ids);
           page.send({ type: "offer narrators", offered: { initial, voices }, narrator });
@@ -246,9 +247,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     state = step.state;
     for (const effect of step.effects) run(effect);
   };
+  /** The chosen video. */
+  const chosenVideo = (): string | null | undefined =>
+    state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
   /** The video of the URL: null on a page of the list. */
   const openVideo = (): string | null | undefined =>
-    state.kind === "open" && state.chosen.kind === "chosen" && pageView(state) !== "list" ? state.chosen.name : null;
+    state.kind === "open" && pageView(state) !== "list" ? chosenVideo() : null;
   const events = playerEvents(
     capabilities.page.events,
     () => openVideo() != null && (firstPlays || player.plays()),
@@ -265,8 +269,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const checkVideo = async (): Promise<void> => {
     const name = openVideo();
     if (capabilities.page.events == null || name == null) return;
-    const { times, narrator } = videoOf(site, name);
-    const url = `${site.files}${times[narrator] ?? fault(`no times of ${name} by ${narrator}`, "build the site again")}`;
+    const { files, player: video } = videoOf(site, name);
+    const { times, narrator } = video;
+    const url = `${files}${times[narrator] ?? fault(`no times of ${name} by ${narrator}`, "build the site again")}`;
     if (!(await capabilities.page.onServer(url))) events.missing(url);
   };
   page.onFail = () => {
@@ -275,6 +280,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const { webApp, card } = capabilities.page;
   webApp?.onAfter((after) => {
     page.after(after);
+    if (after.type === "end") return;
+    // The page can play the next video from now.
+    const { files, player: next } = after.next;
+    site.videos.set(next.localId, { files, player: next });
+    videos.add({ files, player: next });
+    void list();
   });
   const around = webApp ?? card;
   if (around != null) {
@@ -420,6 +431,11 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       page.onViewerChoice = (name) => {
         send({ type: "chose", name });
         void push(name);
+        if (webApp == null) return;
+        // What the web app said is of the video before. It says it again for this one.
+        page.after(null);
+        page.takesNothing();
+        webApp.next();
       };
       void list();
     },

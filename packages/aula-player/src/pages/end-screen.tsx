@@ -2,7 +2,8 @@
 // (after-video.ts). It is one component with one layout: over the picture of the player, at the end of the article, and as
 // the last slide. It shows nothing when nothing comes after the video, as on the page of an unlisted project.
 //
-// All of the next video is one link. Its picture is the thumbnail, which the paint worker paints in the pixels of the
+// All of the next video is one link. A plain click plays the video in this document, on a static site and in the frame of
+// aula-cloud: a browser lets a page play sound only after a click in it. Its picture is the thumbnail, which the paint worker paints in the pixels of the
 // screen, and the background of the picture fills the rest of the screen. The sizes are shares of the box (`cqw`), so a phone
 // and a full screen have the same layout. A long title gets a smaller text.
 //
@@ -94,8 +95,6 @@ function Next({
   /** The title of its playlist, when it is another one. */
   playlist: string | null | undefined;
 }) {
-  /** A static site opens the video in this page. The page of a host opens a new page, also from a frame. */
-  const here = useSelector(shell.side, (side) => side.listing?.pages === true);
   const [color, setColor] = useState<string | null | undefined>(null);
   const [pale, setPale] = useState(false);
   const { picture } = shell;
@@ -115,14 +114,9 @@ function Next({
     >
       <a
         href={next.link}
-        target={here ? undefined : "_top"}
-        onClick={
-          here
-            ? plainClick(() => {
-                shell.playback.choose(next.player.localId);
-              })
-            : undefined
-        }
+        onClick={plainClick(() => {
+          shell.playback.choose(next.player.localId);
+        })}
         className={`group/next cursor-pointer no-underline ${pale ? "text-stage focus-visible:after:border-accent-fill" : "text-white focus-visible:after:border-focus"} ${CONTENT[place]} ${COLUMNS} ${SIZES[size]} ${FOCUS}`}
       >
         <span className={`block aspect-video overflow-hidden ${MOTION[place].picture}`}>

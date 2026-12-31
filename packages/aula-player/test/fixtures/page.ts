@@ -247,7 +247,7 @@ export async function openPage(
   );
   await router.load();
   // The view of the URL shows, and the slides follow it, as the app starts (app.ts).
-  const app = appRouter(router);
+  const app = appRouter(router, null);
   const placed = (): void => {
     const place = app.current();
     page.showView(place.view);

@@ -10,7 +10,7 @@ import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 import { settled } from "aula-contract/either";
 import { FileError } from "aula-ui/crash";
 
-import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";
+import { hostedPage, hostedRoot, hostStart, staticPage, videoOf } from "./page-start.ts";
 import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
@@ -24,8 +24,8 @@ import { loadNewVersion, startsPlaying } from "./site-version.ts";
 const hosted = hostStart(document);
 // The root of the router, before the URL changes: a page of a video of a static site (`<video>/index.html`) has a
 // `<base href>` at the root.
-const root =
-  hosted == null ? siteRoot(document) : new URL(hostedRoot(location.pathname, hosted.player.localId), location.href);
+const rootOf = (url: URL, video: string): URL => new URL(hostedRoot(url.pathname, video), url);
+const root = hosted == null ? siteRoot(document) : rootOf(new URL(location.href), hosted.player.localId);
 const start = hosted == null ? staticPage(pageData(document), document) : hostedPage(hosted);
 // The page of a host has no language of its own.
 document.documentElement.lang = start.language;
@@ -71,7 +71,12 @@ const app = createApp(platform, {
   events,
   webApp,
   mode: webApp?.mode ?? browserMode(window),
-  react: async (shell) => (await import("./pages/site.tsx")).showPages(shell, root, window),
+  react: async (shell) => {
+    const { showPages } = await import("./pages/site.tsx");
+    // The page of a video of a host is at the folder of its files.
+    const next = hosted == null ? null : (video: string) => rootOf(new URL(videoOf(start, video).files), video);
+    return showPages(shell, root, next, window);
+  },
 });
 const place = placeAt(location.pathname, root.pathname);
 app.start({

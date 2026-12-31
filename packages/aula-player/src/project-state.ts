@@ -8,7 +8,8 @@
 //
 // The rules:
 //
-// - Only the first list counts: a list that comes after it is dropped.
+// - The first list chooses the video of the URL. A list that comes after it is in its place, and chooses no video: the page of
+//   a host gets the next video later.
 // - The URL is a video, or a page of the list: the landing page of a library, or the page
 //   of a playlist (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.
@@ -163,8 +164,9 @@ export function next(state: ProjectState, event: ProjectEvent, labelOf: ViewLabe
     case "crashed":
       return { state: { kind: "crashed" }, effects: [{ kind: "stop", crash: event.crash }] };
     case "listed": {
-      if (state.list.kind !== "loading") return { state, effects: [] };
       const { listing, site } = event;
+      if (state.list.kind !== "loading")
+        return { state: { ...state, site, list: { kind: "listed", listing } }, effects: [{ kind: "show", listing }] };
       const chosen = choice(listing, state.url);
       const after: Open = { ...state, site, list: { kind: "listed", listing }, chosen };
       return {
