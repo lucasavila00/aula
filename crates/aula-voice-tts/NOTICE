@@ -2,7 +2,7 @@ The aula-voice narrator
 
 aula downloads the weight file of each aula voice from aula's host. Each file is an
 asset of its aula-voice release (https://github.com/lucasavila00/aula-voice/releases):
-v0.0.21-george (English), v0.0.4-pt-br (Brazilian Portuguese) and v0.0.5-es-419
+v0.0.21-george (English), v0.0.4-pt-br (Brazilian Portuguese) and v0.0.1-jorge
 (Spanish). The model card of each release (MODEL_CARD.md) is the reference for the
 data and the licenses.
 
@@ -10,16 +10,21 @@ data and the licenses.
   Version 2.0.
 - aula-voice includes code from tiny-voca (https://github.com/n4ze3m/tiny-voca),
   Copyright Muhammed Nazeem, licensed under the Apache License, Version 2.0.
-- English: the training audio and the durations come from Ming-3.0-tts-0.5B
+- English and Spanish: the training audio and the durations come from Ming-3.0-tts-0.5B
   (https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B), voice UK_George,
   Copyright (c) 2025 inclusionAI, licensed under the MIT License.
 - English: the weight file has the weights of the language model ELECTRA-small
   (https://github.com/google-research/electra, google/electra-small-discriminator),
   Copyright 2020 The Google Research Authors, licensed under the Apache License,
   Version 2.0. They have another layout and other number types.
-- Brazilian Portuguese and Spanish: the training audio and the durations come from
-  Kokoro-82M v1.0 (https://huggingface.co/hexgrad/Kokoro-82M), voice pf_dora and
-  voice ef_dora, licensed under the Apache License, Version 2.0.
+- Spanish: the weight file has the weights of the language model SELECTRA small of
+  Recognai (https://huggingface.co/Recognai/selectra_small), by David Fidalgo, Javier
+  Lopez, Daniel Vila and Francisco Aranda. Its model card gives the license as the
+  Apache License, Version 2.0; it has no license file. It is based on ELECTRA (above).
+  The weights have another layout and other number types.
+- Brazilian Portuguese: the training audio and the durations come from Kokoro-82M v1.0
+  (https://huggingface.co/hexgrad/Kokoro-82M), voice pf_dora, licensed under the Apache
+  License, Version 2.0.
 - The token table of every language is Kokoro v1.0's token table (Apache-2.0).
 - The training texts: LibriTTS-R transcripts (CC BY 4.0), Common Voice English
   sentences (CC0), sentences of Project Gutenberg books (public domain), and texts
