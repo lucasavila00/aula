@@ -16,7 +16,7 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
 ## The role "suspect"
 
 1. Commit all changes, and run `repolice todo suspect`. Each line is one job: the pair, the file of the rule and the folder of the package.
-2. For each line, start a cheap agent with this message. With no other number in the instructions, start at most five agents at the same time, and start the next one when one ends. A tool that has a script for this step can use the script, when the instructions name no model and no number.
+2. For each line, start a cheap agent with this message. With no other number in the instructions, start at most three agents at the same time, and start the next one when one ends. A tool that has a script for this step can use the script, when the instructions name no model and no number.
 
    ```text
    Read repolice-crates/repolice-cli/prompts/suspect.md and do it. Rule: <file of the rule>. Package: <folder of the package>. Pair: <pair>. For the command `repolice`, run `pnpm -s repolice` at the root of the repository. Give the number that the command prints.
@@ -35,7 +35,7 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
    ```
 
 2. Run `repolice todo prove`. Each line is one job: the folder of the package, then each pair with the numbers of the places to do. Leave out a package that has an open pull request of this role.
-3. For each line, start a strong agent in its own branch and worktree, with this message. With no other number in the instructions, start at most five agents at the same time.
+3. For each line, start a strong agent in its own branch and worktree, with this message. With no other number in the instructions, start at most three agents at the same time.
 
    ```text
    Read repolice-crates/repolice-cli/prompts/prove.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.

@@ -24,7 +24,7 @@ You can do steps 1 and 2 at the same time. Use a different checkout for each one
 
 ## Give instructions
 
-Write them after the role:
+With no instructions, at most three agents work at the same time. Write instructions after the role:
 
 ```text
 /repolice suspect use DeepSeek V4.1 Flash and 12 agents
