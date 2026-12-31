@@ -64,6 +64,8 @@ pub fn is_short_word(before: &str, after: &str) -> bool {
     let before = without_closing(before);
     let next = after.split_whitespace().next().unwrap_or("");
     let first = plain(next).chars().next().unwrap_or(' ');
+    // `s. V`, and not "modern art. I think" or "No. X is the answer."
+    let roman = plain(next) != "I" && plain(next).chars().all(|c| "IVXLCDM".contains(c));
     [Language::English, Language::Portuguese, Language::Spanish].map(Facts::of).iter().any(
         |facts| {
             let is = |(short, _): &(&str, &str)| short.ends_with('.') && is_last(before, short);
@@ -80,9 +82,7 @@ pub fn is_short_word(before: &str, after: &str) -> bool {
                 || facts.abbreviations.iter().chain(last).any(first_half)
                 || first.is_uppercase() && facts.titles.iter().any(is)
                 || first.is_numeric() && facts.labels.iter().any(is)
-            // `s. V`, and not "No. I said so."
-            || plain(next).chars().all(|c| "IVXLCDM".contains(c))
-                && facts.labels.iter().filter(|(label, _)| *label != "No.").any(is)
+                || roman && facts.labels.iter().filter(|(label, _)| *label != "No.").any(is)
         },
     ) || first.is_uppercase() && is_last(before, SAINT)
 }

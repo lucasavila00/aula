@@ -124,6 +124,7 @@ mod tests {
             ("Look at Apple Inc. The company grew.", 4),
             ("We need vitamin C. Then we eat.", 4),
             ("Meet my ex. Then we go.", 3),
+            ("It is modern art. I think so.", 4),
             ("Fica nos E.U.A. Depois mudou.", 3),
             ("Foi em 50 a.C. Depois morreu.", 4),
             ("Vive en EE. UU. Luego salió.", 4),
