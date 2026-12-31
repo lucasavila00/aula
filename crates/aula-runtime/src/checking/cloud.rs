@@ -4,21 +4,21 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_check::types::CheckEnd;
+use aula_check::run::{CheckEnd, Report};
 use aula_contract::aula_json::DeclaredPlaylist;
 use aula_contract::{
     BUILD_JSON, BuildEnd, BuildJson, BuildPlaylist, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
     PlayFile, SiteChapter, SiteSettings, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name,
     file_type,
 };
-use aula_diagnostic::{Diagnostic, Severity, plural, report};
+use aula_diagnostic::{Diagnostic, plural, report};
 use aula_site::out::site_out;
 use serde::Serialize;
 
 use super::building::first_paragraph;
 use super::running::NotSaved;
 use super::saving::{Folder, SavedVideo};
-use super::{Checking, ProjectChecked, Written, findings_of, say};
+use super::{Checking, ProjectChecked, Written, say};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::command::Command;
@@ -111,14 +111,6 @@ impl Out {
     }
 }
 
-/// The errors of `findings`, and its warnings.
-fn split(findings: Vec<(Severity, Finding)>) -> (Vec<Finding>, Vec<Finding>) {
-    let (errors, warnings): (Vec<_>, Vec<_>) =
-        findings.into_iter().partition(|(severity, _)| *severity == Severity::Error);
-    let findings = |of: Vec<(_, Finding)>| of.into_iter().map(|(_, finding)| finding).collect();
-    (findings(errors), findings(warnings))
-}
-
 /// The end of a build whose project does not load. The output has the problems too: it is the log of the build. `printed` is
 /// what the code of the project wrote.
 pub(super) fn refused(
@@ -128,9 +120,9 @@ pub(super) fn refused(
     problems: &[Diagnostic],
 ) -> Result<CheckEnd, Failure> {
     say(state, printed, &report::text(problems), true)?;
-    let (errors, warnings) = split(findings_of(None, None, problems));
+    let (errors, warnings) = Report::of_problems("", problems.to_vec()).findings();
     out.end(&state.version, warnings, BuildEnd::Failed { errors })?;
-    Ok(CheckEnd { lines: vec![], ok: true })
+    Ok(CheckEnd::done(vec![]))
 }
 
 impl Checking {
@@ -158,10 +150,10 @@ impl Checking {
         let said = self.first.ask(move |scope| say(State::of(scope), vec![], &text, true));
         said.await?;
         let broken = found.iter().any(|one| one.code.as_deref() == Some(BROKEN));
-        let (errors, _) = split(findings_of(None, None, &found));
+        let (errors, _) = Report::of_problems("", found).findings();
         let end = if broken { BuildEnd::Stopped { errors } } else { BuildEnd::Failed { errors } };
         out.end(&self.version, warnings, end)?;
-        Ok(CheckEnd { lines: vec![], ok: true })
+        Ok(CheckEnd::done(vec![]))
     }
 
     /// `aula build-cloud <out>`. The errors of the check and of the speech are a result, and the command then did its work.
@@ -175,7 +167,7 @@ impl Checking {
             Ok(()) => self.run(command, folder).await,
             Err(problem) => Err(NotSaved::Refused(vec![problem])),
         };
-        let (ProjectChecked { findings, videos, texts, .. }, saved) = match ran {
+        let (ProjectChecked { report, videos, texts, .. }, saved) = match ran {
             Ok(ran) => ran,
             Err(NotSaved::Refused(problems)) => {
                 let problems: Vec<_> = self.types().await?.into_iter().chain(problems).collect();
@@ -186,16 +178,16 @@ impl Checking {
                 return Ok(refused.await?);
             }
             Err(NotSaved::Wrong(checked)) => {
-                let (errors, warnings) = split(checked.findings);
+                let (errors, warnings) = checked.report.findings();
                 out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
-                return Ok(CheckEnd { lines: vec![], ok: true });
+                return Ok(CheckEnd::done(vec![]));
             }
             Err(NotSaved::Unspoken(checked, problems)) => {
-                return self.unspoken(&out, split(checked.findings).1, problems).await;
+                return self.unspoken(&out, checked.report.findings().1, problems).await;
             }
             Err(NotSaved::Failed(failed)) => return Err(failed),
         };
-        let (_, warnings) = split(findings);
+        let (_, warnings) = report.findings();
         for folder in [TEXTS, PLAYS] {
             make_folder(&*out.files, &out.path.join(folder))?;
         }
@@ -217,6 +209,6 @@ impl Checking {
         let line = format!("built {}", plural(listed.len(), "video", "videos"));
         let built = BuiltSite { description: json.description.clone(), playlists, videos: listed };
         out.end(&self.version, warnings, BuildEnd::Built(built))?;
-        Ok(CheckEnd { lines: vec![line], ok: true })
+        Ok(CheckEnd::done(vec![line]))
     }
 }

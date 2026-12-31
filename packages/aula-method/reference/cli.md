@@ -208,7 +208,7 @@ finance/
 - With `--video`, aula reads only the files of that video and its themes. The rules of the project read only these files, and say nothing about another file. A check with no `--video` reads all of them.
 - With `--video` and chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - After the findings of a video comes its count line: `<localId>: N errors, M warnings, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, N notes`.
-- A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file, or `aula check` when only the project has errors. With only warnings or notes, it gives `aula timeline --video <id>`.
+- A run that is not clean ends with a `next:` line. With an error, it says to fix the first error of each file, and gives the command that shows all the errors again: `aula check --video <id>` when one video has all of them, and `aula check` when they are of more videos or of the project. With only warnings or notes, it gives `aula timeline --video <id>` for the first video that has one. When only the project has warnings, there is no `next:` line.
 - An open move (a `show` with no function) is the error `show-open-move`, also in `build` and `export`. Use `timeline` and `preview` until each move has its function.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `localId` is that of the video of a finding or a note. A finding of the project has no `localId`. An error of a theme is a finding of the project. Assert on `code`, never on `message`.
@@ -223,6 +223,8 @@ finance/
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
 - `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
+- With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning, note or open move of another paragraph. `check` and `preview` do the same.
+- An error in a file that more than one chapter imports is one error, below the title of the video.
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 - An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
@@ -230,7 +232,7 @@ finance/
 
 ## preview
 
-- It runs the order pass of `check` first, and stops on an error. It prints one line for each chapter folder, then the thumbnail and the count line.
+- It runs the order pass of `check` first, and draws nothing after an error. It prints the findings, then one line for each chapter folder and the thumbnail, then the count line.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.

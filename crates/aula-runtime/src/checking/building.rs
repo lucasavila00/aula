@@ -10,7 +10,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_check::project_rules::paths::resolve;
-use aula_check::types::{CheckEnd, SnapshotMusic};
+use aula_check::run::CheckEnd;
+use aula_check::types::SnapshotMusic;
 use aula_narration::script::VideoText;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::{
@@ -156,7 +157,7 @@ impl Checking {
             Err(NotSaved::Refused(problems) | NotSaved::Unspoken(_, problems)) => {
                 return Err(Failed::Problems(problems));
             }
-            Err(NotSaved::Wrong(_)) => return Ok(CheckEnd { lines: vec![], ok: false }),
+            Err(NotSaved::Wrong(checked)) => return Ok(checked.end.then(vec![])),
             Err(NotSaved::Failed(failed)) => return Err(failed),
         };
         let names: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
@@ -170,6 +171,6 @@ impl Checking {
         let files = self.site(command, &checked, saved).await?;
         let size = self.write_site(&files, &out, &work.path).await?;
         let line = site_line(project, &out, checked.videos.len(), files.len(), size);
-        Ok(CheckEnd { lines: vec![line], ok: true })
+        Ok(CheckEnd::done(vec![line]))
     }
 }

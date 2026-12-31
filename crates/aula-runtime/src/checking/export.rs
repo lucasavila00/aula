@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cdn::HostedFile;
-use aula_check::types::CheckEnd;
+use aula_check::run::CheckEnd;
 use aula_diagnostic::Diagnostic;
 
 use super::running::NotSaved;
@@ -125,7 +125,7 @@ impl Checking {
             }
             Err(NotSaved::Wrong(checked)) => {
                 let lines = checked.selected.local_ids.iter().map(|id| stopped_line(id)).collect();
-                return Ok(CheckEnd { lines, ok: false });
+                return Ok(checked.end.then(lines));
             }
             Err(NotSaved::Failed(failed)) => return Err(failed),
         };
@@ -138,6 +138,6 @@ impl Checking {
         let music = video.loaded.look.music.as_ref().map(|music| music.track.as_str());
         let mut lines = vec![result_line(&file.out, seconds, voice, music)];
         lines.extend(srt);
-        Ok(CheckEnd { lines, ok: true })
+        Ok(CheckEnd::done(lines))
     }
 }
