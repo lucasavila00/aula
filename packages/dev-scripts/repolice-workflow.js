@@ -1,6 +1,6 @@
 // One run of repolice (repolice-crates/repolice-cli), as a script for the Workflow tool of Claude Code: `scriptPath` is
 // this file. It starts one Sonnet agent for each pair to check, and one Opus agent for each accused pair. Commit all
-// changes before it, and change no code before it ends. To continue a run that stopped, start it again.
+// changes before it, and change no code before it ends. Then do what prompts/fixer.md of repolice-cli says. To continue a run that stopped, start it again.
 // The functions agent, pipeline and log come from the tool. A script of the tool has no files and no Node.
 export const meta = {
   name: "repolice",
@@ -67,4 +67,4 @@ const states = await pipeline(
 const count = (state) => states.filter((one) => one === state).length;
 const ok = count("ok");
 const broken = count("broken");
-log(`${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: pnpm -s repolice broken`);
+log(`${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`);

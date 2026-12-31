@@ -24,6 +24,9 @@
 //!
 //! The prompts of the two agents are [`accuser.md`](prompts/accuser.md) and [`defender.md`](prompts/defender.md).
 //!
+//! **A broken place is a bug, and the agent that started the run corrects it.** It does not send the places to a person, and
+//! does not ask what to do: [`fixer.md`](prompts/fixer.md).
+//!
 //! # What it does not do
 //!
 //! | Work | Who does it |
