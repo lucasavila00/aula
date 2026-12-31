@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
+import { test } from "../test.ts";
 
 // The clip of an `embed` in the page of a video (fixtures/embed-clip): it takes the place of the world of its chapter,
 // and a logo in screen space stays over it. The test reads the pixels of the screen. A fake voice speaks silence at

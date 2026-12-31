@@ -35,10 +35,8 @@
     "./test/png": "./test/support/png.ts",
     "./test/program": "./test/support/program.ts",
     "./test/program-voice": "./test/support/program-voice.ts",
-    "./test/run": "./test/support/run.ts",
     "./test/server": "./test/support/server.ts",
-    "./test/speech-wav": "./test/support/speech-wav.ts",
-    "./test/written": "./test/support/written.ts"
+    "./test/speech-wav": "./test/support/speech-wav.ts"
   },
   "publishConfig": {
     "access": "public"

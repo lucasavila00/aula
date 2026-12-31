@@ -31,7 +31,6 @@ const offline = 8769;
 //   servers (`pnpm build:cloud-images`) with the speech server kokoro-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
 //   server. cloud-conformance.spec.ts: the official MCP tests against the server.
-//   cloud-lock.spec.ts: two git + build servers on one folder.
 // - "one-vm": one-vm.spec.ts installs aula-cloud with deploy/one-vm/, with the same two images, and puts a backup back.
 // - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts), the card in each browser (card.spec.ts), its rows that open
 //   a page (cloud-rows.spec.ts), and the layout of the page of a video (video-page.spec.ts). It needs no image and no Keycloak, so it is not in the group "cloud".

@@ -1,15 +1,14 @@
 // Test 7 of #901: an `alwaysRedraw` keeps no JS objects of the frames before (#885).
-import { setFlagsFromString } from "node:v8";
+import { getHeapStatistics, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
-import { videoRun } from "@beff/aula/commands";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
-import { resolvedVideo } from "@beff/aula/test";
-import { drawChapters } from "./test-inputs.ts";
+import { drawChapters, resolvedVideo } from "./test-inputs.ts";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -26,7 +25,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
     for (const mark of [1, 4]) {
       if (phase >= mark && !heap.has(mark)) {
         gc();
-        heap.set(mark, process.memoryUsage().heapUsed);
+        heap.set(mark, getHeapStatistics().used_heap_size);
       }
     }
   };

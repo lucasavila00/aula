@@ -163,6 +163,21 @@ async fn a_server_to_stop() {
     serve(&server, checked, listener).await.unwrap();
 }
 
+/// `a_killed_server_loses_no_build` has the start of the next server after a `SIGKILL`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_server_on_the_same_data_does_not_start() {
+    let install = Install::new(4).await;
+    let config = &install.server.config;
+    let (folder, fakes) = (install.fakes.at(""), &install.fakes.app);
+    let second = git_config(&folder, fakes, git_limits(), "052", config.database_url.clone());
+    let data = second.data_folder.display().to_string();
+    let error = GitBuild::open(second, 0).await.err().unwrap().to_string();
+    let says = format!("another server of aula-cloud uses the folder {data}: stop it first");
+    assert!(error.starts_with(&says), "{error}");
+    let health = config.git_build_url.join("/health").unwrap();
+    assert_eq!(install.http.get(health).send().await.unwrap().status(), 200);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_killed_server_loses_no_build() {
     let mut install = Install::new(4).await;
