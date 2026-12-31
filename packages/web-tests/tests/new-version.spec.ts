@@ -183,7 +183,7 @@ test(
       "player",
       () => worklet,
       (path, deploy) => {
-        worklet = path.includes("player-worklet") && asked++ === 0;
+        worklet = path.includes("sound-worklet") && asked++ === 0;
         if (worklet) deploy();
       },
     );

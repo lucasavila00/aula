@@ -37,14 +37,15 @@ runs:
         exit 1
     - if: inputs.rust == 'true'
       uses: ./.github/actions/rust
-    # The same as `pnpm install`, but with no cargo. The prepare script of aula-engine is the engine build, and those of
-    # aula-contract and aula-cloud-client write the types of a crate, so the filters skip the three. The parsers of
+    # The same as `pnpm install`, but with no cargo. The prepare script of aula-engine is the engine build, that of
+    # @beff/aula-voice builds the voice, and those of aula-contract and aula-cloud-client write the types of a crate, so the
+    # filters skip the four. The parsers of
     # aula-cloud-client are not in the cache, so its build:parsers makes them from the cached types. The prepare
     # script of @beff/aula writes src/generated/colors-palette.ts. Then the components must be in
     # their folders: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts
-        pnpm -r --filter '!aula-engine' --filter '!aula-contract' --filter '!aula-cloud-client' run prepare
+        pnpm -r --filter '!aula-engine' --filter '!@beff/aula-voice' --filter '!aula-contract' --filter '!aula-cloud-client' run prepare
         pnpm --filter aula-cloud-client run build:parsers
         node packages/dev-scripts/components-cache.ts --check

@@ -6,18 +6,17 @@
 // `files` is the site that the entry injects (src/site-bundle.ts), as `aula build` writes it. The browser runs no code of
 // a video.
 
+import type { FileStore, SoundOutput } from "@beff/aula-voice/prepared";
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Assets, BedMix, Listing, RunStorageCapability } from "aula-engine";
 import type { Either } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
 import type { Crash } from "aula-ui/crash";
-import type { AssetStore } from "./asset-cache.ts";
 import type { Card, FullVideo, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PageStart, PageVideo } from "./page-start.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
-import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The music that the browser mixes under its voice. */
 interface Music {
@@ -47,43 +46,8 @@ export interface FilesModule {
   files(): FilesLike | null | undefined;
 }
 
-/** Sound on one audio clock (Web Audio). */
-export interface AudioLike {
-  /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
-   * only in a context that a click started. It resolves when the clock runs. While the system
-   * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
-   * does not start the sound. */
-  resume(): Promise<void>;
-  /** Calls `listener` after each change of the clock's state: it stops or it runs. */
-  changed(listener: () => void): void;
-  /** Reads the clock's state now. A change that the browser did not tell (its event is late, or
-   * it does not come) acts as a change: the `changed` listeners and a wait of `resume` see it. The
-   * page calls it at each animation frame (#862). */
-  check(): void;
-  /** The clock, in seconds: the audio time of the next sample that the audio thread makes. */
-  now(): number;
-  /** The audio time of the sample that the speaker plays at the animation frame of time `time` (milliseconds): the
-   * clock less the latency of the output. It moves as evenly as the animation frames, and it does not go back. The
-   * picture follows it. */
-  heard(time: number): number;
-  /** True while the clock runs. */
-  running(): boolean;
-  /** Sends `message` to the processor that makes the player's sound (worklet.ts), and moves the
-   * buffers of `transfer` to it (no copy). */
-  send(message: ToProcessor, transfer: ArrayBuffer[]): void;
-  /** Calls `listener` with each message of the processor. */
-  listen(listener: (message: FromProcessor) => void): void;
-  /** The output level, from 0 (silent) to 1. */
-  volume(level: number): void;
-  /** The rate of the audio context: the rate of the device. The build mixes the sound at this
-   * rate, so the processor plays its samples as they are, and neither the browser nor the system
-   * resamples them (#1110). It makes the context. */
-  rate(): number;
-  /** Calls `listener` with the rate of the audio context when the page makes it (its first use),
-   * or at once when it exists. */
-  made(listener: (rate: number) => void): void;
-}
-export type AudioCapability = Capability<"audio", AudioLike>;
+/** The sound output of the page. */
+export type AudioCapability = Capability<"audio", SoundOutput>;
 
 /** The page's document. */
 export type DocumentCapability = Capability<"document", Document>;
@@ -109,10 +73,10 @@ export type FilesCapability = Capability<"files", FilesModule>;
 
 /** aula's own files on the page: the compiled files of its packages, the request for the weight file of the voice (null on a
  * page whose browser does not speak), and the page's Cache Storage, with
- * SubtleCrypto to check what it keeps (`cache`, src/asset-cache.ts). */
+ * SubtleCrypto to check what it keeps (`cache`). */
 export type PageAssetsCapability = Capability<
   "assets",
-  Assets & { voice: (() => Promise<Response>) | null | undefined; cache: AssetStore }
+  Assets & { voice: (() => Promise<Response>) | null | undefined; cache: FileStore }
 >;
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full

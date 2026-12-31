@@ -2,10 +2,11 @@
 // caches these folders under a key made from these inputs (`components-cache.ts`).
 import { createHash } from "node:crypto";
 
-/** The folders of the output, from the root of the checkout: of the engine build, of the contract of aula with a page or a
+/** The folders of the output, from the root of the checkout: of the engine build, of the voice, of the contract of aula with a page or a
  * host, and of the contract of the server of aula-cloud with its web app. */
 export const COMPONENTS = [
   "packages/aula-engine/src/generated",
+  "packages/aula-voice/src/generated",
   "packages/aula-contract/src/generated",
   "packages/aula-cloud-client/src/generated",
 ] as const;
@@ -18,11 +19,13 @@ export const COMPONENT_INPUTS = [
   "rust-toolchain.toml",
   ".cargo/config.toml",
   "packages/aula-engine/scripts/engine-build.ts",
+  "packages/aula-engine/scripts/core-module-build.ts",
   "packages/aula-engine/scripts/built-files.ts",
   "packages/aula-engine/scripts/rust-licenses.ts",
   "packages/aula-engine/licenses/**",
   "packages/aula-engine/beff.json",
   "packages/aula-engine/src/parsers.ts",
+  "packages/aula-voice/scripts/build.ts",
   "packages/aula-contract/scripts/build.ts",
   "packages/aula-contract/beff.json",
   "packages/aula-contract/src/parsers.ts",

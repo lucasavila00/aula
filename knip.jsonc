@@ -73,7 +73,8 @@
     "packages/aula-player": {
       // The head script's request for the weight
       // file: early.ts bundles it by its path into the page's head.
-      "entry": ["src/voice/voice-request.ts"],
+      // The build (`importHelper` of vite.ts) puts the function of player-file.ts around each `import()`, by its path.
+      "entry": ["src/voice-request.ts", "src/player-file.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
       "ignoreDependencies": ["core-js"],
     },

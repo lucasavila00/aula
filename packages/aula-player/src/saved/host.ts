@@ -6,6 +6,7 @@
 // loads the rest around the position, and makes the sound: from files, or with the voice of the page. The article and the slides read
 // the scenes that they show.
 
+import { type FileStore, keptFile, keptResponse, type Voice } from "@beff/aula-voice/prepared";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
@@ -21,20 +22,18 @@ import {
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-contract";
 
-import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
 import { getScenesMemoized, paintPicture, paintStill, slideChapter } from "../render/render-task.ts";
 import { type PageStart, videoOf } from "../page-start.ts";
 import type { BitmapsCapability } from "../render/bitmaps.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";
-import type { Voice } from "../voice/protocol.ts";
 import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
 import { type VideoLoader, videoLoader } from "./loader.ts";
 import type { FromVideos, ToVideos } from "./protocol.ts";
 import type { LoadedChapter, Place, PlayedVideo, VideoState } from "./state.ts";
 import { statePost } from "./state-post.ts";
 
-/** The copies of the files of a host that the browser keeps (asset-cache.ts). */
-type KeptFilesCapability = Capability<"kept", AssetStore>;
+/** The copies of the files of a host that the browser keeps (`keptFile` of @beff/aula-voice). */
+type KeptFilesCapability = Capability<"kept", FileStore>;
 
 /** The bag of the paint worker. */
 export type PaintIo =
@@ -136,11 +135,10 @@ export function videosHost(
   /** The WAV file of a stem of the music. */
   const stem = (sha256: string): Promise<Uint8Array> => {
     const url = stems.get(sha256) ?? fault(`the site has no file of the music (${sha256})`, "build the site again");
-    return checkedFile(
+    return keptFile(
       capabilities.kept,
-      url,
-      assetResponse(capabilities.kept, url, (from) => capabilities.http(from)),
-      sha256,
+      { url, sha256 },
+      keptResponse(capabilities.kept, url, (from) => capabilities.http(from)),
     );
   };
   const voiceOf = (video: PlayerVideo): string => picked ?? video.narrator;

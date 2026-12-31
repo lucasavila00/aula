@@ -2,18 +2,11 @@
 // (crates/aula-sampler): which files to load at a position, and the sound of the player from the loaded parts. This file
 // only moves the values in and out of the memory of the module.
 
+import { problemOf, stage } from "./core-module.ts";
 import { fault } from "./errors.ts";
 import type { Time } from "./generated/interfaces/aula-engine-engine.js";
 import type { BedMix } from "./generated/site.ts";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
-
-/** The exports that a core module needs to take bytes and to tell its error. */
-interface Staged {
-  memory: { buffer: ArrayBuffer };
-  stage(length: number): number;
-  error_ptr(): number;
-  error_len(): number;
-}
 
 /** A sentence that the voice speaks: its place in the video, and its tokens followed by the frames of each one. */
 export interface SpokenSentence {
@@ -63,18 +56,6 @@ export interface VideoPiece {
   start: number;
   samples: Float32Array<ArrayBuffer>;
 }
-
-/** Writes the bytes of `data` where the next call of the module reads them. */
-export function stage(e: Staged, data: Uint8Array | Int32Array | Uint32Array | Float32Array): void {
-  const at = e.stage(data.byteLength);
-  new Uint8Array(e.memory.buffer, at, data.byteLength).set(
-    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-  );
-}
-
-/** The error that the last call of the module kept. */
-export const problemOf = (e: Staged): string =>
-  new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
 
 /** The open video of the module: a module has one. */
 export class SavedVideo {

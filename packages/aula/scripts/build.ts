@@ -63,7 +63,7 @@ const NOT_IN_INDEX = [
   // Only values, which are in engine.d.ts and utils.d.ts too.
   /^(engine\/generated\/constants|generated\/colors-palette)\.d\.ts$/,
   // They need the types of Node, of the browser or of @beff/client, which a project does not have.
-  /^engine\/(browser-voice|capability|core-files|parsers)\.d\.ts$/,
+  /^engine\/(capability|core-files|parsers)\.d\.ts$/,
 ];
 
 /** Makes the index of `dist/` export all the types of all the modules, so that a kit can name each type in its own

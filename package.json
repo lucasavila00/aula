@@ -13,7 +13,7 @@
     "build:aula": "node packages/aula-cli/scripts/build-aula.ts",
     "build:cloud-servers": "cargo build --release --locked -p aula-cloud-bff -p aula-cloud-git-build --target x86_64-unknown-linux-musl",
     "build:cloud-images": "pnpm build:cloud-servers && node packages/dev-scripts/build-cloud-images.ts",
-    "build:engine": "pnpm --filter aula-contract run prepare && pnpm --filter aula-engine build:engine && pnpm --filter aula-cloud-client run prepare",
+    "build:engine": "pnpm --filter aula-contract run prepare && pnpm --filter aula-engine build:engine && pnpm --filter @beff/aula-voice run prepare && pnpm --filter aula-cloud-client run prepare",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",
     "bench:fps": "node packages/dev-scripts/fps-bench.ts",

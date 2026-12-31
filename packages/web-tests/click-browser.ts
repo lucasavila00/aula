@@ -82,12 +82,12 @@ function clickBrowser(): void {
   Object.defineProperty(window, "AudioContext", { value: ClickAudio });
 
   window.videoSounds = 0;
-  // Each start of the sound: a segment of the clock of the player's worklet where the position
+  // Each start of the sound: a segment of the clock of the audio worklet where the place
   // moves.
   class Watched extends AudioWorkletNode {
     constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
       super(context, name, options == null ? undefined : options);
-      if (name !== "aula-player") return;
+      if (name !== "aula-sound") return;
       this.port.addEventListener(
         "message",
         (event: MessageEvent<{ kind: string; moving?: boolean | null | undefined }>) => {

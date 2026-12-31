@@ -105,6 +105,9 @@ importers:
       '@beff/aula-player':
         specifier: workspace:*
         version: link:../aula-player
+      '@beff/aula-voice':
+        specifier: workspace:*
+        version: link:../aula-voice
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -321,6 +324,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-voice':
+        specifier: workspace:*
+        version: link:../aula-voice
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
@@ -478,6 +484,18 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
 
+  packages/aula-voice:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
+
   packages/dev-scripts:
     dependencies:
       '@beff/aula':
@@ -492,6 +510,9 @@ importers:
       '@beff/aula-player':
         specifier: workspace:*
         version: link:../aula-player
+      '@beff/aula-voice':
+        specifier: workspace:*
+        version: link:../aula-voice
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39

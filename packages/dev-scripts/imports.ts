@@ -263,7 +263,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-contract", "packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-contract. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and aula-ui finds their licenses for the release, as for the web app. The package also has what starts the program of a checkout and reads its files, for its own tests and for the tools. A project of a test is a copy of a fixture with the example kit. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract too, and take pictures, sounds and videos of the fixtures.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-contract. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and aula-ui finds their licenses for the release, as for the web app. The package also has what starts the program of a checkout and reads its files, for its own tests and for the tools. A project of a test is a copy of a fixture with the example kit. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract too, take pictures, sounds and videos of the fixtures, and compare the voice of the program with the voice of a page, from @beff/aula-voice.",
     imports: [
       "packages/aula",
       "packages/aula-contract",
@@ -273,7 +273,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "packages/aula-project",
       "packages/aula-ui",
     ],
-    tests: ["examples", "fixtures"],
+    tests: ["examples", "fixtures", "packages/aula-voice"],
   },
   "packages/aula-cloud-client": {
     why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract. The program of a Rust crate writes the types of the pages and the actions of its server. aula-inertia gives a page its data, follows its links and sends its actions. aula-ui gives it the parts that look the same in the player. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so aula-ui makes these too. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
@@ -301,8 +301,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["packages/aula-engine"],
   },
   "packages/aula-player": {
-    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the sampler that draws a saved scene, the voice in the browser, and the data of a site. A host can show it in a frame, and aula-contract has the records and the messages that the two exchange. A download can fail while the video plays, and aula-contract gives this failure as a value too, so that the page can show it. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. The two web apps get the names of their files and their React Compiler from aula-ui too. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
-    imports: ["packages/aula-contract", "packages/aula-engine", "packages/aula-ui"],
+    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the sampler that draws a saved scene, and the data of a site. @beff/aula-voice speaks and plays the sound: the player gives it the sentences and the samples, and keeps the times of the video. A host can show it in a frame, and aula-contract has the records and the messages that the two exchange. A download can fail while the video plays, and aula-contract gives this failure as a value too, so that the page can show it. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. The two web apps get the names of their files and their React Compiler from aula-ui too. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
+    imports: ["packages/aula-contract", "packages/aula-engine", "packages/aula-ui", "packages/aula-voice"],
     tests: ["fixtures", "packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
@@ -317,6 +317,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "packages/aula-ui": {
     why: "It is the look of aula's web pages: the stylesheet, the page colours and the mark, and the React parts that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine. It also has what the build of each of these pages does in the same way: the stylesheet, the React Compiler, the hash in the name of a file, and the licenses of the npm packages.",
     imports: [],
+  },
+  "packages/aula-voice": {
+    why: "It is a voice that speaks in a web page, and the output that plays its sound. Any page can use it, so it knows no video and no player. The voice is a small WebAssembly module, as the sampler is: aula-engine has the build of such a module, and the code that puts the values in its memory. An error can come from a worker or from a file that does not load, and aula-ui has the form of such an error that an error screen shows.",
+    imports: ["packages/aula-engine", "packages/aula-ui"],
   },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",

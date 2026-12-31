@@ -4,7 +4,7 @@
 // - A fake voice. For each speech, it calls `window.narrate`, a function that the test exposes: the test can hold a
 //   speech (a slow voice) or fail it. The speech is silence.
 // - A record of each sound of the video that the page starts (`window.sounds`): the time
-//   (`performance.now()`) when the sound starts to play. The player's audio worklet says it: a
+//   (`performance.now()`) when the sound starts to play. The audio worklet of the page says it: a
 //   segment of its clock where the position moves.
 //
 // Playwright serializes the function into the page: it uses nothing from this module.
@@ -23,12 +23,12 @@ export function controlledVoice(): void {
   let asked = 0;
   window.testVoice = async (length) => (await window.narrate(asked++, length / 48_000)) ?? new Float32Array(length);
   window.sounds = [];
-  // Each start of the sound: a segment of the clock of the player's worklet where the position
+  // Each start of the sound: a segment of the clock of the audio worklet where the place
   // moves, from audio time `time`.
   class Watched extends AudioWorkletNode {
     constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
       super(context, name, options == null ? undefined : options);
-      if (name !== "aula-player") return;
+      if (name !== "aula-sound") return;
       this.port.addEventListener(
         "message",
         (event: MessageEvent<{ kind: string; moving?: boolean | null | undefined; time: number }>) => {

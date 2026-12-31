@@ -1,8 +1,8 @@
-// Web Audio as the `audio` capability: one context, made on first use (inside a click), one audio
-// worklet node that makes all the sound of the player (worklet.ts, #851), and one gain for the
-// volume. The entry file passes in how to make the context and the node, and the URL of the
-// worklet's module. The page talks to the node on its port: the messages that the page sends
-// before the module loads wait, in order, and go to the node when it exists.
+// The sound output of a page (Web Audio): one audio context, made on first use (inside a click), one audio
+// worklet node that makes all its sound (sound-worklet.ts, #851), and one gain for the
+// volume. The caller gives the classes of the browser and the URL of the
+// worklet's script. The page talks to the node on its port: the messages that the page sends
+// before the script loads wait, in order, and go to the node when it exists.
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
 // another app that takes the sound. Then its state is "suspended" or "interrupted", and its clock
@@ -18,38 +18,64 @@
 // frame. WebKit can send the event of a change late, or not at all (#862): then the state that
 // `check` reads is the change, and a wait for the end of an interruption does not wait for ever.
 
-import type { AudioLike } from "./capabilities.ts";
-import { playerFile } from "./player-file.ts";
-import { type FromProcessor, PROCESSOR, type ToProcessor } from "./worklet.ts";
+import { loadFile } from "./load-file.ts";
+import { type FromOutput, PROCESSOR, type ToOutput } from "./sound-worklet.ts";
+
+/** What the output uses of the browser: the page gives its `window`. */
+interface AudioBrowser {
+  readonly AudioContext: new (options?: AudioContextOptions | null | undefined) => AudioContext;
+  readonly AudioWorkletNode: new (
+    context: BaseAudioContext,
+    name: string,
+    options?: AudioWorkletNodeOptions | null | undefined,
+  ) => AudioWorkletNode;
+  readonly navigator: { readonly userAgent: string };
+}
+
+/** The sound output of a page, on one audio clock. It makes the audio context on its first use. */
+export interface SoundOutput {
+  /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
+   * only in a context that a click started. It resolves when the clock runs. While the system
+   * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
+   * does not start the sound. */
+  resume(): Promise<void>;
+  /** Calls `listener` after each change of the clock's state: it stops or it runs. */
+  changed(listener: () => void): void;
+  /** Reads the clock's state now. A change that the browser did not tell (its event is late, or
+   * it does not come) acts as a change: the `changed` listeners and a wait of `resume` see it. The
+   * page calls it at each animation frame (#862). */
+  check(): void;
+  /** The clock, in seconds: the audio time of the next sample that the audio thread makes. */
+  now(): number;
+  /** The audio time of the sample that the speaker plays at the animation frame of time `time` (milliseconds): the
+   * clock less the latency of the output. It moves as evenly as the animation frames, and it does not go back. A
+   * picture follows it. */
+  heard(time: number): number;
+  /** True while the clock runs. */
+  running(): boolean;
+  /** Sends a part of the sound, a play or a pause. The buffers of the samples move: the page has them no more. */
+  send(message: ToOutput): void;
+  /** Calls `listener` with each message of the output: where the sound plays, and where it waits. */
+  listen(listener: (message: FromOutput) => void): void;
+  /** The output level, from 0 (silent) to 1. */
+  volume(level: number): void;
+  /** The samples in a second: the rate of the device. The output plays samples of this rate as they are, so neither the
+   * browser nor the system resamples them (#1110). It makes the context. */
+  rate(): number;
+  /** Calls `listener` with the rate when the page makes the context (its first use), or at once when it exists. */
+  made(listener: (rate: number) => void): void;
+}
 
 /** The time constant of a change of the output level, in seconds. */
 const SMOOTH = 0.01;
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
-/** The audio context of the page, from `create`, at the rate of the device (the browser's
- * default): the paint worker makes the sound at this rate (`rate`), so the worklet writes the samples of
- * the mix as they are, and neither the browser nor the system resamples them (#1110). A context at
- * 24 kHz, the rate of the voices of aula, made the system resample it, with a steep cut near 10 kHz that
- * rang. It has the "playback" latency: a larger buffer of the device, so a late thread of the
- * browser does not make a gap. */
-function contextOf(create: (options: AudioContextOptions) => AudioContext): AudioContext {
-  return create({ latencyHint: "playback" });
-}
-
-/** How to make the worklet node of the player: the URL of the worklet's module (player-worklet.ts)
- * and the node's constructor. */
-export interface WorkletLike {
-  url: string;
-  node: (context: AudioContext, name: string, options: AudioWorkletNodeOptions) => AudioWorkletNode;
-}
-
 /** Whether the page can ask the browser `userAgent` for the latency of its sound output. Firefox
  * before 164 can stop for ever in `outputLatency`, and in `getOutputTimestamp`, which reads it: the
  * page's thread waits for the audio thread, which waits for the page's thread
  * (https://bugzilla.mozilla.org/show_bug.cgi?id=2087988). It happens when the sound starts, for
- * example at the first click, and then the tab is dead. Remove this when `BROWSERS` (browsers.ts)
- * starts at Firefox 164. */
+ * example at the first click, and then the tab is dead. Remove this when the oldest Firefox that aula supports is 164. */
 const givesOutputLatency = (userAgent: string): boolean => {
   const firefox = /\bFirefox\/([0-9]+)/.exec(userAgent)?.[1];
   return firefox == null || Number(firefox) >= 164;
@@ -67,7 +93,7 @@ function atSpeaker(context: AudioContext, time: number): number {
 
 /** The seconds in which the even clock goes to the measured one. */
 const SETTLE = 1;
-/** The most that this changes its speed: the viewer does not see 5% in a movement. */
+/** The most that this changes how fast it moves: a person does not see 5% in a movement. */
 const LEAN = 0.05;
 /** A difference of more seconds is not noise: the clock stopped, or the sound has another output. */
 const JUMP = 0.1;
@@ -94,25 +120,30 @@ function evenClock() {
   };
 }
 
-/** `webAudio(create, worklet, userAgent)`: `userAgent` is `navigator.userAgent`. */
-export function webAudio(
-  create: (options: AudioContextOptions) => AudioContext,
-  worklet: WorkletLike,
-  userAgent: string,
-): AudioLike {
-  const outputLatency = givesOutputLatency(userAgent);
+/** Posts `message` to `node`. The buffers of its samples move: no copy. */
+const post = (node: AudioWorkletNode, message: ToOutput): void => {
+  const pieces = message.kind === "audio" ? message.pieces : [];
+  node.port.postMessage(
+    message,
+    pieces.map(({ samples }) => samples.buffer),
+  );
+};
+
+/** The sound output on `browser` (`window`). `worklet` is the URL of the script that calls `serveSound`. */
+export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput {
+  const outputLatency = givesOutputLatency(browser.navigator.userAgent);
   let level = 1;
   const even = evenClock();
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
   let made: { context: AudioContext; gain: GainNode } | null | undefined = null;
   const listeners: (() => void)[] = [];
-  const hearers: ((message: FromProcessor) => void)[] = [];
+  const hearers: ((message: FromOutput) => void)[] = [];
   /** The listeners of `made`, until the context exists. */
   const makers: ((rate: number) => void)[] = [];
-  /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
+  /** The node of the worklet, when its script loaded. Until then, the messages wait in `queue`. */
   let node: AudioWorkletNode | null | undefined = null;
-  const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
+  const queue: ToOutput[] = [];
   /** The state of the context at its last change that the page saw. */
   let seen = "";
   /** The waits for the next change of the state. */
@@ -130,25 +161,29 @@ export function webAudio(
     });
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null | undefined = null;
-  /** Loads the worklet's module, then makes the node and sends it the messages that wait. */
+  /** Loads the worklet's script, then makes the node and sends it the messages that wait. */
   const load = async (context: AudioContext, audioWorklet: AudioWorklet, gain: GainNode): Promise<void> => {
-    await playerFile(worklet.url, () => audioWorklet.addModule(worklet.url));
-    const player = worklet.node(context, PROCESSOR, {
+    await loadFile(worklet, () => audioWorklet.addModule(worklet));
+    const loaded = new browser.AudioWorkletNode(context, PROCESSOR, {
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [1],
     });
-    player.port.addEventListener("message", (event: MessageEvent<FromProcessor>) => {
+    loaded.port.addEventListener("message", (event: MessageEvent<FromOutput>) => {
       for (const hearer of hearers) hearer(event.data);
     });
-    player.port.start();
-    player.connect(gain);
-    node = player;
-    for (const { message, transfer } of queue.splice(0)) player.port.postMessage(message, transfer);
+    loaded.port.start();
+    loaded.connect(gain);
+    node = loaded;
+    for (const message of queue.splice(0)) post(loaded, message);
   };
   const get = (): { context: AudioContext; gain: GainNode } => {
     if (made) return made;
-    const context = contextOf(create);
+    // The context has the rate of the device (the browser's default), and the page makes the sound at this rate (`rate`): so
+    // neither the browser nor the system resamples it (#1110). A context at 24 kHz made the system resample it, with a steep
+    // cut near 10 kHz that rang. The "playback" latency is a larger buffer of the device, so a late thread of the
+    // browser does not make a gap.
+    const context = new browser.AudioContext({ latencyHint: "playback" });
     // The DOM types say that `audioWorklet` is always there; a page that is not secure (http to
     // another host than localhost) has none.
     const audioWorklet: AudioWorklet | undefined | null = context.audioWorklet;
@@ -264,10 +299,10 @@ export function webAudio(
       return heard;
     },
     running: () => get().context.state === "running",
-    send: (message, transfer) => {
+    send: (message) => {
       get();
-      if (node) node.port.postMessage(message, transfer);
-      else queue.push({ message, transfer });
+      if (node) post(node, message);
+      else queue.push(message);
     },
     listen: (listener) => {
       hearers.push(listener);

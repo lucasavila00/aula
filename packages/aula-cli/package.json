@@ -49,12 +49,13 @@
     "pack-published": "node scripts/pack-published.ts",
     "program-licenses": "node scripts/program-licenses.ts",
     "typescript": "node scripts/typescript.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p test/voice --incremental --tsBuildInfoFile node_modules/.cache/typecheck-voice.tsbuildinfo"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula-player": "workspace:*",
+    "@beff/aula-voice": "workspace:*",
     "@beff/diy": "^0.0.39",
     "@typescript/typescript-darwin-arm64": "7.1.2",
     "@typescript/typescript-linux-arm64": "7.1.2",

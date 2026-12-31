@@ -13,11 +13,11 @@
 // The sound comes in pieces of about a quarter of a second. The loader makes some, tells it, and waits for a timer,
 // so the worker takes the messages of the page and paints between.
 
+import type { Voice } from "@beff/aula-voice/prepared";
 import type { Capabilities } from "@beff/diy";
 import { type BedMix, fault, type SamplerModule, type SceneFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 
-import type { Voice } from "../voice/protocol.ts";
 import { readFile, type TimesFile, unpacked } from "./files.ts";
 import type { HeardPiece } from "./state.ts";
 

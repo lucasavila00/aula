@@ -25,7 +25,6 @@
     "./markup": "./src/markup.ts",
     "./settings": "./src/settings.ts",
     "./playback": "./src/playback.ts",
-    "./asset-cache": "./src/asset-cache.ts",
     "./ui-catalog": "./src/ui-catalog/index.ts",
     "./site/index.html": "./dist/site/index.html",
     "./site/.player.json": "./dist/site/.player.json",
@@ -56,6 +55,7 @@
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
+    "@beff/aula-voice": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

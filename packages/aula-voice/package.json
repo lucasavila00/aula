@@ -1,0 +1,26 @@
+{
+  "name": "@beff/aula-voice",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A voice that speaks in a web page, and the output that plays its sound.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-voice"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./prepared": "./src/prepared.ts"
+  },
+  "scripts": {
+    "prepare": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "aula-engine": "workspace:*",
+    "aula-ui": "workspace:*"
+  }
+}

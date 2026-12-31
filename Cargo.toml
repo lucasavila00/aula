@@ -13,7 +13,7 @@
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
-# aula-browser-voice (that engine as a small core wasm module for the live player),
+# aula-browser-voice (that engine as a small core wasm module for a web page: packages/aula-voice),
 # aula-engine (the engine component), aula-runtime (the aula commands: their command line, V8, the native code, and the background process that runs them),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,

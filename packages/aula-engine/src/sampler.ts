@@ -33,7 +33,8 @@ import * as engineConstants from "./generated/constants.ts";
 import type { CaptionColors, CaptionSize } from "./generated/check.ts";
 import type { SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
-import { problemOf, type SavedTimeline, savedTimeline, SavedVideo, stage } from "./saved-video.ts";
+import { problemOf, stage } from "./core-module.ts";
+import { type SavedTimeline, savedTimeline, SavedVideo } from "./saved-video.ts";
 
 /** The ops of the commands. */
 export const { OP } = engineConstants;

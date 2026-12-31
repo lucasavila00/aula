@@ -1,0 +1,10 @@
+// The tests that load the voice of a page (@beff/aula-voice), whose types are those of a browser. The other code of this
+// package runs in V8 with no browser, so its tsconfig.json does not have these types.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

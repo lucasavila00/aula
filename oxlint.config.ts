@@ -367,7 +367,8 @@ export default defineConfig({
       "error",
       {
         files: [
-          "packages/aula-player/src/webaudio.ts",
+          "packages/aula-voice/src/sound-output.ts",
+          "packages/aula-voice/src/load-file.ts",
           "packages/aula-cli/src/proxy.ts#installed",
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",
@@ -407,6 +408,7 @@ export default defineConfig({
         "packages/aula-player/src/**/*.ts",
         "packages/aula-player/src/**/*.tsx",
         "packages/aula-player/test/**/*.ts",
+        "packages/aula-voice/src/**/*.ts",
       ],
       rules: {
         "no-restricted-globals": [
@@ -613,6 +615,7 @@ export default defineConfig({
         "packages/aula-cli/test/program/*.ts",
         "packages/dev-scripts/test/manim-parity.test.ts",
         "packages/dev-scripts/test/golden-frames.test.ts",
+        "packages/aula-engine/scripts/core-module-build.ts",
         "packages/aula-engine/scripts/engine-build.ts",
         // The entry of the tests: the hosted files of its bag come from the asset cache.
         "packages/aula-engine/test/page-engine.ts",
@@ -655,6 +658,7 @@ export default defineConfig({
         "packages/aula-player/**/*.tsx",
         "packages/aula-ui/**/*.ts",
         "packages/aula-ui/**/*.tsx",
+        "packages/aula-voice/**/*.ts",
       ],
       rules: {
         "no-restricted-imports": [

@@ -4,8 +4,8 @@
 
 ## What it is
 
-The voice of the player: a small core WebAssembly module, with no component model and no imports. The voice worker of the
-player (`packages/aula-player/src/workers/voice-worker.ts`) loads it and speaks one sentence at a time.
+A voice for a web page: a small core WebAssembly module, with no component model and no imports. The package
+`@beff/aula-voice` ([`packages/aula-voice`](../../packages/aula-voice)) loads it in a worker and speaks one sentence at a time.
 
 It is one crate because it is a module of its own: a page downloads it only when a voice speaks in the browser.
 
