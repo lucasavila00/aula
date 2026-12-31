@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use aula_caption::{Block, captioned};
 use aula_cdn::Pin;
 use aula_check::steps::{ChapterDrawing, DrawKeeps, SceneDrawn, SceneTimeline, SlideTextsStep};
-use aula_check::types::SnapshotMusic;
+use aula_check::types::MusicPick;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     NarrationLanguage, ParagraphTimes, PinnedFile, PlayerVideo, SavedFile, SavedScene, ServerVoice,
@@ -598,7 +598,7 @@ impl Checking {
             Speech::Browser => aula_voices::own_voices().collect(),
         };
         known.retain(|one| voices.contains(&one.voice.id));
-        let music = music.map(|SnapshotMusic { track, seed }| {
+        let music = music.map(|MusicPick { track, seed }| {
             let picked = aula_sound::library::pick(track, seed).map_err(no_music)?;
             let pinned =
                 |file: &Pin| PinnedFile { key: file.key.into(), sha256: file.sha256.into() };

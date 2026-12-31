@@ -12,7 +12,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use crate::project::ProjectFacts;
-use crate::types::SnapshotLook;
+use crate::types::VideoLook;
 
 /// A step on the videos of a project.
 #[derive(Debug, Serialize, TS)]
@@ -259,7 +259,7 @@ pub struct LoadedVideo {
     #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// Its theme and its music.
-    pub look: SnapshotLook,
+    pub look: VideoLook,
     /// The background of its pictures (`#RRGGBB`).
     pub background: String,
 }

@@ -16,7 +16,7 @@ import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
 import { CallbackError } from "./engine-errors.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { FilePlace } from "./generated/project.ts";
+import type { FilePlace } from "./generated/check.ts";
 import type { ClipFile, Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
 import * as engineConstants from "./generated/constants.ts";

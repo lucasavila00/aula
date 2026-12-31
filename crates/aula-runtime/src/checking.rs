@@ -24,7 +24,6 @@ use aula_check::project::project_facts;
 use aula_check::project_rules::paths::resolve;
 use aula_check::project_rules::project::RunVideo;
 use aula_check::run::{CheckEnd, Report};
-use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
     CardStep, DrawKeeps, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep,
     RuleFindings, RulesStep, RulesVideo, ThumbnailStep,
@@ -32,7 +31,7 @@ use aula_check::steps::{
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::words_text;
 use aula_check::types::{
-    ChapterDrawn, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter, SnapshotMusic,
+    ChapterDrawn, CheckRun, CheckedSnapshot, CheckedVideo, ClipHash, ExampleCard, MusicPick,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_contract::{SiteSettings, SnapshotVideo};
@@ -113,7 +112,7 @@ type Loaded = Result<LoadedVideo, Vec<Diagnostic>>;
 
 /// The name of the music bed of a video.
 fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
-    let Some(SnapshotMusic { track, seed }) =
+    let Some(MusicPick { track, seed }) =
         loaded.as_ref().ok().and_then(|video| video.look.music.as_ref())
     else {
         return Ok(None);
@@ -183,22 +182,22 @@ fn drawing((value, bytes): (Vec<u8>, Vec<Vec<u8>>)) -> Result<Drawing, Failed> {
     of_json::<ChapterDrawn>(&value).map(|drawn| (drawn, bytes))
 }
 
-/// The passes of the chapters of `video`: its model, its text and its cues. `parts` are the findings of its thumbnail, which
-/// the passes do not wait for.
+/// The passes of the chapters of `video`: its model, its text and its cues. `thumbnail` gives the findings of its thumbnail,
+/// which the passes do not wait for.
 async fn made_of(
     steps: &Steps,
     narrator: &Narrator,
     video: VideoToCheck,
     known: impl FnOnce(&Arc<VideoText>, &Script),
-    parts: impl Future<Output = Result<Vec<Diagnostic>, Failed>>,
+    thumbnail: impl Future<Output = Result<Vec<Diagnostic>, Failed>>,
 ) -> Result<Made, Failed> {
     let passes = video.passes();
     let draws = passes.draws.clone();
     let Checked { chapters, drawn } = checked(steps, narrator, passes, known).await?;
-    let video = VideoToCheck { parts: parts.await?, ..video };
+    let thumbnail = thumbnail.await?;
     let drawn = draws.into_iter().zip(drawn).map(|(chapter, one)| Ok((chapter, drawing(one)?)));
     let drawn = drawn.collect::<Result<_, Failed>>()?;
-    Ok(video.model(chapters, drawn)?)
+    Ok(video.model(chapters, thumbnail, drawn)?)
 }
 
 impl Checking {
@@ -363,7 +362,6 @@ impl Checking {
             language: json.language,
             loaded,
             plan,
-            parts: vec![],
             keeps: DrawKeeps::Timeline,
             open_moves_are_errors: true,
         }
@@ -428,17 +426,13 @@ impl Checking {
     }
 
     /// The hashes of the clips of each chapter of `said`.
-    fn clips(
-        &self,
-        said: &aula_check::types::SnapshotVideo,
-    ) -> Result<Vec<Vec<ClipHash>>, Failure> {
+    fn clips(&self, said: &CheckedSnapshot) -> Result<Vec<Vec<ClipHash>>, Failure> {
         let hash = |id: &String| self.project.graph.hash(&self.project.media(id)?);
         let clip = |clip: &Clip| {
             let image = clip.image.as_ref().map(hash).transpose()?;
             Ok(ClipHash { file: hash(&clip.path)?, image })
         };
-        let of = |chapter: &SnapshotChapter| chapter.clips.iter().map(clip).collect();
-        said.chapters.iter().map(of).collect()
+        said.clips().map(|clips| clips.iter().map(clip).collect()).collect()
     }
 
     /// Loads the videos of the command and checks them at the same time. A build has `ahead`.
@@ -494,7 +488,7 @@ impl Checking {
                 let video = VideoToCheck { keeps, ..self.video(local_id, loaded, plan) };
                 let mut written = None;
                 let (scene, coming) = (thumbnail.clone(), thumbnail);
-                let parts = async {
+                let findings = async {
                     let Some(thumbnail) = &coming else { return Ok(vec![]) };
                     Ok((*thumbnail.get().await?).as_ref().err().cloned().unwrap_or_default())
                 };
@@ -507,7 +501,7 @@ impl Checking {
                     written = Some(video);
                 };
                 let (model, snapshot) =
-                    made_of(&steps, &self.speaker.narrator, video, known, parts).await?;
+                    made_of(&steps, &self.speaker.narrator, video, known, findings).await?;
                 // Only the hashes stay: the scenes and the files of all the videos together are large.
                 let said = snapshot.filter(|_| written.is_some());
                 let drawn = match &coming {
@@ -518,16 +512,10 @@ impl Checking {
                     Some(_) => self.card_of(local_id).await?,
                     None => None,
                 };
-                let said = said.map(|(video, mut bytes)| {
-                    bytes.card = card;
-                    if let Some(Ok(scene)) = drawn.as_deref() {
-                        bytes.thumbnail.clone_from(&scene.bytes);
-                    }
-                    let clips = self.clips(&video)?;
-                    for (chapter, clips) in bytes.chapters.iter_mut().zip(clips) {
-                        chapter.clips = clips;
-                    }
-                    Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                let said = said.map(|said| {
+                    let scene = drawn.as_deref().and_then(|drawn| drawn.as_ref().ok());
+                    let scene = scene.map_or(&[][..], |scene| &scene.bytes);
+                    Ok::<_, Failed>(said.finish(scene, card.as_ref(), &self.clips(&said)?))
                 });
                 Ok((model, said.transpose()?, written))
             });

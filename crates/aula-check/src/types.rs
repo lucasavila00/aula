@@ -42,7 +42,7 @@ pub struct ChapterDrawn {
 
 /// One chapter of a check, as its runs give it.
 #[derive(Clone, Debug)]
-pub struct CheckedChapter {
+pub(crate) struct CheckedChapter {
     /// Its number: 1 is the first chapter.
     pub number: u32,
     /// The name of the chapter.
@@ -63,7 +63,7 @@ pub struct CheckedChapter {
 
 /// The paragraphs of a chapter that the targets `<chapter>:<line>` name.
 #[derive(Clone, Debug)]
-pub struct ChapterPart {
+pub(crate) struct ChapterPart {
     /// The first line of the targets.
     pub line: u32,
     /// The paragraphs (1 is the first).
@@ -72,7 +72,7 @@ pub struct ChapterPart {
 
 /// What a check is of.
 #[derive(Clone, Debug)]
-pub struct CheckOptions {
+pub(crate) struct CheckOptions {
     /// The `localId` of the video.
     pub local_id: String,
     /// Its title.
@@ -335,26 +335,41 @@ pub struct CheckRun {
     pub warnings_are_errors: bool,
 }
 
-/// One checked video of a snapshot. Its bytes are a [`SnapshotBytes`].
+/// What a snapshot has of a video whose check found no error. [`finish`](Self::finish) makes the snapshot from it.
 #[derive(Clone, Debug)]
-pub struct SnapshotVideo {
-    /// Its model.
-    pub checked: CheckedVideo,
+pub struct CheckedSnapshot {
+    /// The model of the video.
+    pub(crate) checked: CheckedVideo,
     /// The text of its first paragraph.
-    pub description: Option<String>,
+    pub(crate) description: Option<String>,
     /// The language of its narration.
-    pub language: NarrationLanguage,
+    pub(crate) language: NarrationLanguage,
     /// Its theme and its music.
-    pub look: SnapshotLook,
+    pub(crate) look: VideoLook,
     /// The narration script of its title card.
-    pub title_script: Vec<Cue>,
-    /// What each chapter of `checked` says and plays.
-    pub chapters: Vec<SnapshotChapter>,
+    pub(crate) title_script: Vec<Cue>,
+    /// The scene of its title card.
+    pub(crate) title_card: Vec<u8>,
+    /// What each chapter of `checked` shows, says and plays.
+    pub(crate) chapters: Vec<DrawnChapter>,
 }
 
-/// What a snapshot has of the theme and the music of a video.
+/// One chapter of a [`CheckedSnapshot`], besides its checked items.
+#[derive(Clone, Debug)]
+pub(crate) struct DrawnChapter {
+    /// Its narration script.
+    pub(crate) script: Vec<Cue>,
+    /// Its clips.
+    pub(crate) clips: Vec<Clip>,
+    /// The second of its scene where its first move starts. A chapter with no move has infinity.
+    pub(crate) first_move: f64,
+    /// Its scene.
+    pub(crate) scene: Vec<u8>,
+}
+
+/// What the theme and `aula.json` give to a video: its narrator, its notice, its captions and its music.
 #[derive(Clone, Debug, Deserialize, TS)]
-pub struct SnapshotLook {
+pub struct VideoLook {
     /// Its initial narrator.
     pub narrator: String,
     /// Its notice.
@@ -362,40 +377,16 @@ pub struct SnapshotLook {
     /// The captions of its theme.
     pub captions: ThemeCaptions,
     /// Its music.
-    pub music: Option<SnapshotMusic>,
+    pub music: Option<MusicPick>,
 }
 
 /// The music of a video.
 #[derive(Clone, Debug, Deserialize, TS)]
-pub struct SnapshotMusic {
+pub struct MusicPick {
     /// The track of its bed.
     pub track: String,
     /// The seed that picks its takes.
     pub seed: String,
-}
-
-/// One chapter of a snapshot, besides its checked items.
-#[derive(Clone, Debug, Default)]
-pub struct SnapshotChapter {
-    /// Its narration script.
-    pub script: Vec<Cue>,
-    /// Its clips.
-    pub clips: Vec<Clip>,
-    /// The second of its scene where its first move starts. A chapter with no move has infinity.
-    pub first_move: f64,
-}
-
-/// The bytes of a video of a snapshot.
-#[derive(Clone, Debug)]
-pub struct SnapshotBytes {
-    /// The scene of its title card.
-    pub title_card: Vec<u8>,
-    /// The scene of its thumbnail.
-    pub thumbnail: Vec<u8>,
-    /// The scenes of the default card with the text of an example. A video with its own card has none.
-    pub card: Option<ExampleCard>,
-    /// The bytes of each chapter.
-    pub chapters: Vec<ChapterBytes>,
 }
 
 /// The scenes of the default card with the text of an example.
@@ -405,15 +396,6 @@ pub struct ExampleCard {
     pub title: Vec<u8>,
     /// The one of a chapter.
     pub chapter: Vec<u8>,
-}
-
-/// The bytes of a chapter of a snapshot.
-#[derive(Clone, Debug, Default)]
-pub struct ChapterBytes {
-    /// Its scene.
-    pub scene: Vec<u8>,
-    /// The SHA-256 of each of its clips.
-    pub clips: Vec<ClipHash>,
 }
 
 /// The SHA-256 of the files of a clip.

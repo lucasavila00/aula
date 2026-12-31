@@ -10,7 +10,7 @@
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
 // of three crates give their Rust types as TypeScript: crates/aula-site gives generated/site.ts,
 // crates/aula-narration gives generated/narration.ts,
-// and crates/aula-check gives generated/project.ts and generated/check.ts. Beff then makes the
+// and crates/aula-check gives generated/check.ts. Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
 // texts of the Rust crates in the wasm files, generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts), and the files of the crates that another package reads (built-files.ts).
@@ -493,7 +493,6 @@ function writeConstants(): void {
 /** Writes the Rust types that TypeScript also uses, and the validators of those of this package. */
 function writeTypes(): void {
   writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
-  writeFileSync(join(ENGINE, "project.ts"), printed("aula-check", "project-types"));
   writeFileSync(join(ENGINE, "narration.ts"), printed("aula-narration", "narration-types"));
   writeFileSync(join(ENGINE, "check.ts"), printed("aula-check", "check-types"));
   const beff = spawnSync(join(ROOT, "node_modules/.bin/beff"), ["-p", "beff.json"], {

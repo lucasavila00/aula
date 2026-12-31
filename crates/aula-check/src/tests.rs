@@ -1,4 +1,7 @@
-use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage, ThemeCaptions};
+use aula_contract::{
+    CaptionColors, CaptionSize, ItemKind, NarrationLanguage, SiteSettings, SnapshotVideo,
+    ThemeCaptions,
+};
 use aula_diagnostic::{Diagnostic, Location, Severity};
 
 use aula_narration::script::Cue;
@@ -11,7 +14,6 @@ use aula_timing::{ChapterText, Clock, Embed, EmbedKind, Move, ParagraphText, Say
 use crate::items::TimelineEntry;
 use crate::model::*;
 use crate::run::*;
-use crate::snapshot;
 use crate::types::*;
 
 fn at(file: &str, line: u32, col: u32) -> Location {
@@ -312,8 +314,23 @@ fn the_length_of_a_video_needs_the_time_of_each_chapter() {
     assert_eq!(of(vec![timed()], Some(vec![1])), (None, None));
 }
 
-/// A small video for the snapshot tests: one chapter with one item and a cue.
-fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
+/// A small video for the snapshot tests, and what `finish` gets.
+#[derive(Clone)]
+struct Snapshot {
+    of: CheckedSnapshot,
+    thumbnail: Vec<u8>,
+    card: Option<ExampleCard>,
+    clips: Vec<Vec<ClipHash>>,
+}
+
+impl Snapshot {
+    fn finish(&self) -> (SnapshotVideo, SiteSettings) {
+        self.of.finish(&self.thumbnail, self.card.as_ref(), &self.clips)
+    }
+}
+
+/// A video with one chapter, with one item and a cue.
+fn snapshot() -> Snapshot {
     let mut video = model();
     video.chapters[0].items.truncate(1);
     video.chapters[0].items[0].kind = ItemKind::Say;
@@ -344,11 +361,11 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
         sentence_pause: 0.25,
         says: vec![],
     };
-    let said = SnapshotVideo {
+    let of = CheckedSnapshot {
         checked: video,
         description: Some("A square doubles.".into()),
         language: NarrationLanguage::En,
-        look: SnapshotLook {
+        look: VideoLook {
             narrator: "aula/george".into(),
             notice: None,
             captions: ThemeCaptions {
@@ -359,7 +376,8 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
             music: None,
         },
         title_script: vec![cue.clone()],
-        chapters: vec![SnapshotChapter {
+        title_card: vec![1, 2, 3],
+        chapters: vec![DrawnChapter {
             script: vec![cue],
             clips: vec![Clip {
                 path: "tone.wav".into(),
@@ -372,18 +390,15 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
                 seconds: 1.0 / 60.0,
             }],
             first_move: 2.0,
+            scene: vec![7, 8, 9],
         }],
     };
-    let bytes = SnapshotBytes {
-        title_card: vec![1, 2, 3],
+    Snapshot {
+        of,
         thumbnail: vec![4, 5, 6],
         card: None,
-        chapters: vec![ChapterBytes {
-            scene: vec![7, 8, 9],
-            clips: vec![ClipHash { file: [10; 32], image: None }],
-        }],
-    };
-    (said, bytes)
+        clips: vec![vec![ClipHash { file: [10; 32], image: None }]],
+    }
 }
 
 /// The timeline of a title card of 2.5 s.
@@ -401,8 +416,8 @@ fn title_timeline() -> ChapterTimeline {
 }
 
 /// The JSON of what a video says and shows, for tests.
-fn snapshot_json((video, bytes): &(SnapshotVideo, SnapshotBytes)) -> serde_json::Value {
-    serde_json::to_value(snapshot::snapshot_video(video, bytes).0).expect("the snapshot is JSON")
+fn snapshot_json(video: &Snapshot) -> serde_json::Value {
+    serde_json::to_value(video.finish().0).expect("the snapshot is JSON")
 }
 
 /// The head hash of a video, the fingerprint and the picture hash of its first chapter,
@@ -420,7 +435,7 @@ fn hashes(video: &serde_json::Value) -> (String, String, String, serde_json::Val
 
 #[test]
 fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
-    let base = snapshot_video();
+    let base = snapshot();
     let first = snapshot_json(&base);
     assert_eq!(first, snapshot_json(&base));
     let video = &first;
@@ -440,13 +455,13 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // A source line is not what a chapter shows or says.
     let mut same = base.clone();
-    same.0.chapters[0].script[0].place = Some(at("b.ts", 40, 1));
+    same.of.chapters[0].script[0].place = Some(at("b.ts", 40, 1));
     let next = snapshot_json(&same);
     assert_eq!(hashes(&next), (head.clone(), fingerprint.clone(), picture.clone(), items.clone()));
 
     // A scene byte changes the fingerprint and the picture hash, and no head nor item.
     let mut scene = base.clone();
-    scene.1.chapters[0].scene.push(9);
+    scene.of.chapters[0].scene.push(9);
     let next = snapshot_json(&scene);
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&next);
     assert_eq!(next_head, head);
@@ -456,7 +471,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // The hash of a clip changes the fingerprint and the picture hash, and no head nor item.
     let mut file = base.clone();
-    file.1.chapters[0].clips[0].file = [9; 32];
+    file.clips[0][0].file = [9; 32];
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&file));
     assert_eq!((next_head, next_items), (head.clone(), items.clone()));
     assert_ne!(next_fingerprint, fingerprint);
@@ -464,7 +479,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // The script changes the fingerprint, and no head, picture hash nor item.
     let mut script = base.clone();
-    script.0.chapters[0].script[0].text = "Interest is a fee.".into();
+    script.of.chapters[0].script[0].text = "Interest is a fee.".into();
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&script));
     assert_eq!(
         (next_head, next_picture, next_items),
@@ -474,7 +489,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // The place of a clip changes only the fingerprint.
     let mut clip = base.clone();
-    clip.0.chapters[0].clips[0].at = 300;
+    clip.of.chapters[0].clips[0].at = 300;
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&clip));
     assert_eq!(
         (next_head, next_picture, next_items),
@@ -483,60 +498,60 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert_ne!(next_fingerprint, fingerprint);
 
     // The data of the video, its title card and its thumbnail change only the head.
-    let cases: Vec<(SnapshotVideo, SnapshotBytes)> = vec![
+    let cases: Vec<Snapshot> = vec![
         {
             let mut v = base.clone();
-            v.0.checked.title = "Other".into();
+            v.of.checked.title = "Other".into();
             v
         },
         {
             let mut v = base.clone();
-            v.0.description = None;
+            v.of.description = None;
             v
         },
         {
             let mut v = base.clone();
-            v.0.look.narrator = "acme/zoey".into();
+            v.of.look.narrator = "acme/zoey".into();
             v
         },
         {
             let mut v = base.clone();
-            v.0.language = NarrationLanguage::Es;
+            v.of.language = NarrationLanguage::Es;
             v
         },
         {
             let mut v = base.clone();
-            v.0.look.notice = Some("Confidential".into());
+            v.of.look.notice = Some("Confidential".into());
             v
         },
         {
             let mut v = base.clone();
-            v.0.look.captions.size = CaptionSize::Large;
+            v.of.look.captions.size = CaptionSize::Large;
             v
         },
         {
             let mut v = base.clone();
-            v.0.title_script[0].words[0] = "Rate".into();
+            v.of.title_script[0].words[0] = "Rate".into();
             v
         },
         {
             let mut v = base.clone();
-            v.0.look.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
+            v.of.look.music = Some(MusicPick { track: "major-125".into(), seed: "seed".into() });
             v
         },
         {
             let mut v = base.clone();
-            v.1.title_card.push(9);
+            v.of.title_card.push(9);
             v
         },
         {
             let mut v = base.clone();
-            v.1.thumbnail.push(9);
+            v.thumbnail.push(9);
             v
         },
     ];
-    let settings = |(video, bytes): &(SnapshotVideo, SnapshotBytes)| {
-        let settings = snapshot::snapshot_video(video, bytes).1;
+    let settings = |video: &Snapshot| {
+        let settings = video.finish().1;
         [
             ("title card", settings.title_card),
             ("music", settings.music),
@@ -557,6 +572,44 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     }
     // Each setting has its own hash: only its own case changes it.
     assert_eq!(other_settings, ["captions", "music", "title card"]);
+}
+
+/// A video that did not change must have the hashes of an older build, or a review page shows it as changed.
+#[test]
+fn the_hashes_of_a_snapshot_stay() {
+    let mut video = snapshot();
+    video.of.look.music = Some(MusicPick { track: "major-125".into(), seed: "seed".into() });
+    video.of.look.notice = Some("Confidential".into());
+    video.clips[0][0].image = Some([11; 32]);
+    let head = "685ad5314041370c5b2d443e70a898e8987cd9c8b9cf0b74338b70ab7977113d";
+    let own_card = [
+        head,
+        "d67352133319d1c95f76920609c1353efbd02a0befbb9a1e881088e78b7963a8",
+        "8c12c52dafd1cdb9eb7e6bec3b0952352d35f46619a02d3e05a511ebdcd0cd4a",
+        "265540042a8cde29ccc2ba937d5b4dd770b6d9efd2a7a8a07545d22a960b6d7c",
+    ];
+    let default_card = [
+        head,
+        "ed2469df9313a03f4f686e56ff9afae1f2e8b9cbffad4c5e4de3e1287f6c28a5",
+        "2691aa57825d081b3775508090cc1fe151f905ddf843016cdb5062e50eb188ee",
+        "fb17babf71241e68594290ec84e88feb6cd7c7f9e047302bc0601b7d6ac1bec6",
+    ];
+    let card = ExampleCard { title: vec![12], chapter: vec![13] };
+    for (card, hashes) in [(None, own_card), (Some(card), default_card)] {
+        let (shown, settings) = Snapshot { card, ..video.clone() }.finish();
+        let chapter = &shown.chapters[0];
+        assert_eq!(
+            [&shown.head, &chapter.fingerprint, &chapter.picture, &settings.title_card],
+            hashes
+        );
+        assert_eq!(
+            [settings.music, settings.captions],
+            [
+                "831d87a06ff299579f486c5353505b7dfcce4e45b2af45142aa65b682388c2f3",
+                "9f44ac6acb8a37b00b615dc89259d306035be82dee7db2b472e4c48326195440",
+            ]
+        );
+    }
 }
 
 /// A chapter with two paragraphs: each has notes, a `say` and a move.
@@ -682,7 +735,6 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
               13:3 warning[test]: a line after the show
    20       - paragraph"
     ));
-    assert!(!text.contains("ignored: the item is the source"));
     // A finding of the chapter is under the chapter line, one of the video under the header.
     assert!(text.contains(
         "The teacher  chapter.ts\n              1:1 error[test]: AulaChapter: no metaphor\n"

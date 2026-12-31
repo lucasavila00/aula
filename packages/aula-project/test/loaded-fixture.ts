@@ -14,10 +14,10 @@ import {
   type Host,
   type NarrationLanguage,
   Problems,
+  type RunProject,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { RunProject } from "aula-engine/project";
 import { projectVideos } from "../src/loaded-project.ts";
 import { diskHost } from "./disk-host.ts";
 

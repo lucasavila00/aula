@@ -17,24 +17,9 @@ use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo, Pace,
     VideoLength, WordNote,
 };
-use crate::video::CheckedPasses;
-
-impl ChapterFindings {
-    /// What the passes of the check of a chapter gave, before its timed run, and the text of the chapter.
-    ///
-    /// # Errors
-    ///
-    /// The text is not one of a chapter.
-    pub fn of(passes: CheckedPasses) -> serde_json::Result<(Self, Option<ChapterText>)> {
-        let CheckedPasses { text, read, rules, order, unspoken, .. } = passes;
-        let text = text.map(serde_json::from_value).transpose()?;
-        Ok((Self { read, rules, order, timing: vec![], unspoken }, text))
-    }
-}
 
 /// The findings of a video: `own`, those of its narrator, its fonts and its lexicon, and then those of `script`.
-#[must_use]
-pub fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> {
+pub(crate) fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> {
     let title = script.texts.first().into_iter().flatten();
     own.into_iter().chain(script.lexicon.iter().chain(title).cloned()).collect()
 }
@@ -165,7 +150,7 @@ impl Notes {
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case.
-pub fn word_notes(
+pub(crate) fn word_notes(
     script: &[Vec<Cue>],
     scope: Option<&[u32]>,
     unclear: &[Vec<Vec<UnclearWord>>],
@@ -248,7 +233,7 @@ fn paragraphs_of(items: &[TimelineEntry]) -> Vec<u32> {
 /// The model of a check of `chapters` of the video `o`. A chapter with a `part` has the items of those paragraphs. Its errors
 /// are all there, because one of them can stop the time of the whole chapter. The warnings and the notes of its other
 /// paragraphs are not.
-pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVideo {
+pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVideo {
     let notes = word_notes(&o.script, o.scope.as_deref(), &o.unclear);
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));

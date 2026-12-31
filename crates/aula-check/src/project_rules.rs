@@ -10,7 +10,7 @@
 //! of `aula.json` and of a link id is in `aula-contract`, because a host needs them too.
 //!
 //! The JavaScript package `packages/aula-project` is not a copy of it. That package runs the code of the project, and gets the
-//! modules to load from here, as a `RunProject`. `src/bin/project-types.rs` gives this type to TypeScript.
+//! modules to load from here, as a `RunProject`. `src/bin/check-types.rs` gives this type to TypeScript.
 
 pub mod modules;
 pub mod paths;

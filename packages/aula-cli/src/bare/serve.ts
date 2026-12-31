@@ -2,8 +2,7 @@
 // calls `serve` one time in each isolate of a run, and then the function that it gives for each step.
 
 import { videoRun } from "@beff/aula";
-import { memoryStorage } from "aula-engine";
-import type { RunProject } from "aula-engine/project";
+import { memoryStorage, type RunProject } from "aula-engine";
 
 import { projectSteps, type Steps } from "../steps.ts";
 import { bagOf } from "./bag.ts";
