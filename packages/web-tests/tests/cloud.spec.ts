@@ -714,7 +714,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     delete commits[name];
     const active = async () =>
       local.rows(
-        `SELECT runs.id, state FROM runs JOIN builds USING (task) WHERE branch = '${name}' AND state IN ('queued', 'running')`,
+        `SELECT runs.id, state FROM runs JOIN tasks ON tasks.id = runs.task JOIN builds USING (task)
+         JOIN revisions ON revisions.project = tasks.project AND revisions."commit" = builds."commit"
+         WHERE revisions.branch = '${name}' AND state IN ('queued', 'running')`,
       );
     await expect
       .poll(async () => (await active()).filter(({ state }) => state === "running").length, { timeout: 10_000 })
@@ -4035,7 +4037,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
            SELECT 'limits-fill', 'build', 'limits-fill@' || i FROM generate_series(1, ${String(limit)}) AS i
            RETURNING id, key
          ), build AS (
-           INSERT INTO builds (task, branch, "commit", subject) SELECT id, 'draft', split_part(key, '@', 2), '' FROM task
+           INSERT INTO builds (task, "commit", subject) SELECT id, split_part(key, '@', 2), '' FROM task
          )
          INSERT INTO runs (task, asked_by, platform, state, report, created_at, queued_at, ended_at)
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,

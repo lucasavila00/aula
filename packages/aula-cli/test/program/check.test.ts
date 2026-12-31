@@ -1068,7 +1068,7 @@ test(
   "check has a note for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3:00.").replace(
+    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3h00.").replace(
       '      s.warn("test-warning", "a warning of a move");\n',
       "",
     );
