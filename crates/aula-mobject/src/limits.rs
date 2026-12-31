@@ -136,42 +136,6 @@ fn spaced(digits: &str) -> String {
     out
 }
 
-/// The levels of groups in `m`: 0 for an object with no children, else 1 more than its deepest
-/// child. A loop over the family, with no recursion.
-pub fn height(m: &Mob) -> usize {
-    let mut most = 0;
-    let mut stack = vec![(m.clone(), 0)];
-    while let Some((node, depth)) = stack.pop() {
-        let children = node.node().children().to_vec();
-        if !children.is_empty() {
-            most = most.max(depth + 1);
-            stack.extend(children.into_iter().map(|c| (c, depth + 1)));
-        }
-    }
-    most
-}
-
-/// The error when a group `name` with `children` is nested deeper than [`GROUP_DEPTH`].
-pub fn group_depth<'a>(
-    name: &str,
-    children: impl IntoIterator<Item = &'a Mob>,
-) -> Result<(), Breach> {
-    let deepest = children.into_iter().map(height).max();
-    let Some(levels) = deepest.map(|d| d + 1) else { return Ok(()) };
-    if levels <= GROUP_DEPTH {
-        return Ok(());
-    }
-    Err(Breach {
-        message: format!(
-            "this {name} is nested {} levels deep; the limit is {}",
-            grouped(levels),
-            grouped(GROUP_DEPTH)
-        ),
-        hint: "add the objects to one group as a flat list; do not put the group in a new group at each step of a loop",
-        code: "limit-group-depth",
-    })
-}
-
 /// The error when an animation that holds `anims` is nested deeper than [`ANIMATION_DEPTH`].
 pub fn animation_depth(anims: &[Anim]) -> Result<(), Breach> {
     let levels = 1 + anims.iter().map(Anim::depth).max().unwrap_or(0);

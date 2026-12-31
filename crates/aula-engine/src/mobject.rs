@@ -458,10 +458,13 @@ impl GuestMobjectHandle for MobjectRes {
         if self.m().is_camera_frame() {
             return Err(crate::convert::breach(aula_mobject::camera_frame::no_child()));
         }
-        aula_mobject::limits::group_depth(self.m().class_name(), [&child])
-            .map_err(crate::convert::breach)?;
-        self.m().add(&child);
-        Ok(())
+        self.m().try_add(&child).map_err(crate::convert::breach)
+    }
+    fn set_children(&self, children: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
+        if !children.is_empty() && self.m().is_camera_frame() {
+            return Err(crate::convert::breach(aula_mobject::camera_frame::no_child()));
+        }
+        self.m().try_set_children(children.iter().map(of).collect()).map_err(crate::convert::breach)
     }
     fn remove(&self, m: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         self.m().remove(&of(&m));

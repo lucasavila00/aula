@@ -589,8 +589,9 @@ impl Guest for Component {
     }
     fn v_group(children: Vec<MobjectHandleBorrow<'_>>) -> Result<MobjectHandle, Diagnostic> {
         let children: Vec<Mob> = children.iter().map(mobject::of).collect();
-        aula_mobject::limits::group_depth("VGroup", &children).map_err(crate::convert::breach)?;
-        mobject::wrap(Mob::group(children))
+        let group = Mob::group([]);
+        group.try_set_children(children).map_err(crate::convert::breach)?;
+        mobject::wrap(group)
     }
     fn polygon(points: Vec<(f64, f64)>) -> Result<MobjectHandle, Diagnostic> {
         let m = aula_mobject::shapes::polygon(&xys(&points));

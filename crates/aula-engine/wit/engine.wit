@@ -207,6 +207,8 @@ interface engine {
     /// list, and reads it again only when the version is another one: a list makes one handle for each child.
     children-version: func() -> f64;
     add: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
+    /// The children become `children`, in order (Manim `m.submobjects = list`).
+    set-children: func(children: list<borrow<mobject-handle>>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
     family: func() -> result<list<mobject-handle>, diagnostic>;
     /// The version of `family`, as `children-version`.

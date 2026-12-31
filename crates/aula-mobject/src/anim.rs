@@ -453,7 +453,7 @@ pub(crate) fn sub_alpha(
 
 fn push_self_into_children(m: &Mob) {
     let copy = m.copy();
-    copy.node_mut().children_mut().clear();
+    copy.set_children(Vec::new());
     m.node_mut().path = Path::default();
     m.add(&copy);
 }
@@ -472,7 +472,7 @@ fn add_more_children(m: &Mob, n: usize) {
     let current = m.children();
     if current.is_empty() {
         let points: Vec<Mob> = (0..n).map(|_| point_child(m)).collect();
-        m.node_mut().set_children(points);
+        m.set_children(points);
         return;
     }
     let target = current.len() + n;
@@ -495,7 +495,7 @@ fn add_more_children(m: &Mob, n: usize) {
             children.push(copy);
         }
     }
-    m.node_mut().set_children(children);
+    m.set_children(children);
 }
 
 /// Gives `a` and `b` the same number of children, and no more (Manim's

@@ -364,11 +364,13 @@ impl Mob {
                 self.put_start_and_end_on(start, base);
             }
         }
-        let mut n = self.node_mut();
         if at_start {
-            n.children_mut().push(tip);
+            self.add(&tip);
         } else {
-            n.children_mut().insert(0, tip);
+            let mut children = self.children();
+            children.insert(0, tip);
+            self.set_children(children);
+            let mut n = self.node_mut();
             // A number line with a tip is an axis: its numbers sit on it by design.
             n.kind = if n.name == "NumberLine" { Kind::Axis } else { Kind::Arrow };
         }

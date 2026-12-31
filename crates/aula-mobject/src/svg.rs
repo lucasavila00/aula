@@ -228,13 +228,14 @@ pub fn tex(parts: Vec<Vec<(u64, Path)>>, color: Color, name: &'static str) -> Mo
         .into_iter()
         .map(|glyphs| {
             let part = Mob::new(Kind::Group, Path::default(), style).named("SingleStringMathTex");
-            *part.node_mut().children_mut() =
-                glyphs.into_iter().map(|(letter, path)| Mob::glyph(letter, path, style)).collect();
+            part.set_children(
+                glyphs.into_iter().map(|(letter, path)| Mob::glyph(letter, path, style)).collect(),
+            );
             part
         })
         .collect();
     let formula = Mob::new(Kind::Group, Path::default(), style).named(name);
-    formula.node_mut().set_children(parts);
+    formula.set_children(parts);
     formula.move_to([0.0, 0.0]);
     formula
 }
