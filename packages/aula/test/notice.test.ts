@@ -167,7 +167,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a parag
     // The title card (chapter 0) and chapter 1: the notice is in screen space.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
-      const notices = readScene(tested, scene).layers.filter(
+      const notices = readScene(tested, scene).filter(
         (layer) => layer.start === 0 && (layer.flags & LAYER.FIXED_IN_FRAME) !== 0,
       );
       expect(notices.length > 0).toBe(present);

@@ -27,8 +27,7 @@ use crate::words::{Outlines, Span, Word, longest, shape, width};
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 const LINE_EMS: f64 = 21.0;
 
-/// One caption block: its start and end on the video timeline, the video frames of its chapter
-/// that show it (`from..to`, indices of `VideoChapter::frames`), its one or two lines, and each
+/// One caption block: its start and end on the video timeline, its one or two lines, and each
 /// written word with the start of its speech (none in an estimate).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
@@ -36,10 +35,6 @@ pub struct Block {
     pub start: Time,
     /// Where it ends.
     pub end: Time,
-    /// Its first video frame in the chapter.
-    pub from: u32,
-    /// The video frame after its last one.
-    pub to: u32,
     /// Its one or two lines.
     pub lines: Vec<String>,
     /// The shape of its lines: numbers that only [`crate::picture`] reads.
@@ -230,7 +225,6 @@ fn blocks(
         let sample = chapter.start.sample + clock.of(&own, sample);
         Time { sample, seconds: clock.seconds(sample) }
     };
-    let frame = |time: Time| chapter.frame(clock, time);
     let mut out: Vec<Block> = Vec::new();
     for cue in &narration.cues {
         let words = aula_timing::words(&cue.text);
@@ -250,8 +244,6 @@ fn blocks(
             out.push(Block {
                 start,
                 end,
-                from: frame(start),
-                to: frame(end),
                 lines: lines.iter().map(|line| words[line.clone()].join(" ")).collect(),
                 shape: outlines
                     .block(&lines.iter().map(|line| &shaped[line.clone()]).collect::<Vec<_>>()),
@@ -261,11 +253,10 @@ fn blocks(
     }
     // An earlier block ends where the next starts when they would overlap.
     for i in 1..out.len() {
-        let (next, to) = (out[i].start, out[i].from);
+        let next = out[i].start;
         let current = &mut out[i - 1];
         if current.end.sample > next.sample {
             current.end = if current.start.sample > next.sample { current.start } else { next };
-            current.to = to.max(current.from);
         }
     }
     out
@@ -323,9 +314,8 @@ mod tests {
         let blocks = blocks(&n, &c, &clock, En, &mut Outlines::default());
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
         assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
-        // On the video timeline, later by the start of the chapter; the frames of the chapter.
+        // On the video timeline, later by the start of the chapter.
         assert_eq!((blocks[0].start.sample, blocks[0].end.sample), (100, 140));
-        assert_eq!((blocks[0].from, blocks[0].to), (0, 40));
         assert_eq!((blocks[2].start.seconds, blocks[2].end.seconds), (15.0, 17.0));
         assert_eq!(blocks[1].words[0].0, "Wait…");
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
@@ -373,6 +363,31 @@ mod tests {
             (En, "This whole program was written", "one winter by Ada Lovelace"),
         ] {
             assert_eq!(broken(language, &format!("{one} {two}")), [one, two]);
+        }
+    }
+
+    #[test]
+    fn the_captions_of_a_video_break_with_the_grammar_of_its_language() {
+        for (language, one, two) in [
+            // Before the verb `guarda`, and before the link `e` or `con`.
+            (PtBr, "Em 2024, o coração da manhã", "guarda cada arquivo com carinho."),
+            (PtBr, "O filho caminha pela terra", "e sonha com o ferro do carro."),
+            (Es, "En 2024, el corazón de la mañana", "guarda cada archivo con cariño."),
+            (Es, "La narración lee cada palabra", "con la voz de su idioma."),
+        ] {
+            let chapter = ChapterTimeline {
+                clock: Clock { rate: 10.0, fps: 10.0 },
+                samples: 60,
+                frames: 60,
+                narration: narration(&[(&format!("{one} {two}"), &[], 60)]),
+                cues: vec![],
+                clips: vec![],
+                moves: vec![],
+                lights: vec![],
+            };
+            let video = captioned(&[chapter], 10.0, language);
+            let lines: Vec<_> = video.captions[0].iter().map(|b| &b.lines).collect();
+            assert_eq!(lines, [&[one, two]]);
         }
     }
 

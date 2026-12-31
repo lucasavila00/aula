@@ -1,6 +1,6 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
-import type { CaptionBlock, NarrationLanguage, Time, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
+import type { CaptionBlock, NarrationLanguage, Time, VideoPiece } from "aula-engine";
 import type { ClipTimes, ThemeCaptions } from "aula-contract";
 
 import type { Span } from "../ready.ts";
@@ -38,16 +38,22 @@ export interface LoadedChapter {
   stale: boolean;
 }
 
-/** A caption block that the player reads: the page has the times of a block, and not its frames. */
-export type PlayedCaption = Omit<CaptionBlock, "from" | "to">;
-
 /** The timeline of the video: the start and the end of each chapter, of its cues and of its clips, and its caption
  * blocks. The page asks the render task for a time, not a frame. */
-export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
-  chapters: (Omit<VideoChapter, "captions" | "clips" | "frames"> & {
+export interface PlayedVideo {
+  /** The samples in a second. */
+  sampleRate: number;
+  end: Time;
+  chapters: {
+    start: Time;
+    end: Time;
+    /** The speech of each cue. */
+    cues: { start: Time; end: Time }[];
     clips: PlayedClip[];
-    captions: PlayedCaption[];
-  })[];
+    captions: CaptionBlock[];
+  }[];
+  /** The outlines of the glyphs of the captions, each one time. The sampler draws a caption with them. */
+  outlines: Int32Array;
 }
 
 /** A clip of an `embed`, with its times on the timeline of the video. */

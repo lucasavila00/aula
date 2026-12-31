@@ -12,7 +12,15 @@
 
 import type { Store } from "@tanstack/store";
 
-import { type Behind, fault, FRAME_HEIGHT, type Listing, type NarrationLanguage, NOTICE_BAND } from "aula-engine";
+import {
+  type Behind,
+  type CaptionBlock,
+  fault,
+  FRAME_HEIGHT,
+  type Listing,
+  type NarrationLanguage,
+  NOTICE_BAND,
+} from "aula-engine";
 import type { Either } from "aula-contract/either";
 import type { ListedVideo, VideoPlaylist, Writing } from "aula-contract";
 import { clockOf } from "aula-ui/clock";
@@ -20,7 +28,6 @@ import { readyEnd, type Span } from "./ready.ts";
 import {
   hasPicture,
   type LoadedChapter,
-  type PlayedCaption,
   type PlayedClip,
   type TimelineChapter,
   type VideoState,
@@ -120,7 +127,7 @@ const sceneNames = (chapters: readonly (readonly [number, number])[]): string =>
   chapters.map(([index, id]) => `${sceneName(index)}:${String(id)}`).join(" ");
 
 /** True when the caption block `b` is the block `old`: the same times, lines and words. */
-const sameBlock = (b: PlayedCaption, old: PlayedCaption | undefined | null): boolean =>
+const sameBlock = (b: CaptionBlock, old: CaptionBlock | undefined | null): boolean =>
   b.start.sample === old?.start.sample &&
   b.end.sample === old.end.sample &&
   b.lines.join("\n") === old.lines.join("\n") &&

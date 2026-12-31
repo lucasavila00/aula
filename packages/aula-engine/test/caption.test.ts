@@ -9,8 +9,6 @@ const time = (seconds: number) => ({ sample: seconds * 100, seconds });
 const block = (start: number, end: number, words: readonly (number | null | undefined)[]): CaptionBlock => ({
   start: time(start),
   end: time(end),
-  from: start * 60,
-  to: end * 60,
   lines: [words.map((_, i) => `w${String(i)}`).join(" ")],
   shape: new Int32Array(),
   words: words.map((at, i) => ({ text: `w${String(i)}`, ...(at == null ? {} : { start: time(at) }) })),

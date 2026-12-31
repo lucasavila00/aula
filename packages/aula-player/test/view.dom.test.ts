@@ -222,8 +222,6 @@ const block = (start: number, end: number, lines: string[], starts: number[]): C
   return {
     start: videoTime(start),
     end: videoTime(end),
-    from: start * 60,
-    to: end * 60,
     lines,
     shape: new Int32Array(),
     words: words.map((text, i) => ({ text, start: videoTime(starts[i] ?? start) })),

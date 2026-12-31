@@ -1,10 +1,10 @@
 import { readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { extname, join, relative } from "node:path";
 
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
-import { assetModule, isAssetFile } from "./packages/aula-engine/src/asset.ts";
+import { ASSET_EXTENSIONS } from "./packages/aula-engine/src/asset.ts";
 
 /** In CI the runner has 4 cores and the main process does no test work: Vitest's default leaves
  * one core idle (`availableParallelism() - 1`), which makes the CPU-bound files a quarter slower.
@@ -53,14 +53,16 @@ const NARRATION_TESTS = ["packages/dev-scripts/test/sound-margins.test.ts"];
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];
 
 /** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in the
- * program (`assetModule`). */
+ * program. */
 function aulaFiles(): Plugin {
+  const source = join(import.meta.dirname, "packages/aula-engine/src/asset.ts");
   return {
     name: "aula-files",
     enforce: "pre",
     load(id) {
       const file = id.split("?")[0] ?? id;
-      return isAssetFile(file) ? assetModule(file) : null;
+      if (!ASSET_EXTENSIONS.includes(extname(file).slice(1).toLowerCase())) return null;
+      return `import { fileAsset } from ${JSON.stringify(source)};\nexport default fileAsset(${JSON.stringify(file)});\n`;
     },
   };
 }

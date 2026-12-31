@@ -4,11 +4,9 @@
 //   import logo from "./brand/logo.svg";
 //
 // The specifier starts at the folder of the file that has the import: the module system finds the
-// file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
-// with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
-// `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the loader of the aula program (crates/aula-runtime/src/load.rs, which has the errors of an import)
-// and the plugin of the tests.
+// file, in a video and in a kit. The loader of the aula program (crates/aula-runtime/src/load.rs) makes the module
+// of a file with an extension of `ASSET_EXTENSIONS`. Its default export is an `Asset`: the file as the loader names it
+// (the name of a stack frame of that file).
 //
 // The host names the file from the project of the run (`Host.name`), and reads it by the name of the loader (`Host.media`).
 // `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
@@ -26,8 +24,7 @@ import type { FilePlace } from "./generated/check.ts";
 import type { ClipFile } from "./generated/interfaces/aula-engine-engine.js";
 import type { ClipSource, MediaSource, StackFrame } from "./run.ts";
 
-/** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
- * (`assetModule`) apart from this module, with the same mark. */
+/** The key of the mark of an asset (`Symbol.for`): the loader makes an asset with the same mark. */
 const MARK = "aula.asset";
 
 /** A file of the video or of a kit: the default export of an import of the file (`import logo
@@ -37,17 +34,10 @@ export interface Asset {
   readonly file: string;
 }
 
-/** The asset of `file`, as a module loader names it. The loaders make the same value in the
- * module of the file (`assetModule`); a test makes it with this. */
+/** The asset of `file`, as a module loader names it. The loader of the aula program makes the
+ * same value in the module of the file. A test makes it with this. */
 export function fileAsset(file: string): Asset {
   return Object.freeze({ file, [Symbol.for(MARK)]: true });
-}
-
-/** The source of the module of the file `file` (as the loader names it): its default export is
- * the asset of the file (`fileAsset`). Every module loader of aula gives it for an import of a file
- * with an extension of `ASSET_EXTENSIONS`. */
-export function assetModule(file: string): string {
-  return `export default Object.freeze({ file: ${JSON.stringify(file)}, [Symbol.for(${JSON.stringify(MARK)})]: true });\n`;
 }
 
 /** True for an asset: the default export of an import of a file. */
@@ -64,28 +54,9 @@ export function isAsset(value: unknown): value is Asset {
  * a theme. */
 export type AssetUse = (typeof FILE_USES)[number]["use"];
 
-/** The extensions of the files that `use` takes. */
-const extensionsOf = (use: AssetUse): readonly string[] =>
-  FILE_USES.flatMap((one) => (one.use === use ? one.extensions : []));
-
 /** The extensions of the files that a scene can load: the pictures, the clips and the fonts. An
- * import of a file with one of them gives an asset (`assetModule`). */
+ * import of a file with one of them gives an asset. */
 export const ASSET_EXTENSIONS: readonly string[] = [...new Set(FILE_USES.flatMap((one) => one.extensions))];
-
-/** The extension of the file `path`, in lowercase ("" for none). */
-const extension = (path: string): string => {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
-};
-
-/** True when `path` names a file that a scene can load (`ASSET_EXTENSIONS`, in any case). */
-export function isAssetFile(path: string): boolean {
-  return ASSET_EXTENSIONS.includes(extension(path));
-}
-
-/** True when `use` takes the file `path`, by its extension (in any case). */
-export const takesFile = (use: AssetUse, path: string): boolean => extensionsOf(use).includes(extension(path));
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {

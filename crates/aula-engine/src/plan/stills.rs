@@ -9,7 +9,7 @@ use aula_timing::timeline::ChapterTimeline;
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
 };
-use crate::convert::{kind, location, timeline_record};
+use crate::convert::{kind, timeline_record};
 
 /// The timeline of a drawn chapter, with its card frame, its stills and its paragraphs.
 pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
@@ -41,7 +41,6 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
         return vec![Still {
             name: "title".into(),
             cue: 0,
-            place: None,
             note: "title card".into(),
             frame: card_frame(timeline) as u32,
             embed: None,
@@ -59,7 +58,6 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
         Still {
             name: format!("L{:04}", m.place.line),
             cue: cue as u32,
-            place: Some(location(&m.place)),
             note: m.note.clone(),
             frame: start.max(next - 1) as u32,
             embed: None,
@@ -74,7 +72,6 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
         .map(|((cue, e), clip)| Still {
             name: format!("E{:04}", e.place.line),
             cue: cue as u32,
-            place: Some(location(&e.place)),
             note: format!("embed: {}", e.note),
             frame: clip.frame.min((frames - 1).max(0)) as u32,
             embed: Some(StillEmbed {

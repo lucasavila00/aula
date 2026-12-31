@@ -809,19 +809,19 @@ export class Mobject {
     return raw(this).critical(direction);
   }
   getCenter(): Point {
-    return raw(this).center();
+    return raw(this).critical(ORIGIN);
   }
   getLeft(): Point {
-    return raw(this).leftPoint();
+    return raw(this).critical(LEFT);
   }
   getRight(): Point {
-    return raw(this).rightPoint();
+    return raw(this).critical(RIGHT);
   }
   getTop(): Point {
-    return raw(this).topPoint();
+    return raw(this).critical(UP);
   }
   getBottom(): Point {
-    return raw(this).bottomPoint();
+    return raw(this).critical(DOWN);
   }
   /** The x of the critical point in `direction` (Manim `get_x`). */
   getX(direction: Point = ORIGIN): number {
@@ -948,16 +948,16 @@ export class Mobject {
   }
   /** The x of the left edge. */
   left(): number {
-    return raw(this).left();
+    return raw(this).critical(LEFT)[0];
   }
   right(): number {
-    return raw(this).right();
+    return raw(this).critical(RIGHT)[0];
   }
   top(): number {
-    return raw(this).top();
+    return raw(this).critical(UP)[1];
   }
   bottom(): number {
-    return raw(this).bottom();
+    return raw(this).critical(DOWN)[1];
   }
   getStart(): Point {
     return raw(this).start();
@@ -1111,8 +1111,7 @@ export class Mobject {
         m.setStroke({ width: Math.abs(scaleFactor) * m.getStrokeWidth(), family: false });
     }
     if (o.aboutPoint != null) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
-    else if (o.aboutEdge != null) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
-    else raw(this).scale(scaleFactor);
+    else raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
     return this;
   }
   /** Stretches axis `dim` (0 x, 1 y) by `factor` about `aboutPoint` or the critical point
@@ -1164,8 +1163,9 @@ export class Mobject {
   /** Rotates counter-clockwise by `angle` about `aboutPoint` or the critical point
    * `aboutEdge` (the center by default). */
   rotate(angle: number, opts: AboutOptions = {}): this {
-    if (opts.aboutPoint == null && opts.aboutEdge == null) raw(this).rotate(angle);
-    else raw(this).rotateAbout(angle, aboutOf(this, opts.aboutPoint, opts.aboutEdge));
+    const own = opts.aboutPoint == null && opts.aboutEdge == null;
+    const about = own ? raw(this).critical(ORIGIN) : aboutOf(this, opts.aboutPoint, opts.aboutEdge);
+    raw(this).rotateAbout(angle, about);
     return this;
   }
   /** Rotates about the origin (Manim `rotate_about_origin`). */

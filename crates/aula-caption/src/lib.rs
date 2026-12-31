@@ -31,6 +31,7 @@
 //! | The rule for the end of a sentence | `aula-script`: the voice pauses there too |
 //! | The marks of a text | `aula-spoken` |
 //! | The time of each word | `aula-timing` |
+//! | The frames of an export that show a block | `aula-runtime`, from the times of the block |
 //! | The font and its outlines | `aula-mobject` |
 //! | Paint the commands | The player with Canvas 2D, and `aula-render` for an export |
 //! | The sizes and the colours that a person can choose, as names | `aula-contract` |

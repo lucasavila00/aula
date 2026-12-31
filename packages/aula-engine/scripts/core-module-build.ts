@@ -1,7 +1,8 @@
 // The build of a plain core module: a Rust crate (wasm32-unknown-unknown) that becomes one small WebAssembly file with no
-// component, and the TypeScript interface of its exports. The packages with such a module build it with this:
-// the sampler of aula-engine (engine-build.ts) and the voice of @beff/aula-voice. src/core-module.ts has what the code
-// that runs such a module needs.
+// component, and the TypeScript interface of its exports. engine-build.ts builds the
+// sampler with `buildCoreModule`. Another package runs the command
+// `pnpm --filter aula-engine core-module <crate> <file> <type> <folder>`: @beff/aula-voice builds its voice with it.
+// <folder> is an absolute path. src/core-module.ts has what the code that runs such a module needs.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -175,7 +176,7 @@ function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: 
     return `  ${one.name}(${params}): ${result};`;
   });
   return [
-    `// Written by aula-engine/core-module-build from the type, function and export sections of ${file}.wasm.`,
+    `// Written by scripts/core-module-build.ts of aula-engine from the type, function and export sections of ${file}.wasm.`,
     "// Do not edit: `pnpm build:engine` replaces it.",
     "",
     `/** The exports of crates/${crate}. */`,
@@ -205,4 +206,12 @@ export function buildCoreModule(module: CoreModule, folder: string): void {
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${module.file}.wasm`), bytes);
   writeFileSync(join(folder, `${module.file}-exports.ts`), exportsSource(module, bytes));
+}
+
+if (import.meta.main) {
+  const [crate, file, type, folder] = process.argv.slice(2);
+  if (crate == null || file == null || type == null || folder == null) {
+    throw new Error("usage: core-module-build.ts <crate> <file> <type> <folder>");
+  }
+  buildCoreModule({ crate, file, type }, folder);
 }

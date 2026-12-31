@@ -96,7 +96,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Paragraph } from "aula-contract";
-import { type Behind, captionAt } from "aula-engine";
+import { type Behind, type CaptionBlock, captionAt } from "aula-engine";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -122,7 +122,6 @@ import {
   type HeardPiece,
   type LoadedChapter,
   type Place,
-  type PlayedCaption,
   type PlayedClip,
   type PlayedVideo,
   type TimelineChapter,
@@ -182,7 +181,7 @@ export interface View {
 export interface Transcribed {
   title: string;
   start: number;
-  blocks: readonly PlayedCaption[];
+  blocks: readonly CaptionBlock[];
 }
 
 /** The caption at the position: block `block` of chapter `chapter` (`captions` of the video

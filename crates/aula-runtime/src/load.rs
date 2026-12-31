@@ -63,7 +63,7 @@ fn error_of(Import { written, to }: &Import) -> Option<Diagnostic> {
     }
 }
 
-/// The code of the module of the picture, the clip or the font `id`: `assetModule` of `aula-engine` gives the same object.
+/// The code of the module of the picture, the clip or the font `id`: `fileAsset` of `aula-engine` gives the same object.
 pub fn asset(id: &FileId) -> String {
     let file = json!(id.as_str());
     format!(

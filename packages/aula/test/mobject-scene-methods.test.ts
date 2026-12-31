@@ -447,8 +447,7 @@ test("become with matchHeight and matchCenter, matchPoints, and set", async () =
 /** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
  * segment of each layer that fills. */
 function layerFills(scene: SceneFile): string[] {
-  const { layers } = readScene(tested, scene);
-  return layers
+  return readScene(tested, scene)
     .flatMap((l) => l.segments.slice(0, 1))
     .flatMap((s) => ((s.paint[3] ?? 0) > 0 ? [s.paint.slice(0, 3).join()] : []))
     .map((c) => (c === "1,0,0" ? "red" : c === "0,0,1" ? "blue" : ""))
