@@ -97,12 +97,14 @@ use crate::facts::StageFacts;
 use aula_timing::narration::{Cue, Narration, sample_at, wait_sample};
 use aula_timing::pace::Pace;
 use aula_timing::text::{
-    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
+    ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
 };
 use aula_timing::{Clock, FPS};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
+/// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
+const EMBED_TAIL: i64 = 15;
 /// The seconds of the fade of the last picture of a chapter: the end of the silence at the end of
 /// the chapter.
 const LAST_FADE: f64 = 0.5;
