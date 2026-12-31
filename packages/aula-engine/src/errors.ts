@@ -1,7 +1,16 @@
 // The errors of the engine, each with a diagnostic. A failure that goes up to the top is thrown where it happens, with its
 // message and fix (`fault`), or is the library's own error; nothing between it and the top-level handler
 // of the process touches it. A failure that a caller handles is an `Either` (aula-contract/either).
-import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
+import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { FilePlace } from "./generated/project.ts";
+
+/** `at` as a message has it: `host` names the file. */
+export function placeOf(
+  { id, line, col }: FilePlace,
+  host: { name(file: string): string | undefined | null },
+): Location {
+  return { file: host.name(id) ?? id, line, col };
+}
 
 /** True for a diagnostic of the engine. */
 export function isDiagnostic(value: unknown): value is Diagnostic {
@@ -25,14 +34,13 @@ export class AulaError extends Error {
   /** A define call (`AulaChapter`): a diagnostic with no place of its own is at the caller of
    * this call. */
   readonly call: Error | undefined | null;
-  /** A place that a module loader finds (the line of an import), with its file as the stack
-   * frames name it: a diagnostic with no place of its own is there, and the host names the file. */
-  readonly at: { readonly file: string; readonly line: number; readonly col: number } | undefined | null;
+  /** A place that a module loader finds (the line of an import): a diagnostic with no place of its own is there. */
+  readonly at: FilePlace | undefined | null;
 
   constructor(
     diagnostic: Diagnostic,
     call?: Error | null | undefined,
-    at?: { readonly file: string; readonly line: number; readonly col: number } | null | undefined,
+    at?: FilePlace | null | undefined,
     cause?: Error | null | undefined,
   ) {
     super(diagnostic.message, cause == null ? undefined : { cause });

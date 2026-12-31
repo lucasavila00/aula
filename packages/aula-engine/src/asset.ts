@@ -16,12 +16,13 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { fault } from "./errors.ts";
+import { fault, placeOf } from "./errors.ts";
 import type { Either } from "aula-contract/either";
 import { FILE_USES } from "./generated/constants.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { FilePlace } from "./generated/project.ts";
 import type { ClipFile } from "./generated/interfaces/aula-engine-engine.js";
 import type { ClipSource, MediaSource, StackFrame } from "./run.ts";
 
@@ -117,7 +118,7 @@ export interface AssetPlace {
   related: readonly { label: string; location: Location }[];
   /** The file of the run when no frame of a use is a file of the user (a use in aula's own
    * code): the chapter file, or `aula.json` for the title card. */
-  fallback: Location | undefined | null;
+  fallback: FilePlace | undefined | null;
 }
 
 /** The files of aula's own modules: a frame in them is never the line of a use. */
@@ -130,10 +131,10 @@ export function ownModule(mark: Error): void {
 
 /** The first frame of `call` in a file of the user, with its name. */
 function frameOf(host: AssetHost, call: Error): { frame: StackFrame; name: string } | undefined | null {
-  const own = new Set(OWN.map((mark) => host.frames(mark)[0]?.file));
+  const own = new Set(OWN.map((mark) => host.frames(mark)[0]?.id));
   for (const frame of host.frames(call)) {
-    if (own.has(frame.file)) continue;
-    const name = host.name(frame.file);
+    if (own.has(frame.id)) continue;
+    const name = host.name(frame.id);
     if (name != null) return { frame, name };
   }
   return undefined;
@@ -176,7 +177,7 @@ export function resolveAsset(
       ? { file: from.name, line: from.frame.line, col: from.frame.col }
       : fallback == null
         ? undefined
-        : { file: host.name(fallback.file) ?? fallback.file, line: fallback.line, col: fallback.col };
+        : placeOf(fallback, host);
   const fail = (code: string, message: string, hint?: string | null | undefined): Diagnostic => ({
     severity: "error",
     code,

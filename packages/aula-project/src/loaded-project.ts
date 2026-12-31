@@ -45,7 +45,7 @@ async function themePartOf(
   const problems = Engine.themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `themePartProblems` has validated the export as a theme part above.
-  return { _tag: "Right", right: { file: name, part: exported } };
+  return { _tag: "Right", right: { id: path, part: exported } };
 }
 
 /** The module `file` of a chapter or a drawing, which loads later. */
@@ -102,7 +102,7 @@ export async function projectVideos(
     const made = runUserCode(() => Engine.resolveVideo(inputs));
     videos.push(
       made._tag === "Left"
-        ? { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.file, host)] }
+        ? { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.id, host)] }
         : made,
     );
   }
@@ -117,6 +117,6 @@ export async function loadedVideo(
 ): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
   const loaded = await importUserModule(() => Engine.resolveChapters(video));
   if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, video.place.file, host)] };
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, video.place.id, host)] };
   return loaded;
 }

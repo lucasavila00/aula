@@ -13,15 +13,16 @@ use aula_check::project_rules::modules::{
     is_code_file, is_known_file, is_relative, missing_file, outside_file, unknown_file,
 };
 use aula_check::project_rules::paths::{relative, resolve};
-use aula_diagnostic::Diagnostic;
+use aula_check::project_rules::project::FilePlace;
+use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{Clip, extension, is_asset_file, probe_clip};
 use sha2::{Digest as _, Sha256};
 
 use super::once::Once;
 use super::packages::{Package, Packages};
 use super::{
-    Converted, common_js, convert, dynamic, error_of, is_declaration, module_error, only_types,
-    placed,
+    Converted, ERROR, common_js, convert, dynamic, error_of, is_declaration, module_error,
+    only_types,
 };
 use crate::host::Failure;
 use crate::imports::{How, Place, Written};
@@ -140,6 +141,8 @@ pub struct Graph {
     pub files: Arc<Once>,
     /// The folder of `aula.json`, with no link in it.
     folder: PathBuf,
+    /// The working directory, and the folder of `aula.json` as the command names it: the name of a file is from the first.
+    names: (String, String),
     packages: Packages,
     /// The names of the packages that aula provides.
     pub provided: Vec<String>,
@@ -149,20 +152,22 @@ pub struct Graph {
 }
 
 impl Graph {
-    /// The graph of the project in `folder`. `written` is the code on stdin of `aula draw`, a module that is no file: its
-    /// path from `folder`, and its text.
+    /// The graph of the project in `folder`, for a command in the folder `cwd`. `written` is the code on stdin of
+    /// `aula draw`, a module that is no file: its path from `folder`, and its text.
     pub fn new(
         files: Arc<dyn Files>,
-        folder: &Path,
+        cwd: &str,
+        folder: &str,
         written: Option<(&str, String)>,
         provided: Vec<String>,
     ) -> Self {
-        let folder = files.real(folder).unwrap_or_else(|_| folder.to_owned());
+        let names = (cwd.to_owned(), folder.to_owned());
+        let folder = files.real(Path::new(folder)).unwrap_or_else(|_| folder.into());
         let written = written.map(|(path, text)| (folder.join(path), text));
         let files = Arc::new(Once::new(files, written));
         let packages = Packages::new(Arc::clone(&files), folder.clone());
         let (known, folders) = (Mutex::default(), Mutex::default());
-        Self { files, folder, packages, provided, known, folders }
+        Self { files, folder, names, packages, provided, known, folders }
     }
 
     /// The folder of `aula.json`, with no link in it.
@@ -172,11 +177,11 @@ impl Graph {
 
     /// The path of the file `id` on the disk.
     pub fn path(&self, id: &FileId) -> PathBuf {
-        self.at(id.as_str())
+        self.path_of(id.as_str())
     }
 
     /// The path of `path`, which is from the folder of `aula.json`.
-    fn at(&self, path: &str) -> PathBuf {
+    fn path_of(&self, path: &str) -> PathBuf {
         resolve(&self.folder.to_string_lossy(), path).into()
     }
 
@@ -189,6 +194,36 @@ impl Graph {
     /// The package of the file with the text `id`.
     pub fn package(&self, id: &str) -> Option<Package> {
         lock(&self.known).get(id)?.package.clone()
+    }
+
+    /// The name of the file `id` in the messages: its path from the working directory, or `node_modules/<name>/…` for a file
+    /// of a package. `None`: it is a file of aula.
+    pub fn name(&self, id: &str) -> Option<String> {
+        if let Some(Package { name, folder }) = self.package(id) {
+            let inside = relative(&folder.to_string_lossy(), &self.path_of(id).to_string_lossy());
+            return (!name.starts_with("@beff/aula"))
+                .then(|| format!("node_modules/{name}/{inside}"));
+        }
+        let (cwd, folder) = &self.names;
+        let is_file = !id.is_empty() && !id.starts_with('/') && !id.contains(":/");
+        is_file.then(|| relative(cwd, &resolve(folder, id)))
+    }
+
+    /// `at` as a message has it, with the name of its file.
+    pub fn place(&self, FilePlace { id, line, col }: &FilePlace) -> Location {
+        Location::new(self.name(id).unwrap_or_else(|| id.clone()), *line, *col)
+    }
+
+    /// The place `(line, col)` in the file `id`, as a message has it.
+    pub fn at(&self, id: &FileId, (line, col): Place) -> Location {
+        self.place(&FilePlace { id: id.to_string(), line, col })
+    }
+
+    /// `problem` with a place: when it has none, that of the import `one` of the module `importer`.
+    fn placed(&self, mut problem: Diagnostic, importer: &FileId, one: &Written) -> Diagnostic {
+        problem.code.get_or_insert_with(|| ERROR.to_owned());
+        problem.location.get_or_insert_with(|| self.at(importer, one.at));
+        problem
     }
 
     /// The id of the file `real`, a path with no link in it.
@@ -211,7 +246,7 @@ impl Graph {
 
     /// The module that `aula.json` names with `path`.
     pub fn listed(&self, path: &str) -> Result<FileId, Diagnostic> {
-        let at = self.at(path);
+        let at = self.path_of(path);
         let inside = |at: &Path| at.starts_with(&self.folder);
         if inside(&at) && self.files.kind(&at) != Some(Kind::File) {
             return Err(Diagnostic::error(format!("{path:?} does not exist"))
@@ -237,7 +272,7 @@ impl Graph {
     }
 
     fn read(&self, id: &FileId, package: Option<Package>) -> Result<File, Diagnostic> {
-        let failed = |failure: Failure| module_error(failure.message, id.as_str(), None);
+        let failed = |failure: Failure| module_error(failure.message, None);
         if is_asset_file(id.as_str()) {
             let first = lock(&self.known)[id].hash.get().copied();
             let hash = first.map_or_else(|| self.pass(id, io::sink(), "read"), Ok);
@@ -252,7 +287,13 @@ impl Graph {
         let mut written = Vec::new();
         let text = String::from_utf8_lossy(&bytes);
         let of = package.as_ref().map(|one| &*one.name);
-        let content = Content::Module(convert(id.as_str(), of, &text, &mut written));
+        let content = Content::Module(convert(
+            id.as_str(),
+            of,
+            &text,
+            &|place| self.at(id, place),
+            &mut written,
+        ));
         let import = |written: Written| {
             let to = match written.how {
                 How::Dynamic => Err(dynamic()),
@@ -470,9 +511,9 @@ impl Graph {
         let named = file.imports.iter().find(|one| one.written.specifier == specifier);
         let Some(one) = named else {
             let what = format!("no import in the file has the text {specifier:?}");
-            return Err(module_error(what, importer.as_str(), None));
+            return Err(module_error(what, None));
         };
-        one.to.clone().map_err(|problem| placed(problem, importer.as_str(), &one.written))
+        one.to.clone().map_err(|problem| self.placed(problem, importer, &one.written))
     }
 
     /// The code of the module `id`, or its first error: that of its text, or that of an import that runs.
@@ -481,13 +522,11 @@ impl Graph {
             unreachable!("V8 gets the code of a picture with no read")
         };
         let module = module.as_ref().map_err(Clone::clone)?;
-        let of_types = |one: &Import| {
-            let problem = only_types(one.file()?.as_str(), &one.written)?;
-            Some(placed(problem, file.id.as_str(), &one.written))
-        };
+        let of_types = |one: &Import| only_types(one.file()?.as_str(), &one.written);
         let mut problems = file.imports.iter().filter(|one| one.written.runs);
         let problem =
-            problems.find_map(|one| error_of(file.id.as_str(), one).or_else(|| of_types(one)));
+            problems.find_map(|one| Some((error_of(one).or_else(|| of_types(one))?, one)));
+        let problem = problem.map(|(problem, one)| self.placed(problem, &file.id, &one.written));
         problem.map_or(Ok(&module.code), Err)
     }
 
@@ -506,7 +545,7 @@ impl Graph {
         let one = imports
             .find(|one| one.written.specifier == specifier && one.written.how == How::Import);
         match one {
-            Some(one) => placed(problem, importer.as_str(), &one.written),
+            Some(one) => self.placed(problem, importer, &one.written),
             None => problem,
         }
     }
@@ -514,14 +553,15 @@ impl Graph {
     /// The error of the import `one` of the module `importer`, at the import. The file of an import of a type never loads:
     /// its error is here too.
     pub fn problem(&self, importer: &FileId, one: &Import) -> Option<Diagnostic> {
-        error_of(importer.as_str(), one).or_else(|| {
+        let of_file = || {
             let id = one.file().filter(|id| is_javascript(id.as_str()))?;
             // An error in the text of the file has a place: it comes when the file loads.
             let file = self.file(id).ok()?;
             let Content::Module(Err(problem)) = &file.content else { return None };
-            let problem = problem.location.is_none().then(|| problem.clone())?;
-            Some(placed(problem, importer.as_str(), &one.written))
-        })
+            problem.location.is_none().then(|| problem.clone())
+        };
+        let problem = error_of(one).or_else(of_file)?;
+        Some(self.placed(problem, importer, &one.written))
     }
 
     /// The path of the file that TypeScript reads for `specifier` in the module `importer`, when the program loads `id`: the

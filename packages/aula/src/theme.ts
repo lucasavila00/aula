@@ -540,20 +540,21 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
   return merge("m.mergeTheme: ", parts, new Error("m.mergeTheme"));
 }
 
-/** A part of the theme of a video, and the name of its module. */
+/** A part of the theme of a video, and its module. */
 export interface ThemeFile {
-  readonly file: string;
+  /** The path of the module, from the folder of `aula.json`. */
+  readonly id: string;
   readonly part: ThemePart;
 }
 
 /** The parts of `files` laid over `base`, in order (`mergeTheme`). The error of a part is in its file. */
 export function mergeThemeFiles(base: Theme, files: readonly ThemeFile[]): Theme {
   let merged = base;
-  for (const { file, part } of files) {
+  for (const { id, part } of files) {
     const made = runUserCode(() => merge("", [merged, part], new Error("theme")));
     if (made._tag === "Left") {
       if (!(made.left instanceof AulaError)) throw made.left;
-      throw new AulaError(made.left.diagnostic, null, { file, line: 1, col: 0 });
+      throw new AulaError(made.left.diagnostic, null, { id, line: 1, col: 0 });
     }
     merged = made.right;
   }

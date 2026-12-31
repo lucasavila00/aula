@@ -4629,7 +4629,7 @@ export class Scene {
 
 /** The place of `call` in the chapter file: its first frame in that file. */
 export function placeIn(call: Error, slot: ChapterSlot): Location {
-  const frame = slot.frames(call).find((f) => f.file === slot.source);
+  const frame = slot.frames(call).find((f) => f.id === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
 

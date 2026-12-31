@@ -2,7 +2,7 @@
 // rules of aula-method warn there when two videos get the same music bed).
 
 import { type LazyVideo, playlistFindings, rulesOf, type VideoFacts } from "@beff/aula";
-import type { Diagnostic, Host } from "aula-engine";
+import { type Diagnostic, type Host, placeOf } from "aula-engine";
 
 /** The host names the files. */
 type Names = Pick<Host, "name">;
@@ -18,10 +18,9 @@ interface PlaylistVideo {
 /** The facts of `video` for the playlist hook: its `localId`, the place of its title in `aula.json`, and its
  * music (the seed and the bed). */
 function factsOf({ video, bed }: PlaylistVideo, host: Names): VideoFacts {
-  const { file, line, col } = video.place;
   return {
     localId: video.localId,
-    place: { file: host.name(file) ?? file, line, col },
+    place: placeOf(video.place, host),
     music: video.music === false || bed == null ? undefined : { seed: video.music.seed, bed },
   };
 }

@@ -9,24 +9,21 @@
 // (`exists`), for the paragraph checks.
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError, isDiagnostic } from "./errors.ts";
+import { AulaError, isDiagnostic, placeOf } from "./errors.ts";
 import type { Either } from "aula-contract/either";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
 import { CallbackError } from "./engine-errors.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { FilePlace } from "./generated/project.ts";
 import type { ClipFile, Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
 import * as engineConstants from "./generated/constants.ts";
 
-/** One frame of a call stack: its function, and its file as the host names it, line and
- * column. */
-export interface StackFrame {
+/** One frame of a call stack: its function, and its place. */
+export interface StackFrame extends FilePlace {
   function: string;
-  file: string;
-  line: number;
-  col: number;
 }
 
 /** How a host reads stack frames and names their files. */
@@ -85,11 +82,8 @@ export function chapterNames(project: { readonly chapters: readonly { readonly i
 export function stackFrames(capabilities: Capabilities<RunStorageCapability>, made: Error): StackFrame[] {
   return getEngine(capabilities)
     .report.stackFrames(made.stack ?? "")
-    .map((f) => ({ function: f.function, ...place(f.location) }));
+    .map(({ function: called, location: { file, line, col } }) => ({ function: called, id: file, line, col }));
 }
-
-/** A location as the fields of a frame. */
-const place = (at: Location): Omit<StackFrame, "function"> => ({ file: at.file, line: at.line, col: at.col });
 
 /** The host with no files: the frames of the stack text, each file named by its path, and each path taken as a file. */
 export const stackHost = (capabilities: Capabilities<RunStorageCapability>): Host => ({
@@ -101,7 +95,7 @@ export const stackHost = (capabilities: Capabilities<RunStorageCapability>): Hos
 /** The place of a define call (`AulaChapter`): the frame of its caller, as
  * `host` reads it. */
 export function definedAt(definition: { readonly call: Error }, host: Host): StackFrame {
-  return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
+  return host.frames(definition.call)[1] ?? { function: "", id: "", line: 0, col: 0 };
 }
 
 /** The value of `key` of `e`, when `e` is an object; undefined otherwise. */
@@ -165,16 +159,11 @@ function causeChain(value: unknown): unknown[] {
  * them (the frames of files that `host` does not name are left out). A `CallbackError` is what the callback threw,
  * with the frames of the call after its own. */
 function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unknown, host: Host): Thrown {
-  const named = (at: { file: string; line: number; col: number }): Location => ({
-    file: host.name(at.file) ?? at.file,
-    line: at.line,
-    col: at.col,
-  });
   const framesOf = (at: Error): Frame[] =>
     host
       .frames(at)
-      .filter((f) => host.name(f.file) != null)
-      .map((f) => ({ function: f.function, location: named(f) }));
+      .filter((f) => host.name(f.id) != null)
+      .map((f) => ({ function: f.function, location: placeOf(f, host) }));
   if (value instanceof CallbackError) {
     const inner = thrownOf(capabilities, value.cause, host);
     const seen = new Set(inner.frames.map((f) => JSON.stringify(f.location)));
@@ -190,7 +179,7 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
   // In any other full call stack the place is the call of the engine: the same one wherever the stack became full.
   const { error: stopped, fullStack } = getEngine(capabilities).stop;
   const inFunction =
-    value === stopped && fullStack != null && host.frames(fullStack).every((f) => host.name(f.file) != null);
+    value === stopped && fullStack != null && host.frames(fullStack).every((f) => host.name(f.id) != null);
   const frames = framesOf(inFunction ? fullStack : value);
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
@@ -204,7 +193,7 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
     frames,
     ...(hint == null ? {} : { hint }),
     ...(own == null ? {} : { diagnostic: own }),
-    ...(defined == null ? {} : { defined: named(defined) }),
+    ...(defined == null ? {} : { defined: placeOf(defined, host) }),
   };
 }
 

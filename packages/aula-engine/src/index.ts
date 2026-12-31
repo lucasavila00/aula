@@ -13,7 +13,7 @@ export {
 } from "./asset.ts";
 export { captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
-export { AulaError, Problems, fault, isDiagnostic } from "./errors.ts";
+export { AulaError, Problems, fault, isDiagnostic, placeOf } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
 export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
@@ -148,6 +148,7 @@ export type {
   SiteListVideo,
   ViewName,
 } from "./generated/site.ts";
+export type { FilePlace } from "./generated/project.ts";
 export type { ChapterResult, ClipSource, Host, MediaSource, StackFrame } from "./run.ts";
 export type { VideoPiece } from "./saved-video.ts";
 export type { Behind, FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
