@@ -5,10 +5,9 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use aula_check::steps::{ChapterDrawing, ChapterRead};
+use aula_check::video::{ChaptersToCheck, CheckedChapters, CheckedPasses};
 use aula_diagnostic::Diagnostic;
-use aula_narration::chapters::{
-    ChapterDrawing, ChapterRead, ChaptersToCheck, CheckedChapters, CheckedPasses,
-};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
 use cached_dag::both;

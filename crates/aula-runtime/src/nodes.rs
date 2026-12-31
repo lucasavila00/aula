@@ -11,10 +11,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_check::sheets::Sheet;
-use aula_check::steps::{ProjectStep, SlideTextsStep};
+use aula_check::steps::{
+    ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, ProjectStep, SlideTextsStep, StepWork,
+};
 use aula_contract::SpokenSentence;
 use aula_diagnostic::Diagnostic;
-use aula_narration::chapters::{ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, StepWork};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};

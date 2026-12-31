@@ -4,7 +4,6 @@
 
 use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::chapters::CheckedPasses;
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
 use aula_timing::ChapterText;
@@ -18,6 +17,7 @@ use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo, Pace,
     VideoLength, WordNote,
 };
+use crate::video::CheckedPasses;
 
 impl ChapterFindings {
     /// What the passes of the check of a chapter gave, before its timed run, and the text of the chapter.
