@@ -10,12 +10,11 @@
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
 
-import type { ShownAfter } from "./after-video.ts";
 import type { Store } from "@tanstack/store";
 
 import { type Behind, fault, FRAME_HEIGHT, type Listing, type NarrationLanguage, NOTICE_BAND } from "aula-engine";
 import type { Either } from "aula-contract/either";
-import type { Writing } from "aula-contract";
+import type { ListedVideo, VideoPlaylist, Writing } from "aula-contract";
 import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";
 import {
@@ -322,9 +321,31 @@ export class Page implements View {
     this.side.setState((side) => ({ ...side, ...change }));
   }
 
-  /** Shows `after` at the end of the video. */
-  after(after: ShownAfter | null | undefined): void {
-    this.publish({ after });
+  /** Shows the playlist `playlist` of the video, and what comes after the video. */
+  playlist({ title, videos, after }: VideoPlaylist<ListedVideo>): void {
+    this.publish({ playlist: { title, videos }, after });
+  }
+
+  /** The video `localId` of the playlist that shows, or the next one. */
+  listed(localId: string): ListedVideo | null | undefined {
+    const { playlist, after } = this.side.state;
+    const next = after == null || after.type === "end" ? [] : [after.next];
+    return [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
+  }
+
+  /** The viewer clicked the video `localId`, and the page gets what plays it. Null: the page has it. */
+  opening(localId: string | null | undefined): void {
+    this.publish({ opening: localId });
+  }
+
+  /** The web app did not say yet what it knows of the video `localId`, which the player shows now. The playlist stays when it
+   * has the video. */
+  unknown(localId: string): void {
+    const { playlist } = this.side.state;
+    const stays = playlist?.videos.some((one) => one.localId === localId) === true;
+    this.publish({ after: null, ...(stays ? {} : { playlist: null }) });
+    this.onWrite = null;
+    this.paintWrite();
   }
 
   /** Shows the view `view` of the URL: the player shows in its own view only. While it is hidden,
@@ -896,12 +917,6 @@ export class Page implements View {
     this.paintWrite();
   }
 
-  /** Hides the write button, until the next `takes`. */
-  takesNothing(): void {
-    this.onWrite = null;
-    this.paintWrite();
-  }
-
   private paintWrite(): void {
     const none = this.shownParagraphs.every((chapter) => chapter.length === 0);
     this.writes.hidden(this.writeButton, this.onWrite == null || none);
@@ -1157,7 +1172,7 @@ export class Page implements View {
 
   /** Shows the video `name` as the chosen one: the controls work, and the title block names it. */
   pick(name: string): void {
-    this.publish({ chosen: name });
+    this.publish({ chosen: name, opening: null });
     this.playButton.disabled = false;
     this.seekBar.disabled = false;
     if (!this.ui.state.chosen) this.send({ type: "chosen" });

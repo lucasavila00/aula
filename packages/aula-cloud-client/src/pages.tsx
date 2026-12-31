@@ -128,7 +128,7 @@ import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendAfter, sendMode, sendTakes } from "./player-messages.ts";
+import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendPlaylist, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
 import { ProjectSearch } from "./project-search.tsx";
@@ -240,7 +240,7 @@ function ProjectShell({
 
 /** A video in the player of its aula version, in a frame. The name of the frame gives the
  * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
- * that loaded gets it again. A frame that loaded also gets `takes` and `after`, and gets those of another `video` when the
+ * that loaded gets it again. A frame that loaded also gets `takes` and `playlist`, and gets those of another `video` when the
  * page changes to it. */
 function VideoFrame({
   capabilities,
@@ -248,30 +248,30 @@ function VideoFrame({
   src,
   video,
   takes,
-  after,
+  playlist,
   onWrite,
   onNarrator,
   onView,
-  onNext,
+  onVideo,
 }: PlayerHeard & {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
-  /** What names the video of `takes` and `after`. Null: the player shows another one. */
+  /** What names the video of `takes` and `playlist`. Null: the player shows another one. */
   video: string | null | undefined;
   /** What a person can write: the player shows its write button. */
   takes?: VideoProps["takes"] | null | undefined;
-  /** What comes after the video: the player shows it at the end. */
-  after: VideoProps["after"];
+  /** The playlist of the video: the player shows it, and opens its videos. */
+  playlist: VideoProps["playlist"];
 }) {
   const { subscribe, mode } = capabilities.appearance;
-  /** The last video that the player got `takes` and `after` of. Null: the frame did not load. */
+  /** The last video that the player got `takes` and `playlist` of. Null: the frame did not load. */
   const told = useRef<string | null | undefined>(null);
   const tell = (frame: HTMLIFrameElement): void => {
     if (video == null) return;
     told.current = video;
     if (takes != null) sendTakes(frame, takes);
-    if (after != null) sendAfter(frame, after);
+    if (playlist != null) sendPlaylist(frame, playlist);
   };
   return (
     <iframe
@@ -279,7 +279,7 @@ function VideoFrame({
       ref={(frame) => {
         if (frame == null) return undefined;
         if (told.current != null && told.current !== video) tell(frame);
-        return onPlayer(frame, { onWrite, onNarrator, onView, onNext });
+        return onPlayer(frame, { onWrite, onNarrator, onView, onVideo });
       }}
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
@@ -2026,18 +2026,21 @@ export function ListedProject({
   );
 }
 
+/** The next video of the playlist, for the top bar. */
+const nextOf = (playlist: VideoProps["playlist"]) => (playlist?.after.type === "video" ? playlist.after.next : null);
+
 /** The page of a player: the top bar and the frame, which fill the window less 4 rem, so the start of `below` is in view.
  * The Article and the Markdown are longer than the window. There, the frame goes to the end of the window and `below` does
  * not show, so only the text scrolls.
  *
- * After a click on the next video in the player, the player shows that video in the same document, so its sound can play. The
+ * After a click on another video in the player, the player shows that video in the same document, so its sound can play. The
  * page then visits that video and keeps its frame. Each other visit gives a new frame, paused. */
 function PlayerPage({
   capabilities,
   video,
   bar,
   frame,
-  onNext,
+  onVideo,
   below,
   children,
 }: {
@@ -2045,9 +2048,9 @@ function PlayerPage({
   /** What names the video: all around the frame starts again for another one. */
   readonly video: string;
   readonly bar: ReactNode;
-  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "video" | "onView" | "onNext">;
-  /** A person opened the next video in the player. */
-  readonly onNext?: (() => void) | null | undefined;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "video" | "onView" | "onVideo">;
+  /** A person opened another video in the player. */
+  readonly onVideo?: (() => void) | null | undefined;
   readonly below: ReactNode;
   /** The dialogs. */
   readonly children?: ReactNode | null | undefined;
@@ -2057,18 +2060,22 @@ function PlayerPage({
   const [loaded, setLoaded] = useState({ src: frame.src, videos: [frame.src] });
   // A URL that is not of these videos is a new load: for example, that of a new version of the video.
   const { src, videos } = loaded.videos.includes(frame.src) ? loaded : { src: frame.src, videos: [frame.src] };
-  /** The player shows the video of this page. After a click on the next video, it does not until the page of that one comes. */
+  /** The player shows the video of this page. After a click on another video, it does not until the page of that one comes. */
   const same = videos.at(-1) === frame.src;
   /** The view of the last message, and the frame that sent it: a new frame starts at the picture. */
   const [shown, setShown] = useState<{ src: string; view: ShownView }>({ src, view: "video" });
   const reads = shown.src === src && (shown.view === "article" || shown.view === "markdown");
-  const { after } = frame;
-  const openNext = (): void => {
-    if (!same || after == null || after.type === "end") return;
-    setLoaded({ src, videos: [...videos, after.next.files] });
-    onNext?.();
+  const { playlist } = frame;
+  const open = (localId: string): void => {
+    const after = playlist?.after;
+    const next = after == null || after.type === "end" ? [] : [after.next];
+    // The message can be false: only a video that the server gave opens.
+    const opened = [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
+    if (opened == null) return;
+    setLoaded({ src, videos: [...videos, opened.frame] });
+    onVideo?.();
     // The link that the person clicked is in the player.
-    capabilities.inertia.visit(after.next.link, { preserveState: true });
+    capabilities.inertia.visit(opened.link, { preserveState: true });
   };
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
@@ -2082,7 +2089,7 @@ function PlayerPage({
             src={src}
             video={same ? frame.src : null}
             onView={(view) => setShown({ src, view })}
-            onNext={openNext}
+            onVideo={open}
           />
         </main>
       </div>
@@ -2124,7 +2131,7 @@ export function Video({
   bar,
   head,
   frame,
-  after,
+  playlist,
   issues,
   draftIssues,
   closed,
@@ -2155,7 +2162,7 @@ export function Video({
     <PlayerPage
       capabilities={capabilities}
       video={video.linkId}
-      onNext={() => {
+      onVideo={() => {
         setAt(0);
         setWriting(false);
         way.forget();
@@ -2167,7 +2174,7 @@ export function Video({
             capabilities={capabilities}
             full
             data={bar}
-            next={after?.type === "video" ? after.next : null}
+            next={nextOf(playlist)}
             {...profileActions(capabilities, bar, url)}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           >
@@ -2194,7 +2201,7 @@ export function Video({
         title,
         src: frame,
         takes,
-        after,
+        playlist,
         onWrite: ({ chapterNumber, number }) => {
           if (takes == null) return;
           // The frame can send a false paragraph.
@@ -2559,7 +2566,7 @@ export function Watch({
   bar,
   head,
   frame,
-  after,
+  playlist,
 }: WatchProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
 }) {
@@ -2576,12 +2583,12 @@ export function Watch({
             capabilities={capabilities}
             full
             data={bar}
-            next={after?.type === "video" ? after.next : null}
+            next={nextOf(playlist)}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           />
         </>
       }
-      frame={{ title, src: frame, after }}
+      frame={{ title, src: frame, playlist }}
       below={
         <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
           <PageHeader

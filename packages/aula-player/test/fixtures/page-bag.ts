@@ -122,6 +122,7 @@ export interface FakePage {
 export const FILES: FilesLike = {
   start: { language: "en", root: null, videos: new Map(), live: null },
   listing: unused,
+  video: unused,
   clip: unused,
   music: null,
 };

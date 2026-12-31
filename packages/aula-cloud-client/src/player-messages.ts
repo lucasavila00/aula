@@ -1,19 +1,19 @@
 // The messages between the web app and the player in the frame of a video page
-// (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, what comes
-// after the video, and the paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do five things: ask the
+// (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, the
+// playlist of the video, and the paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do five things: ask the
 // server if it has a new version of the web app, open the dialog of an issue or of a comment on a paragraph that the page
-// knows, choose the voice whose times the page shows, hide the lists below the frame, and open the page of the next video,
-// which the server named.
+// knows, choose the voice whose times the page shows, hide the lists below the frame, and open the page of a video of the playlist,
+// which the server gave.
 
 import {
-  type AfterVideo,
-  type NextVideo,
+  type ListedVideo,
   type PageMessage,
   type PageMode,
   type PlayerMessage,
   readPlayerMessage,
   type Paragraph,
   type ShownView,
+  type VideoPlaylist,
   type Writing,
 } from "aula-contract";
 
@@ -36,9 +36,9 @@ export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send
 /** Tells the player in `frame` what a person can write on its video. */
 export const sendTakes = (frame: HTMLIFrameElement, what: Writing): void => send(frame, { type: "aula-takes", what });
 
-/** Tells the player in `frame` what comes after its video. */
-export const sendAfter = (frame: HTMLIFrameElement, after: AfterVideo<NextVideo>): void =>
-  send(frame, { type: "aula-after", after });
+/** Tells the player in `frame` the playlist of its video. */
+export const sendPlaylist = (frame: HTMLIFrameElement, playlist: VideoPlaylist<ListedVideo>): void =>
+  send(frame, { type: "aula-playlist", playlist });
 
 /** Moves the player of `document` to the paragraph `at`. */
 export function goTo(document: Document, at: Paragraph): void {
@@ -75,8 +75,8 @@ export interface PlayerHeard {
   readonly onNarrator?: ((narrator: string) => void) | null | undefined;
   /** The player shows this view now. */
   readonly onView: (view: ShownView) => void;
-  /** The player shows the next video now. */
-  readonly onNext: () => void;
+  /** The player says that it shows the video `localId` now. */
+  readonly onVideo: (localId: string) => void;
 }
 
 /** Calls the functions of `page` for the messages of the player in `frame`, until the function that it gives is
@@ -88,7 +88,7 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
     if (message?.type === "aula-write") page.onWrite?.(message.at);
     if (message?.type === "aula-narrator") page.onNarrator?.(message.narrator);
     if (message?.type === "aula-view") page.onView(message.view);
-    if (message?.type === "aula-next") page.onNext();
+    if (message?.type === "aula-video") page.onVideo(message.localId);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);

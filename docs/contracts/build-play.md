@@ -247,6 +247,8 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 
 The full player reads the view (the video, its article or its slides) from the URL of its page.
 
+The host also gives the `Start` of the full player as a JSON file: `start.json` in the folder of the page of the video, for example `https://videos.example.com/acme/s/5d1c…/first-week/start.json`. The player reads this file to open [another video of the playlist](#another-video-in-the-open-player).
+
 ### The start of a video
 
 The host can add a start to the URL of the page of a video:
@@ -284,20 +286,20 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
 | `aula-view` | The full player | The web app | The player shows this view now: `video`, `article`, `slides` or `markdown`. It says it when it opens, and at each change. |
-| `aula-next` | The full player | The web app | A person opened [the next video](#the-next-video-in-the-open-player): the player shows it now. The message does not name the video. |
+| `aula-video` | The full player | The web app | A person opened [another video](#another-video-in-the-open-player) of the playlist: the player shows it now. `localId` is its id. |
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
 | `aula-chapter` | The page of another site | The lite player of the embed page | Move to the start of this chapter: `chapter` is its id, or `chapterNumber` is its number, and 0 is the title card. With the two, the player reads only `chapter`. The player does not start and does not stop. It ignores a chapter that it does not have. Before it has its video, it keeps the last message. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
-| `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads, and after `aula-next`. |
-| `aula-after` | The web app | The full player | What comes [after the video](#what-comes-after-a-video). The web app sends it when the frame loads, and after `aula-next`. |
+| `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads, and after `aula-video`. |
+| `aula-playlist` | The web app | The full player | [The playlist of the video](#the-playlist-of-a-video). The web app sends it when the frame loads, and after `aula-video`. |
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
 - **Only the text scrolls in the Article and the Markdown.** The page then gives the frame all its height below the top bar, and hides what is below the frame. In the other views, the start of that is in the window.
 - With no `takes`, the lite player sends only `aula-file-missing`, and `aula-open` in a card. It sends nothing when its entry script is the missing file.
 - With no `chapters` in its start, the lite player listens to no message.
-- With no `aula-after`, the player shows nothing at the end of the video. The lite player gets no such message.
+- With no `aula-playlist`, the player shows no other video: no list, and nothing at the end of the video. The lite player gets no such message.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
 
 | Sender | The target origin | What the receiver checks |
@@ -309,6 +311,30 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 
 The receiver ignores a message that fails a check, and a message that it does not know. The page also ignores a paragraph that its own list does not have.
 
+### The playlist of a video
+
+A `VideoPlaylist` has the other videos that the player shows and opens. The site of `aula build` and aula-cloud have the same rule: it is the first playlist that has the video.
+
+| Field | Value |
+| --- | --- |
+| `title` | The title of the playlist |
+| `videos` | Each video of the playlist, in order, also the video of the player. Each one is a `ListedVideo`. |
+| `after` | [What comes after the video](#what-comes-after-a-video) |
+
+A `ListedVideo` has only what a list shows. A page with 100 videos then stays small, and the server reads the `PlayFile` of no other video.
+
+| Field | Value |
+| --- | --- |
+| `localId` | The id of the video in its project |
+| `title` | The title of the video |
+| `link` | The page of the video: a URL, or a path of the web app |
+| `frame` | The URL of the page of the full player with this video. It ends in `/`, and [`start.json`](#the-start-of-the-player) is in this folder. |
+| `still` | The URL of its picture |
+
+- The player shows the list next to the video, below the chapters. On a narrow screen, a row with the title and the position opens it. A playlist with one video shows no list.
+- All the videos are of the same build. A page of a draft or of a version gives the videos of that draft or version.
+- aula-cloud gives no playlist for an unlisted project to a person with no sign-in, and none to [an embed](public-urls.md#the-player-in-a-page-of-another-site): no title, no picture and no address of another video.
+
 ### What comes after a video
 
 An `AfterVideo` says what the player shows at the end of a video, of its article and of its slides. The site of `aula build` and aula-cloud have the same rule: the order is that of the page of the project, and a playlist with no video does not count.
@@ -319,31 +345,21 @@ An `AfterVideo` says what the player shows at the end of a video, of its article
 | `playlist` | The video is the last one of its playlist, and the project has another playlist | `next`: the first video of the next playlist, and `playlist`: the title of that playlist. After the last playlist comes the first one. |
 | `end` | The video is the last one of the only playlist | `playlist`: its title |
 
-A `next` is a `NextVideo`:
+A `next` is a `ListedVideo`.
 
-| Field | Value |
-| --- | --- |
-| `title` | The title of the video |
-| `link` | The page of the video: a URL, or a path of the web app |
-| `files` | The URL of the folder of its files, as in [the start](#the-start-of-the-player). In aula-cloud, the page of the full player with this video has the same URL. |
-| `player` | The `player` of its `PlayFile`. The player draws the picture from it. |
+### Another video in the open player
 
-- The two videos are of the same build. A page of a draft or of a version gives the next video of that draft or version.
-- aula-cloud gives nothing for an unlisted project to a person with no sign-in, and nothing to [an embed](public-urls.md#the-player-in-a-page-of-another-site): no title, no picture and no address of another video.
+A browser plays sound only in a document that a person clicked. So the frame of the web app does not load again for another video. A click in the list and a click on the next video at the end do the same.
 
-### The next video in the open player
+1. A person clicks a video.
+2. The player plays that video in the same document. It reads `start.json` of the video: that of the next video before the click, and that of each other video after the click. The voice, the speed, the captions and the full screen stay.
+3. The player forgets the last `aula-takes` and what comes after the video: they are about the video before. The list stays when it has the new video. It sends `aula-video`.
+4. The web app finds the `localId` in the playlist that its own server gave, and opens the `link` of that video. It ignores another `localId`. The address, the title and all around the frame are then those of the video. The element of the frame and its `src` stay.
+5. The web app sends `aula-takes` and `aula-playlist` of that video. Each later message is about it.
 
-A browser plays sound only in a document that a person clicked. So the frame of the web app does not load again for the next video.
-
-1. A person clicks the next video at the end of the video, of its article or of its slides.
-2. The player plays that video in the same document. It has what it needs from the last `aula-after`. The voice, the speed, the captions and the full screen stay.
-3. The player forgets the last `aula-takes` and `aula-after`: they are about the video before. It sends `aula-next`.
-4. The web app opens `link` of the `next` that its own server gave. The address, the title and all around the frame are then those of the next video. The element of the frame and its `src` stay.
-5. The web app sends `aula-takes` and `aula-after` of that video. Each later message is about it.
-
-- The player changes the URL of its frame to `files` of the next video. It adds no entry to the history of the browser: the web app adds the one entry.
+- The player changes the URL of its frame to `frame` of the video. It adds no entry to the history of the browser: the web app adds the one entry.
 - Back, Forward, a reload and each other link give a new frame, and the video is paused.
-- When the URL of the frame in the page of the next video is not `files`, the frame loads that URL. An example is a new version of the video that a person published in that moment.
+- When the URL of the frame in the page of the video is not `frame`, the frame loads that URL. An example is a new version of the video that a person published in that moment.
 - A click with a key, or with the middle button, opens `link` in a new tab, as each link does.
 
 ### The mode of the page

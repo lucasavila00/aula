@@ -22,6 +22,7 @@ import {
   type PlayFile,
   PLAYS,
   type Start,
+  START_FILE,
   START_ID,
 } from "aula-contract";
 import { VIEWS } from "aula-engine";
@@ -87,6 +88,8 @@ for (const { play } of videos) {
     files: `${ORIGIN}/player-site/videos/${FILES}/`,
     player: { ...player, voices: [...player.voices, SECOND] },
   };
+  mkdirSync(path.join(SITE, player.localId), { recursive: true });
+  writeFileSync(path.join(SITE, player.localId, START_FILE), JSON.stringify(start));
   const json = JSON.stringify(start).replaceAll("<", "\\u003c");
   const head = `<head><base href="${ORIGIN}/player-site/site/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script>`;
   for (const view of VIEWS) {

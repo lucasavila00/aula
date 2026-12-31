@@ -10,7 +10,9 @@ import {
   type PlayerVideo,
   type PlayFile,
   PLAYS,
+  type ListedVideo,
   type Start,
+  START_FILE,
   START_ID,
   type VideoTimes,
 } from "aula-contract";
@@ -88,20 +90,36 @@ export function playerPagePath(name: "full" | "lite", site: string): string {
   return `aula-npm/${file}`;
 }
 
-/** The start of the player of the video `id` of the host `site`, whose server is at `media`, for the web app at `app`. */
-function startOf(site: string, media: string, id: string, app: string): Start {
+/** The start of the player of the video `id` of the host `site`, for the web app at `app`. Its files are at the URL `files`. */
+function startOf(site: string, files: string, id: string, app: string): Start {
   const player = hostedVideos(site)[id];
   if (player == null) throw new Error(`the host has no video ${id}`);
-  return { app: new URL(app).origin, files: `${media}${id}/`, player };
+  return { app: new URL(app).origin, files, player };
 }
-export const videoStart = (media: string, id: string): Start => startOf(HOSTED_SITE, media, id, "http://127.0.0.1/");
+export const videoStart = (media: string, id: string): Start =>
+  startOf(HOSTED_SITE, `${media}${id}/`, id, "http://127.0.0.1/");
+
+/** The name of the picture of each video. */
+const pictures = (): ReadonlyMap<string, string> => {
+  const built: BuildJson = JSON.parse(readFileSync(join(videosOf(HOSTED_SITE), BUILD_JSON), "utf8"));
+  return new Map(built.result === "built" ? built.videos.map(({ id, picture }) => [id, picture]) : []);
+};
+
+/** The video `id` as a video of a playlist, for the page `link` of the web app. `root` is the URL of the site with its page:
+ * that of the media server, or `<media>key-<link id>/`. */
+export const listedVideo = (root: string, id: string, link: string): ListedVideo => ({
+  localId: id,
+  title: hostedVideos(HOSTED_SITE)[id]?.title ?? "",
+  link,
+  frame: `${root}${id}/`,
+  still: `${root}${root.includes("/key-") ? "" : `${id}/`}${pictures().get(id) ?? ""}`,
+});
 
 /** The name of the picture of the video. */
 export function videoPicture(): string {
-  const built: BuildJson = JSON.parse(readFileSync(join(videosOf(HOSTED_SITE), BUILD_JSON), "utf8"));
-  const video = built.result === "built" ? built.videos.find(({ id }) => id === VIDEO) : null;
-  if (video == null) throw new Error(`the host has no video ${VIDEO}`);
-  return video.picture;
+  const picture = pictures().get(VIDEO);
+  if (picture == null) throw new Error(`the host has no video ${VIDEO}`);
+  return picture;
 }
 
 /** The page of a video with the start `start`, as aula-cloud writes it. */
@@ -122,10 +140,26 @@ const hostedServer = async (
 ) => {
   const sounds = new Set(ids.flatMap((id) => soundsOf(site, id)));
   return siteServer(site, (path, response, request) => {
-    // The folder of a video of a public project is below its link id: `/key-<link id>/<video>/`.
-    const [, folder = "/", id = "", name = ""] = /^(\/(?:key-[^/]+\/)?)([^/]+)\/(.*)$/.exec(path) ?? [];
+    // A video of a public project is below its link id, as `<org>/v/<link id>/<site>/` of aula-cloud: its page is at
+    // `/key-<link id>/<video>/`, and its files are at `/key-<link id>/<name>`.
+    const [, key] = /^\/(key-[^/]+)\//.exec(path) ?? [];
+    const root = key == null ? "/" : `/${key}/`;
+    const [first = "", ...rest] = path.slice(root.length).split("/");
+    const inFolder = ids.includes(first);
+    const id = inFolder ? first : "";
+    const name = inFolder ? rest.join("/") : first;
     const view = path.endsWith("/");
-    if (ids.includes(id) && !view) {
+    const start = (): Start => {
+      const files = `http://${request.headers.host ?? ""}${root}${key == null ? `${id}/` : ""}`;
+      const of = startOf(site, files, id, app());
+      return voiced == null ? of : { ...of, player: voiced(of.player) };
+    };
+    if (inFolder && name === START_FILE) {
+      response.writeHead(200, { ...mediaHeaders(path), "Content-Type": "application/json" });
+      response.end(JSON.stringify(start()));
+      return true;
+    }
+    if ((key == null ? inFolder : !inFolder) && !view) {
       const file = fileOf(site, name);
       if (!sounds.has(name) && existsSync(file)) {
         response.writeHead(200, mediaHeaders(path));
@@ -156,8 +190,7 @@ const hostedServer = async (
     }
     response.writeHead(200, mediaHeaders(file));
     if (view) {
-      const start = startOf(site, `http://${request.headers.host ?? ""}${folder}`, id, app());
-      response.end(videoPage(site, voiced == null ? start : { ...start, player: voiced(start.player) }));
+      response.end(videoPage(site, start()));
     } else response.end(readFileSync(file));
     return true;
   });

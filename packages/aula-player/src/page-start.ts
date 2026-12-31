@@ -2,7 +2,7 @@
 // has it in its own data (page-data.ts). A host that writes the page of one video, as aula-cloud, has the element
 // `aula-start` in it (`Start` of docs/contracts/build-play.md). So the player asks no host for a list of files.
 
-import { type NextVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
+import { type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
 import type { PageFile, PageData } from "aula-engine/site";
 import { fault, type NarrationLanguage, VIEWS } from "aula-engine";
 
@@ -10,7 +10,7 @@ import { siteRoot } from "./route.ts";
 
 /** A video of the page: `files` is the absolute URL of the folder of its files (the name of a file comes after it), and
  * `player` is what the player reads of it. */
-export type PageVideo = Pick<NextVideo, "files" | "player">;
+export type PageVideo = Pick<Start, "files" | "player">;
 
 /** The start of a page. */
 export interface PageStart {
@@ -18,8 +18,8 @@ export interface PageStart {
   readonly language: NarrationLanguage;
   /** The absolute URL of the root of a static site. Null: the page of a host. */
   readonly root: string | null | undefined;
-  /** Each video of the page, by its `localId`. The page of a host starts with one, and gets the next one from the web app
-   * (`aula-after`). */
+  /** Each video of the page, by its `localId`. The page of a host starts with one, and gets each other one when it
+   * needs it (`FilesLike.start` and app.ts). */
   readonly videos: Map<string, PageVideo>;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
   readonly live: PageFile | null | undefined;
@@ -33,7 +33,11 @@ interface StartDocument {
 /** What the host of the page `document` wrote in the element `aula-start`. Null: a page of a static site. */
 export function hostStart(document: StartDocument): Start | null | undefined {
   const text = document.getElementById(START_ID)?.textContent;
-  if (text == null) return null;
+  return text == null ? null : startIn(text);
+}
+
+/** The start in the JSON `text` of a host. */
+export function startIn(text: string): Start {
   const start = readStart(text);
   if ("refused" in start) throw new Error(start.refused);
   return start.value;

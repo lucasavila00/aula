@@ -88,17 +88,20 @@ function Anchor({
   className,
   onActivate,
   dataId,
+  current,
   children,
 }: {
   readonly href: string;
   readonly className?: string | null | undefined;
   readonly onActivate?: (() => void) | null | undefined;
   readonly dataId?: string | null | undefined;
+  readonly current?: boolean | null | undefined;
   readonly children: ReactNode;
 }) {
   return (
     <a
       href={href}
+      {...(current === true ? { "aria-current": true } : {})}
       className={className ?? ""}
       {...(onActivate == null ? {} : { onClick: plainClick(onActivate) })}
       {...(dataId == null ? {} : { "data-id": dataId })}
@@ -114,17 +117,20 @@ export function PlayLink({
   video,
   href,
   className,
+  current,
   onActivate,
   children,
 }: {
   readonly video: string;
   readonly href: string;
   readonly className?: string | null | undefined;
+  /** The link is of the video of the page. */
+  readonly current?: boolean | null | undefined;
   readonly onActivate?: (() => void) | null | undefined;
   readonly children: ReactNode;
 }) {
   return (
-    <Anchor href={href} className={className} onActivate={onActivate} dataId={video}>
+    <Anchor href={href} className={className} current={current} onActivate={onActivate} dataId={video}>
       {children}
     </Anchor>
   );
@@ -141,7 +147,7 @@ export function Thumbnail({
   video: { localId, still },
   className,
 }: {
-  readonly video: PlaylistVideo;
+  readonly video: Pick<PlaylistVideo, "localId" | "still">;
   readonly className: string;
 }) {
   const none = still == null || still === "";

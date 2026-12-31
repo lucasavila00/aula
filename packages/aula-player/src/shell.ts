@@ -9,11 +9,11 @@
 // when the current chapter, block or word changes.
 
 import type { Readable } from "@tanstack/store";
+import type { ListedVideo, VideoPlaylist } from "aula-contract";
 
-import type { ShownAfter } from "./after-video.ts";
 import type { BuildFacts } from "./build-facts.ts";
 import type { Listing } from "aula-engine";
-import type { Videos } from "./saved/client.ts";
+import type { NextPicture } from "./saved/protocol.ts";
 import type { TimelineChapter } from "./saved/state.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
@@ -22,6 +22,7 @@ import type { Router } from "./route.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { UiEvent, UiState } from "./ui/state.ts";
+import type { ShownAfter } from "./video-playlist.ts";
 
 /** What the side column shows: the island writes it. */
 export interface SideState {
@@ -29,6 +30,10 @@ export interface SideState {
   listing: Listing | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
+  /** The playlist of the chosen video: the side column shows it. Null: none. */
+  playlist: Pick<VideoPlaylist<ListedVideo>, "title" | "videos"> | null | undefined;
+  /** The video that the viewer clicked, while the page gets what plays it. Null: none. */
+  opening: string | null | undefined;
   /** What comes after the chosen video: the end screen shows it. Null: nothing. */
   after: ShownAfter | null | undefined;
   /** The error of a clip that shows under the title block. */
@@ -57,6 +62,8 @@ export interface SideState {
 export const SIDE_START: SideState = {
   listing: null,
   chosen: null,
+  playlist: null,
+  opening: null,
   after: null,
   error: null,
   chapters: [],
@@ -91,8 +98,8 @@ export interface Shell {
   stills: () => Stills;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
-  /** Paints the picture of the next video (`picture` of saved/client.ts). */
-  picture: Videos["picture"];
+  /** Paints the picture of `next`, the next video, `width` pixels wide. */
+  picture: (next: ListedVideo, width: number) => Promise<NextPicture>;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** What made the player, in the Info dialog. */

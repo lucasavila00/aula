@@ -8,7 +8,6 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
 import type { Listing, NarrationLanguage } from "aula-engine";
-import { getVideosMemoized } from "../../src/saved/page-videos.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
@@ -208,7 +207,7 @@ export function pageShell(
   const shell = page.shell({
     stills: () => stills,
     slides: () => slides,
-    picture: (files, thumbnail, width) => getVideosMemoized(capabilities).picture(files, thumbnail, width),
+    picture: () => new Promise(() => undefined),
     splash: {
       settled: () => {
         settled.count += 1;
@@ -247,7 +246,7 @@ export async function openPage(
   );
   await router.load();
   // The view of the URL shows, and the slides follow it, as the app starts (app.ts).
-  const app = appRouter(router, null);
+  const app = appRouter(router);
   const placed = (): void => {
     const place = app.current();
     page.showView(place.view);

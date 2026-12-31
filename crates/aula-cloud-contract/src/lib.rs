@@ -69,7 +69,7 @@ use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
 };
-use aula_contract::{AfterVideo, Dollars, Finding, NextVideo, Start, Writing};
+use aula_contract::{Dollars, Finding, ListedVideo, Start, VideoPlaylist, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -2365,8 +2365,8 @@ data! {
         pub title: String,
         /// The URL of the frame.
         pub frame: String,
-        /// What comes after the video, in the same revision or version.
-        pub after: Option<AfterVideo<NextVideo>>,
+        /// The playlist of the video, in the same revision or version. Null when no playlist has the video.
+        pub playlist: Option<VideoPlaylist<ListedVideo>>,
         /// The link to share. Null on the page of a video of a draft or of a version.
         pub share: Option<Share>,
         /// The paragraphs of the video, in order.
@@ -2403,15 +2403,15 @@ data! {
         pub description: Option<String>,
     }
     /// The page of a published video of a public project, for a person with no sign-in who has its link. Only for a
-    /// listed project, it has the way up to the project and the next video.
+    /// listed project, it has the way up to the project and the playlist.
     pub struct WatchProps {
         /// The bar of a person with no sign-in.
         pub bar: TopBarData,
         pub head: PageHead,
         /// The URL of the frame.
         pub frame: String,
-        /// What comes after the video. Null when the project is not listed.
-        pub after: Option<AfterVideo<NextVideo>>,
+        /// The playlist of the video. Null when the project is not listed.
+        pub playlist: Option<VideoPlaylist<ListedVideo>>,
     }
     /// The home page of a person with no sign-in, when a listed project has a published video.
     pub struct ListedHomeProps {

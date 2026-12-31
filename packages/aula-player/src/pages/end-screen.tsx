@@ -1,5 +1,5 @@
 // The screen at the end of a video: the next video, or the message after the last video of the only playlist
-// (after-video.ts). It is one component with one layout: over the picture of the player, at the end of the article, and as
+// (video-playlist.ts). It is one component with one layout: over the picture of the player, at the end of the article, and as
 // the last slide. It shows nothing when nothing comes after the video, as on the page of an unlisted project.
 //
 // All of the next video is one link. A plain click plays the video in this document, on a static site and in the frame of
@@ -13,7 +13,7 @@
 import { PlayIcon, QueueIcon } from "@phosphor-icons/react";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import type { NextVideo } from "aula-contract";
+import type { ListedVideo } from "aula-contract";
 import { plainClick } from "aula-ui/plain-click";
 import { useState } from "react";
 
@@ -60,7 +60,7 @@ const SIZES = {
 } as const;
 
 /** The size of the next video `next` with the title `playlist` of its playlist, when it is of another one. */
-function sizeOf(next: NextVideo, playlist: string | null | undefined): keyof typeof SIZES {
+function sizeOf(next: ListedVideo, playlist: string | null | undefined): keyof typeof SIZES {
   if (next.title.length > 90 || (playlist?.length ?? 0) > 40) return "longer";
   return next.title.length > 48 ? "long" : "usual";
 }
@@ -89,7 +89,7 @@ function Next({
 }: {
   shell: Pick<Shell, EndScreenShell>;
   place: EndPlace;
-  next: NextVideo;
+  next: ListedVideo;
   /** Its number in the playlist. Null: it is of another playlist. */
   number: number | null | undefined;
   /** The title of its playlist, when it is another one. */
@@ -101,10 +101,14 @@ function Next({
   const paints = (canvas: HTMLCanvasElement | null | undefined): (() => void) =>
     canvas == null
       ? () => undefined
-      : paintNextPicture(picture, canvas, next, (field) => {
-          setColor(field.color);
-          setPale(field.pale);
-        });
+      : paintNextPicture(
+          (width) => picture(next, width),
+          canvas,
+          (field) => {
+            setColor(field.color);
+            setPale(field.pale);
+          },
+        );
   const size = sizeOf(next, playlist);
   return (
     <div
@@ -115,7 +119,7 @@ function Next({
       <a
         href={next.link}
         onClick={plainClick(() => {
-          shell.playback.choose(next.player.localId);
+          shell.playback.choose(next.localId);
         })}
         className={`group/next cursor-pointer no-underline ${pale ? "text-stage focus-visible:after:border-accent-fill" : "text-white focus-visible:after:border-focus"} ${CONTENT[place]} ${COLUMNS} ${SIZES[size]} ${FOCUS}`}
       >

@@ -16,7 +16,7 @@ import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
-import type { NextVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
+import type { ListedVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
@@ -37,7 +37,7 @@ export interface TopBarProps {
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
   /** The video after the one of the page, in its playlist. */
-  readonly next?: Pick<NextVideo, "title" | "link"> | null | undefined;
+  readonly next?: Pick<ListedVideo, "title" | "link"> | null | undefined;
   /** What the page adds before the avatar. */
   readonly children?: ReactNode | null | undefined;
 }

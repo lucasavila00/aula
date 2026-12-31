@@ -34,3 +34,19 @@ fn after_a_video_comes_the_next_one_of_the_project() {
     let one: &[(_, &[_])] = &[("Banks", &["a"]), ("Later", &[])];
     assert_eq!(after(one, "a"), Some(AfterVideo::End { playlist: "Banks".into() }));
 }
+
+#[test]
+fn the_playlist_of_a_video_is_the_first_one_that_has_it() {
+    let playlists = [("Banks", vec!["a", "b"]), ("Money", vec!["c", "b"])];
+    let of = |video: &str| VideoPlaylist::of(&playlists, |one| *one == video);
+    let playlist = |title: &str, videos: &[&'static str], after| VideoPlaylist {
+        title: title.to_owned(),
+        videos: videos.to_vec(),
+        after,
+    };
+    let next = AfterVideo::Playlist { playlist: "Money".into(), next: "c" };
+    assert_eq!(of("b"), Some(playlist("Banks", &["a", "b"], next)));
+    let next = AfterVideo::Video { number: 2, next: "b" };
+    assert_eq!(of("c"), Some(playlist("Money", &["c", "b"], next)));
+    assert_eq!(of("d"), None);
+}

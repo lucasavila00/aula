@@ -272,11 +272,11 @@ test("on the page of a host, another video is in the place of the one before in 
   const history = createMemoryHistory({ initialEntries: ["/v/key-a/ab/intro/article/"] });
   const router = siteRouter(pageShell({}, null, [], "en").shell, new URL("https://host.example/v/key-a/ab/"), history);
   await router.load();
-  const app = appRouter(router, (id) => new URL(`https://host.example/v/key-of-${id}/ab/`));
+  const app = appRouter(router);
   const moved = new Promise<void>((resolve) => {
     app.changed(resolve);
   });
-  app.push("goodhart");
+  app.push("goodhart", "https://host.example/v/key-of-goodhart/ab/goodhart/");
   await moved;
   expect(history.location.pathname).toBe("/v/key-of-goodhart/ab/goodhart/");
   expect(app.current()).toEqual({ video: "goodhart", view: "video" });

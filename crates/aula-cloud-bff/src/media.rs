@@ -10,14 +10,16 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::stored::file_key;
-use aula_contract::Start;
+use aula_contract::{START_FILE, Start};
 use aula_site::{ViewName, content_type, video_page};
+use axum::Json;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+use serde_json::Value;
 use tokio_util::io::ReaderStream;
 
 use crate::answer::{Failure, text};
@@ -96,6 +98,11 @@ pub async fn watch_file(
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
             return player_page(&app.server, &folder, view, played).await;
         }
+        Some(OpenedFile::Start(played)) => {
+            let folder =
+                WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
+            return Ok(Json(start_of(&app.server, &folder, played.player)).into_response());
+        }
         Some(OpenedFile::File(file)) => {
             stored(&app.server.store.bucket, &headers, &path, file).await?
         }
@@ -146,6 +153,14 @@ pub async fn site_file(
             played,
         )
         .await;
+    }
+    if let (Access::Open, Some((video, START_FILE))) = (&access, path.split_once('/')) {
+        let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
+        let Some(of) = found.video(video) else { return Ok(not_found()) };
+        let player = server.play(of).await?.player;
+        let folder =
+            SITE_FILE.href(&SiteFilePath { org: address, site, path: format!("{video}/") });
+        return Ok(Json(start_of(server, &folder, player)).into_response());
     }
     with_access(server, &headers, &site, &path, access, "sign in to watch this video").await
 }
@@ -210,6 +225,13 @@ pub fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
 
+/// The start of the full player with the video `player`. `folder` is the path of its files.
+fn start_of(server: &Server, folder: &str, player: Value) -> Start {
+    let app = server.config.app_url.url.clone();
+    let files = format!("{app}{folder}");
+    Start { files, app, player, takes: None, fills: None, page: None, chapters: None }
+}
+
 /// The page of a video: the full player of the aula version of its build. `folder` is the path of its files, and `view` what
 /// the page shows.
 async fn player_page(
@@ -218,9 +240,7 @@ async fn player_page(
     view: ViewName,
     Played { aula, player, picture, title }: Played,
 ) -> Result<Response, Failure> {
-    let app = server.config.app_url.url.clone();
-    let files = format!("{app}{folder}");
-    let start = Start { files, app, player, takes: None, fills: None, page: None, chapters: None };
+    let start = start_of(server, folder, player);
     // The article and the slides have another loading screen.
     let still = (view == ViewName::Video).then_some(Still { picture: &picture, title: &title });
     let full = players::player(&server.store.bucket, &aula).await?.full;

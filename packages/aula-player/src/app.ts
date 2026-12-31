@@ -20,7 +20,6 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
-import { afterVideo } from "./after-video.ts";
 import { type PageStart, videoOf } from "./page-start.ts";
 import { BUILD_FACTS } from "./build-facts.ts";
 import type { PageIo } from "./capabilities.ts";
@@ -31,7 +30,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Paragraph, ShownView, Writing } from "aula-contract";
+import type { ListedVideo, Paragraph, ShownView, Writing } from "aula-contract";
 import { playerBugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";
@@ -43,6 +42,7 @@ import { getStillsMemoized } from "./stills.ts";
 import { pageRenderer } from "./render/client.ts";
 import { getVideosMemoized } from "./saved/page-videos.ts";
 import { getVoiceStartedMemoized } from "./voice/start.ts";
+import { videoPlaylist } from "./video-playlist.ts";
 import { stopWorkers } from "./workers/page-workers.ts";
 import { readSettings } from "./settings.ts";
 import { opensPart, setting, showsMarkdown, shownVoice, type UiState, voiceFacts } from "./ui/state.ts";
@@ -211,7 +211,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         if (site.live != null) void getVoiceStartedMemoized(capabilities, site.live);
         page.pick(effect.name);
         if (state.kind === "open" && state.list.kind === "listed" && site.root != null)
-          page.after(afterVideo(site, state.list.listing, site.root, effect.name));
+          page.playlist(videoPlaylist(state.list.listing, site.root, effect.name));
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
         return;
@@ -278,14 +278,20 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     void checkVideo();
   };
   const { webApp, card } = capabilities.page;
-  webApp?.onAfter((after) => {
-    page.after(after);
-    if (after.type === "end") return;
-    // The page can play the next video from now.
-    const { files, player: played } = after.next;
-    site.videos.set(played.localId, { files, player: played });
-    videos.add({ files, player: played });
-    void list();
+  /** Gets what plays the video `one`, when the page does not have it: only the page of a host starts with one video. */
+  const ready = ({ localId, frame }: ListedVideo): Promise<void> =>
+    once(capabilities, `video ${localId}`, async () => {
+      if (site.videos.has(localId)) return;
+      const files = capabilities.files.files() ?? fault("the page has no files", "report it");
+      const video = await files.video(frame);
+      site.videos.set(localId, video);
+      videos.add(video);
+      await list();
+    });
+  webApp?.onPlaylist((playlist) => {
+    page.playlist(playlist);
+    // So the next video plays at once, and its picture is ready at the end.
+    if (playlist.after.type !== "end") void ready(playlist.after.next);
   });
   const around = webApp ?? card;
   if (around != null) {
@@ -396,13 +402,38 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       return part;
     });
   /** Puts the URL of the player of the video `name` in the history. */
-  const push = async (name: string): Promise<void> => {
-    (await react()).router.push(name);
+  const push = async (name: string, frame?: string | null | undefined): Promise<void> => {
+    (await react()).router.push(name, frame);
+  };
+  /** The video of the last click. */
+  let clicked: string | null | undefined = null;
+  /** The viewer clicked the video `name`: it plays, and the URL of its player goes into the history. */
+  const choose = async (name: string): Promise<void> => {
+    clicked = name;
+    const one = page.listed(name);
+    const missing = one != null && !site.videos.has(name) ? one : null;
+    page.opening(missing?.localId);
+    if (missing != null) {
+      player.pause();
+      await ready(missing);
+      if (clicked !== name) return;
+    }
+    const again = chosenVideo() === name;
+    send({ type: "chose", name });
+    void push(name, webApp == null ? null : one?.frame);
+    if (webApp == null || again) return;
+    // What the web app said is of the video before. It says it again for this one.
+    page.unknown(name);
+    webApp.opened(name);
   };
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
-    picture: (files, thumbnail, width) => videos.picture(files, thumbnail, width),
+    picture: async (ofList, width) => {
+      await ready(ofList);
+      const { files, player: played } = videoOf(site, ofList.localId);
+      return videos.picture(files, played.thumbnail, width);
+    },
     splash: {
       settled: () => {
         splash.end();
@@ -427,15 +458,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         // The article and the slides hide the player.
         if (shown.video != null && shown.view !== "video") void push(shown.video);
       });
-      // A click on a video chooses it and puts the URL of its player in the history.
       page.onViewerChoice = (name) => {
-        send({ type: "chose", name });
-        void push(name);
-        if (webApp == null) return;
-        // What the web app said is of the video before. It says it again for this one.
-        page.after(null);
-        page.takesNothing();
-        webApp.next();
+        void choose(name);
       };
       void list();
     },

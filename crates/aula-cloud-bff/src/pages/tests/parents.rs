@@ -45,7 +45,7 @@ async fn the_arrow_of_a_video_goes_to_the_parent_that_its_url_names() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn after_a_video_comes_the_next_one_of_the_same_revision_or_version() {
+async fn the_playlist_of_a_video_is_that_of_the_same_revision_or_version() {
     let finance = Finance::new().await;
     let install = &finance.install;
     let (bonds, loans) = (finance.link_id("bonds").await, finance.link_id("loans").await);
@@ -58,15 +58,26 @@ async fn after_a_video_comes_the_next_one_of_the_same_revision_or_version() {
         (format!("/acme/v/{bonds}"), format!("/acme/v/{loans}")),
     ] {
         let (_, props) = install.page(&first).await;
-        let after = &props["after"];
+        let playlist = &props["playlist"];
+        let after = &playlist["after"];
         assert_eq!((&after["type"], &after["number"]), (&json!("video"), &json!(2)));
         let next = &after["next"];
         assert_eq!((&next["title"], &next["link"]), (&json!("How loans work"), &json!(second)));
-        // The player paints the picture of the next video from its files.
         let (_, of_next) = install.page(&second).await;
-        assert_eq!(next["files"], of_next["frame"]);
-        assert_eq!(next["player"], json!({ "of the player": "loans" }));
-        assert_eq!(of_next["after"], json!({ "type": "end", "playlist": "Money" }));
+        assert_eq!(next["frame"], of_next["frame"]);
+        assert_eq!(of_next["playlist"]["after"], json!({ "type": "end", "playlist": "Money" }));
+        // Each page has all the videos of the playlist.
+        assert_eq!(playlist["title"], "Money");
+        assert_eq!((&playlist["videos"][0]["link"], &playlist["videos"][1]), (&json!(first), next));
+        assert_eq!(playlist["videos"], of_next["playlist"]["videos"]);
+        // The player reads the rest of the next video from its start.
+        let start = format!("{}start.json", path(&next["frame"]));
+        let start = install.send(&start, &[("cookie", "aula-session=ana")]).await;
+        assert_eq!(start.headers()["cache-control"], "private, no-store");
+        let start = to_bytes(start.into_body(), usize::MAX).await.unwrap();
+        let start: Value = serde_json::from_slice(&start).unwrap();
+        assert_eq!(start["player"], json!({ "of the player": "loans" }));
+        assert_eq!(start["files"], next["frame"]);
     }
 }
 

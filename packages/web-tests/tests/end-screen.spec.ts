@@ -4,7 +4,7 @@ import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { SPANISH_PORT } from "../sites.ts";
 
-// The screen at the end of a video, of its article and of its slides, on the site of the fixtures, which has some playlists, and
+// The playlist next to a video, and the screen at the end of a video, of its article and of its slides, on the site of the fixtures, which has some playlists, and
 // on the site of the Spanish fixture, which has one playlist with one video. video-page.spec.ts has the same screen in aula-cloud.
 
 const SPANISH = `http://127.0.0.1:${SPANISH_PORT}/language-es/`;
@@ -67,6 +67,46 @@ test("after the last video of a playlist comes the first one of the next playlis
   await expect(next).toBeVisible();
   await next.click();
   await expect(page).toHaveURL(/\/short-dot\/$/);
+});
+
+test("a click on a video of the playlist plays it in the same document, and Back opens the one before paused", async ({
+  page,
+}) => {
+  await page.goto("first-video/");
+  const list = page.getByRole("navigation", { name: "Basics", exact: true });
+  const position = list.locator(".place").filter({ visible: true });
+  await expect(position).toHaveText("3 of 4");
+  await expect(list.locator("[aria-current]")).toHaveText("First Video");
+  await page.locator("html").evaluate((html) => {
+    html.dataset["mark"] = "the first load";
+  });
+  const last = list.getByRole("link", { name: "A light theme" });
+  await expect(last).toHaveAttribute("href", /\/light-theme\/$/);
+  await last.click();
+  await expect(page).toHaveURL(/\/light-theme\/$/);
+  await expect(position).toHaveText("4 of 4");
+  await expect(list.locator("[aria-current]")).toHaveText("A light theme");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-mark", "the first load");
+  await page.goBack();
+  await expect(position).toHaveText("3 of 4");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+
+  // On a phone, a row with the position opens the list, and a click on a video closes it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = list.getByRole("button", { name: "Basics 3 of 4" });
+  await expect(last).toBeHidden();
+  await row.click();
+  await last.click();
+  await expect(page).toHaveURL(/\/light-theme\/$/);
+  await expect(last).toBeHidden();
+  await expect(position).toHaveText("4 of 4");
+});
+
+test("a playlist with one video shows no list @chromium", async ({ page }) => {
+  await page.goto(SPANISH);
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await expect(page.locator(".playlist")).toHaveCount(0);
 });
 
 test("after the last video of the only playlist, there is a message with no link", async ({ page }) => {
