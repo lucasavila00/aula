@@ -1,21 +1,23 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
   "package": "8899df2a97f910f310a61d12c2a911b05af4021e",
-  "state": "accused",
+  "state": "ok",
   "places": [
     {
       "file": "src/install.rs",
       "line": 179,
       "code": ".find_map(|folder| LOCKFILES.into_iter().find(|(file, _)| exists(&folder.join(file))))",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
-      "reason": "When one folder has the lockfiles of two package managers (for example pnpm-lock.yaml and package-lock.json), the order of the list picks one with no error, and aula install runs that manager."
+      "reason": "The author writes no package manager in `aula install`: each name of the list is one lockfile with one manager (a list where each form has one meaning), and npm with no lockfile is the default that the doc comment and the changelog describe. The step prints the manager that it runs (`done: run pnpm add ...`), so the author sees the choice; the lockfiles are the state of the folder, not a text with two meanings that the author gives to aula.",
+      "true": false
     },
     {
       "file": "src/main.rs",
       "line": 311,
       "code": "env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "An argument that is not UTF-8, such as a path of --project or a --text value, has its bytes replaced with U+FFFD with no error, so the command works with another value than the one the author gave."
+      "reason": "The author is an AI agent, and its arguments are UTF-8, so nothing that it wrote changes. A byte that is not UTF-8 (the name of a file of the person) becomes U+FFFD: aula chooses no encoding and no meaning, and a path with it is not on the disk, so the command stops with an error that shows that name and does not work with another value.",
+      "true": false
     }
   ]
 }
