@@ -29,6 +29,7 @@ use crate::pages::changes::Before;
 use crate::pages::video::watch_href;
 use crate::pages::view::video_at;
 use crate::paging::page;
+use crate::projects::takes_new_work;
 use crate::roles::Allowed;
 use crate::server::Server;
 use crate::sites::Said;
@@ -265,7 +266,7 @@ macro_rules! listed_issues {
 /// What a person can write on a video of `draft`, or on a published video with no `draft`: the write button of the player writes
 /// it. `None`: nothing.
 pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Option<Writing> {
-    project.takes_new_work().ok()?;
+    takes_new_work(project).ok()?;
     match draft.map(DraftRow::state) {
         None => Some(Writing::Issue),
         Some(DraftState::Open) => Some(Writing::Comment),
@@ -853,7 +854,7 @@ impl Server {
         let platform = by.column();
         let id = Uuid::new_v4().to_string();
         let mut change = self.store.database.begin().await?;
-        if let Err(why) = lock(&mut change, &project.id).await?.takes_new_work() {
+        if let Err(why) = takes_new_work(&lock(&mut change, &project.id).await?) {
             return Ok(Err(why));
         }
         sqlx::query!(

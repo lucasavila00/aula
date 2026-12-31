@@ -4,13 +4,13 @@
 //!
 //! [`Server::readable`] gives the project of an address from outside to a person, for a page, a tool and an action. An archived one is only for
 //! a [`Reader`] who can read it. [`Server::readable_projects`] is the same for a list, and [`Server::unarchived_projects`] is for the
-//! lists of an organization that have no archived one. An archived project takes no new work: `Project::takes_new_work`.
+//! lists of an organization that have no archived one. An archived project takes no new work: [`takes_new_work`].
 //!
 //! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one organization.
 
 use aula_cloud_store::activity::{Action, Actor, record};
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::projects::{Address, Project, ProjectId};
+use aula_cloud_store::projects::{Address, NotAnAddress, Project, ProjectId};
 use aula_cloud_values::Visibility;
 use aula_cloud_values::s2s::MakeRepository;
 use sqlx::Result;
@@ -22,6 +22,24 @@ use crate::server::Server;
 /// The text for a person or an agent that asked for `address`, when they can read no project there.
 pub fn no_project(address: &str) -> String {
     format!("there is no project {address}")
+}
+
+/// Why an archived project takes no new work: a push, an issue, a comment or a change of its settings (ADR 83). Only these four
+/// ask it.
+pub fn takes_new_work(project: &Project) -> Result<(), String> {
+    match project.archived {
+        None => Ok(()),
+        Some(_) => Err(format!("the project {} is archived", project.path())),
+    }
+}
+
+/// Why a text cannot be an address of a project or of an organization, for a person or an agent.
+pub fn no_address(why: NotAnAddress) -> String {
+    let rule = "an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit";
+    match why {
+        NotAnAddress::Wrong => format!("The address is not correct: {rule}."),
+        NotAnAddress::Capitals { lower } => format!("Use the address {lower}: {rule}."),
+    }
 }
 
 /// The text of the column `visibility`.

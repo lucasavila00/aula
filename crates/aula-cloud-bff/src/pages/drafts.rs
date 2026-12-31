@@ -14,9 +14,9 @@ use aula_cloud_store::records::{
     newest, not_publishable,
 };
 use aula_cloud_store::stored::SiteFile;
-use aula_cloud_store::tasks::NO_PERSON;
 use aula_cloud_values::DraftState;
 use aula_cloud_values::git::{Commit, CommitId, Squashed};
+use aula_cloud_values::pushes::NO_PERSON;
 use aula_cloud_values::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
 use aula_inertia::{Reply, Request, redirect};
 

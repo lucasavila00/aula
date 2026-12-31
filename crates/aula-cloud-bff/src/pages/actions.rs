@@ -24,6 +24,7 @@ use crate::answer::Failure;
 use crate::comments::{CommentOn, NO_TEXT, Write};
 use crate::issues::{NewIssue, Sentence, WrittenText};
 use crate::limits::no_build;
+use crate::projects::no_address;
 use crate::records::clean_name;
 use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
@@ -90,7 +91,8 @@ pub async fn create(
     _: Request,
     body: CreateProject,
 ) -> Result<Reply, Reply> {
-    let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
+    let (name, address) =
+        (clean_name(&body.name), Address::parse(&body.address).map_err(no_address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app
             .server
@@ -113,7 +115,8 @@ pub async fn rename(
 ) -> Result<Reply, Reply> {
     let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
+    let (name, address) =
+        (clean_name(&body.name), Address::parse(&body.new_address).map_err(no_address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app.server.rename_project(&project, &name, address, &allowed).await?
     {

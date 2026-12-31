@@ -23,7 +23,7 @@ use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 use crate::Store;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
-use crate::runs::{RunId, why};
+use crate::runs::RunId;
 use crate::tasks::TaskId;
 
 /// A run of a build, with its build.
@@ -69,13 +69,6 @@ pub struct Build {
     pub ended_at: Option<DateTime<Utc>>,
     /// The email of the person who stopped it.
     pub stopped_by: Option<String>,
-}
-
-impl Build {
-    /// Why it did not pass, in one line.
-    pub fn why(&self) -> Option<String> {
-        why(self.stopped_by.as_deref(), self.error.as_deref())
-    }
 }
 
 /// The newest build of a commit, whatever its state.

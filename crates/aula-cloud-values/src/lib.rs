@@ -1,5 +1,5 @@
 //! The values of aula-cloud: the closed lists of its rows, such as the state of a run or the role of a person, and the values
-//! of git. It also has the calls between its two servers.
+//! of git. It also has the calls between its two servers, and the sentences that both servers say.
 //!
 //! | Module | What it has |
 //! | --- | --- |
@@ -9,6 +9,7 @@
 //! | `roles` | The roles, the rights, and the one table of which role has which right |
 //! | `settings` | The name of each setting of the install, and the ways to connect an agent |
 //! | `git` | What a repository has: a commit, a published version, a changed file |
+//! | `pushes` | What the agent of a person reads after a push |
 //! | `s2s` | The calls of the frontend server to the git + build server |
 //!
 //! It is a separate crate because the store writes these values in its rows, the two servers decide with them, the git
@@ -24,6 +25,7 @@
 mod actions;
 pub mod git;
 mod projects;
+pub mod pushes;
 mod roles;
 mod runs;
 pub mod s2s;

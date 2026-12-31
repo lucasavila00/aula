@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use crate::answer::Failure;
 use crate::issues::{InRevision, Sentence, WrittenText};
+use crate::projects::takes_new_work;
 use crate::server::Server;
 
 /// Why a comment or an answer with no text is refused.
@@ -170,7 +171,7 @@ impl Server {
         };
         let head = &draft.newest.commit;
         if matches!(write, Write::Start(_) | Write::Answer(_))
-            && let Err(why) = project.takes_new_work()
+            && let Err(why) = takes_new_work(project)
         {
             return refused(why);
         }

@@ -74,17 +74,12 @@ pub struct Run {
     pub next_by_server: bool,
     /// The email of the person who asked.
     pub person: String,
+    /// The first line of its error.
+    pub error: Option<String>,
+    /// The email of the person who stopped it.
+    pub stopped_by: Option<String>,
     asked_by: PersonId,
     platform: String,
-    error: Option<String>,
-    stopped_by: Option<String>,
-}
-
-/// Why a run did not pass, in one line: `stopped_by` is the email of the person who stopped it, and `error` the first line of its
-/// error.
-pub fn why(stopped_by: Option<&str>, error: Option<&str>) -> Option<String> {
-    let stopped = stopped_by.map(|person| format!("stopped by {person}"));
-    stopped.or_else(|| error.map(str::to_owned))
 }
 
 impl Run {
@@ -138,11 +133,6 @@ impl Run {
             Some(id) => Self::read(change, id).await,
             None => Ok(None),
         }
-    }
-
-    /// Why it did not pass, in one line.
-    pub fn why(&self) -> Option<String> {
-        why(self.stopped_by.as_deref(), self.error.as_deref())
     }
 
     /// Starts the next run of its task at the top of the queue, after a stop of the server ended this one. `stalled` is how many

@@ -8,6 +8,7 @@ use aula_cloud_store::records::DraftRow;
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::{Task, one_at_a_time};
 use aula_cloud_values::git::CommitId;
+use aula_cloud_values::pushes::call_draft;
 use aula_git_server::{Head, Push};
 
 use crate::GitBuild;
@@ -92,7 +93,7 @@ impl GitBuild {
         let project = self.store.project(&project).await?;
         let mut lines = Vec::new();
         if let Some((build, run)) = started {
-            let next = self.store.next_call(&project, &build, run).await?;
+            let next = call_draft(&project.path(), &draft.branch);
             lines.push(format!("{}, run {run}. {next}", build.name()));
         }
         lines.extend(waits);

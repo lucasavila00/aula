@@ -47,18 +47,20 @@ use crate::log::plain;
 use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::root;
 use crate::paging::page;
-use crate::projects::no_project;
+use crate::projects::{no_address, no_project};
 use crate::records::clean_name;
 use crate::revisions::ready;
 use crate::roles::{Allowed, Member};
-use crate::runs::ReadRun;
+use crate::runs::{ReadRun, why};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::{builds, card, limits};
 
 mod projects;
+mod results;
 
 use projects::issues_text;
+use results::no_retry;
 
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
@@ -661,7 +663,7 @@ impl Tools {
             write!(text, ", {}", duration_text(took.num_seconds()))?;
         }
         write!(text, ". {} asked for it.", run.person)?;
-        if let Some(why) = run.why() {
+        if let Some(why) = why(run.stopped_by.as_deref(), run.error.as_deref()) {
             write!(text, "\n{why}")?;
         }
         if let Some(next) = run.next {
@@ -669,11 +671,10 @@ impl Tools {
         } else if !state.is_active() && self.server.store.can_retry(task).await? {
             write!(text, "\nTo do it again, call retry with {id}.")?;
         }
-        if *state == RunState::Passed {
-            let tool = self.server.store.result_tool(&project, task).await?;
-            if let Some(call) = tool.call(&project, task) {
-                write!(text, "\n{call}")?;
-            }
+        if *state == RunState::Passed
+            && let Some(call) = self.server.result_call(&project, task).await?
+        {
+            write!(text, "\n{call}")?;
         }
         let (lines, _) = self.server.log(*id, 0).await?;
         let first = lines.len().saturating_sub(LINES_OF_RUN);
@@ -701,9 +702,9 @@ impl Tools {
         }
         let next = match server.store.retry(project, task, by).await? {
             Ok(next) => next,
-            Err(why) => return refused(why),
+            Err(why) => return refused(no_retry(task, why)),
         };
-        let call = server.store.next_call(project, task, next).await?;
+        let call = server.next_call(project, task, next).await?;
         Ok(Ok(format!("{task}, run {next}. {call}")))
     }
 
@@ -722,7 +723,8 @@ impl Tools {
         }
         // It can have its end from after the read.
         let ended = store.run(found.id).await?.unwrap_or(found);
-        let why = ended.why().map(|why| format!(", {why}")).unwrap_or_default();
+        let why = why(ended.stopped_by.as_deref(), ended.error.as_deref());
+        let why = why.map(|why| format!(", {why}")).unwrap_or_default();
         let next = ended.next.map(|next| format!(" Run {next} is the next run of {name}."));
         Ok(Ok(format!(
             "run {run} ended before: {}{why}. Nothing changed.{}",
@@ -830,7 +832,7 @@ impl Tools {
             _ => false,
         };
         let ready = if ready { "The file is ready. " } else { "" };
-        let call = self.server.store.next_call(&project, &task, run).await?;
+        let call = self.server.next_call(&project, &task, run).await?;
         Ok(Ok(format!("{task}, run {run}. {ready}{call}")))
     }
 
@@ -1178,7 +1180,7 @@ impl Tools {
         };
         let address = match Address::parse(address) {
             Ok(address) => address,
-            Err(refused) => return Ok(Err(refused)),
+            Err(why) => return Ok(Err(no_address(why))),
         };
         let org = &member.org;
         let path = format!("{}/{address}", org.address);
