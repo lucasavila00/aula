@@ -3666,8 +3666,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "Archive project" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
-    // The danger button ends its gradient on aula's error red (#2218).
-    await expectWhiteText(archiveDialog.getByRole("button", { name: "Archive project" }), "--aula-error");
+    // The danger button has its own fill for white text (ADR 37).
+    await expectWhiteText(archiveDialog.getByRole("button", { name: "Archive project" }), "--aula-error-fill");
     await archiveDialog.getByRole("button", { name: "Archive project" }).click();
     await page.waitForURL(ORG);
     await expect(section("onboarding")).toBeHidden();

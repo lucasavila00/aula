@@ -165,7 +165,8 @@ const {
 }: Record<"narration" | "narrationOfMember" | "narrationPlain", NarrationProps> = await happyPath("narration");
 const { orgs }: { orgs: OrgsProps } = await happyPath("data");
 const { people }: { people: PeopleProps } = await happyPath("people");
-const { orgSettings }: { orgSettings: OrgSettingsProps } = await happyPath("org-settings");
+const { orgSettings, orgSettingsOfAdmin }: Record<"orgSettings" | "orgSettingsOfAdmin", OrgSettingsProps> =
+  await happyPath("org-settings");
 const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights"> } = await happyPath("roles");
 const {
   homeOfBen,
@@ -1795,44 +1796,46 @@ const settled = (page: Page): Promise<void> =>
       }),
   );
 
+const PROJECT = "/acme/projects/demo-videos";
+/** A page of almost each component of the web app. */
+const OPENED: Record<string, [component: string, props: object]> = {
+  "/": ["Orgs", orgs],
+  "/listed": ["ListedHome", listedHome],
+  "/listed/projects/demo-videos": ["ListedProject", listedProject],
+  "/acme/error": ["Error", errorConflict],
+  "/acme": ["Videos", homeWithArchived],
+  "/acme/activity": ["Activity", activityFrom("all", 10)],
+  "/acme/drafts": ["OrgDrafts", orgDrafts],
+  "/acme/issues": ["OrgIssues", orgIssues],
+  "/acme/narration": ["Narration", narration],
+  "/acme/people": ["People", people],
+  "/acme/runs": ["Runs", allRuns],
+  [PROJECT]: ["Project", projectCodeModeOff],
+  [`${PROJECT}/drafts`]: ["Branches", manyDrafts],
+  [`${PROJECT}/issues`]: ["Issues", projectIssues],
+  [`${PROJECT}/history`]: ["History", happyHistory],
+  [`${PROJECT}/downloads`]: ["Downloads", downloadsPlain],
+  [`${PROJECT}/settings`]: ["ProjectSettings", settingsPrivate],
+  [`${PROJECT}/runs`]: ["ProjectRuns", projectRuns],
+  [RUN_PAGE]: ["Run", RUNNING],
+  [CODE]: ["Code", codeTreeWriter],
+  [FILE]: ["Code", codeFileWriter],
+  [LARGE_FILE]: ["Code", codeLargeFile],
+  [COMMITS]: ["Commits", commitsFrom(0)],
+  [`${PROJECT}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
+  [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
+  [`${PROJECT}/drafts/b`]: ["Branch", branchChanges],
+  [`${PROJECT}/history/1`]: ["Version", versionTypicalWriter],
+  [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
+  [`${PROJECT}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
+};
+
 test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
   context,
 }) => {
   // It loads a page for each press, about 140 times.
   test.setTimeout(120_000);
-  const project = "/acme/projects/demo-videos";
-  const pages: Record<string, [component: string, props: object]> = {
-    "/": ["Orgs", orgs],
-    "/listed": ["ListedHome", listedHome],
-    "/listed/projects/demo-videos": ["ListedProject", listedProject],
-    "/acme/error": ["Error", errorConflict],
-    "/acme": ["Videos", homeWithArchived],
-    "/acme/activity": ["Activity", activityFrom("all", 10)],
-    "/acme/drafts": ["OrgDrafts", orgDrafts],
-    "/acme/issues": ["OrgIssues", orgIssues],
-    "/acme/narration": ["Narration", narration],
-    "/acme/people": ["People", people],
-    "/acme/runs": ["Runs", allRuns],
-    [project]: ["Project", projectCodeModeOff],
-    [`${project}/drafts`]: ["Branches", manyDrafts],
-    [`${project}/issues`]: ["Issues", projectIssues],
-    [`${project}/history`]: ["History", happyHistory],
-    [`${project}/downloads`]: ["Downloads", downloadsPlain],
-    [`${project}/settings`]: ["ProjectSettings", settingsPrivate],
-    [`${project}/runs`]: ["ProjectRuns", projectRuns],
-    [RUN_PAGE]: ["Run", RUNNING],
-    [CODE]: ["Code", codeTreeWriter],
-    [FILE]: ["Code", codeFileWriter],
-    [LARGE_FILE]: ["Code", codeLargeFile],
-    [COMMITS]: ["Commits", commitsFrom(0)],
-    [`${project}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
-    [`${project}/drafts/a`]: ["Branch", draftInReview],
-    [`${project}/drafts/b`]: ["Branch", branchChanges],
-    [`${project}/history/1`]: ["Version", versionTypicalWriter],
-    [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
-    [`${project}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
-  };
-  const shown = Object.entries(pages).map(
+  const shown = Object.entries(OPENED).map(
     ([path, [component, props]]) => [path, { component, props: () => props }] as const,
   );
   await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
@@ -1883,7 +1886,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   };
   const tabs = await Promise.all(Array.from({ length: 6 }, openTab));
   const known = new Set<string>();
-  let round: Visit[] = Object.keys(pages).map((path) => ({ path, presses: [] }));
+  let round: Visit[] = Object.keys(OPENED).map((path) => ({ path, presses: [] }));
   while (round.length > 0) {
     const shows = new Map<Visit, Control[]>();
     const queue = [...round];
@@ -1898,7 +1901,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
       (shows.get(visit) ?? []).flatMap((control) => {
         const { path, presses } = visit;
         // A control that shows after a press can be one that another page has: they are the same component.
-        const id = presses.length > 0 || control.inBar ? control.key : `${pages[path]?.[0] ?? ""} ${control.key}`;
+        const id = presses.length > 0 || control.inBar ? control.key : `${OPENED[path]?.[0] ?? ""} ${control.key}`;
         if (known.has(id)) return [];
         known.add(id).add(control.key);
         return [{ path, presses: [...presses, control] }];
@@ -1912,6 +1915,195 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     1,
   );
 });
+
+interface Measured {
+  text: string;
+  /** The contrast of the text on the fill that shows under it (WCAG 2.2). */
+  ratio: number;
+}
+
+/** The contrast of each text of the buttons and the badges with a fill that show. A button that is off is not there: WCAG
+ * asks nothing of it. */
+const contrastsOf = (page: Page): Promise<Measured[]> =>
+  page.evaluate(() => {
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (canvas == null) throw new Error("no canvas");
+    /** The luminance of the colours, each one painted over the one before it. */
+    const luminance = (colours: string[]): number => {
+      canvas.clearRect(0, 0, 1, 1);
+      for (const colour of colours) {
+        canvas.fillStyle = colour;
+        canvas.fillRect(0, 0, 1, 1);
+      }
+      const [r = 0, g = 0, b = 0] = [...canvas.getImageData(0, 0, 1, 1).data].map((channel) => {
+        const v = channel / 255;
+        return v <= 0.040_45 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    /** The colours of the fill of `element`: the ends of the gradient of Kumo's two buttons with white text, or its background. */
+    const fillsOf = (element: Element): string[] => {
+      const gradient = element.querySelector(':scope > [aria-hidden="true"].bg-linear-to-b');
+      if (gradient == null) return [getComputedStyle(element).backgroundColor];
+      const style = getComputedStyle(gradient);
+      return [style.getPropertyValue("--tw-gradient-from"), style.getPropertyValue("--tw-gradient-to")];
+    };
+    const isClear = (colour: string): boolean => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      return canvas.getImageData(0, 0, 1, 1).data[3] === 0;
+    };
+    const found: { text: string; ratio: number }[] = [];
+    for (const element of document.querySelectorAll('[data-kumo-component$="Button"], [data-kumo-component="Badge"]')) {
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      if (element.matches(":disabled, [aria-disabled=true]")) continue;
+      const fills = fillsOf(element);
+      if (fills.every(isClear)) continue;
+      const under: string[] = [];
+      for (let at = element.parentElement; at != null; at = at.parentElement)
+        under.unshift(getComputedStyle(at).backgroundColor);
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node != null; node = texts.nextNode()) {
+        const text = node.textContent?.trim() ?? "";
+        if (text === "" || node.parentElement == null) continue;
+        const { color } = getComputedStyle(node.parentElement);
+        const ratios = fills.map((fill) => {
+          const [one, two] = [luminance([...under, fill, color]), luminance([...under, fill])];
+          return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+        });
+        found.push({ text, ratio: Math.round(Math.min(...ratios) * 100) / 100 });
+      }
+    }
+    return found;
+  });
+
+test(
+  "the text of each button and badge with a fill has a contrast of 4.5:1 or more, in light and dark",
+  {
+    tag: "@chromium",
+  },
+  async ({ page }) => {
+    // About 45 pages and dialogs, each one in the two modes.
+    test.setTimeout(90_000);
+    const panel = { bar: orgs.bar, head: orgs.head };
+    const [ana, ben] = ["ana@example.com", "ben@example.com"].map((email) => ({ id: email, email }));
+    const row = { name: "Acme", address: "acme", owner: ana, members: 2, projects: 3, href: "/acme" };
+    const onePage = { items: [row], total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
+    const [ORGS, SETTINGS] = ["/-/install-admin-panel/organizations", "/acme/settings"];
+    const pages: typeof OPENED = {
+      ...OPENED,
+      "/login": ["Welcome", welcome],
+      "/authorize": ["Authorize", { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a" }],
+      [ORGS]: ["InstallOrgs", { ...panel, orgs: onePage, people: [ana, ben] }],
+      [SETTINGS]: ["OrgSettings", orgSettings],
+      "/acme/leave": ["OrgSettings", orgSettingsOfAdmin],
+      "/acme/listed": ["Project", { ...projectCodeModeOff, visibility: "public-listed" }],
+      "/acme/out-of-date": ["Branch", branchOutOfDate],
+      "/acme/published": ["Branch", publishedDraft],
+      "/acme/archived": ["Branch", archivedOf(draftInReview)],
+      "/acme/changes": [changesPages["AllKinds"]?.component ?? "", changesPages["AllKinds"]?.props ?? {}],
+    };
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      Object.fromEntries(
+        Object.entries(pages).map(([path, [component, props]]) => [path, { component, props: () => props }]),
+      ),
+      () => true,
+      noLog,
+    );
+    const low: string[] = [];
+    const seen = new Set<string>();
+    const open = async (path: string): Promise<void> => {
+      await page.goto(new URL(path, server.url).href);
+      // The colour of a button moves to its new one: here it changes at once.
+      await page.addStyleTag({ content: "*, ::before, ::after { transition: none !important }" });
+      await settled(page);
+    };
+    const measure = async (where: string, needs?: string | null | undefined): Promise<void> => {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator("html")).toHaveAttribute("data-mode", colorScheme);
+        const found = await contrastsOf(page);
+        if (needs != null)
+          expect(
+            found.map(({ text }) => text),
+            where,
+          ).toContain(needs);
+        for (const { text, ratio } of found) {
+          seen.add(text);
+          if (ratio < 4.5) low.push(`${where}, ${colorScheme}: ${text} ${String(ratio)}`);
+        }
+      }
+    };
+    for (const path of Object.keys(pages)) {
+      await open(path);
+      await measure(path);
+    }
+
+    // Each dialog with a red button, and one with a blue one: at rest, and with the mouse on the button.
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+    const dialogs: [path: string, action: string, ask: () => Promise<void>][] = [
+      [
+        "/acme/people",
+        "Remove",
+        async () => {
+          await button(/^More about /)
+            .first()
+            .click();
+          await page.getByRole("menuitem", { name: /^Remove/ }).click();
+        },
+      ],
+      ["/acme/leave", "Leave", () => button("Leave").click()],
+      [
+        SETTINGS,
+        "Transfer",
+        async () => {
+          await page.getByRole("combobox", { name: "New owner" }).click();
+          await page.getByRole("option").first().click();
+          await button("Transfer").click();
+        },
+      ],
+      [
+        ORGS,
+        "Change owner",
+        async () => {
+          await page.getByRole("combobox", { name: "Owner of Acme" }).click();
+          await page.getByRole("option", { name: "ben@example.com" }).click();
+        },
+      ],
+      [
+        `${PROJECT}/settings`,
+        "Archive project",
+        async () => {
+          await button("Archive project").click();
+          await page.getByRole("alertdialog").getByRole("textbox").fill(settingsPrivate.project.name);
+        },
+      ],
+      [
+        "/acme",
+        "Create project",
+        async () => {
+          await button("New project").click();
+          await page.getByRole("dialog").getByRole("textbox").first().fill("Films");
+        },
+      ],
+    ];
+    for (const [path, action, ask] of dialogs) {
+      await open(path);
+      await ask();
+      await measure(`${path}, ${action}`, action);
+      await page
+        .locator('[role="dialog"], [role="alertdialog"]')
+        .getByRole("button", { name: action, exact: true })
+        .hover();
+      await measure(`${path}, ${action} under the mouse`, action);
+    }
+    expect(low).toEqual([]);
+    // Each kind of badge of the web app: with a line, info, secondary, success, error and warning.
+    expect([...seen]).toEqual(expect.arrayContaining(["Private", "Unlisted", "Agent", "Added", "Removed", "Changed"]));
+  },
+);
 
 test("an archived project has no New comment, no Answer and no Settings, and the rest works", async ({ page }) => {
   await using server = await appServer(
@@ -2357,7 +2549,6 @@ const closedFor = (query: URLSearchParams): VideoProps["closed"] => {
   return { count: 2, page: query.get("view") === "closed" ? page : null };
 };
 const runsFor = (query: URLSearchParams) => pageFor(query, (detail) => ({ ...RUNNING.run, state: "passed", detail }));
-const PROJECT = "/acme/projects/demo-videos";
 const ISSUE_LIST = { search: searchOf("Search issues"), paged: true } as const;
 const RUN_LIST = { search: searchOf("Search runs"), paged: true } as const;
 const CLOSED_ISSUES = optionsOf("Which issues", /^Closed/, { view: "closed" });
