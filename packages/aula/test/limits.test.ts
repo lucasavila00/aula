@@ -258,6 +258,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
   expect(m.RegularPolygon(100_000).getNumCurves()).toBe(100_000);
+  expect(() => m.Blink(m.Dot(), { blinks: 100_000 })).not.toThrow();
   expect(line.insertNCurves(0).getNumCurves()).toBe(1);
 });
 

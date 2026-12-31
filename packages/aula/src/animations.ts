@@ -1352,7 +1352,7 @@ export function ShowPassingFlashWithThinningStrokeWidth(
   const width = vmobject.getStrokeWidth();
   const steps = Array.from({ length: nSegments }, (_, i) => (nSegments === 1 ? 0 : i / (nSegments - 1)));
   return AnimationGroup(
-    ...steps.map((k) =>
+    steps.map((k) =>
       ShowPassingFlash(vmobject.copy().setStroke({ width: width * k }), {
         ...rest,
         remover,
@@ -1470,7 +1470,7 @@ export function Blink(
   const off = (): Animation => UpdateFromFunc(mobject, (m) => m.setOpacity(0), { runTime: timeOff });
   const steps = Array.from({ length: blinks }, () => [on(), off()]).flat();
   if (!hideAtEnd) steps.push(on());
-  return Succession(...steps, rest);
+  return Succession(steps, rest);
 }
 
 // --- movement -------------------------------------------------------------------------
@@ -1766,7 +1766,7 @@ export function Broadcast(
     setOpacity(mob, initialOpacity);
     return Restore(mob, { remover });
   });
-  return LaggedStart(...anims, { ...rest, lagRatio, runTime });
+  return LaggedStart(anims, { ...rest, lagRatio, runTime });
 }
 
 // --- speed ----------------------------------------------------------------------------
