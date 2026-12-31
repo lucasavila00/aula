@@ -2,7 +2,7 @@
 //! depthwise convolution over time and a feed-forward part in each block.
 //! Rows are time steps: x [rows, channels], row-major.
 //!
-//! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
+//! In the portable form, each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
 //! graph optimizations disabled): layer norm uses Welford's mean and M2 in float32, and the softmax
 //! uses MLAS's exp and its four lane sums.
 
@@ -11,8 +11,8 @@ use std::alloc::Allocator;
 use crate::exp::{softmax_exp, softmax_exp4};
 use crate::wide;
 use crate::{
-    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_eps,
-    layer_norm_welford, packed_len, strides,
+    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_welford, packed_len,
+    strides,
 };
 
 /// The channels of a block.
@@ -60,7 +60,7 @@ impl Shape {
 }
 
 /// The K block of a matrix product with a constant (packed) weight.
-pub const PACKED_K: usize = 256;
+const PACKED_K: usize = 256;
 
 /// The rotary inverse frequencies as the ONNX graphs hold them (a constant [1, 24] that the exporter
 /// computed in float32): 13 of the 24 differ from 1 / 10000^(2i / 48) by 1 to 3 ULP.
@@ -79,23 +79,22 @@ pub fn take<A: Allocator>(v: &mut Vec<f32, A>, n: usize) -> &mut [f32] {
     &mut v[..n]
 }
 
-/// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b.
-/// `w` is packed (`pack`).
+/// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b. A layer with no
+/// bias has None. `w` is packed (`pack`), and `k` is at most 4096.
 pub fn linear<A: Allocator>(
     x: &[f32],
     rows: usize,
     k: usize,
     w: &[f32],
-    b: &[f32],
+    b: Option<&[f32]>,
     n: usize,
     y: &mut [f32],
     add: bool,
     scratch: &mut GemmScratch<A>,
 ) {
-    // The longest K in this model is 903, so 16 blocks of 256 cover every linear layer.
     let mut sizes = [0usize; 16];
     let count = fill_blocks(k, PACKED_K, &mut sizes);
-    gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, scratch);
+    gemm(x, rows, k, w, n, &sizes[..count], b, add, y, scratch);
 }
 
 /// A depthwise convolution over time with the kernel `K` (5 or 7), zero padded: x, y [rows, c],
@@ -162,7 +161,7 @@ fn convolve<const K: usize>(
 }
 
 /// `layer_norm` from x to y. The norm itself is [`layer_norm_welford`].
-pub fn layer_norm_to(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: &mut [f32]) {
+fn layer_norm_to(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: &mut [f32]) {
     y[..rows * c].copy_from_slice(&x[..rows * c]);
     layer_norm_welford(y, rows, c, w, b);
 }
@@ -262,7 +261,7 @@ pub struct StackWork {
 }
 
 /// A buffer with no space, which does not allocate.
-pub fn empty() -> Vec<f32, Arena> {
+fn empty() -> Vec<f32, Arena> {
     Vec::new_in(Arena::default())
 }
 
@@ -285,21 +284,6 @@ impl Default for StackWork {
 }
 
 impl StackWork {
-    /// The floats it holds.
-    pub fn floats(&self) -> usize {
-        self.rotary.capacity()
-            + self.h.capacity()
-            + self.qkv.capacity()
-            + self.inner.capacity()
-            + self.q.capacity()
-            + self.kt.capacity()
-            + self.v.capacity()
-            + self.scores.capacity()
-            + self.out.capacity()
-            + self.zeros.capacity()
-            + self.gemm.floats()
-    }
-
     /// Bytes [`StackWork::reserve`] asks of the arena for these sizes, including alignment slack.
     pub fn bytes_for<const CHANNELS: usize, const WIDTH: usize>(
         rows: usize,
@@ -318,7 +302,7 @@ impl StackWork {
             + QUERIES * rows
             + QUERIES * WIDTH
             + CHANNELS
-            + 2048 * 4;
+            + LONGEST_BLOCK * 4;
         floats * 4 + acc * std::mem::size_of::<V4>() + 4096
     }
 
@@ -342,10 +326,8 @@ impl StackWork {
         self.scores = fill(arena, QUERIES * rows);
         self.out = fill(arena, QUERIES * WIDTH);
         self.zeros = fill(arena, CHANNELS);
-        let strips = columns.max(rows).max(feedforward).max(3 * CHANNELS).div_ceil(L);
-        // The stride rule used here never asks for a K block longer than 1024.
-        // 2048 leaves room for that block and for the DFT block list's longest step.
-        self.gemm = GemmScratch::new_in(strips, 2048, arena.clone());
+        let columns = columns.max(rows).max(feedforward).max(3 * CHANNELS);
+        self.gemm = GemmScratch::new_in(columns, LONGEST_BLOCK, arena.clone());
     }
 }
 
@@ -357,6 +339,8 @@ pub fn fill(arena: &Arena, n: usize) -> Vec<f32, Arena> {
 }
 
 const QUERIES: usize = 64;
+/// The longest K block that the work space takes. That of [`strides`] is shorter for each product of the models.
+const LONGEST_BLOCK: usize = 2048;
 
 /// Self-attention of all [`HEADS`] heads: qkv [rows, 3 * CHANNELS] to y [rows, CHANNELS]. A head has WIDTH
 /// channels, and `rotary` is its [`rotary_table`]. q and k are rotated, then each scaled by
@@ -467,9 +451,9 @@ pub fn stack(
         let hb = take(&mut h, rows * CHANNELS);
         layer_norm_to(x, rows, CHANNELS, &t[0], &t[1], hb);
         let qb = take(&mut qkv, rows * 3 * CHANNELS);
-        linear(hb, rows, CHANNELS, &t[2], &t[3], 3 * CHANNELS, qb, false, &mut s.gemm);
+        linear(hb, rows, CHANNELS, &t[2], Some(&t[3]), 3 * CHANNELS, qb, false, &mut s.gemm);
         attend::<CHANNELS, WIDTH>(qb, rows, &rotary, hb, s);
-        linear(hb, rows, CHANNELS, &t[4], &t[5], CHANNELS, x, true, &mut s.gemm);
+        linear(hb, rows, CHANNELS, &t[4], Some(&t[5]), CHANNELS, x, true, &mut s.gemm);
         let n2 = &mut qb[..rows * CHANNELS];
         layer_norm_to(x, rows, CHANNELS, &t[6], &t[7], n2);
         match shape.kernel {
@@ -478,71 +462,12 @@ pub fn stack(
             other => unreachable!("no depthwise convolution with the kernel {other}"),
         }
         let ib = take(&mut inner, rows * feedforward);
-        linear(hb, rows, CHANNELS, &t[10], &t[11], feedforward, ib, false, &mut s.gemm);
+        linear(hb, rows, CHANNELS, &t[10], Some(&t[11]), feedforward, ib, false, &mut s.gemm);
         gelu(ib);
-        linear(ib, rows, feedforward, &t[12], &t[13], CHANNELS, x, true, &mut s.gemm);
+        linear(ib, rows, feedforward, &t[12], Some(&t[13]), CHANNELS, x, true, &mut s.gemm);
     }
     let norm = layers * BLOCK_TENSORS;
     layer_norm_to(x, rows, CHANNELS, &w[norm], &w[norm + 1], y);
-    s.rotary = rotary;
-    s.h = h;
-    s.qkv = qkv;
-    s.inner = inner;
-}
-
-/// The tensors of a block of [`post_norm_block`].
-pub const POST_NORM_TENSORS: usize = 12;
-
-/// Calls `add` with the name and the shape of each tensor of the block `prefix`, in the order of [`post_norm_block`].
-pub fn post_norm_tensors<const CHANNELS: usize>(
-    prefix: &str,
-    feedforward: usize,
-    add: &mut dyn FnMut(String, &[usize]),
-) {
-    let (c, f) = (CHANNELS, feedforward);
-    let mut layer = |name: &str, weight: &[usize], bias: usize| {
-        add(format!("{prefix}.{name}.weight"), weight);
-        add(format!("{prefix}.{name}.bias"), &[bias]);
-    };
-    layer("attention.qkv", &[c, 3 * c], 3 * c);
-    layer("attention.out", &[c, c], c);
-    layer("norm1", &[c], c);
-    layer("expand", &[c, f], f);
-    layer("project", &[f, c], c);
-    layer("norm2", &[c], c);
-}
-
-/// A transformer block of the form of BERT, in place: attention with no rotary places and a feed-forward part, each with
-/// its layer norm after it. x is [rows, CHANNELS], `w` are the tensors of [`post_norm_tensors`], each linear weight packed,
-/// and `eps` is the epsilon of the norms.
-pub fn post_norm_block<const CHANNELS: usize, const WIDTH: usize>(
-    w: &[Vec<f32>],
-    feedforward: usize,
-    eps: f32,
-    x: &mut [f32],
-    rows: usize,
-    s: &mut StackWork,
-) {
-    let x = &mut x[..rows * CHANNELS];
-    let mut rotary = std::mem::replace(&mut s.rotary, empty());
-    let mut h = std::mem::replace(&mut s.h, empty());
-    let mut qkv = std::mem::replace(&mut s.qkv, empty());
-    let mut inner = std::mem::replace(&mut s.inner, empty());
-    // The cosines 1 and the sines 0: no turn.
-    let (cos, sin) = take(&mut rotary, rows * WIDTH).split_at_mut(rows * WIDTH / 2);
-    cos.fill(1.0);
-    sin.fill(0.0);
-    let hb = take(&mut h, rows * CHANNELS);
-    let qb = take(&mut qkv, rows * 3 * CHANNELS);
-    linear(x, rows, CHANNELS, &w[0], &w[1], 3 * CHANNELS, qb, false, &mut s.gemm);
-    attend::<CHANNELS, WIDTH>(qb, rows, &rotary, hb, s);
-    linear(hb, rows, CHANNELS, &w[2], &w[3], CHANNELS, x, true, &mut s.gemm);
-    layer_norm_eps(x, rows, CHANNELS, &w[4], &w[5], eps);
-    let ib = take(&mut inner, rows * feedforward);
-    linear(x, rows, CHANNELS, &w[6], &w[7], feedforward, ib, false, &mut s.gemm);
-    gelu(ib);
-    linear(ib, rows, feedforward, &w[8], &w[9], CHANNELS, x, true, &mut s.gemm);
-    layer_norm_eps(x, rows, CHANNELS, &w[10], &w[11], eps);
     s.rotary = rotary;
     s.h = h;
     s.qkv = qkv;
@@ -566,17 +491,17 @@ mod tests {
         let b = vec![0.5f32; n];
         let mut y = vec![0.0f32; rows * n];
         let w = pack(&w, k, n);
-        let mut scratch = GemmScratch::new(n.div_ceil(L), 256);
+        let mut scratch = GemmScratch::new(n, 256);
         let t = Instant::now();
         for _ in 0..10 {
-            linear(&x, rows, k, &w, &b, n, &mut y, false, &mut scratch);
+            linear(&x, rows, k, &w, Some(&b), n, &mut y, false, &mut scratch);
         }
         let s = t.elapsed().as_secs_f64() / 10.0;
         println!("linear {rows}x{k}x{n}: {:.1} GFLOP/s", 2.0 * (rows * k * n) as f64 / s / 1e9);
         for (name, count, k, n) in [("scores", 64, 32, 1243), ("values", 64, 1243, 32)] {
             let w = vec![0.1f32; packed_len(k, n)];
             let mut y = vec![0.0f32; count * n];
-            let mut scratch = GemmScratch::new(n.div_ceil(L), 256);
+            let mut scratch = GemmScratch::new(n, 256);
             let mut sizes = [0; 16];
             let blocks = fill_blocks(k, 256, &mut sizes);
             let t = Instant::now();

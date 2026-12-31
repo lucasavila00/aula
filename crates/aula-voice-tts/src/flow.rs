@@ -7,7 +7,7 @@
 //! run.
 
 use aula_kernels::transformer::{HEADS, StackWork, attend, depthwise, linear, rotary_table, take};
-use aula_kernels::{GemmScratch, STRIP, exp, gelu, layer_norm_welford as layer_norm};
+use aula_kernels::{GemmScratch, exp, gelu, layer_norm_welford as layer_norm};
 
 use crate::model::{SEED, hash32};
 use crate::weights::CHANNELS;
@@ -184,21 +184,6 @@ pub(crate) struct FlowWork {
     zeros: Vec<f32>,
 }
 
-impl FlowWork {
-    /// The floats it holds.
-    pub fn floats(&self) -> usize {
-        self.rotary.capacity()
-            + self.states.capacity()
-            + self.x.capacity()
-            + self.h.capacity()
-            + self.qkv.capacity()
-            + self.inner.capacity()
-            + self.end.capacity()
-            + self.before.capacity()
-            + self.zeros.capacity()
-    }
-}
-
 /// A network: its numbers for each row, and what it computes from the time of each step only.
 pub(crate) struct Flow {
     /// [`CURVES`], and the levels of the highs of a voice that has them, or 1 for the lengths.
@@ -215,7 +200,7 @@ pub(crate) struct Flow {
 impl Flow {
     /// From the tensors of the network, each linear weight packed.
     pub fn new(w: &[Vec<f32>], seed: u32) -> Flow {
-        let mut work = GemmScratch::new((SCALES * WIDTH).div_ceil(STRIP), WIDTH);
+        let mut work = GemmScratch::new(SCALES * WIDTH, WIDTH);
         let mut scales = Vec::with_capacity(STEPS * BLOCKS * SCALES * WIDTH);
         for bits in TIMES {
             let time = f32::from_bits(bits);
@@ -226,12 +211,22 @@ impl Flow {
                 wave[WAVES + i] = libm::sinf(angle);
             }
             let mut hidden = [0.0f32; WIDTH];
-            linear(&wave, 1, 2 * WAVES, &w[4], &w[5], WIDTH, &mut hidden, false, &mut work);
+            linear(&wave, 1, 2 * WAVES, &w[4], Some(&w[5]), WIDTH, &mut hidden, false, &mut work);
             for v in &mut hidden {
                 *v *= 1.0 / (1.0 + exp(-*v)); // SiLU
             }
             let mut shared = [0.0f32; SCALES * WIDTH];
-            linear(&hidden, 1, WIDTH, &w[6], &w[7], SCALES * WIDTH, &mut shared, false, &mut work);
+            linear(
+                &hidden,
+                1,
+                WIDTH,
+                &w[6],
+                Some(&w[7]),
+                SCALES * WIDTH,
+                &mut shared,
+                false,
+                &mut work,
+            );
             for b in 0..BLOCKS {
                 let own = &w[BEFORE + b * BLOCK + BLOCK - 1];
                 for part in 0..SCALES {
@@ -250,11 +245,6 @@ impl Flow {
             ones: vec![1.0; WIDTH],
             zeros: vec![0.0; WIDTH],
         }
-    }
-
-    /// The floats it holds.
-    pub fn floats(&self) -> usize {
-        self.scales.len() + self.ones.len() + self.zeros.len()
     }
 
     /// One contour of the text `ids` (`out` [rows, curves]), from the states of its rows [rows, CHANNELS], in
@@ -278,7 +268,7 @@ impl Flow {
         let rotary = take(&mut s.rotary, rows * HEAD_WIDTH);
         rotary_table(rows, &INVERSE_FREQUENCIES, rotary);
         let from = take(&mut s.states, rows * WIDTH);
-        linear(states, rows, CHANNELS, &w[0], &w[1], WIDTH, from, false, &mut work.gemm);
+        linear(states, rows, CHANNELS, &w[0], Some(&w[1]), WIDTH, from, false, &mut work.gemm);
         let x = take(&mut s.x, rows * WIDTH);
         let h = take(&mut s.h, rows * WIDTH);
         let qkv = take(&mut s.qkv, rows * 3 * WIDTH);
@@ -289,22 +279,22 @@ impl Flow {
             MOVES.map(|m| m.map(f32::from_bits)).into_iter().enumerate()
         {
             x.copy_from_slice(from);
-            linear(out, rows, curves, &w[2], &w[3], WIDTH, x, true, &mut work.gemm);
+            linear(out, rows, curves, &w[2], Some(&w[3]), WIDTH, x, true, &mut work.gemm);
             for b in 0..BLOCKS {
                 let t = &w[BEFORE + b * BLOCK..BEFORE + (b + 1) * BLOCK];
                 let at = (step * BLOCKS + b) * SCALES * WIDTH;
                 let (first, second) =
                     self.scales[at..at + SCALES * WIDTH].split_at(SCALES / 2 * WIDTH);
                 self.scaled_norm(x, first, h);
-                linear(h, rows, WIDTH, &t[0], &t[1], 3 * WIDTH, qkv, false, &mut work.gemm);
+                linear(h, rows, WIDTH, &t[0], Some(&t[1]), 3 * WIDTH, qkv, false, &mut work.gemm);
                 attend::<WIDTH, HEAD_WIDTH>(qkv, rows, rotary, h, work);
-                linear(h, rows, WIDTH, &t[2], &t[3], WIDTH, x, true, &mut work.gemm);
+                linear(h, rows, WIDTH, &t[2], Some(&t[3]), WIDTH, x, true, &mut work.gemm);
                 let y = &mut qkv[..rows * WIDTH];
                 self.scaled_norm(x, second, y);
                 depthwise::<KERNEL, _>(y, rows, WIDTH, &t[4], &t[5], h, &mut s.zeros);
-                linear(h, rows, WIDTH, &t[6], &t[7], INNER, inner, false, &mut work.gemm);
+                linear(h, rows, WIDTH, &t[6], Some(&t[7]), INNER, inner, false, &mut work.gemm);
                 gelu(inner);
-                linear(inner, rows, INNER, &t[8], &t[9], WIDTH, x, true, &mut work.gemm);
+                linear(inner, rows, INNER, &t[8], Some(&t[9]), WIDTH, x, true, &mut work.gemm);
             }
             layer_norm(x, rows, WIDTH, &w[AFTER], &w[AFTER + 1]);
             linear(
@@ -312,7 +302,7 @@ impl Flow {
                 rows,
                 WIDTH,
                 &w[AFTER + 2],
-                &w[AFTER + 3],
+                Some(&w[AFTER + 3]),
                 curves,
                 end,
                 false,

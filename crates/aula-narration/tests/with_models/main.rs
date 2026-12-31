@@ -19,7 +19,7 @@ use aula_narration::unclear::UnclearWord;
 use aula_narration::voice::{Models, Voice};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_g2p::parity;
-use aula_voice_tts::tokens;
+use aula_voice_tts::tokens::Tokens;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use serde_json::{Value, json};
@@ -206,12 +206,7 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
     let rows = python(data, |text| text.contains('/'));
     assert_eq!(rows.len(), count);
     for (text, phonemes) in rows {
-        let ids = tokens::tokenize(&tokens::keep_vocab(phonemes).0).0;
-        assert_eq!(
-            model.tokens(text).1,
-            [&[tokens::PAD], &ids[..], &[tokens::PAD]].concat(),
-            "{text}"
-        );
+        assert_eq!(model.tokens(text).1, Tokens::of(phonemes).ids, "{text}");
     }
 }
 

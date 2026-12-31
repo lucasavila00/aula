@@ -2,13 +2,22 @@
 
 <!-- cargo-rdme start -->
 
-The voice of a live player as a small core WebAssembly module, with no component model and no imports. The voice
-worker of the web app loads it and speaks one sentence at a time.
+## What it is
 
-`aula build` saves the tokens of each sentence, the length and the word of each token, and where the sound starts and
-ends. So this module guesses no word, and it samples no length: the speech has exactly as many
-samples as the times of the video have for it. The build measured it with the same model in native code, whose sound is
-near this one, not equal (`packages/aula-cli/test/voice/native.test.ts` has the limits).
+The voice of the player: a small core WebAssembly module, with no component model and no imports. The voice worker of the
+player (`packages/aula-player/src/workers/voice-worker.ts`) loads it and speaks one sentence at a time.
+
+It is one crate because it is a module of its own: a page downloads it only when a voice speaks in the browser.
+
+## What it refuses
+
+- **A second model.** The model that turns text into phonemes looks right here, and is not: `aula build` saved the
+  phonemes, so the page does not download it.
+- **A length that the build did not save.** The times of the video are fixed before the voice speaks.
+
+Its API has no text model, no voice name and no address of a file: the worker gives the bytes.
+
+## What it exports
 
 The exports, in the order of use:
 
@@ -25,5 +34,13 @@ after them, the caller makes its views of the memory again.
 
 The functions are safe Rust. Only the names of the exports need `no_mangle`, which the workspace lint
 `unsafe_code` counts as unsafe.
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Find the words and the lengths of the tokens, and where the sound starts and ends | `aula build`, which saves them. It measured them with the same model in native code, whose sound is near this one, not equal (`packages/aula-cli/test/voice/native.test.ts` has the limits) |
+| Run the model | `aula-voice-tts` |
+| Play the samples, and mix them with the music | The player |
 
 <!-- cargo-rdme end -->

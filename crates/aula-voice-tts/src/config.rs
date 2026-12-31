@@ -160,7 +160,7 @@ impl Parts {
 }
 
 /// The G2P whose phonemes a model reads. Each writes them with the symbols of the token table
-/// ([`crate::tokens::VOCAB`]), but each language has its own symbols.
+/// (`src/tokens.rs`), but each language has its own symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum G2p {
     /// The neural English G2P of aula-voice.

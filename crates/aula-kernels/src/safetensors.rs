@@ -2,10 +2,6 @@
 
 use serde_json::{Map, Value};
 
-/// The end of the name of the scales of an I8 tensor: `x.weight.scale` (F32) has one value for each output
-/// channel of `x.weight`.
-pub const SCALE: &str = ".scale";
-
 /// The type of the values of a tensor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dtype {
@@ -13,7 +9,7 @@ pub enum Dtype {
     F32,
     /// IEEE 754 half floats.
     F16,
-    /// int8 codes. Their scales are another tensor ([`SCALE`]).
+    /// int8 codes. Their scales are another tensor.
     I8,
     /// Bytes.
     U8,
@@ -103,8 +99,9 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
 impl Tensor<'_> {
     /// The shape and the bytes of the tensor in the layout of the kernels: a linear weight
     /// [out, in] becomes [in, out], a convolution [out, in, kernel] becomes [kernel, in, out], and a
-    /// depthwise convolution [channels, 1, kernel] becomes [kernel, channels]. Embeddings and
-    /// vectors stay. The values move as bytes.
+    /// depthwise convolution [channels, 1, kernel] becomes [kernel, channels]. A
+    /// vector stays. The values move as bytes. A table of rows is a matrix too, so the caller takes its shape and its
+    /// bytes as they are.
     pub fn engine_layout(&self) -> (Vec<usize>, Vec<u8>) {
         let (name, shape, bytes) = (&self.name, &self.shape, self.bytes);
         let size = self.dtype.size();
@@ -112,9 +109,6 @@ impl Tensor<'_> {
         let mut put = |to: usize, from: usize| {
             out[to * size..(to + 1) * size].copy_from_slice(&bytes[from * size..(from + 1) * size])
         };
-        let embedding = ["tokens.weight", "voices.weight", "places.weight"]
-            .iter()
-            .any(|table| name.ends_with(table));
         match shape[..] {
             [a, 1, c] if name.contains("depthwise") => {
                 for ch in 0..a {
@@ -134,7 +128,7 @@ impl Tensor<'_> {
                 }
                 (vec![c, b, a], out)
             }
-            [a, b] if !embedding => {
+            [a, b] => {
                 for o in 0..a {
                     for i in 0..b {
                         put(i * a + o, o * b + i);
