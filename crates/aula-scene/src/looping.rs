@@ -56,20 +56,16 @@ pub fn looped(mut anim: Anim, start_at: f64) -> Result<Mob, Breach> {
 fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) {
     let mut stage = Stage::default();
     let mut recording = Recording::default();
-    stage.outbox.record(true);
     if let Some(m) = anim.0.mobject() {
         stage.add(&m);
     }
-    let root = stage.outbox.root(steps);
-    stage.outbox.run_on(root);
-    anim.0.begin(&mut stage);
-    stage.outbox.run_on(None);
+    stage.begin(std::slice::from_mut(anim), &[steps], true);
     recording.steps(steps, None);
     let mut bounds = None;
     let mut objects = Vec::new();
     for step in 0..=steps {
         anim.0.interpolate(step as f64 / steps as f64, &mut stage);
-        let (clocks, segments) = stage.outbox.take();
+        let (clocks, segments) = stage.declared();
         recording.declare(clocks, segments);
         for m in stage.mobjects() {
             bounds = union(bounds, m.bounds());

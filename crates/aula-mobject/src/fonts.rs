@@ -52,17 +52,17 @@ use rustybuzz::{Face, Variation};
 /// The house font, the default family.
 pub const HOUSE: &str = "Nunito Sans";
 /// The name of the mono role (Manim's `font="Monospace"`).
-pub const MONOSPACE: &str = "Monospace";
+pub(crate) const MONOSPACE: &str = "Monospace";
 /// The built-in monospace family.
-pub const MONOSPACE_FONT: &str = "JetBrains Mono";
+pub(crate) const MONOSPACE_FONT: &str = "JetBrains Mono";
 /// The weight of a normal text (Manim's `NORMAL`, CSS's 400).
-pub const NORMAL: u16 = 400;
+pub(crate) const NORMAL: u16 = 400;
 /// The weight of Manim's `BOLD` (CSS's 700): the default weight of a heading.
 pub const BOLD: u16 = 700;
 /// The lightest weight of the house font's semibold face (Manim's `SEMIBOLD`).
 const HOUSE_SEMIBOLD: u16 = 600;
 /// The tangent of the shear of a faux italic.
-pub const SLANT: f64 = 0.2;
+pub(crate) const SLANT: f64 = 0.2;
 
 static REGULAR: &[u8] = include_bytes!("../fonts/NunitoSans-Regular.ttf");
 static SEMIBOLD: &[u8] = include_bytes!("../fonts/NunitoSans-SemiBold.ttf");
@@ -307,7 +307,7 @@ fn instance(file: &'static Kept, weight: u16, italic: bool) -> &'static Face<'st
 }
 
 /// The problem of a file that is not a TrueType or OpenType font, by its first bytes.
-pub fn sfnt(bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn sfnt(bytes: &[u8]) -> Result<(), String> {
     match bytes.get(..4) {
         Some([0, 1, 0, 0] | b"OTTO" | b"true") => Ok(()),
         Some(b"wOF2" | b"wOFF") => Err(

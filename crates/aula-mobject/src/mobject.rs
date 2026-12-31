@@ -116,7 +116,7 @@ impl Style {
 
 /// Text attributes. Manim's `Text.text` drops whitespace.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TextInfo {
+pub(crate) struct TextInfo {
     /// The text without whitespace (Manim's `Text.text`).
     pub(crate) text: String,
     /// The text as written, with its whitespace.
@@ -162,7 +162,7 @@ impl PartialEq for ImageFile {
 
 /// What a node is, for the audits.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Kind {
+pub(crate) enum Kind {
     /// A container (Manim `VGroup`); its own path is usually empty.
     Group,
     /// A drawn shape: rectangle, line, polygon, glyph, dash, ...
@@ -853,18 +853,24 @@ impl Mob {
     /// Manim's `next_to(other, direction, buff, aligned_edge)`: the critical point of
     /// `self` in `aligned_edge - direction` goes `buff` past the critical point of `other`
     /// in `aligned_edge + direction`.
-    pub fn next_to_aligned(&self, other: &Mob, direction: P, buff: f64, aligned_edge: P) -> Mob {
+    pub(crate) fn next_to_aligned(
+        &self,
+        other: &Mob,
+        direction: P,
+        buff: f64,
+        aligned_edge: P,
+    ) -> Mob {
         let target = other.critical(aligned_edge.add(direction));
         self.next_to_point_aligned(target, direction, buff, aligned_edge)
     }
 
     /// Manim's `next_to(point, direction, buff)`.
-    pub fn next_to_point(&self, target: P, direction: P, buff: f64) -> Mob {
+    pub(crate) fn next_to_point(&self, target: P, direction: P, buff: f64) -> Mob {
         self.next_to_point_aligned(target, direction, buff, [0.0, 0.0])
     }
 
     /// Manim's `next_to(point, direction, buff, aligned_edge)`.
-    pub fn next_to_point_aligned(
+    pub(crate) fn next_to_point_aligned(
         &self,
         target: P,
         direction: P,
@@ -875,7 +881,7 @@ impl Mob {
         self.shift(target.sub(here).add(direction.mul(buff)))
     }
 
-    /// Manim's `to_corner(direction, buff)` (also `to_edge` for one-axis directions). With the
+    /// Manim's `to_corner(direction, buff)` (also its `to_edge` and its `align_on_border`). With the
     /// notice band ([`NOTICE_BAND`]) reserved at the bottom of the frame, the bottom edge is the
     /// top of the band.
     pub fn to_corner(&self, direction: P, buff: f64) -> Mob {
@@ -958,7 +964,7 @@ impl Mob {
 
     /// The given parts of the stroke of the family (Manim `set_stroke(color, width,
     /// opacity)` with any left out).
-    pub fn set_stroke_parts(
+    pub(crate) fn set_stroke_parts(
         &self,
         color: Option<Color>,
         width: Option<f64>,
@@ -1314,7 +1320,7 @@ impl Mob {
     }
 
     /// The copy that [`Mob::save_state`] kept, if any.
-    pub fn saved_state(&self) -> Option<Mob> {
+    pub(crate) fn saved_state(&self) -> Option<Mob> {
         self.node().saved_state.clone()
     }
 
@@ -1411,32 +1417,12 @@ impl Mob {
         Some(self.clone())
     }
 
-    /// Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
-    /// `align_on_border`).
-    pub fn align_on_border(&self, direction: P, buff: f64) -> Mob {
-        let here = self.critical(direction);
-        let mut v = [0.0; 2];
-        for k in 0..2 {
-            let d = direction[k];
-            let sign = if d > 0.0 {
-                1.0
-            } else if d < 0.0 {
-                -1.0
-            } else {
-                0.0
-            };
-            let half = if k == 0 { FRAME_WIDTH / 2.0 } else { FRAME_HEIGHT / 2.0 };
-            v[k] = (sign * half - here[k] - buff * d) * sign.abs();
-        }
-        self.shift(v)
-    }
-
     /// Moves the node inside the frame where an edge is past it, `buff` from the edge (Manim
-    /// `shift_onto_screen`).
+    /// `shift_onto_screen`). The bottom edge is the top of the notice band, as in [`Mob::to_corner`].
     pub fn shift_onto_screen(&self, buff: f64) -> Mob {
         for v in [UP, DOWN, LEFT, RIGHT] {
-            let dim = if v[0] == 0.0 { 1 } else { 0 };
-            let max = (if dim == 0 { FRAME_WIDTH / 2.0 } else { FRAME_HEIGHT / 2.0 }) - buff;
+            let half = if v[0] == 0.0 { FRAME_HEIGHT / 2.0 } else { FRAME_WIDTH / 2.0 };
+            let max = half - (if v == DOWN { NOTICE_BAND } else { 0.0 }) - buff;
             let edge = self.critical(v);
             if edge[0] * v[0] + edge[1] * v[1] > max {
                 let _ = self.to_edge(v, buff);
@@ -1679,7 +1665,7 @@ impl Mob {
 
     /// Moves the node's own straight path so it runs from `start` to `end` (Manim
     /// `put_start_and_end_on`): the path is rotated and scaled about its start.
-    pub fn put_start_and_end_on(&self, start: P, end: P) -> Mob {
+    pub(crate) fn put_start_and_end_on(&self, start: P, end: P) -> Mob {
         let (s0, e0) = (self.start(), self.node().path.last_point().unwrap_or_default());
         let v0 = e0.sub(s0);
         let v1 = end.sub(start);

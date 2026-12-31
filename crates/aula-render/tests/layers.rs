@@ -9,7 +9,8 @@ use aula_mobject::anim::fade_in;
 use aula_mobject::shapes::rectangle;
 use aula_render::{Behind, ClipPicture, Player};
 use aula_scene::{Recorder, Recording};
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
@@ -46,12 +47,12 @@ fn chapter(count: usize) -> Player {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let black = Color::hex("#000000");
-    let mut s = Chapter::new(&narration, 1, count, black, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
+    let mut s = Chapter::new(&narration, 1, count, black, Some(sink));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
     let logo = rectangle(2.0, 1.0).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 0.0]);
     s.add_fixed_in_frame(&[logo]).unwrap();
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A box appears.").unwrap();
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain("A box appears.")]).unwrap();
     s.show(&here!(), "a box fades in", Some("25%")).unwrap();
     let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0).set_z_index(1.0, true);
     s.play(&here!(), fade_in(&red)).unwrap();

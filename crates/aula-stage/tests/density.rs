@@ -5,7 +5,8 @@
 
 use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
-use aula_stage::{Chapter, Header, Options, TimedParagraph};
+use aula_stage::{Chapter, TimedParagraph};
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
@@ -16,7 +17,7 @@ fn sentence(n: usize) -> String {
     text
 }
 
-/// Draws a chapter (lint mode) of the heading "A heading" and one paragraph of `n` written
+/// Draws a chapter with no sink of the heading "A heading" and one paragraph of `n` written
 /// words. The narrator spoke `spoken` words for the paragraph and 2 for the heading (none: an
 /// estimate, with no count). The heading speaks 1 s, then 1 s of pause; the paragraph speaks
 /// `speech` seconds; the audio ends at `length` seconds (its pause is the rest).
@@ -40,11 +41,11 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
             cue(&text, spoken, 2.0, 2.0 + speech),
         ],
     };
-    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
     let place = Location::new("chapter.ts", 3, 1);
-    s.header(&place, Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![]).unwrap();
-    s.say(&Location::new("chapter.ts", 8, 1), &text).unwrap();
+    s.header(&place, vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![], 0.0, None).unwrap();
+    s.say(&Location::new("chapter.ts", 8, 1), vec![SayPart::plain(&text)]).unwrap();
     s.open(&Location::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
     s.finish().unwrap();
     s
@@ -59,7 +60,7 @@ fn a_paragraph_gives_the_words_that_the_narrator_spoke_and_its_seconds() {
     assert!((timed[0].seconds - 14.0).abs() < 1e-9);
     assert!(!timed[0].word_times);
     // The engine holds no style rule: no finding.
-    assert!(s.report().is_empty());
+    assert_eq!(s.problems().count(), 0);
     // An estimate has no count.
     assert_eq!(drawn(80, None, 9.0, 12.0).timed_paragraphs()[0].spoken_words, None);
 }
@@ -74,7 +75,7 @@ fn the_pace_gives_the_words_and_the_seconds_of_the_chapter() {
     assert!((pace.words_a_minute() - 210.0).abs() < 1e-9);
 }
 
-/// Draws a chapter (lint mode) with one paragraph of two says of two words each: a move under
+/// Draws a chapter with no sink with one paragraph of two says of two words each: a move under
 /// the first say, none under the second. The paragraph speaks `speech` seconds, and the narrator
 /// gives its word times (one word each quarter of the speech).
 fn held(speech: f64) -> TimedParagraph {
@@ -108,15 +109,17 @@ fn held(speech: f64) -> TimedParagraph {
             },
         ],
     };
-    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
     s.header(
         &Location::new("chapter.ts", 3, 1),
-        Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
+        vec![SayPart::plain("A heading")],
+        "a sheet",
+        Some("off"),
     );
-    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![]).unwrap();
-    s.say(&Location::new("chapter.ts", 8, 1), "One square.").unwrap();
+    s.paragraph(&Location::new("chapter.ts", 7, 1), vec![], 0.0, None).unwrap();
+    s.say(&Location::new("chapter.ts", 8, 1), vec![SayPart::plain("One square.")]).unwrap();
     s.open(&Location::new("chapter.ts", 9, 1), "a square appears", Some("25%")).unwrap();
-    s.say(&Location::new("chapter.ts", 10, 1), "It stays.").unwrap();
+    s.say(&Location::new("chapter.ts", 10, 1), vec![SayPart::plain("It stays.")]).unwrap();
     s.finish().unwrap();
     s.timed_paragraphs().remove(0)
 }

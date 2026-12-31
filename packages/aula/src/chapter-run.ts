@@ -399,9 +399,6 @@ export function exampleCards(project: FontProject, options: ReadOptions): SceneF
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter: a cue for its heading and for each paragraph. */
   narration: Narration;
-  /** Draw no frames: only the clock (the waits and the narration on the clock of the
-   * picture). */
-  lint?: boolean | undefined | null;
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
@@ -421,7 +418,6 @@ export function renderChapter(
   const { theme } = project;
   const drawing = {
     narration: options.narration,
-    lint: options.lint ?? false,
     oracle: options.oracle ?? false,
     scene: options.scene ?? true,
     count: project.chapters.length + 1,

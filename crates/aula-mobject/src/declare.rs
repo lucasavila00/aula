@@ -2,11 +2,11 @@
 //! does, so that the recorder stores the animation one time and not a look for each frame.
 //!
 //! At `begin`, the animation puts one [`DeclaredSegment`] for each leaf that it changes in the
-//! [`Outbox`] of the stage. The engine gives the outbox to its frame sink. A segment has a
+//! outbox of the stage. The engine takes them from there ([`crate::Stage::declared`]) for its frame sink. A segment has a
 //! [`DeclaredClock`] and the lag of the leaf (`a` and `b`): the progress of the leaf at a time is
 //! `rate(clamp(a × clock − b))`, and the sampler of the scene computes the leaf from it.
 //!
-//! **Clocks.** The engine makes one root clock for each animation of a play ([`Outbox::root`]):
+//! **Clocks.** The engine makes one root clock for each animation of a play ([`crate::Stage::begin`]):
 //! it goes from 0 to 1 over the frames of the animation. A group of animations and a succession
 //! make a clock for each of their animations from their own clock. The
 //! value of a clock is `rate(clamp(a × parent − b))`.
@@ -168,7 +168,7 @@ thread_local! {
 
 /// The clocks and segments that the animations of a play declared, until the engine takes them.
 #[derive(Default)]
-pub struct Outbox {
+pub(crate) struct Outbox {
     /// The sink takes declarations: the animations declare.
     on: bool,
     /// The clock that an animation that begins now runs on: none when it does not declare.
@@ -193,7 +193,7 @@ impl std::fmt::Debug for Outbox {
 
 impl Outbox {
     /// Turns the declarations on or off: on when the sink takes them.
-    pub fn record(&mut self, on: bool) {
+    pub(crate) fn record(&mut self, on: bool) {
         self.on = on;
         if !on {
             self.clock = None;
@@ -201,15 +201,10 @@ impl Outbox {
     }
 
     /// A new root clock over `frames` frames, from the next recorded frame, for the animation
-    /// that begins next ([`Outbox::run_on`]); none when declarations are off.
-    pub fn root(&mut self, frames: usize) -> Option<u32> {
+    /// that begins next; none when declarations are off.
+    pub(crate) fn root(&mut self, frames: usize) -> Option<u32> {
         self.on
             .then(|| self.make(Parent::Steps(frames), 1.0, 0.0, crate::rate::Named::Linear.into()))
-    }
-
-    /// The animations that begin next run on `clock` (none: they do not declare).
-    pub fn run_on(&mut self, clock: Option<u32>) {
-        self.clock = clock.filter(|_| self.on);
     }
 
     /// A new clock that follows clock `parent`: `rate(clamp(a × parent − b))`.
@@ -267,13 +262,13 @@ impl Outbox {
     /// Whether an animation declared since the last [`Outbox::take`] changes a route that an
     /// object follows: the segment of that object is then wrong from the frame of the change, and
     /// its animation must see each frame.
-    pub fn moves_a_route(&self) -> bool {
+    pub(crate) fn moves_a_route(&self) -> bool {
         self.segments.iter().any(|s| self.routes.contains(&s.leaf.id()))
     }
 
     /// Whether an animation since the last [`Outbox::take`] changes the camera frame in a way that it
     /// did not declare, or changes the small frame of the zoomed camera: the sink must see each step.
-    pub fn reads_steps(&self) -> bool {
+    pub(crate) fn reads_steps(&self) -> bool {
         self.reads_steps
     }
 
@@ -284,7 +279,7 @@ impl Outbox {
 
     /// The sink records `per_frame` steps for each frame of the play that begins: the root clocks
     /// that the play made count these steps.
-    pub fn in_steps(&mut self, per_frame: usize) {
+    pub(crate) fn in_steps(&mut self, per_frame: usize) {
         for clock in &mut self.clocks {
             if let Parent::Steps(count) = &mut clock.parent {
                 *count *= per_frame;
@@ -293,7 +288,7 @@ impl Outbox {
     }
 
     /// Takes the clocks and the segments declared since the last call.
-    pub fn take(&mut self) -> (Vec<DeclaredClock>, Vec<DeclaredSegment>) {
+    pub(crate) fn take(&mut self) -> (Vec<DeclaredClock>, Vec<DeclaredSegment>) {
         self.routes.clear();
         self.reads_steps = false;
         (std::mem::take(&mut self.clocks), std::mem::take(&mut self.segments))

@@ -19,9 +19,9 @@
 //! - **Between plays**, a new look is a new outline and paint from the frame that shows it.
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
-//! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a rectangle with the bytes of its
+//! layers or fonts. A picture is a rectangle with the bytes of its
 //! file: its layer has the segments of a shape, and the painter places the picture on the corners.
-//! A loop ([`aula_mobject::Kind::Loop`]) is a leaf of three points. When it comes onto the screen,
+//! A loop is a leaf of three points. When it comes onto the screen,
 //! the recording takes the layers of its round and gives them a clock that starts there
 //! ([`Run`]); the layers come after the layer of each span of the loop.
 //!

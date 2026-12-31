@@ -273,11 +273,10 @@ interface engine {
     /// Mirrors the points of the family across the line through `about` in direction `axis`
     /// (Manim `flip`).
     flip: func(axis: point, about-point: point) -> result<_, diagnostic>;
-    /// Moves the critical point of the node in `direction` to the frame edge, `buff` inside
-    /// (Manim `align-on-border`).
+    /// The same move as `to-corner` (Manim `align-on-border`).
     align-on-border: func(direction: point, buff: f64) -> result<_, diagnostic>;
-    /// Moves the node inside the frame where an edge is past it, `buff` from the edge
-    /// (Manim `shift-onto-screen`).
+    /// Moves the node inside the frame where an edge is past it, `buff` from the edge. The bottom edge is the top
+    /// of the band of the notice (Manim `shift-onto-screen`).
     shift-onto-screen: func(buff: f64) -> result<_, diagnostic>;
     /// Places the children in a grid and keeps the center of the group (Manim
     /// `arrange-in-grid`).
@@ -1393,7 +1392,7 @@ interface engine {
     /// shapes that the movement of a shape that code draws again needs. With `oracle`, the recording
     /// takes no description of an animation and keeps each step of each shape (only the tests that
     /// compare the frames against it use it).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, oracle: bool) -> result<chapter-handle, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, oracle: bool) -> result<chapter-handle, diagnostic>;
     /// A Manim construct on frames of colour `background`: the only chapter of a video, with an empty narration and no card. `play` and
     /// `wait` run from t = 0 at 60 frames a second.
     scene: static func(background: color) -> result<chapter-handle, diagnostic>;
@@ -1480,8 +1479,6 @@ interface engine {
     /// Each pair of texts (i, j), i < j, of the last `stage` with two lines nearer than `gap`,
     /// one time, in order.
     text-pairs: func(gap: f64) -> list<tuple<u32, u32>>;
-    /// The chapter number (0 is the title card) and the number of chapters with the title card.
-    position: func() -> tuple<u32, u32>;
   }
 
   /// A chapter that ended (`chapter-handle.finish`): only it has the results of the run.

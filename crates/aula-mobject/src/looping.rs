@@ -142,7 +142,7 @@ thread_local! {
 }
 
 /// A call or an animation changed the shape or the colours of a loop.
-pub fn shape_changed() {
+pub(crate) fn shape_changed() {
     let breach = Breach {
         message: "a loop can move, scale, turn and fade, but its shape and its colours are those of its animation".into(),
         hint: "For another colour, change the object before you give it to `m.Loop`. To change a loop for another object, use `s.play(m.FadeOut(loop), m.FadeIn(box))`.",

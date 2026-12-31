@@ -16,6 +16,7 @@ mod plan;
 mod scene;
 mod text;
 mod thrown;
+mod trace;
 
 pub use mobject::constants;
 

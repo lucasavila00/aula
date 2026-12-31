@@ -1229,14 +1229,14 @@ export class Mobject {
     const v = add(sub(target, here), mul(direction, buff));
     return this.shift([v[0] * coorMask[0], v[1] * coorMask[1]]);
   }
-  /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
-   * `align_on_border`). */
+  /** Moves the mobject to the edge or the corner of the frame in `direction`, `buff` from it, as `toEdge` and
+   * `toCorner` do (Manim `align_on_border`). */
   alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
     raw(this).alignOnBorder(direction, buff);
     return this;
   }
   /** Moves the mobject inside the frame where an edge is past it, `buff` from the edge
-   * (Manim `shift_onto_screen`). */
+   * (Manim `shift_onto_screen`). The bottom edge is the top of the band of the notice, as for `toEdge`. */
   shiftOntoScreen(opts: { buff?: number | null | undefined } = {}): this {
     raw(this).shiftOntoScreen(opts.buff ?? MED_LARGE_BUFF);
     return this;
@@ -4900,8 +4900,6 @@ export function checkTitleCard(
 export interface Drawing {
   /** The narration. */
   narration: Narration;
-  /** Draw no frames: only the clock, the waits and the narration on the clock of the picture. */
-  lint: boolean;
   /** Give the scene. */
   scene: boolean;
   /** The number of chapters with the title card. */
@@ -4934,7 +4932,7 @@ function drawnRun(
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
-  drawing: Pick<Drawing, "lint" | "scene">,
+  drawing: Pick<Drawing, "scene">,
   /** The facts of the chapter for the rules, from its text: none for the title card. */
   facts: (text: ChapterText) => ChapterFacts | null | undefined,
 ): ChapterRun {
@@ -4943,7 +4941,7 @@ function drawnRun(
   let timed: Diagnostic[] = [];
   if (Object.keys(theme.rules).length > 0) {
     const chapter = facts(done.text());
-    const scene = drawing.lint ? undefined : done.sceneWeight();
+    const scene = done.sceneWeight();
     const clock = chapter == null ? undefined : { ...chapter, pace, timed: done.timedParagraphs(), scene };
     timed = timedFindings(theme.rules, done.timedMoves(), clock, language);
   }
@@ -4968,7 +4966,6 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       theme.picture.background,
       slot.number,
       drawing.count,
-      drawing.lint,
       drawing.oracle,
     ),
   );
@@ -4989,7 +4986,6 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       theme.picture.background,
       0,
       drawing.count,
-      drawing.lint,
       drawing.oracle,
     ),
   );

@@ -33,7 +33,7 @@ impl Chapter {
     /// The render pass, at the end of the chapter: its pace. None for the title card and for
     /// a narration that the narrator did not count.
     pub(crate) fn measure_pace(&self) -> Option<Pace> {
-        if self.chapter == 0 {
+        if self.is_title() {
             return None;
         }
         let words = self.cues.iter().map(|c| c.spoken).sum::<Option<usize>>()?;

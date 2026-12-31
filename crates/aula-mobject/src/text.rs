@@ -324,7 +324,7 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
 /// or for `"[start:end]"` the characters from `start` to `end` (negative from the end,
 /// either one may be left out), whitespace included (Manim's `_find_indexes`).
-pub fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
+pub(crate) fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
     let slice = key.strip_prefix('[').and_then(|k| k.strip_suffix(']')).and_then(|k| {
         let (a, b) = k.split_once(':')?;
         let index =

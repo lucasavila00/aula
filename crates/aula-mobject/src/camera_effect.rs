@@ -150,7 +150,7 @@ impl State {
 
 /// The effects of the camera on the stage ([`Stage::camera_effects`]).
 #[derive(Debug)]
-pub struct CameraEffects {
+pub(crate) struct CameraEffects {
     light: State,
     focus: State,
     /// All the leaves, for the frame sink.

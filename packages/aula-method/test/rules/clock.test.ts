@@ -44,10 +44,9 @@ function narrate(cues: readonly Cue[]) {
 }
 
 /** The findings of a run of a one-chapter video with this timeline on the fake narration, in the
- * project `language`: with `lint`, it draws no frames. */
+ * project `language`. */
 async function run(
   timeline: () => TimelineItem[],
-  lint: boolean,
   language?: NarrationLanguage | null | undefined,
 ): Promise<Diagnostic[]> {
   const project = await resolvedVideo({
@@ -61,14 +60,14 @@ async function run(
   const narration = narrate(
     narrationScript(project.language, videoText(project, [read.value], stackHost(tested)))[1] ?? [],
   );
-  return renderChapter(project, 1, { narration, lint }).diagnostics;
+  return renderChapter(project, 1, { narration }).diagnostics;
 }
 
 /** The messages of a run with no frames. */
 const drawn = async (
   timeline: () => TimelineItem[],
   language?: NarrationLanguage | null | undefined,
-): Promise<string[]> => (await run(timeline, true, language)).map((d) => `${String(d.code)}: ${d.message}`);
+): Promise<string[]> => (await run(timeline, language)).map((d) => `${String(d.code)}: ${d.message}`);
 
 /** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>

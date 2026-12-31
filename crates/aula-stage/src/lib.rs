@@ -31,9 +31,6 @@ pub mod chapter;
 pub mod facts;
 mod pace;
 mod timeline;
-pub mod trace;
 
-pub use aula_mobject::Anim;
-pub use chapter::{Chapter, ClipFile, FrameSink, Header, Options, Play, TimedMove, TimedParagraph};
+pub use chapter::{Chapter, ClipFile, FrameSink, Play, TimedMove, TimedParagraph};
 pub use facts::{ArrowFact, Bounds, Camera, Object, PictureFact, RegionFact, StageFacts, TextFact};
-pub use trace::Trace;

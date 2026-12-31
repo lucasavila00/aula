@@ -260,7 +260,7 @@ pub struct NumberLineOpts {
 }
 
 /// Manim `NumberLine.get_tick_range`.
-pub fn tick_range(o: &NumberLineOpts) -> Result<Vec<f64>, String> {
+pub(crate) fn tick_range(o: &NumberLineOpts) -> Result<Vec<f64>, String> {
     let [x_min, mut x_max, step] = o.x_range;
     if !o.include_tip {
         x_max += 1e-6;
