@@ -4,7 +4,6 @@ use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::Command;
 
-use aula_check::sheets::{Sheet, Tile, TileEmbed};
 use aula_render::{ClipPicture, Player, sheet};
 use aula_scene::Behind;
 
@@ -12,6 +11,7 @@ use crate::Files;
 use crate::export::plan::{ExportCaption, ExportChapter, VideoFormat};
 use crate::ffmpeg::{Ran, Stop};
 use crate::host::Failure;
+use crate::sheets::{Sheet, Tile, TileEmbed};
 
 /// The file of a scene, and the file of each of its pictures by its name.
 #[derive(Default)]

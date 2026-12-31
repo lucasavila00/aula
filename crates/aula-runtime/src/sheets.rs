@@ -1,75 +1,22 @@
-//! The contact sheets of `aula preview`: its pictures, and the sheets that tile them.
+//! The plan of `aula preview`: the chapters that its arguments name, its pictures, and the contact sheets that tile them.
 
+use aula_check::steps::{SceneTimeline, Still};
+use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_diagnostic::Diagnostic;
-use aula_timing::{Clock, EmbedKind, FPS};
-use serde::Deserialize;
-use ts_rs::TS;
+use aula_timing::{ChapterText, Clock, EmbedKind, FPS};
 
-/// What the drawing of a chapter gives to a preview. The bytes of its scene and those of `pictures` are next to it. After an
-/// error it has only the findings.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewDrawn {
-    /// The findings.
-    #[ts(type = "Array<Diagnostic>")]
-    pub diagnostics: Vec<Diagnostic>,
-    /// The timeline.
-    #[ts(optional = nullable)]
-    pub timeline: Option<PreviewTimeline>,
-    /// The name of each picture of the scene.
-    pub pictures: Vec<String>,
-}
+/// The target that draws the thumbnail of the video: `<out>/thumbnail.png`.
+const THUMBNAIL: &str = "thumbnail";
 
-/// The part of the timeline of a drawn chapter that a preview reads.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewTimeline {
-    /// The frames of its scene.
-    pub frames: u32,
-    /// The width of its frame, in pixels.
-    pub width: u32,
-    /// The height of its frame, in pixels.
-    pub height: u32,
-    /// Its stills, in the order of their frames.
-    pub stills: Vec<PreviewStill>,
-    /// Its paragraphs, in order.
-    pub paragraphs: Vec<PreviewParagraph>,
-}
-
-/// One still of a chapter.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewStill {
-    /// Its name.
-    pub name: String,
-    /// The paragraph that it shows (1 is the first one), or 0 for the heading.
-    pub cue: u32,
-    /// The note of its move or its clip.
-    pub note: String,
-    /// The frame of the scene.
-    pub frame: u32,
-    /// The clip that it shows.
-    #[ts(optional = nullable)]
-    pub embed: Option<PreviewEmbed>,
-}
-
-/// The clip of a still.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewEmbed {
-    /// Its file, as written.
-    pub path: String,
-    /// The picture of a sound.
-    #[ts(optional = nullable)]
-    pub image: Option<String>,
-    /// Its kind.
-    #[ts(type = "\"sound\" | \"video\"")]
-    pub kind: EmbedKind,
-    /// Its length (`2.0 s`).
-    pub length: String,
-}
-
-/// One paragraph of a chapter.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewParagraph {
-    /// Its frames: the first one, and the one after its last.
-    pub window: (u32, u32),
+/// One job of `aula preview`.
+#[derive(Clone, Debug)]
+pub struct PreviewJob {
+    /// The index of the chapter: 0 is the title card.
+    pub chapter: u32,
+    /// The folder of its pictures.
+    pub folder: String,
+    /// The paragraph to draw (1 is the first one): the whole chapter when none.
+    pub cue: Option<u32>,
 }
 
 /// A contact sheet. A sheet has only the columns and rows that its tiles fill.
@@ -111,6 +58,55 @@ pub enum TileEmbed {
     Card(Vec<String>),
 }
 
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`, `thumbnail`) of `aula preview`, and whether it draws the thumbnail.
+/// With only `thumbnail` given, there is no target and no chapter.
+///
+/// # Errors
+///
+/// A chapter is not a number of the video.
+pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), Diagnostic> {
+    if given.is_empty() {
+        return Ok((run_targets(count, given)?, true));
+    }
+    let chapters: Vec<String> =
+        given.iter().filter(|target| *target != THUMBNAIL).cloned().collect();
+    // `run_targets` of no target is every chapter.
+    let plan = if chapters.is_empty() {
+        RunPlan { targets: vec![], chapters: Some(vec![]) }
+    } else {
+        run_targets(count, &chapters)?
+    };
+    Ok((plan, chapters.len() < given.len()))
+}
+
+/// The jobs of `aula preview`: each of `targets` with its folder and the cue of its paragraph. `names` has the name of each
+/// chapter, the title card first, and `text` gives the text of a chapter.
+///
+/// # Errors
+///
+/// A line is in no paragraph.
+pub fn preview_jobs(
+    targets: &[RunTarget],
+    names: &[String],
+    text: impl Fn(u32) -> Option<ChapterText>,
+) -> Result<Vec<PreviewJob>, Diagnostic> {
+    let job = |&RunTarget { chapter, line }: &RunTarget| {
+        let name = names.get(chapter as usize).map_or("", String::as_str);
+        let cue = match line {
+            None => None,
+            Some(line) => {
+                let text = text(chapter).ok_or_else(|| {
+                    Diagnostic::error(format!("no text of chapter {name}")).code("wrong-argument")
+                })?;
+                Some(paragraph_cue(&text, name, line)?)
+            }
+        };
+        let folder = line.map_or_else(|| name.to_owned(), |line| format!("{name}-L{line}"));
+        Ok(PreviewJob { chapter, folder, cue })
+    };
+    targets.iter().map(job).collect()
+}
+
 /// The size of a picture on a sheet of `motion/`, in pixels: a full sheet is 1920×1080. Claude makes
 /// an image with a side above 2576 pixels smaller before the model sees it.
 const MOTION: (u32, u32) = (480, 270);
@@ -130,10 +126,10 @@ fn motion_frames(from: i64, to: i64) -> Vec<(i64, f64)> {
 /// `embed`, at most 3 by 3 on one sheet, and `motion/`, a still each half second, at most 4 by 4. A still has the size of the
 /// frame on its sheet, and a picture of `motion/` is smaller. A folder with no tiles has no sheet.
 #[must_use]
-pub fn preview_sheets(timeline: &PreviewTimeline, paragraph: Option<u32>) -> Vec<Sheet> {
+pub fn preview_sheets(timeline: &SceneTimeline, paragraph: Option<u32>) -> Vec<Sheet> {
     let (from, to) = match paragraph {
         Some(cue) => timeline.paragraphs[cue as usize - 1].window,
-        None => (0, timeline.frames),
+        None => (0, timeline.chapter.frames as u32),
     };
     let stills = timeline
         .stills
@@ -194,7 +190,7 @@ fn sheets(
 
 /// What the still of an `embed` item shows of its clip: a sound shows its image, and nothing when it
 /// has none; a video shows a card with its note, its file and its length.
-fn tile_embed(still: &PreviewStill) -> Option<TileEmbed> {
+fn tile_embed(still: &Still) -> Option<TileEmbed> {
     let clip = still.embed.as_ref()?;
     Some(match clip.kind {
         EmbedKind::Sound => TileEmbed::Picture(clip.image.clone()?),
@@ -207,7 +203,64 @@ fn tile_embed(still: &PreviewStill) -> Option<TileEmbed> {
 
 #[cfg(test)]
 mod tests {
+    use aula_check::steps::{ParagraphView, StillEmbed};
+    use aula_diagnostic::Location;
+    use aula_timing::narration::Narration;
+    use aula_timing::timeline::ChapterTimeline;
+    use aula_timing::{ParagraphText, SAMPLE_RATE};
+
     use super::*;
+
+    fn given(targets: &[&str]) -> Vec<String> {
+        targets.iter().map(|t| t.to_string()).collect()
+    }
+
+    /// The chapters and the lines of the targets of a plan, and the chapters that it needs.
+    type Planned = (Vec<(u32, Option<u32>)>, Option<Vec<u32>>);
+
+    fn planned(plan: RunPlan) -> Planned {
+        (plan.targets.iter().map(|t| (t.chapter, t.line)).collect(), plan.chapters)
+    }
+
+    #[test]
+    fn preview_can_have_the_thumbnail_and_no_chapter() {
+        let plan = |targets: &[&str]| {
+            let (plan, thumbnail) = preview_targets(2, &given(targets)).unwrap();
+            (planned(plan), thumbnail)
+        };
+        assert_eq!(plan(&["thumbnail"]), ((vec![], Some(vec![])), true));
+        assert_eq!(plan(&[]), ((vec![(0, None), (1, None), (2, None)], None), true));
+        assert_eq!(plan(&["thumbnail", "0"]), ((vec![(0, None)], Some(vec![0])), true));
+        assert_eq!(plan(&["1"]), ((vec![(1, None)], Some(vec![1])), false));
+        assert!(preview_targets(2, &given(&["x:3"])).is_err());
+        assert!(preview_targets(2, &given(&["1", "0:14"])).is_err());
+    }
+
+    #[test]
+    fn preview_jobs_have_the_cue_of_the_paragraph_of_a_line() {
+        let chapter = ChapterText {
+            place: None,
+            heading: String::new(),
+            heading_parts: vec![],
+            metaphor: String::new(),
+            paragraphs: vec![ParagraphText {
+                place: Some(Location { file: "chapter.ts".into(), line: 5, col: 3 }),
+                notes: vec![],
+                pause: None,
+                says: vec![],
+                moves: vec![],
+                embeds: vec![],
+            }],
+        };
+        let plan = run_targets(2, &given(&["2:5", "0", "1"])).unwrap();
+        let run =
+            preview_jobs(&plan.targets, &["title", "intro", "middle"].map(String::from), |_| {
+                Some(chapter.clone())
+            })
+            .unwrap();
+        let jobs: Vec<_> = run.iter().map(|j| (j.chapter, j.folder.as_str(), j.cue)).collect();
+        assert_eq!(jobs, [(2, "middle-L5", Some(1)), (0, "title", None), (1, "intro", None)]);
+    }
 
     fn tiles(prefix: &str, count: u32) -> Vec<Tile> {
         (0..count)
@@ -249,24 +302,36 @@ mod tests {
         assert_eq!(files[8..12], ["sheet-08.png", "sheet-09.png", "sheet-10.png", "sheet-11.png"]);
     }
 
-    fn still(name: &str, cue: u32, frame: u32, embed: Option<PreviewEmbed>) -> PreviewStill {
-        PreviewStill { name: name.into(), cue, note: "embed: the demo plays".into(), frame, embed }
+    fn still(name: &str, cue: u32, frame: u32, embed: Option<StillEmbed>) -> Still {
+        Still { name: name.into(), cue, note: "embed: the demo plays".into(), frame, embed }
     }
 
     #[test]
     fn a_paragraph_has_its_stills_and_the_motion_of_its_window() {
-        let video = PreviewEmbed {
+        let video = StillEmbed {
             path: "clips/demo.mp4".into(),
             image: None,
             kind: EmbedKind::Video,
             length: "2.0 s".into(),
         };
-        let t = PreviewTimeline {
-            frames: 200,
+        let view =
+            |window| ParagraphView { still: 0, window, alt: String::new(), has_embed: false };
+        let t = SceneTimeline {
+            chapter: ChapterTimeline {
+                clock: Clock { rate: SAMPLE_RATE, fps: FPS },
+                samples: 0,
+                frames: 200,
+                narration: Narration { sample_rate: SAMPLE_RATE, end: 0, cues: vec![] },
+                cues: vec![],
+                clips: vec![],
+                moves: vec![],
+                lights: vec![],
+            },
+            card_frame: 0,
             width: 854,
             height: 480,
             stills: vec![still("L0005", 1, 50, None), still("E0009", 2, 130, Some(video))],
-            paragraphs: [(0, 100), (100, 200)].map(|window| PreviewParagraph { window }).to_vec(),
+            paragraphs: [(0, 100), (100, 200)].map(view).to_vec(),
         };
         let sheets = preview_sheets(&t, Some(2));
         assert_eq!(sheets[0].tiles.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["E0009"]);

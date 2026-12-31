@@ -11,7 +11,6 @@ import {
   type Diagnostic,
   fault,
   type Host,
-  type PreviewDrawn,
   type SceneDrawn,
   type SceneFile,
   type DrawingAnswer,
@@ -20,7 +19,7 @@ import type { Either } from "aula-contract/either";
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
-  value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | SceneDrawn | PreviewDrawn;
+  value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | SceneDrawn;
   /** With `keeps` as `files`: the scene. With `scene` and `pictures`: the scene, then the file of each of its pictures. */
   bytes?: Uint8Array[] | null | undefined;
 }

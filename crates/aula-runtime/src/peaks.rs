@@ -12,7 +12,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
-use aula_check::sheets::{Sheet, Tile};
 use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
 use aula_narration::script::VideoText;
@@ -39,6 +38,7 @@ use crate::hosted::own_cache;
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, SoundToEncode, sound_memory};
 use crate::nodes::NO_WORK;
+use crate::sheets::{Sheet, Tile};
 
 /// The allocator of the program.
 #[global_allocator]

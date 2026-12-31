@@ -65,19 +65,3 @@ pub fn is_code_file(path: &str) -> bool {
 pub fn is_known_file(path: &str) -> bool {
     is_code_file(path) || extension(path) == "json" || is_asset_file(path)
 }
-
-/// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
-#[must_use]
-pub fn package_of(specifier: &str) -> (&str, &str) {
-    let parts = if specifier.starts_with('@') { 2 } else { 1 };
-    match specifier.match_indices('/').nth(parts - 1) {
-        Some((at, _)) => (&specifier[..at], &specifier[at + 1..]),
-        None => (specifier, ""),
-    }
-}
-
-/// Whether `specifier` is a relative path, and not the name of a package.
-#[must_use]
-pub fn is_relative(specifier: &str) -> bool {
-    matches!(specifier, "." | "..") || specifier.starts_with("./") || specifier.starts_with("../")
-}

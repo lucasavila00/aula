@@ -58,7 +58,7 @@ const AULA: Readonly<Record<string, Separate>> = {
     whySeparate:
       "`pnpm install` runs its program `check-types` to write TypeScript types. In aula-runtime, which runs the checks, the install would build V8 for this. In aula-narration, the git + build server of aula-cloud would get the code of the scenes and the shapes, which it does not use.",
     whyThisBoundary:
-      "It has what is right in a project, the model of a check, the targets of a command, the contact sheets of a preview, and the texts that the commands print from the model. It gets the files and the results of the steps as values. To run the steps, read the files and start JavaScript is the work of aula-runtime, because this work needs V8. The form of `aula.json` is in aula-contract, because a host of the videos reads it too.",
+      "It has what is right in a project, the model of a check, the targets of a command, and the texts that the commands print from the model. It gets the files and the results of the steps as values. To run the steps, read the files and start JavaScript is the work of aula-runtime, because this work needs V8. The form of `aula.json` is in aula-contract, because a host of the videos reads it too.",
   },
   "crates/aula-cli": {
     kind: "app",

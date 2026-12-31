@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use aula_check::project_rules::paths::resolve;
 use aula_check::run::{CheckEnd, Report, has_error};
-use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
-use aula_check::steps::DrawKeeps;
-use aula_check::targets::{preview_jobs, preview_targets};
+use aula_check::steps::{DrawKeeps, SceneDrawn};
 use aula_check::types::{ChapterDrawn, CheckedVideo};
 use aula_check::video::{ChaptersToCheck, VideoToCheck};
 use aula_diagnostic::Diagnostic;
@@ -21,6 +19,7 @@ use crate::command::Command;
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
 use crate::nodes::{Place, run};
+use crate::sheets::{preview_jobs, preview_sheets, preview_targets, sheets_line};
 
 impl Checking {
     /// Writes the thumbnail of the video `local_id` into `<out>/thumbnail.png`: its path, or its problems.
@@ -77,7 +76,7 @@ impl Checking {
         let mut findings = HashMap::new();
         let mut scenes = HashMap::new();
         for (chapter, (value, bytes)) in chapters.into_iter().zip(drawn) {
-            let PreviewDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
+            let SceneDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
             let drawn = ChapterDrawn { diagnostics, timeline: None, pace: None };
             findings.insert(chapter, (drawn, vec![]));
             if let Some((timeline, scene)) = timeline.zip(Scene::of(bytes, pictures)) {

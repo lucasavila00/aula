@@ -15,6 +15,9 @@ It is one crate because `pnpm install` writes the TypeScript types of the steps 
 - **A step that it runs by itself.** `steps` says what a step takes and gives. To run it looks right here, but that needs V8,
   and `aula-runtime` has it.
 - **A rule on the look of a video.** The rules of a theme are JavaScript in a kit. Their findings come in as data.
+- **The plan of one command.** Which pictures `aula preview` draws looks right here, because it needs no file. It is in
+  `aula-runtime`, which has the command.
+- **A second form of a record of the engine.** The pace of a chapter is `aula_timing::pace::Pace`.
 
 It opens no file and has no clock: the caller gives the content of each file and the answer of each step.
 
@@ -32,7 +35,6 @@ In the order of a command:
 | `text` | The text of a note, and the view of `aula timeline` |
 | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
 | `project` | The facts of a project that a rule of a theme reads |
-| `sheets` | Which frame each tile of a contact sheet of `aula preview` shows |
 | `numbers` | A length of time as the commands print it |
 
 The program `check-types` writes the types of a project and of the steps as TypeScript.
@@ -42,6 +44,7 @@ The program `check-types` writes the types of a project and of the steps as Type
 | Work | Who does it |
 | --- | --- |
 | Read the files, run the steps and print the report | `aula-runtime` |
+| Plan the pictures and the contact sheets of `aula preview` | `aula-runtime` |
 | Find the problems of the text, and predict the times of its speech | `aula-narration` |
 | Find the problems of a chapter while it runs | `aula-stage`, and the rules of the kits |
 | The form of one finding, with its place in a file | `aula-diagnostic` |

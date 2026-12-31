@@ -10,7 +10,6 @@ use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_check::sheets::Sheet;
 use aula_check::steps::{
     ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, ProjectStep, SlideTextsStep, StepWork,
 };
@@ -40,6 +39,7 @@ use crate::kept_answer::{self, AnswerKey, Build, build};
 use crate::load::Hash;
 use crate::mp4::{ChapterToRender, Ffmpeg, Progress, SoundToEncode};
 use crate::project::Project;
+use crate::sheets::Sheet;
 
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;

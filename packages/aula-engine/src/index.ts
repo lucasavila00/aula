@@ -127,7 +127,6 @@ export type {
   ListedVideo,
   LoadStep,
   LoadedVideo,
-  PreviewDrawn,
   ProjectFacts,
   ProjectStep,
   RuleFindings,
