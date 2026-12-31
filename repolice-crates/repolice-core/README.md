@@ -22,7 +22,7 @@ defends it. It knows the words of a review: rule, package, pair, place, answer, 
 | `Package` and `Pair` | A package is the path of a workspace member. A pair is one rule and one package, the unit of the work |
 | `Record`, `Place` and `State`: the file of a pair | It keeps the last answer, and the hashes of git for the rule and the package |
 | `next` and `Next`: what comes next for a pair | One function decides it, for the list of the work and before each answer |
-| `accuse`, `defend` and `ReadFile`: the check of an answer | Each quote of an answer must be in its text. So the agent has read the text. `accuse` also keeps the confirmed places of the last check that are still there |
+| `accuse`, `defend` and `ReadFile`: the check of an answer | Each quote of an answer must be in its text. So the agent has read the text. `accuse` also keeps the places of the last check that are still there, except those that a defender called false |
 | `ACCUSATION` and `DEFENSE`: the form of each answer | A prompt shows the same form as a refusal |
 
 ## What it does not do

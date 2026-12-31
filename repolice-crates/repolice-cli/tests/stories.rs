@@ -252,6 +252,18 @@ fn a_known_place_stays_until_its_code_or_its_sentence_is_gone() {
 }
 
 #[test]
+fn a_place_with_no_verdict_stays_when_the_next_accuser_does_not_give_it() {
+    let repo = Repo::new();
+    repo.ok(&["accuse", PAIR], &accusation());
+    repo.write("crates/list/src/lib.rs", &CODE.replace("    list[0]", "    0"));
+    repo.commit();
+    assert_eq!(repo.ok(&["accuse", PAIR], &answer(r#""places": []"#)), "accused\n");
+    let confirmed = answer(r#""verdicts": [{ "place": 1, "true": true, "reason": "It panics." }]"#);
+    assert_eq!(repo.ok(&["defend", PAIR], &confirmed), "broken\n");
+    assert_eq!(repo.ok(&["broken"], ""), format!("{PAIR} 1 src/lib.rs:7 It panics.\n"));
+}
+
+#[test]
 fn a_false_place_does_not_come_back() {
     let repo = Repo::new();
     repo.ok(&["accuse", PAIR], &accusation());

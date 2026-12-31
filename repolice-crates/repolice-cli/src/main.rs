@@ -17,7 +17,7 @@
 //! | Command | What it does |
 //! | --- | --- |
 //! | `repolice todo` | It lists all the work: `accuse` (the pair needs an accuser), `defend` (it needs a defender) or `fix` (it has a known bug), then the pair, the file of the rule, and the folder of the package. When the correction is committed, a `fix` line is `accuse` again. It also deletes the files of pairs that do not exist now |
-//! | `repolice accuse <pair>` | It reads the answer of the accuser from stdin, and saves "ok" or "accused". A confirmed place of the last check that is still there goes to the defender again, also when the accuser does not give it |
+//! | `repolice accuse <pair>` | It reads the answer of the accuser from stdin, and saves "ok" or "accused". A place of the last check that is still there goes to the defender, also when the accuser does not give it. Only a place that a defender called false does not come back |
 //! | `repolice defend <pair>` | It reads the answer of the defender from stdin, and saves "ok" or "broken" |
 //! | `repolice broken` | It lists the broken places: the pair, the number of the place, its file and line, and the reason |
 //! | `repolice wrong <pair> <place>` | It marks a broken place as false, after a person said it |

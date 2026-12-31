@@ -6,7 +6,7 @@ Check one rule against one package. The message that sends you here names the ru
 2. Take the sentences of the rule one by one, and search the package for what each one is about. Do not read the whole package. When a sentence is about each thing of a kind (each name, each file), list all of them and check each one with a command, not from memory.
 3. A rule is only for the code of the product. It is not for tests, sample data, scripts that only developers run, and texts such as a README, except when the rule is about them.
 4. A place breaks the rule only if you can quote the sentence of the rule and the line of the code. If the rule is not about this package, give no places. If you are not sure, accuse: another agent checks it.
-5. Change no file. Send your answer with the command below. It prints `ok` or `accused`. It can print `accused` when you gave no places: a confirmed place of the last check is still there. When it refuses the answer, it says why: correct the answer and send it again.
+5. Change no file. Send your answer with the command below. It prints `ok` or `accused`. It can print `accused` when you gave no places: a place of the last check is still there, and no defender called it false. When it refuses the answer, it says why: correct the answer and send it again.
 
 ```sh
 repolice accuse <pair> <<'EOF'
