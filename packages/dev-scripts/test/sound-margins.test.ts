@@ -185,7 +185,7 @@ test.for(["en", "pt-BR", "es"] as const)(
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
       // both, but its time counts from the start of the sound: the measured start and the predicted one differ by at
-      // most 0.05 s in these sentences. The predicted times are those of frames, so they add 0.017 s at most.
+      // most 0.06 s in these sentences. The predicted times are those of frames, so they add 0.017 s at most.
       const [starts = [], [next = 0] = []] = predicted.slice(i);
       const [start = 0] = starts;
       expect(Math.abs((samples - LEAD - TRAIL) / RATE + PAUSE - (next - start))).toBeLessThanOrEqual(0.2);

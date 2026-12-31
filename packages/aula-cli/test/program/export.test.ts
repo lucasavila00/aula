@@ -146,11 +146,11 @@ test(
       A cup shrinks.
 
       3
-      00:00:05,753 --> 00:00:08,383
+      00:00:05,753 --> 00:00:08,393
       A cup appears and waits.
 
       4
-      00:00:08,383 --> 00:00:10,363
+      00:00:08,393 --> 00:00:10,363
       Then it shrinks to the upper right.
 
       "
