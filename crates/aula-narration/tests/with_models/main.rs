@@ -5,21 +5,23 @@ mod music;
 
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::{env, fs, process};
 
 use aula_cdn::Pin;
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::token_batches;
 use aula_narration::text::Reader;
 use aula_narration::unclear::UnclearWord;
+use aula_narration::voice::{Models, Voice};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens;
 use aula_voices::text_models::text_model;
+use aula_voices::voice_files;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -27,15 +29,19 @@ const EN: NarrationLanguage = NarrationLanguage::En;
 const PT: NarrationLanguage = NarrationLanguage::PtBr;
 const ES: NarrationLanguage = NarrationLanguage::Es;
 
+/// The asset cache.
+fn cache() -> PathBuf {
+    env::var_os("AULA_CACHE")
+        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from)
+}
+
 /// The bytes of `file`. A file at its place in the cache was checked. The tests run at the same time: one of them downloads
 /// the file, and the others wait for it.
 fn cached(file: &Pin) -> Vec<u8> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap();
-    let cache = env::var_os("AULA_CACHE")
-        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
     let hosted = aula_cdn::hosted_file(file, None);
-    let place = cache.join(hosted.cache_path());
+    let place = cache().join(hosted.cache_path());
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
     }
@@ -680,4 +686,19 @@ fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
     let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts"), ("sin", "ˈsaɪn")];
     let says = ["Vrelkin's GB and Lottie, with sin and (Vrelkin)."];
     assert_eq!(found(&lexicon, &says), ["", "", ""]);
+}
+
+#[test]
+fn two_asset_caches_use_one_model() {
+    cached(&text_model(EN)[0]);
+    cached(&voice_files(EN)[0]);
+    let models = Arc::<Models>::default();
+    let time = |cache: PathBuf| {
+        let voice = Voice::new(EN, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));
+        let words = vec!["Go.".to_owned()];
+        let sentence = SpokenSentence { ipa: vec![], plain: "Go.".to_owned(), words };
+        voice.time(&sentence).map(|time| format!("{time:?}")).unwrap()
+    };
+    // The second cache has no file: a voice that reads a model again gives an error.
+    assert_eq!(time(cache()), time("/nonexistent".into()));
 }
