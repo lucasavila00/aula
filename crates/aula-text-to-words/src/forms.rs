@@ -453,9 +453,50 @@ fn integer(found: &Found<'_>) -> Result<String, No> {
         return unclear::FACTORIAL.refuse(found.facts.language);
     }
     if found.facts.language == English {
-        return Ok(number.year(found.facts, Itself));
+        return year_or_quantity(&number, found);
     }
     Ok(number.words(found.facts, gender::of(&number, found)?))
+}
+
+/// The words of a plain number in English. "1945" is a year and "1,024" is a quantity. "1024 bytes" can be the two, so
+/// another row refuses it. "1500 people" has the same words as a year and as a quantity.
+fn year_or_quantity(number: &Number, found: &Found<'_>) -> Result<String, No> {
+    let (year, quantity) = (number.year(found.facts, Itself), number.words(found.facts, Itself));
+    let same = year == quantity || number.whole.is_multiple_of(100);
+    if same || !counts_a_noun(found) { Ok(year) } else { Err(OtherForm) }
+}
+
+/// True when the number counts a plural noun, and no word before it shows a year: "holds 1024 bytes", and not "the 1945
+/// elections".
+fn counts_a_noun(found: &Found<'_>) -> bool {
+    let (facts, before) = (found.facts, found.word_before());
+    if !found.part("w").is_empty() {
+        return true;
+    }
+    if !found.trail.is_empty()
+        || has(facts.gender.before_year, before)
+        || facts.months.contains(&before)
+    {
+        return false;
+    }
+    // Adjectives can be before the noun: "1024 different small files".
+    for at in 0..3 {
+        let raw = found.word((found.count + at) as isize);
+        let word = plain(raw);
+        if has(facts.function_words, &word.to_lowercase()) {
+            return false;
+        }
+        let plural = word.len() > 3
+            && word.ends_with('s')
+            && !["ss", "us", "is", "'s", "’s"].iter().any(|end| word.ends_with(end));
+        if plural || has(facts.plurals, word) {
+            return true;
+        }
+        if ends(raw) {
+            return false;
+        }
+    }
+    false
 }
 
 fn decimal(found: &Found<'_>) -> Result<String, No> {
@@ -659,7 +700,12 @@ fn range(found: &Found<'_>) -> Result<String, No> {
     } else {
         zero.to_string()
     };
-    Ok(format!("{} {} {zero}{}", first.year(facts, gender), facts.to, second.year(facts, gender)))
+    let second = if facts.language == English {
+        year_or_quantity(&second, found)?
+    } else {
+        second.words(facts, gender)
+    };
+    Ok(format!("{} {} {zero}{second}", first.year(facts, gender), facts.to))
 }
 
 /// The words and the gender of a unit or a rate: `m/s²`, `mg/dose`.
@@ -1038,7 +1084,7 @@ fn name(found: &Found<'_>) -> Result<String, No> {
 
 fn compound(found: &Found<'_>) -> Result<String, No> {
     let (facts, noun, number) = (found.facts, found.part("w"), found.number("n")?);
-    let mut out = number.year(facts, Itself);
+    let mut out = year_or_quantity(&number, found)?;
     if !found.part("n2").is_empty() {
         let second = found.number("n2")?;
         if !second.larger(&number) {

@@ -192,6 +192,7 @@ pub(crate) const FACTS: Facts = Facts {
             pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
             sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
             todos três têm vai vence vocês várias vários vão à às é",
+    plurals: "",
     gender: GenderFacts {
         named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \
                 cena classe cláusula copa dia equação estágio etapa exemplo exercício fase fator figura fórmula grau \

@@ -118,8 +118,6 @@
 //! These readings can be a surprise:
 //!
 //! - A number of up to four digits is a quantity: `Room 101` is "one hundred and one".
-//! - In English, `1000` to `2099` with no comma is a year: `1024 bytes` is "ten twenty four bytes". `1,024` is "one thousand
-//!   and twenty four".
 //! - `H:MM` is always a time: `John 3:16` is "three sixteen".
 //! - An English unit has the plural before a noun too: `100 m race` is "one hundred metres race". Write `100-metre`.
 //!
@@ -129,11 +127,13 @@
 //! | --- | --- | --- |
 //! | `10-20` | all | a hyphen between numbers has more than one meaning: a range, a score, a difference or a code |
 //! | `2/5/2020` | en | it is the day or the month first |
+//! | `1/3` | all | `/` between two numbers is a fraction or a date |
 //! | `24/7` | all | `/` has more than one meaning: a fraction, a date or a choice |
 //! | `5m` | all | letters that touch a number have more than one meaning: a unit, a name or a short word |
 //! | `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `50000` | all | a number of five digits or more with no groups is a number or a code |
+//! | `1024 bytes` | en | it is a year or a quantity |
 //! | `10 000` | en pt | a space can be inside one number or between two |
 //! | `St.` | all | `St` is Saint or Street |
 //! | `Dr.` | en | `Dr` is Doctor or Drive |
@@ -145,11 +145,14 @@
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are four more cases:
+//! There are five more cases:
 //!
 //! - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
 //!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from the noun after the number, or from
 //!   an article before it. A number that names itself is masculine: `página 21`, `x = 2`, `1, 2, 3`, a year.
+//! - An English number from `1000` to `2099` with no comma, when it counts a plural noun: `holds 1024 bytes`. It is a year
+//!   in all other places, and also after "the", "in" at the start of a sentence, "since" or a month: `the 1945 elections`.
+//!   `1500 people` has the same words as a year and as a quantity, so it is read.
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `5 bar`.

@@ -178,6 +178,7 @@ pub(crate) const FACTS: Facts = Facts {
             quedó quien quienes se según seis ser será sería si sin sobre solo son su sus sólo también te tener \
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
+    plurals: "",
     gender: GenderFacts {
         named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \
                 cláusula copa cuadro día ecuación ejemplo ejercicio escena etapa factor fase figura fórmula grado grupo \

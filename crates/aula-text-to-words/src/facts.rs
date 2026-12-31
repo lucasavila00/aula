@@ -44,6 +44,8 @@ pub(crate) struct Facts {
     pub(crate) times: [&'static str; 2],
     /// The words that are no noun: articles, prepositions, pronouns, short verbs and adverbs.
     pub(crate) function_words: &'static str,
+    /// The plural nouns of English with no "-s".
+    pub(crate) plurals: &'static str,
     pub(crate) gender: GenderFacts,
 }
 

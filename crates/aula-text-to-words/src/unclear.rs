@@ -57,6 +57,10 @@ refusals! {
         [r#"write the words, for example "twenty four hours a day" or "he or she", or a fraction sign such as "½""#,
          r#"write the words, for example "vinte e quatro horas por dia" or "ele ou ela", or a fraction sign such as "½""#,
          r#"write the words, for example "veinticuatro horas al día" or "él o ella", or a fraction sign such as "½""#];
+    FRACTION: "`/` between two numbers is a fraction or a date",
+        [r#"write "⅓" or "one third" for a fraction, or "5 March" for a date"#,
+         r#"write "½ xícara", "meia xícara" or "um terço" for a fraction, or "5 de março" for a date"#,
+         r#"write "½ taza", "media taza" or "un tercio" for a fraction, or "5 de marzo" for a date"#];
     HYPHEN: "a hyphen between numbers has more than one meaning: a range, a score, a difference or a code",
         [r#"write "10–20" (an en dash) or "ten to twenty" for a range, or "ten minus twenty" for a difference"#,
          r#"write "10–20" (an en dash) or "dez a vinte" for a range, or "dez menos vinte" for a difference"#,
@@ -163,7 +167,7 @@ refusals! {
         [r#"write the words, for example "less than""#, r#"write the words, for example "menor que""#, r#"write the words, for example "menor que""#];
     UNSPOKEN_HYPHEN: "a hyphen between spaces is a pause or a minus", [r#"write "—" for a pause"#, r#"write "—" for a pause"#, r#"write "—" for a pause"#];
     YEAR_QUANTITY: "it is a year or a quantity",
-        [r#"write a comma after a year"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
+        [r#"write "1,024" for a quantity, or "the 1945 elections" for a year"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
 }
 
 /// A form that is not clear.
@@ -191,11 +195,13 @@ const fn refused(
 pub(crate) const REFUSED: &[Refused] = &[
     refused(r"{N}-(?:{N}|0[0-9]+)(?:-[0-9]+)*", ALL, HYPHEN, "10-20"),
     refused(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", &[English], US_DATE, "2/5/2020"),
+    refused(r"[1-9]/[1-9][0-9]?", ALL, FRACTION, "1/3"),
     refused(r"[{A}0-9.,ªº%°'’-]+(?:/[{A}0-9.,'’-]+)*/[{A}0-9.,'’-]*[{A}0-9²³]", ALL, SLASH, "24/7"),
     refused(r"{N}[{A}]+", ALL, TOUCHING, "5m"),
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
+    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})*", &[English], YEAR_QUANTITY, "1024 bytes"),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
     refused(r"St\.?", ALL, SAINT, "St."),
     refused(r"Dr\.?", &[English], DOCTOR, "Dr."),

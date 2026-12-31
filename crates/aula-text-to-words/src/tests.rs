@@ -258,6 +258,32 @@ fn each_error_proposes_a_form_that_is_read() {
     }
 }
 
+/// "1024 bytes" is a year or a quantity. A word before it, or a round number, makes it clear.
+#[test]
+fn a_plain_number_is_a_year_or_a_quantity() {
+    for text in [
+        "A page holds 1024 bytes of memory.",
+        "It has 1536 fast cores.",
+        "Pages of 1024–2048 bytes.",
+        "A 1024-byte page.",
+        "We read 1984 people.",
+    ] {
+        let unclear = read(text, English).unwrap_err();
+        assert!(unclear[0].reason.contains("a year or a quantity"), "{text}: {unclear:?}");
+    }
+    for (text, words) in [
+        ("The 1945 elections.", "The nineteen forty five elections."),
+        ("In 1945 soldiers returned.", "In nineteen forty five soldiers returned."),
+        ("In May 1968 students marched.", "In May nineteen sixty eight students marched."),
+        ("From 1914 to 1918.", "From nineteen fourteen to nineteen eighteen."),
+        ("He left in 1879 with two bags.", "He left in eighteen seventy nine with two bags."),
+        ("It has 1500 people.", "It has fifteen hundred people."),
+        ("It has 1,024 bytes.", "It has one thousand and twenty four bytes."),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+}
+
 /// A number whose form depends on a gender that the text does not give is an error, with the two forms.
 #[test]
 fn a_number_with_no_known_noun_is_an_error() {
