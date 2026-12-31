@@ -208,6 +208,24 @@ pub async fn rows(database: impl PgExecutor<'_>, id: RunId, after: i64) -> sqlx:
     rows.fetch_all(database).await
 }
 
+/// Moves the log of the run `id`, which ended, from the table `run_log` to the bucket. The rows go last: after an error or a
+/// stop of the server, the next call moves the log to the same object.
+pub async fn keep(store: &Store, id: RunId) -> Result<(), Failure> {
+    let mut text = Vec::new();
+    for line in rows(&store.database, id, 0).await? {
+        serde_json::to_writer(&mut text, &line)?;
+        text.push(b'\n');
+    }
+    let hash = store.bucket.keep(LOGS, text).await?;
+    let mut change = store.database.begin().await?;
+    let kept = sqlx::query!("UPDATE runs SET log = $1 WHERE id = $2", hash, id.key());
+    kept.execute(&mut *change).await?;
+    let moved = sqlx::query!("DELETE FROM run_log WHERE run = $1", id.key());
+    moved.execute(&mut *change).await?;
+    change.commit().await?;
+    Ok(())
+}
+
 /// The lines of the log of the run `id` after the line `after`.
 pub async fn read(store: &Store, id: RunId, after: i64) -> Result<Vec<Line>, Failure> {
     // The rows first: when the queue moves the log between the two queries, the second one gives the hash.

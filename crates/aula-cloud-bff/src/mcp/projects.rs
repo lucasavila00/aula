@@ -101,7 +101,7 @@ impl Tools {
                 write!(text, "\n    {} \"{}\": {}", video.local_id, video.title, video.link)?;
             }
         }
-        let mut drafts = server.drafts(&project.id).await?;
+        let mut drafts = server.store.drafts(&project.id).await?;
         drafts.retain(DraftRow::is_open);
         if drafts.is_empty() {
             text += "\n  no open draft";

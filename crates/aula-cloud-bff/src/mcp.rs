@@ -1231,7 +1231,7 @@ impl Tools {
         let token = server.git_token(&allowed, &project).await?;
         let app = &server.config.app_url.url;
         let url = remote(app, &project);
-        let empty = server.drafts(&project.id).await?.is_empty();
+        let empty = server.store.drafts(&project.id).await?.is_empty();
         let header = header_setting(app, &project.org.to_string());
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
         // A person has no name here: git needs one, so it gets the email.

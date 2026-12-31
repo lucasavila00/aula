@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_store::Failure;
-use aula_cloud_store::log::{self, LOGS, News};
+use aula_cloud_store::log::{self, News};
 use aula_cloud_store::runs::RunId;
 use aula_diagnostic::causes;
 use tokio::task::{self, AbortHandle, JoinError, JoinHandle, JoinSet};
@@ -173,26 +173,8 @@ impl Queue {
                WHERE state NOT IN ('queued', 'running') AND id IN (SELECT run FROM run_log)"#,
         );
         for id in ended.fetch_all(&self.server.store.database).await? {
-            tell(&format!("the log of the run {id}"), self.keep_log(id).await);
+            tell(&format!("the log of the run {id}"), log::keep(&self.server.store, id).await);
         }
-        Ok(())
-    }
-
-    /// The rows go last: after an error or a stop of the server, the next call moves the log to the same object.
-    async fn keep_log(&self, id: RunId) -> Result<(), Failure> {
-        let store = &self.server.store;
-        let mut text = Vec::new();
-        for line in log::rows(&store.database, id, 0).await? {
-            serde_json::to_writer(&mut text, &line)?;
-            text.push(b'\n');
-        }
-        let hash = store.bucket.keep(LOGS, text).await?;
-        let mut change = store.database.begin().await?;
-        let kept = sqlx::query!("UPDATE runs SET log = $1 WHERE id = $2", hash, id.key());
-        kept.execute(&mut *change).await?;
-        let moved = sqlx::query!("DELETE FROM run_log WHERE run = $1", id.key());
-        moved.execute(&mut *change).await?;
-        change.commit().await?;
         Ok(())
     }
 

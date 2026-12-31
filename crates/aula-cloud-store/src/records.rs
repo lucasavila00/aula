@@ -382,6 +382,24 @@ impl Store {
         draft(&self.database, project, branch).await
     }
 
+    /// The drafts of a project, the one with the newest push first.
+    pub async fn drafts(&self, project: &ProjectId) -> Result<Vec<DraftRow>> {
+        drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, drafts.branch", project.key())
+            .fetch_all(&self.database)
+            .await
+    }
+
+    /// The open drafts of the projects `projects`, the one with the newest push first.
+    pub async fn open_drafts(&self, projects: &[String]) -> Result<Vec<DraftRow>> {
+        drafts!(
+            "WHERE drafts.project = ANY($1) AND drafts.closed_at IS NULL AND versions.number IS NULL
+             ORDER BY pushed_at DESC, drafts.project, drafts.branch",
+            projects,
+        )
+        .fetch_all(&self.database)
+        .await
+    }
+
     /// The draft whose newest revision has the commit `commit`.
     pub async fn draft_at(
         &self,

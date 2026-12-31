@@ -39,7 +39,7 @@ pub struct Config {
     /// The web app, the videos, MCP and git.
     pub app_url: Origin,
     /// The language of the projects that the app builds.
-    #[serde(deserialize_with = "config::video_language")]
+    #[serde(deserialize_with = "video_language")]
     pub video_language: NarrationLanguage,
     /// The Postgres database, with no password.
     #[serde(deserialize_with = "config::database_url")]
@@ -91,6 +91,18 @@ impl Config {
             s3: self.s3.clone(),
         }
     }
+}
+
+/// `videoLanguage` of the config file. Only English is correct.
+fn video_language<'de, D: Deserializer<'de>>(from: D) -> Result<NarrationLanguage, D::Error> {
+    let language = NarrationLanguage::deserialize(from)?;
+    if language == NarrationLanguage::En {
+        return Ok(language);
+    }
+    Err(D::Error::custom(format!(
+        "it is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
+        language.tag()
+    )))
 }
 
 /// The emails of `installAdmins`. With none, nobody can change the settings.

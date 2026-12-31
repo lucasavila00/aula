@@ -69,7 +69,7 @@ pub async fn drafts(
     _: DraftsQuery,
 ) -> Result<BranchesProps, Reply> {
     let project = view.project(&path.address).await?;
-    let rows = app.server.drafts(&project.id).await?;
+    let rows = app.server.store.drafts(&project.id).await?;
     let branches = branch_rows(&view, &[&project], rows).await?;
     let head = view.head_of(&project).await?;
     Ok(BranchesProps {
@@ -92,7 +92,7 @@ pub async fn org_drafts(
     let projects = view.server.unarchived_projects(&view.member.org.id).await?;
     let projects: Vec<&Project> = projects.iter().collect();
     let ids: Vec<_> = projects.iter().map(|project| project.id.key().to_owned()).collect();
-    let rows = view.server.open_drafts_of(&ids).await?;
+    let rows = view.server.store.open_drafts(&ids).await?;
     Ok(OrgDraftsProps {
         bar: view.bar_of_home(),
         head: page_head(&["Drafts"]),

@@ -4,7 +4,7 @@ use std::fmt::Display;
 use std::fs;
 use std::path::Path;
 
-use aula_contract::{NarrationLanguage, settings_file};
+use aula_contract::settings_file;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -61,22 +61,6 @@ pub fn read<T: DeserializeOwned>(path: &Path, elsewhere: &[Elsewhere]) -> Result
         return Err(wrong(path, format!("remove what is at another place: {}", found.join("; "))));
     }
     settings_file::read(&text).map_err(|error| wrong(path, error))
-}
-
-/// `videoLanguage` of a config file.
-///
-/// # Errors
-///
-/// It is not English.
-pub fn video_language<'de, D: Deserializer<'de>>(from: D) -> Result<NarrationLanguage, D::Error> {
-    let language = NarrationLanguage::deserialize(from)?;
-    if language == NarrationLanguage::En {
-        return Ok(language);
-    }
-    Err(D::Error::custom(format!(
-        "it is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
-        language.tag()
-    )))
 }
 
 /// `databaseUrl` of a config file.

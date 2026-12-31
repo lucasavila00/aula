@@ -4,8 +4,6 @@
 
 use std::collections::HashSet;
 use std::error::Error;
-use std::fs::File;
-use std::io;
 use std::path::Path;
 
 use aula_contract::file_name;
@@ -17,7 +15,6 @@ use aws_sdk_s3::error::SdkError;
 use aws_sdk_s3::primitives::ByteStream;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use sha2::{Digest as _, Sha256};
 use tokio::time::timeout;
 use url::Url;
 
@@ -58,13 +55,6 @@ pub struct Object {
     pub size: u64,
     /// The bytes.
     pub body: ByteStream,
-}
-
-/// As [`file_name`], for the bytes of `file`. It blocks its thread.
-pub fn hash_of(mut file: File) -> io::Result<String> {
-    let mut digest = Sha256::new();
-    io::copy(&mut file, &mut digest)?;
-    Ok(format!("{:x}", digest.finalize()))
 }
 
 /// The client of the server of `place`.

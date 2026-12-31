@@ -64,7 +64,7 @@ pub async fn history(
 ) -> Result<HistoryProps, Reply> {
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;
-    let drafts = app.server.drafts(&project.id).await?;
+    let drafts = app.server.store.drafts(&project.id).await?;
     let mut rows = Vec::new();
     for version in &versions {
         let draft = drafts.iter().find(|draft| draft.branch == version.draft);
