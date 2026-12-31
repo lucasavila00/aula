@@ -23,10 +23,17 @@ struct State {
 }
 
 impl Found {
-    /// Those of a run of the command `name`: a type error blocks only `aula check`.
+    /// Those of a run of the command `name`: a type error is an error of `aula check` and of each command that makes what a
+    /// person keeps: a build or an MP4 file. In the other commands an author looks at a video in work, and it is a warning.
     pub fn of(name: CommandName) -> Self {
         Self {
-            errors: name == CommandName::Check,
+            errors: matches!(
+                name,
+                CommandName::Check
+                    | CommandName::Build
+                    | CommandName::BuildCloud
+                    | CommandName::Export
+            ),
             state: Mutex::default(),
             changed: Condvar::default(),
         }

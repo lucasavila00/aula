@@ -818,11 +818,11 @@ fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
 
 #[test]
 fn a_report_has_the_types_the_videos_and_the_project_in_order() {
-    let run = |warnings_are_errors| {
+    let run = |types, warnings_are_errors| {
         Report::new(CheckRun {
             label: "videos".into(),
             local_ids: vec!["v".into(), "w".into()],
-            types: vec![finding(Severity::Warning, "TS2322", "a type", None)],
+            types,
             videos: vec![
                 check(vec![], vec![]),
                 CheckedVideo::of_findings("w".into(), vec![warning("stopped", 3)]),
@@ -831,11 +831,14 @@ fn a_report_has_the_types_the_videos_and_the_project_in_order() {
             warnings_are_errors,
         })
     };
-    let text = run(false).check(true);
+    let text = run(vec![], false).check(true);
     assert!(text.ok());
     assert_eq!(text.lines().last().unwrap(), "next: aula timeline --video w");
-    assert!(text.lines().contains(&"videos: 2 videos, 0 errors, 3 warnings, 0 notes".into()));
-    let json = run(true).check_json();
+    assert!(text.lines().contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 notes".into()));
+    // The command gives the level of a type error.
+    let types = vec![finding(Severity::Error, "TS2322", "a type", None)];
+    assert!(!run(types.clone(), false).check(true).ok());
+    let json = run(types, true).check_json();
     assert!(!json.ok());
     let json: serde_json::Value = serde_json::from_str(&json.lines().join("\n")).unwrap();
     assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &3.into()));

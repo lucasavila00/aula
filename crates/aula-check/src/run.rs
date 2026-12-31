@@ -191,13 +191,12 @@ impl Report {
         let CheckRun {
             label: name,
             local_ids,
-            mut types,
+            types,
             mut videos,
             playlist: mut project,
             warnings_are_errors,
         } = run;
         if warnings_are_errors {
-            as_errors(&mut types);
             as_errors(&mut project);
             for video in &mut videos {
                 as_errors(&mut video.findings);

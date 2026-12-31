@@ -538,8 +538,9 @@ error: the aula daemon ended while it ran this command
 
 | Command | A type error is |
 | --- | --- |
-| `check` | An error `TS<number>`: the exit code is 1 |
-| Each other command, and `draw` | A warning `TS<number>` |
+| `check`, `build` (with `--prebuilt` too), `export` | An error `TS<number>`: the exit code is 1, and the command writes no site and no MP4 file |
+| `build-cloud` | An error `TS<number>`: the [build fails](#build-cloud) |
+| `preview`, `timeline`, `speak`, `draw` | A warning `TS<number>` |
 
 An example of `aula preview`:
 
@@ -553,7 +554,6 @@ bridges/the-bridge.ts
 - Correct each type error before a video is complete. aula ignores an option that does not exist, so its picture is wrong with no other message.
 - The type errors are the first findings of the command. When the code fails too, they are above its error.
 - A type error shows one time in a command, also when many chapters import its file.
-- `"warningsAreErrors": true` makes it an error of `export` and `build` too ([Exit codes](#exit-codes)).
 - A file that is not correct TypeScript, for example with a missing bracket, is an error of each command (`module-error`). aula does not check the types of that file.
 - An import that is only for a type, and that aula cannot use, has the code of the import, for example `import-missing`. Its level is that of a type error.
 - aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. `aula check --video <id> <chapter>` does not show a type error of another chapter or of another video. `aula check` with no chapter and no `--video` finds them all.

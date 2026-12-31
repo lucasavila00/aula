@@ -1419,13 +1419,13 @@ exit 1
 
 [draft: export]
 draft/two.ts
-  1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+  1:10 error[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
 draft: 1 error, 1 warning, 0 notes
-project: 1 video, 1 error, 2 warnings, 0 notes
+project: 1 video, 2 errors, 1 warning, 0 notes
 next: fix the first error of each file, then run aula check --video draft
 export draft: stopped at check: fix the errors above
 exit 1
@@ -1452,7 +1452,7 @@ exit 1
 
 [build]
 draft/two.ts
-  1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+  1:10 error[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
 ready/one.ts
   11:9 warning[test-warning]: a warning of a move
 ready/two.ts
@@ -1466,7 +1466,7 @@ draft: 1 error, 1 warning, 0 notes
 later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning, 0 notes
-project: 3 videos, 1 error, 5 warnings, 0 notes
+project: 3 videos, 2 errors, 4 warnings, 0 notes
 exit 1
 "
 `;

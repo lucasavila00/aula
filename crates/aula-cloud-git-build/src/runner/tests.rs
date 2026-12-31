@@ -642,26 +642,27 @@ async fn each_error_of_the_check_has_its_fields() {
     // The place is only in the fields.
     assert_eq!(failure.errors[1].message, "Object(...).FadeIn is not a function");
 
-    // A type error is a warning of the build that failed. The check of the types knows the file, and not the video.
+    // A type error is above the error of the code. The check of the types knows the file, and not the video.
     let mut server = Server::start().await;
     server.keep_program();
     server.files.insert("chapter.ts".into(), good.replace("m.Square()", "m.Sqare()"));
     let report = server.build(&server.commit(|_| ()), "work").await;
     let message = "Property 'Sqare' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'Square'?";
-    assert_eq!(report.warnings, [type_error("TS2551", 10, message)]);
+    assert_eq!(report.warnings, []);
     let errors = report.result.unwrap_err().errors;
+    assert_eq!(errors[0], type_error("TS2551", 10, message));
     let rules: Vec<_> = errors.iter().map(|error| (error.rule.as_deref(), error.line)).collect();
-    assert_eq!(rules, [(Some("type-error"), Some(10))]);
+    assert_eq!(rules, [(Some("TS2551"), Some(10)), (Some("type-error"), Some(10))]);
 
-    // A build with only a type error passes.
+    // A build with only a type error fails.
     server.files.insert("chapter.ts".into(), format!("export const side: string = 1;\n{good}"));
     let report = server.build(&server.commit(|_| ()), "more").await;
-    assert!(report.result.is_ok());
     let message = "Type 'number' is not assignable to type 'string'.";
-    assert_eq!(report.warnings, [type_error("TS2322", 1, message)]);
+    assert_eq!(report.result.unwrap_err().errors, [type_error("TS2322", 1, message)]);
+    assert_eq!(report.warnings, []);
 }
 
-/// The warning of a type error at the line `line` of the chapter.
+/// The finding of a type error at the line `line` of the chapter.
 fn type_error(code: &str, line: u32, message: &str) -> Finding {
     Finding {
         rule: Some(code.into()),

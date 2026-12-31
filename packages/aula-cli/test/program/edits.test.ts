@@ -306,14 +306,14 @@ test.for(MODULES)("%s has a type error", { tags: ["program"], timeout: 10_000 },
   await using edited = await project();
   await edited.edit({ [file]: `${FILES[file] ?? ""}${TYPE_ERROR}` });
   for (const [name, ran] of await edited.runAll(KINDS)) {
-    // Each command does its work, and shows the type error one time. Only `check` fails.
+    // Each command shows the type error one time. What checks or makes a video fails, and writes no file.
     const good = whole.get(name);
     const used = uses.includes(name);
-    const checks = /\bcheck\b/.test(name);
-    const code = used && checks ? 1 : good?.code;
-    expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, code, [...(good?.files.keys() ?? [])]]);
+    const stops = used && /\b(check|export|build)\b/.test(name);
+    const files = stops ? [] : [...(good?.files.keys() ?? [])];
+    expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, stops ? 1 : good?.code, files]);
     const shown = text(ran).match(/(error|warning)\[TS2322\]/g) ?? [];
-    expect([name, shown]).toEqual([name, used ? [`${checks ? "error" : "warning"}[TS2322]`] : []]);
+    expect([name, shown]).toEqual([name, used ? [`${stops ? "error" : "warning"}[TS2322]`] : []]);
   }
 });
 
