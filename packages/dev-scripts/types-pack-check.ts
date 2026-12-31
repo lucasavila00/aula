@@ -1,8 +1,8 @@
-// Checks the types of the tarballs of @beff/aula and @beff/aula-method (AULA_TGZ and METHOD_TGZ) as a user gets them
+// Checks the types of the tarballs of @beff/aula, @beff/aula-method and @beff/aula-voice (AULA_TGZ, METHOD_TGZ and VOICE_TGZ) as a user gets them
 // (#1070). pack-check.sh makes them and runs it, in CI and before a publish.
 // - `dist/index.d.ts` exports each name that `src/index.ts` exports, and documents each name (of the index and of
 //   `m`) that `src/index.ts` documents. The build adds the other types of the modules.
-// - No comment of a declaration of @beff/aula has an issue number or names a private package.
+// - No comment of a declaration of @beff/aula or @beff/aula-voice has an issue number or names a private package.
 // - `tsc` makes the declarations of fixtures/kit-logo (a video, a kit that imports
 //   `type FontFile`) and of example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (the theme of the fixtures is from `@beff/aula-method`). A declaration
@@ -10,6 +10,7 @@
 // - `tsc --noEmit` passes on a chapter with the `lib` of es2022, no `@types/node` and no
 //   `skipLibCheck`: the types of @beff/aula bring `Disposable` themselves. In it, `new` of a
 //   Mobject or of a scene is a type error.
+// - `tsc --noEmit` passes on a page that speaks with @beff/aula-voice, with the types of the browser and no `skipLibCheck`.
 // It needs no network: the tarballs are unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -50,8 +51,9 @@ const temp = tempFolder.path;
 
 const tgz = process.env.AULA_TGZ;
 const methodTgz = process.env.METHOD_TGZ;
-if (tgz == null || methodTgz == null)
-  throw new Error("set AULA_TGZ and METHOD_TGZ to their tarballs: pack-check.sh does it");
+const voiceTgz = process.env.VOICE_TGZ;
+if (tgz == null || methodTgz == null || voiceTgz == null)
+  throw new Error("set AULA_TGZ, METHOD_TGZ and VOICE_TGZ to their tarballs: pack-check.sh does it");
 
 // A user project: the packed @beff/aula and @beff/aula-method in node_modules, and the example kits.
 const app = join(temp, "app");
@@ -65,6 +67,10 @@ const methodFolder = join(temp, "method");
 mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
 cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
+const voiceFolder = join(temp, "voice");
+mkdirSync(voiceFolder, { recursive: true });
+execFileSync("tar", ["-xzf", voiceTgz, "-C", voiceFolder]);
+cpSync(join(voiceFolder, "package"), join(modules, "@beff/aula-voice"), { recursive: true });
 const noModules = (from: string): boolean => !from.includes("node_modules");
 cpSync(join(FIXTURES, "kit-logo"), join(app, "fixtures/kit-logo"), { recursive: true, filter: noModules });
 cpSync(join(FIXTURES, "shared"), join(app, "fixtures/shared"), { recursive: true, filter: noModules });
@@ -121,18 +127,20 @@ const privateNames = FOLDERS.filter((folder) => folder.startsWith("packages/"))
   .filter((p) => Reflect.get(p, "private") === true)
   .map((p) => String(Reflect.get(p, "name")));
 const privateName = new RegExp(`(?<![\\w-])(${privateNames.join("|")})(?![\\w-])`);
-const dist = join(modules, "@beff/aula/dist");
-for (const file of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
+const shipped = ["@beff/aula/dist", "@beff/aula-voice/dist"].flatMap((folder) =>
+  readdirSync(join(modules, folder), { recursive: true, encoding: "utf8" }).map((file) => join(folder, file)),
+);
+for (const file of shipped) {
   if (!file.endsWith(".d.ts")) continue;
   const scanner = createScanner(false);
-  scanner.setText(readFileSync(join(dist, file), "utf8"));
+  scanner.setText(readFileSync(join(modules, file), "utf8"));
   for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
     if (token !== SyntaxKind.SingleLineCommentTrivia && token !== SyntaxKind.MultiLineCommentTrivia) continue;
     const comment = scanner.getTokenText();
     const issue = /#\d+\b/.exec(comment)?.[0];
-    if (issue != null) problems.push(`dist/${file} has an issue number in a comment: ${issue}`);
+    if (issue != null) problems.push(`${file} has an issue number in a comment: ${issue}`);
     const name = privateName.exec(comment)?.[0];
-    if (name != null) problems.push(`dist/${file} names the private package ${name} in a comment`);
+    if (name != null) problems.push(`${file} names the private package ${name} in a comment`);
   }
 }
 
@@ -213,6 +221,45 @@ writeFileSync(
 );
 const old = spawnSync("pnpm", ["exec", "tsc", "-p", oldest], { cwd: ROOT, encoding: "utf8" });
 if (old.status !== 0) problems.push(`tsc --noEmit with the lib of es2022 failed:\n${old.stdout}${old.stderr}`);
+
+const page = join(app, "page");
+mkdirSync(page);
+writeFileSync(
+  join(page, "page.ts"),
+  `import { loadVoice, type SpeakOptions, type Voice, type VoiceOptions } from "@beff/aula-voice";
+
+const options: VoiceOptions = { language: "en", lexicon: { nginx: { ipa: "ˈɛndʒɪn ˈɛks" } } };
+const wind: SpeakOptions = { ipa: [{ word: 2, sounds: "ˈwaɪnd" }] };
+export async function speak(text: string): Promise<AudioBuffer> {
+  const voice: Voice = await loadVoice(options);
+  await voice.speak(text, wind);
+  voice.stop();
+  const sound = await voice.audio(text);
+  voice.close();
+  return sound;
+}
+// @ts-expect-error
+void loadVoice({ language: "fr" });
+`,
+);
+writeFileSync(
+  join(page, "tsconfig.json"),
+  JSON.stringify({
+    compilerOptions: {
+      target: "es2022",
+      module: "nodenext",
+      moduleResolution: "nodenext",
+      lib: ["es2022", "dom"],
+      types: [],
+      strict: true,
+      skipLibCheck: false,
+      noEmit: true,
+    },
+    include: ["page.ts"],
+  }) + "\n",
+);
+const web = spawnSync("pnpm", ["exec", "tsc", "-p", page], { cwd: ROOT, encoding: "utf8" });
+if (web.status !== 0) problems.push(`tsc --noEmit on a page with @beff/aula-voice failed:\n${web.stdout}${web.stderr}`);
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));

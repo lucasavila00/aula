@@ -1,4 +1,4 @@
-// Packs a published npm package, @beff/aula, @beff/aula-cli or @beff/aula-method, after its build, from a copy of its
+// Packs a published npm package, @beff/aula, @beff/aula-cli, @beff/aula-method or @beff/aula-voice, after its build, from a copy of its
 // files. The archive has:
 // - the manifest that the build wrote (package.publish.json), in place of package.json: no development dependency, no
 //   script and no private package;

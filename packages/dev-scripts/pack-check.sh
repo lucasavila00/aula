@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# `bash packages/dev-scripts/pack-check.sh <folder> <aula-cli-<system>.tgz>`: builds and packs the three npm packages
-# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz), then checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
+# `bash packages/dev-scripts/pack-check.sh <folder> <aula-cli-<system>.tgz>`: builds and packs the four npm packages
+# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz, aula-voice.tgz), then checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
 # - no manifest has development dependencies or scripts, or names a private package;
@@ -10,6 +10,8 @@
 #   its `aula` command runs the program of this commit;
 # - @beff/aula has only its types and its texts, and @beff/aula-method has no JavaScript: the code is in
 #   the program;
+# - @beff/aula-voice has only the files that this commit makes for a page, with their types, and none of the entries
+#   that are private to the repository;
 # - the license fields: each tarball has LICENSE, and each manifest has keywords (pack-program.sh checks the licenses of
 #   the program);
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
@@ -17,7 +19,7 @@
 # - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball are those of the source, their comments have no issue
-#   number and name no private package, and a kit can make its own declarations with them.
+#   number and name no private package, a kit can make its own declarations with them, and a page can use those of @beff/aula-voice.
 # <aula-cli-<system>.tgz> is the package of the program of this commit for this system (pack-program.sh).
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
 # `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to
@@ -37,7 +39,8 @@ cd "$root"
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-packages="aula aula-cli aula-method"
+pnpm --filter @beff/aula-voice bundle
+packages="aula aula-cli aula-method aula-voice"
 for package in $packages; do
   pnpm --silent --filter @beff/aula-cli pack-published "@beff/$package" "$out/$package.tgz"
 done
@@ -48,7 +51,7 @@ ls -l "$out"/*.tgz
 for package in $packages; do
   manifest=$(tar -xOzf "$out/$package.tgz" package/package.json)
   echo "$manifest"
-  if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-contract|aula-video|aula-project|aula-player)"|workspace:' <<<"$manifest"; then exit 1; fi
+  if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-contract|aula-video|aula-project|aula-player|aula-ui)"|workspace:' <<<"$manifest"; then exit 1; fi
 done
 
 for package in $packages; do
@@ -65,12 +68,26 @@ tar -xOzf "$out/aula-cli.tgz" package/package.json | node -e '
 '
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
-node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
+for package in $packages; do node packages/dev-scripts/pack-sizes-check.ts "$out/$package.tgz"; done
 # What a project imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
 if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
 if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
 # The command starts the program, which has all the other files of the CLI.
 if tar -tzf "$out/aula-cli.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/proxy\.js)'; then exit 1; fi
+# A page loads each file of dist/ by its URL, and the name of a file has the hash of its content.
+voice_files='index\.js|index\.d\.ts|text-voice\.d\.ts|THIRD-PARTY-NOTICES\.txt|voice-(worker|worklet)-[0-9a-f]{8}\.js|voice(-threads)?-[0-9a-f]{8}\.wasm'
+if tar -tzf "$out/aula-voice.tgz" | grep -vxE "package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/($voice_files))"; then exit 1; fi
+voice=$(mktemp -d)
+tar -xzf "$out/aula-voice.tgz" -C "$voice"
+diff -r "$(pnpm --filter @beff/aula-voice exec pwd)/dist" "$voice/package/dist"
+node -e '
+  const { exports } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  require("assert").deepStrictEqual(exports, {
+    ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    "./notices": "./dist/THIRD-PARTY-NOTICES.txt",
+  });
+' "$voice/package/package.json"
+rm -rf "$voice"
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
 for package in $packages; do [ "$(license "$package")" = "MIT" ]; done
 # Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
@@ -162,5 +179,6 @@ rm -rf "$clean"
 
 AULA_TGZ="$out/aula.tgz" CLI_TGZ="$out/aula-cli.tgz" METHOD_TGZ="$out/aula-method.tgz" PROGRAM_TGZ="$program" \
   node packages/dev-scripts/consumer-pack-check.ts
-AULA_TGZ="$out/aula.tgz" METHOD_TGZ="$out/aula-method.tgz" node packages/dev-scripts/types-pack-check.ts
+AULA_TGZ="$out/aula.tgz" METHOD_TGZ="$out/aula-method.tgz" VOICE_TGZ="$out/aula-voice.tgz" \
+  node packages/dev-scripts/types-pack-check.ts
 echo "pack check ok"

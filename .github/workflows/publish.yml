@@ -155,7 +155,7 @@ jobs:
           subject-digest: ${{ steps.images.outputs.git-build }}
       - name: Publish to npm with OIDC
         run: |
-          for package in programs/aula-cli-{linux-x64,linux-arm64,darwin-arm64} packages/{aula,aula-cli,aula-method}; do
+          for package in programs/aula-cli-{linux-x64,linux-arm64,darwin-arm64} packages/{aula,aula-cli,aula-method,aula-voice}; do
             id=$(tar -xOzf "$package.tgz" package/package.json |
               node -p 'const { name, version } = JSON.parse(require("fs").readFileSync(0, "utf8")); `${name}@${version}`')
             if npm view "$id" version; then
