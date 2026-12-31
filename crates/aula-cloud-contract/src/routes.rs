@@ -1,6 +1,6 @@
 //! The routes of aula-cloud: each path that the server answers, who can ask for it, and who can keep its answer.
 //!
-//! [`routes!`](crate::routes!) says how to read a row. From the table come the match of a request, the guard,
+//! [`routes!`](aula_inertia::routes!) says how to read a row. From the table come the match of a request, the guard,
 //! the links of the server, and the declaration of the web app. So no other place has the text of a path.
 //!
 //! Each path with data of an organization starts with its address. The rows of no organization come first: an organization
@@ -8,15 +8,15 @@
 
 use aula_cloud_values::Right;
 
-use crate::inertia::{Kind, UNLIMITED};
 use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
+use aula_inertia::{Kind, UNLIMITED};
 
 const KIB: usize = 1 << 10;
 const MIB: usize = 1 << 20;
 
-crate::routes! {
+aula_inertia::routes! {
     scope who: Anyone, cache: Nobody {
         get "/health" => HEALTH();
 

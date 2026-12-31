@@ -2,8 +2,8 @@
 // playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Tooltip } from "@cloudflare/kumo";
-import type { PageLink } from "./inertia/index.ts";
-import { InertiaLink, navigate } from "./inertia/react.tsx";
+import type { PageLink } from "aula-inertia";
+import { InertiaLink, navigate } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 import { Playlists, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 import type { ReactNode } from "react";

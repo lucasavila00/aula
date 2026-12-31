@@ -19,7 +19,8 @@
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
 # the folders of aula's results with their limits, and the cores and the memory of the computer),
 # aula-git-server (the git server of aula-cloud, a native library),
-# aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript, and the server half of Inertia),
+# aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
+# aula-inertia (Inertia for axum, for any web app: typed pages and actions, and their protocol),
 # aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings, the
 # values of git: ids, commits, versions, changed files, and the calls between its two servers),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
@@ -53,6 +54,7 @@ aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-git-server = { path = "crates/aula-git-server" }
+aula-inertia = { path = "crates/aula-inertia" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
 aula-narration = { path = "crates/aula-narration" }

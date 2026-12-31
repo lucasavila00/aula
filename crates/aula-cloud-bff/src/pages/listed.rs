@@ -1,11 +1,11 @@
 //! The home page with the listed projects, and the page of a listed project, for a person with no sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
-use aula_cloud_contract::inertia::{Reply, Request};
 use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylist, ListedProject, ListedProjectProps, Page, PageHead,
     ProjectPath, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
+use aula_inertia::{Reply, Request};
 
 use super::Stranger;
 use super::video::watch_href;

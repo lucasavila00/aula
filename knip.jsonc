@@ -44,6 +44,8 @@
       // app's entry (src/main.tsx). Its Kumo block is a `kumo add` copy with aula's patches.
       "entry": ["src/card.ts"],
       "ignore": ["src/kumo/**"],
+      // The parsers that Beff makes import it.
+      "ignoreDependencies": ["@beff/client"],
     },
     "packages/aula-storybook": {
       // `aula build` loads the videos of the stories by their folder path (build-player-site.ts). A person runs

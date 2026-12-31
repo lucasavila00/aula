@@ -13,10 +13,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use url::{Position, Url};
 
-use crate::inertia::page::{Fields, Once, PageObject, Props, fields};
-use crate::inertia::path::{Action, Endpoint, Page, Params, READ, path_of};
-use crate::inertia::reply::{Fault, Kind, Reply, away, redirect, shown};
-use crate::inertia::texts::{fields_of, read_texts};
+use crate::page::{Fields, Once, PageObject, Props, fields};
+use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
+use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
+use crate::texts::{fields_of, read_texts};
 
 const X_INERTIA: HeaderName = HeaderName::from_static("x-inertia");
 const X_INERTIA_LOCATION: HeaderName = HeaderName::from_static("x-inertia-location");
@@ -42,7 +42,7 @@ pub trait App: Clone + Send + Sync + 'static {
     /// writes the error to its log here.
     fn fault(&self, fault: Fault) -> (StatusCode, String);
 
-    /// The error page that a visit gets for a [`failure`](crate::inertia::failure) and for an error of Rust. It cannot fail: data
+    /// The error page that a visit gets for a [`failure`](crate::failure) and for an error of Rust. It cannot fail: data
     /// that it cannot read is not on the page.
     fn error(
         &self,
@@ -273,7 +273,7 @@ impl<A: App> Inertia<A> {
                         Err(refusal) => return refusal,
                     };
                     let Let { asker, main, headers } = entered;
-                    // After the guard: before it, an old name of a thing (an old address of a project, for example)
+                    // After the guard: before it, an old name of a thing
                     // would tell its main name to a person who must not know it.
                     if asks == Asks::Url
                         && let Some((name, value)) = main

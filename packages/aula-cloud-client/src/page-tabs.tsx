@@ -5,7 +5,7 @@ import { Tabs } from "@cloudflare/kumo";
 
 import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { InertiaLink, type Target } from "./inertia/react.tsx";
+import { InertiaLink, type Target } from "aula-inertia/react";
 import { kindOf, type PageKind, PageTag, tagWord } from "./page-tag.tsx";
 import { WordCount } from "./word-count.tsx";
 

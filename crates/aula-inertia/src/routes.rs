@@ -1,4 +1,4 @@
-//! The table of the routes of an app: [`routes!`](crate::inertia::routes!), and what each row is.
+//! The table of the routes of an app: [`routes!`](crate::routes!), and what each row is.
 
 use axum::http::Method;
 
@@ -77,9 +77,9 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 ///
 /// ```text
 /// scope who: Person, cache: Nobody {
-///     page "/drafts/{id}" => DRAFT(path: DraftPath, query: DraftQuery) -> DraftProps;
-///     action "/actions/draft/close" => CLOSE_DRAFT(body: CloseDraft);
-///     get | post "/drafts/{id}/notes" => NOTES(path: DraftPath), max_body: 1 << 10;
+///     page "/recipes/{id}" => RECIPE(path: RecipePath, query: RecipeQuery) -> RecipeProps;
+///     action "/actions/recipe/cook" => COOK(body: Cook);
+///     get | post "/recipes/{id}/notes" => NOTES(path: RecipePath), max_body: 1 << 10;
 /// }
 /// ```
 ///
@@ -95,14 +95,14 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 ///
 /// | At the end of a row | What it says |
 /// | --- | --- |
-/// | `needs: …` | The value in the `who` of the scope, for example the right of an admin. A `who` with no value has none. |
+/// | `needs: …` | The value in the `who` of the scope, for example the plan that a person must have. A `who` with no value has none. |
 /// | `max_body: …` | The most bytes of the body that the handler of an endpoint reads. Without it, the handler gets no body. |
 ///
 /// The module of the table has these three names in scope:
 ///
 /// | Name | What it is |
 /// | --- | --- |
-/// | `who` | A module with a type for each `who` of the scopes. The server has the guard of each one ([`Lets`](crate::inertia::Lets)). |
+/// | `who` | A module with a type for each `who` of the scopes. The server has the guard of each one ([`Lets`](crate::Lets)). |
 /// | `Who` | The same as an enum, with `const fn needs_no_sign_in(&self) -> bool` |
 /// | `Declaration` | It writes the declaration of the client: `page::<Path, Query>(path, component)` and `action::<Body>(path)` |
 ///
@@ -117,7 +117,7 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 /// # pub mod who { pub struct Person; }
 /// # pub enum Who { Person }
 /// # impl Who { const fn needs_no_sign_in(&self) -> bool { false } }
-/// aula_cloud_contract::routes! {
+/// aula_inertia::routes! {
 ///     scope who: Person, cache: CdnAndBrowser {
 ///         get "/report" => REPORT();
 ///     }
@@ -142,22 +142,22 @@ macro_rules! routes {
     };
 
     (@methods page) => { $crate::routes!(@methods get) };
-    (@methods action) => { &[$crate::inertia::Method::POST] };
-    (@methods get) => { &[$crate::inertia::Method::GET, $crate::inertia::Method::HEAD] };
-    (@methods post) => { &[$crate::inertia::Method::POST] };
+    (@methods action) => { &[$crate::Method::POST] };
+    (@methods get) => { &[$crate::Method::GET, $crate::Method::HEAD] };
+    (@methods post) => { &[$crate::Method::POST] };
     (@methods get | post) => {
-        &[$crate::inertia::Method::GET, $crate::inertia::Method::HEAD, $crate::inertia::Method::POST]
+        &[$crate::Method::GET, $crate::Method::HEAD, $crate::Method::POST]
     };
     (@methods get | options) => {
-        &[$crate::inertia::Method::GET, $crate::inertia::Method::HEAD, $crate::inertia::Method::OPTIONS]
+        &[$crate::Method::GET, $crate::Method::HEAD, $crate::Method::OPTIONS]
     };
-    (@methods any) => { $crate::inertia::ANY };
+    (@methods any) => { $crate::ANY };
 
     (@needs $name:ident, $who:ident) => {
-        $crate::inertia::needs_nothing::<$name, who::$who, _>(&who::$who);
+        $crate::needs_nothing::<$name, who::$who, _>(&who::$who);
     };
     (@needs $name:ident, $who:ident, $needs:expr) => {
-        $crate::inertia::needs::<$name, who::$who, _, _>(&$needs, &who::$who);
+        $crate::needs::<$name, who::$who, _, _>(&$needs, &who::$who);
     };
 
     // The code for a page, for an action or for an endpoint.
@@ -183,13 +183,13 @@ macro_rules! routes {
         $($(const _: () = {
             let row = &ROUTES[Name::$name as usize];
             assert!(
-                matches!(row.kind, $crate::inertia::Kind::Endpoint)
-                    || matches!(row.cache, $crate::inertia::Cache::Nobody),
+                matches!(row.kind, $crate::Kind::Endpoint)
+                    || matches!(row.cache, $crate::Cache::Nobody),
                 concat!(stringify!($name), ": nobody can keep a page or the answer of an action"),
             );
             assert!(
                 row.who.needs_no_sign_in()
-                    || !matches!(row.cache, $crate::inertia::Cache::CdnAndBrowser),
+                    || !matches!(row.cache, $crate::Cache::CdnAndBrowser),
                 concat!(stringify!($name), ": a CDN can keep only an answer that needs no sign-in"),
             );
         };)*)*
@@ -198,29 +198,29 @@ macro_rules! routes {
             {
                 $crate::routes! { @refused $name $(body: $body)? $(max_body: $max_body)? }
                 #[doc = concat!("`", $path, "`")]
-                pub const $name: $crate::inertia::Page<
+                pub const $name: $crate::Page<
                     $crate::routes!(@type $($params)?),
                     $crate::routes!(@type $($query)?),
                     $crate::routes!(@required $name, "`-> <Props>`" $(, $props)?),
                     who::$who,
-                > = $crate::inertia::Page::new($path, who::$who $(($needs))?);
+                > = $crate::Page::new($path, who::$who $(($needs))?);
             }
             {
                 $crate::routes! { @refused $name
                     $(query: $query)? $(-> $props)? $(max_body: $max_body)? }
                 #[doc = concat!("`", $path, "`")]
-                pub const $name: $crate::inertia::Action<
+                pub const $name: $crate::Action<
                     $crate::routes!(@type $($params)?),
                     $crate::routes!(@required $name, "`(body: …)`" $(, $body)?),
                     who::$who,
                 > =
-                    $crate::inertia::Action::new($path, who::$who $(($needs))?);
+                    $crate::Action::new($path, who::$who $(($needs))?);
             }
             {
                 $crate::routes! { @refused $name $(query: $query)? $(body: $body)? $(-> $props)? }
                 #[doc = concat!("`", $path, "`")]
-                pub const $name: $crate::inertia::Endpoint<$crate::routes!(@type $($params)?), who::$who> =
-                    $crate::inertia::Endpoint::new(
+                pub const $name: $crate::Endpoint<$crate::routes!(@type $($params)?), who::$who> =
+                    $crate::Endpoint::new(
                         $crate::routes!(@methods $($verb)|+),
                         $path,
                         who::$who $(($needs))?,
@@ -235,41 +235,41 @@ macro_rules! routes {
         pub enum Name { $($(#[doc = concat!("`", $path, "`")] $name,)*)* }
 
         /// Each row, in the order of the match.
-        pub static ROUTES: &[$crate::inertia::Route<Name, Who>] = &[$($($crate::inertia::Route {
+        pub static ROUTES: &[$crate::Route<Name, Who>] = &[$($($crate::Route {
             name: Name::$name,
             kind: $crate::routes!(@kind $($verb)|+:
-                { $crate::inertia::Kind::Page } { $crate::inertia::Kind::Action } { $crate::inertia::Kind::Endpoint }),
+                { $crate::Kind::Page } { $crate::Kind::Action } { $crate::Kind::Endpoint }),
             methods: $crate::routes!(@methods $($verb)|+),
             path: $path,
             who: Who::$who $(($needs))?,
-            cache: $crate::inertia::Cache::$cache,
+            cache: $crate::Cache::$cache,
         },)*)*];
 
         /// The handler of each row. A row with no handler does not compile.
         #[expect(non_snake_case, reason = "a field has the name of its row")]
-        pub struct Handlers<A: $crate::inertia::App $(+ $crate::inertia::Lets<who::$who>)*> { $($(
+        pub struct Handlers<A: $crate::App $(+ $crate::Lets<who::$who>)*> { $($(
             #[doc = concat!("`", $path, "`")]
             pub $name: $crate::routes!(@kind $($verb)|+:
-                { $crate::inertia::PageHandler<
+                { $crate::PageHandler<
                     A,
-                    <A as $crate::inertia::Lets<who::$who>>::Asker,
+                    <A as $crate::Lets<who::$who>>::Asker,
                     $crate::routes!(@type $($params)?),
                     $crate::routes!(@type $($query)?),
                     $crate::routes!(@required $name, "`-> <Props>`" $(, $props)?),
                 > }
-                { $crate::inertia::ActionHandler<A, <A as $crate::inertia::Lets<who::$who>>::Asker, $crate::routes!(@required $name, "`(body: …)`" $(, $body)?)> }
-                { $crate::inertia::EndpointHandler<
+                { $crate::ActionHandler<A, <A as $crate::Lets<who::$who>>::Asker, $crate::routes!(@required $name, "`(body: …)`" $(, $body)?)> }
+                { $crate::EndpointHandler<
                     A,
-                    <A as $crate::inertia::Lets<who::$who>>::Asker,
+                    <A as $crate::Lets<who::$who>>::Asker,
                     $crate::routes!(@type $($params)?),
                 > }),
         )*)* }
 
-        impl<A: $crate::inertia::App $(+ $crate::inertia::Lets<who::$who>)*> Handlers<A> {
+        impl<A: $crate::App $(+ $crate::Lets<who::$who>)*> Handlers<A> {
             /// The table of the routes.
             #[must_use]
-            pub fn table(self) -> $crate::inertia::Inertia<A> {
-                let table = $crate::inertia::Inertia::new();
+            pub fn table(self) -> $crate::Inertia<A> {
+                let table = $crate::Inertia::new();
                 $($(let table = $crate::routes!(@kind $($verb)|+:
                     { table.page($name, self.$name) }
                     { table.action($name, self.$name) }
@@ -289,11 +289,11 @@ macro_rules! routes {
 
         /// Who can keep the answer at `path`.
         #[must_use]
-        pub fn cache(path: &str) -> $crate::inertia::Cache {
+        pub fn cache(path: &str) -> $crate::Cache {
             $($($crate::routes! { @kind $($verb)|+:
-                {} {} { if $name.read(path).is_some() { return $crate::inertia::Cache::$cache; } }
+                {} {} { if $name.read(path).is_some() { return $crate::Cache::$cache; } }
             })*)*
-            $crate::inertia::Cache::Nobody
+            $crate::Cache::Nobody
         }
 
         pub(crate) fn declare_pages(declaration: &mut Declaration) {
@@ -301,7 +301,7 @@ macro_rules! routes {
                 { declaration.page::<
                     $crate::routes!(@type $($params)?),
                     $crate::routes!(@type $($query)?),
-                >($path, <$crate::routes!(@required $name, "`-> <Props>`" $(, $props)?) as $crate::inertia::Props>::COMPONENT); } {} {}
+                >($path, <$crate::routes!(@required $name, "`-> <Props>`" $(, $props)?) as $crate::Props>::COMPONENT); } {} {}
             })*)*
         }
 

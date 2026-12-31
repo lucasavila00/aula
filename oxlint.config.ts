@@ -228,7 +228,7 @@ const KUMO_LINK = {
 };
 /** The visits from code. */
 const VISITS = {
-  name: "./inertia/react.tsx",
+  name: "aula-inertia/react",
   importNames: ["navigate", "visitLink"],
   message: PAGE_LINK_MESSAGE,
 };

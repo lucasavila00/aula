@@ -1,5 +1,5 @@
 // The reason of each crate and each package. docs/adr/21-every-boundary-is-chosen.md ("When code is its own crate or
-// package") has the rule: one of its four reasons must be true. The two texts of a line are true and concrete: they name
+// package") has the rule: one of its five reasons must be true. The two texts of a line are true and concrete: they name
 // the programs or the modules, and what goes wrong in one crate. The boundary test (test/boundary.test.ts) fails for a crate
 // or a package with no line, and for a line whose folder does not exist. A name is a folder, as in imports.ts, which says
 // what each one can use.
@@ -12,8 +12,18 @@ type Separate = {
   whyThisBoundary: string;
 };
 
-/** The lines of the crates and the packages. */
-export const SEPARATE: Readonly<Record<string, Separate>> = {
+/** What a crate or a package is ("The three kinds of code" of ADR 21). The boundary test refuses an import that the kind does
+ * not permit. */
+type Kind =
+  /** It has no word of aula or of aula-cloud. It imports libraries. */
+  | "library"
+  /** The data and the decisions of the product. Its own code opens nothing outside the process. It imports libraries and logic. */
+  | "logic"
+  /** Code of the product that opens the outside: a program, or a part that programs share. It imports all. */
+  | "app";
+
+/** The lines of aula. */
+const AULA: Readonly<Record<string, Separate>> = {
   "crates/aula-bench": {
     whySeparate:
       "It is two programs that aula does not ship: the benchmark, and the one that draws frames for the tests. In aula-render, the `aula` program would get the allocator that counts and the code of the fixed chapter, because Cargo gives the dependencies of each program to its whole crate. In aula-runtime, each benchmark would build V8.",
@@ -50,36 +60,6 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whyThisBoundary:
       "It has what needs the files of the release or the process itself: the start, the terminal, the sandbox and the installation. The work of a command is in aula-runtime, whose Rust tests then run with no JavaScript of a release.",
   },
-  "crates/aula-cloud-bff": {
-    whySeparate:
-      "It is the frontend server of aula-cloud, and several copies of it can run. In one program with the git + build server, each copy would have the voice models and the builds, and a deploy of the builds would stop the videos.",
-    whyThisBoundary:
-      "It has all that a browser or an agent calls: the pages, the sign-in, MCP and the videos. It needs only Postgres and the bucket for a video. What needs the git repositories or a build is in aula-cloud-git-build, because only that server has the disk with them.",
-  },
-  "crates/aula-cloud-contract": {
-    whySeparate:
-      "The two servers of aula-cloud use it, and `pnpm install` runs its program to write the types of the web app. In aula-cloud-store or in a server, the install would build the clients of Postgres and S3 for this.",
-    whyThisBoundary:
-      "It has the paths, the data and the rights of the pages and the actions, and the server half of Inertia. This half is here because the table of the paths makes the router from it: a row with no handler then does not compile. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
-  },
-  "crates/aula-cloud-git-build": {
-    whySeparate:
-      "It is the git + build server of aula-cloud. One copy runs, on the disk with the git repositories, and only the frontend server reaches it. In one program with the frontend server, the code that browsers reach would also have the repositories, the builds and the voice models.",
-    whyThisBoundary:
-      "It has the work that needs the disk of the repositories or of the builds: git, the queue, the runner of a build, and the speech for them. The runner knows no database and no queue, so its tests need none. The pages and the sign-in are not here: a video and a page then work when this server does not answer.",
-  },
-  "crates/aula-cloud-store": {
-    whySeparate:
-      "The two servers of aula-cloud read and write the same tables and the same bucket. In one of the servers, the other one could not use it. In aula-cloud-contract, each `pnpm install` would build the clients of Postgres and S3 only to write TypeScript types.",
-    whyThisBoundary:
-      "It has the rows, the files of the bucket and the settings that both servers read. A query that only one server makes can stay in that server. The data of a page is not here, because aula-cloud-contract writes it as TypeScript with no database.",
-  },
-  "crates/aula-cloud-values": {
-    whySeparate:
-      "The database code, the git server and the pages of aula-cloud use it. In aula-cloud-contract, each change of a page would compile the database code and the git server again, about 5,600 lines that know no page. In aula-cloud-store, `pnpm install` would build the clients of Postgres and S3 to write the types of the pages.",
-    whyThisBoundary:
-      "It has the small values that a row, a check and a page must read in the same way, and the calls between the two servers, whose data are mostly these values. The git server needs the calls too, and it is below the servers. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
-  },
   "crates/aula-contract": {
     whySeparate:
       "The `aula` program, the two servers of aula-cloud and the three WebAssembly modules use its types. In any larger crate, a module of the page would get code that only a program needs, for example the voice models or the rules of a site. `pnpm install` also runs its program to write the types for TypeScript.",
@@ -97,12 +77,6 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
       "It is the WebAssembly module that the code of a chapter calls. This code can come from other people, and the module keeps a crash or too much memory inside. In aula-runtime, it would be native code with no such layer. In a crate that it uses, the page would get the whole API of the chapters.",
     whyThisBoundary:
       "It has the functions of its WIT file, and changes their values to those of the Rust crates. The shapes and the scene are not in it, because the page draws a saved scene with the same code, and the page has no engine.",
-  },
-  "crates/aula-git-server": {
-    whySeparate:
-      "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
-    whyThisBoundary:
-      "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
   },
   "crates/aula-kernels": {
     whySeparate:
@@ -224,12 +198,6 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whyThisBoundary:
       "It has the JavaScript that the program runs in V8, and the build of the package. It also has the helpers that start the program of a checkout and read its files: its own tests need them the most, and they are not in the npm package. The page of the player is a different bundle, for a browser, so its code is in @beff/aula-player and only its finished files are here.",
   },
-  "packages/aula-cloud-client": {
-    whySeparate:
-      "It is the web app of aula-cloud, a bundle of its own in the image of the server. In @beff/aula-player or in aula-ui, the player of each user would depend on the pages of aula-cloud.",
-    whyThisBoundary:
-      "It has the pages that the server of aula-cloud shows. It shows the player in a frame and draws no video, so it has no engine and no WebAssembly. The parts that the player also shows are in aula-ui.",
-  },
   "packages/aula-contract": {
     whySeparate:
       "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message. In aula-engine, the web app would depend on the engine, but it draws no video.",
@@ -266,28 +234,101 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whyThisBoundary:
       "It loads the videos of a project and draws what is no chapter: a thumbnail and the text of a slide. To run a chapter is in @beff/aula. The steps of a command are in @beff/aula-cli, because only the program asks for them.",
   },
-  "packages/aula-storybook": {
-    whySeparate:
-      "It is a bundle of its own. It shows the player and the web app of aula-cloud, with real videos. In aula-cloud-client, the web app would depend on the player and on the `aula` program, so each change of these would run the browser tests of the web app in CI. In @beff/aula-player, the player would depend on the pages of aula-cloud.",
-    whyThisBoundary:
-      "It has the stories, their data and their small videos. A part that a story shows is in the package that ships it, so a story shows the real part. The browser tests of the web app use the data of the stories, so the two show the same organization.",
-  },
   "packages/aula-ui": {
     whySeparate:
       "The player, the web app of aula-cloud and the homepage use it. In the player, the other two would depend on the engine. In the web app, each site of a user would depend on the pages of aula-cloud.",
     whyThisBoundary:
       "It has the stylesheet, the mark and the React parts that more than one of these pages shows, and what the builds of the pages do in the same way: the React Compiler, the hash in the name of a file and the licenses. A part gets its data from the page that shows it. So it needs no contract and no engine, which the homepage must not get.",
   },
+};
+
+/** The lines of aula-cloud, of its libraries, and of the tools that see aula and aula-cloud. */
+export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
+  "crates/aula-cloud-bff": {
+    kind: "app",
+    whySeparate:
+      "It is the frontend server of aula-cloud, and several copies of it can run. In one program with the git + build server, each copy would have the voice models and the builds, and a deploy of the builds would stop the videos.",
+    whyThisBoundary:
+      "It has all that a browser or an agent calls: the pages, the sign-in, MCP and the videos. It needs only Postgres and the bucket for a video. What needs the git repositories or a build is in aula-cloud-git-build, because only that server has the disk with them.",
+  },
+  "crates/aula-cloud-contract": {
+    kind: "logic",
+    whySeparate:
+      "The two servers of aula-cloud use it, and `pnpm install` runs its program to write the types of the web app. In aula-cloud-store or in a server, the install would build the clients of Postgres and S3 for this.",
+    whyThisBoundary:
+      "It has the paths, the data and the rights of the pages and the actions, and it writes them as TypeScript. The protocol and the router are in aula-inertia, because they are the same for any web app. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
+  },
+  "crates/aula-cloud-git-build": {
+    kind: "app",
+    whySeparate:
+      "It is the git + build server of aula-cloud. One copy runs, on the disk with the git repositories, and only the frontend server reaches it. In one program with the frontend server, the code that browsers reach would also have the repositories, the builds and the voice models.",
+    whyThisBoundary:
+      "It has the work that needs the disk of the repositories or of the builds: git, the queue, the runner of a build, and the speech for them. The runner knows no database and no queue, so its tests need none. The pages and the sign-in are not here: a video and a page then work when this server does not answer.",
+  },
+  "crates/aula-cloud-store": {
+    kind: "app",
+    whySeparate:
+      "The two servers of aula-cloud read and write the same tables and the same bucket. In one of the servers, the other one could not use it. In aula-cloud-contract, each `pnpm install` would build the clients of Postgres and S3 only to write TypeScript types.",
+    whyThisBoundary:
+      "It has the rows, the files of the bucket and the settings that both servers read. A query that only one server makes can stay in that server. The data of a page is not here, because aula-cloud-contract writes it as TypeScript with no database.",
+  },
+  "crates/aula-cloud-values": {
+    kind: "logic",
+    whySeparate:
+      "The database code, the git server and the pages of aula-cloud use it. In aula-cloud-contract, each change of a page would compile the database code and the git server again, about 5,600 lines that know no page. In aula-cloud-store, `pnpm install` would build the clients of Postgres and S3 to write the types of the pages.",
+    whyThisBoundary:
+      "It has the small values that a row, a check and a page must read in the same way, and the calls between the two servers, whose data are mostly these values. The git server needs the calls too, and it is below the servers. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
+  },
+  "crates/aula-git-server": {
+    kind: "app",
+    whySeparate:
+      "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
+    whyThisBoundary:
+      "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
+  },
+  "crates/aula-inertia": {
+    kind: "library",
+    whySeparate:
+      "It is a web framework, a library, and its users are logic and apps. As a module of aula-cloud-contract, its code can use a draft or a role of aula-cloud, and the compiler does not stop this.",
+    whyThisBoundary:
+      "It has the form of a page, of an action and of their table, and the protocol of Inertia. The pages, who can open them and the types for the browser are in aula-cloud-contract and in the frontend server, because another web app has other ones.",
+  },
+  "packages/aula-cloud-client": {
+    kind: "app",
+    whySeparate:
+      "It is the web app of aula-cloud, a bundle of its own in the image of the server. In @beff/aula-player or in aula-ui, the player of each user would depend on the pages of aula-cloud.",
+    whyThisBoundary:
+      "It has the pages that the server of aula-cloud shows. It shows the player in a frame and draws no video, so it has no engine and no WebAssembly. The parts that the player also shows are in aula-ui, and the links and the actions of any web app are in aula-inertia.",
+  },
+  "packages/aula-inertia": {
+    kind: "library",
+    whySeparate:
+      "It is a web framework, a library, and its user is an app. As a folder of aula-cloud-client, its code can import a page or a text of aula-cloud, and no check stops this.",
+    whyThisBoundary:
+      "It has the declaration of the pages and the actions of a web app, their links, and the React parts that follow a link and send an action. A part with a look is in aula-ui or in the web app, because another web app has another look.",
+  },
+  "packages/aula-storybook": {
+    kind: "app",
+    whySeparate:
+      "It is a bundle of its own. It shows the player and the web app of aula-cloud, with real videos. In aula-cloud-client, the web app would depend on the player and on the `aula` program, so each change of these would run the browser tests of the web app in CI. In @beff/aula-player, the player would depend on the pages of aula-cloud.",
+    whyThisBoundary:
+      "It has the stories, their data and their small videos. A part that a story shows is in the package that ships it, so a story shows the real part. The browser tests of the web app use the data of the stories, so the two show the same organization.",
+  },
   "packages/dev-scripts": {
+    kind: "app",
     whySeparate:
       "Its checks and benchmarks import almost each other package. In one of these packages, the packages would need each other, and `pnpm install` could not build them in order. The first job of CI also installs only the npm packages of this folder, to find quickly which jobs must run.",
     whyThisBoundary:
       "It has the scripts and the checks that are about the whole repository. The build of one package is in that package, because `pnpm install` runs it before this package is ready.",
   },
   "packages/web-tests": {
+    kind: "app",
     whySeparate:
       "It is the program of the browser tests, for Playwright. The tests need the player, the web app of aula-cloud, the `aula` program and the stories. In one of these packages, the packages would need each other. In dev-scripts, each change of one test would run all the jobs of CI: here it runs only the group of the test.",
     whyThisBoundary:
       "It has the tests that need a real browser, and the servers and the sites for them. A test that needs no browser is in the package that it tests, because it then needs no site and no server.",
   },
 };
+
+/** The lines of the crates and the packages. */
+export const SEPARATE: Readonly<Record<string, Separate>> = { ...AULA, ...AULA_CLOUD };

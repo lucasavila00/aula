@@ -2,7 +2,7 @@
 // leaves the video free.
 import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "./inertia/react.tsx";
+import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";

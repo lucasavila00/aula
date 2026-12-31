@@ -1,7 +1,6 @@
 //! The drafts of a project and their commits: the list, the page of a draft, the diff of a video of
 //! it, the commits of a branch, and the page of a commit.
 
-use aula_cloud_contract::inertia::{Reply, Request, redirect};
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
@@ -19,6 +18,7 @@ use aula_cloud_store::tasks::NO_PERSON;
 use aula_cloud_values::DraftState;
 use aula_cloud_values::git::{Commit, CommitId, Squashed};
 use aula_cloud_values::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
+use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::changes::{Before, base_of};

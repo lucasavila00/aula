@@ -2,11 +2,11 @@
 // and the click of `InertiaLink`. A row that opens a page has a `RowLink` (link-row.tsx).
 import type { Capabilities } from "@beff/diy";
 import { Link } from "@cloudflare/kumo";
+import { InertiaLink, type Target } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { InertiaLink, type Target } from "./inertia/react.tsx";
 
 export function PageLink({
   capabilities,

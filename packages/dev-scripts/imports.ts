@@ -1,6 +1,6 @@
 // The crates and the workspace packages, each with all that it can use. The boundary test (test/boundary.test.ts) fails on
 // every other use, on a name here that nothing uses, and on a crate or a package with no line. A name is a folder:
-// `aula-cli`, `aula-contract` and `aula-engine` are each a crate and a package. Add a name to a line only when the use
+// `aula-cli`, `aula-contract`, `aula-engine` and `aula-inertia` are each a crate and a package. Add a name to a line only when the use
 // belongs to the job of that crate or package. Each line needs its reason (`why`), and a line whose reason nobody can
 // write does not go in.
 
@@ -66,7 +66,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-check", "crates/aula-diagnostic", "crates/aula-runtime", "crates/cached-dag"],
   },
   "crates/aula-cloud-bff": {
-    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-values, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-values has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows the folder of each page of a video and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-git-server), and give the builds the limits of their folders (cached-dag). Its tests build a video with the clips of a fixture video.",
+    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. aula-inertia finds the page of a request, and gives the forms of a handler and of its answer. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-values, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-values has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows the folder of each page of a video and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-git-server), and give the builds the limits of their folders (cached-dag). Its tests build a video with the clips of a fixture video.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-contract",
@@ -74,14 +74,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-cloud-values",
       "crates/aula-contract",
       "crates/aula-diagnostic",
+      "crates/aula-inertia",
       "crates/aula-site",
       "crates/aula-voices",
     ],
     tests: ["crates/aula-cloud-git-build", "crates/aula-git-server", "crates/cached-dag", "fixtures"],
   },
   "crates/aula-cloud-contract": {
-    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. It has the form of a route too, because the table of the routes makes the router of the server. The pages show results of a build and start the player, and aula-contract has the types of these, and writes the types of this crate for the browser too: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-values has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-values too.",
-    imports: ["crates/aula-cloud-values", "crates/aula-contract"],
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and makes the router of the server from the table of the routes. The pages show results of a build and start the player, and aula-contract has the types of these, and writes the types of this crate for the browser too: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-values has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-values too.",
+    imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-inertia"],
   },
   "crates/aula-cloud-git-build": {
     why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git. To make a site, this crate installs the packages of the project, runs the `aula` program of the version that the project pins, and reads what the program wrote. Two builds can need the same package at the same moment, and cached-dag makes a kept file one time for the two. Only the frontend server reaches it, and aula-cloud-values has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-contract makes that text too. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request and speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and cached-dag has their form too. An error in the log has its causes, which aula-diagnostic writes.",
@@ -131,6 +132,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-git-server": {
     why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-values: the store and the pages use the same ones. The requests of the git clients come through the frontend server, and aula-cloud-values also says which paths these have and which headers name the person. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the limit of a file and the drafts.",
     imports: ["crates/aula-cloud-values"],
+  },
+  "crates/aula-inertia": {
+    why: "It is a web framework for a server: from a table of paths, it finds the page or the action of a request, calls the guard and the handler of the app, and speaks the protocol of Inertia. It is for any web app, so the pages, the people and the types for the browser come from the app that uses it, and it can use no crate of aula.",
+    imports: [],
   },
   "crates/aula-kernels": {
     why: "It has the number loops that the voice model, the text-to-phonemes model and the music share. It works on slices of numbers. If it knew one of its users, the others would load that user too.",
@@ -273,8 +278,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["examples", "fixtures"],
   },
   "packages/aula-cloud-client": {
-    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-ui gives it the parts that look the same in the player, and the one rule for a plain click on a link, which the links of Inertia need too. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so aula-ui makes these too. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
-    imports: ["packages/aula", "packages/aula-contract", "packages/aula-ui"],
+    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-inertia gives a page its data, follows its links and sends its actions. aula-ui gives it the parts that look the same in the player. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so aula-ui makes these too. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
+    imports: ["packages/aula", "packages/aula-contract", "packages/aula-inertia", "packages/aula-ui"],
   },
   "packages/aula-contract": {
     why: "It is the TypeScript of the two contracts of Rust programs with web pages: that of aula with a host and with a page, and that of the server of aula-cloud with its web app. The two sides are separate programs, so neither can own the types. A record comes from the other program and can be wrong: the readers refuse it in one line. A failure that a caller handles is a value (`Either`), for bad JSON and for a promise that fails. The type is here because the web pages and the packages of the engine all need it, and this package needs none of them. It must not know the engine, because a host shows a player and draws no video.",
@@ -287,6 +292,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "packages/aula-homepage": {
     why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
     imports: ["packages/aula-ui"],
+  },
+  "packages/aula-inertia": {
+    why: "It is a web framework for the browser: it declares the pages and the actions of a web app one time, with their types, and gives React the links and the actions. It is for any web app, so the pages come from the app that uses it, and it can use no package of aula. The rule for the clicks that a link follows is in the npm package of Inertia.",
+    imports: [],
   },
   "packages/aula-method": {
     why: "It is one way to make a video, as rules and paragraphs that a project can choose. It uses only @beff/aula, the API that each user has, so any person can write another method in the same way. Its tests need aula-engine, because a rule reads facts that only a chapter on the real engine gives.",
