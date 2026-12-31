@@ -130,7 +130,7 @@
 //! | When | What the check does |
 //! | --- | --- |
 //! | The command opens the project | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. Then it looks for the errors of all the files that the command starts from, and of the files that they import. |
-//! | The command makes its report, or ends | The command waits for the check. Each error of the types is in the report, before the other findings: an error of `aula check`, and a warning of each other command. |
+//! | The command makes its report, or ends | The command waits for the check. Each error of the types is in the report, before the other findings: an error of `check`, `build`, `build-cloud` and `export`, and a warning of each other command. |
 //! | The code throws, or goes over a limit | The command waits for the check too, and shows the errors of the types above that error. |
 //!
 //! `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it

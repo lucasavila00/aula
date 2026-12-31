@@ -674,7 +674,7 @@ const using = (name: string): string =>
   `import { ${name} } from "./shared.ts";\n${named(name).replace("m.Square()", `${name}()`)}`;
 
 test(
-  "a type error of an imported file is an error of check and a warning of build, at its line",
+  "a type error of an imported file is an error of check and build, at its line",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
@@ -747,10 +747,10 @@ test(
       exit 1
       "
     `);
-    // `build` has the same findings, with the types as warnings.
+    // `build` has the same findings.
     const built = said(await typed.run(["build", typed.out]));
-    expect(built).toContain("name.ts\n  12:25 warning[TS2551]: ");
-    expect(places(built)).toEqual(places(checked.replaceAll("error[TS", "warning[TS")));
+    expect(built).toContain("name.ts\n  12:25 error[TS2551]: ");
+    expect(places(built)).toEqual(places(checked));
     expect(said(await typed.run(["check", "--video", "one", "4"]))).toMatchInlineSnapshot(`
       "no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
@@ -764,11 +764,11 @@ test(
     await using cloud = await startCloud();
     const { json, stdout } = await buildCloud(cloud, typed);
     // The output has the findings also when `build.json` has them.
-    expect(stdout).toContain("warning[TS2551]: Property 'Sqare' does not exist");
+    expect(stdout).toContain("error[TS2551]: Property 'Sqare' does not exist");
     expect({
       result: json?.result,
       error: json?.result === "failed" ? json.errors[0] : null,
-      warning: json?.warnings[0],
+      warnings: json?.warnings.map((one) => one.rule),
     }).toMatchInlineSnapshot(`
       {
         "error": {
@@ -810,7 +810,7 @@ test(
 );
 
 test(
-  "a shared file with a broken function stops only the chapter that calls it, and check blocks on its type error",
+  "a shared file with a broken function stops only the chapter that calls it, and its type error stops check, build and export",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     const files = {
@@ -907,15 +907,14 @@ test(
     const all = async (command: string, ...args: string[]): Promise<string> =>
       said(await shared.run([command, ...args]));
     const error = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings, 0 notes\n[^]*\nexit 1\n$/;
-    const warning = /^shared\.ts\n {2}3:31 warning\[TS2551\][^]*0 errors, 3 warnings, 0 notes\n[^]*exit 0\n$/;
+    const stopped = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings, 0 notes\n[^]*exit 1\n$/;
+    const warning = /^shared\.ts\n {2}3:31 warning\[TS2551\][^]*0 errors, 2 warnings, 0 open moves, 0 notes\nexit 0\n$/;
     expect(await all("check")).toMatch(error);
-    expect(await all("build", shared.out)).toMatch(warning);
+    expect(await run("timeline", "1")).toMatch(warning);
+    expect(await all("build", shared.out)).toMatch(stopped);
+    expect(await all("build", shared.out, "--prebuilt")).toMatch(stopped);
+    expect(await run("export", path.join(shared.out, "a.mp4"))).toMatch(stopped);
     expect(await all("check")).toMatch(error);
-
-    // `warningsAreErrors` makes it an error of `build`, and not of `timeline`.
-    await shared.write({ "aula.json": aulaJson(works, { warningsAreErrors: true }) });
-    expect(await all("build", shared.out)).toMatch(/error\[TS2551\][^]*\nexit 1\n$/);
-    expect(await run("timeline", "1")).toMatch(/warning\[TS2551\][^]*\nexit 0\n$/);
   },
 );
 

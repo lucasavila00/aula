@@ -264,7 +264,7 @@ test(
 );
 
 test(
-  "a build asks for speech while the check of the types works, and a type error is its warning",
+  "a build asks for speech while the check of the types works, and a type error stops it",
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await wrongChapter();
@@ -274,8 +274,8 @@ test(
     await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
     await fs.writeFile(late.go, "");
     const built = await build;
-    expect(built).toMatchObject({ code: 0, result: "built" });
-    expect(built.stdout).toContain("warning[TS2322]");
+    expect(built).toMatchObject({ code: 0, result: "failed" });
+    expect(built.stdout).toContain("error[TS2322]");
   },
 );
 

@@ -1,17 +1,19 @@
-# ADR 51: A type error blocks only `aula check`
+# ADR 51: A type error stops a check, a build and an export
 
 aula removes the types and runs the code. Without a check, an option that does not exist is a wrong picture with no message. So each command that loads the videos also checks the types.
 
 | Command | A type error is |
 | --- | --- |
-| `aula check` | An error |
-| Each other command, and the builds of aula-cloud | A warning |
+| `aula check`, `aula build` (with `--prebuilt` too), `aula export`, and `aula build-cloud` for the builds of aula-cloud | An error |
+| `aula preview`, `aula timeline`, `aula speak`, `aula draw` | A warning |
 
-It has the code `TS<number>`, its file and its line. It goes the way of each other finding: the text, `--json` and the draft page. With `warningsAreErrors`, the warning is an error of `aula build` and `aula export`, as each other warning. The check has no flag and no setting of its own.
+It has the code `TS<number>`, its file and its line. It goes the way of each other finding: the text, `--json` and the draft page. The check has no flag and no setting of its own, and `warningsAreErrors` does not change its level.
 
 ## Why two levels
 
-The same type error is an error in `aula check` and a warning in the other commands. This is less strict than one level everywhere. We choose it for speed and convenience: a half-written file does not stop a preview, and the check still blocks.
+What a person keeps, a site or an MP4 file, has no type error. What an author looks at during the work has a warning, so a half-written file does not stop a preview. This is less strict than one level everywhere, and we choose it for speed and convenience.
+
+A build with a type error stops as it does with each other error of the check: the code still runs, and the command gives all its findings.
 
 Many chapters import the same file, so an error in one function must not stop the chapters that do not use it. When the code cannot run, the error of the code stops it.
 
