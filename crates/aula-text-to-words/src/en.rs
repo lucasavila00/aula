@@ -84,7 +84,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("eg", "for example"),
         ("i.e.", "that is"),
         ("ie", "that is"),
-        ("etc.", "et cetera"),
         ("etc", "et cetera"),
         ("vs.", "versus"),
         ("vs", "versus"),
@@ -93,18 +92,10 @@ pub(crate) const FACTS: Facts = Facts {
         ("Mrs.", "Mrs"),
         ("Prof.", "Professor"),
         ("Prof", "Professor"),
-        ("Jr.", "Junior"),
         ("Jr", "Junior"),
         ("approx.", "approximately"),
-        ("a.m.", "AM"),
-        ("p.m.", "PM"),
-        ("et al.", "et al"),
         ("and/or", "and or"),
-        ("Ph.D.", "PhD"),
-        ("Inc.", "Incorporated"),
-        ("Ltd.", "Limited"),
         ("Ltd", "Limited"),
-        ("Corp.", "Corporation"),
         ("Mt.", "Mount"),
         ("Mt", "Mount"),
         ("Sgt.", "Sergeant"),
@@ -112,9 +103,29 @@ pub(crate) const FACTS: Facts = Facts {
         ("Lt.", "Lieutenant"),
         ("Capt.", "Captain"),
         ("Rev.", "Reverend"),
+    ],
+    last_abbreviations: &[
+        ("etc.", "et cetera"),
+        ("a.m.", "AM"),
+        ("p.m.", "PM"),
+        ("et al.", "et al"),
+        ("Ph.D.", "PhD"),
+        ("Inc.", "Incorporated"),
+        ("Ltd.", "Limited"),
+        ("Corp.", "Corporation"),
+        ("Jr.", "Junior"),
         ("Ave.", "Avenue"),
         ("Rd.", "Road"),
         ("Blvd.", "Boulevard"),
+    ],
+    titles: &[
+        ("Ms.", "Ms"),
+        ("Gen.", "General"),
+        ("Sen.", "Senator"),
+        ("Gov.", "Governor"),
+        ("Col.", "Colonel"),
+        ("Maj.", "Major"),
+        ("Adm.", "Admiral"),
     ],
     labels: &[
         ("No.", "number"),
@@ -191,6 +202,11 @@ pub(crate) const FACTS: Facts = Facts {
     times: ["time", "times"],
     function_words: "a am an and are as at be but by do for from go he if in is it me my no of on or so the to up us was we \
             were with that which who when until before after",
+    starters: "The A After All Also Although And Another Any As At Because Before Both But By Did Does During Each \
+            Either Even Every Finally From Here How However I If Instead Is It Its Let Many Meanwhile Now On Or \
+            Our She Since Some Sometimes Suppose That Their Then There Therefore These They This Those Though \
+            Through Thus Today Under Unlike Until We What When Where Whether Which While Who Why With Without \
+            Your",
     plurals: "people children men women feet mice data bacteria",
     gender: GenderFacts {
         named: "",

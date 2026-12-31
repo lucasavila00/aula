@@ -5,9 +5,11 @@
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
 //! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is.
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
+//! Before some words, the point of an abbreviation can also belong to a name ("the U.S. Army"). The split cuts there, and
+//! `aula-text-to-words` refuses the text, so nobody hears the cut.
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_text_to_words::{FINAL, is_short_word, without_closing};
+use aula_text_to_words::{FINAL, is_short_word, starts_sentence, without_closing};
 
 /// True when written word `word` ends with a final mark.
 fn has_final_mark(word: &str) -> bool {
@@ -19,12 +21,6 @@ fn has_final_mark(word: &str) -> bool {
 /// narration, and an `embed` goes after a `say` that does.
 pub fn ends_sentence(text: &str) -> bool {
     text.split_whitespace().next_back().is_some_and(has_final_mark)
-}
-
-/// True when written word `word` can start a sentence: its first letter or digit is a capital
-/// letter or a digit.
-fn starts_sentence(word: &str) -> bool {
-    word.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| c.is_uppercase() || c.is_numeric())
 }
 
 /// True when written word `word` can be an abbreviation: before its final mark, it has a dot, or it
@@ -57,7 +53,7 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
         let first = out.last() == Some(&(i - 1));
         if has_final_mark(before)
             && (!is_abbreviation(before, first) || starts_sentence(words[i]))
-            && !is_short_word(before, words[i])
+            && !is_short_word(&words[i.saturating_sub(2)..i].join(" "), words[i])
         {
             out.push(i);
         }
@@ -95,7 +91,7 @@ mod tests {
         ] {
             assert_eq!(split(&format!("It is {end} npm holds")), [0, 3], "{end}");
         }
-        for word in ["e.g.", "U.S.", "x.", "9:00a.m.", "5!", "n!"] {
+        for word in ["e.g.", "U.S.", "Inc.", "a.m.", "J.", "x.", "9:00a.m.", "5!", "n!"] {
             assert_eq!(split(&format!("It is {word} the one")), [0], "{word}");
         }
         // "No." is a part of its number only.
@@ -103,6 +99,40 @@ mod tests {
         assert_eq!(split("Vino (No. 5) a casa. No. Ella no."), [0, 5, 6]);
         // The number of a list.
         assert_eq!(split("1. open the file. 2. Close it."), [0, 4, 5]);
+    }
+
+    /// `aula-text-to-words` refuses the cuts that have two meanings, so these are all the cuts that a person can hear.
+    #[test]
+    fn the_point_of_a_short_word_ends_a_sentence_only_when_the_word_can_be_the_last_one() {
+        let one = [
+            "Use a language, e.g. Python.",
+            "Mr. Smith met Gen. Grant.",
+            "He joined the US Army.",
+            "It is by J K Rowling.",
+            "O Dr. Silva usa uma, p. ex. Python.",
+            "La Sra. García usa una, p. ej. Python.",
+            "Vino en el s. V a. C. con su padre.",
+            "Sale a las 9 a. m. del lunes.",
+            "(Apple Inc.) was there.",
+        ];
+        for text in one {
+            assert_eq!(split(text), [0], "{text}");
+        }
+        for (text, second) in [
+            ("He lives in the U.S. The prices rose.", 5),
+            ("It opens at 9 a.m. Then we go.", 5),
+            ("Look at Apple Inc. The company grew.", 4),
+            ("We need vitamin C. Then we eat.", 4),
+            ("Meet my ex. Then we go.", 3),
+            ("Fica nos E.U.A. Depois mudou.", 3),
+            ("Foi em 50 a.C. Depois morreu.", 4),
+            ("Vive en EE. UU. Luego salió.", 4),
+            ("Sale a las 9 a. m. Luego vuelve.", 6),
+            ("Cayó en el s. V. Luego volvió.", 5),
+            ("Gatos, perros, etc. Luego salen.", 3),
+        ] {
+            assert_eq!(split(text), [0, second], "{text}");
+        }
     }
 
     #[test]

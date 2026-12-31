@@ -75,7 +75,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("p. ex.", "por exemplo"),
         ("p.ex.", "por exemplo"),
         ("i.e.", "isto é"),
-        ("etc.", "et cetera"),
         ("etc", "et cetera"),
         ("vs.", "versus"),
         ("vs", "versus"),
@@ -88,13 +87,7 @@ pub(crate) const FACTS: Facts = Facts {
         ("Srs.", "senhores"),
         ("Prof.", "professor"),
         ("Profa.", "professora"),
-        ("a.C.", "antes de Cristo"),
-        ("d.C.", "depois de Cristo"),
-        ("a. C.", "antes de Cristo"),
-        ("d. C.", "depois de Cristo"),
         ("aprox.", "aproximadamente"),
-        ("Ltda.", "limitada"),
-        ("Cia.", "companhia"),
         ("Av.", "avenida"),
         ("av.", "avenida"),
         ("Exmo.", "excelentíssimo"),
@@ -103,8 +96,27 @@ pub(crate) const FACTS: Facts = Facts {
         ("tel.", "telefone"),
         ("obs.", "observação"),
         ("Obs.", "observação"),
-        ("et al.", "et al"),
         ("e/ou", "e ou"),
+    ],
+    last_abbreviations: &[
+        ("etc.", "et cetera"),
+        ("a.C.", "antes de Cristo"),
+        ("d.C.", "depois de Cristo"),
+        ("a. C.", "antes de Cristo"),
+        ("d. C.", "depois de Cristo"),
+        ("Ltda.", "limitada"),
+        ("Cia.", "companhia"),
+        ("et al.", "et al"),
+    ],
+    titles: &[
+        ("Gen.", "general"),
+        ("Cel.", "coronel"),
+        ("Maj.", "major"),
+        ("Sgt.", "sargento"),
+        ("Sen.", "senador"),
+        ("Gov.", "governador"),
+        ("Dep.", "deputado"),
+        ("Pe.", "padre"),
     ],
     labels: &[
         ("n.º", "número"),
@@ -192,6 +204,11 @@ pub(crate) const FACTS: Facts = Facts {
             pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
             sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
             todos três têm vai vence vocês várias vários vão à às é",
+    starters: "Depois O A Os As Um Uma E Ele Ela Eles Elas Esse Essa Esses Essas Este Esta Estes Estas Isso Isto \
+            Aquele Aquela Mas Porém Então Antes Agora Hoje Ontem Amanhã Assim Também Quando Quem Qual Quais Como \
+            Onde Por Porque Para Se Sem Sua Seu Suas Seus Nosso Nossa Em Na Nas Nos Ao Aos À Às Com Cada Todo \
+            Toda Todos Todas Muitos Muitas Alguns Algumas Outro Outra Já Até Desde Durante Entre Enquanto Embora \
+            Não Nem Ou Pois Portanto Que Só Ainda Aqui Ali Lá Você Vocês Nós Vamos",
     plurals: "",
     gender: GenderFacts {
         named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \

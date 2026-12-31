@@ -1110,6 +1110,8 @@ test(
       'A file named ${pronounce("__init__", { ipa: "ɪˈnɪt" })}, and the rest.',
       'A file named "${pronounce("_", { ipa: "ɪˈnɪt" })}", and the rest.',
       "I met [Dr. Lee] there.",
+      "He joined the U.S. Army.",
+      "Then John F. Kennedy won.",
     ];
     await using signs = await writtenProject({
       "aula.json": aulaJson(ONE, {}),

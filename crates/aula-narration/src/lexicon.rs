@@ -486,7 +486,9 @@ pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, D
 /// The error of a part of a text with no clear words.
 fn unread(unclear: &Unclear) -> Diagnostic {
     let Unclear { text, reason, fix, .. } = unclear;
-    let one_word = !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']');
+    // The sounds of a word do not say if its point ends the sentence.
+    let one_word =
+        !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']') && !text.ends_with('.');
     let name = format!(
         "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
     );

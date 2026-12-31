@@ -104,6 +104,8 @@ A form with more than one meaning is the error `say-unread` of `aula check` and 
 | `24/7`, `3:2` | A fraction, a date, a choice, a ratio or a score | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
+| `the U.S. Army`, `Apple Inc. Chairman` | The point ends the sentence or not | `US`, "Incorporated" |
+| `J. Smith`, `vitamin C. Scurvy` | The point is of a name or ends the sentence | `J Smith` or the full name; `vitamin C. The disease` |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
 

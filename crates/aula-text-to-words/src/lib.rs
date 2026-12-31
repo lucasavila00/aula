@@ -38,7 +38,7 @@
 //! | `Spoken` | A written word, or a group of them (`R$ 20`), and its words | |
 //! | `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
 //! | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
-//! | `is_short_word` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
+//! | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 //!
 //! # What it does not do
 //!
@@ -145,8 +145,10 @@
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are five more cases:
+//! There are six more cases:
 //!
+//! - A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
+//!   `Apple Inc. Chairman`. See the next section.
 //! - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
 //!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from the noun after the number, or from
 //!   an article before it. A number that names itself is masculine: `página 21`, `x = 2`, `1, 2, 3`, a year.
@@ -156,6 +158,26 @@
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `5 bar`.
+//!
+//! # A point with two meanings
+//!
+//! The point of initials (`U.S.`), of one capital letter (`J.`) and of some abbreviations (`Inc.`, `a.m.`, `EE. UU.`) can
+//! also end the sentence. The next word decides:
+//!
+//! | The next word | The point | Written |
+//! | --- | --- | --- |
+//! | It starts with a small letter | It does not end the sentence | `the U.S. dollar` |
+//! | It is a word that starts a sentence | It ends the sentence | `in the U.S. The prices rose.` |
+//! | Another word with a capital letter, or a number | It is refused | `the U.S. Army` |
+//!
+//! `starters` of each language has the words that start a sentence. A usual surname is not in it: `K. He` is a name. A
+//! word that is missing there gives one more error, never a wrong cut with no error. The Spanish articles are in it, so a
+//! name such as `M. La Rosa` is cut.
+//!
+//! These have one meaning, and are not refused:
+//!
+//! - A short word that needs a word after it never ends a sentence: `e.g.`, `Mr.`, `p. ej.`, `No. 5`.
+//! - `etc.` and `et al.` before a capital letter always end it.
 //!
 //! # The gender of a noun
 //!
@@ -179,7 +201,9 @@ mod units;
 
 use std::ops::Range;
 
-pub use marks::{CLAUSE, FINAL, OPENING, is_end_mark, is_short_word, without_closing};
+pub use marks::{
+    CLAUSE, FINAL, OPENING, is_end_mark, is_short_word, starts_sentence, without_closing,
+};
 
 use forms::{Found, Rule, Table, WORDS};
 use unclear::{INCHES, NO_FORM, No, Why};
@@ -209,7 +233,7 @@ pub struct Spoken {
 pub struct Unclear {
     /// Its place in the text, in bytes.
     pub written: Range<usize>,
-    /// The part as it is written, with no marks around it.
+    /// The part as it is written, with no marks around it. It ends with a point only when the point is what is not clear.
     pub text: String,
     /// Why the step does not read it.
     pub reason: String,
@@ -276,6 +300,19 @@ pub fn text_to_words(
         start += words[at..at + count].iter().map(|word| word.len() + 1).sum::<usize>();
         at += count;
     }
+    // A given word too: the caller has its sound, and its point has two meanings.
+    for (part, Why { reason, fix }) in marks::two_meanings(&words, table.facts) {
+        let place = places[part.start].start..places[part.end - 1].end;
+        if unclear
+            .iter()
+            .all(|one| one.written.end <= place.start || place.end <= one.written.start)
+        {
+            let text = text[place.clone()].trim_start_matches(|c| OPENING.contains(c));
+            let text = without_closing(text).to_string();
+            unclear.push(Unclear { written: place, text, reason, fix });
+        }
+    }
+    unclear.sort_by_key(|one| one.written.start);
     if unclear.is_empty() { Ok(spoken) } else { Err(unclear) }
 }
 

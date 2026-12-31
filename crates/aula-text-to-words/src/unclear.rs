@@ -3,6 +3,7 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
+use crate::facts::{Facts, has};
 
 /// Why a text is not read, and what to write in its place.
 #[derive(Clone, Debug)]
@@ -168,6 +169,60 @@ refusals! {
     UNSPOKEN_HYPHEN: "a hyphen between spaces is a pause or a minus", [r#"write "—" for a pause"#, r#"write "—" for a pause"#, r#"write "—" for a pause"#];
     YEAR_QUANTITY: "it is a year or a quantity",
         [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
+}
+
+/// The word that the messages give to start a sentence.
+fn starter(facts: &Facts) -> &'static str {
+    facts.starters.split(' ').next().unwrap_or_default()
+}
+
+/// The point of an abbreviation whose words are `said`.
+pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
+    let starter = starter(facts);
+    Why {
+        reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
+        fix: format!(
+            r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
+        ),
+    }
+}
+
+/// The points of initials: `U.S.`
+pub(crate) fn point_of_initials(letters: &[&str]) -> Why {
+    let (one, each) = (letters.concat(), letters.join(" "));
+    Why {
+        reason: "its last point belongs to the initials, or it also ends the sentence".to_string(),
+        fix: format!(
+            r#"write "{one}" ("{one}." when the sentence ends there), or "{each}" when the voice must say each letter"#
+        ),
+    }
+}
+
+/// The point of one letter, or of the letters of a name, before the word `name`.
+pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Why {
+    // With no point, these are read as a word: "A Smith".
+    let word = match facts.language {
+        English => "A",
+        Portuguese => "E O",
+        Spanish => "Y",
+    };
+    let starter = starter(facts);
+    let plain = [letters, name.as_slice()].concat().join(" ");
+    let last = letters.last().copied().unwrap_or_default();
+    let end = format!(
+        r#"when the sentence ends at "{last}", put a word after the letter, or start the next sentence with a word such as "{starter}""#
+    );
+    let fix = if name.is_none() && letters.len() == 1 {
+        end
+    } else if has(word, letters[0]) {
+        format!("for a name, write the full name; {end}")
+    } else {
+        format!(r#"for a name, write "{plain}" or the full name; {end}"#)
+    };
+    Why {
+        reason: "the point after one letter belongs to a name, or it ends the sentence".to_string(),
+        fix,
+    }
 }
 
 /// A form that is not clear.
