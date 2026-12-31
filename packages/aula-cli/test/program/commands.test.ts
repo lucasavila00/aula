@@ -164,6 +164,7 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_
   expect((await preview()).stdout).toBe(`thumbnail.ts
   3:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
       fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+image-scene: 1 error, 0 warnings, 0 open moves, 0 notes
 `);
 });
 

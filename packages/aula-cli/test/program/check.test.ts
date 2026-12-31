@@ -225,6 +225,305 @@ test(
   },
 );
 
+/** A chapter of two paragraphs, at lines 8 and 11. A word of the first one has a note, and each move has a warning. */
+const TWO_PARAGRAPHS = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "two-dots",
+  heading: say\`Two dots\`,
+  metaphor: "a dot",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`A dot named __init__ comes in.\`,
+    show\`a dot comes in\`\`25%\`((s) => { s.warn("first", "the first dot"); s.play(m.FadeIn(m.Dot())); }),
+    paragraph({}, {}),
+    say\`Then a square comes in.\`,
+    show\`a square comes in\`\`25%\`((s) => { s.warn("second", "the square"); s.play(m.FadeIn(m.Square())); }),
+    say\`It stays.\`,
+    show\`it stays\`\`25%\`,
+  ],
+});
+`;
+
+/** The counts of `--json`, the code of each finding and each note, and the exit code. */
+function counted({ code, stdout }: Awaited<ReturnType<typeof aula>>): string {
+  const json = JSON.parse(stdout);
+  const codes: string[] = [];
+  const visit = (value: unknown): void => {
+    if (value == null || typeof value !== "object") return;
+    if ("severity" in value && "code" in value) codes.push(String(value.code));
+    if ("word" in value) codes.push(`note ${String(value.word)}`);
+    Object.values(value).forEach(visit);
+  };
+  visit(json);
+  return `${String(json.errors)} errors, ${String(json.warnings)} warnings: ${codes.join(", ")}, exit ${String(code)}`;
+}
+
+test(
+  "a check of one paragraph shows each finding that it counts: the errors of its chapter and its own warnings",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson(ONE, {}),
+      "theme.ts": NO_THEME,
+      "chapter.ts": TWO_PARAGRAPHS.replace("m.FadeIn(m.Square())", "m.FadeIn(m.Square(), { runTime: -1 })"),
+    });
+    const run = (...args: string[]) => written.run([...args, "--video", "one"]);
+    expect(said(await run("check", "1:9"))).toMatchInlineSnapshot(`
+      "chapter.ts
+        13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
+        15:5 error[show-open-move]: show: the move "it stays" has no animation yet
+             fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
+        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+      one: 2 errors, 0 warnings, 1 note
+      project: 1 video, 2 errors, 0 warnings, 1 note
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    expect(counted(await run("check", "1:9", "--json"))).toMatchInlineSnapshot(
+      `"2 errors, 0 warnings: bad-argument, show-open-move, note __init__, exit 1"`,
+    );
+    expect(said(await run("timeline", "1:9"))).toMatchInlineSnapshot(`
+      "# The video one
+
+      ## two-dots
+      Metaphor: a dot
+      Ambient motion: off
+      Two dots  chapter.ts
+                    13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
+          8       - paragraph
+                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+          9       -   say  A dot named __init__ comes in.
+         10       -   show a dot comes in (25%)
+
+      one: 1 error, 0 warnings, 0 open moves, 1 note
+      exit 1
+      "
+    `);
+    expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
+      `"1 errors, 0 warnings: bad-argument, note __init__, exit 1"`,
+    );
+    expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
+      "chapter.ts
+        13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
+        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+      one: 1 error, 0 warnings, 0 open moves, 1 note
+      exit 1
+      "
+    `);
+
+    // With no error, a warning and an open move of the other paragraph are not there, and nothing counts them.
+    await written.write({ "chapter.ts": TWO_PARAGRAPHS });
+    expect(said(await run("timeline", "1:9"))).toMatchInlineSnapshot(`
+      "# The video one
+
+      ## two-dots
+      Metaphor: a dot
+      Ambient motion: off
+      Two dots (9.6 s)  chapter.ts
+          8    2.2s paragraph
+                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+          9    2.3s   say  A dot named __init__ comes in.
+         10    2.3s   show a dot comes in (25%)
+                    warning[first]: the first dot
+
+      one: 0 errors, 1 warning, 0 open moves, 1 note
+      exit 0
+      "
+    `);
+    expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
+      `"0 errors, 1 warnings: note __init__, first, exit 0"`,
+    );
+    expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
+      "chapter.ts
+        10:42 warning[first]: the first dot
+        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+      <out>/two-dots-L9: stills/sheet-00.png, motion/sheet-00.png
+      one: 0 errors, 1 warning, 0 open moves, 1 note
+      exit 0
+      "
+    `);
+  },
+);
+
+test(
+  "a part of a video that the command names two times is in the output one time",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson({ one: videoIn(".", "chapter.ts", "dots.ts") }, {}),
+      // Its finding is of the chapter, and of no paragraph.
+      "theme.ts": RULE_THEME,
+      "chapter.ts": CHAPTER,
+      "dots.ts": TWO_PARAGRAPHS,
+    });
+    const run = async (command: readonly string[], ...targets: string[]): Promise<string> =>
+      said(await written.run([...command, "--video", "one", ...targets]));
+    const commands = [
+      ["check"],
+      ["check", "--json"],
+      ["timeline"],
+      ["timeline", "--json"],
+      ["timeline", "--words"],
+      ["preview", written.out],
+    ];
+    for (const command of commands) {
+      expect(await run(command, "2", "2")).toBe(await run(command, "2"));
+      expect(await run(command, "2:9", "2:9")).toBe(await run(command, "2:9"));
+      // The pictures of a line have their own folder.
+      if (command[0] === "preview") continue;
+      expect(await run(command, "2", "2:9")).toBe(await run(command, "2"));
+      expect(await run(command, "2:9", "2:10")).toBe(await run(command, "2:9"));
+    }
+    // Two paragraphs are one chapter, with its own finding one time.
+    expect(await run(["check"], "2:9", "2:12")).toBe(await run(["check"], "2"));
+    expect(await run(["timeline"], "2:12", "2:9")).toMatchInlineSnapshot(`
+      "# The video one
+
+      ## two-dots
+      Metaphor: a dot
+      Ambient motion: off
+      Two dots (9.6 s)  dots.ts
+                    4:12 warning[head-rule]: the chapter is wrong
+                         fix: first line
+                              second line \\u{1b}[31mred
+          8    2.2s paragraph
+                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+          9    2.3s   say  A dot named __init__ comes in.
+         10    2.3s   show a dot comes in (25%)
+                    warning[first]: the first dot
+         11    6.1s paragraph
+         12    6.3s   say  Then a square comes in.
+         13    6.3s   show a square comes in (25%)
+                    warning[second]: the square
+         14    8.6s   say  It stays.
+         15    8.6s   open it stays (25%)
+
+      one: 0 errors, 3 warnings, 1 open move, 1 note
+      exit 0
+      "
+    `);
+  },
+);
+
+test(
+  "the error of a file that two chapters import is one error of the video",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using cloud = await startCloud();
+    const chapter = `import { box } from "./kit/box.ts";\nexport const used = box;\n${CHAPTER}`;
+    await using written = await writtenProject({
+      "aula.json": aulaJson({ one: { linkId: LINK_ID, ...videoIn(".", "one.ts", "two.ts") } }, { cloud: cloud.url }),
+      "theme.ts": NO_THEME,
+      "kit/box.ts": "export const box = () => m.Square({ sideLength: 1 );\n",
+      "one.ts": chapter,
+      "two.ts": chapter,
+    });
+    expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
+      "kit/box.ts
+        1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    expect(counted(await written.run(["check", "--json"]))).toMatchInlineSnapshot(
+      `"1 errors, 0 warnings: module-error, exit 1"`,
+    );
+    expect(said(await written.run(["timeline", "--video", "one"]))).toMatchInlineSnapshot(`
+      "# The video one
+                    kit/box.ts
+                      1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
+
+      ## 1
+
+      ## 2
+
+      one: 1 error, 0 warnings, 0 open moves, 0 notes
+      exit 1
+      "
+    `);
+    expect(counted(await written.run(["timeline", "--video", "one", "--json"]))).toMatchInlineSnapshot(
+      `"1 errors, 0 warnings: module-error, exit 1"`,
+    );
+    expect((await buildCloud(cloud, written)).json).toMatchObject({
+      result: "failed",
+      warnings: [],
+      errors: [{ video: "one", rule: "module-error", file: "kit/box.ts", line: 1 }],
+    });
+  },
+);
+
+test(
+  "next: names the command that shows each error again, or more about a warning of a video",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    const clean = CHAPTER.replace('      s.warn("test-warning", "a warning of a move");\n', "");
+    const wrong = CHAPTER.replace("m.Square()", "m.Sqare()");
+    await using written = await writtenProject({
+      "aula.json": aulaJson(inFolders(["one", "two", "three"]), {}),
+      "theme.ts": `import { fileNames } from "@beff/aula-method";\nexport default { rules: { "file-names": fileNames } };\n`,
+      "one/chapter.ts": clean,
+      "two/chapter.ts": clean,
+      "three/chapter.ts": clean,
+      "OldName.ts": "",
+    });
+    const last = async (files: Readonly<Record<string, string>>, ...args: string[]): Promise<string> => {
+      await written.write(files);
+      const { code, stdout } = await written.run(["check", ...args]);
+      return `${stdout.trimEnd().split("\n").slice(-2).join("\n")}\nexit ${String(code)}\n`;
+    };
+    // Only the project has a warning: `aula check` said all of it.
+    expect(await last({})).toMatchInlineSnapshot(`
+      "      fix: rename it to old-name.ts
+      project: 3 videos, 0 errors, 1 warning, 0 notes
+      exit 0
+      "
+    `);
+    expect(await last({ "two/chapter.ts": CHAPTER })).toMatchInlineSnapshot(`
+      "project: 3 videos, 0 errors, 2 warnings, 0 notes
+      next: aula timeline --video two
+      exit 0
+      "
+    `);
+    // A move that throws, with no type error.
+    const throws = clean.replace("m.Square()));", 'm.Square()));\n      throw new Error("not ready");');
+    expect(await last({ "two/chapter.ts": throws })).toMatchInlineSnapshot(`
+      "project: 3 videos, 1 error, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check --video two
+      exit 1
+      "
+    `);
+    expect(await last({ "three/chapter.ts": throws })).toMatchInlineSnapshot(`
+      "project: 3 videos, 2 errors, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check
+      exit 1
+      "
+    `);
+    expect(await last({}, "--video", "two")).toMatchInlineSnapshot(`
+      "project: 1 video, 1 error, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video two
+      exit 1
+      "
+    `);
+    // The type error is of the project, and the other one is of the video.
+    expect(await last({ "two/chapter.ts": clean, "three/chapter.ts": wrong })).toMatchInlineSnapshot(`
+      "project: 3 videos, 2 errors, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check
+      exit 1
+      "
+    `);
+  },
+);
+
 /** An `aula.json` with a line for each video, with these link ids. */
 const linkedJson = (
   linkIds: Readonly<Record<string, string | null | undefined>>,
@@ -319,7 +618,7 @@ test(
         13:9 warning[test-warning]: a warning of a move
       pair: 0 errors, 2 warnings, 0 notes
       project: 6 videos, 4 errors, 3 warnings, 0 notes
-      next: fix the first error of each file, then run aula check --video no-file
+      next: fix the first error of each file, then run aula check
       exit 1
       "
     `);
@@ -553,6 +852,8 @@ test(
     expect(await run("preview", shared.out, "1")).toMatchInlineSnapshot(`
       "shared.ts
         3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      road.ts
+        12:9 warning[test-warning]: a warning of a move
       <out>/road: stills/sheet-00.png, motion/sheet-00.png
       one: 0 errors, 2 warnings, 0 open moves, 0 notes
       exit 0

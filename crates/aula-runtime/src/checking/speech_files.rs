@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_check::project_rules::paths::resolve;
+use aula_check::run::CheckEnd;
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
-use aula_check::types::CheckEnd;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::chapters::CheckedPasses;
@@ -67,11 +67,7 @@ type Written = (Vec<String>, Vec<Diagnostic>);
 
 /// The end of a command that printed its lines.
 fn end_of(errors: Vec<Diagnostic>) -> Result<CheckEnd, Failed> {
-    if errors.is_empty() {
-        Ok(CheckEnd { lines: vec![], ok: true })
-    } else {
-        Err(Failed::Problems(errors))
-    }
+    if errors.is_empty() { Ok(CheckEnd::done(vec![])) } else { Err(Failed::Problems(errors)) }
 }
 
 /// The voices of `--narrator`, each one time.

@@ -1,5 +1,7 @@
 //! What a check takes and gives.
 
+use std::collections::BTreeSet;
+
 use aula_contract::{ItemKind, NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::Cue;
@@ -41,6 +43,8 @@ pub struct ChapterDrawn {
 /// One chapter of a check, as its runs give it.
 #[derive(Clone, Debug)]
 pub struct CheckedChapter {
+    /// Its number: 1 is the first chapter.
+    pub number: u32,
     /// The name of the chapter.
     pub name: String,
     /// Its text: none when it did not load.
@@ -53,17 +57,17 @@ pub struct CheckedChapter {
     pub timeline: Option<ChapterTimeline>,
     /// The pace of its timed run, or none.
     pub pace: Option<aula_timing::Pace>,
+    /// What the command asked for of it: the whole chapter when none.
+    pub part: Option<ChapterPart>,
 }
 
-/// A target of a check: a chapter, whole, or only one of its paragraphs.
+/// The paragraphs of a chapter that the targets `<chapter>:<line>` name.
 #[derive(Clone, Debug)]
-pub struct CheckTarget {
-    /// The index of the chapter in the list of the checked chapters.
-    pub chapter: u32,
-    /// The line of a `<chapter>:<line>` target.
-    pub line: Option<u32>,
-    /// The paragraph (from 1) that holds `line`.
-    pub cue: Option<u32>,
+pub struct ChapterPart {
+    /// The first line of the targets.
+    pub line: u32,
+    /// The paragraphs (1 is the first).
+    pub paragraphs: BTreeSet<u32>,
 }
 
 /// What a check is of.
@@ -79,34 +83,24 @@ pub struct CheckOptions {
     pub title_card: ChapterFindings,
     /// The timeline of the title card: none when it is not timed.
     pub title_timeline: Option<ChapterTimeline>,
-    /// The targets.
-    pub targets: Vec<CheckTarget>,
     /// The narration script, the title card first.
     pub script: Vec<Vec<Cue>>,
     /// The chapters of the script that are checked: all when none.
     pub scope: Option<Vec<u32>>,
     /// The words of each cue whose reading is not clear.
     pub unclear: Vec<Vec<Vec<UnclearWord>>>,
-    /// Makes each warning an error, in the counts too.
-    pub warnings_are_errors: bool,
     /// Adds the error `show-open-move` for each open move.
     pub open_moves_are_errors: bool,
 }
 
-/// The model of a check, as `aula timeline --json` prints it. `findings` and `notes` are those that no chapter owns.
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// The model of a check. `findings` and `notes` are those that no chapter owns. It has no count: `run::Report` counts what it
+/// has.
+#[derive(Clone, Debug)]
 pub struct CheckedVideo {
     /// The `localId` of the video.
     pub local_id: String,
     /// Its title.
     pub title: String,
-    /// The number of errors.
-    pub errors: u32,
-    /// The number of warnings.
-    pub warnings: u32,
-    /// The number of open moves.
-    pub open_moves: u32,
     /// The findings of the video.
     pub findings: Vec<Diagnostic>,
     /// The notes of the video.
@@ -117,6 +111,22 @@ pub struct CheckedVideo {
     pub video: Option<Pace>,
     /// Its length: none when the check does not time each chapter.
     pub length: Option<VideoLength>,
+}
+
+impl CheckedVideo {
+    /// A video with only `findings`: an error stopped its check.
+    #[must_use]
+    pub fn of_findings(local_id: String, findings: Vec<Diagnostic>) -> Self {
+        Self {
+            local_id,
+            title: String::new(),
+            findings,
+            notes: vec![],
+            chapters: vec![],
+            video: None,
+            length: None,
+        }
+    }
 }
 
 /// The length of a video in seconds, and that of its title card.
@@ -133,6 +143,9 @@ pub struct VideoLength {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
+    /// Its number: 1 is the first chapter.
+    #[serde(skip)]
+    pub number: u32,
     /// The name of the chapter.
     pub name: String,
     /// Its heading.
@@ -155,7 +168,7 @@ pub struct ChapterCheck {
     pub items: Vec<CheckedItem>,
     /// Its pace.
     pub pace: Option<Pace>,
-    /// The line of a `<chapter>:<line>` target, which has only the items of its paragraph.
+    /// The first line of its `<chapter>:<line>` targets, when it has only the items of their paragraphs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
 }
@@ -305,23 +318,6 @@ impl From<&aula_timing::Pace> for Pace {
     }
 }
 
-/// The outcome of a video of a check run.
-#[derive(Clone, Debug)]
-pub enum VideoOutcome {
-    /// Its check ended.
-    Checked {
-        /// Its model.
-        model: Box<CheckedVideo>,
-    },
-    /// An error stopped its check.
-    Failed {
-        /// Its `localId`.
-        local_id: String,
-        /// The error.
-        findings: Vec<Diagnostic>,
-    },
-}
-
 /// A check of videos.
 #[derive(Clone, Debug)]
 pub struct CheckRun {
@@ -331,25 +327,12 @@ pub struct CheckRun {
     pub local_ids: Vec<String>,
     /// The findings of the types. No video has them.
     pub types: Vec<Diagnostic>,
-    /// The outcome of each video whose themes load, in the order of the project.
-    pub videos: Vec<VideoOutcome>,
+    /// Each video whose themes load, in the order of the project.
+    pub videos: Vec<CheckedVideo>,
     /// The findings that no video has: the errors of the themes, and the findings of the checks of the whole project.
     pub playlist: Vec<Diagnostic>,
-    /// Gives one JSON object for each result.
-    pub json: bool,
-    /// Makes each warning of `playlist` and of a failed video an error.
+    /// Makes each warning an error.
     pub warnings_are_errors: bool,
-    /// True for the check of a plain `aula build`, which has no `next:` line.
-    pub site: bool,
-}
-
-/// The end of a command.
-#[derive(Clone, Debug)]
-pub struct CheckEnd {
-    /// The lines that it prints.
-    pub lines: Vec<String>,
-    /// Whether it found no error.
-    pub ok: bool,
 }
 
 /// One checked video of a snapshot. Its bytes are a [`SnapshotBytes`].

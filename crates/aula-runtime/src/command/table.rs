@@ -209,7 +209,7 @@ pub const COMMANDS: &[CommandRow] = &[
         repeated: &[],
         required: &[],
         summary: "The gate: every check that draws no frames, on each video.",
-        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. It prints its progress on stderr when stderr is a terminal, and the videos print in the order of aula.json at the end. A run that is not clean ends with one next: line. With --video <id>, it checks and loads only that video. A check of chapters needs --video.",
+        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. It prints its progress on stderr when stderr is a terminal, and the videos print in the order of aula.json at the end. A run that is not clean ends with a next: line. With --video <id>, it checks and loads only that video. A check of chapters needs --video.",
     },
     CommandRow {
         name: CommandName::Timeline,
@@ -234,7 +234,7 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
         description: concat!(
-            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail and the count line (run timeline to see the findings). ",
+            "The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints the findings of the chapters, then one line for each chapter folder and the thumbnail, and the count line. ",
             one_video!()
         ),
     },
