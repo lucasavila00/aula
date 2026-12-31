@@ -1,0 +1,21 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "8899df2a97f910f310a61d12c2a911b05af4021e",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/install.rs",
+      "line": 179,
+      "code": ".find_map(|folder| LOCKFILES.into_iter().find(|(file, _)| exists(&folder.join(file))))",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "When one folder has the lockfiles of two package managers (for example pnpm-lock.yaml and package-lock.json), the order of the list picks one with no error, and aula install runs that manager."
+    },
+    {
+      "file": "src/main.rs",
+      "line": 311,
+      "code": "env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An argument that is not UTF-8, such as a path of --project or a --text value, has its bytes replaced with U+FFFD with no error, so the command works with another value than the one the author gave."
+    }
+  ]
+}

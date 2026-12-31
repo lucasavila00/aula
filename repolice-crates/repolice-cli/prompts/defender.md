@@ -3,8 +3,8 @@
 Another agent accuses this code, and it is often wrong. The message that sends you here names the rule (a file), the package (a folder) and their pair. The accusation is `repolice/state/<pair>.json`.
 
 1. Read the rule, each place, and the code around it.
-2. A rule is only for the code of the product. It is not for tests, sample data and scripts that only developers run, except when the rule is about them.
-3. A place is true only if the sentence of the rule forbids what the code does. If you are not sure, it is false.
+2. A rule is only for the code of the product. It is not for tests, sample data, scripts that only developers run, and texts such as a README, except when the rule is about them.
+3. A place is true only if the sentence of the rule forbids what the code does. A place that only another text can correct is false. If you are not sure, it is false.
 4. Change no file. Send your answer with the command below. It prints `ok` or `broken`. When it refuses the answer, it says why: correct the answer and send it again.
 
 ```sh

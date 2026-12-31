@@ -2,7 +2,7 @@
 
 The types of [aula](https://github.com/lucasavila00/aula): narrated explainer videos from chapter modules. Chapters and kits import it: `import { m, AulaChapter } from "@beff/aula"`. Everything Manim is `m.<ManimName>` (`m.Circle`, `m.FadeIn`, `m.UP`, the type `m.Mobject`).
 
-The package has only types, for `tsc` and the editor. The code is in the `aula` program of the same version, which runs the chapters.
+The npm package has only types, for `tsc` and the editor. The code is in the `aula` program of the same version, which runs the chapters.
 
 The `aula` command is in [`@beff/aula-cli`](https://www.npmjs.com/package/@beff/aula-cli). Read the [documentation](https://github.com/lucasavila00/aula#documentation) before you write a chapter. The production steps and the rules for scripts and pictures are in [`@beff/aula-method`](https://www.npmjs.com/package/@beff/aula-method).
 
@@ -14,7 +14,7 @@ The authoring API of a narrated video: a TypeScript library in the form of [Mani
 
 - **A choice of how to make a video.** A list of sources for each paragraph looks right here, but another project can work in another way. It is in a method, for example `@beff/aula-method`.
 - **An object of one subject.** A bar of a balance sheet looks right here. It is in a kit: a package or a folder of a project.
-- **A thing that only a command does.** To load, check and draw a video is the work of the `aula` program. The package has no function for it.
+- **In `@beff/aula`, a function that loads, checks or draws a video.** It looks right here, but a chapter only describes the video, and a command runs it. These functions are in `./commands`, which a video cannot import.
 - **A file, a clock or the network.** The code of a chapter only describes the video.
 
 ## What it exports
@@ -30,13 +30,18 @@ The authoring API of a narrated video: a TypeScript library in the form of [Mani
 | `TRACKS` | The names of the music that a theme can choose |
 | The types | A kit, a theme and a rule name them in their own code |
 
-In the source of aula, `./commands` has the functions that the program calls to load, check and draw a video, and `./test` helps the tests. npm has neither, and the program gives a video only `@beff/aula`.
+The source of aula has two more entries. npm has neither, and the `aula` program gives a video only `@beff/aula`.
+
+| Entry | What it has |
+| --- | --- |
+| `./commands` | What a command does with the code of a video. `videoRun` opens an aula run: `m` and the functions that run a chapter work only in it. `resolveVideo` and `resolveChapters` load a video. `readChapter`, `checkChapter`, `renderChapter` and `renderDrawing` read, check and draw its parts. `projectFindings` and `playlistFindings` run the rules of a theme |
+| `./test` | The videos of a test, and how a test draws them |
 
 ## What it does not do
 
 | Work | Who does it |
 | --- | --- |
-| Run a chapter, and check, draw and narrate a video | The `aula` program, in `@beff/aula-cli` |
+| Read the files of a project, narrate a video, and write its files | The `aula` program, in `@beff/aula-cli` |
 | Say which script and which picture are good | `@beff/aula-method` |
 | The objects and the look of one project | The kit and the theme of the project |
 

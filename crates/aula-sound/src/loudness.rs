@@ -6,14 +6,17 @@
 //! The music also follows the sound of the voice in two bands, the mids and the highs. [`levels`] measures all
 //! that the music needs of a speech.
 //!
+//! The levels of a paragraph are no mean of those of its sentences: the gates and the median look at all of its sound. So a
+//! sentence has its [`Powers`], and [`joined_levels`] puts those of a paragraph one after the other.
+//!
 //! It gives the same bits on every machine: only additions, multiplications, divisions, literal
 //! coefficients, the filters of `aula-kernels`, and its own polynomial for the logarithm.
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
 use aula_kernels::{Biquad, Filter, Shape, decibels};
-
 use aula_timing::SAMPLE_RATE;
+use serde::{Deserialize, Serialize};
 
 /// The first stage of the K-weighting at [`SAMPLE_RATE`]: a high shelf. The coefficients of both stages
 /// come from the analog prototype of BS.1770, as in libebur128.
@@ -24,9 +27,14 @@ const SHELF: Biquad = Biquad {
 /// The second stage of the K-weighting at [`SAMPLE_RATE`]: a high-pass.
 const HIGH_PASS: Biquad =
     Biquad { b: [1.0, -2.0, 1.0], a: [-1.990_047_454_833_979_7, 0.990_072_250_366_209_9] };
+/// The K-weighting.
+const WEIGHTING: [Biquad; 2] = [SHELF, HIGH_PASS];
 
-/// The samples between the starts of two blocks: 100 ms.
-const STEP: usize = (SAMPLE_RATE / 10.0) as usize;
+/// The samples of a part of [`Powers`]: 10 ms. A speech of aula has whole parts, because its sound is found in frames of 10 ms
+/// (`aula_script::pace`).
+const PART: usize = (SAMPLE_RATE / 100.0) as usize;
+/// The parts between the starts of two blocks: 100 ms.
+const STEP: usize = 10;
 /// The steps of a block: 400 ms.
 const STEPS: usize = 4;
 /// The loudness of the mean square 1, in LUFS.
@@ -34,8 +42,8 @@ const OFFSET: f64 = -0.691;
 /// The absolute gate, in LUFS.
 const GATE: f64 = -70.0;
 
-/// The samples of a piece of a speech, for its typical level: 20 ms.
-const PIECE: usize = (SAMPLE_RATE / 50.0) as usize;
+/// The parts of a piece of a speech, for its typical level: 20 ms.
+const PIECE: usize = 2;
 /// A piece of a speech with less than this part of its mean power is a pause: 20 dB under it.
 const PAUSE: f64 = 0.01;
 /// The lowest level of a band under the loudness, in decibels.
@@ -65,33 +73,90 @@ pub(crate) fn bands() -> [Vec<Biquad>; 2] {
     [vec![filter(above, 500.0), filter(below, 2_000.0)], vec![highs]]
 }
 
+/// The power of a speech in each part of 10 ms: the sum of the squares of its samples. The levels of the speech come from it,
+/// alone or next to other speeches. A rest of less than 10 ms at the end has no part.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Powers {
+    /// That of the sound.
+    all: Vec<f32>,
+    /// That of the K-weighted sound.
+    weighted: Vec<f32>,
+    /// That of the mids.
+    mids: Vec<f32>,
+    /// That of the highs.
+    highs: Vec<f32>,
+}
+
+impl Powers {
+    /// Those of mono `samples` at [`SAMPLE_RATE`].
+    #[must_use]
+    pub fn of(samples: &[f32]) -> Self {
+        // A band goes two times through its filters.
+        let [mids, highs] = bands().map(|filters| powers(samples, &filters.repeat(2)));
+        let (all, weighted) = (powers(samples, &[]), powers(samples, &WEIGHTING));
+        Self { all, weighted, mids, highs }
+    }
+
+    fn levels(&self) -> Levels {
+        let loudness = integrated(&self.weighted).max(GATE);
+        let pieces = |parts: &[f32]| -> Vec<f64> {
+            parts.as_chunks::<PIECE>().0.iter().map(|piece| sum(piece)).collect()
+        };
+        let all = pieces(&self.all);
+        let pause = PAUSE * all.iter().sum::<f64>() / all.len().max(1) as f64;
+        let [mids, highs] = [&self.mids, &self.highs].map(|band| {
+            let spoken = pieces(band).into_iter().zip(&all).filter(|one| *one.1 > pause);
+            let mut spoken: Vec<f64> = spoken.map(|one| one.0).collect();
+            if spoken.is_empty() {
+                return LOWEST;
+            }
+            let middle = spoken.len() / 2;
+            let typical = *spoken.select_nth_unstable_by(middle, f64::total_cmp).1;
+            (mean_decibels(typical / (PIECE * PART) as f64) - loudness).max(LOWEST)
+        });
+        Levels { loudness, mids, highs }
+    }
+}
+
 /// The [`Levels`] of mono `samples` at [`SAMPLE_RATE`].
 ///
 /// The typical level of a band is the median of its pieces of 20 ms, without the pauses. The mean is no measure of how near
 /// the music is: the few loud "s" sounds of a voice are nearly all of the power of its highs.
 pub fn levels(samples: &[f32]) -> Levels {
-    let loudness = loudness(samples).max(GATE);
-    let power = |piece: &mut dyn Iterator<Item = f64>| piece.map(|x| x * x).sum::<f64>();
-    let pieces = samples.as_chunks::<PIECE>().0;
-    let all: Vec<f64> =
-        pieces.iter().map(|piece| power(&mut piece.iter().map(|&x| x.into()))).collect();
-    let pause = PAUSE * all.iter().sum::<f64>() / all.len().max(1) as f64;
-    let [mids, highs] = bands().map(|filters| {
-        let mut run: Vec<_> = filters.iter().chain(&filters).copied().map(Filter::new).collect();
-        let mut next = |&x: &f32| run.iter_mut().fold(f64::from(x), |x, filter| filter.next(x));
-        // Each piece goes through the filters, also a pause.
-        let own: Vec<f64> =
-            pieces.iter().map(|piece| power(&mut piece.iter().map(&mut next))).collect();
-        let mut spoken: Vec<f64> =
-            own.into_iter().zip(&all).filter(|one| *one.1 > pause).map(|one| one.0).collect();
-        if spoken.is_empty() {
-            return LOWEST;
+    Powers::of(samples).levels()
+}
+
+/// The [`Levels`] of a sound with some speeches and silence between them: the sample where each one starts, in their order,
+/// and its [`Powers`]. They are those that [`levels`] gives for the samples of this sound, when each start is at a whole number
+/// of parts of 10 ms. Another start is rounded to it.
+pub fn joined_levels<'a>(speeches: impl IntoIterator<Item = (u32, &'a Powers)>) -> Levels {
+    let mut joined = Powers::default();
+    for (start, Powers { all, weighted, mids, highs }) in speeches {
+        let start = (start as usize + PART / 2) / PART;
+        for (to, from) in [
+            (&mut joined.all, all),
+            (&mut joined.weighted, weighted),
+            (&mut joined.mids, mids),
+            (&mut joined.highs, highs),
+        ] {
+            to.resize(start, 0.0);
+            to.extend(from);
         }
-        let middle = spoken.len() / 2;
-        let typical = *spoken.select_nth_unstable_by(middle, f64::total_cmp).1 / PIECE as f64;
-        (mean_decibels(typical) - loudness).max(LOWEST)
-    });
-    Levels { loudness, mids, highs }
+    }
+    joined.levels()
+}
+
+/// The power of each part of `samples` after `filters`.
+fn powers(samples: &[f32], filters: &[Biquad]) -> Vec<f32> {
+    let mut filters: Vec<_> = filters.iter().copied().map(Filter::new).collect();
+    let mut next = |&x: &f32| filters.iter_mut().fold(f64::from(x), |x, filter| filter.next(x));
+    let mut power = |part: &[f32; PART]| part.iter().map(|x| next(x).powi(2)).sum::<f64>() as f32;
+    samples.as_chunks::<PART>().0.iter().map(&mut power).collect()
+}
+
+/// The sum of `parts`.
+fn sum(parts: &[f32]) -> f64 {
+    parts.iter().map(|&part| f64::from(part)).sum()
 }
 
 /// The decibels of the mean power `power`: a very low level for silence.
@@ -102,22 +167,15 @@ pub(crate) fn mean_decibels(power: f64) -> f64 {
 /// The integrated loudness of mono `samples` at [`SAMPLE_RATE`], in LUFS. Minus infinity when no block of
 /// 400 ms is over −70 LUFS.
 pub(crate) fn loudness(samples: &[f32]) -> f64 {
-    let (mut shelf, mut high_pass) = (Filter::new(SHELF), Filter::new(HIGH_PASS));
-    let steps: Vec<f64> = samples
-        .as_chunks::<STEP>()
-        .0
-        .iter()
-        .map(|step| {
-            step.iter()
-                .map(|&x| {
-                    let y = high_pass.next(shelf.next(f64::from(x)));
-                    y * y
-                })
-                .sum()
-        })
-        .collect();
+    integrated(&powers(samples, &WEIGHTING))
+}
+
+/// The same of the K-weighted sound with the power `parts`.
+fn integrated(parts: &[f32]) -> f64 {
+    let steps: Vec<f64> = parts.as_chunks::<STEP>().0.iter().map(|step| sum(step)).collect();
+    let samples = (STEPS * STEP * PART) as f64;
     let blocks: Vec<f64> =
-        steps.windows(STEPS).map(|b| b.iter().sum::<f64>() / (STEP * STEPS) as f64).collect();
+        steps.windows(STEPS).map(|block| block.iter().sum::<f64>() / samples).collect();
     let gate = decibels(GATE - OFFSET);
     let Some(mean) = mean_over(&blocks, gate * gate) else { return f64::NEG_INFINITY };
     // 10 LU under the mean. The blocks under the absolute gate stay out.

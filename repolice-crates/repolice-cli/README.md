@@ -20,13 +20,16 @@ It is a program, so it exports no Rust. A script or an agent calls these command
 
 | Command | What it does |
 | --- | --- |
-| `repolice todo` | It lists the pairs that need an accuser or a defender: `accuse` or `defend`, the pair, the file of the rule, and the folder of the package. It also deletes the files of pairs that do not exist now |
-| `repolice accuse <pair>` | It reads the answer of the accuser from stdin, and saves "ok" or "accused" |
+| `repolice todo` | It lists all the work: `accuse` (the pair needs an accuser), `defend` (it needs a defender) or `fix` (it has a known bug), then the pair, the file of the rule, and the folder of the package. When the correction is committed, a `fix` line is `accuse` again. It also deletes the files of pairs that do not exist now |
+| `repolice accuse <pair>` | It reads the answer of the accuser from stdin, and saves "ok" or "accused". A confirmed place of the last check that is still there goes to the defender again, also when the accuser does not give it |
 | `repolice defend <pair>` | It reads the answer of the defender from stdin, and saves "ok" or "broken" |
 | `repolice broken` | It lists the broken places: the pair, the number of the place, its file and line, and the reason |
 | `repolice wrong <pair> <place>` | It marks a broken place as false, after a person said it |
 
 The prompts of the two agents are [`accuser.md`](prompts/accuser.md) and [`defender.md`](prompts/defender.md).
+
+**A broken place is a bug, and the agent that started the run corrects it.** It does not send the places to a person, and
+does not ask what to do: [`fixer.md`](prompts/fixer.md).
 
 ## What it does not do
 
@@ -43,8 +46,8 @@ The prompts of the two agents are [`accuser.md`](prompts/accuser.md) and [`defen
 { "workspaces": ["Cargo.toml", "package.json"], "exclude": ["crates/old"] }
 ```
 
-A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/readme.md` and the package `crates/list`
-are the pair `crates/list/readme`, and its state is in `repolice/state/crates/list/readme.json`. Only the program writes
+A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/errors.md` and the package `crates/list`
+are the pair `crates/list/errors`, and its state is in `repolice/state/crates/list/errors.json`. Only the program writes
 this file. Commit the rules and the packages before `todo`, `accuse` and `defend`: they use the hashes of the last
 commit.
 

@@ -1,6 +1,6 @@
 // One run of repolice (repolice-crates/repolice-cli), as a script for the Workflow tool of Claude Code: `scriptPath` is
 // this file. It starts one Sonnet agent for each pair to check, and one Opus agent for each accused pair. Commit all
-// changes before it, and change no code before it ends. To continue a run that stopped, start it again.
+// changes before it, and change no code before it ends. Then do what prompts/fixer.md of repolice-cli says. To continue a run that stopped, start it again.
 // The functions agent, pipeline and log come from the tool. A script of the tool has no files and no Node.
 export const meta = {
   name: "repolice",
@@ -36,10 +36,12 @@ const list = await agent(
 if (list == null) throw new Error("The agent that reads `repolice todo` gave no answer.");
 if (list.error !== "") throw new Error(list.error);
 
-const pairs = list.lines.map((line) => {
+const lines = list.lines.map((line) => {
   const [step, pair, rule, folder] = line.split("  ");
   return { step, pair, rule, folder };
 });
+// A `fix` line is a known bug: it needs a correction, and no agent of this script.
+const pairs = lines.filter(({ step }) => step !== "fix");
 
 // A pair to check can need two agents: the accuser and the defender.
 let agents = 0;
@@ -47,7 +49,7 @@ const now = pairs.filter(({ step }) => {
   agents += step === "accuse" ? 2 : 1;
   return agents <= MAX_AGENTS;
 });
-log(`${now.length} pairs in this run.`);
+log(`${now.length} pairs in this run. ${lines.length - pairs.length} other pairs have a known bug to correct.`);
 if (now.length < pairs.length) log(`${pairs.length - now.length} pairs are left out: start the script again after it.`);
 
 /** Starts the agent of the prompt `prompt`. It gives the state that the command prints. */
@@ -67,4 +69,6 @@ const states = await pipeline(
 const count = (state) => states.filter((one) => one === state).length;
 const ok = count("ok");
 const broken = count("broken");
-log(`${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: pnpm -s repolice broken`);
+log(
+  `${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`,
+);

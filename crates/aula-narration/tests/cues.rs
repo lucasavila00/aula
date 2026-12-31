@@ -67,6 +67,7 @@ fn the_pause_of_a_cue_is_between_the_sounds_of_its_sentences() {
     let speech = |sound: usize, words: &[u32]| SentenceSpeech {
         samples: [vec![0.0; 7200], vec![0.5; sound], vec![0.0; 9600]].concat(),
         words: words.to_vec(),
+        browser: None,
     };
     let speeches = [speech(9600, &[7200, 12_000]), speech(4800, &[7200])];
     let second = 26_400 + 48_000 - 16_800;
@@ -77,7 +78,7 @@ fn the_pause_of_a_cue_is_between_the_sounds_of_its_sentences() {
     assert!(made[last..next].iter().all(|&sample| sample == 0.0));
     assert!(made[next..next + 4800].iter().all(|&sample| sample == 0.5));
     // The times have the same places.
-    let times = speeches.map(|SentenceSpeech { samples, words }| SentenceTime::Spoken {
+    let times = speeches.map(|SentenceSpeech { samples, words, .. }| SentenceTime::Spoken {
         samples: samples.len() as u32,
         words,
         spoken: Some(2),

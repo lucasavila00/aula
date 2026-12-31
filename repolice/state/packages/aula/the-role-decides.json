@@ -1,0 +1,49 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "8fe83130a02810eb3a075f7eccdf6a57c05ddd7c",
+  "state": "accused",
+  "places": [
+    {
+      "file": "package.json",
+      "line": 23,
+      "code": "\"./commands\": \"./src/commands.ts\",",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The entry exports videoRun, resolveVideo, checkChapter, renderChapter and more: functions that load, check and draw a video, which the package refuses and an authoring API does not have."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 22,
+      "code": "export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs, VideoPart } from \"./video.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "These are the types of loading and resolving a video, imported by aula-project and aula-cli, not words of a drawing or a script."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 25,
+      "code": "AssetsCapability,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A host capability that gives asset files is part of running a video, not of authoring one."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 32,
+      "code": "RunStorageCapability,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The storage of a run is a word of the program that runs chapters, not of an authoring API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 18,
+      "code": "export { endsSentence, matchesGlob } from \"./rules.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "matchesGlob matches file path patterns and endsSentence is a text test; both are imported only by the rules of aula-method."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 14,
+      "code": "export { AulaChapter, embed, NOTICE_BAND_SHARE, paragraph, pronounce, say, show, tagText } from \"./engine.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "tagText is a helper that joins a template string and takes an error name; it is exported for aula-method to build its own paragraph."
+    }
+  ]
+}

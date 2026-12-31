@@ -1360,7 +1360,7 @@ mod tests {
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
-            [(1, 0xf023_3527_1269_7e9a), (2, 0xd866_710b_523b_e5b5), (4, 0xc77a_7b73_dbc5_067e)]
+            [(1, 0x1d22_6e15_8f41_9b63), (2, 0x0a0c_3208_d190_1448), (4, 0xebd9_550d_e2f5_c3e7)]
         {
             let voices = voices.clone();
             let chapter = Chapter { voices, ..chapter(at(12.0), index, 8, spans.clone()) };
@@ -1376,7 +1376,7 @@ mod tests {
         let last =
             Chapter { voices: vec![voices[0]], ..chapter(at(3.0), 7, 8, vec![card(0.1, 1.0)]) };
         let hash = hash(&bed.chapter(&last));
-        assert_eq!(hash, 0xfdd0_b1be_9f1d_6b44, "the last chapter of 8: {hash:#x}");
+        assert_eq!(hash, 0x6f8b_3cd7_2009_e106, "the last chapter of 8: {hash:#x}");
     }
 
     #[test]

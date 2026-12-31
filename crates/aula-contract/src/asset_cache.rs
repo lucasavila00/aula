@@ -18,7 +18,7 @@ use serde::Deserialize;
 
 /// The folder of the speech in the asset cache. A file is the speech of a sentence.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
-/// The folder of the measured speech of the cues in the asset cache.
+/// The folder of the measured speech in the asset cache. A file has the measures of the speech of a sentence, with no sound.
 pub const MEASURED_FOLDER: &str = "aula-measured/";
 /// The folder of the asset cache with what each step of the check of a chapter gave.
 pub const CHECK_FOLDER: &str = "aula-check/";
@@ -85,7 +85,7 @@ impl CacheLimit {
 pub struct CacheLimits<L = CacheLimit> {
     /// The speech of the sentences.
     pub speech: L,
-    /// The measured times of the speech.
+    /// The measures of the speech of the sentences.
     pub measured: L,
     /// The checks of the chapters, their scripts, and the predicted times of the sentences.
     pub check: L,
@@ -163,7 +163,7 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     // About 170 KB for a sentence: 60,000 sentences, or 200 videos by 6 voices. It is slow to make, and a speech server can
     // take money for it.
     speech: CacheLimit { max_gigabytes: 10.0, unused_days: 90 },
-    // 4 KB of the disk for a file: about 120,000 cues. The voice of the computer makes them again.
+    // About 19 KB for a sentence: 26,000 sentences. The voice of the computer makes them again.
     measured: CacheLimit { max_gigabytes: 0.5, unused_days: 30 },
     // About 4 KB of the disk for a file: four files for a chapter and one for each sentence. With 10 sentences in a chapter,
     // about 9,000 chapters.

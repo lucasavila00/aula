@@ -1,0 +1,14 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "053e22add6995412b0c2506b028e85e53194419b",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/bin/frame.rs",
+      "line": 8,
+      "code": "fn main() -> Result<(), String> {",
+      "rule": "An export that only tests use.",
+      "reason": "The program `frame` draws frames of a scene file and writes their pixels, which measures nothing and is not a benchmark; only the golden frame and Manim parity tests use it."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "92c11673258ec77d83fdf9fc65c23a248b59c439",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 107,
+      "code": "pub const NOTICE_BAND: f64 = 0.4;",
+      "rule": "The kind decides which words the package knows, and what it gives to other packages.",
+      "reason": "The notice of a video is a word of aula's player, not of a Manim geometry library."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 112,
+      "code": "pub const CAPTION_BAND: f64 = 2.0;",
+      "rule": "The kind decides which words the package knows, and what it gives to other packages.",
+      "reason": "Captions belong to narration and the player; a shapes and animations library does not know them."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 132,
+      "code": "pub const SAFE_AREA: SafeArea =",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The margin is computed from the ambient motions of aula-stage and is here for the stage and the renderer."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 93,
+      "code": "pub const EXPORT_HEIGHT: u32 = 1080;",
+      "rule": "The kind decides which words the package knows, and what it gives to other packages.",
+      "reason": "The default height of an MP4 export with no --resolution is a word of the aula program."
+    },
+    {
+      "file": "src/geometry.rs",
+      "line": 161,
+      "code": "pub fn js_number(x: f64) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Writing a number as JavaScript does is for the messages of aula-engine; no geometry library has it."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 231,
+      "code": "pub enum Role {",
+      "rule": "The kind decides which words the package knows, and what it gives to other packages.",
+      "reason": "The roles of a video theme (cards, `m.Code`, `bodyFont`) are words of aula's `m`, not of Manim."
+    }
+  ]
+}

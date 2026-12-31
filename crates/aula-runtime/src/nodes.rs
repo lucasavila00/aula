@@ -20,7 +20,7 @@ use aula_contract::asset_cache::{
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Part, SpokenSentence, VideoText};
-use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
+use aula_narration::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
 use aula_narration::stored;
 use aula_narration::voice::{SENTENCE_MEMORY, Voice};
 use cached_dag::{Error, TooLarge, kept_file};
@@ -121,8 +121,9 @@ nodes! {
     Time { sentence: SpokenSentence } -> SentenceTime,
     /// Makes the speech of a sentence. The asset cache keeps it.
     Speak { sentence: SpokenSentence } -> SentenceSpeech,
-    /// Makes the speech of a sentence, to measure it.
-    Measure { sentence: SpokenSentence } -> SpokenSpeech,
+    /// Measures the stored speech of a sentence, or makes the speech when it is not there. The asset cache keeps the measures,
+    /// and not the sound.
+    Measure { sentence: SpokenSentence } -> MeasuredSentence,
     /// Reads the times of the cues of `chapter` from their stored speech, and the hash of that speech.
     StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize } -> (Vec<CueTime>, Hash),
     /// Draws a contact sheet and its pictures into the folder `out`.
@@ -309,6 +310,7 @@ impl cached_dag::Node for VideoNode {
         match self {
             // With no voice, `run` gives the error.
             Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
+            Self::Measure { sentence } => Some(context.voice().ok()?.measured_file(sentence)),
             Self::Mix { chapter } => context.kept(CACHED_MIX_FOLDER, &chapter.key(context.build())),
             Self::ReadChapter { local_id, chapter } => {
                 context.check_file(local_id, *chapter, "read")
@@ -343,10 +345,7 @@ impl cached_dag::Node for VideoNode {
             Self::EncodeSound { sound } => {
                 context.kept(SOUND_FOLDER, &sound.key(context.build(), &context.ffmpeg))
             }
-            Self::Measure { .. }
-            | Self::StoredTimes { .. }
-            | Self::Sheet { .. }
-            | Self::Save { .. } => None,
+            Self::StoredTimes { .. } | Self::Sheet { .. } | Self::Save { .. } => None,
         }
     }
 
@@ -366,9 +365,8 @@ impl cached_dag::Node for VideoNode {
                 .then(|| kept_answer::json(part))
                 .transpose(),
             Output::Time(time) => kept_answer::json(time).map(Some),
-            Output::Measure(_) | Output::StoredTimes(_) | Output::Sheet(()) | Output::Save(_) => {
-                not_kept()
-            }
+            Output::Measure(measures) => kept_answer::json(measures).map(Some),
+            Output::StoredTimes(_) | Output::Sheet(()) | Output::Save(_) => not_kept(),
         }
     }
 
@@ -384,10 +382,8 @@ impl cached_dag::Node for VideoNode {
             Self::SlideTexts { .. } => Ok(Output::SlideTexts(kept_answer::read(bytes)?)),
             Self::ReadScript { .. } => Ok(Output::ReadScript(kept_answer::of_json(bytes)?)),
             Self::Time { .. } => Ok(Output::Time(kept_answer::of_json(bytes)?)),
-            Self::Measure { .. }
-            | Self::StoredTimes { .. }
-            | Self::Sheet { .. }
-            | Self::Save { .. } => not_kept(),
+            Self::Measure { .. } => Ok(Output::Measure(kept_answer::of_json(bytes)?)),
+            Self::StoredTimes { .. } | Self::Sheet { .. } | Self::Save { .. } => not_kept(),
         }
     }
 
@@ -401,8 +397,8 @@ impl cached_dag::Node for VideoNode {
                 Output::ReadScript(context.voice()?.read(text, *part)?)
             }
             Self::Time { sentence } => Output::Time(context.voice()?.time(sentence)?),
-            Self::Speak { sentence } => Output::Speak(context.voice()?.speech(sentence)?.speech),
-            Self::Measure { sentence } => Output::Measure(context.voice()?.speech(sentence)?),
+            Self::Speak { sentence } => Output::Speak(context.voice()?.speech(sentence)?),
+            Self::Measure { sentence } => Output::Measure(context.voice()?.measures(sentence)?),
             Self::StoredTimes { voice, cues, chapter } => {
                 Output::StoredTimes(voice.times(*chapter, &cues[*chapter])?)
             }

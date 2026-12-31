@@ -20,7 +20,6 @@ use crate::{Error, Making, Node, TooLarge};
 /// | A node on a thread of its own | From its start to its end | From its start to its end |
 /// | A node in a worker | From its start to its end | That of its worker, as long as the worker lives |
 pub struct Queue<N: Node> {
-    places: usize,
     /// The most memory of the process.
     most_memory: u64,
     /// The memory of the process with no node.
@@ -95,7 +94,7 @@ impl<N: Node> Queue<N> {
     pub fn new(places: usize, most_memory: u64, no_work: u64) -> Self {
         let state = State::new(places, most_memory.saturating_sub(no_work));
         let waits = Waits { state, starts: HashMap::new(), workers: HashMap::new() };
-        Self { places, most_memory, no_work, waits: Mutex::new(waits) }
+        Self { most_memory, no_work, waits: Mutex::new(waits) }
     }
 
     /// Another start order for each `seed` that is not 0. A test of a program uses it: the start order must change no
@@ -103,11 +102,6 @@ impl<N: Node> Queue<N> {
     #[cfg(any(test, feature = "test-support"))]
     pub fn shuffle(&self, seed: u64) {
         self.waits().state.shuffle = seed;
-    }
-
-    /// The number of places.
-    pub fn places(&self) -> usize {
-        self.places
     }
 
     /// The most memory of the process, in bytes.

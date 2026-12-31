@@ -133,7 +133,7 @@ impl Node for Sentence {
         let spoken = self.voice.speech(&self.sentence).map_err(Failed::Refused);
         // Most of the time, no other sentence comes: this server does not keep the memory of this one.
         models.trim();
-        Ok(spoken?.speech)
+        spoken
     }
 }
 

@@ -6,7 +6,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aulaJson, ONE } from "../support/aula-json.ts";
-import { aula, cachesWith, type Ran, temporary, writeFiles } from "../support/run.ts";
+import { aula, cachesWith, type Ran, startAula, temporary, writeFiles } from "../support/run.ts";
+import { AULA } from "../support/program.ts";
 import { CHAPTER, NO_THEME, thumbnailWith } from "../support/written.ts";
 
 const newCache = await cachesWith("en");
@@ -320,6 +321,66 @@ test(
     expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
     const size = ["--resolution", "720", "--fps", "30"];
     expect(await run("export", path.join(out, "a.mp4"), "--video", "one", ...size)).toEqual(built);
+  },
+);
+
+// Only a terminal gets the number of the spoken sentences. `script` gives the program one, and the one of macOS has other
+// arguments.
+test.runIf(process.platform === "linux")(
+  "each build speaks only the sentences that no other one spoke, and none for a new pause",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using temp = await temporary();
+    const cwd = temp.at("project");
+    await fs.mkdir(cwd);
+    // The title and the heading are one sentence each, and the paragraph has four.
+    const four = "It has four sides. Each side is straight. All of them are equal. So it is a square.";
+    const says = (text: string, pause: number) =>
+      writeFiles(cwd, {
+        ...SQUARE,
+        "theme.ts": `export default { narration: { sentencePauseSeconds: ${String(pause)} } };\n`,
+        "chapter.ts": CHAPTER.replace("Vello draws a square.", text),
+      });
+    const cache = await newCache(temp.at("cache"));
+    const out = temp.at("out");
+    const env = { AULA_CACHE: cache, PATH };
+    const script = (options: string) => ["-qec", `${AULA} build ${path.join(out, "site")}${options}`, "/dev/null"];
+    /** Builds the site: the sentences that it spoke, and those that it had to speak. */
+    const build = async (options: string) => {
+      const { code, stdout } = await aula(script(options), { cwd, out, input: "", env, program: "script" });
+      const [, spoken, all] = [...stdout.matchAll(/spoke (\d+)\/(\d+) sentences/g)].at(-1) ?? [];
+      return { code, spoken: Number(spoken), all: Number(all) };
+    };
+    await says(four, 1);
+    // Three sentences are spoken, so one or more of them is of the paragraph, and the paragraph is not complete.
+    const stopped = await startAula(script(""), { cwd, env, text: "spoke 3/6 sentences", program: "script" });
+    stopped.child.kill("SIGKILL");
+    await stopped.ended();
+    const rest = await build("");
+    expect(rest).toEqual({ code: 0, spoken: rest.all, all: rest.all });
+    expect(rest.all).toBeLessThanOrEqual(3);
+
+    const changed = four.replace("straight", "short");
+    await says(changed, 1);
+    expect(await build("")).toEqual({ code: 0, spoken: 1, all: 1 });
+    await says(changed, 2.5);
+    expect(await build("")).toEqual({ code: 0, spoken: 0, all: 0 });
+
+    // The measures have no sound, so the first build with prebuilt voices speaks. A plain build measures its sound.
+    expect(await build(" --prebuilt")).toEqual({ code: 0, spoken: 6, all: 6 });
+    expect((await fs.readdir(path.join(cache, "aula-speech"))).length).toBe(6);
+    const measured = path.join(cache, "aula-measured");
+    const names = async () => (await fs.readdir(measured)).toSorted();
+    const before = new Map(
+      await Promise.all(
+        (await names()).map(async (name) => [name, await fs.readFile(path.join(measured, name))] as const),
+      ),
+    );
+    await fs.rm(measured, { recursive: true });
+    expect(await build("")).toEqual({ code: 0, spoken: 0, all: 0 });
+    // The measures of a stored sound are those of a new speech, and their files have the names of the sounds.
+    expect(await names()).toEqual((await fs.readdir(path.join(cache, "aula-speech"))).toSorted());
+    for (const name of await names()) expect(await fs.readFile(path.join(measured, name))).toEqual(before.get(name));
   },
 );
 
