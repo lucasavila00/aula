@@ -12,7 +12,6 @@ use std::sync::OnceLock;
 use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
-use aula_script::sentences::{Sentence, cue_sentences};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::text::written;
@@ -162,7 +161,6 @@ impl Cue {
             text: self.text.clone(),
             words: self.words.clone(),
             kind: self.kind,
-            place: self.place.clone(),
             pause: self.pause,
             sentences: self.sentences.iter().map(|&word| word as usize).collect(),
             sentence_pause: self.sentence_pause,
@@ -171,11 +169,22 @@ impl Cue {
 
     /// Its sentences, as a voice gets them.
     pub fn spoken_sentences(&self) -> Result<Vec<SpokenSentence>, Diagnostic> {
-        let sentences = cue_sentences(&self.words, &self.plain, &self.sentences)
-            .map_err(|message| Diagnostic::error(message).code("speech-sentences"))?;
+        let Self { words, plain, .. } = self;
+        let error = |message| Diagnostic::error(message).code("speech-sentences");
+        if words.len() != plain.len() {
+            let (words, plain) = (words.len(), plain.len());
+            return Err(error(format!("a cue of {words} words has {plain} plain words")));
+        }
+        if words.is_empty() {
+            return Ok(vec![]);
+        }
+        let sentences = sentence_ranges(&self.sentences, words.len()).map_err(error)?;
         // The words of the sentences before.
         let mut before = 0;
-        let spoken = |Sentence { plain, words }| {
+        let spoken = |(first, end): (usize, usize)| {
+            // A sign whose number has its words has no words of its own.
+            let said = plain[first..end].iter().map(String::as_str).filter(|word| !word.is_empty());
+            let plain = said.collect::<Vec<_>>().join(" ");
             let count = plain.split_whitespace().count() as u32;
             let here = |one: &WordSounds| {
                 let word =
@@ -184,7 +193,7 @@ impl Cue {
             };
             let ipa = self.ipa.iter().filter_map(here).collect();
             before += count;
-            SpokenSentence { ipa, plain, words }
+            SpokenSentence { ipa, plain, words: words[first..end].to_vec() }
         };
         Ok(sentences.into_iter().map(spoken).collect())
     }
@@ -234,6 +243,18 @@ impl Cue {
         .at_opt(self.place.clone())
         .hint(format!("give the {kind} words that the narrator can say"))
     }
+}
+
+/// The words `[first, end)` of each sentence of a cue of `count` words whose sentences start at
+/// `starts`: `0` first, and in order. An error when the starts do not fit the cue.
+fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize)>, String> {
+    let starts: Vec<usize> = starts.iter().map(|&s| s as usize).collect();
+    let ordered = starts.windows(2).all(|w| w[0] < w[1]);
+    if starts.first() != Some(&0) || !ordered || starts.last().is_some_and(|&l| l >= count) {
+        return Err(format!("the sentence starts {starts:?} do not fit a cue of {count} words"));
+    }
+    let ends = starts.iter().skip(1).copied().chain([count]);
+    Ok(starts.iter().copied().zip(ends).collect())
 }
 
 /// The narration of a chapter from its `cues` and the speech of each cue, at `sample_rate`: each cue is its speech and its
@@ -298,7 +319,6 @@ impl Read {
         Text {
             text: self.said.text.clone(),
             words: aula_timing::words(&self.said.spoken).into_iter().map(str::to_owned).collect(),
-            place: self.place.clone(),
             pause: self.pause,
         }
     }
@@ -455,7 +475,7 @@ impl VideoText {
         let lines = narration::script(title, chapters.collect(), self.pauses());
         let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
             let texts = lines.into_iter().zip(&part.texts);
-            texts.map(|(line, read)| cue(line, &read.says, front_end)).collect()
+            texts.map(|(line, read)| cue(line, read, front_end)).collect()
         });
         let cues = cues.collect();
         let lexicon = parts.first_mut().map(|title| std::mem::take(&mut title.lexicon));
@@ -464,21 +484,22 @@ impl VideoText {
     }
 }
 
-/// The cue of `line`, whose `say`s are `says`.
-fn cue(line: Line, says: &[(usize, Location)], front_end: FrontEnd) -> Cue {
+/// The cue of `line`, the line of the text `read`.
+fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
     let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
     let ServerText { words: plain, ipa } = for_server(&words, front_end);
     Cue {
         text: line.text,
         words: line.words,
         kind: line.kind,
-        place: line.place,
+        place: read.place.clone(),
         pause: line.pause,
         plain,
         ipa,
         sentences: line.sentences.iter().map(|&i| i as u32).collect(),
         sentence_pause: line.sentence_pause,
-        says: says
+        says: read
+            .says
             .iter()
             .map(|(word, place)| CueSay { word: *word as u32, place: place.clone() })
             .collect(),
@@ -500,7 +521,7 @@ pub fn sentences_of(
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said| Read { said, place: None, pause: None, says: vec![] };
     let texts = [of(SayTexts::default()), of(said)];
-    let cue = lines(&texts).pop().map(|line| cue(line, &[], front_end));
+    let cue = lines(&texts).pop().map(|line| cue(line, &texts[1], front_end));
     let sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.sentences())?;
     if sentences.is_empty() {
         return Err(Diagnostic::error("the text has no words"));

@@ -2,7 +2,7 @@
 //! one call of the model: the G2P of the language gives the phonemes of the sentence, the
 //! token table gives their ids (`aula_voice_tts::tokens`), and the model gives the audio and the
 //! frames of each token. A sentence that is too long for one call is an error. The frames give each phoneme its
-//! samples, and the sounds of each word read alone are aligned to them (`aula_voice_tts::align_words`). A word
+//! samples, and the sounds of each word read alone are aligned to them (`align_words`). A word
 //! starts at a sample: the frames of its first sound times the samples of a frame. A sound has the frames of its
 //! own token, of the stress marks before it and of the tilde after it (`sounds`). The sound of the sentence
 //! is found in the audio by its level: its first word starts there, and each other word has its predicted place
@@ -17,14 +17,15 @@
 
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_script::pace::{SentenceSound, speech_by_level};
+use aula_script::pace::{LEAD_MARGIN, SentenceSound, TRAIL_MARGIN, speech_by_level};
 use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, Tokens};
-use aula_voice_tts::{G2p, Options, Phone, Rate, WARP_RATE, align_words};
+use aula_voice_tts::{G2p, Options, Rate, WARP_RATE};
 use serde::{Deserialize, Serialize};
 
+use crate::align::{Phone, align_words};
 use crate::text::Reader;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of
@@ -238,6 +239,35 @@ fn sound_and_words(
     Ok((sound, align_words(spoken, &read).into_iter().map(|s| s.start).collect()))
 }
 
+/// The clock of the speech of one sentence, in samples from the start of the speech.
+#[derive(Debug, PartialEq, Eq)]
+struct SentenceClock {
+    /// Its length, with its margins.
+    samples: i64,
+    /// The start of each of its words.
+    words: Vec<i64>,
+}
+
+/// The clock of the speech that `aula_script::pace::cut_sentence` makes of `sound`, at `rate` samples a second. `words` is
+/// the sample of the audio where each word starts: a word stays in the sound.
+fn clock(sound: SentenceSound, words: &[i64], rate: f64) -> SentenceClock {
+    let SentenceSound { start, end } = sound;
+    let clock = Clock { rate, fps: FPS };
+    let lead = clock.samples(LEAD_MARGIN);
+    SentenceClock {
+        samples: lead + end - start + clock.samples(TRAIL_MARGIN),
+        words: words.iter().map(|word| lead + (*word).clamp(start, end) - start).collect(),
+    }
+}
+
+/// The number of words of `phonemes` that the narrator speaks: each run between spaces or
+/// hyphens with a sound in it. The G2P writes each spoken word as its own run, after its text
+/// normalization, so "1,024" is four words ("one thousand twenty four"), and a mark alone ("—") is
+/// none.
+pub fn spoken_words(phonemes: &str) -> usize {
+    phonemes.split([' ', '-']).filter(|run| run.chars().any(tokens::is_sound)).count()
+}
+
 /// The starts of the words in an audio of `rate` samples a second, as an answer has them.
 fn starts(rate: f64, words: Vec<i64>) -> Vec<u32> {
     words.into_iter().map(|word| at_rate(rate, SAMPLE_RATE, word) as u32).collect()
@@ -272,7 +302,7 @@ pub fn speak(
         .map(|word| if word < predicted.start { sound.start } else { word })
         .collect();
     let rate = frames.hertz();
-    let words = starts(rate, sound.clock(&words, rate).words);
+    let words = starts(rate, clock(sound, &words, rate).words);
     let samples =
         resampled(samples, frames.rate.hertz(), SAMPLE_RATE as u32).map_err(Diagnostic::error)?;
     let to_video = |sample: i64| at_rate(rate, SAMPLE_RATE, sample) as u32;
@@ -303,11 +333,11 @@ pub fn predict(
     let spoken = sounds(&read.phonemes, &frames);
     let (sound, words) = sound_and_words(reader, &sentence.words, &spoken, frames.hop())?;
     let rate = frames.hertz();
-    let clock = sound.clock(&words, rate);
+    let clock = clock(sound, &words, rate);
     Ok(SentenceTime::Spoken {
         samples: at_rate(rate, SAMPLE_RATE, clock.samples) as u32,
         words: starts(rate, clock.words),
-        spoken: tokens::spoken_words(&read.phonemes) as u32,
+        spoken: spoken_words(&read.phonemes) as u32,
     })
 }
 
@@ -324,11 +354,11 @@ pub fn warped(
     text: &str,
     reference: &SentenceSpeech,
 ) -> Result<SentenceSpeech, Diagnostic> {
-    let (samples, sound) = speech_by_level(audio, text, SAMPLE_RATE, |_| ())
+    let (samples, sound) = speech_by_level(audio, text, SAMPLE_RATE)
         .map_err(|message| Diagnostic::error(message).code("speech-no-sound"))?;
     let length = reference.samples.len() as u32;
     let marks: Vec<u32> = reference.words.iter().map(|&w| w.min(length)).collect();
-    let first = sound.clock(&[sound.start], SAMPLE_RATE).words[0] as u32;
+    let first = clock(sound, &[sound.start], SAMPLE_RATE).words[0] as u32;
     let to_warp = |at: u32| at_rate(SAMPLE_RATE, WARP_RATE.into(), at.into()) as u32;
     let heard = |sound: &[f32]| {
         resampled(sound.to_vec(), SAMPLE_RATE as u32, WARP_RATE).map_err(Diagnostic::error)
@@ -422,6 +452,19 @@ mod tests {
             let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
             assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2 });
         }
+    }
+
+    #[test]
+    fn a_word_stays_in_the_sound_of_its_sentence() {
+        // 150 of margin, 200 of sound and 200 of margin.
+        let made = clock(SentenceSound { start: 100, end: 300 }, &[50, 250, 400], 1000.0);
+        assert_eq!(made, SentenceClock { samples: 550, words: vec![150, 300, 350] });
+    }
+
+    #[test]
+    fn spoken_words_are_the_runs_with_a_sound() {
+        assert_eq!(spoken_words("wˈʌn θˈaʊzənd — ˈ"), 2);
+        assert_eq!(spoken_words("wˈɜːd-fə-wˈɜːd, wˈaɪfaɪ"), 4);
     }
 
     #[test]

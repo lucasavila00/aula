@@ -1081,6 +1081,10 @@ export class Mobject {
     const times = engine().count("Mobject.repeat", "count", count, 0);
     for (const m of this.familyMembersWithPoints()) {
       const own = m.getPoints();
+      engine().product("Mobject.repeat", [
+        ["count", times],
+        ["the curves of the object", m.getNumCurves()],
+      ]);
       m.setPoints(Array.from({ length: times }, () => own).flat());
     }
     return this;
@@ -3019,7 +3023,12 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const { fontSize, color, fillOpacity, strokeWidth, lineSpacing, t2c, t2s, t2w, t2g, gradient, tabWidth } = opts;
   const { height, width } = opts;
-  const content = text.replaceAll("\t", " ".repeat(engine().count("Text", "tabWidth", tabWidth ?? 4, 0)));
+  const tab = engine().count("Text", "tabWidth", tabWidth ?? 4, 0);
+  engine().product("Text", [
+    ["the tabs", text.split("\t").length - 1],
+    ["tabWidth", tab],
+  ]);
+  const content = text.replaceAll("\t", " ".repeat(tab));
   const mob = wrap(
     engine().text(content, {
       fontSize,

@@ -120,7 +120,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-engine": {
-    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script estimates the narration before a voice speaks, in a language of aula-contract, and aula-timing has the text and the times. aula-caption makes the captions, and the texts of the slides break into lines in the same way. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
+    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption makes the captions, and the texts of the slides break into lines in the same way. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",
@@ -212,8 +212,9 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-script": {
-    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each sentence. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. A line keeps its place in the chapter (aula-diagnostic), so that a wrong reading is reported there. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture.",
-    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
+    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each cue. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture. Only its tests make a chapter, whose text has a place (aula-diagnostic).",
+    imports: ["crates/aula-contract", "crates/aula-spoken", "crates/aula-timing"],
+    tests: ["crates/aula-diagnostic"],
   },
   "crates/aula-site": {
     why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-sound picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults too. The page plays clips, and aula-media says which files are clips. The page reads its types, and aula-contract writes them as TypeScript.",

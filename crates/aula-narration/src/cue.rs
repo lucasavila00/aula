@@ -1,10 +1,10 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
-use aula_script::pace::{self, SentenceClock};
+use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::{Levels, levels};
-use aula_timing::SAMPLE_RATE;
 use aula_timing::narration::Spoken;
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 
 use crate::speech::{Call, SentenceSpeech, SentenceTime, SpokenSpeech};
@@ -69,52 +69,72 @@ pub struct CueSpeech {
     pub sentences: Vec<u32>,
 }
 
-/// The places of `clock`, as an answer has them.
-fn places(clock: Option<Vec<i64>>) -> Vec<u32> {
-    clock.into_iter().flatten().map(|at| at as u32).collect()
+/// The samples of silence between the speeches of two sentences, for `pause` seconds from the last sound of
+/// one to the first sound of the next. The margins of the two speeches are a part of the pause: it is not
+/// shorter than they are.
+fn gap(pause: f64) -> u32 {
+    let clock = Clock { rate: SAMPLE_RATE, fps: FPS };
+    let margins = clock.samples(LEAD_MARGIN) + clock.samples(TRAIL_MARGIN);
+    (clock.samples(pause) - margins).max(0) as u32
 }
 
-fn clock(samples: usize, words: &[u32]) -> SentenceClock {
-    SentenceClock { samples: samples as i64, words: words.iter().map(|&w| i64::from(w)).collect() }
+/// The places of the speeches of the sentences of a cue, one after the other.
+struct Places {
+    /// The samples of the cue.
+    samples: u32,
+    /// The sample where each word starts.
+    words: Vec<u32>,
+    /// The sample where the samples of each sentence start.
+    sentences: Vec<u32>,
+}
+
+impl Places {
+    /// Those of `speeches`, the samples and the word starts of each speech, with `gap` samples between two of them.
+    fn of(speeches: &[(u32, Vec<u32>)], gap: u32) -> Self {
+        let mut places = Self { samples: 0, words: vec![], sentences: vec![] };
+        for (samples, words) in speeches {
+            if !places.sentences.is_empty() {
+                places.samples += gap;
+            }
+            let start = places.samples;
+            places.sentences.push(start);
+            places.words.extend(words.iter().map(|word| start + word));
+            places.samples += samples;
+        }
+        places
+    }
+}
+
+/// The samples of the speeches `sounds`, with `gap` samples of silence between two of them.
+fn with_gaps(sounds: &[Vec<f32>], gap: u32) -> Vec<f32> {
+    sounds.join(&*vec![0.0; gap as usize])
 }
 
 /// The speech of a cue from the speech of each of its sentences, with `pause` seconds between them.
 #[must_use]
 pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
-    let clocks: Vec<_> = sentences.iter().map(|s| clock(s.samples.len(), &s.words)).collect();
-    let sounds: Vec<_> = sentences.into_iter().map(|s| s.samples).collect();
-    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
-    CueSpeech {
-        samples: pace::join_sentences(&sounds, pause, SAMPLE_RATE),
-        words: places(clock.words),
-        sentences: places(clock.sentences),
-    }
+    let gap = gap(pause);
+    let parts = |SentenceSpeech { samples, words }| ((samples.len() as u32, words), samples);
+    let (speeches, sounds): (Vec<_>, Vec<_>) = sentences.into_iter().map(parts).unzip();
+    let Places { words, sentences, .. } = Places::of(&speeches, gap);
+    CueSpeech { samples: with_gaps(&sounds, gap), words, sentences }
 }
 
 /// The measured cue of the speech of each of its sentences, with `pause` seconds between them.
 #[must_use]
 pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
-    let (mut clocks, mut sounds, mut speech) = (vec![], vec![], vec![]);
+    let gap = gap(pause);
+    let (mut speeches, mut sounds, mut speech) = (vec![], vec![], vec![]);
     for SpokenSpeech { speech: one, sound, call: Call { tokens, text, words }, frames } in sentences
     {
         let samples = one.samples.len() as u32;
         speech.push(SpeechSentence { samples, sound, tokens, frames, text, words });
-        clocks.push(clock(one.samples.len(), &one.words));
+        speeches.push((samples, one.words));
         sounds.push(one.samples);
     }
-    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
-    let samples = pace::join_sentences(&sounds, pause, SAMPLE_RATE);
-    let Levels { loudness, mids, highs } = levels(&samples);
-    MeasuredCue {
-        samples: clock.samples as u32,
-        words: places(clock.words),
-        sentences: places(clock.sentences),
-        gap: pace::sentence_gap(pause, SAMPLE_RATE) as u32,
-        loudness,
-        mids,
-        highs,
-        speech,
-    }
+    let Places { samples, words, sentences } = Places::of(&speeches, gap);
+    let Levels { loudness, mids, highs } = levels(&with_gaps(&sounds, gap));
+    MeasuredCue { samples, words, sentences, gap, loudness, mids, highs, speech }
 }
 
 /// The predicted time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a
@@ -124,19 +144,14 @@ pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
     if times.is_empty() {
         return None;
     }
-    let (mut clocks, mut all) = (vec![], 0);
+    let (mut speeches, mut all) = (vec![], 0);
     for time in times {
         let SentenceTime::Spoken { samples, words, spoken } = time else {
             return None;
         };
-        clocks.push(clock(samples as usize, &words));
+        speeches.push((samples, words));
         all += spoken;
     }
-    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
-    Some(CueTime {
-        samples: clock.samples as u32,
-        words: places(clock.words),
-        sentences: places(clock.sentences),
-        spoken: Some(all),
-    })
+    let Places { samples, words, sentences } = Places::of(&speeches, gap(pause));
+    Some(CueTime { samples, words, sentences, spoken: Some(all) })
 }
