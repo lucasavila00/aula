@@ -15,7 +15,7 @@ export const meta = {
 
 /** The tool starts at most 1,000 agents in one run. The first one reads the list. */
 const MAX_AGENTS = 999;
-const AT_THE_SAME_TIME = 5;
+const AT_THE_SAME_TIME = 3;
 
 /** An object with the properties `properties`. */
 const object = (properties) => ({
