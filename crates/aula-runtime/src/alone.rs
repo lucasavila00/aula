@@ -10,8 +10,8 @@ use aula_narration::script::{Cue, narration};
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored::SpeechKey;
 use aula_timing::narration::Spoken;
+use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
-use aula_voices::voice_files;
 use cached_dag::kept_file;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -83,12 +83,9 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
         }
         "voice.files" => {
             let (language,) = serde_json::from_value(args)?;
-            let facts = |file: &Pin| {
-                let Pin { key, bytes, sha256 } = file;
-                json!({ "key": key, "bytes": bytes, "sha256": sha256 })
-            };
-            let files = [voice_files(language), text_model(language)];
-            serde_json::to_string(&files.map(|files| files.iter().map(facts).collect::<Vec<_>>()))
+            let facts = |Pin { key, bytes, sha256 }: Pin| json!({ "key": key, "bytes": bytes, "sha256": sha256 });
+            let files = [live_voice(language).weights, text_model(language)];
+            serde_json::to_string(&files.map(facts))
         }
         "voice.script" => {
             let (call, text) = serde_json::from_value(args)?;

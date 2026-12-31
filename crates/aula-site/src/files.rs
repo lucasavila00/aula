@@ -11,7 +11,7 @@ use aula_cdn::{HostedFile, Pin, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
 use aula_contract::{AfterVideo, MIX_FOLDER, NarrationLanguage, PlayerVideo};
 use aula_diagnostic::Diagnostic;
-use aula_voices::voice_files;
+use aula_voices::live_voice;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -246,17 +246,14 @@ fn head_tags(title: &str, description: Option<&str>) -> String {
     head
 }
 
-/// The hosted files of a site of `projects` whose pages speak, sorted by SHA-256, each one time: the files of
-/// the live voice of the language of the project, and the stems of each video. Then the weight file of the voice.
+/// The hosted files of a site of `projects` whose pages speak, sorted by SHA-256, each one time: the weight file
+/// of the live voice of the language of the project, and the stems of each video. Then that weight file.
 fn hosted_files(
     projects: &[SiteSourceVideo],
     language: NarrationLanguage,
 ) -> Result<(Vec<Pin>, Pin), Diagnostic> {
-    let mut files = voice_files(language).to_vec();
-    let weights = files.first().copied().ok_or_else(|| {
-        Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
-            .code("site-page")
-    })?;
+    let weights = live_voice(language).weights;
+    let mut files = vec![weights];
     for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
         let picked = aula_sound::library::pick(track, seed)
             .map_err(|message| Diagnostic::error(message).code("music-error"))?;

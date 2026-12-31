@@ -30,7 +30,7 @@ use aula_contract::{
     Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };
 use aula_diagnostic::causes;
-use aula_voices::{language_of, own_voices, voices_of_others};
+use aula_voices::{own_voices, voices_of_others};
 use axum::body::Body;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
@@ -418,8 +418,8 @@ async fn sentence(
     request: SpeechRequest,
 ) -> Result<Answer, Failure> {
     let SpeechRequest { voice, text, ipa } = &request;
-    if let Some(language) = language_of(voice) {
-        return of_aula(&server, language, &request).await;
+    if let Some(own) = aula_voices::voice(voice) {
+        return of_aula(&server, own.language(), &request).await;
     }
     let version = match server.speech.known(voice).await {
         Ok(known) => known.voice.voice.version,

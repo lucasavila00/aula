@@ -259,8 +259,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     use aula_contract::NarrationLanguage;
+    use aula_voices::live_voice;
     use aula_voices::text_models::text_model;
-    use aula_voices::voices;
 
     use super::*;
 
@@ -284,11 +284,8 @@ mod tests {
     #[test]
     fn a_voice_a_text_model_or_the_music_names_each_file_of_the_role_engine() {
         let mut named = BTreeSet::from([LICENSE_FILE.sha256, NOTICE_FILE.sha256]);
-        for voice in voices() {
-            named.extend(voice.files.iter().map(|file| file.sha256));
-        }
-        for language in [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es] {
-            named.extend(text_model(language).iter().map(|file| file.sha256));
+        for language in NarrationLanguage::ALL {
+            named.extend([live_voice(language).weights.sha256, text_model(language).sha256]);
         }
         for track in &TRACKS {
             for instrument in track.instruments {

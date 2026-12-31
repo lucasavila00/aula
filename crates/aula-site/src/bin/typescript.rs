@@ -10,7 +10,7 @@ use aula_contract::typescript::File;
 use aula_media::FileUse;
 use aula_site::{PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
 use aula_sound::library::{DEFAULT_TRACK, TRACKS};
-use aula_voices::default_voice;
+use aula_voices::live_voice;
 use serde_json::json;
 
 fn main() {
@@ -48,7 +48,7 @@ fn main() {
         "The default voice of each narration language: its live voice.",
         &NarrationLanguage::ALL
             .into_iter()
-            .map(|language| (language.tag(), default_voice(language)))
+            .map(|language| (language.tag(), live_voice(language).id))
             .collect::<BTreeMap<_, _>>(),
     );
     file.constant(
