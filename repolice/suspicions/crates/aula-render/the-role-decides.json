@@ -1,0 +1,13 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "56236ffa18f918d091a617397e456187a28fa91b",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 51,
+      "code": "pub use embed::ClipPicture;",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "`ClipPicture` is the same two-variant type (a picture or lines of a card for what a still shows of a clip) that `aula-check` has as `TileEmbed`, and `aula-runtime` translates one into the other."
+    }
+  ]
+}

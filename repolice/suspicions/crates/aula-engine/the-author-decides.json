@@ -1,0 +1,13 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "041f1b0276632f8145ac078120d22ca39278720a",
+  "places": [
+    {
+      "file": "src/text.rs",
+      "line": 22,
+      "code": "    narration::script(narration::Text::written(title), chapters, pauses)",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "This calls narration::script, which adds a period to a title or heading with no final mark and splits sentences by patterns and word lists, so it changes what the author wrote and guesses sentence meaning without an error."
+    }
+  ]
+}

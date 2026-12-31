@@ -1,0 +1,13 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "fa064b364c9ae0a9b8917200953deada382f553c",
+  "places": [
+    {
+      "file": "src/activity.rs",
+      "line": 205,
+      "code": "pub fn duration_text(seconds: i64) -> String {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This public function is a second copy of the rule that writes a length of time as text: aula-check already has duration_text in crates/aula-check/src/numbers.rs. The package gives another package's rule under its own name."
+    }
+  ]
+}

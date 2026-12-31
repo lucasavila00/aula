@@ -1,0 +1,104 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
+  "places": [
+    {
+      "file": "src/text.rs",
+      "line": 331,
+      "code": "            |x: &str| x.is_empty().then_some(None).or_else(|| x.parse::<i64>().ok().map(Some));",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A malformed slice key falls through to literal substring matching because the parse error is discarded, so the code chooses a different meaning for the author's key instead of reporting it."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 340,
+      "code": "            starts[(if x < 0 { n + x } else { x }).clamp(0, n) as usize]",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Out-of-range slice indexes are silently clamped to the text bounds, so an index the author wrote wrong is changed and completed without an error."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 83,
+      "code": "                _ => cell[0],",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "An unknown or missing column alignment letter silently falls back to the cell alignment, hiding from the author that their alignment string was not one of l, c or r."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 89,
+      "code": "                _ => cell[1],",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "An unknown or missing row alignment letter silently falls back to the cell alignment, hiding from the author that their alignment string was not one of u, c or d."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 544,
+      "code": "            let bold = weight >= HOUSE_SEMIBOLD;",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Any weight from 1 to 1000 for the built-in family is mapped by a threshold to the regular or semibold face, changing a requested weight that has no face instead of reporting it."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 207,
+      "code": "                _ => return Err(error(format!(\"unknown entity &{entity};\"), None)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error names the unknown entity but does not give the entity forms the author can write (lt, gt, amp, quot, apos)."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 232,
+      "code": "                let from = color(attr(a, \"from\").unwrap_or(\"\"))?;",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "A missing from attribute of gradient becomes an empty colour string, so the error reports that the empty string is not a hex colour instead of saying the from attribute is missing."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 233,
+      "code": "                let to = color(attr(a, \"to\").unwrap_or(\"\"))?;",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "A missing to attribute of gradient becomes an empty colour string, so the error reports that the empty string is not a hex colour instead of saying the to attribute is missing."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 114,
+      "code": "                _ => return Err(format!(\"expected a command at byte {}\", r.i)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error gives only the byte position and does not give the path commands the author can write (M, L, H, V, C, S, Q, T, Z)."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 195,
+      "code": "            _ => return Err(format!(\"the command {:?} is not supported\", c as char)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error names the rejected command but does not give the supported commands the author can write (M, L, H, V, C, S, Q, T, Z)."
+    },
+    {
+      "file": "src/mobject.rs",
+      "line": 1711,
+      "code": "            _ => Err(format!(\"{name}Alignments has an unknown character {:?}\", ch.to_string())),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error names the unknown alignment character but does not give the forms the author can write (u, c, d for rows and l, c, r for columns)."
+    },
+    {
+      "file": "src/mobject.rs",
+      "line": 1724,
+      "code": "        Some(g) if !g.is_empty() => g.to_vec(),",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An explicitly empty rowHeights or colWidths list is treated as no list and replaced by measured sizes instead of being reported as the wrong length."
+    },
+    {
+      "file": "src/graph.rs",
+      "line": 127,
+      "code": "    placed.points().ok_or_else(|| \"the layout gives no position to a vertex\".to_string())",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error does not say which vertex or which layout gives no position, so it does not say what is not clear."
+    },
+    {
+      "file": "src/graph.rs",
+      "line": 385,
+      "code": "        layers.push(&rest);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Vertices that the author's partitions do not mention are silently added as another layer, completing the layout setting without an error."
+    }
+  ]
+}

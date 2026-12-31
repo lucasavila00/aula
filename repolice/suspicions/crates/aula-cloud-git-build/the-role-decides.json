@@ -1,0 +1,188 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "c02955e49b892590b808cee06358ea1b81443acf",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 118,
+      "code": "pub mod checks;",
+      "rule": "An export that only tests use.",
+      "reason": "The whole checks module is public, and only the tests of `aula-cloud-bff` use it, through their dev-dependency."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 119,
+      "code": "pub mod cleaning;",
+      "rule": "An export that only tests use.",
+      "reason": "The cleaning module is a public export that only the tests of `aula-cloud-bff` use; the server itself starts cleaning internally."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 120,
+      "code": "pub mod config;",
+      "rule": "An export that only tests use.",
+      "reason": "The config module is public so that the tests of `aula-cloud-bff` can read a config and compare the example, which the program does not need from outside."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 129,
+      "code": "pub mod queue;",
+      "rule": "An export that only tests use.",
+      "reason": "The queue module is public and only the tests of `aula-cloud-bff` call its `start`."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 144,
+      "code": "pub use drafts::By;",
+      "rule": "An export that only tests use.",
+      "reason": "`By` is re-exported for the tests of `aula-cloud-bff`, which pass it to `follow`; no product code of another package uses it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 147,
+      "code": "pub use s2s::router;",
+      "rule": "An export that only tests use.",
+      "reason": "The router is re-exported only so that the tests of `aula-cloud-bff` can mount this server in the same process."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 149,
+      "code": "pub use versions::take_link_ids;",
+      "rule": "An export that only tests use.",
+      "reason": "`take_link_ids` is re-exported and only the tests of `aula-cloud-bff` call it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 158,
+      "code": "pub struct GitBuild {",
+      "rule": "An export that only tests use.",
+      "reason": "The server type is public and only the tests of `aula-cloud-bff` name it and construct it; in the product it lives inside this crate."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 196,
+      "code": "    pub async fn open(config: Config, port: u16) -> Result<Arc<Self>, Failure> {",
+      "rule": "An export that only tests use.",
+      "reason": "`GitBuild::open` is public and only the tests of `aula-cloud-bff` call it to start a second server in the process."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 251,
+      "code": "    pub fn follow_settings(&self, every: Duration) -> JoinHandle<()> {",
+      "rule": "An export that only tests use.",
+      "reason": "`follow_settings` is public and only the tests of `aula-cloud-bff` call it directly; the server starts it internally."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 267,
+      "code": "pub async fn serve(",
+      "rule": "An export that only tests use.",
+      "reason": "`serve` is public and only the tests of `aula-cloud-bff` call it to run the server until a signal."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 289,
+      "code": "pub async fn serve_until(",
+      "rule": "An export that only tests use.",
+      "reason": "`serve_until` is public and only the tests of `aula-cloud-bff` call it to run the server with their own signal and timing."
+    },
+    {
+      "file": "src/checks.rs",
+      "line": 36,
+      "code": "pub struct Round {",
+      "rule": "An export that only tests use.",
+      "reason": "`Round` is public so that the tests of `aula-cloud-bff` can hold and pass the result of `follow_git`; no other product package uses it."
+    },
+    {
+      "file": "src/checks.rs",
+      "line": 52,
+      "code": "pub fn start(server: &Arc<GitBuild>, mut last: Round, every: Duration) -> JoinHandle<()> {",
+      "rule": "An export that only tests use.",
+      "reason": "`checks::start` is public and only the tests of `aula-cloud-bff` call it."
+    },
+    {
+      "file": "src/checks.rs",
+      "line": 86,
+      "code": "    pub async fn follow_git(&self, before: Option<&Round>) -> Result<Round, Failure> {",
+      "rule": "An export that only tests use.",
+      "reason": "`follow_git` is a public method on the server and only the tests of `aula-cloud-bff` call it directly."
+    },
+    {
+      "file": "src/cleaning.rs",
+      "line": 21,
+      "code": "pub struct CloudLimits {",
+      "rule": "An export that only tests use.",
+      "reason": "`CloudLimits` is public and only the tests of `aula-cloud-bff` construct it; the product reads it from the config file."
+    },
+    {
+      "file": "src/cleaning.rs",
+      "line": 75,
+      "code": "pub fn start(server: &Arc<GitBuild>, every: Duration, now: fn() -> SystemTime) -> JoinHandle<()> {",
+      "rule": "An export that only tests use.",
+      "reason": "`cleaning::start` is public and only the tests of `aula-cloud-bff` call it."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 17,
+      "code": "pub const OF_BFF: Elsewhere = Elsewhere {",
+      "rule": "An export that only tests use.",
+      "reason": "`OF_BFF` is public and only the tests of `aula-cloud-bff` read it to compare the two config examples."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 34,
+      "code": "pub struct Config {",
+      "rule": "An export that only tests use.",
+      "reason": "`Config` is public and only the tests of `aula-cloud-bff` construct and read it from outside this crate."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 62,
+      "code": "pub struct Limits {",
+      "rule": "An export that only tests use.",
+      "reason": "`Limits` is public as part of the config API and only the tests of `aula-cloud-bff` use it from outside this crate."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 80,
+      "code": "    pub fn read(",
+      "rule": "An export that only tests use.",
+      "reason": "`Config::read` is public and only the tests of `aula-cloud-bff` call it to check their config cases."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 104,
+      "code": "    pub fn repositories(&self) -> PathBuf {",
+      "rule": "An export that only tests use.",
+      "reason": "`Config::repositories` is public; no product package calls it, and it is exposed through the test-only config API."
+    },
+    {
+      "file": "src/queue.rs",
+      "line": 41,
+      "code": "pub fn start(server: &Arc<GitBuild>) -> JoinHandle<()> {",
+      "rule": "An export that only tests use.",
+      "reason": "`queue::start` is public and only the tests of `aula-cloud-bff` call it directly; the server starts the queue internally."
+    },
+    {
+      "file": "src/pushes.rs",
+      "line": 18,
+      "code": "pub struct Followed {",
+      "rule": "An export that only tests use.",
+      "reason": "`Followed` is the public return type of test-called methods and is used only by the tests of `aula-cloud-bff`."
+    },
+    {
+      "file": "src/pushes.rs",
+      "line": 32,
+      "code": "    pub async fn follow(",
+      "rule": "An export that only tests use.",
+      "reason": "`GitBuild::follow` is a public method and only the tests of `aula-cloud-bff` call it."
+    },
+    {
+      "file": "src/pushes.rs",
+      "line": 60,
+      "code": "    pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {",
+      "rule": "An export that only tests use.",
+      "reason": "`GitBuild::pushed` is a public method and only the tests of `aula-cloud-bff` call it."
+    }
+  ]
+}
