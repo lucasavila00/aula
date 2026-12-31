@@ -61,7 +61,7 @@ export function siteFiles(
     clip: (url: string) => settled(getClip(url)),
     [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
   };
-  if (list == null) return { ...files, listing: () => Promise.resolve(listingOf(start)), music: null };
+  if (list == null) return { ...files, listing: () => Promise.resolve(listingOf(start)), stems: null };
   const getSite = lazies.async(async () => {
     const site = decode(list, await download(list));
     // The list is at the root of the site. A later move to another page changes the base of the document, so each
@@ -76,13 +76,13 @@ export function siteFiles(
       const { title, description, playlists } = await getSite();
       return { title, description, playlists, pages: true };
     },
-    music:
+    stems:
       start.live == null
         ? null
         : async () => {
-            const { hosted, mix } = await getSite();
+            const { hosted } = await getSite();
             // The list is at the root of the site.
-            return { stems: new Map(hosted.map((file) => [file.sha256, new URL(file.url, list).href])), mix };
+            return new Map(hosted.map((file) => [file.sha256, new URL(file.url, list).href]));
           },
   };
 }

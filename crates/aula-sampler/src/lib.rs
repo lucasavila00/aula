@@ -31,9 +31,8 @@
 //!   `geometry_ptr(handle)`.
 //! - `slide(handle, text, text_seconds, seconds, ambient_seconds) -> words`: samples `handle` at `seconds`,
 //!   scaled into the frame's top part, with a solid band across its bottom third and the text scene
-//!   `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
-//!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
-//!   at `commands_ptr(handle)`.
+//!   `text` at `text_seconds` in the band (a slide with a text, #1262, #1311: the paragraph text with no
+//!   shadow in the same frame). The commands are at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
 //!
 //! The header of a loaded scene, read here so that no caller reads the offsets of its file:
@@ -331,10 +330,9 @@ pub extern "C" fn frame(handle: u32, seconds: f64, ambient_seconds: f64, clip: u
 }
 
 /// Samples the scene `handle` at `seconds`, with the ambient motion at its second
-/// `ambient_seconds`: with a text scene `text`, its picture scaled into the top
-/// part, a solid band across the bottom third and the text scene at `text_seconds` in the band (a
-/// slide, #1262, #1311) — or with no text when `text` is `u32::MAX`: the number of words of
-/// its commands, at `commands_ptr(handle)`.
+/// `ambient_seconds`: its picture scaled into the top part, a solid band across the bottom third and the
+/// text scene `text` at `text_seconds` in the band (a slide with a text, #1262, #1311). Gives the number of
+/// words of its commands, at `commands_ptr(handle)`.
 #[unsafe(no_mangle)]
 pub extern "C" fn slide(
     handle: u32,
@@ -343,12 +341,8 @@ pub extern "C" fn slide(
     seconds: f64,
     ambient_seconds: f64,
 ) -> u32 {
-    let text_frame =
-        (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_seconds)));
-    sampler(handle, |s| match &text_frame {
-        Some(text) => s.frame_with_text(seconds, ambient_seconds, text).commands.len() as u32,
-        None => s.frame(seconds, ambient_seconds, Behind::World).commands.len() as u32,
-    })
+    let text = sampler(text, |s| s.owned_text_frame(text_seconds));
+    sampler(handle, |s| s.frame_with_text(seconds, ambient_seconds, &text).commands.len() as u32)
 }
 
 /// The address of the commands of the last frame of `handle`.

@@ -11,7 +11,7 @@
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
-import type { BedMix, CaptionColors, CaptionSize, NarrationLanguage } from "aula-engine";
+import { type BedMix, type CaptionColors, type CaptionSize, DEFAULT_MIX, type NarrationLanguage } from "aula-engine";
 import { parseJson } from "aula-contract/either";
 import type { PageMode, ThemeCaptions } from "aula-contract";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
@@ -214,16 +214,17 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
 };
 
-/** The default of each setting that does not come from the site. */
+/** The default of each setting. The narrator has none: it is of the video. */
 export const SETTINGS_DEFAULTS = {
   captions: { on: true, size: "medium" },
   captionColors: "white-on-dark",
   captionWords: false,
   speed: 1,
   volume: { level: 1, muted: false },
+  mix: DEFAULT_MIX,
   resolution: 1,
   mode: "light",
-} satisfies Omit<SettingValues, "narrator" | "mix">;
+} satisfies Omit<SettingValues, "narrator">;
 
 /** An option of a setting in the menu: the id of its item, and the value that it picks. Its text is in the
  * strings of the language, under its id. The text of a speed or a resolution is the same in each language, so its option
@@ -315,18 +316,7 @@ export const MENU_OPTIONS = {
   mode: readonly [readonly MenuOption<PageMode>[]];
 };
 
-/** The mix before the page has that of the site, and on a page whose browser does not speak: nothing reads it. */
-export const NO_MIX: BedMix = {
-  underVoiceLu: 0,
-  ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
-  cardDuckDb: 0,
-  holdSeconds: 0,
-  duckLeadSeconds: 0,
-  releaseDelaySeconds: 0,
-  duckReleaseSeconds: 0,
-};
-
-/** The video's value of each setting: the field of `theme`, the `mix` of the site, or the default of the
+/** The video's value of each setting: the field of `theme`, or the default of the
  * setting (the captions, and each setting before the build loads the video). The narrator is `initial`, the
  * initial voice of this video ("" before its voices are known). The mode's is `scheme`, the browser's mode
  * (Auto), and the resolution's is `resolution`, the size that the player chose. */
@@ -334,7 +324,6 @@ export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: PageMode,
   resolution: Resolution,
-  mix: BedMix,
   initial: string | null | undefined,
 ): SettingValues => ({
   narrator: initial ?? "",
@@ -343,7 +332,7 @@ export const videoValues = (
   captionWords: SETTINGS_DEFAULTS.captionWords,
   speed: SETTINGS_DEFAULTS.speed,
   volume: SETTINGS_DEFAULTS.volume,
-  mix,
+  mix: SETTINGS_DEFAULTS.mix,
   resolution,
   mode: scheme,
 });

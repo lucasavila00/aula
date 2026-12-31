@@ -1,14 +1,13 @@
 // The page of a playlist: its title, its description, its counts and "Play", then the numbered list of
-// its videos. The player shows it. It takes its data, its links and its
-// texts as props, as `Playlists` does, and the host gives the column of the page. `ListHead` is the head
-// alone, for the page of all videos of the player.
+// its videos. library.tsx gives it its links and its texts, and the column of the page. `ListPageHead` is
+// the head alone: the page of all videos has it too.
 
 import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
-import { PageHeader } from "./page-header.tsx";
-import { plainClick } from "./plain-click.ts";
-import { PlayLink, type PlaylistStrings, type PlaylistVideo, sizeOf, Thumbnail } from "./playlist.tsx";
+import { PageHeader } from "aula-ui/page-header";
+import { plainClick } from "aula-ui/plain-click";
+import { PlayLink, type PlaylistStrings, type PlaylistVideo, sizeOf, Thumbnail } from "aula-ui/playlist";
 
 /** One video of the page of a playlist. */
 export interface PlaylistPageVideo extends PlaylistVideo {
@@ -16,15 +15,15 @@ export interface PlaylistPageVideo extends PlaylistVideo {
   readonly description?: string | null | undefined;
 }
 
-/** The strings of the page of a playlist, in the language of its host. */
-export interface PlaylistPageStrings extends Pick<PlaylistStrings, "videosCount" | "chaptersCount"> {
+/** The strings of the page of a playlist, in the language of the page. */
+interface PlaylistPageStrings extends Pick<PlaylistStrings, "videosCount" | "chaptersCount"> {
   /** The button that plays the first video. */
   readonly play: string;
 }
 
 /** The head of a page with a list of videos: its title, its description, its counts, and the button
  * that plays `video` (none on a page with no video). */
-export function ListHead<V extends PlaylistVideo>({
+export function ListPageHead<V extends PlaylistVideo>({
   title,
   description,
   counts,
@@ -113,7 +112,7 @@ function Item({
   );
 }
 
-/** The page of a playlist, in the column of the host. */
+/** The page of a playlist. */
 export function PlaylistPage({
   up,
   title,
@@ -134,7 +133,7 @@ export function PlaylistPage({
   return (
     <>
       {up}
-      <ListHead
+      <ListPageHead
         title={title}
         description={description}
         counts={[

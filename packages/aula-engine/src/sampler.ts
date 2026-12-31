@@ -261,21 +261,13 @@ export class SceneSampler implements Disposable {
     return this.#drawn(this.#exports.frame(this.#handle, seconds, ambientSeconds, behind === "clip" ? 1 : 0));
   }
 
-  /** A slide: like `frame` scaled into the
+  /** A slide with a text: like `frame` scaled into the
    * frame's top part, a solid band across its bottom third, and the scene of
    * the texts `text` at `textSeconds` in the band — the paragraph text with no shadow in the same frame, at the ambient motion
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
-   * scene centres its text; the sampler moves it into the band. With `text` null, the frame
-   * of this scene alone, unscaled and without a band. */
-  slide(
-    seconds: number,
-    ambientSeconds: number,
-    text: SceneSampler | null | undefined,
-    textSeconds: number,
-  ): FrameCommands {
-    const e = this.#exports;
-    const handle = text == null ? 0xffffffff : text.#handle;
-    return this.#drawn(e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds));
+   * scene centres its text; the sampler moves it into the band. */
+  slide(seconds: number, ambientSeconds: number, text: SceneSampler, textSeconds: number): FrameCommands {
+    return this.#drawn(this.#exports.slide(this.#handle, text.#handle, textSeconds, seconds, ambientSeconds));
   }
 
   /** The `length` words of commands that the sampler has drawn, in its memory. */

@@ -359,11 +359,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   async function list(): Promise<void> {
     const bundle = capabilities.files.files();
     const listing = (await bundle?.listing()) ?? NO_VIDEOS;
-    // The mix of the music (#1115): the kept one, or that of the site.
-    if (bundle?.music != null) {
-      page.send({ type: "mix", mix: (await bundle.music()).mix });
-      videos.mix(setting(page.ui.state, "mix"));
-    }
+    // The mix of the music (#1115), when the browser makes the sound.
+    if (bundle?.stems != null) videos.mix(setting(page.ui.state, "mix"));
     send({ type: "listed", listing, site: listing.title });
     // Only the video that the page opens with starts there: each other one starts at 0:00.
     firstAt = null;

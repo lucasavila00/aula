@@ -8,7 +8,7 @@
 
 import type { FileStore, SoundOutput } from "@beff/aula-voice/prepared";
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Assets, BedMix, Listing, RunStorageCapability } from "aula-engine";
+import type { Assets, Listing, RunStorageCapability } from "aula-engine";
 import type { Either } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
 import type { Crash } from "aula-ui/crash";
@@ -17,14 +17,6 @@ import type { PageModeSource } from "./page-mode.ts";
 import type { PageStart, PageVideo } from "./page-start.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
-
-/** The music that the browser mixes under its voice. */
-interface Music {
-  /** The absolute URL of each of its files, by its SHA-256. */
-  readonly stems: ReadonlyMap<string, string>;
-  /** Its mix, when the viewer picks none. */
-  readonly mix: BedMix;
-}
 
 /** The site for the app: its start, what it lists, and the files of its videos. */
 export interface FilesLike {
@@ -36,8 +28,9 @@ export interface FilesLike {
   clip(url: string): Promise<Either<unknown, Uint8Array>>;
   /** What the site lists (its title, its playlists and their videos). On the page of a host, the videos of `start` now. */
   listing(): Promise<Listing>;
-  /** The music of the site. Null: the browser does not speak, and the sound of a video has its music. */
-  readonly music: (() => Promise<Music>) | null | undefined;
+  /** The files of the music that the browser mixes under its voice: the absolute URL of each one, by its SHA-256. Null:
+   * the browser does not speak, and the sound of a video has its music. */
+  readonly stems: (() => Promise<ReadonlyMap<string, string>>) | null | undefined;
 }
 
 /** The module of an entry that provides `files`. */

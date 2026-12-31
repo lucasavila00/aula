@@ -6,8 +6,8 @@
 // (`shownAt` of src/library.ts), because a playlist and a video share the one
 // namespace of `<site>/<id>/`.
 //
-// The head, the box and the rows are the components of aula-ui (#2155): the same look as the web app
-// of aula-cloud. The player gives them the links of its routes and the picture of each thumbnail, a file of the
+// The page of a playlist is playlist-page.tsx. The rows of the page of all videos, a thumbnail and the head of a page are
+// components of aula-ui (#2155): the same look as the web app of aula-cloud. The player gives them the links of its routes and the picture of each thumbnail, a file of the
 // site (`SiteListVideo.thumbnail`). A plain click on a video plays it there; a click with a
 // key or another button is the browser's. A row scrolls sideways only when its playlist has more
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
@@ -20,7 +20,6 @@ import { useRef } from "react";
 
 import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
-import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
@@ -28,6 +27,7 @@ import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
 import type { Shell } from "../shell.ts";
+import { ListPageHead, PlaylistPage, type PlaylistPageVideo } from "./playlist-page.tsx";
 import { RouterUpLink } from "./up-link.tsx";
 
 /** A plural string of the list with its count: "3 videos". */
@@ -107,7 +107,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
   const { library } = shell.strings;
   return (
     <div ref={settles} className={`landing ${COLUMN}`}>
-      <ListHead
+      <ListPageHead
         title={listing.title}
         description={listing.description}
         stacked

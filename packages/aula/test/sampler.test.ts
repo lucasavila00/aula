@@ -154,6 +154,4 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   // background colour, black only when the scene's background is).
   const black = slide.filter((fill) => fill.rgb[0] === 0 && fill.rgb[1] === 0 && fill.rgb[2] === 0);
   expect(black.length).toBeLessThanOrEqual(info.background.every((v) => v === 0) ? 1 : 0);
-  // Without a text scene, a slide is the frame itself.
-  expect(pic.slide(last, last, null, 0).length).toBe(pic.frame(last, last, "world").length);
 });
