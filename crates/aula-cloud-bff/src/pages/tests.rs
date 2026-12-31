@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
+use aula_cloud_git::Publish;
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_rules::git::{CommitId, RepositoryId};
 use aula_cloud_rules::s2s::OneCommit;
@@ -20,7 +21,6 @@ use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
-use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
 use axum::extract;
 use axum::http::{Request, Response, StatusCode, header};
@@ -325,14 +325,15 @@ impl Install {
     /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
-        let published = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
-        let main = published.commit.to_string();
+        self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
+        let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
+        let main = self.git(&["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]);
         sqlx::query(
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
-               SELECT $1, $2, $3, $4, $5, $6, id, now(), 'The first version.' FROM people WHERE email = $7"#,
+               SELECT $1, (SELECT COUNT(*) + 1 FROM versions WHERE project = $1), $2, $3, $4, $5, id, now(), 'The first version.'
+               FROM people WHERE email = $6"#,
         )
         .bind(project.key())
-        .bind(i64::try_from(published.version).unwrap())
         .bind(&main)
         .bind(publish.draft)
         .bind(publish.commit.as_str())

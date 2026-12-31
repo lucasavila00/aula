@@ -1,4 +1,4 @@
-//! The changes of the files between two commits, for the pages of aula-cloud.
+//! The changes of the files between two commits.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io;

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
+use aula_cloud_git::Push;
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::test_support as support;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
@@ -31,7 +32,6 @@ use aula_cloud_store::tasks::NoRetry;
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
-use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use cached_dag::results::{BUILT_IN, CloudLimits};
 use reqwest::redirect::Policy;
@@ -428,9 +428,8 @@ impl Install {
     async fn pushed(&self, person: &str, commit: &str) -> Result<Vec<String>, Failure> {
         let push = Push {
             repository: self.finance().await.repository().clone(),
-            reference: "refs/heads/draft".to_owned(),
-            old: None,
-            new: CommitId::parse(commit).unwrap(),
+            draft: "draft".to_owned(),
+            commit: CommitId::parse(commit).unwrap(),
             by: person.to_owned(),
         };
         self.git_build.pushed(&push).await
@@ -1809,9 +1808,8 @@ async fn push_draft(
     git(&repository, &["push", "--quiet", bare, &format!("{commit}:refs/heads/{draft}")]);
     let push = Push {
         repository: project.id.repository().clone(),
-        reference: format!("refs/heads/{draft}"),
-        old: None,
-        new: CommitId::parse(&commit).unwrap(),
+        draft: draft.to_owned(),
+        commit: CommitId::parse(&commit).unwrap(),
         by: "ana".to_owned(),
     };
     install.git_build.pushed(&push).await.unwrap();

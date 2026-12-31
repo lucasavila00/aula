@@ -51,7 +51,7 @@ impl GitBuild {
         }
         // An error of the bucket comes before git changes.
         let drafts = self.link_ids_of_drafts(&mut change, &project).await?;
-        let publish = aula_git_server::Publish {
+        let publish = aula_cloud_git::Publish {
             draft: &draft,
             commit: &commit,
             title: &row.name,
@@ -69,7 +69,7 @@ impl GitBuild {
             }
             Ok(false) => {}
         }
-        Ok(published.map(|_| ()))
+        Ok(published)
     }
 
     /// The site file with the hash `hash`.

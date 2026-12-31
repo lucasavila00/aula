@@ -1,6 +1,6 @@
 [package]
-name = "aula-git-server"
-description = "The git server of aula-cloud, on the git program: clone, fetch and push over HTTP, the rules of a push, Publish and Close."
+name = "aula-cloud-git"
+description = "The git repositories of aula-cloud, with their drafts and versions: clone, fetch and push over HTTP, the rules of a push, Publish and Close."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

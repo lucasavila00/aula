@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aula_cloud_rules::drafts::is_behind;
+use aula_cloud_git::{Merged, MergedSide};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
@@ -12,7 +12,6 @@ use aula_cloud_store::stored::SITES;
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, DeclaredVideo};
 use aula_diagnostic::causes;
-use aula_git_server::{Merged, MergedSide};
 
 use crate::GitBuild;
 use crate::drafts::By;
@@ -128,18 +127,14 @@ impl GitBuild {
         let draft = records::draft(&self.store.database, project, branch).await?;
         let Some(draft) = draft.filter(records::DraftRow::is_open) else { return Ok(()) };
         let head = &draft.newest.commit;
-        let versions = self.git.versions(project).await?;
-        let base = self.git.read(project, |git| git.base(head, &versions))?;
-        let Some(newest) = versions.first() else { return Ok(()) };
-        if !is_behind(&newest.commit, base.map(|base| &base.commit)) {
-            return Ok(());
-        }
+        let newest = self.git.read(project, |git| git.version_to_add(head))?;
+        let Some(newest) = newest else { return Ok(()) };
         let Some(of_draft) = self.site_of(project, head).await? else { return Ok(()) };
         let Some(of_version) = self.site_of(project, &newest.commit).await? else { return Ok(()) };
-        let merged = self.git.merged(project, head, base, newest).await?;
+        let merged = self.git.merged(project, head, &newest).await?;
         let kept = merged.filter(|merged| keeps_each_video(&of_draft, &of_version, merged));
         if let Some(Merged { tree, .. }) = kept
-            && self.git.add_version(project, branch, head, newest, &tree).await?
+            && self.git.add_version(project, branch, head, &newest, &tree).await?
         {
             self.follow(project, branch, By::Git).await?;
         }
@@ -259,7 +254,7 @@ mod tests {
         json["playlists"][playlist]["videos"].as_array_mut().unwrap()
     }
 
-    /// The table of `docs/adr/81-a-merge-keeps-each-video-as-it-was.md`. `crates/aula-git-server/tests/git.rs` has its
+    /// The table of `docs/adr/81-a-merge-keeps-each-video-as-it-was.md`. `crates/aula-cloud-git/tests/git.rs` has its
     /// two rows with no merge: the draft has the version, and git has a conflict.
     #[test]
     fn a_merge_keeps_each_video_or_not() {

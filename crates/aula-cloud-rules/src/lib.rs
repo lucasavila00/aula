@@ -10,7 +10,7 @@
 //! # What it refuses
 //!
 //! - **A decision of one program.** The rules of a push look right here, but only the git server checks a push, so
-//!   `aula-git-server` has them. The rule of a merge is in `aula-cloud-git-build` for the same reason.
+//!   `aula-cloud-git` has them. The rule of a merge is in `aula-cloud-git-build` for the same reason.
 //! - **What opens something outside the process:** a file, a connection, the clock, another program.
 //! - **A row of the database.** A function takes plain values: a state, a commit, a site.
 //!
@@ -33,7 +33,7 @@
 //! | Work | Who does it |
 //! | --- | --- |
 //! | Keep and find the rows and the files of the bucket | `aula-cloud-store` |
-//! | Run git, and check a push | `aula-git-server` |
+//! | Run git, and check a push | `aula-cloud-git` |
 //! | Send and answer the calls of `s2s` | The two servers |
 //! | The data and the paths of the pages, and the TypeScript of all types | `aula-cloud-contract` |
 //! | Say what changed inside a video: its chapters and its words | `aula-cloud-bff`, the only program that shows it |

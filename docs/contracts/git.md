@@ -169,4 +169,4 @@ A push that does not have this commit is refused by the check "Forward only". Ru
 
 Each commit of the first-parent history of `main` gives one version, until the commit with `Base: none`: that is version 1. The number goes up by one for each next commit. The newest version is first.
 
-The type is [`Version`](../../crates/aula-cloud-rules/src/git/history.rs). The [writer](../../crates/aula-git-server/src/publish.rs) and the [reader](../../crates/aula-git-server/src/read.rs) obey the rules of the message. A reader that finds another message in the history of `main` gives an error.
+The type is [`Version`](../../crates/aula-cloud-rules/src/git/history.rs). The [writer](../../crates/aula-cloud-git/src/publish.rs) and the [reader](../../crates/aula-cloud-git/src/read.rs) obey the rules of the message. A reader that finds another message in the history of `main` gives an error.

@@ -13,9 +13,10 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use aula_cloud_git::{FileLimit, GitHttp, Head, Host, Person, Publish, Push, Repositories};
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId, Version};
-use aula_cloud_rules::s2s::{EMAIL, PERSON};
-use aula_git_server::{FileLimit, Head, Host, Publish, Published, Push, Repositories, router};
+use axum::extract::Request;
+use axum::{Router, routing};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
@@ -24,9 +25,11 @@ use url::Url;
 const ANA: &str = "ana@acme.com";
 const BOB: &str = "bob@acme.com";
 const MAIN: &str = "refs/heads/main";
+/// The header of this server with the email of the person who asks. It is also their id.
+const PERSON: &str = "person";
 
 fn main() -> ExitCode {
-    if let Some(code) = aula_git_server::pre_receive() {
+    if let Some(code) = aula_cloud_git::pre_receive() {
         return code;
     }
     let tests: &[(&str, fn())] = &[
@@ -94,14 +97,14 @@ impl Host for Drafts {
         let pushes = self.0.all.lock().unwrap();
         let of = pushes.iter().filter(|push| push.repository == *repository);
         let head = |push: &Push| {
-            let draft = push.reference.strip_prefix("refs/heads/").unwrap().to_owned();
-            Head { commit: push.new.clone(), name: draft.to_uppercase(), draft }
+            let (draft, name) = (push.draft.clone(), push.draft.to_uppercase());
+            Head { commit: push.commit.clone(), draft, name }
         };
         Ok(of.map(head).collect())
     }
 
     async fn pushed(&self, push: Push) -> Vec<String> {
-        let told = vec![format!("Got {}.", push.new), "  The next line".to_owned()];
+        let told = vec![format!("Got {}.", push.commit), "  The next line".to_owned()];
         self.0.all.lock().unwrap().push(push);
         self.0.added.notify_all();
         told
@@ -140,7 +143,13 @@ impl Site {
         let repositories = Repositories::open(&folder, Url::parse(&app).unwrap()).unwrap();
         repositories.create(&finance()).unwrap();
         let pushes = Arc::default();
-        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes))).unwrap();
+        let git = GitHttp::new(repositories.clone(), Drafts(Arc::clone(&pushes))).unwrap();
+        let git = Arc::new(git);
+        let answer = async move |request: Request| {
+            let email = request.headers()[PERSON].to_str().unwrap().to_owned();
+            git.answer(Person { id: email.clone(), email }, request).await
+        };
+        let router = Router::new().route("/git/{*path}", routing::any(answer));
         runtime.spawn(async move { axum::serve(listener, router).await });
         Self { temp, app, repositories, pushes, _runtime: runtime }
     }
@@ -205,7 +214,8 @@ impl Site {
         assert_eq!(told(&output), [""; 0], "{output}");
     }
 
-    fn publish(&self, draft: &str, commit: &str) -> Result<Published, String> {
+    /// Publishes a draft, and gives the newest version.
+    fn publish(&self, draft: &str, commit: &str) -> Result<Version, String> {
         self.repositories
             .publish(
                 &finance(),
@@ -217,28 +227,34 @@ impl Site {
                     aula: "0.48.0",
                 },
             )
+            .map(|()| self.versions().remove(0))
             .map_err(|error| error.to_string())
     }
 
+    /// Closes a draft, and gives the time of the close.
     fn close(&self, draft: &str, commit: &str) -> Result<i64, String> {
-        self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
+        let commit = id(commit);
+        let closed = self.repositories.close(&finance(), draft, &commit);
+        closed.map_err(|error| error.to_string())?;
+        let repository = self.repositories.read(&finance()).unwrap().unwrap();
+        Ok(repository.refs().unwrap().closed(draft, &commit).unwrap())
     }
 
     /// The versions, newest first.
     fn versions(&self) -> Vec<Version> {
         let repository = self.repositories.read(&finance()).unwrap().unwrap();
-        repository.versions(&repository.refs().unwrap()).unwrap()
+        repository.versions().unwrap()
     }
 
     /// Merges the newest version into the draft `draft` at its head `head`.
     fn add_version(&self, draft: &str, head: &str) -> bool {
-        let (head, versions) = (id(head), self.versions());
+        let head = id(head);
         let repository = self.repositories.read(&finance()).unwrap().unwrap();
-        let base = repository.base(&head, &versions).unwrap();
-        let merged = self.repositories.merged(&finance(), &head, base, &versions[0]).unwrap();
+        let newest = repository.version_to_add(&head).unwrap().unwrap();
+        let merged = self.repositories.merged(&finance(), &head, &newest).unwrap();
         merged.is_some_and(|merged| {
             let tree = &merged.tree;
-            self.repositories.add_version(&finance(), draft, &head, &versions[0], tree).unwrap()
+            self.repositories.add_version(&finance(), draft, &head, &newest, tree).unwrap()
         })
     }
 
@@ -254,9 +270,9 @@ fn id(commit: &str) -> CommitId {
     CommitId::parse(commit).unwrap()
 }
 
-/// The headers that say who asks. The id of a person is their email.
-fn headers(person: &str) -> [String; 2] {
-    [format!("{PERSON}: {person}@acme.com"), format!("{EMAIL}: {person}@acme.com")]
+/// The header that says who asks.
+fn headers(person: &str) -> [String; 1] {
+    [format!("{PERSON}: {person}@acme.com")]
 }
 
 /// Git with no configuration of the machine.
@@ -321,17 +337,13 @@ fn clone_fetch_and_push() {
     let second = ana.commit("more.txt", "more");
     ana.git(&["push", "-q", "origin", "ana/columns"]);
     assert_eq!(site.at("refs/heads/ana/columns"), Some(second.clone()));
-    let moved = |old: Option<&str>, new: &str| Push {
+    let moved = |commit: &str| Push {
         repository: finance(),
-        reference: "refs/heads/ana/columns".to_owned(),
-        old: old.map(id),
-        new: id(new),
+        draft: "ana/columns".to_owned(),
+        commit: id(commit),
         by: ANA.to_owned(),
     };
-    assert_eq!(
-        *site.pushes.all.lock().unwrap(),
-        [moved(None, &first), moved(Some(&first), &second)]
-    );
+    assert_eq!(*site.pushes.all.lock().unwrap(), [moved(&first), moved(&second)]);
     // A push with nothing new moves nothing.
     ana.git(&["push", "-q", "origin", "ana/columns"]);
     assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
@@ -660,7 +672,7 @@ fn the_client_goes_away() {
     // After another push, the first one still has one event.
     let next = ana.draft("next", &[]);
     let pushes = site.pushes.all.lock().unwrap();
-    let moved: Vec<&str> = pushes.iter().map(|push| push.new.as_str()).collect();
+    let moved: Vec<&str> = pushes.iter().map(|push| push.commit.as_str()).collect();
     assert_eq!(moved, [&commit, &next]);
 }
 
@@ -763,9 +775,8 @@ fn a_commit_has_one_draft() {
     server.git(&["fetch", "-q", &ana.0.display().to_string(), "late:late"]);
     site.pushes.all.lock().unwrap().push(Push {
         repository: finance(),
-        reference: "refs/heads/late".to_owned(),
-        old: Some(id(&head)),
-        new: id(&late),
+        draft: "late".to_owned(),
+        commit: id(&late),
         by: ANA.to_owned(),
     });
     site.refused(&ana, &["late:copy"], &taken("late"));
@@ -853,7 +864,7 @@ git push origin 'ana/$bonds-4'
     let made = site.at("refs/heads/ana/$bonds-4").unwrap();
     let new = Checkout(site.bare()).git(&["log", "--format=%s", &format!("{MAIN}..{made}")]);
     assert_eq!(new, "fees\nrates");
-    assert_eq!(site.publish("ana/$bonds-4", &made).unwrap().version, 4);
+    assert_eq!(site.publish("ana/$bonds-4", &made).unwrap().number, 4);
 }
 
 /// The rebase of the message is only for new commits in a line after the published head.
@@ -897,7 +908,7 @@ fn publish_makes_versions() {
     let empty = ana.git(&["rev-parse", "HEAD"]);
     ana.git(&["push", "-q", "origin", "ana/columns"]);
     let one = site.publish("ana/columns", &empty).unwrap();
-    assert_eq!(one.version, 1);
+    assert_eq!(one.number, 1);
     let one = one.commit.to_string();
     assert_eq!(site.at(MAIN), Some(one.clone()));
     assert_eq!(site.at("refs/heads/ana/columns"), Some(empty.clone()));
@@ -928,7 +939,7 @@ fn publish_makes_versions() {
     let third = ana.commit("third.txt", "third\nline\n\nbody");
     ana.git(&["push", "-q", "origin", "ana/third"]);
     let two = site.publish("ana/third", &third).unwrap();
-    assert_eq!(two.version, 2);
+    assert_eq!(two.number, 2);
     let two = two.commit.to_string();
     assert_eq!(show("%P", &two), format!("{one} {third}"));
     assert!(
@@ -976,7 +987,7 @@ fn publish_refusals() {
     // This draft has the commits of the other one, and its page was open before that one was published. The version has the
     // files that the person saw, and it is after the newest version.
     let two = site.publish("two", &other).unwrap();
-    assert_eq!(two.version, 2);
+    assert_eq!(two.number, 2);
     let server = Checkout(site.bare());
     let two = server.git(&["show", "-s", "--format=%P %T%n%B", two.commit.as_str()]);
     let tree = server.git(&["show", "-s", "--format=%T", &other]);
@@ -1006,12 +1017,12 @@ fn publish_of_a_draft_with_no_change() {
         assert_eq!(site.state(), before);
     }
     let repository = site.repositories.read(&finance()).unwrap().unwrap();
-    let versions = repository.versions(&repository.refs().unwrap()).unwrap();
+    let versions = repository.versions().unwrap();
     assert_eq!(versions.len(), 1);
     // The draft can be published after a commit.
     let next = ana.commit("next.txt", "next");
     ana.git(&["push", "-q", "origin", "one:at-the-source"]);
-    assert_eq!(site.publish("at-the-source", &next).unwrap().version, 2);
+    assert_eq!(site.publish("at-the-source", &next).unwrap().number, 2);
 }
 
 /// The reader takes each message that a publish writes.
@@ -1042,7 +1053,7 @@ fn publish_of_texts_with_odd_spaces() {
     };
     site.repositories.publish(&finance(), &publish).unwrap();
     let repository = site.repositories.read(&finance()).unwrap().unwrap();
-    let versions = repository.versions(&repository.refs().unwrap()).unwrap();
+    let versions = repository.versions().unwrap();
     let [version] = &versions[..] else { panic!("{versions:?}") };
     assert_eq!((version.title.as_str(), version.draft.as_str()), ("Two columns", draft));
     assert_eq!((version.published_by.as_str(), version.aula.as_str()), (ANA, "0.48.0"));
@@ -1066,7 +1077,7 @@ fn publish_after_a_merge_by_hand() {
     let merge = ana.git(&["rev-parse", "HEAD"]);
     ana.git(&["push", "-q", "origin", "right"]);
     let three = site.publish("right", &merge).unwrap();
-    assert_eq!(three.version, 3);
+    assert_eq!(three.number, 3);
     let (_, message) = run(git(&site.bare()).args(["log", "-1", "--format=%B", "main"]));
     let squashed: Vec<&str> =
         message.lines().filter(|line| line.starts_with("Squashed: ")).collect();
@@ -1122,7 +1133,7 @@ fn a_new_version_in_a_draft() {
     // The next push and the publish take the merge.
     let head = ana.commit("more.txt", "more");
     ana.git(&["push", "-q", "origin", "next"]);
-    assert_eq!(site.publish("next", &head).unwrap().version, 4);
+    assert_eq!(site.publish("next", &head).unwrap().number, 4);
 }
 
 fn a_new_version_and_a_push_at_the_same_time() {
@@ -1171,7 +1182,7 @@ fn a_draft_from_a_published_draft() {
     // The draft has the version: there is nothing to merge.
     let repository = site.repositories.read(&finance()).unwrap().unwrap();
     let versions = site.versions();
-    assert_eq!(repository.base(&id(&b), &versions).unwrap(), versions.first());
+    assert_eq!(repository.base(&id(&b)).unwrap().as_ref(), versions.first());
     // A commit of a published draft that was no newest commit of a push has no draft and is no version.
     ana.git(&["push", "-q", "origin", &format!("{middle}:refs/heads/middle")]);
 
@@ -1271,7 +1282,7 @@ fn two_publishes_at_the_same_time() {
         let winner = usize::from(results[0] == moved);
         assert_eq!(results[1 - winner], moved, "{results:?}");
         let published = results[winner].clone().unwrap();
-        assert_eq!(published.version, round + 2);
+        assert_eq!(published.number, round + 2);
         assert_eq!(site.at(MAIN), Some(published.commit.to_string()));
         assert!(site.archives(&drafts[1 - winner], "published").is_empty());
     }
@@ -1357,10 +1368,10 @@ fn the_pages_read_a_repository() {
     let read = || site.repositories.read(&finance()).unwrap().unwrap();
     let is_closed = |draft: &str| {
         let refs = read().refs().unwrap();
-        refs.closed(draft, refs.branch(draft).unwrap()).is_some()
+        refs.closed(draft, refs.draft(draft).unwrap()).is_some()
     };
     assert_eq!(read().refs().unwrap().main(), None);
-    assert_eq!(read().squashed(&id(&second), &[]).unwrap().len(), 2);
+    assert_eq!(read().squashed(&id(&second)).unwrap().len(), 2);
 
     let one = site.publish("ana/columns", &second).unwrap().commit;
     ana.git(&["switch", "-q", "-c", "ana/third"]);
@@ -1393,10 +1404,11 @@ fn the_pages_read_a_repository() {
         let repository = read();
         let refs = repository.refs().unwrap();
         assert_eq!(refs.main(), Some(&two));
-        let branches: Vec<_> = refs.branches().map(|(name, _)| name).collect();
-        assert_eq!(branches, ["ana/columns", "ana/fourth", "ana/third", "main"]);
+        let drafts: Vec<_> = refs.drafts().map(|(name, _)| name).collect();
+        assert_eq!(drafts, ["ana/columns", "ana/fourth", "ana/third"]);
+        assert_eq!(refs.draft("main"), None);
 
-        let versions = repository.versions(&refs).unwrap();
+        let versions = repository.versions().unwrap();
         let [newest, oldest] = &versions[..] else { panic!("{versions:?}") };
         assert_eq!((newest.number, &newest.commit, &newest.base), (2, &two, &Some(one.clone())));
         assert_eq!((oldest.number, &oldest.commit, &oldest.base), (1, &one, &None));
@@ -1409,8 +1421,8 @@ fn the_pages_read_a_repository() {
             .map(|commit| (commit.commit.as_str(), commit.subject.as_str()))
             .collect();
         assert_eq!(squashed, [(first.as_str(), "columns"), (second.as_str(), "more")]);
-        assert_eq!(repository.base(&id(&fourth), &versions).unwrap(), Some(newest));
-        assert_eq!(repository.squashed(&id(&fourth), &versions).unwrap().len(), 2);
+        assert_eq!(repository.base(&id(&fourth)).unwrap().as_ref(), Some(newest));
+        assert_eq!(repository.squashed(&id(&fourth)).unwrap().len(), 2);
 
         let log = |at: &str| -> Vec<String> {
             let commits = repository.log(at).unwrap();
@@ -1501,8 +1513,7 @@ fn a_commit_of_main_with_a_wrong_message() {
         let commit = server.git(&["hash-object", "-t", "commit", "-w", file]);
         server.git(&["update-ref", MAIN, &commit]);
         let repository = site.repositories.read(&finance()).unwrap().unwrap();
-        let refs = repository.refs().unwrap();
-        repository.versions(&refs).map_err(|error| {
+        repository.versions().map_err(|error| {
             assert_eq!(error.to_string(), format!("the commit {commit} of main is not a version"));
         })
     };

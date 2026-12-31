@@ -5,7 +5,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_rules::drafts::is_draft;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records;
@@ -149,7 +148,7 @@ impl GitBuild {
             closed,
         };
         let mut found = Vec::new();
-        for (branch, head) in refs.branches().filter(|(branch, _)| is_draft(branch)) {
+        for (branch, head) in refs.drafts() {
             let closed = refs.closed(branch, head).map(time_of);
             let followed = rows.get(branch).is_some_and(|row| {
                 row.head == head.as_str()

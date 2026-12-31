@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_rules::drafts::{DraftState, is_behind, is_draft};
+use aula_cloud_rules::drafts::DraftState;
 use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
 
 use crate::git::{BRANCH, Git, MAIN};
@@ -28,15 +28,6 @@ pub struct Publish<'a> {
     pub published_by: &'a str,
     /// The version of aula that built `commit`.
     pub aula: &'a str,
-}
-
-/// A version that a publish made.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Published {
-    /// The number of the version: 1 is the first.
-    pub version: usize,
-    /// The new commit of `main`.
-    pub commit: CommitId,
 }
 
 /// A merge of a version into a draft, before a ref has it.
@@ -62,11 +53,7 @@ pub struct MergedSide {
 impl Repositories {
     /// Publishes the head of a draft: one commit on `main`, and the archive ref of the version. It
     /// blocks its thread.
-    pub fn publish(
-        &self,
-        repository: &RepositoryId,
-        publish: &Publish<'_>,
-    ) -> Result<Published, Error> {
+    pub fn publish(&self, repository: &RepositoryId, publish: &Publish<'_>) -> Result<(), Error> {
         let Publish { draft, commit, .. } = *publish;
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
@@ -79,14 +66,11 @@ impl Repositories {
         if refs.closed(draft, commit).is_some() {
             return refused(CLOSED);
         }
-        let versions = repository.versions(&refs)?;
-        let base = repository.base(commit, &versions)?;
-        if let Some(newest) = versions.first()
-            && is_behind(&newest.commit, base.map(|base| &base.commit))
-        {
+        let versions = repository.versions_in(&refs)?;
+        if let Some(newest) = repository.version_to_add_in(commit, &versions)? {
             return refused(&not_in_draft(newest.number));
         }
-        let squashed = repository.squashed(commit, &versions)?;
+        let squashed = repository.squashed_since(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.
         if squashed.is_empty() {
             return Err(Error::Refused(format!(
@@ -117,25 +101,24 @@ impl Repositories {
             }
             return Err(error.into());
         }
-        Ok(Published { version, commit: new })
+        Ok(())
     }
 
-    /// The merge of the version `newest` into the head `head` of a draft that has the version `base`. No ref moves. `None`:
-    /// git has a conflict, or it has no right base. It blocks its thread.
+    /// The merge of the version `newest` into the head `head` of a draft. No ref moves. `None`: git has a conflict, or it
+    /// has no right base. It blocks its thread.
     pub fn merged(
         &self,
         repository: &RepositoryId,
         head: &CommitId,
-        base: Option<&Version>,
         newest: &Version,
     ) -> Result<Option<Merged>, Error> {
         let repository = self.existing(repository)?;
         let git = Git::In(&repository.folder);
         // The commit of an older version has only the version before it as a parent. For a draft that has such a version only
         // by its source, git takes an older base, and can keep a text that a version removed.
-        if let Some(Version { commit, source, .. }) = base
-            && !git.is_ancestor(commit, head)?
-            && !git.is_ancestor(source, commit)?
+        if let Some(Version { commit, source, .. }) = repository.base(head)?
+            && !git.is_ancestor(&commit, head)?
+            && !git.is_ancestor(&source, &commit)?
         {
             return Ok(None);
         }
@@ -172,7 +155,7 @@ impl Repositories {
             let is_version = refs.published(draft).is_some();
             let state = DraftState::of(is_version, refs.closed(draft, head).is_some());
             Ok(state == DraftState::Open
-                && refs.branch(draft) == Some(head)
+                && refs.draft(draft) == Some(head)
                 && refs.main() == Some(&newest.commit))
         };
         if !is_there()? {
@@ -193,14 +176,14 @@ impl Repositories {
         Ok(true)
     }
 
-    /// Closes a draft: an archive ref at its head, which must still be `commit`. It gives the time of the close, in
-    /// Unix seconds. A head that is closed already does not change, and keeps its time. It blocks its thread.
+    /// Closes a draft: an archive ref at its head, which must still be `commit`. A head that is closed already does not
+    /// change, and keeps its time. It blocks its thread.
     pub fn close(
         &self,
         repository: &RepositoryId,
         draft: &str,
         commit: &CommitId,
-    ) -> Result<i64, Error> {
+    ) -> Result<(), Error> {
         const MOVED: &str = "the draft has a new revision: load its page again";
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
@@ -210,8 +193,8 @@ impl Repositories {
         if head(&refs, draft)? != commit {
             return refused(MOVED);
         }
-        if let Some(closed) = refs.closed(draft, commit) {
-            return Ok(closed);
+        if refs.closed(draft, commit).is_some() {
+            return Ok(());
         }
         // A draft that was closed, pushed and closed again in one second has a close with this second: an archive ref
         // never moves, so the new one takes the next second.
@@ -231,7 +214,7 @@ impl Repositories {
             }
             return Err(error.into());
         }
-        Ok(second)
+        Ok(())
     }
 
     fn existing(&self, repository: &RepositoryId) -> Result<Repository, Error> {
@@ -282,9 +265,7 @@ fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, Error> {
     if let Some((version, _)) = refs.published(draft) {
         return Err(Error::Refused(format!("the draft is published as version {version}")));
     }
-    refs.branch(draft)
-        .filter(|_| is_draft(draft))
-        .ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
+    refs.draft(draft).ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
 }
 
 /// How long git waits for a ref that a push moves now. Its default is 100 ms: on a busy computer the push takes
@@ -314,7 +295,12 @@ impl Repository {
     /// The commits that a publish of `commit` squashes, oldest first, each with its subject: those that
     /// no version has. The draft can also have the sources of earlier versions: it can start from a
     /// published draft.
-    pub fn squashed(&self, commit: &CommitId, versions: &[Version]) -> io::Result<Vec<Squashed>> {
+    pub fn squashed(&self, commit: &CommitId) -> io::Result<Vec<Squashed>> {
+        self.squashed_since(commit, &self.versions()?)
+    }
+
+    /// `squashed`, with the versions of the repository.
+    fn squashed_since(&self, commit: &CommitId, versions: &[Version]) -> io::Result<Vec<Squashed>> {
         let git = Git::In(&self.folder);
         let history = git.run(&["rev-list", commit.as_str()], "")?;
         let history: HashSet<&str> = history.lines().collect();

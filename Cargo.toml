@@ -18,7 +18,7 @@
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
 # the folders of aula's results with their limits, and the cores and the memory of the computer),
-# aula-git-server (the git server of aula-cloud, a native library),
+# aula-cloud-git (the git repositories of aula-cloud, with their drafts and versions),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
 # aula-inertia (Inertia for axum, for any web app: typed pages and actions, and their protocol),
 # aula-cloud-rules (the data and the decisions that the programs of aula-cloud share: the roles with their rights, the rules of a draft,
@@ -42,6 +42,7 @@ aula-caption = { path = "crates/aula-caption" }
 aula-check = { path = "crates/aula-check" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
+aula-cloud-git = { path = "crates/aula-cloud-git" }
 aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
 aula-cloud-rules = { path = "crates/aula-cloud-rules" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
@@ -53,7 +54,6 @@ aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
-aula-git-server = { path = "crates/aula-git-server" }
 aula-inertia = { path = "crates/aula-inertia" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }

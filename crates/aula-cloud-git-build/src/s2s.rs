@@ -3,24 +3,24 @@
 use std::io;
 use std::sync::Arc;
 
+use aula_cloud_git::{FileLimit, GitHttp, Head, Host, Person, Push};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
-    CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy,
-    Tree, VersionCommits, answered,
+    CloseDraft, EMAIL, Log, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile,
+    SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
 use aula_diagnostic::causes;
-use aula_git_server::{FileLimit, Head, Host, Push};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse as _, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::{Json, Router};
 
 use crate::{GitBuild, speech};
@@ -33,7 +33,7 @@ type Server = State<Arc<GitBuild>>;
 ///
 /// The folder of the hook of git cannot be made.
 pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
-    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()))?;
+    let git = Arc::new(GitHttp::new(server.repositories.clone(), Git(server.clone()))?);
     let calls = Router::new()
         .route(READ_FILE, post(file))
         .route(ASK_SPEECH, post(ask_speech))
@@ -73,7 +73,7 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
             server.close_draft(&id(repository), &draft, &commit, &PersonId::of(person)).await
         }))
         .with_state(server.clone())
-        .merge(git)
+        .route("/git/{*path}", any(move |request| of_git(git, request)))
         .layer(middleware::from_fn_with_state(server.clone(), check));
     Ok(Router::new()
         .route("/health", get(health))
@@ -119,6 +119,20 @@ async fn ask_speech(State(server): Server, Json(call): Json<AskSpeech>) -> Respo
         Ok(Err(refusal)) => (StatusCode::UNPROCESSABLE_ENTITY, Json(refusal)).into_response(),
         Err(failure) => failed(ASK_SPEECH, &causes(&*failure)),
     }
+}
+
+/// The answer to a git client.
+async fn of_git(git: Arc<GitHttp<Git>>, request: Request) -> Response {
+    match person(request.headers()) {
+        Some(person) => git.answer(person, request).await,
+        None => (StatusCode::BAD_REQUEST, "the request names no person").into_response(),
+    }
+}
+
+/// Who clones or pushes.
+fn person(headers: &HeaderMap) -> Option<Person> {
+    let text = |name| Some(std::str::from_utf8(headers.get(name)?.as_bytes()).ok()?.to_owned());
+    Some(Person { id: text(PERSON)?, email: text(EMAIL)? })
 }
 
 /// The answer of a call that failed. The log has the reason.

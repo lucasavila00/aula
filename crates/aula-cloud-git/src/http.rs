@@ -10,13 +10,11 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_compression::tokio::bufread::GzipDecoder;
-use aula_cloud_rules::git::{CommitId, RepositoryId};
-use aula_cloud_rules::s2s::{EMAIL, Exchange, PERSON, Service, Step};
+use aula_cloud_rules::git::{CommitId, Exchange, RepositoryId, Service, Step};
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::{Router, routing};
 use futures_util::TryStreamExt as _;
 use tempfile::{NamedTempFile, TempDir};
 use tokio::io::{
@@ -25,9 +23,9 @@ use tokio::io::{
 use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
-use crate::git::command;
+use crate::git::{BRANCH, command};
 use crate::hook::{
-    FILE_LIMIT, FILE_LIMIT_PLACE, HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text,
+    FILE_LIMIT, FILE_LIMIT_PLACE, HEADS, HOOK, HOOK_EMAIL, Head, VERDICT, Verdict, heads_text,
 };
 use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
@@ -42,14 +40,21 @@ const DECLINED: &str = "pre-receive hook declined";
 pub struct Push {
     /// The repository.
     pub repository: RepositoryId,
-    /// The ref that moved, for example `refs/heads/ana-video-1219`.
-    pub reference: String,
-    /// Its commit before the push. `None` for a new draft.
-    pub old: Option<CommitId>,
-    /// Its commit now.
-    pub new: CommitId,
-    /// The id of the person: the header `PERSON`.
+    /// The draft: the name of its branch.
+    pub draft: String,
+    /// Its newest commit now.
+    pub commit: CommitId,
+    /// The id of the person who pushed.
     pub by: String,
+}
+
+/// Who clones or pushes.
+#[derive(Clone, Debug)]
+pub struct Person {
+    /// The id, for [`Push::by`].
+    pub id: String,
+    /// The email that the committer of each new commit must have.
+    pub email: String,
 }
 
 /// How large a file of a push can be.
@@ -60,7 +65,7 @@ pub struct FileLimit {
     pub place: String,
 }
 
-/// What the git server asks of the server that uses it.
+/// What [`GitHttp`] asks of the server that uses it.
 pub trait Host: Send + Sync + 'static {
     /// Each commit of the repository that was the newest one of a push, with its draft. A push that
     /// `pushed` got is in it when that call ended.
@@ -77,7 +82,8 @@ pub trait Host: Send + Sync + 'static {
     fn file_limit(&self) -> FileLimit;
 }
 
-struct Server<H> {
+/// The answers to git clients, over HTTP.
+pub struct GitHttp<H> {
     repositories: Repositories,
     host: H,
     /// Has the hook (a link to this program) and the verdict of each push that runs.
@@ -86,58 +92,53 @@ struct Server<H> {
     turns: Mutex<HashMap<RepositoryId, Arc<tokio::sync::Mutex<()>>>>,
 }
 
-impl<H> Server<H> {
+impl<H: Host> GitHttp<H> {
+    /// The answers for the repositories in `repositories`.
+    pub fn new(repositories: Repositories, host: H) -> io::Result<Self> {
+        let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;
+        std::os::unix::fs::symlink(std::env::current_exe()?, hooks.path().join(HOOK))?;
+        Ok(Self { repositories, host, hooks, turns: Mutex::default() })
+    }
+
+    /// The answer to a request of `person` to a path of `/git/`.
+    pub async fn answer(self: Arc<Self>, person: Person, request: Request) -> Response {
+        let (parts, body) = request.into_parts();
+        let query = parts.uri.query().unwrap_or_default();
+        let found = Exchange::of(parts.method.as_str(), parts.uri.path(), query);
+        let found = found.and_then(|(name, exchange)| Some((RepositoryId::parse(name)?, exchange)));
+        let Some((repository, exchange)) = found else {
+            return (StatusCode::NOT_FOUND, "not a git URL of aula-cloud").into_response();
+        };
+        let done = match self.repositories.find(&repository) {
+            None => Err(io::Error::other("there is no such repository")),
+            Some(folder) => match exchange {
+                Exchange { step: Step::Advertisement, service } => {
+                    advertise(service, &folder, &parts.headers).await
+                }
+                Exchange { step: Step::Result, service: Service::UploadPack } => {
+                    fetch(&folder, &parts.headers, body).await
+                }
+                Exchange { step: Step::Result, service: Service::ReceivePack } => {
+                    push(self, repository.clone(), &folder, person, &parts.headers, body).await
+                }
+            },
+        };
+        match done {
+            Ok(body) => {
+                let kind = exchange.content_type();
+                ([(header::CONTENT_TYPE, kind.as_str())], body).into_response()
+            }
+            Err(error) => {
+                eprintln!("git {} of {repository}: {error}", exchange.service.name());
+                (StatusCode::INTERNAL_SERVER_ERROR, "git failed").into_response()
+            }
+        }
+    }
+
     /// The lock of the pushes of a repository.
     fn turn(&self, repository: &RepositoryId) -> Arc<tokio::sync::Mutex<()>> {
         let mut turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
         turns.entry(repository.clone()).or_default().clone()
-    }
-}
-
-/// The routes of `/git/`.
-pub fn router<H: Host>(repositories: Repositories, host: H) -> io::Result<Router> {
-    let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;
-    std::os::unix::fs::symlink(std::env::current_exe()?, hooks.path().join(HOOK))?;
-    let server = Arc::new(Server { repositories, host, hooks, turns: Mutex::default() });
-    Ok(Router::new().route("/git/{*path}", routing::any(serve::<H>)).with_state(server))
-}
-
-async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let query = parts.uri.query().unwrap_or_default();
-    let found = Exchange::of(parts.method.as_str(), parts.uri.path(), query);
-    let found = found.and_then(|(name, exchange)| Some((RepositoryId::parse(name)?, exchange)));
-    let Some((repository, exchange)) = found else {
-        return (StatusCode::NOT_FOUND, "not a git URL of aula-cloud").into_response();
-    };
-    let text = |name| std::str::from_utf8(parts.headers.get(name)?.as_bytes()).ok();
-    let (Some(person), Some(email)) = (text(PERSON), text(EMAIL)) else {
-        return (StatusCode::BAD_REQUEST, "the request names no person").into_response();
-    };
-    let done = match server.repositories.find(&repository) {
-        None => Err(io::Error::other("there is no such repository")),
-        Some(folder) => match exchange {
-            Exchange { step: Step::Advertisement, service } => {
-                advertise(service, &folder, &parts.headers).await
-            }
-            Exchange { step: Step::Result, service: Service::UploadPack } => {
-                fetch(&folder, &parts.headers, body).await
-            }
-            Exchange { step: Step::Result, service: Service::ReceivePack } => {
-                let by = (person.to_owned(), email);
-                push(server, repository.clone(), &folder, by, &parts.headers, body).await
-            }
-        },
-    };
-    match done {
-        Ok(body) => {
-            let kind = exchange.content_type();
-            ([(header::CONTENT_TYPE, kind.as_str())], body).into_response()
-        }
-        Err(error) => {
-            eprintln!("git {} of {repository}: {error}", exchange.service.name());
-            (StatusCode::INTERNAL_SERVER_ERROR, "git failed").into_response()
-        }
     }
 }
 
@@ -214,10 +215,10 @@ async fn fetch(folder: &Path, headers: &HeaderMap, body: Body) -> io::Result<Bod
 }
 
 async fn push<H: Host>(
-    server: Arc<Server<H>>,
+    server: Arc<GitHttp<H>>,
     repository: RepositoryId,
     folder: &Path,
-    (person, email): (String, &str),
+    Person { id: by, email }: Person,
     headers: &HeaderMap,
     body: Body,
 ) -> io::Result<Body> {
@@ -254,9 +255,8 @@ async fn push<H: Host>(
             let verdict = Verdict::read(verdict.path())?;
             let last = match verdict {
                 Some(Verdict::Refused(reason)) => refusal(&report, &reason)?,
-                Some(Verdict::Accepted(moved)) if accepts(&report, &moved.reference)? => {
-                    let Move { old, new, reference } = moved;
-                    let push = Push { repository, reference, old, new, by: person };
+                Some(Verdict::Accepted { draft, commit }) if accepts(&report, &draft)? => {
+                    let push = Push { repository, draft, commit, by };
                     let lines = server.host.pushed(push).await;
                     if report.banded {
                         let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
@@ -316,9 +316,9 @@ async fn relay(git: ChildStdout, client: &mut DuplexStream) -> io::Result<Report
     Ok(report)
 }
 
-/// Whether git moved the ref.
-fn accepts(report: &Report, reference: &str) -> io::Result<bool> {
-    let accepted = format!("ok {reference}");
+/// Whether git moved the branch of the draft.
+fn accepts(report: &Report, draft: &str) -> io::Result<bool> {
+    let accepted = format!("ok {BRANCH}{draft}");
     Ok(payloads(&report.text)?.iter().any(|line| line.trim_ascii_end() == accepted.as_bytes()))
 }
 

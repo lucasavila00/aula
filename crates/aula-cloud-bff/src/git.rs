@@ -6,7 +6,7 @@ use std::sync::Arc;
 use aula_cloud_contract::{GIT, GitPath};
 use aula_cloud_rules::Right;
 use aula_cloud_rules::git::is_name;
-use aula_cloud_rules::s2s::{Exchange, Service, Step};
+use aula_cloud_rules::git::{Exchange, Service, Step};
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::random;
