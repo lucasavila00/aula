@@ -5,6 +5,8 @@
 //   import any package, and no line names a tool;
 // - each line of `SEPARATE` (../separate.ts), which says why a crate or a package is separate, names one that exists, and
 //   each crate and each package of packages/ has a line there;
+// - a crate or a package imports only what its kind permits (`AULA_CLOUD` of ../separate.ts, ADR 21), and aula imports
+//   nothing of aula-cloud. The logic of aula-cloud opens nothing outside the process;
 // - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
 //   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
 // - no Rust file of a crate names a file of another crate or package by its path: `include_str!`, `#[path]`, a text with
@@ -38,7 +40,7 @@ import { ENGINE_WIT, HOSTED_LIST } from "aula-engine/built-files";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 
 import { IMPORTS } from "../imports.ts";
-import { SEPARATE } from "../separate.ts";
+import { AULA_CLOUD, SEPARATE } from "../separate.ts";
 import { BY_NAME, edges, folderOf, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -223,7 +225,7 @@ test("each crate and each package has a line in SEPARATE", () => {
     .filter((folder) => SEPARATE[folder] == null)
     .map(
       (folder) =>
-        `${folder} has no line in SEPARATE (packages/dev-scripts/separate.ts), so nothing says why it is separate. docs/adr/21-every-boundary-is-chosen.md has the four reasons. If one is true, add the line: it names the programs or the modules, and what goes wrong in one crate. If none is true, make it a module of a crate or a package that uses it, or that it uses.`,
+        `${folder} has no line in SEPARATE (packages/dev-scripts/separate.ts), so nothing says why it is separate. docs/adr/21-every-boundary-is-chosen.md has the five reasons. If one is true, add the line: it names the programs or the modules, and what goes wrong in one crate. If none is true, make it a module of a crate or a package that uses it, or that it uses.`,
     );
   expect(bad).toEqual([]);
 });
@@ -288,6 +290,73 @@ test("the check sees the uses of the crates and the packages", () => {
   expect(all).toContain("packages/aula-player -> packages/aula-project (tests)");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-contract (imports)");
   expect(all).toContain("fixtures -> examples (imports)");
+});
+
+/** Why the kinds do not permit that `from` imports `to`. For aula-cloud, the code of aula is a library that only its
+ * logic and its apps use. */
+function refused(from: string, to: string): string | null | undefined {
+  const own = AULA_CLOUD[from]?.kind;
+  const used = AULA_CLOUD[to]?.kind;
+  if (own == null && used != null && used !== "library") return "aula imports nothing of aula-cloud";
+  if (own === "library" && used !== "library") return "a library imports only libraries";
+  if (own === "logic" && used === "app") return "logic imports no app";
+  return null;
+}
+
+test("a crate or a package imports only what its kind permits", () => {
+  const bad = USES.flatMap(({ from, to, where }) => {
+    const why = refused(from, to);
+    return why == null
+      ? []
+      : [
+          `${where}: ${from} uses ${to}, but ${why}. Move the code that needs it to a crate or a package whose kind permits it (docs/adr/21-every-boundary-is-chosen.md, "The three kinds of code").`,
+        ];
+  });
+  expect(bad).toEqual([]);
+});
+
+test("the kinds refuse a wrong import", () => {
+  expect(refused("crates/aula-inertia", "crates/aula-contract")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-inertia", "crates/aula-cloud-values")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-cloud-values", "crates/aula-cloud-store")).toBe("logic imports no app");
+  expect(refused("crates/aula-contract", "crates/aula-cloud-values")).toBe("aula imports nothing of aula-cloud");
+  expect(refused("crates/aula-cloud-contract", "crates/aula-contract")).toBeNull();
+});
+
+/** The parts of Rust's standard library that open the outside, and the clock. It does not see what a crate of crates.io
+ * opens. */
+const OUTSIDE_CALL =
+  /\bstd::(?:fs|net|process|env)\b|\bstd::\{[^;]*\b(?:fs|net|process|env)\b|\b(?:SystemTime|Instant)::now\b/g;
+
+/** The places of `text` that open the outside. A comment is no code. */
+const outsideCalls = (text: string): number[] =>
+  [...text.replace(/\/\/.*/g, (comment) => " ".repeat(comment.length)).matchAll(OUTSIDE_CALL)].map(
+    ({ index }) => index,
+  );
+
+test("the logic of aula-cloud opens nothing outside the process", () => {
+  const bad = [...RUST].flatMap(([file, text]) => {
+    const [top, name, ...rest] = file.split("/");
+    const inside = rest.join("/");
+    // Nobody imports an entry file, so it can open the outside.
+    const isEntry = inside === "src/main.rs" || inside.startsWith("src/bin/");
+    if (AULA_CLOUD[`${top}/${name}`]?.kind !== "logic" || isEntry) return [];
+    return outsideCalls(text)
+      .filter((at) => !isTestCode(file, text, at))
+      .map(
+        (at) =>
+          `${file}:${lineOf(text, at)}: logic opens nothing outside the process. Take the value from the caller, or move this code to an app (docs/adr/21-every-boundary-is-chosen.md, "The three kinds of code").`,
+      );
+  });
+  expect(bad).toEqual([]);
+});
+
+test("the check of the logic sees each form of a call", () => {
+  const seen = (text: string): number => outsideCalls(text).length;
+  expect(seen('std::fs::read("a")')).toBe(1);
+  expect(seen("use std::{\n    collections::BTreeMap,\n    env,\n};")).toBe(1);
+  expect(seen("let now = SystemTime::now();")).toBe(1);
+  expect(seen("// It does not call std::fs.\nuse std::collections::BTreeMap;")).toBe(0);
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */

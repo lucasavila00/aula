@@ -3,8 +3,8 @@
 //! A web framework: the server half of [Inertia](https://inertiajs.com) for axum, with typed pages and actions. A handler
 //! gives the data of a page, and the browser draws it with a component of React. The app needs no second API for its data.
 //!
-//! It knows only the words of a web framework: page, action, endpoint, props, link, guard, reply. Another product can use it
-//! with no change. The package `aula-inertia` is the browser half.
+//! It knows only the words of a web framework: page, action, endpoint, props, link, guard, reply. The package
+//! `aula-inertia` is the browser half.
 //!
 //! It is our own because the Inertia crates of crates.io (`axum-inertia` and `inertia-axum`, for example) have no typed pages
 //! and actions, and their page JSON is not the one of our client.

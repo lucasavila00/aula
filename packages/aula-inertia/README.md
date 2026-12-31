@@ -4,7 +4,7 @@
 
 A web framework: the browser half of [Inertia](https://inertiajs.com) for React, with typed pages, links and actions. An app declares its pages and its actions one time. Each link, each form and each check of the data of a page comes from this declaration.
 
-It knows only the words of a web framework: page, action, link, query, visit, form. Another product can use it with no change. The crate [`aula-inertia`](../../crates/aula-inertia/README.md) is the server half.
+It knows only the words of a web framework: page, action, link, query, visit, form. The crate [`aula-inertia`](../../crates/aula-inertia/README.md) is the server half.
 
 ```tsx
 import parse from "./generated/parser.js"; // Beff makes the parsers from the types.
