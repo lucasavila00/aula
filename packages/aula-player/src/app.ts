@@ -282,9 +282,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     page.after(after);
     if (after.type === "end") return;
     // The page can play the next video from now.
-    const { files, player: next } = after.next;
-    site.videos.set(next.localId, { files, player: next });
-    videos.add({ files, player: next });
+    const { files, player: played } = after.next;
+    site.videos.set(played.localId, { files, player: played });
+    videos.add({ files, player: played });
     void list();
   });
   const around = webApp ?? card;

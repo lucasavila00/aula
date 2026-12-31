@@ -4876,7 +4876,7 @@ test("Info has the facts of the selected voice in a card and on the page of a vi
     ALL_SOUNDS,
     withMaeve,
   );
-  const start = videoStart(media.url);
+  const start = videoStart(media.url, VIDEO);
   const { card } = await openChat(page, media.url, () => ({
     ...watched(media.url),
     start: { ...start, player: withMaeve(start.player) },

@@ -7,7 +7,7 @@ import type { Card, Watched } from "aula-cloud-client/contract";
 
 import { CLIENT } from "./app-server.ts";
 import { showInChat } from "./chat-host.ts";
-import { playerPagePath, videoPicture, videoStart } from "./hosted-media.ts";
+import { playerPagePath, VIDEO, videoPicture, videoStart } from "./hosted-media.ts";
 import { HOSTED_SITE } from "./sites.ts";
 
 export const { card: publishedCard }: { card: Card } = await import(
@@ -41,7 +41,7 @@ export async function openChat(
 export const watched = (media: string): Watched => ({
   state: "ready",
   player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
-  start: videoStart(media),
-  still: `${videoStart(media).files}${videoPicture()}`,
+  start: videoStart(media, VIDEO),
+  still: `${videoStart(media, VIDEO).files}${videoPicture()}`,
   paragraphs: [],
 });

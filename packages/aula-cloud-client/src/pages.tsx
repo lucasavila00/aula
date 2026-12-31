@@ -16,7 +16,7 @@ import { Banner, Button, DropdownMenu, Empty, LayerCard, LinkButton, Table, Text
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import { navigate, useAction } from "aula-inertia/react";
+import { useAction } from "aula-inertia/react";
 import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp } from "./app.ts";
@@ -2095,7 +2095,8 @@ function PlayerPage({
     if (!same || after == null || after.type === "end") return;
     setLoaded({ src, videos: [...videos, after.next.files] });
     onNext?.();
-    navigate(capabilities, { href: after.next.link }, { preserveState: true });
+    // The link that the person clicked is in the player.
+    capabilities.inertia.visit(after.next.link, { preserveState: true });
   };
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>

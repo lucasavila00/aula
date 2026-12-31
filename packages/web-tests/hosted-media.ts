@@ -94,8 +94,7 @@ function startOf(site: string, media: string, id: string, app: string): Start {
   if (player == null) throw new Error(`the host has no video ${id}`);
   return { app: new URL(app).origin, files: `${media}${id}/`, player };
 }
-export const videoStart = (media: string, id: string = VIDEO): Start =>
-  startOf(HOSTED_SITE, media, id, "http://127.0.0.1/");
+export const videoStart = (media: string, id: string): Start => startOf(HOSTED_SITE, media, id, "http://127.0.0.1/");
 
 /** The name of the picture of the video. */
 export function videoPicture(): string {
