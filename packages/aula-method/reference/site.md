@@ -79,7 +79,7 @@ The page and the bars around the picture have the same colours for each video.
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
 
-Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
+Files that name each other in a cycle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
 A clip that two videos play is one file.
 

@@ -4,7 +4,7 @@ The name of each file that aula serves has a hash of the content of that file, f
 
 - The name is `<name>-<hash>.<ext>`. The hash is the first 8 hex digits of the SHA-256.
 - No code guesses a name. A file gets its name after the files that it names.
-- Files can name each other in a circle: new content in one then gives each a new name.
+- Files can name each other in a cycle: new content in one then gives each a new name.
 - The saved files of a video have only the full SHA-256 as their name. A clip and a PNG file have their extension after it, because a file host gives the type by it.
 - [The speech of a sentence](59-speech-is-one-sentence.md) is the one exception. Its hash is of the text and the voice, because the server looks for it before it exists.
 

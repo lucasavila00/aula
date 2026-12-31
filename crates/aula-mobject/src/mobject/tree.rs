@@ -1,13 +1,13 @@
 //! The children of a node, and the one place that changes them.
 //!
-//! The groups are a graph with no circle: a node can be in more than one group, and no node is in
+//! The groups are a graph with no cycle: a node can be in more than one group, and no node is in
 //! itself. [`Children`] keeps its list private to this module, so each change of a list goes
 //! through [`Mob::try_add`], [`Mob::remove`], [`Mob::replace_child`] or [`Mob::try_set_children`],
-//! which refuse a circle and more than [`GROUP_DEPTH`] levels. A refused change leaves the lists
+//! which refuse a cycle and more than [`GROUP_DEPTH`] levels. A refused change leaves the lists
 //! as they were.
 //!
 //! A node knows its parents, and it has a bound: a number that is at least 1 more than the bound
-//! of each child. When a new child has a smaller bound than its group, the child has no circle and
+//! of each child. When a new child has a smaller bound than its group, the child has no cycle and
 //! no new level, and nothing else is read. Only a bound that grows goes up to the parents. A
 //! removed child does not make a bound smaller, so a bound can be too large: [`Mob::measure`]
 //! counts the real levels before it refuses a change.
@@ -192,10 +192,10 @@ impl Mob {
     }
 
     /// Makes the bound of this node, and of the groups that have it, large enough for the new child
-    /// `m`; an error when `m` makes a circle or too many levels.
+    /// `m`; an error when `m` makes a cycle or too many levels.
     fn raise(&self, m: &Mob) -> Result<(), Breach> {
         if self == m {
-            return Err(circle(self, m));
+            return Err(cycle(self, m));
         }
         let mut raised: Vec<(Mob, usize)> = Vec::new();
         let mut stack = vec![(self.clone(), m.0.links.bound.get() + 1)];
@@ -227,7 +227,7 @@ impl Mob {
             }
         }
         if above.contains_key(&m.id()) {
-            return Err(circle(self, m));
+            return Err(cycle(self, m));
         }
         let mut known = HashMap::new();
         for node in above.values().chain([m]) {
@@ -263,7 +263,7 @@ fn count_up(m: &Mob, known: &mut HashMap<usize, usize>) -> usize {
 }
 
 /// The error when `m` is `group`, or has it.
-fn circle(group: &Mob, m: &Mob) -> Breach {
+fn cycle(group: &Mob, m: &Mob) -> Breach {
     let name = group.class_name();
     Breach {
         message: if group == m {
@@ -272,7 +272,7 @@ fn circle(group: &Mob, m: &Mob) -> Breach {
             format!("this {name} is inside the {} that you add to it", m.class_name())
         },
         hint: "add a copy: `a.copy()`",
-        code: "group-circle",
+        code: "group-cycle",
     }
 }
 

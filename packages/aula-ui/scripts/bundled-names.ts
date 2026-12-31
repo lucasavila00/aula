@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
  * column of a source map. */
 const HASH = 8;
 
-/** The hash in the names of the files of a circle, while their text is hashed. */
-const CIRCLE = "0".repeat(HASH);
+/** The hash in the names of the files of a cycle, while their text is hashed. */
+const CYCLE = "0".repeat(HASH);
 
 /** A file that a bundler wrote. */
 export interface BundledFile {
@@ -92,9 +92,9 @@ function waitingFor(
 /** `files` with the hash of their content in place of the hash of the bundler, in the same order: the first 8 hex digits of
  * the SHA-256 of the file with the last names in its text.
  *
- * Files that name each other in a circle (a chapter imports the module of its video, which loads the chapter), and a file
+ * Files that name each other in a cycle (a chapter imports the module of its video, which loads the chapter), and a file
  * that names itself, cannot have the hash of a text that has that hash. The hash of such a file is of its text and of the
- * texts of the circle, with `CIRCLE` as each hash of the circle: new content in one of them still gives each of them a new
+ * texts of the cycle, with `CYCLE` as each hash of the cycle: new content in one of them still gives each of them a new
  * name. The names come from the content only, so files with their last names keep them. */
 export function namedFiles(files: readonly BundledFile[]): NamedFile[] {
   const paths = files.map(({ path }) => path);
@@ -109,7 +109,7 @@ export function namedFiles(files: readonly BundledFile[]): NamedFile[] {
   const places = texts.map((text) => placesIn(text, paths, byHash));
   const last = (file: number): string => renamed(texts[file] ?? "", places[file] ?? [], hashes);
   for (;;) {
-    // The files that wait for the fewest files are next: one file that names none without a hash, or a circle, whose files
+    // The files that wait for the fewest files are next: one file that names none without a hash, or a cycle, whose files
     // all wait for the same files.
     let next: number[] | null | undefined;
     for (const file of files.keys()) {
@@ -119,12 +119,12 @@ export function namedFiles(files: readonly BundledFile[]): NamedFile[] {
     }
     const first = next?.[0];
     if (next == null || first == null) break;
-    const circle = new Set(next);
-    if (!(places[first] ?? []).some(({ file }) => circle.has(file))) {
+    const cycle = new Set(next);
+    if (!(places[first] ?? []).some(({ file }) => cycle.has(file))) {
       hashes[first] = sha256(last(first));
       continue;
     }
-    for (const file of next) hashes[file] = CIRCLE;
+    for (const file of next) hashes[file] = CYCLE;
     const own = next.map(last);
     const all = own.toSorted().join("");
     for (const [index, file] of next.entries()) hashes[file] = sha256(`${own[index] ?? ""}${all}`);

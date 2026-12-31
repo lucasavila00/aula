@@ -25,16 +25,16 @@ test("a file names the other files by the hash of their final text", () => {
 });
 
 test("files that import each other get new names together", () => {
-  const circle = (rest: string) => named(`import "../chunk-BBBBBBBB.js";${rest}\n`);
-  const before = circle("");
-  const after = circle("//");
+  const cycle = (rest: string) => named(`import "../chunk-BBBBBBBB.js";${rest}\n`);
+  const before = cycle("");
+  const after = cycle("//");
   for (const [index, { path }] of after.entries()) expect(path).not.toBe(before[index]?.path);
   const [entry, chunk, one] = after;
   expect(chunk?.text).toBe(`() => import("./${one?.path ?? ""}");\n`);
   expect(one?.text).toBe(`import "../${chunk?.path ?? ""}";//\n`);
   // The names come from the content: the files with their last names keep them.
   expect(namedFiles(after.map(({ path, text }) => ({ path, content: text })))).toEqual(after);
-  // The entry is not in the circle: its name has the hash of its text.
+  // The entry is not in the cycle: its name has the hash of its text.
   expect(hasHashOf(entry?.path ?? "", entry?.text ?? "")).toBe(true);
 });
 
