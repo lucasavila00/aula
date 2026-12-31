@@ -10,15 +10,14 @@ import { hearWorker, type PageWorker } from "./page-worker.ts";
 import type { Voice } from "./public.ts";
 import { keepRunning, placeOfSound, type SoundOutput } from "./sound-output.ts";
 import type { SentenceSound } from "./text-voice.ts";
-import type { FromTextVoice, ToTextVoice } from "./text-voice-worker.ts";
+import type { FromTextVoice, ToTextVoice, VoiceModule } from "./text-voice-worker.ts";
 
 /** What a voice uses of the page. */
 export interface VoicePage {
-  /** Starts the worker of the voice, whose script is at `script`. */
+  /** Starts a worker of the voice, whose script is at `script`. */
   readonly start: () => PageWorker<ToTextVoice, FromTextVoice>;
   readonly script: string;
-  /** The URL of the WebAssembly file of the voice. */
-  readonly module: string;
+  readonly module: VoiceModule;
   readonly output: SoundOutput;
   /** The samples as an audio buffer of the browser, `AUDIO_RATE` samples a second. */
   readonly buffer: (samples: Float32Array<ArrayBuffer>) => AudioBuffer;
@@ -47,44 +46,50 @@ interface Playing {
   length: number | null | undefined;
 }
 
-/** The voice in its worker: the speech of one sentence for each request. */
+/** The voice in its worker, and its other threads in workers of their own: the speech of one sentence for each request. */
 class VoiceCalls {
-  readonly #worker: PageWorker<ToTextVoice, FromTextVoice>;
+  readonly #page: VoicePage;
+  /** The first one speaks, and gets the requests. The others are its threads. */
+  readonly #workers: PageWorker<ToTextVoice, FromTextVoice>[] = [];
   /** The first one is that of the open of the voice. */
   readonly #answers = new Answers<SentenceSound | null | undefined>();
-  /** Why the voice speaks no more: the worker stopped, or the page closed it. */
+  /** Why the voice speaks no more: a worker stopped, or the page closed it. */
   #ended: Error | null | undefined = null;
   #texts = 0;
   /** Resolves when the voice can speak. */
   readonly ready: Promise<unknown>;
 
   constructor(page: VoicePage, options: VoiceOptions) {
-    const worker = page.start();
-    this.#worker = worker;
+    this.#page = page;
     this.ready = this.#answers.next();
-    const listens = hearWorker({
+    void this.#start({ kind: "open", options, module: page.module });
+  }
+
+  /** Starts a worker, and gives it its first message when its code runs. An error of one worker stops all of them. */
+  async #start(first: ToTextVoice): Promise<void> {
+    const worker = this.#page.start();
+    this.#workers.push(worker);
+    await hearWorker({
       worker,
-      script: page.script,
+      script: this.#page.script,
       hear: (message) => {
-        if (message.kind === "refused") this.#answers.refuse(new Error(message.message));
+        if (this.#ended != null) return;
+        if (message.kind === "thread") void this.#start(message);
+        else if (message.kind === "refused") this.#answers.refuse(new Error(message.message));
         else this.#answers.give(message.kind === "sentence" ? message.sound : null);
       },
       failed: (error) => {
         this.end(error);
       },
     });
-    const open = async (): Promise<void> => {
-      await listens;
-      worker.postMessage({ kind: "open", options, module: page.module }, []);
-    };
-    void open();
+    worker.postMessage(first, []);
   }
 
-  /** Stops the worker: `error` is the answer of each request from now on. */
+  /** Stops the workers: `error` is the answer of each request from now on. */
   end(error: Error): void {
     if (this.#ended != null) return;
     this.#ended = error;
-    this.#worker.terminate();
+    for (const worker of this.#workers) worker.terminate();
     this.#answers.end(error);
   }
 
@@ -98,7 +103,7 @@ class VoiceCalls {
     const id = ++this.#texts;
     for (let sentence = 0; ; sentence++) {
       this.check();
-      this.#worker.postMessage({ kind: "speak", id, text, sentence, rate }, []);
+      this.#workers[0]?.postMessage({ kind: "speak", id, text, sentence, rate }, []);
       const sound = await this.#answers.next();
       if (sound == null) throw new Error("the worker gave no sound for a sentence");
       const last = sentence + 1 === sound.sentences;

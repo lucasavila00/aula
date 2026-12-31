@@ -1,5 +1,5 @@
 // The licenses of the Rust crates compiled into what aula ships (#1609): the wasm (`WASM`: aula.core.wasm of
-// crates/aula-engine, sampler.wasm of crates/aula-sampler, and voice.wasm of crates/aula-browser-voice and text-voice.wasm of crates/aula-text-voice, in packages/aula-voice), and the aula program (crates/aula-cli). `cargo metadata` for the target
+// crates/aula-engine, sampler.wasm of crates/aula-sampler, and voice.wasm of crates/aula-browser-voice and text-voice.wasm of crates/aula-text-voice, in packages/aula-voice), and the aula program (crates/aula-cli). `cargo metadata` for its targets
 // gives the resolved graph; the crates are those that the roots reach by normal dependencies, without the dev and build
 // dependencies and without the proc macros (they run on the build machine). The workspace's own
 // crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
@@ -21,20 +21,21 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** A binary that aula ships, or several: their crates, and the target of cargo. */
+/** A binary that aula ships, or several: their crates, and the targets of cargo. */
 interface Shipped {
   roots: readonly string[];
-  target: string;
+  targets: readonly string[];
   /** The first lines of the file. */
   intro: string;
 }
 
 export const WASM: Shipped = {
   roots: ["aula-engine", "aula-sampler", "aula-browser-voice", "aula-text-voice"],
-  target: "wasm32-unknown-unknown",
+  // The second one is that of the voice with threads.
+  targets: ["wasm32-unknown-unknown", "wasm32-wasip1-threads"],
   intro:
     "The Rust crates compiled into the WebAssembly of aula's engine (aula.core.wasm, sampler.wasm)\n" +
-    "and of its voices (voice.wasm and text-voice.wasm), each with its license and the license files of its source.\n\n",
+    "and of its voices (voice.wasm, text-voice.wasm and text-voice-threads.wasm), each with its license and the license files of its source.\n\n",
 };
 
 interface Crate {
@@ -75,8 +76,9 @@ function isMetadata(value: unknown): value is Metadata {
 }
 
 /** The third-party crates compiled into `shipped`, sorted by name and version. */
-function shippedCrates({ roots, target }: Shipped): Crate[] {
-  const json = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", target], {
+function shippedCrates({ roots, targets }: Shipped): Crate[] {
+  const platforms = targets.flatMap((target) => ["--filter-platform", target]);
+  const json = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", ...platforms], {
     cwd: ROOT,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
@@ -191,7 +193,7 @@ if (import.meta.main) {
   }
   writeRustLicenses(file, {
     roots: [crate],
-    target,
+    targets: [target],
     intro:
       "The Rust crates compiled into the aula program, each with its license and the license files of its source.\n\n",
   });

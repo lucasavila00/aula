@@ -2,7 +2,7 @@
 // memory of the module: the rules of a text are in Rust.
 
 import { type Either, parseJson } from "aula-contract/either";
-import { problemOf, stage } from "aula-engine/core-module";
+import { problemOf, stage, textAt } from "aula-engine/core-module";
 
 import type { ModelFile, SpokenText, VoiceOptions } from "./generated/text-voice.ts";
 import type { TextVoiceExports } from "./generated/text-voice-exports.ts";
@@ -25,21 +25,18 @@ export class TextVoice {
     this.#exports = exports;
   }
 
-  /** The voice that `options` asks for, with the files that `load` gives: the model that reads the text, and the voice. */
+  /** The voice that `options` asks for, in an instance of the module with the exports `e`. `load` gives its files: the model that
+   * reads the text, and the voice. */
   static async open(
-    module: WebAssembly.Module,
+    e: TextVoiceExports,
     options: VoiceOptions,
     load: (file: ModelFile) => Promise<Uint8Array>,
   ): Promise<Either<string, TextVoice>> {
-    const instance = await WebAssembly.instantiate(module);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-text-voice
-    const e = instance.exports as unknown as TextVoiceExports;
     const voice = new TextVoice(e);
     voice.#stageJson(options);
     const length = voice.#answer(e.open_voice());
     if (length._tag === "Left") return length;
-    const json = new Uint8Array(e.memory.buffer, e.files_ptr(), length.right);
-    const read = parseJson(new TextDecoder().decode(json));
+    const read = parseJson(textAt(e, e.files_ptr(), length.right));
     if (read._tag === "Left") throw read.left;
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- crates/aula-text-voice writes it from its type
     const files = read.right as [ModelFile, ModelFile];
@@ -64,8 +61,7 @@ export class TextVoice {
     }
     const spoken = this.#answer(e.speak(sentence, rate));
     if (spoken._tag === "Left") return spoken;
-    const at = e.samples_ptr();
-    const samples = new Float32Array(e.memory.buffer.slice(at, at + 4 * spoken.right));
+    const samples = new Float32Array(e.memory.buffer, e.samples_ptr(), spoken.right).slice();
     return { _tag: "Right", right: { samples, sentences: this.#text.sentences } };
   }
 

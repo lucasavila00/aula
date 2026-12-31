@@ -20,5 +20,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 ts-rs = "12"
 
+# It starts the threads.
+[target.'cfg(target_os = "wasi")'.dependencies]
+aula-kernels.workspace = true
+
 [lints]
 workspace = true

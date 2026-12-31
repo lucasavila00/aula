@@ -19,7 +19,8 @@ the module that draws a video must not get the voice.
   `aula-narration`.
 - **The name of a voice.** A voice is the bytes of a weight file.
 
-Its API has no file, no clock and no thread: a call runs on the thread of the caller.
+Its API has no file, no clock and no thread: a call runs on the thread of the caller. Only a loop of `aula-kernels` can split,
+in the module of a page with threads.
 
 ## What it exports
 

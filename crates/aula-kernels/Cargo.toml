@@ -18,5 +18,9 @@ libm = "=0.2.16"
 # `float_roundtrip`: a number of a voice file is the nearest float64, so the sound is the same.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
+# The threads of the voice module for the pages of other people. No other program of aula has them (src/rows.rs).
+[target.'cfg(target_os = "wasi")'.dependencies]
+rayon = "1.11"
+
 [lints]
 workspace = true

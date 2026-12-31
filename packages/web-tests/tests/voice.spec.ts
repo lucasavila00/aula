@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, type Page } from "@playwright/test";
+import { textVoice } from "@beff/aula-voice/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 import { hostedFile, voiceFiles } from "aula-engine/test";
 
@@ -12,11 +14,12 @@ import { test, waitForPage } from "../test.ts";
 // `loadVoice` of @beff/aula-voice in a page with no bundler: the real files of the package and the real models. The host of aula is
 // the asset cache.
 
-/** The page loads the English voice, and a click speaks `text`. `said` is how each `speak` ended. */
+/** The page loads the English voice, and a click speaks `text`. `said` is how each `speak` ended. The package comes from another
+ * origin, as from a CDN: `localhost` is not `127.0.0.1`. */
 const PAGE = `<!DOCTYPE html>
 <button disabled>Speak</button>
 <script type="module">
-  import { loadVoice } from "/index.js";
+  const { loadVoice } = await import("http://localhost:" + location.port + "/index.js");
 
   const button = document.querySelector("button");
   window.said = [];
@@ -31,7 +34,7 @@ const PAGE = `<!DOCTYPE html>
 
 declare global {
   interface Window {
-    voice: { stop(): void; close(): void };
+    voice: { audio(text: string): Promise<AudioBuffer>; stop(): void; close(): void };
     text: string;
     said: string[];
   }
@@ -61,14 +64,25 @@ async function ended(page: Page, count: number): Promise<string | null | undefin
   return page.evaluate(() => window.said.at(-1));
 }
 
-test("a page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text", async ({
-  page,
-  context,
-}) => {
+/** The SHA-256 of the samples of `text`. */
+const soundOf = (page: Page, text: string): Promise<string> =>
+  page.evaluate(async (one) => {
+    const samples = (await window.voice.audio(one)).getChannelData(0);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", samples));
+    return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }, text);
+
+/** The headers that make a page cross-origin isolated: `loadVoice` then takes the voice with threads. */
+const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
+
+/** A page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text. */
+async function useVoice(page: Page, context: BrowserContext, headers: Readonly<Record<string, string>>): Promise<void> {
   const folder = dirname(fileURLToPath(import.meta.resolve("@beff/aula-voice")));
   let brokenWorklet = true;
   await using site = await siteServer(folder, (path, response) => {
+    response.setHeader("Access-Control-Allow-Origin", "*");
     if (path === "/") {
+      for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(PAGE);
       return true;
@@ -112,6 +126,9 @@ test("a page loads the voice from an empty and from a full cache, speaks, stops,
   await page.goto(site.url);
   await expect(button).toBeEnabled({ timeout: 10_000 });
   expect(asked.toSorted()).toEqual(URLS.toSorted());
+  const threads = await page.evaluate(() => (crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1));
+  expect(threads > 1).toBe(headers === ISOLATION);
+  expect(page.workers()).toHaveLength(threads);
   const kept = await page.evaluate(async () => (await (await caches.open("aula-assets")).keys()).map(({ url }) => url));
   expect(kept.toSorted()).toEqual([...URLS, other].toSorted());
 
@@ -134,6 +151,14 @@ test("a page loads the voice from an empty and from a full cache, speaks, stops,
   await page.waitForTimeout(500);
   expect(await heard(page)).toBe(stopped);
 
+  // Each build of the voice has the samples of the one without threads, in Node.
+  const samples = (await textVoice({ language: "en" }))("Hello to all.", {});
+  expect(await soundOf(page, "Hello to all.")).toBe(
+    createHash("sha256")
+      .update(samples[0] ?? "")
+      .digest("hex"),
+  );
+
   await speak(page, "Write to __init__ now.");
   expect(await ended(page, 4)).toBe(
     'the text: "__init__" is not clear: it is not a form that aula reads aloud\n' +
@@ -145,9 +170,18 @@ test("a page loads the voice from an empty and from a full cache, speaks, stops,
     window.voice.close();
     window.voice.close();
   });
+  await expect.poll(() => page.workers().length).toBe(0);
 
   // The second visit downloads nothing.
   await page.reload();
   await expect(button).toBeEnabled({ timeout: 10_000 });
   expect(asked).toHaveLength(URLS.length);
+}
+
+test("a page speaks a text", async ({ page, context }) => {
+  await useVoice(page, context, {});
+});
+
+test("a page with cross-origin isolation speaks a text with threads", async ({ page, context }) => {
+  await useVoice(page, context, ISOLATION);
 });

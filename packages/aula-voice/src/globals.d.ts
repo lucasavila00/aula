@@ -4,6 +4,7 @@
 declare const AULA_VOICE_WORKER: string;
 declare const AULA_VOICE_WORKLET: string;
 declare const AULA_VOICE_MODULE: string;
+declare const AULA_VOICE_THREADS_MODULE: string;
 
 declare const sampleRate: number;
 declare const currentFrame: number;

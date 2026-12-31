@@ -1,5 +1,5 @@
 // Writes dist/, what a page loads as `@beff/aula-voice` (the `prepare` of this package runs it after build.ts): index.js,
-// and the files that index.js names by their URL: the worker, the audio worklet and the WebAssembly. Each file has no import, so a page
+// and the files that index.js names by their URL: the worker, the audio worklet and the WebAssembly, with threads and without. Each file has no import, so a page
 // uses them with a bundler and with none. The name of each named file has the hash of its content.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,6 +39,11 @@ const files = {
   AULA_VOICE_WORKER: named("voice-worker", "js", await bundled("worker-file.ts", {}, true)),
   AULA_VOICE_WORKLET: named("voice-worklet", "js", await bundled("worklet-file.ts", {}, true)),
   AULA_VOICE_MODULE: named("voice", "wasm", readFileSync(join(PACKAGE, "src/generated/text-voice.wasm"))),
+  AULA_VOICE_THREADS_MODULE: named(
+    "voice-threads",
+    "wasm",
+    readFileSync(join(PACKAGE, "src/generated/text-voice-threads.wasm")),
+  ),
 };
 writeFileSync(join(DIST, "index.js"), await bundled("index.ts", files, false));
 const notices = ["aula-text-to-words-NOTICE.txt", "aula-voice-g2p-NOTICE.txt", "rust-crates-LICENSES.txt"];

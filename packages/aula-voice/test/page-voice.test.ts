@@ -17,9 +17,11 @@ const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve
 async function fakeVoice() {
   const asked: ToTextVoice[] = [];
   const sent: ToOutput[] = [];
-  let ended = 0;
+  /** What gives the page a message of each worker, in the order of their start. */
+  const workers: ((message: FromTextVoice | FromAnyWorker) => void)[] = [];
+  const ended = new Set<number>();
   let closed = 0;
-  let answer: (message: FromTextVoice | FromAnyWorker) => void = () => undefined;
+  const answer = (message: FromTextVoice | FromAnyWorker, worker: number): void => workers[worker]?.(message);
   let hear: (message: FromOutput) => void = () => undefined;
   let changed: () => void = () => undefined;
   let running = true;
@@ -57,21 +59,23 @@ async function fakeVoice() {
   };
   const opened = pageVoice(
     {
-      start: () => ({
-        postMessage: (message) => asked.push(message),
-        addEventListener: (type: string, listener: (event: never) => void) => {
-          if (type === "message")
-            answer = (data) => {
-              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
-              listener({ data } as never);
-            };
-        },
-        terminate: () => {
-          ended++;
-        },
-      }),
+      start: () => {
+        const worker = workers.length;
+        workers.push(() => undefined);
+        return {
+          postMessage: (message) => asked.push(message),
+          addEventListener: (type: string, listener: (event: never) => void) => {
+            if (type === "message")
+              workers[worker] = (data) => {
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
+                listener({ data } as never);
+              };
+          },
+          terminate: () => ended.add(worker),
+        };
+      },
       script: "https://host.example/voice-worker.js",
-      module: "https://host.example/voice.wasm",
+      module: { url: "https://host.example/voice.wasm", threads: null },
       output,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test reads only the length
       buffer: (samples) => ({ length: samples.length }) as AudioBuffer,
@@ -79,22 +83,24 @@ async function fakeVoice() {
     },
     { language: "en" },
   );
-  answer({ kind: "listens" });
+  answer({ kind: "listens" }, 0);
   await flush();
-  answer({ kind: "ready" });
+  answer({ kind: "ready" }, 0);
   return {
     voice: await opened,
     /** The sentences that the page asked for: the number of its text, and its place there. */
+    asked,
     sentences: () => asked.flatMap((one) => (one.kind === "speak" ? [[one.id, one.sentence]] : [])),
     sent,
-    ended: () => [ended, closed],
+    ended: () => [ended.size, closed],
     /** The worker speaks the next sentence, `samples` samples of a text of `sentences` sentences. */
     speech: async (samples: number, sentences: number) => {
-      answer({ kind: "sentence", sound: { samples: new Float32Array(samples), sentences } });
+      answer({ kind: "sentence", sound: { samples: new Float32Array(samples), sentences } }, 0);
       await flush();
     },
-    answer: async (message: FromTextVoice) => {
-      answer(message);
+    /** The worker with the number `worker`, 0 for the one that speaks, gives the page `message`. */
+    answer: async (message: FromTextVoice | FromAnyWorker, worker: number) => {
+      answer(message, worker);
       await flush();
     },
     /** The system stops the clock of the output, or it runs again. */
@@ -170,7 +176,7 @@ test("a new text and a stop end the one before, and the voice makes no more of i
 test("an error of a text goes to its call, and the voice speaks the next text", async () => {
   const fake = await fakeVoice();
   const refused = settled(fake.voice.audio(""));
-  await fake.answer({ kind: "refused", message: "error: the text has no words" });
+  await fake.answer({ kind: "refused", message: "error: the text has no words" }, 0);
   expect(await refused).toMatchObject({ left: { message: "error: the text has no words" } });
   const sound = fake.voice.audio("One. Two.");
   await fake.speech(100, 2);
@@ -188,6 +194,21 @@ test("a closed voice frees its worker and its output, and each call says why it 
   expect(await sound).toMatchObject({ _tag: "Left" });
   expect(fake.ended()).toEqual([1, 1]);
   await expect(fake.voice.speak("Four.")).rejects.toThrow("the voice is closed: load it again with loadVoice");
+});
+
+test("the page starts a worker for each thread of the voice, and an error of one of them stops the voice", async () => {
+  const fake = await fakeVoice();
+  const memory = new WebAssembly.Memory({ initial: 1 });
+  const module = new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
+  const thread = { kind: "thread", thread: { module, memory, id: 1, work: 8 } } as const;
+  await fake.answer(thread, 0);
+  await fake.answer({ kind: "listens" }, 1);
+  expect(fake.asked.at(-1)).toBe(thread);
+  const sound = settled(fake.voice.audio("One."));
+  await fake.answer({ kind: "crash", crash: { message: "unreachable", place: null, stack: [] } }, 1);
+  expect(await sound).toMatchObject({ left: { message: "unreachable" } });
+  expect(fake.ended()[0]).toBe(2);
+  await expect(fake.voice.speak("Two.")).rejects.toThrow("unreachable");
 });
 
 test("a clock that the system stops starts again, and one that does not is the error of the text", async () => {

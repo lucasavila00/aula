@@ -6,7 +6,7 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, StackWork, WIDTH, depthwise, fill, linear, stack, take,
 };
 use aula_kernels::{
-    Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, wide,
+    Arena, each_rows, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, wide,
 };
 
 use crate::Error;
@@ -170,9 +170,8 @@ pub struct Scratch {
     /// What the levels add to the log magnitude of each bin.
     level_out: Vec<f32>,
     acoustic: Vec<f32>,
-    fft_work: Vec<f32>,
-    segment: Vec<f32>,
-    spectrum: Vec<f32>,
+    frame: FrameWork,
+    wave_frames: Vec<f32>,
     wave: Vec<f32>,
     envelope: Vec<f32>,
     head_input: Vec<f32>,
@@ -181,15 +180,13 @@ pub struct Scratch {
     head_inner: Vec<f32>,
     head_update: Vec<f32>,
     head_out: Vec<f32>,
-    /// The STFT of the noise in time of one frame: its re parts, then its im parts.
-    noise: Vec<f32>,
+    pitches: Vec<Pitch>,
     source_wave: Vec<f32>,
     /// The train of pulses of the highs, for a voice that has it.
     pulse_wave: Vec<f32>,
     /// What the head says about the pulses in each bin of each frame: their share, before the sigmoid, then their phase.
     pulses: Vec<f32>,
     source_features: Vec<f32>,
-    source_phasor: Vec<f32>,
     complex: Vec<f32>,
     columns: Vec<f32>,
     zeros: Vec<f32>,
@@ -197,6 +194,19 @@ pub struct Scratch {
     /// The frame count of each token.
     duration_out: Vec<u32, Arena>,
 }
+
+/// The work space of the transforms of one frame.
+#[derive(Default)]
+struct FrameWork {
+    fft_work: Vec<f32>,
+    segment: Vec<f32>,
+    spectrum: Vec<f32>,
+    /// The STFT of the noise in time: its re parts, then its im parts.
+    noise: Vec<f32>,
+}
+
+/// The multiply-adds of the transforms of a frame, about: some frames are a part of the work for a thread.
+const FRAME_COST: usize = 20_000;
 
 impl Scratch {
     /// Whether each of the `frames` frames of the last audio is voiced.
@@ -227,9 +237,8 @@ impl Default for Scratch {
             levels: Vec::new(),
             level_out: Vec::new(),
             acoustic: Vec::new(),
-            fft_work: Vec::new(),
-            segment: Vec::new(),
-            spectrum: Vec::new(),
+            frame: FrameWork::default(),
+            wave_frames: Vec::new(),
             wave: Vec::new(),
             envelope: Vec::new(),
             head_input: Vec::new(),
@@ -238,12 +247,11 @@ impl Default for Scratch {
             head_inner: Vec::new(),
             head_update: Vec::new(),
             head_out: Vec::new(),
-            noise: Vec::new(),
+            pitches: Vec::new(),
             source_wave: Vec::new(),
             pulse_wave: Vec::new(),
             pulses: Vec::new(),
             source_features: Vec::new(),
-            source_phasor: Vec::new(),
             complex: Vec::new(),
             columns: Vec::new(),
             zeros: Vec::new(),
@@ -470,45 +478,77 @@ fn harmonic_sum(phases: &[f32], theta: f32, harmonics: f32, present: f32) -> f32
 }
 
 /// The harmonic source at the pitch `knots` (the log Hz of each frame, and one more), to `wave` [frames × hop].
-/// `pulses` gets the train of pulses at the same pitch, or it is empty.
-fn harmonics(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32], pulses: &mut [f32]) {
-    wide!(
-        harmonic_frames(
-            rate: Rate,
-            phases: &[f32],
-            knots: &[f64],
-            wave: &mut [f32],
-            pulses: &mut [f32],
-        )
-    );
-    harmonic_frames(rate, phases, knots, wave, pulses);
-}
-
-#[inline(always)]
-fn harmonic_frames(
+/// `pulses` gets the train of pulses at the same pitch, or it is empty. `pitches` is work space.
+fn harmonics(
     rate: Rate,
     phases: &[f32],
     knots: &[f64],
+    pitches: &mut Vec<Pitch>,
     wave: &mut [f32],
     pulses: &mut [f32],
 ) {
     let (hop, hertz) = (rate.hop(), f64::from(rate.hertz()));
-    let mut theta = 0.0f64;
     let two_pi = 2.0 * core::f64::consts::PI;
-    for (t, frame) in wave.chunks_exact_mut(hop).enumerate() {
-        for (i, out) in frame.iter_mut().enumerate() {
-            let weight = i as f64 / hop as f64;
-            let frequency = libm::exp(knots[t] * (1.0 - weight) + knots[t + 1] * weight);
-            theta = (theta + two_pi * frequency / hertz).rem_euclid(two_pi);
-            let harmonics = (HARMONIC_LIMIT / frequency).max(1.0) as f32;
-            // The harmonics in the source: up to the end of the soft edge.
-            let present = (SOURCE_TOP / frequency).max(1.0) as f32;
-            let sample = harmonic_sum(phases, theta as f32, harmonics, present);
-            *out = sample * libm::sqrtf(2.0 / harmonics);
-            if let Some(out) = pulses.get_mut(t * hop + i) {
+    let mut theta = 0.0f64;
+    // The angle goes on from each sample to the next one, so it comes first. The samples are then on their own.
+    pitches.clear();
+    pitches.extend((0..wave.len()).map(|at| {
+        let (t, weight) = (at / hop, (at % hop) as f64 / hop as f64);
+        let frequency = libm::exp(knots[t] * (1.0 - weight) + knots[t + 1] * weight);
+        theta = (theta + two_pi * frequency / hertz).rem_euclid(two_pi);
+        Pitch { theta, frequency }
+    }));
+    let pitches = &pitches[..];
+    each_rows(
+        wave,
+        hop,
+        1,
+        hop * HARMONIC_COST,
+        &mut (),
+        || (),
+        |(), first, wave| {
+            harmonic_samples(phases, &pitches[first * hop..], wave);
+        },
+    );
+    each_rows(
+        pulses,
+        hop,
+        1,
+        hop * HARMONIC_COST,
+        &mut (),
+        || (),
+        |(), first, pulses| {
+            for (out, &Pitch { theta, frequency }) in pulses.iter_mut().zip(&pitches[first * hop..])
+            {
                 *out = pulse(theta, (PULSE_LIMIT * hertz / frequency).max(1.0)) as f32;
             }
-        }
+        },
+    );
+}
+
+/// The fundamental at one sample of the source: its angle, and its frequency in Hz.
+struct Pitch {
+    theta: f64,
+    frequency: f64,
+}
+
+/// The multiply-adds of one sample of the source, about.
+const HARMONIC_COST: usize = 200;
+
+/// The samples of the source at `pitches`, to `wave`.
+fn harmonic_samples(phases: &[f32], pitches: &[Pitch], wave: &mut [f32]) {
+    wide!(harmonic_sums(phases: &[f32], pitches: &[Pitch], wave: &mut [f32]));
+    harmonic_sums(phases, pitches, wave);
+}
+
+#[inline(always)]
+fn harmonic_sums(phases: &[f32], pitches: &[Pitch], wave: &mut [f32]) {
+    for (out, &Pitch { theta, frequency }) in wave.iter_mut().zip(pitches) {
+        let harmonics = (HARMONIC_LIMIT / frequency).max(1.0) as f32;
+        // The harmonics in the source: up to the end of the soft edge.
+        let present = (SOURCE_TOP / frequency).max(1.0) as f32;
+        let sample = harmonic_sum(phases, theta as f32, harmonics, present);
+        *out = sample * libm::sqrtf(2.0 / harmonics);
     }
 }
 
@@ -929,7 +969,7 @@ impl Model {
         &s.head_out[..frames * 3 * self.rate.bins()]
     }
 
-    /// The seeded harmonic source at F0, its STFT features and its unit phasor (export.SourceGraph).
+    /// The seeded harmonic source at F0, and its STFT features: the magnitude and the unit phasor of each bin (export.SourceGraph).
     fn source(&self, frames: usize, s: &mut Scratch) {
         let (fft, hop, bins) = (self.rate.fft(), self.rate.hop(), self.rate.bins());
         let samples = frames * hop;
@@ -944,44 +984,52 @@ impl Model {
         knots[frames] = knots[frames - 1];
         let pulses = take(&mut s.pulse_wave, if self.parts.pops { samples } else { 0 });
         let wave = &mut s.source_wave[..samples];
-        harmonics(self.rate, &self.seeded_phases[1..], &knots, wave, pulses);
+        harmonics(self.rate, &self.seeded_phases[1..], &knots, &mut s.pitches, wave, pulses);
         // Forward STFT of the source, frame for frame with the inverse STFT.
         let pad = self.pad();
-        take(&mut s.source_features, frames * 3 * bins);
-        take(&mut s.source_phasor, frames * 2 * bins);
-        take(&mut s.segment, fft);
-        take(&mut s.spectrum, 2 * bins);
-        for t in 0..frames {
-            for (n, &w) in self.window.iter().enumerate() {
-                let at = t * hop + n;
-                let sample =
-                    if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
-                s.segment[n] = sample * w;
-            }
-            // Float64 matmul as the graph (export.SourceGraph): with the soft edge,
-            // the weak bins near its end have a phase that an FFT in float32 moves too far.
-            forward(&self.forward, &s.segment[..fft], &mut s.spectrum);
-            for k in 0..bins {
-                // From INPUT_BAND_FROM: no source (magnitude 0, phasor 1).
-                let (re, im) = if k < INPUT_BAND_FROM {
-                    (s.spectrum[k], s.spectrum[bins + k])
-                } else {
-                    (0.0, 0.0)
-                };
-                let magnitude = libm::sqrtf(re * re + im * im);
-                let (pr, pi) =
-                    if magnitude > 1e-7 { (re / magnitude, im / magnitude) } else { (1.0, 0.0) };
-                let base = t * 3 * bins;
-                s.source_features[base + k] = (libm::logf(magnitude + 1e-4) + 4.0) / 5.0;
-                s.source_features[base + bins + k] = pr;
-                s.source_features[base + 2 * bins + k] = pi;
-                // Above the output band, the head makes the phase itself.
-                let (pr, pi) = if k >= BAND_FROM { (1.0, 0.0) } else { (pr, pi) };
-                let pb = t * 2 * bins;
-                s.source_phasor[pb + k] = pr;
-                s.source_phasor[pb + bins + k] = pi;
-            }
-        }
+        let wave = &s.source_wave[..samples];
+        let features = take(&mut s.source_features, frames * 3 * bins);
+        let cost = self.forward.len();
+        each_rows(
+            features,
+            3 * bins,
+            1,
+            cost,
+            &mut s.frame,
+            FrameWork::default,
+            |work, first, rows| {
+                let segment = take(&mut work.segment, fft);
+                let spectrum = take(&mut work.spectrum, 2 * bins);
+                for (t, features) in (first..).zip(rows.chunks_exact_mut(3 * bins)) {
+                    for (n, &w) in self.window.iter().enumerate() {
+                        let at = t * hop + n;
+                        let sample =
+                            if at < pad || at >= pad + samples { 0.0 } else { wave[at - pad] };
+                        segment[n] = sample * w;
+                    }
+                    // Float64 matmul as the graph (export.SourceGraph): with the soft edge,
+                    // the weak bins near its end have a phase that an FFT in float32 moves too far.
+                    forward(&self.forward, segment, spectrum);
+                    for k in 0..bins {
+                        // From INPUT_BAND_FROM: no source (magnitude 0, phasor 1).
+                        let (re, im) = if k < INPUT_BAND_FROM {
+                            (spectrum[k], spectrum[bins + k])
+                        } else {
+                            (0.0, 0.0)
+                        };
+                        let magnitude = libm::sqrtf(re * re + im * im);
+                        let (pr, pi) = if magnitude > 1e-7 {
+                            (re / magnitude, im / magnitude)
+                        } else {
+                            (1.0, 0.0)
+                        };
+                        features[k] = (libm::logf(magnitude + 1e-4) + 4.0) / 5.0;
+                        features[bins + k] = pr;
+                        features[2 * bins + k] = pi;
+                    }
+                }
+            },
+        );
     }
 
     /// The samples before sample 0 in the first window: frame t covers the samples from t × hop - pad
@@ -991,36 +1039,36 @@ impl Model {
     }
 
     /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into
-    /// `s.noise` (its re parts, then its im parts): the samples from t × hop - pad times the
+    /// `work.noise` (its re parts, then its im parts): the samples from t × hop - pad times the
     /// window, through the fft, over [`Rate::noise_norm`]. Before sample 0 and after the end of the call the
     /// noise goes on, so frame t is the same for every length of call.
-    fn time_noise_frame(&self, t: usize, s: &mut Scratch) {
+    fn time_noise_frame(&self, t: usize, work: &mut FrameWork) {
         let (fft, bins, norm) = (self.rate.fft(), self.rate.bins(), self.rate.noise_norm());
-        let segment = take(&mut s.segment, fft);
+        let segment = take(&mut work.segment, fft);
         let first = (t * self.rate.hop()) as i64 - self.pad() as i64;
         for (n, (value, w)) in segment.iter_mut().zip(&self.window).enumerate() {
             *value = time_noise(first + n as i64) * w;
         }
-        let spectrum = take(&mut s.spectrum, 2 * bins);
-        self.plan.rfft(segment, spectrum, take(&mut s.fft_work, self.plan.work_size()));
-        let noise = take(&mut s.noise, 2 * bins);
+        let spectrum = take(&mut work.spectrum, 2 * bins);
+        self.plan.rfft(segment, spectrum, take(&mut work.fft_work, self.plan.work_size()));
+        let noise = take(&mut work.noise, 2 * bins);
         for k in 0..bins {
             noise[k] = spectrum[2 * k] / norm;
             noise[bins + k] = spectrum[2 * k + 1] / norm;
         }
     }
 
-    /// The STFT of the train of pulses over frame t of a call of `samples` samples, into `s.spectrum`: for each bin its re part,
+    /// The STFT of the train of pulses over frame t `pulses` of a call, into `work.spectrum`: for each bin its re part,
     /// then its im part, over [`Rate::noise_norm`]. So the mean power of a bin is 1.
-    fn pulse_frame(&self, t: usize, samples: usize, s: &mut Scratch) {
-        let segment = take(&mut s.segment, self.rate.fft());
+    fn pulse_frame(&self, t: usize, pulses: &[f32], work: &mut FrameWork) {
+        let segment = take(&mut work.segment, self.rate.fft());
         let first = t * self.rate.hop();
         for (n, (value, w)) in segment.iter_mut().zip(&self.window).enumerate() {
-            let at = (first + n).checked_sub(self.pad()).filter(|&at| at < samples);
-            *value = at.map_or(0.0, |at| s.pulse_wave[at]) * w;
+            let at = (first + n).checked_sub(self.pad()).filter(|&at| at < pulses.len());
+            *value = at.map_or(0.0, |at| pulses[at]) * w;
         }
-        let spectrum = take(&mut s.spectrum, 2 * self.rate.bins());
-        self.plan.rfft(segment, spectrum, take(&mut s.fft_work, self.plan.work_size()));
+        let spectrum = take(&mut work.spectrum, 2 * self.rate.bins());
+        self.plan.rfft(segment, spectrum, take(&mut work.fft_work, self.plan.work_size()));
         let norm = self.rate.noise_norm();
         spectrum.iter_mut().for_each(|value| *value /= norm);
     }
@@ -1028,55 +1076,82 @@ impl Model {
     /// The trunk's mag/phase/aperiodic into a complex spectrum [frames, re|im].
     fn combine(&self, frames: usize, s: &mut Scratch) {
         let bins = self.rate.bins();
-        take(&mut s.complex, frames * 2 * bins);
-        let energies = s.condition[..3 * frames].iter().skip(2).step_by(3);
+        let complex = take(&mut s.complex, frames * 2 * bins);
+        let samples = if self.parts.pops { frames * self.rate.hop() } else { 0 };
+        let pulse_wave = &s.pulse_wave[..samples];
+        let (condition, head_out, features, shares) =
+            (&s.condition, &s.head_out, &s.source_features, &s.pulses);
+        let energies = condition[..3 * frames].iter().skip(2).step_by(3);
         let quiet = energies.copied().fold(f32::NEG_INFINITY, f32::max) - BREATH_BELOW;
-        for t in 0..frames {
-            // The noise of frame t: its re parts, then its im parts.
-            self.time_noise_frame(t, s);
-            // The highs of a voiced frame are in part the train of pulses.
-            let pulses_from =
-                if self.parts.pops && s.condition[3 * t + 1] >= 0.5 { BAND_FROM } else { bins };
-            if pulses_from < bins {
-                self.pulse_frame(t, frames * self.rate.hop(), s);
-            }
-            let noise = &s.noise[..2 * bins];
-            let unvoiced = s.condition[3 * t + 1] < 0.5;
-            let noise_from = if !unvoiced {
-                bins
-            } else if s.condition[3 * t + 2] < quiet {
-                0
-            } else {
-                NOISE_FROM
-            };
-            for k in 0..bins {
-                let magnitude = exp(s.head_out[t * 3 * bins + k].min(6.0));
-                let aperiodic = exp(s.head_out[t * 3 * bins + 2 * bins + k].min(6.0));
-                if k >= noise_from {
-                    let level = libm::sqrtf(magnitude * magnitude + aperiodic * aperiodic);
-                    s.complex[t * 2 * bins + k] = level * noise[k];
-                    s.complex[t * 2 * bins + bins + k] = level * noise[bins + k];
-                    continue;
+        each_rows(
+            complex,
+            2 * bins,
+            1,
+            FRAME_COST,
+            &mut s.frame,
+            FrameWork::default,
+            |work, first, rows| {
+                for (t, complex) in (first..).zip(rows.chunks_exact_mut(2 * bins)) {
+                    // The noise of frame t: its re parts, then its im parts.
+                    self.time_noise_frame(t, work);
+                    // The highs of a voiced frame are in part the train of pulses.
+                    let pulses_from = if self.parts.pops && condition[3 * t + 1] >= 0.5 {
+                        BAND_FROM
+                    } else {
+                        bins
+                    };
+                    if pulses_from < bins {
+                        self.pulse_frame(t, pulse_wave, work);
+                    }
+                    let noise = &work.noise[..2 * bins];
+                    let unvoiced = condition[3 * t + 1] < 0.5;
+                    let noise_from = if !unvoiced {
+                        bins
+                    } else if condition[3 * t + 2] < quiet {
+                        0
+                    } else {
+                        NOISE_FROM
+                    };
+                    for k in 0..bins {
+                        let magnitude = exp(head_out[t * 3 * bins + k].min(6.0));
+                        let aperiodic = exp(head_out[t * 3 * bins + 2 * bins + k].min(6.0));
+                        if k >= noise_from {
+                            let level = libm::sqrtf(magnitude * magnitude + aperiodic * aperiodic);
+                            complex[k] = level * noise[k];
+                            complex[bins + k] = level * noise[bins + k];
+                            continue;
+                        }
+                        let phase = head_out[t * 3 * bins + bins + k];
+                        let corr_re = magnitude * libm::cosf(phase);
+                        let corr_im = magnitude * libm::sinf(phase);
+                        // The unit phasor of the source. Above the output band, the head makes the phase itself.
+                        let (pr, pi) = if k >= BAND_FROM {
+                            (1.0, 0.0)
+                        } else {
+                            (
+                                features[t * 3 * bins + bins + k],
+                                features[t * 3 * bins + 2 * bins + k],
+                            )
+                        };
+                        let (mut re, mut im) =
+                            (corr_re * pr - corr_im * pi, corr_re * pi + corr_im * pr);
+                        if k >= pulses_from {
+                            let share = 1.0 / (1.0 + exp(-shares[t * 2 * bins + k]));
+                            let turn = shares[t * 2 * bins + bins + k];
+                            let (old, level) =
+                                (libm::sqrtf(1.0 - share), magnitude * libm::sqrtf(share));
+                            let (cos, sin) = (level * libm::cosf(turn), level * libm::sinf(turn));
+                            let (pulse_re, pulse_im) =
+                                (work.spectrum[2 * k], work.spectrum[2 * k + 1]);
+                            re = re * old + (cos * pulse_re - sin * pulse_im);
+                            im = im * old + (cos * pulse_im + sin * pulse_re);
+                        }
+                        complex[k] = re + aperiodic * noise[k];
+                        complex[bins + k] = im + aperiodic * noise[bins + k];
+                    }
                 }
-                let phase = s.head_out[t * 3 * bins + bins + k];
-                let corr_re = magnitude * libm::cosf(phase);
-                let corr_im = magnitude * libm::sinf(phase);
-                let pr = s.source_phasor[t * 2 * bins + k];
-                let pi = s.source_phasor[t * 2 * bins + bins + k];
-                let (mut re, mut im) = (corr_re * pr - corr_im * pi, corr_re * pi + corr_im * pr);
-                if k >= pulses_from {
-                    let share = 1.0 / (1.0 + exp(-s.pulses[t * 2 * bins + k]));
-                    let turn = s.pulses[t * 2 * bins + bins + k];
-                    let (old, level) = (libm::sqrtf(1.0 - share), magnitude * libm::sqrtf(share));
-                    let (cos, sin) = (level * libm::cosf(turn), level * libm::sinf(turn));
-                    let (pulse_re, pulse_im) = (s.spectrum[2 * k], s.spectrum[2 * k + 1]);
-                    re = re * old + (cos * pulse_re - sin * pulse_im);
-                    im = im * old + (cos * pulse_im + sin * pulse_re);
-                }
-                s.complex[t * 2 * bins + k] = re + aperiodic * noise[k];
-                s.complex[t * 2 * bins + bins + k] = im + aperiodic * noise[bins + k];
-            }
-        }
+            },
+        );
     }
 
     /// The inverse STFT of a complex spectrum [frames, re | im].
@@ -1084,7 +1159,7 @@ impl Model {
         let (fft, hop, bins) = (self.rate.fft(), self.rate.hop(), self.rate.bins());
         let (out, window) = (&s.complex[..frames * 2 * bins], &self.window);
         // The frames [frames, fft], times the window.
-        let wave_frames = take(&mut s.segment, frames * fft);
+        let wave_frames = take(&mut s.wave_frames, frames * fft);
         match &self.basis {
             Some(basis) => {
                 let mut sizes = [0usize; 16];
@@ -1103,18 +1178,29 @@ impl Model {
                 );
             }
             None => {
-                let plan = &self.plan;
-                let fft_work = take(&mut s.fft_work, plan.work_size());
-                let spectrum = take(&mut s.spectrum, 2 * bins);
-                for (row, frame) in
-                    out.chunks_exact(2 * bins).zip(wave_frames.chunks_exact_mut(fft))
-                {
-                    for k in 0..bins {
-                        spectrum[2 * k] = row[k];
-                        spectrum[2 * k + 1] = row[bins + k];
-                    }
-                    plan.irfft(spectrum, frame, fft_work);
-                }
+                let work = &mut s.frame;
+                each_rows(
+                    wave_frames,
+                    fft,
+                    1,
+                    FRAME_COST,
+                    work,
+                    FrameWork::default,
+                    |work, first, rows| {
+                        let fft_work = take(&mut work.fft_work, self.plan.work_size());
+                        let spectrum = take(&mut work.spectrum, 2 * bins);
+                        let out = &out[first * 2 * bins..];
+                        for (row, frame) in
+                            out.chunks_exact(2 * bins).zip(rows.chunks_exact_mut(fft))
+                        {
+                            for k in 0..bins {
+                                spectrum[2 * k] = row[k];
+                                spectrum[2 * k + 1] = row[bins + k];
+                            }
+                            self.plan.irfft(spectrum, frame, fft_work);
+                        }
+                    },
+                );
             }
         }
         for frame in wave_frames.chunks_exact_mut(fft) {
@@ -1220,11 +1306,11 @@ mod tests {
 
     fn time_noise_rows(frames: usize) -> Vec<Vec<f32>> {
         let model = empty_model();
-        let mut s = Scratch::default();
+        let mut work = FrameWork::default();
         (0..frames)
             .map(|t| {
-                model.time_noise_frame(t, &mut s);
-                s.noise[..2 * BINS].to_vec()
+                model.time_noise_frame(t, &mut work);
+                work.noise[..2 * BINS].to_vec()
             })
             .collect()
     }
@@ -1269,7 +1355,7 @@ mod tests {
             [(0.0, -1.0), (1.0, 1.0), (0.0, 0.0), (0.0, -0.76), (0.0, -0.74), (1.0, -1.0)];
         let mut s = Scratch {
             head_out: (0..FRAMES * BINS3).map(|i| (i % 7) as f32 / 2.0 - 1.5).collect(),
-            source_phasor: vec![0.6; FRAMES * 2 * BINS],
+            source_features: vec![0.6; FRAMES * BINS3],
             ..Scratch::default()
         };
         let mut spectrum = |frames: [(f32, f32); FRAMES]| {
