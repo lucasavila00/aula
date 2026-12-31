@@ -373,11 +373,7 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         assert_eq!(got.status, status, "{}", got.body);
         // The home page has an answer for a person whose sign-in ended.
         let home = open(server, "/", &session).await;
-        let of_home = match status {
-            302 => 200,
-            YES => 303,
-            other => other,
-        };
+        let of_home = if status == 302 { YES } else { status };
         assert_eq!(home.status, of_home, "{}", home.body);
         assert_eq!(home.body.contains(r#""component":"Welcome""#), status == 302, "{}", home.body);
         *issuer.says.lock().unwrap() = Says::Yes;
