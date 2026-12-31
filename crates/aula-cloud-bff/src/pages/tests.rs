@@ -2777,7 +2777,7 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
 
     // Nobody changes the role of the owner, and nobody gives it.
-    let one = "Only a transfer of the organization changes its owner.";
+    let one = "Only the owner and an install admin can change the owner.";
     for (person, role) in [("ana", "writer"), ("ana", "owner"), ("bruno", "owner")] {
         refused(install.act("people/role", set(person, role)).await, one);
     }

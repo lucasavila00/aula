@@ -2,11 +2,13 @@
 
 use aula_cloud_contract::{
     CursorQuery, InstallActivityProps, InstallOrgsProps, InstallPeopleProps, ListQuery, PageHead,
+    SetOwner,
 };
-use aula_inertia::{Reply, Request};
+use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
-use super::view::{bar_of_no_member, page_head};
+use super::actions::page_of;
+use super::view::{bar_of_no_member, missing, page_head};
 use crate::install_admin_panel::InstallAdmin;
 use crate::paging::at_url;
 use crate::search::words_of;
@@ -29,7 +31,22 @@ pub async fn orgs(
         bar: bar_of_no_member(&app.server, Some(&admin.person)),
         head: head_of_install_admin_panel("Organizations"),
         orgs: at_url(&request, orgs, |page| page.previous_cursor.as_ref())?,
+        people: app.server.choices_of_owner(&admin).await?,
     })
+}
+
+/// Makes a person the owner of an organization. The page `back` shows the new owner.
+pub async fn set_owner(
+    app: WebApp,
+    admin: InstallAdmin,
+    _: Request,
+    SetOwner { org, person, back }: SetOwner,
+) -> Result<Reply, Reply> {
+    let back = page_of(&app, &back)?;
+    if !app.server.set_owner(&admin, &org, &person).await? {
+        return Err(missing("there is no such organization or person"));
+    }
+    Ok(redirect(back))
 }
 
 pub async fn people(

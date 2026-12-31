@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE members SET role = 'admin', role_by = $2, role_at = now() FROM people\n             WHERE org = $1 AND role = 'owner' AND person <> $3 AND people.id = person RETURNING email",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8ce9178f611b48cd1090725e91bdd61f8822a21f6c763b1aa984659b7a9fdea4"
+}

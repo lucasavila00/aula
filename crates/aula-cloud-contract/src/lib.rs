@@ -207,6 +207,17 @@ pub struct TransferOrg {
     pub person: String,
 }
 
+/// Makes a person of the install the owner of an organization, for an install admin. The old owner becomes an admin.
+#[derive(Deserialize, TS)]
+pub struct SetOwner {
+    /// The address of the organization.
+    pub org: String,
+    /// The id of the person. They can be no member yet.
+    pub person: String,
+    /// The page to show again.
+    pub back: String,
+}
+
 /// Gives the project the name `name` and the main address `new_address`. Its other addresses stay.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -2153,15 +2164,15 @@ data! {
         /// way.
         pub auto_join: Option<AutoJoin>,
         /// The people who can become the owner, in the order of their emails. Null: the person is not the owner.
-        pub members: Option<Vec<OrgMember>>,
+        pub members: Option<Vec<PersonChoice>>,
     }
     /// The setting **Everyone who signs in joins**.
     pub struct AutoJoin {
         /// Null: it is off.
         pub role: Option<Role>,
     }
-    /// A member of an organization, for a choice.
-    pub struct OrgMember {
+    /// A person, for the choice of an owner.
+    pub struct PersonChoice {
         /// A UUID.
         pub id: String,
         pub email: String,
@@ -2179,11 +2190,15 @@ data! {
         pub head: PageHead,
         /// In the order of their names.
         pub orgs: Page<InstallOrgRow>,
+        /// Each person who can be an owner: all the people of the install, in the order of their emails.
+        pub people: Vec<PersonChoice>,
     }
     /// An organization of the install. It names no project: the install admin can be no member of it.
     pub struct InstallOrgRow {
         pub name: String,
         pub address: String,
+        /// Null: it has no member.
+        pub owner: Option<PersonChoice>,
         pub members: usize,
         /// The number of its projects that are not archived.
         pub projects: usize,

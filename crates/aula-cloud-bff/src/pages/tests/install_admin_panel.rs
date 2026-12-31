@@ -17,6 +17,8 @@ const SETTINGS: &str = "/-/install-admin-panel";
 const ORGS: &str = "/-/install-admin-panel/organizations";
 const PEOPLE: &str = "/-/install-admin-panel/people";
 const ACTIVITY: &str = "/-/install-admin-panel/activity";
+const SAVE: &str = "/-/install-admin-panel/actions/settings/save";
+const SET_OWNER: &str = "/-/install-admin-panel/actions/organizations/owner";
 
 /// The install, with Ana, Bruno and Maria.
 async fn install() -> Install {
@@ -30,7 +32,12 @@ async fn install() -> Install {
 impl Install {
     /// The answer to **Save** of the settings, for the person with the cookie `session`.
     async fn save(&self, session: &str, form: &Value) -> (StatusCode, Value) {
-        let request = Request::post("/-/install-admin-panel/actions/settings/save")
+        self.panel_action(session, SAVE, form).await
+    }
+
+    /// The answer to the action at `path` of the panel, for the person with the cookie `session`.
+    async fn panel_action(&self, session: &str, path: &str, form: &Value) -> (StatusCode, Value) {
+        let request = Request::post(path)
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::COOKIE, format!("aula-session={session}"))
@@ -289,6 +296,81 @@ async fn the_admin_panel_lists_each_organization_and_each_person() {
         let (url, _) = install.visit("maria", &format!("{path}?cursor=7&q=1")).await;
         assert_eq!(url, format!("{path}?q=1"));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_admin_changes_the_owner_of_an_organization() {
+    let install = install().await;
+    // Dora is in no organization, and an organization has no member.
+    install.sign_in("dora").await;
+    install
+        .sql(
+            "DELETE FROM members WHERE person = 'dora';
+             INSERT INTO orgs (id, name) VALUES ('empty', 'Empty');
+             INSERT INTO org_addresses (address, org, main) VALUES ('empty', 'empty', TRUE)",
+        )
+        .await;
+    let person = |name: &str| json!({ "id": name, "email": format!("{name}@example.com") });
+    let set = async |by: &str, org: &str, to: &str| {
+        let back = format!("{ORGS}?q=e");
+        let form = json!({ "org": org, "person": to, "back": back });
+        install.panel_action(by, SET_OWNER, &form).await
+    };
+    let owners = async || -> Vec<Value> {
+        let (_, props) = install.page_of("maria", ORGS).await;
+        cells(&props, "orgs", &["name", "owner"])
+    };
+    let roles = async || -> Vec<(String, String, String, Option<String>)> {
+        let rows = "SELECT org_addresses.address, person, role, role_by
+                    FROM members JOIN org_addresses USING (org) ORDER BY address, person";
+        sqlx::query_as(rows).fetch_all(&install.server.store.database).await.unwrap()
+    };
+    let row = |org: &str, person: &str, role: &str, by: Option<&str>| {
+        (org.to_owned(), person.to_owned(), role.to_owned(), by.map(str::to_owned))
+    };
+
+    let before = [json!(["ACME", person("ana")]), json!(["Empty", null])];
+    assert_eq!(owners().await, before);
+    let (_, props) = install.page_of("maria", ORGS).await;
+    assert_eq!(props["people"], json!(["ana", "bruno", "dora", "maria"].map(person)));
+    // The search finds the owner.
+    let (_, props) = install.page_of("maria", &format!("{ORGS}?q=ana@example")).await;
+    assert_eq!(cells(&props, "orgs", &["name"]), [json!(["ACME"])]);
+
+    // Not by the owner, and not for a person or an organization that does not exist.
+    assert_eq!(set("ana", "acme", "bruno").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(set("maria", "acme", "nobody").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(set("maria", "nothing", "bruno").await.0, StatusCode::NOT_FOUND);
+    // The owner stays the owner.
+    let back = (StatusCode::SEE_OTHER, json!(format!("{ORGS}?q=e")));
+    assert_eq!(set("maria", "acme", "ana").await, back);
+    assert_eq!(owners().await, before);
+    assert_eq!(install.log_rows().await, []);
+
+    // A member, then a person who joins, and then the first owner of an organization.
+    assert_eq!(set("maria", "acme", "bruno").await, back);
+    assert_eq!(set("maria", "acme", "dora").await, back);
+    assert_eq!(set("maria", "empty", "dora").await, back);
+    assert_eq!(owners().await, [json!(["ACME", person("dora")]), json!(["Empty", person("dora")])]);
+    let of_acme: Vec<_> = roles().await.into_iter().filter(|row| row.1 != "maria").collect();
+    assert_eq!(
+        of_acme,
+        [
+            row("acme", "ana", "admin", Some("maria")),
+            row("acme", "bruno", "admin", Some("maria")),
+            row("acme", "dora", "owner", Some("maria")),
+            row("empty", "dora", "owner", Some("maria")),
+        ]
+    );
+    let of_maria = |text: &str| (MARIA.to_owned(), text.to_owned());
+    assert_eq!(
+        install.log_rows().await,
+        [
+            of_maria("made dora@example.com the owner of Empty"),
+            of_maria("changed the owner of ACME from bruno@example.com to dora@example.com"),
+            of_maria("changed the owner of ACME from ana@example.com to bruno@example.com"),
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

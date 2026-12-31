@@ -4,7 +4,7 @@
 //! [`Server::memberships`] is the one place that says if a person is a member, and with which role. This file writes who is in an
 //! organization, and who owns it. `people.rs` invites, removes, and changes the other roles.
 
-use aula_cloud_contract::{OrgMember, is_reserved};
+use aula_cloud_contract::{PersonChoice, is_reserved};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, Actor, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
@@ -209,9 +209,9 @@ impl Server {
     }
 
     /// The members who can become the owner, in the order of their emails.
-    pub async fn members_but_owner(&self, org: &OrgId) -> Result<Vec<OrgMember>> {
+    pub async fn members_but_owner(&self, org: &OrgId) -> Result<Vec<PersonChoice>> {
         sqlx::query_as!(
-            OrgMember,
+            PersonChoice,
             "SELECT id, email FROM members JOIN people ON people.id = person
              WHERE org = $1 AND role <> 'owner' ORDER BY email, id",
             org.key(),

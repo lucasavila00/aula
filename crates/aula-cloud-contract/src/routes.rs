@@ -62,6 +62,7 @@ aula_inertia::routes! {
         page "/-/install-admin-panel/people" => INSTALL_PEOPLE(query: ListQuery) -> InstallPeopleProps;
         page "/-/install-admin-panel/activity" => INSTALL_ACTIVITY(query: CursorQuery) -> InstallActivityProps;
         action "/-/install-admin-panel/actions/settings/save" => SAVE_INSTALL_SETTINGS(body: InstallSettingsForm);
+        action "/-/install-admin-panel/actions/organizations/owner" => SET_OWNER(body: SetOwner);
     }
 
     // The home page of an organization.

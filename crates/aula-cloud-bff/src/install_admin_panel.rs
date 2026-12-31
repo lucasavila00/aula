@@ -4,12 +4,12 @@
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
 use aula_cloud_contract::{
-    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, Page, PageAfter,
+    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, Page, PageAfter, PersonChoice,
 };
 use aula_cloud_rules::Platform;
-use aula_cloud_store::install_activity::InstallAction;
+use aula_cloud_store::install_activity::{InstallAction, record};
 use aula_cloud_store::iso;
-use aula_cloud_store::orgs::OrgAddress;
+use aula_cloud_store::orgs::{OrgAddress, OrgId};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use sqlx::types::Json;
@@ -48,7 +48,9 @@ macro_rules! orgs {
         sqlx::query!(
             $what
                 + " FROM orgs JOIN org_addresses ON org_addresses.org = orgs.id AND main
-                   WHERE has_words($1, name, address)"
+                     LEFT JOIN members ON members.org = orgs.id AND role = 'owner'
+                     LEFT JOIN people owner ON owner.id = members.person
+                   WHERE has_words($1, name, address, owner.email)"
                 + $end,
             $($value),*
         )
@@ -77,7 +79,7 @@ impl Server {
         self.config.install_admins.contains(&person.email)
     }
 
-    /// The page at `cursor` of the organizations whose name or address has `words`, in the order of the names, or why there
+    /// The page at `cursor` of the organizations whose name, address or owner has `words`, in the order of the names, or why there
     /// is none.
     pub async fn install_orgs(
         &self,
@@ -92,10 +94,10 @@ impl Server {
             Err(why) => return Ok(Err(why)),
         };
         let rows = orgs!(
-            r#"SELECT name, address AS "address: OrgAddress",
-                 (SELECT count(*) FROM members WHERE members.org = orgs.id) AS "members!",
+            r#"SELECT name, address AS "address: OrgAddress", owner.id AS "owner_id?", owner.email AS "owner_email?",
+                 (SELECT count(*) FROM members all_members WHERE all_members.org = orgs.id) AS "members!",
                  (SELECT count(*) FROM projects WHERE projects.org = orgs.id AND archived_at IS NULL) AS "projects!",
-                 EXISTS (SELECT FROM members WHERE members.org = orgs.id AND person = $2) AS "is_member!""#,
+                 EXISTS (SELECT FROM members mine WHERE mine.org = orgs.id AND mine.person = $2) AS "is_member!""#,
             " ORDER BY name, address LIMIT $3 OFFSET $4",
             words,
             by.person.id.key(),
@@ -110,11 +112,73 @@ impl Server {
                 href: row.is_member.then(|| home(&row.address)),
                 name: row.name,
                 address: row.address.to_string(),
+                owner: row
+                    .owner_id
+                    .zip(row.owner_email)
+                    .map(|(id, email)| PersonChoice { id, email }),
                 members: row.members.try_into()?,
                 projects: row.projects.try_into()?,
             });
         }
         Ok(Ok(page.map(|_| items)))
+    }
+
+    /// Each person who can be the owner of an organization, in the order of the emails.
+    pub async fn choices_of_owner(&self, _: &InstallAdmin) -> Result<Vec<PersonChoice>, Failure> {
+        let people =
+            sqlx::query_as!(PersonChoice, "SELECT id, email FROM people ORDER BY email, id");
+        Ok(people.fetch_all(&self.store.database).await?)
+    }
+
+    /// Makes the person with the id `to` the owner of the organization at `address`, and the old owner an admin. A person who
+    /// is not a member joins. `false`: there is no such organization or person, and nothing changes.
+    pub async fn set_owner(
+        &self,
+        by: &InstallAdmin,
+        address: &str,
+        to: &str,
+    ) -> Result<bool, Failure> {
+        let mut change = self.store.database.begin().await?;
+        // Another change of an install admin waits here. The index `members_owner` refuses a transfer at the same time.
+        let found = sqlx::query!(
+            r#"SELECT orgs.id AS "id: OrgId", name, email
+               FROM orgs JOIN org_addresses ON org_addresses.org = orgs.id JOIN people ON people.id = $2
+               WHERE address = $1 FOR UPDATE OF orgs"#,
+            address,
+            to,
+        )
+        .fetch_optional(&mut *change)
+        .await?;
+        let Some(found) = found else { return Ok(false) };
+        let (org, admin) = (found.id.key(), by.person.id.key());
+        // The old owner first: the organization never has two.
+        let was = sqlx::query_scalar!(
+            "UPDATE members SET role = 'admin', role_by = $2, role_at = now() FROM people
+             WHERE org = $1 AND role = 'owner' AND person <> $3 AND people.id = person RETURNING email",
+            org,
+            admin,
+            to,
+        )
+        .fetch_optional(&mut *change)
+        .await?;
+        let new = sqlx::query!(
+            "INSERT INTO members (org, person, role, role_by, role_at) VALUES ($1, $3, 'owner', $2, now())
+             ON CONFLICT (org, person) DO UPDATE
+             SET role = excluded.role, role_by = excluded.role_by, role_at = excluded.role_at
+             WHERE members.role <> 'owner'",
+            org,
+            admin,
+            to,
+        )
+        .execute(&mut *change)
+        .await?;
+        // Zero: the person is the owner.
+        if new.rows_affected() > 0 {
+            let action = InstallAction::OwnerChanged { org: found.name, was, became: found.email };
+            record(&mut change, &by.person.id, &action).await?;
+            change.commit().await?;
+        }
+        Ok(true)
     }
 
     /// The page at `cursor` of the people whose email or organizations have `words`, in the order of the emails, or why there
@@ -200,6 +264,12 @@ fn text(action: InstallAction) -> String {
     match action {
         InstallAction::SettingChanged { setting, was, became } => {
             format!("changed the setting \u{201c}{setting}\u{201d} from {was} to {became}")
+        }
+        InstallAction::OwnerChanged { org, was: Some(was), became } => {
+            format!("changed the owner of {org} from {was} to {became}")
+        }
+        InstallAction::OwnerChanged { org, was: None, became } => {
+            format!("made {became} the owner of {org}")
         }
     }
 }
