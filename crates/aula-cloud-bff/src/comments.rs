@@ -7,13 +7,13 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{Comment, CommentAnswer, CommentChange, CommentPlace, RevisionSays};
+use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::{DraftState, Platform};
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, lock};
 use aula_cloud_store::records::draft;
 use aula_cloud_store::stored::SiteFile;
-use aula_cloud_values::git::CommitId;
-use aula_cloud_values::{DraftState, Platform};
 use aula_contract::SiteVideo;
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;

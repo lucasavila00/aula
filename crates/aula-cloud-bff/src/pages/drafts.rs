@@ -7,6 +7,10 @@ use aula_cloud_contract::{
     CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
     OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel, VideoDiffProps,
 };
+use aula_cloud_rules::DraftState;
+use aula_cloud_rules::git::{Commit, CommitId, Squashed};
+use aula_cloud_rules::pushes::NO_PERSON;
+use aula_cloud_rules::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
@@ -14,10 +18,6 @@ use aula_cloud_store::records::{
     newest, not_publishable,
 };
 use aula_cloud_store::stored::SiteFile;
-use aula_cloud_values::DraftState;
-use aula_cloud_values::git::{Commit, CommitId, Squashed};
-use aula_cloud_values::pushes::NO_PERSON;
-use aula_cloud_values::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;

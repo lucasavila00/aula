@@ -1,4 +1,4 @@
-# aula-cloud-values
+# aula-cloud-rules
 
 <!-- cargo-rdme start -->
 

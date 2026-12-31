@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records;
 use aula_cloud_store::{Failure, time_of};
-use aula_cloud_values::git::CommitId;
 use aula_diagnostic::causes;
 use chrono::{DateTime, Utc};
 use tokio::task::JoinHandle;

@@ -3,8 +3,8 @@
 //! person, and the git + build server gives the answers.
 
 use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
+use aula_cloud_rules::s2s::{AskSpeech, answered};
 use aula_cloud_store::orgs::Org;
-use aula_cloud_values::s2s::{AskSpeech, answered};
 use aula_contract::SpeechRequest;
 use aula_voices::language_of;
 use axum::body::{Body, to_bytes};

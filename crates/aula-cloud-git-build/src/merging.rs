@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::{self, current};
 use aula_cloud_store::stored::{SITES, SiteFile};
-use aula_cloud_values::git::CommitId;
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, DeclaredVideo};
 use aula_diagnostic::causes;

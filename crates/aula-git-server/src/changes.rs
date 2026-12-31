@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io;
 use std::time::Duration;
 
-use aula_cloud_values::git::{
+use aula_cloud_rules::git::{
     ChangedFile, CodeChanges, CodeEntryKind, CommitId, FileDiff, FileStatus, text_of,
 };
 use similar::{ChangeTag, TextDiff};

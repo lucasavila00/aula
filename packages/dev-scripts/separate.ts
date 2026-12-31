@@ -265,19 +265,19 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
     whyThisBoundary:
       "It has the work that needs the disk of the repositories or of the builds: git, the queue, the runner of a build, and the speech for them. The runner knows no database and no queue, so its tests need none. The pages and the sign-in are not here: a video and a page then work when this server does not answer.",
   },
+  "crates/aula-cloud-rules": {
+    kind: "logic",
+    whySeparate:
+      "The database code, the git server and the pages of aula-cloud use it. In aula-cloud-contract, each change of a page would compile the database code and the git server again, about 5,600 lines that know no page. In aula-cloud-store, `pnpm install` would build the clients of Postgres and S3 to write the types of the pages.",
+    whyThisBoundary:
+      "It has the small values that a row, a check and a page must read in the same way, and the calls between the two servers, whose data are mostly these values. The git server needs the calls too, and it is below the servers. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
+  },
   "crates/aula-cloud-store": {
     kind: "app",
     whySeparate:
       "The two servers of aula-cloud read and write the same tables and the same bucket. In one of the servers, the other one could not use it. In aula-cloud-contract, each `pnpm install` would build the clients of Postgres and S3 only to write TypeScript types.",
     whyThisBoundary:
       "It has the rows, the files of the bucket and the settings that both servers read. A query that only one server makes can stay in that server. The data of a page is not here, because aula-cloud-contract writes it as TypeScript with no database.",
-  },
-  "crates/aula-cloud-values": {
-    kind: "logic",
-    whySeparate:
-      "The database code, the git server and the pages of aula-cloud use it. In aula-cloud-contract, each change of a page would compile the database code and the git server again, about 5,600 lines that know no page. In aula-cloud-store, `pnpm install` would build the clients of Postgres and S3 to write the types of the pages.",
-    whyThisBoundary:
-      "It has the small values that a row, a check and a page must read in the same way, and the calls between the two servers, whose data are mostly these values. The git server needs the calls too, and it is below the servers. A row is in aula-cloud-store and the data of a page is in aula-cloud-contract, because a page needs no row and the database needs no page.",
   },
   "crates/aula-git-server": {
     kind: "app",

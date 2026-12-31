@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 use aula_cloud_contract::{
     DayCost, PROJECT, PageAfter, PersonCost, Speaker, Speakers, SpeechCall, SpeechFrom, VoiceCost,
 };
+use aula_cloud_rules::{Right, SpeechResult};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::runs::RunId;
-use aula_cloud_values::{Right, SpeechResult};
 use aula_contract::Dollars;
 use chrono::{Days, NaiveDate, NaiveTime, Utc};
 use serde::Deserialize as _;

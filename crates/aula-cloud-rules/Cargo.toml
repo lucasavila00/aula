@@ -1,5 +1,5 @@
 [package]
-name = "aula-cloud-values"
+name = "aula-cloud-rules"
 description = "The values of aula-cloud: the closed lists of its rows, the roles with their rights, the names of its settings, the values of git, the calls between its two servers, and the sentences that both servers say."
 version.workspace = true
 edition.workspace = true

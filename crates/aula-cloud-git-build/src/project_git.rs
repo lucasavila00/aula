@@ -5,10 +5,10 @@
 
 use std::io;
 
+use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_cloud_values::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_git_server::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
