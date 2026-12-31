@@ -6,10 +6,10 @@
 //! starts at a sample: the frames of its first sound times the samples of a frame. A sound has the frames of its
 //! own token, of the stress marks before it and of the tilde after it (`sounds`). The sound of the sentence
 //! is found in the audio by its level: its first word starts there, and each other word has its predicted place
-//! in the audio ([`speak`]). `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of
-//! the voice (`aula_voice_tts::Engine::equalize`) is the last step.
+//! in the audio (`speak`). `aula_script::pace` cuts the audio to that sound and its margins. Then it gets
+//! the equalizer of the voice (`aula_voice_tts::Engine::equalize`) and the rate of the video.
 //!
-//! The predicted clock ([`predict`]) comes from the lengths of the tokens alone, with no audio. It is near the clock of
+//! The predicted clock (`predict`) comes from the lengths of the tokens alone, with no audio. It is near the clock of
 //! the speech, and not equal to it. The checks use it, and never the clock of the speech.
 //!
 //! A voice of a speech server has no durations: its sound is found by its level too, and its word starts come from the
