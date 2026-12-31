@@ -13,7 +13,7 @@ use aula_cloud_rules::{Captions, Right, RunState};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{current, open_comments};
+use aula_cloud_store::records::{self, current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
@@ -948,7 +948,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        if self.server.store.draft(&project.id, branch).await?.is_none() {
+        if records::draft(&self.server.store.database, &project.id, branch).await?.is_none() {
             return Ok(Err("the project has no such draft".to_owned()));
         }
         let revisions = self.server.store.revisions(&project.id, branch).await?;
@@ -1019,7 +1019,8 @@ impl Tools {
             Ok(text) => text,
             Err(why) => return refused(why),
         };
-        let Some(draft) = self.server.store.draft(&project.id, branch).await? else {
+        let Some(draft) = records::draft(&self.server.store.database, &project.id, branch).await?
+        else {
             return refused("the project has no such draft");
         };
         let (commit, sentence, said) = match link {
@@ -1231,7 +1232,7 @@ impl Tools {
         let token = server.git_token(&allowed, &project).await?;
         let app = &server.config.app_url.url;
         let url = remote(app, &project);
-        let empty = server.drafts(&project.id).await?.is_empty();
+        let empty = server.store.drafts(&project.id).await?.is_empty();
         let header = header_setting(app, &project.org.to_string());
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
         // A person has no name here: git needs one, so it gets the email.

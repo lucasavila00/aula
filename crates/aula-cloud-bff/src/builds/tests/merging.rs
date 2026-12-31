@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use aula_cloud_store::records;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
@@ -39,7 +40,10 @@ impl Install {
 
     /// The newest revision of a draft: its number, the first line of its message, and its person.
     async fn newest(&self, draft: &str) -> (i64, String, String) {
-        let row = self.server.store.draft(&self.finance().await, draft).await.unwrap().unwrap();
+        let row = records::draft(&self.server.store.database, &self.finance().await, draft)
+            .await
+            .unwrap()
+            .unwrap();
         (row.newest.number, row.newest.subject, row.newest.pushed_by.unwrap())
     }
 }
@@ -98,7 +102,8 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
         .await;
     // The merge has its build, and a person publishes it: the version has the changes of the two drafts.
     let project = install.finance().await;
-    let merged = install.server.store.draft(&project, "of-one").await.unwrap().unwrap();
+    let merged =
+        records::draft(&install.server.store.database, &project, "of-one").await.unwrap().unwrap();
     let commit = merged.newest.commit.to_string();
     let build = install.build(&commit, 1).await;
     let (state, error) = install.ended(build).await;

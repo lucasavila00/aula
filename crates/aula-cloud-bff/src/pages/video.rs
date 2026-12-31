@@ -26,7 +26,7 @@ use aula_cloud_rules::Visibility;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
-use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
+use aula_cloud_store::records::{self, DraftRow, Revision, ShownBuild, VersionRow};
 use aula_contract::{AfterVideo, NextVideo, SiteVideo, SnapshotVideo};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
@@ -206,7 +206,7 @@ impl VideoAt {
     ) -> Result<Result<Self, NoVideo>, Failure> {
         let RevisionVideoPath { address, revision: number, local_id, branch, .. } = path;
         let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
-        let Some(draft) = server.store.draft(&project.id, branch).await? else {
+        let Some(draft) = records::draft(&server.store.database, &project.id, branch).await? else {
             return Ok(Err(Some("no draft at this link".to_owned())));
         };
         let revisions = server.store.revisions(&project.id, branch).await?;
@@ -483,7 +483,7 @@ pub async fn bar_of_error(view: &View, path: &str) -> Result<Option<TopBarData>,
         return Ok(None);
     };
     let level = if let Some((_, branch)) = &of_draft {
-        let draft = view.server.store.draft(&project.id, branch).await?;
+        let draft = records::draft(&view.server.store.database, &project.id, branch).await?;
         draft.map(|draft| level_of(&project, branch, &draft.name))
     } else {
         let versions = view.server.store.versions(&project.id).await?;

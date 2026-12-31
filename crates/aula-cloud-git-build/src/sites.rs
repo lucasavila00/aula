@@ -15,11 +15,12 @@ use crate::runner::{BuildFailure, Site, Work};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
-use aula_cloud_store::bucket::{Bucket, hash_of};
+use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::stored::SITES;
 use aula_contract::{FILES, PLAYS, PlayFile, TEXTS, file_type};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
+use sha2::{Digest as _, Sha256};
 
 use crate::GitBuild;
 use crate::tasks::lost;
@@ -113,6 +114,13 @@ async fn missing(bucket: &Bucket, mut keys: Vec<String>) -> Result<Vec<String>, 
     }));
     let looked: Vec<_> = looked.buffered(AT_ONCE).try_collect().await?;
     Ok(looked.into_iter().flatten().collect())
+}
+
+/// As `aula_contract::file_name`, for the bytes of `file`. It blocks its thread.
+fn hash_of(mut file: File) -> io::Result<String> {
+    let mut digest = Sha256::new();
+    io::copy(&mut file, &mut digest)?;
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 /// Refuses the file `key` of `folder` when its name, with no extension, is not the hash of its bytes.

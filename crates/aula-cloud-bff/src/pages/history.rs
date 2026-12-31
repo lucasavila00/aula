@@ -6,7 +6,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_rules::s2s::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{VersionRow, current, newest};
+use aula_cloud_store::records::{self, VersionRow, current, newest};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -64,7 +64,7 @@ pub async fn history(
 ) -> Result<HistoryProps, Reply> {
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;
-    let drafts = app.server.drafts(&project.id).await?;
+    let drafts = app.server.store.drafts(&project.id).await?;
     let mut rows = Vec::new();
     for version in &versions {
         let draft = drafts.iter().find(|draft| draft.branch == version.draft);
@@ -111,6 +111,7 @@ pub async fn version(
     let build = newest(&builds).filter(|_| view.member.person.code_mode);
     let tasks: Vec<_> = build.map(|build| build.task).into_iter().collect();
     let runs = app.server.runs_of(&tasks).await?;
+    let draft = records::draft(&app.server.store.database, &project.id, &version.draft).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project)),
         head: page_head(&[&format!("Version {}", version.number), &project.name]),
@@ -120,7 +121,7 @@ pub async fn version(
         commit_count: squashed.count,
         runs: rows_of(&project, &runs),
         version: version_of(version),
-        draft_name: app.server.store.branch_name(&project.id, &version.draft).await?,
+        draft_name: draft.map_or_else(|| version.draft.clone(), |draft| draft.name),
         current: videos,
         changes,
         base,

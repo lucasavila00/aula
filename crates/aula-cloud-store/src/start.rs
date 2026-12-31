@@ -15,7 +15,7 @@ pub(crate) const ONE_TRY: Duration = Duration::from_secs(10);
 
 /// Why a try did not open.
 #[derive(Debug)]
-pub enum Refused {
+pub(crate) enum Refused {
     /// It can open later. The same problem has the same text at each try.
     NotYet(String),
     /// A wait does not help.

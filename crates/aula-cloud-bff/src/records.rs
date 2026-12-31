@@ -3,10 +3,9 @@
 
 use aula_cloud_contract::OpenItems;
 use aula_cloud_store::activity::{Action, Draft, record};
-use aula_cloud_store::drafts;
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::{DraftRow, VersionRow, latest};
+use aula_cloud_store::records::{VersionRow, latest};
 use sqlx::Result;
 
 use crate::answer::Failure;
@@ -46,24 +45,6 @@ impl Server {
         Ok(usize::try_from(running.fetch_one(&self.store.database).await?)?)
     }
 
-    /// The drafts of a project, the one with the newest push first.
-    pub async fn drafts(&self, project: &ProjectId) -> Result<Vec<DraftRow>> {
-        drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, drafts.branch", project.key())
-            .fetch_all(&self.store.database)
-            .await
-    }
-
-    /// The open drafts of the projects `projects`, the one with the newest push first.
-    pub async fn open_drafts_of(&self, projects: &[String]) -> Result<Vec<DraftRow>> {
-        drafts!(
-            "WHERE drafts.project = ANY($1) AND drafts.closed_at IS NULL AND versions.number IS NULL
-             ORDER BY pushed_at DESC, drafts.project, drafts.branch",
-            projects,
-        )
-        .fetch_all(&self.store.database)
-        .await
-    }
-
     /// What is open in each project of an organization.
     pub async fn open_items(&self, org: &OrgId) -> Result<OpenOfOrg> {
         let rows = sqlx::query!(
@@ -90,7 +71,7 @@ impl Server {
 
     /// The number of the open drafts of a project.
     pub async fn open_drafts(&self, project: &ProjectId) -> Result<usize> {
-        let drafts = self.drafts(project).await?;
+        let drafts = self.store.drafts(project).await?;
         Ok(drafts.iter().filter(|draft| draft.is_open()).count())
     }
 

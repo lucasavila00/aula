@@ -9,7 +9,7 @@ use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON};
 use aula_cloud_rules::publish::NotPublishable;
 use aula_cloud_rules::{DoneBy, RunState, Visibility};
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{Build, DraftRow, Revision, ShownBuild, VersionRow, current};
+use aula_cloud_store::records::{self, Build, DraftRow, Revision, ShownBuild, VersionRow, current};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::stored::{RunReport, StepTime};
 use aula_contract::{ChangeState, SiteVideo};
@@ -101,7 +101,7 @@ impl Tools {
                 write!(text, "\n    {} \"{}\": {}", video.local_id, video.title, video.link)?;
             }
         }
-        let mut drafts = server.drafts(&project.id).await?;
+        let mut drafts = server.store.drafts(&project.id).await?;
         drafts.retain(DraftRow::is_open);
         if drafts.is_empty() {
             text += "\n  no open draft";
@@ -153,7 +153,7 @@ impl Tools {
             Ok(project) => project,
             Err(why) => return Ok(Err(format!("{why}. Call list for the addresses"))),
         };
-        let Some(draft) = server.store.draft(&project.id, branch).await? else {
+        let Some(draft) = records::draft(&server.store.database, &project.id, branch).await? else {
             return Ok(Err(format!(
                 "{address} has no draft {branch}. Call project with {address} for its open drafts"
             )));

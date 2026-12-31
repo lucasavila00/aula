@@ -28,7 +28,7 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
-use aula_cloud_store::tasks::NoRetry;
+use aula_cloud_store::tasks::{NoRetry, Task, TaskKind};
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
@@ -501,8 +501,9 @@ impl Install {
 
     /// The build `id` when it ended: its state and its error.
     pub async fn ended(&self, id: RunId) -> (String, String) {
-        let build = ended(&self.server, id).await;
-        (format!("{:?}", build.state), build.error.unwrap_or_default())
+        ended(&self.server, id).await;
+        let run = self.run(id).await;
+        (format!("{:?}", run.state), run.error.unwrap_or_default())
     }
 
     async fn get(&self, url: &str, headers: &[(&str, &str)]) -> (StatusCode, HeaderMap, Vec<u8>) {
@@ -533,9 +534,17 @@ fn run_page(run: i64) -> String {
     format!("/acme/projects/finance/runs/{run}")
 }
 
+/// The build of the run `id`, as its commit has it.
+pub async fn build_of(server: &Server, id: RunId) -> Build {
+    let Task { project, kind, .. } = server.store.run(id).await.unwrap().unwrap().task;
+    let TaskKind::Build(input) = kind else { panic!("the run {id} is of no build") };
+    let builds = server.store.builds_of(&project, input.commit.as_str()).await.unwrap();
+    builds.into_iter().find(|build| build.run == id).unwrap()
+}
+
 /// The build `id` when it ended.
 pub async fn ended(server: &Server, id: RunId) -> Build {
-    let build = async || server.store.build(id).await.unwrap().unwrap();
+    let build = async || build_of(server, id).await;
     support::until(support::BUILT, "the end of the build", async || {
         !build().await.state.is_active()
     })
@@ -600,7 +609,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(requests.contains(&speech), "{requests:?}");
     assert_eq!((&report["errors"], &report["warnings"]), (&json!([]), &json!([])));
-    let build = install.server.store.build(id).await.unwrap().unwrap();
+    let build = build_of(&install.server, id).await;
     let site = &*build.site.unwrap();
 
     // Only a person who signed in to the app opens the page of the video and its files.
@@ -921,7 +930,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let report = install.report(id).await.unwrap();
     assert!(report.errors.is_empty() && !report.steps.is_empty());
-    let build = install.server.store.build(id).await.unwrap().unwrap();
+    let build = build_of(&install.server, id).await;
     let build_site = build.site.unwrap();
     // The row has the hashes, and the bucket has the files.
     let stored = async |folder: &str, hash: &str| -> Value {
@@ -974,7 +983,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     install.stopped(&commit).await;
     let next = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(next).await.0, "Passed");
-    let next = install.server.store.build(next).await.unwrap().unwrap();
+    let next = build_of(&install.server, next).await;
     assert_eq!(next.site.unwrap(), build_site);
 }
 
@@ -1206,7 +1215,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         let id = install.build(&commit, 1).await;
         // It is in the queue before the next push.
         support::until(support::SOON, "the build in the queue", async || {
-            install.server.store.build(id).await.unwrap().unwrap().state.is_active()
+            build_of(&install.server, id).await.state.is_active()
         })
         .await;
         sleep(Duration::from_millis(100)).await;
@@ -1298,7 +1307,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
         }
     };
     let (next, count) = timeout(support::BUILT, shown).await.expect("the page shows the line");
-    assert!(install.server.store.build(id).await.unwrap().unwrap().state.is_active());
+    assert!(build_of(&install.server, id).await.state.is_active());
 
     // Only who can open the page gets the log.
     let app = &install.server.config.app_url.url;
@@ -1980,7 +1989,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     for path in ["/acme", "/acme/projects/finance", "/acme/projects/finance/drafts/draft", LINK] {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
     }
-    let build = install.server.store.build(id).await.unwrap().unwrap();
+    let build = build_of(&install.server, id).await;
     let frame = format!("{app}/acme/s/{}/one/", build.site.unwrap());
     let player = install.get(&frame, &[SESSION]).await;
     assert_eq!(player.0, StatusCode::OK);

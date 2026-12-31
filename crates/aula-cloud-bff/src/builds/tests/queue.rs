@@ -23,7 +23,7 @@ use url::Url;
 use super::support::{BUILT, SOON, processes, until, video_theme};
 use aula_cloud_store::settings::Settings;
 
-use super::{ANA, Install, git_build, git_config, git_limits, limits};
+use super::{ANA, Install, build_of, git_build, git_config, git_limits, limits};
 use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
@@ -119,8 +119,7 @@ impl Install {
     async fn runs(&self, commit: &str, n: i64) {
         let id = self.build(commit, n).await;
         until(BUILT, "a build that runs the code of its video", async || {
-            let build = self.server.store.build(id).await.unwrap();
-            build.is_some_and(|build| build.step.as_deref() == Some("build"))
+            self.run(id).await.step.as_deref() == Some("build")
                 && !processes(&self.work()).is_empty()
         })
         .await;
@@ -139,7 +138,7 @@ impl Install {
 
     /// The row of the build `n` of `commit`.
     async fn build_row(&self, commit: &str, n: i64) -> Build {
-        self.server.store.build(self.build(commit, n).await).await.unwrap().unwrap()
+        build_of(&self.server, self.build(commit, n).await).await
     }
 
     /// Each run in the order of the rows: its commit, its number and its state.
