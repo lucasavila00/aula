@@ -46,7 +46,8 @@ These entries import no React, so a build script can use them alone.
   Kumo's brand, base, tint, line and text tokens to the page tokens, with the WCAG ratio beside
   each. The binding is `inline`, so it changes each `kumo-*` class. Kumo code that reads the
   custom property itself gets the same values from `KUMO_BODY` (`src/kumo.ts`), the classes of
-  the `<body>`. The primary button has its own fill there, `--aula-accent-fill`, for its white text.
+  the `<body>`. The two buttons with white text have their own fill there:
+  `--aula-accent-fill` for the primary button, and `--aula-error-fill` for the button that deletes.
 - `pnpm --filter aula-ui typecheck` checks it.
 - A component is generic: it takes its data as props and names no host. A component of one app is in the package of that app.
 - A component uses Kumo when Kumo has it. The player and the cloud app both use Kumo ([ADR 37](../../docs/adr/37-one-design-system.md)).

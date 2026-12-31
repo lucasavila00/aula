@@ -161,10 +161,9 @@
   --text-color-kumo-subtle: var(--aula-page-fg-2); /* 6.05:1 on the base, 5.42:1 on the tint */
   /* Kumo's light one (`oklch(59.7% 0.144 57.5)`) is 3.66:1 on the tint of a badge. */
   --text-color-kumo-warning: var(--aula-warning);
-  /* The red of the danger button (#2218): aula's error red, near Kumo's hue. White text on it
-   * 6.54:1; on the top of the danger button's gradient (15% white) 4.68:1, and on its hover top
-   * (`KUMO_BODY`: 10% black) 8.04:1. Kumo's red (`oklch(0.637 0.237 25)`) was 3.82:1, and 3.05:1
-   * on the top. */
+  /* The red of the error text, the lines and the marks of an error. The danger button has white text, so
+   * its fill is `--aula-error-fill` in both modes (`KUMO_BODY`): white text on it is 6.54:1, and 8.04:1
+   * on its hover top (10% black). */
   --color-kumo-danger: var(--aula-error);
   /* The green of the picture of a person: white letters on it are 5.4:1. Kumo's light one (emerald 600) was 3.7:1. */
   --color-kumo-badge-green: var(--color-emerald-700);

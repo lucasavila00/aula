@@ -20,7 +20,7 @@ The player and the aula-cloud web app look and behave as one product.
 ## Colours
 
 - Kumo takes the colours of aula: its tokens have the values of the page tokens. A new colour is a page token, or a `kumo-*` token with the value of one.
-- **White text is only on `--aula-accent-fill`**, which is the light accent in both modes.
+- **The fill of a button with white text is `--aula-accent-fill`**, or `--aula-error-fill` when the button deletes or removes something. Each is the light colour in both modes: `--aula-accent` and `--aula-error` are for text, lines and marks, and are too light for white text in dark mode.
 - **The contrast of what a person reads is 7:1 or more**: the words of a person, a sentence of a video, a part of it that changed or that a search found. Each other text and each icon with a meaning has 4.5:1 or more. Both hold in light and in dark. Letters on a colour, such as the letter in the picture of a person, are of the second kind: a colour of Kumo that has less gets a darker step in `app.css`.
 - A video cannot change the colours or the mode of the page. Its theme changes only its picture and its captions.
 
