@@ -147,6 +147,7 @@ mod tests {
         Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
         Segment, Space, TIME, Timing,
     };
+    use aula_scene::texture::{Plan, Source, Texture};
     use aula_timing::FPS;
     use vello_cpu::Pixmap;
 
@@ -511,6 +512,12 @@ mod tests {
         }
     }
 
+    /// The pixels of the SVG file `svg` at `width`×`height`.
+    fn drawn(svg: &[u8], (width, height): (u32, u32)) -> Vec<u8> {
+        let source = Source::decode(svg).expect("decodes");
+        Texture::make(&source, Plan { width, height }).levels.swap_remove(0).pixels
+    }
+
     const DIAGRAM: &[u8] =
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/image-scene/pictures/diagram.svg"));
 
@@ -559,12 +566,9 @@ mod tests {
     #[test]
     fn a_png_and_an_svg_of_the_same_picture_with_the_same_draws_have_the_same_plan() {
         let svg = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
-        let drawn = aula_scene::texture::svg::rasterize(
-            &aula_scene::texture::svg::parse(LOGO).unwrap(),
-            (320, 160),
-        );
+        let drawn = drawn(LOGO, (320, 160));
         let mut big = Pixmap::new(320, 160);
-        big.data_as_u8_slice_mut().copy_from_slice(drawn.data());
+        big.data_as_u8_slice_mut().copy_from_slice(&drawn);
         let png = big.into_png().expect("encodes");
         let raster = Player::of(&moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
         let plans = |p: &Player| {
@@ -581,7 +585,6 @@ mod tests {
         let scene = player.scene();
         let plan = aula_scene::texture::plan(&scene, 1.0)[0].expect("shows");
         assert_eq!((plan.width, plan.height), (8192, 4800));
-        assert!(plan.needed[0] > 9599.0, "{plan:?}");
     }
 
     /// The mean difference of a channel between two frames of RGBA pixels.
@@ -593,18 +596,16 @@ mod tests {
     #[test]
     fn an_svg_at_scale_4_is_an_exact_rasterization_at_that_size() {
         // The diagram at 4 times its size, at its place: the frame is resvg's picture at that size.
-        let tree = aula_scene::texture::svg::parse(DIAGRAM).unwrap();
-        let size = tree.size();
-        let own = (size.width() as u32, size.height() as u32);
+        let own = (360, 240);
         let frame = (own.0 * 4, own.1 * 4);
         let shown = Player::of(&sized(frame, DIAGRAM, "image/svg+xml", own, [0.0, 0.0], 4.0, 1.0))
             .expect("loads")
             .frame(0)
             .to_vec();
-        let exact = aula_scene::texture::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
+        let exact = drawn(DIAGRAM, frame);
         // The exact picture over the black frame.
         let over: Vec<u8> =
-            exact.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+            exact.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
         let m = mean(&shown, &over);
         assert!(m < 0.5, "the mean difference is {m}");
     }

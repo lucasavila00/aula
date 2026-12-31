@@ -14,7 +14,7 @@ use crate::record::Recording;
 use crate::scene::{Kind, Segment};
 
 /// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
-pub const SCENE_BYTES: usize = 1_000_000;
+pub(crate) const SCENE_BYTES: usize = 1_000_000;
 
 /// `bytes` with gzip: the form of a scene file.
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -68,7 +68,7 @@ pub struct LineWeight {
 }
 
 impl Weight {
-    /// The error of a scene over [`SCENE_BYTES`], at its largest line.
+    /// The error of a scene over `SCENE_BYTES`, at its largest line.
     pub fn over(&self) -> Option<(Option<Location>, Breach)> {
         if self.bytes <= SCENE_BYTES {
             return None;

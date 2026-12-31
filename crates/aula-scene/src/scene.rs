@@ -108,17 +108,17 @@ pub struct Timing {
     pub a: f64,
     /// The offset.
     pub b: f64,
-    /// The rate ([`RATE_TABLE`]).
+    /// The rate (`RATE_TABLE`).
     pub rate: u32,
 }
 
 /// A rate of a scene that has this bit is the table of that number in [`Scene::rates`]; else it
 /// is a built-in rate ([`aula_mobject::rate::Named::id`]).
-pub const RATE_TABLE: u32 = 1 << 31;
+pub(crate) const RATE_TABLE: u32 = 1 << 31;
 
 /// The rate of the clock of a loop: the value of the clock is the part after the point of
 /// `a × parent − b`, which has no limits. So it goes from 0 to 1 again and again.
-pub const RATE_LOOP: u32 = 1 << 30;
+pub(crate) const RATE_LOOP: u32 = 1 << 30;
 
 /// The place of an outline of a `transform` segment at one end: the points of the frame are
 /// `turn(angle about centre) · (scale × point + position)`.
@@ -295,7 +295,7 @@ pub struct PictureLayer {
 /// and the value of `clock` is the part of the round that is done.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoopLayer {
-    /// The clock of the loop, in [`Scene::clocks`]; its rate is [`RATE_LOOP`].
+    /// The clock of the loop, in [`Scene::clocks`]; its rate is `RATE_LOOP`.
     pub clock: u32,
     /// The segments of the three points, in time order: no `partial` and no `border-fill`.
     pub segments: Vec<Segment>,
@@ -431,7 +431,7 @@ pub struct View {
 
 impl View {
     /// The full picture.
-    pub const FULL: View = View {
+    pub(crate) const FULL: View = View {
         centre: [PIXEL_WIDTH as f32 / 2.0, PIXEL_HEIGHT as f32 / 2.0],
         width: PIXEL_WIDTH as f32,
         height: (FRAME_HEIGHT * SCALE) as f32,
@@ -484,7 +484,7 @@ pub const TIME: u32 = u32::MAX;
 
 /// A clock: its value at a time is `rate(clamp(a × parent − b))`, where `parent` is the value of
 /// clock `parent`, or the time ([`TIME`]). The clock of a loop has the rate
-/// [`RATE_LOOP`] and the parent [`TIME`], also in another loop: a round is real time.
+/// `RATE_LOOP` and the parent [`TIME`], also in another loop: a round is real time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clock {
     /// The clock that it follows, or [`TIME`].
@@ -493,7 +493,7 @@ pub struct Clock {
     pub a: f64,
     /// The offset.
     pub b: f64,
-    /// The rate ([`RATE_TABLE`]).
+    /// The rate (`RATE_TABLE`).
     pub rate: u32,
 }
 

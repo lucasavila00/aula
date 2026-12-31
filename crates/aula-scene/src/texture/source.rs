@@ -1,7 +1,9 @@
 //! The sources of the pictures: each one gives the pixels of its picture for a requested size.
-//! The host (`aula-script`) has already refused the files whose pixels depend on the viewer.
+//! The engine (`aula-media`) has already refused the files whose pixels depend on the viewer.
 
 use std::io::Cursor;
+
+use resvg::usvg::Tree;
 
 use crate::texture::level::Level;
 use crate::texture::svg;
@@ -11,7 +13,7 @@ pub enum Source {
     /// A raster file (PNG, JPEG, WebP, the first frame of a GIF): its own pixels, premultiplied.
     Raster(Level),
     /// A vector picture, drawn at each requested size.
-    Svg(Box<svg::Tree>),
+    Svg(Box<Tree>),
 }
 
 impl Source {

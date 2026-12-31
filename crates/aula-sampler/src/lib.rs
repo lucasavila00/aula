@@ -372,7 +372,7 @@ pub extern "C" fn texture(width: u32, height: u32) -> i32 {
                 return -1;
             }
         };
-        let plan = Plan { width, height, needed: [f64::from(width), f64::from(height)] };
+        let plan = Plan { width, height };
         let mut texture = Texture::make(&source, plan);
         for level in &mut texture.levels {
             straight(&mut level.pixels);

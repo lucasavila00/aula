@@ -241,7 +241,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
- "aula-mobject",
  "aula-narration",
  "aula-scene",
  "aula-script",

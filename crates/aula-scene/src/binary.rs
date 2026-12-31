@@ -6,14 +6,14 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 32 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, the seconds of the fade at the end (`f64`, two words, 0 for no fade), then the offset of each section |
-//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LIGHT`], [`FOCUS`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
+//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, [`LIGHT`], [`FOCUS`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
 //! | segments | the segments of the layers, then those of the camera frame, then those of the small frame of the zoomed camera. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
-//! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
+//! | clocks | 24 bytes each: the parent (`TIME` for the time), the rate (`RATE_LOOP` for the clock of a loop), `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
-//! | index | a tree over the seconds of the scene ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
+//! | index | a tree over the seconds of the scene (`SceneView::nodes`): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
 //! | rates | `u32`: the word where each rate table starts ([`aula_mobject::rate::TABLE`] `f32`) |
 //!
 //! Each time is in seconds from the start of the chapter.
@@ -31,13 +31,13 @@
 //! | [`kind::HOLD`] | the placed outline, the paint |
 //! | [`kind::TRANSFORM`] | the outline, the centre (x, y), then for each end the position (x, y), the scale (x, y) and the angle, then the paint of each end |
 //! | [`kind::MORPH`] | the placed outline of each end, the angle of the arc, the paint of each end |
-//! | [`kind::PARTIAL`] | the placed outline, the window ([`window`]) and its width (`f32`), the paint |
+//! | [`kind::PARTIAL`] | the placed outline, the window (`window`) and its width (`f32`), the paint |
 //! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
 //! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
 //! | [`kind::KEYS`] | the number of keys, then for each key (15 words) its progress (`f64`, two words), 1 for a step, the placed outline and the paint |
-//! | [`kind::VIEW_HOLD`] | the view |
-//! | [`kind::VIEW_MOVE`] | the view of each end |
-//! | [`kind::VIEW_KEYS`] | the number of keys, then for each key (6 words) its progress (`f64`, two words) and the view |
+//! | `kind::VIEW_HOLD` | the view |
+//! | `kind::VIEW_MOVE` | the view of each end |
+//! | `kind::VIEW_KEYS` | the number of keys, then for each key (6 words) its progress (`f64`, two words) and the view |
 //!
 //! The last three are the segments of the camera frame and of the small frame of the zoomed camera
 //! ([`crate::scene::ViewSegment`]). A view is the centre (x, y), the width and the height, 4 `f32` in the pixels of the full picture
@@ -72,16 +72,16 @@ const VIEW_KEY: u32 = 6;
 const SEGMENT: usize = 40;
 const CLOCK: usize = 24;
 /// The parent of a clock that follows the time.
-pub const TIME: u32 = crate::scene::TIME;
+pub(crate) const TIME: u32 = crate::scene::TIME;
 
 /// A layer flag: a layer in screen space ([`Space::Screen`]).
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
 /// A layer flag: a member of the zoomed display ([`Space::ZoomedMember`]).
-pub const ZOOMED_MEMBER: u32 = 4;
+pub(crate) const ZOOMED_MEMBER: u32 = 4;
 /// A layer flag: the zoomed display ([`Space::ZoomedDisplay`]).
-pub const ZOOMED_DISPLAY: u32 = 8;
+pub(crate) const ZOOMED_DISPLAY: u32 = 8;
 /// A layer flag: an area of the light of the camera ([`crate::scene::AreaLayer`]).
 pub const LIGHT: u32 = 16;
 /// A layer flag: an area of the focus of the camera.
@@ -107,11 +107,11 @@ pub mod kind {
     /// One outline along a route.
     pub const ALONG: u32 = 6;
     /// A view stays.
-    pub const VIEW_HOLD: u32 = 7;
+    pub(crate) const VIEW_HOLD: u32 = 7;
     /// It goes from one view to another one.
-    pub const VIEW_MOVE: u32 = 8;
+    pub(crate) const VIEW_MOVE: u32 = 8;
     /// The keys of a view that code moves.
-    pub const VIEW_KEYS: u32 = 9;
+    pub(crate) const VIEW_KEYS: u32 = 9;
 
     /// The word of the paint at the start in the data of a segment of kind `kind` (of a
     /// `BORDER_FILL` segment, the paint of the border); an animation has the paint at its end
@@ -129,7 +129,7 @@ pub mod kind {
 }
 
 /// The windows of a `partial` segment ([`aula_mobject::declare::Window`]).
-pub mod window {
+pub(crate) mod window {
     /// The part 0 to `u`.
     pub const CREATE: u32 = 0;
     /// The part 0 to 1 − `u`.
@@ -563,7 +563,7 @@ pub struct LayerRef {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// [`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LIGHT`], [`FOCUS`] and [`LOOP`].
+    /// [`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, [`LIGHT`], [`FOCUS`] and [`LOOP`].
     pub flags: u32,
     /// The cap and the join of a shape (`cap | join << 8`), the picture of a picture layer, or the
     /// clock of a loop layer.
@@ -578,7 +578,7 @@ pub struct LayerRef {
 
 impl LayerRef {
     /// Where it is.
-    pub fn space(&self) -> Space {
+    pub(crate) fn space(&self) -> Space {
         match self.flags {
             flags if flags & FIXED_IN_FRAME != 0 => Space::Screen,
             flags if flags & ZOOMED_DISPLAY != 0 => Space::ZoomedDisplay,
@@ -588,7 +588,7 @@ impl LayerRef {
     }
 
     /// The effect of the camera that it is an area of; none for a layer that draws an object.
-    pub fn effect(&self) -> Option<CameraEffect> {
+    pub(crate) fn effect(&self) -> Option<CameraEffect> {
         match self.flags {
             flags if flags & LIGHT != 0 => Some(CameraEffect::Light),
             flags if flags & FOCUS != 0 => Some(CameraEffect::Focus),
@@ -618,7 +618,7 @@ pub struct SegmentRef {
 
 /// A clock, read in place.
 #[derive(Clone, Copy, Debug)]
-pub struct ClockRef {
+pub(crate) struct ClockRef {
     /// The clock that it follows, or [`TIME`].
     pub parent: u32,
     /// Its rate.
@@ -752,7 +752,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The seconds of the fade of world space at the end; 0: no fade.
-    pub fn end_fade(&self) -> f64 {
+    pub(crate) fn end_fade(&self) -> f64 {
         f64_at(self.bytes, 21 * 4)
     }
 
@@ -767,7 +767,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The number of ambient motion keys.
-    pub fn ambient_motion_keys(&self) -> usize {
+    pub(crate) fn ambient_motion_keys(&self) -> usize {
         self.head[9] as usize
     }
 
@@ -787,7 +787,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The number of clocks.
-    pub fn clocks(&self) -> usize {
+    pub(crate) fn clocks(&self) -> usize {
         self.head[13] as usize
     }
 
@@ -837,7 +837,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// Clock `i`.
-    pub fn clock(&self, i: u32) -> ClockRef {
+    pub(crate) fn clock(&self, i: u32) -> ClockRef {
         let at = self.head[at::CLOCKS] as usize + i as usize * CLOCK;
         ClockRef {
             parent: u32_at(self.bytes, at),
@@ -853,7 +853,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The word where rate table `k` starts.
-    pub fn rate_table(&self, k: u32) -> u32 {
+    pub(crate) fn rate_table(&self, k: u32) -> u32 {
         u32_at(self.bytes, self.head[at::RATES] as usize + 4 * k as usize)
     }
 
@@ -862,7 +862,7 @@ impl<'a> SceneView<'a> {
     /// node `n` has the children `2n` and `2n + 1`; leaf `k` is the time from `k` to `k + 1`). A
     /// layer is in the fewest nodes whose seconds are its seconds. So the layers of a time are those
     /// of the leaf of its second and of each node above it: one range for each level of the tree.
-    pub fn nodes(&self, t: f64) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
+    pub(crate) fn nodes(&self, t: f64) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
         let seconds = (self.seconds().ceil() as u32).max(1);
         let leaves = seconds.next_power_of_two();
         let list = 4 * leaves;
@@ -879,12 +879,12 @@ impl<'a> SceneView<'a> {
     }
 
     /// Word `i` of the index: a layer of a node ([`SceneView::nodes`]).
-    pub fn indexed(&self, i: u32) -> usize {
+    pub(crate) fn indexed(&self, i: u32) -> usize {
         u32_at(self.bytes, self.head[at::INDEX] as usize + 4 * i as usize) as usize
     }
 
     /// Ambient motion key `i`: the time, the position, the scale and the ease.
-    pub fn ambient_motion_key(&self, i: usize) -> [f64; 8] {
+    pub(crate) fn ambient_motion_key(&self, i: usize) -> [f64; 8] {
         let at = self.head[at::AMBIENT_MOTION] as usize + i * AMBIENT_MOTION;
         let mut out = [0.0; 8];
         for (k, x) in out.iter_mut().enumerate() {
@@ -934,13 +934,13 @@ impl<'a> SceneView<'a> {
 
     /// Key `k` of the `view-keys` segment whose data starts at word `data`: its progress, and the word
     /// of its view.
-    pub fn view_key(&self, data: u32, k: u32) -> (f64, u32) {
+    pub(crate) fn view_key(&self, data: u32, k: u32) -> (f64, u32) {
         let first = data + 1 + VIEW_KEY * k;
         (f64_at(self.bytes, self.head[at::WORDS] as usize + 4 * first as usize), first + 2)
     }
 
     /// The number of words of the outline that starts at word `at`.
-    pub fn outline_words(&self, at: u32) -> u32 {
+    pub(crate) fn outline_words(&self, at: u32) -> u32 {
         let paths = self.word(at);
         let mut k = at + 1;
         for _ in 0..paths {

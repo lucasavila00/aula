@@ -62,7 +62,7 @@
 //! ([`Sampler::frame_with_text`]): the picture, scaled to fit the top part of the frame, a
 //! solid band across the bottom part, and the frame of a text scene in the band. The text's
 //! outlines are copied into this frame's geometry and take the ambient motion at a nearer depth
-//! ([`TEXT_DEPTH`]), so the picture and the text are one frame, painted by the same painter,
+//! (`TEXT_DEPTH`), so the picture and the text are one frame, painted by the same painter,
 //! and never overlap.
 
 use aula_mobject::SCALE;
@@ -222,11 +222,11 @@ pub struct OwnedFrame {
 /// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
 /// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
 /// the frame (14.22 units) even at that most: 10.8 × 1.06 = 11.4.
-pub const TEXT_DEPTH: f64 = 3.0;
+pub(crate) const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
-/// `slideTextScene` (`aula-site`) sizes its text to the band's inner box by this share:
+/// `slideTextScene` (`packages/aula-project`) sizes its text to the inner box of the band, which `aula-engine` makes from this share:
 /// at most 10.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
 /// sampler moves that centred text into the band.
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
@@ -319,14 +319,6 @@ fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &
         }
         i += size;
     }
-}
-
-/// The frame `frame` of a text scene ([`Sampler::owned_text_frame`]) as draw commands to paint
-/// over another frame: its commands with no clear, each outline in its own geometry (path id 0).
-pub fn overlay(frame: &OwnedFrame) -> (Vec<u32>, Vec<u32>) {
-    let (mut commands, mut geometry) = (Vec::new(), Vec::new());
-    copy_frame(frame, IDENTITY, &mut commands, &mut geometry);
-    (commands, geometry)
 }
 
 impl Sampler {
@@ -425,7 +417,7 @@ impl Sampler {
     /// (the frame's background colour) across the bottom part, and the frame `text` of a text
     /// scene in the band, with no shadow. The text scene puts its text centred in its frame,
     /// sized to the band's inner box; the translation below moves that centre to the band's
-    /// centre. The text then takes the ambient motion at `ambient_seconds`, at [`TEXT_DEPTH`]: the same existing
+    /// centre. The text then takes the ambient motion at `ambient_seconds`, at `TEXT_DEPTH`: the same existing
     /// ambient motion path as the picture, taken farther from rest, so the text and the picture move
     /// at different speeds (parallax). The objects in screen space, such as the
     /// notice, are scaled with the picture. An empty

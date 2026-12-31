@@ -69,10 +69,10 @@ use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
 /// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
-pub const SHAPES: usize = 20_000;
+pub(crate) const SHAPES: usize = 20_000;
 /// The most bytes that the recording of one chapter keeps. The engine is wasm32: 4 GB for the
 /// recording, the scene and its copy.
-pub const RECORDING_BYTES: usize = 1 << 30;
+pub(crate) const RECORDING_BYTES: usize = 1 << 30;
 
 /// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).

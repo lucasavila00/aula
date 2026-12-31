@@ -7,12 +7,10 @@ use crate::texture::MAX_SIDE;
 /// The planned size of the texture of one picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plan {
-    /// The pixels of level 0: the largest size on screen, rounded up, from 1 to [`MAX_SIDE`].
+    /// The pixels of level 0: the largest size on screen, rounded up, from 1 to `MAX_SIDE`.
     pub width: u32,
     /// The pixels of level 0.
     pub height: u32,
-    /// The largest size on screen, in pixels of the output, before the limit.
-    pub needed: [f64; 2],
 }
 
 /// The plan of each picture of `scene` for an output of `scale` pixels for each pixel of the
@@ -35,7 +33,7 @@ pub fn plan(scene: &SceneView, scale: f64) -> Vec<Option<Plan>> {
                     MAX_SIDE
                 }
             };
-            Some(Plan { width: side(needed[0]), height: side(needed[1]), needed })
+            Some(Plan { width: side(needed[0]), height: side(needed[1]) })
         })
         .collect()
 }
