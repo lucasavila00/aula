@@ -146,7 +146,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
   "crates/aula-site": {
     kind: "logic",
     whySeparate:
-      "`pnpm install` runs its program to write the types that the page reads. In aula-runtime, the install would build V8 for this. The frontend server of aula-cloud takes the folder of each page of a video and the media types from it: in aula-runtime it would get V8 too, and in aula-check the scenes and the voice models. In aula-voices, the git + build server would get the pages of a site, which it does not make.",
+      "`pnpm install` runs its program to write the types that the page reads. In aula-runtime, the install would build V8 for this. The frontend server of aula-cloud takes from it which video a path shows, and the media types: in aula-runtime it would get V8 too, and in aula-check the scenes and the voice models. In aula-voices, the git + build server would get the pages of a site, which it does not make.",
     whyThisBoundary:
       "It decides the names, the content and the types of the files of a site. It does not write them on the disk: aula-runtime does this for a command, and the frontend server only needs the names and the types of files that exist.",
   },

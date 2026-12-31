@@ -12,10 +12,10 @@ use std::sync::Arc;
 use aula_check::project_rules::paths::resolve;
 use aula_check::run::CheckEnd;
 use aula_check::types::MusicPick;
+use aula_diagnostic::{Diagnostic, plural};
 use aula_narration::script::VideoText;
-use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::{
-    PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSourceVideo, site_files,
+    SiteContent, SiteFilesOptions, SiteSourceVideo, earlier_site, is_list_name, site_files,
 };
 
 use super::running::NotSaved;
@@ -40,36 +40,57 @@ pub(super) fn first_paragraph(text: &VideoText) -> Option<String> {
     text.paragraphs().into_iter().flatten().next()
 }
 
+/// The error when the output folder and the project folder hold each other. Both are absolute, with no `..`.
+pub(super) fn site_out(project: &str, out: &str) -> Result<(), Diagnostic> {
+    let (project, out) = (Path::new(project), Path::new(out));
+    if project.starts_with(out) || out.starts_with(project) {
+        return Err(Diagnostic::error("the output folder and the project folder hold each other")
+            .code("wrong-argument")
+            .hint("give an output folder that is outside the project folder"));
+    }
+    Ok(())
+}
+
+/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up. A folder in the project
+/// `root` has its path from there.
+fn site_line(root: &str, out: &str, videos: usize, files: usize, bytes: u64) -> String {
+    let inside = Path::new(out).strip_prefix(root).ok().and_then(Path::to_str);
+    let out = inside.filter(|path| !path.is_empty()).unwrap_or(out);
+    let (videos, files) = (plural(videos, "video", "videos"), plural(files, "file", "files"));
+    format!("{out}: {videos}, {files}, {} kB", bytes.div_ceil(1024))
+}
+
 impl Checking {
-    /// The site of the checked project `checked`: the path of each file, and what it has.
+    /// The site of the checked project `checked`, whose videos have the files `saved`: the path of each file, and what it has.
     async fn site(
         &self,
         command: &Command,
         checked: &ProjectChecked,
-        saved: SavedVideos,
+        saved: Vec<SavedVideo>,
     ) -> Result<Vec<(String, Content)>, Failed> {
         let player = Player::open(&*self.files, &self.page)?;
-        let source = |video: &Arc<Written>| {
+        let saved_files: BTreeSet<_> =
+            saved.iter().flat_map(|video| video.files.keys().cloned()).collect();
+        let source = |(video, saved): (&Arc<Written>, SavedVideo)| {
             let Written { listed, loaded, text, .. } = &**video;
             let music = loaded.look.music.clone();
             SiteSourceVideo {
                 local_id: listed.local_id.clone(),
-                title: loaded.title.clone(),
                 description: first_paragraph(text),
-                chapters: loaded.last_chapter(),
                 notice: loaded.look.notice.clone(),
                 music: music.map(|MusicPick { track, seed }| (track, seed)),
+                player: saved.player,
+                thumbnail: saved.picture,
             }
         };
         let options = SiteFilesOptions {
             base: command.base.clone(),
             local_assets: command.copy_cdn,
-            cloud: self.cloud.clone(),
-            saved,
+            saved_files: saved_files.into_iter().collect(),
             live: !command.prebuilt,
         };
         let listed = site_files(
-            &checked.videos.iter().map(source).collect::<Vec<_>>(),
+            &checked.videos.iter().zip(saved).map(source).collect::<Vec<_>>(),
             &self.project.declared.json,
             &String::from_utf8_lossy(&player.read("index.html")?),
             &player.paths(options.live)?,
@@ -160,17 +181,30 @@ impl Checking {
             Err(NotSaved::Wrong(checked)) => return Ok(checked.end.then(vec![])),
             Err(NotSaved::Failed(failed)) => return Err(failed),
         };
-        let names: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
-        let names = names.into_iter().cloned().collect();
-        let local_ids = checked.videos.iter().map(|video| video.listed.local_id.clone());
-        let page = |one: SavedVideo| PageVideo { player: one.player, thumbnail: one.picture };
-        let saved = SavedVideos {
-            files: names,
-            videos: local_ids.zip(saved.into_iter().map(page)).collect(),
-        };
         let files = self.site(command, &checked, saved).await?;
         let size = self.write_site(&files, &out, &work.path).await?;
         let line = site_line(project, &out, checked.videos.len(), files.len(), size);
         Ok(CheckEnd::done(vec![line]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_output_folder_and_the_project_folder_do_not_hold_each_other() {
+        assert!(site_out("/root", "/root").is_err());
+        assert!(site_out("/root", "/root/sub").is_err());
+        assert!(site_out("/root/sub", "/root").is_err());
+        assert!(site_out("/root", "/other").is_ok());
+        assert!(site_out("/root", "/rootx").is_ok());
+    }
+
+    #[test]
+    fn the_summary_line_rounds_bytes_up_and_names_the_folder() {
+        assert_eq!(site_line("/root", "/root/dist", 2, 3, 0), "dist: 2 videos, 3 files, 0 kB");
+        assert_eq!(site_line("/root", "/out", 1, 1, 1024), "/out: 1 video, 1 file, 1 kB");
+        assert_eq!(site_line("/root", "/out", 2, 3, 1025), "/out: 2 videos, 3 files, 2 kB");
     }
 }

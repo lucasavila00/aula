@@ -11,7 +11,7 @@ use aula_cloud_contract::{
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::stored::file_key;
 use aula_contract::Start;
-use aula_site::{ViewName, content_type};
+use aula_site::{ViewName, content_type, video_page};
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -91,10 +91,10 @@ pub async fn watch_file(
     let (Parts { headers, .. }, _) = request.into_parts();
     let opened = app.server.opens_file(&org.id, &link_id, &site, &path).await?;
     let mut answer = match opened {
-        Some(OpenedFile::Page(played)) => {
+        Some(OpenedFile::Page(view, played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            return video_page(&app.server, &folder, &path, played).await;
+            return player_page(&app.server, &folder, view, played).await;
         }
         Some(OpenedFile::File(file)) => {
             stored(&app.server.store.bucket, &headers, &path, file).await?
@@ -134,15 +134,15 @@ pub async fn site_file(
         // As a site that does not exist.
         return Ok(not_found());
     }
-    if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
+    if let (Access::Open, Some((video, view))) = (&access, video_page(&path)) {
         let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
         let Some(of) = found.video(video) else { return Ok(not_found()) };
         let played = server.played(&found, of).await?;
         let folder = format!("{video}/");
-        return video_page(
+        return player_page(
             server,
             &SITE_FILE.href(&SiteFilePath { org: address, site, path: folder }),
-            &path,
+            view,
             played,
         )
         .await;
@@ -210,27 +210,19 @@ pub fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
 
-/// The `localId` of the video whose page is at `path` of a site: a view of the video.
-pub fn page_of(path: &str) -> Option<&str> {
-    let folders = ViewName::ALL.map(|view| format!("/{}", view.folder()));
-    let mut videos = folders.iter().filter_map(|folder| path.strip_suffix(folder.as_str()));
-    videos.find(|video| !video.contains('/'))
-}
-
-/// The page of a video: the full player of the aula version of its build. `folder` is the path of its files, and `path` that of
-/// the page in the site.
-async fn video_page(
+/// The page of a video: the full player of the aula version of its build. `folder` is the path of its files, and `view` what
+/// the page shows.
+async fn player_page(
     server: &Server,
     folder: &str,
-    path: &str,
+    view: ViewName,
     Played { aula, player, picture, title }: Played,
 ) -> Result<Response, Failure> {
     let app = server.config.app_url.url.clone();
     let files = format!("{app}{folder}");
     let start = Start { files, app, player, takes: None, fills: None, page: None, chapters: None };
     // The article and the slides have another loading screen.
-    let shows = path.split_once('/').is_some_and(|(_, view)| view.is_empty());
-    let still = shows.then_some(Still { picture: &picture, title: &title });
+    let still = (view == ViewName::Video).then_some(Still { picture: &picture, title: &title });
     let full = players::player(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, &start, still).await?;
     let mut answer = html.into_response();

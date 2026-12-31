@@ -1,32 +1,59 @@
-//! The files of a site of `aula build`: every file of a site and
-//! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
-//! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files
-//! that a site has and the place of each. TypeScript has the types of a site from this crate, and the
-//! constants that a page or a build script reads (`src/bin/typescript.rs`).
+//! # What it is
 //!
-//! Every file and every path of a site is made here and only here.
-//! The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
-//! each file of the list; the page reads the paths from the site list and builds
-//! none. It also reads the folder of an earlier
-//! site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
-//! and writes the summary line of `aula build`. The `localId` of a video or the `id` of a playlist is percent-encoded
-//! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A page loads
-//! the files of the live voice of its language (`aula-voices`) and the instruments of its videos (`library` of `aula-sound`):
-//! `aula-cdn` gives the URL of each. No drawing code.
+//! The files of the site of `aula build`: the list of all of them with where the bytes of each one come from, the text of each page,
+//! and the path of each page. It is a static site generator with one template, and it does no I/O.
+//!
+//! Each file and each path of a site is made here and only here. The page reads the paths from the site list and builds none.
+//!
+//! # What it refuses
+//!
+//! - **A fact that the `aula.json` has.** The caller gives the `aula.json`, so the title and the chapters of a video, and the
+//!   install that has the hosted files, are not arguments. With two sources, a page could show another title than the project has.
+//! - **The files on the disk.** It says which files of an earlier site to remove. The caller lists the folder, removes and writes.
+//! - **A rule of the command.** Where the output folder can be, and the summary line, look right here because they are about a site.
+//!   But only `aula build` and `aula build-cloud` have an output folder and a terminal: `aula-runtime` has them.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `site_files`, with `SiteSourceVideo` and `SiteFilesOptions` | All the files of a site, from the `aula.json`, the videos and the built page | The build of Hugo or of Astro |
+//! | `SiteFile`, `SiteContent` | A file of the list: its path, and its text or where its bytes come from | |
+//! | `PageData`, `PageFile`, `SiteList` | What a page reads: the data in its HTML, and the site list (`site-<hash>.json`). The program of this crate writes the types as TypeScript | |
+//! | `ViewName`, `VIDEO_PAGE_MARK` | The views of a video, with the folder of each one, and the mark of the pages that play a video. TypeScript reads the two | |
+//! | `video_page` | The video and the view of a path. The server of aula-cloud has its pages at the same paths | The router of a web server |
+//! | `video_markdown` | The Markdown of a video, which is next to its page | |
+//! | `earlier_site`, `is_list_name`, `SiteRemoval` | What to remove from the output folder before a new site | |
+//! | `content_type` | The media type of a file of a site, by its extension | The crate `mime_guess` |
+//!
+//! The `localId` of a video and the `id` of a playlist are percent-encoded in a URL as `encodeURIComponent` does, and stay as
+//! written in the name of a file.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Read and write the files, and check the output folder | `aula-runtime` |
+//! | Check the `aula.json` | `aula-contract` reads it, and `aula-check` has the rules |
+//! | Make the scenes, the sounds and the times of a video | `aula-runtime` |
+//! | Build the page and the player | The package `@beff/aula-player` |
+//! | The files of the live voice of a language, and those of the instruments | `aula-voices`, and `library` of `aula-sound` |
+//! | The URL of a file of aula's host | `aula-cdn` |
+//! | The pages of aula-cloud | `aula-cloud-bff` |
 
 mod code;
 mod files;
-pub mod markdown;
-pub mod out;
+mod markdown;
+mod out;
 mod site_list;
 
 use aula_cdn::{Pin, hosted_file};
 pub use files::{
-    PageData, PageFile, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions,
-    SiteSourceVideo, VIDEO_PAGE_MARK, ViewName, content_type, site_files,
+    PageData, PageFile, SiteContent, SiteFile, SiteFilesOptions, SiteSourceVideo, VIDEO_PAGE_MARK,
+    ViewName, content_type, site_files,
 };
-pub use out::SiteRemoval;
+pub use markdown::video as video_markdown;
+pub use out::{SiteRemoval, earlier_site, is_list_name};
 pub use site_list::SiteList;
 
 /// What a site is made with besides its videos: the ids of the
@@ -99,6 +126,14 @@ fn page(id: &str, folder: &str) -> PagePath {
     }
 }
 
+/// The `localId` and the view of the video whose page is at `path`: the URL of the page from the site root, decoded.
+pub fn video_page(path: &str) -> Option<(&str, ViewName)> {
+    ViewName::ALL.into_iter().find_map(|view| {
+        let video = path.strip_suffix(view.folder())?.strip_suffix('/')?;
+        (!video.contains('/')).then_some((video, view))
+    })
+}
+
 /// The paths of the site of the videos with the ids `videos`.
 pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths {
     SitePaths {
@@ -138,6 +173,17 @@ mod tests {
         assert_eq!(views[1].href, "next%20steps%232/article/");
         assert_eq!(paths.playlists[0].href, "a%20b%23c/");
         assert_eq!(paths.playlists[0].file, "a b#c/index.html");
+    }
+
+    #[test]
+    fn the_page_of_each_view_gives_its_video_and_its_view() {
+        for view in ViewName::ALL {
+            let path = page("next", view.folder()).href;
+            assert_eq!(video_page(&path), Some(("next", view)));
+        }
+        for path in ["next", "next/article", "next/aula-mix/", "next/slides/article/", "a/next/"] {
+            assert_eq!(video_page(path), None, "{path}");
+        }
     }
 
     #[test]

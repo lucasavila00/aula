@@ -25,9 +25,9 @@ use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_contract::SiteVideo;
+use aula_site::{ViewName, video_page};
 
 use crate::answer::Failure;
-use crate::media::page_of;
 use crate::pages::view::Passed;
 use crate::server::Server;
 use crate::sites::{Played, VideoFile};
@@ -44,8 +44,8 @@ pub struct Opened {
 
 /// A file of a site that a link id opens.
 pub enum OpenedFile {
-    /// The page of the video.
-    Page(Played),
+    /// The page of a view of the video.
+    Page(ViewName, Played),
     /// A file of the video.
     File(VideoFile),
 }
@@ -147,10 +147,11 @@ impl Server {
         let site = if site == hash { Some(of_now) } else { self.site(site).await? };
         let Some(site) = site else { return Ok(None) };
         let Some(video) = site.linked(link_id) else { return Ok(None) };
-        Ok(if page_of(path) == Some(&video.id) {
-            Some(OpenedFile::Page(self.played(&site, video).await?))
-        } else {
-            self.file_of(video, path).await?.map(OpenedFile::File)
+        Ok(match video_page(path) {
+            Some((id, view)) if id == video.id => {
+                Some(OpenedFile::Page(view, self.played(&site, video).await?))
+            }
+            _ => self.file_of(video, path).await?.map(OpenedFile::File),
         })
     }
 }
