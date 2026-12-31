@@ -3,34 +3,39 @@
 //! goes in them has one escape rule ([`escape`]), and every document is blocks with one blank
 //! line between them and a line break at its end.
 
-/// `text` with its Markdown marks escaped: the characters that would change how a Markdown reader
-/// shows the words (`\`, `` ` ``, `*`, `_`, `[`, `]`, `#`, `>`, `|`, `~`), and a list or
-/// ordered-list start of the text (`- `, `+ `, `1. `, `1) `).
+/// `text` as one line of Markdown that a CommonMark reader shows as the same words. Two sorts of marks have a `\` before
+/// them:
+///
+/// - Everywhere: `\`, `` ` ``, `*`, `_`, `[`, `]`, `#`, `>`, `|`, `~`, `<` (a tag, a comment or a link) and `&` (an
+///   entity such as `&lt;`).
+/// - At the start: `-`, `+`, and the `.` or `)` after a number (a list or a line across the page).
+///
+/// Each run of spaces and line breaks is one space, as a reader shows it. So no line of the text can start a block.
 pub fn escape(text: &str) -> String {
+    let text = text.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
     let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if matches!(c, '\\' | '`' | '*' | '_' | '[' | ']' | '#' | '>' | '|' | '~') {
+    for (at, c) in text.char_indices() {
+        let starts_a_block = at == digits
+            && match c {
+                '-' | '+' => at == 0,
+                '.' | ')' => at > 0,
+                _ => false,
+            };
+        if starts_a_block
+            || matches!(c, '\\' | '`' | '*' | '_' | '[' | ']' | '#' | '>' | '|' | '~' | '<' | '&')
+        {
             out.push('\\');
         }
         out.push(c);
     }
-    let digits = out.chars().take_while(char::is_ascii_digit).count();
-    let mut rest = out[digits..].chars();
-    let starts_a_list = match (digits, rest.next(), rest.next()) {
-        (0, Some('-' | '+'), Some(space)) => space.is_whitespace(),
-        (1.., Some('.' | ')'), Some(space)) => space.is_whitespace(),
-        _ => false,
-    };
-    if starts_a_list {
-        out.insert(digits, '\\');
-    }
     out
 }
 
-/// `text` as a YAML double-quoted string: `\` and `"` escaped, so a value with a `:` or a `#`
-/// stays one string for a YAML reader.
+/// `text` as a YAML double-quoted string, in one line: a JSON string is one. So a `:`, a `#` or a line break of the text
+/// stays in the string.
 fn yaml_quoted(text: &str) -> String {
-    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+    serde_json::Value::from(text).to_string()
 }
 
 /// A Markdown document: its blocks, in order.
@@ -202,45 +207,47 @@ mod tests {
     }
 
     #[test]
-    fn the_markdown_marks_of_the_words_are_escaped() {
-        assert_eq!(escape("2 * 3 = 6"), "2 \\* 3 = 6");
-        assert_eq!(
-            escape("#tag _x_ [a](b) `c` \\d >q |p| ~s~"),
-            "\\#tag \\_x\\_ \\[a\\](b) \\`c\\` \\\\d \\>q \\|p\\| \\~s\\~"
-        );
-        // A list or ordered-list start of the text would not read as words.
-        assert_eq!(escape("- one"), "\\- one");
-        assert_eq!(escape("+ one"), "\\+ one");
-        assert_eq!(escape("1. one"), "1\\. one");
-        assert_eq!(escape("12) one"), "12\\) one");
-        // Only at the start, and only before a space.
-        assert_eq!(escape("a - b 1. c"), "a - b 1. c");
-        assert_eq!(escape("-1 and 1.5"), "-1 and 1.5");
-        assert_eq!(
-            video("T *x*", &[written("H [y]", &["a_b."])], None),
-            "# T \\*x\\*\n\n## 1. H \\[y\\]\n\na\\_b.\n"
-        );
+    fn each_text_has_its_marks_escaped() {
+        for (text, escaped) in [
+            ("Vec<T> <b>x</b> <!-- y -->", r"Vec\<T\> \<b\>x\</b\> \<!-- y --\>"),
+            ("&lt; is <, R&D", r"\&lt; is \<, R\&D"),
+            ("2 * 3 = 6", r"2 \* 3 = 6"),
+            ("#tag _x_ ![a](b) `c` \\d |p| ~s~", r"\#tag \_x\_ !\[a\](b) \`c\` \\d \|p\| \~s\~"),
+            // The start of a list, and a line across the page.
+            ("- one", r"\- one"),
+            ("+ one", r"\+ one"),
+            ("---", r"\---"),
+            ("-", r"\-"),
+            ("1. one", r"1\. one"),
+            ("12) one", r"12\) one"),
+            ("1.", r"1\."),
+            // Only at the start.
+            ("a - b + c 1. d", "a - b + c 1. d"),
+            // One line: a second line can be the mark of a heading or of a list, and four spaces are code.
+            ("    a\n===\n- b\n\nc  ", "a === - b c"),
+        ] {
+            assert_eq!(
+                video(text, &[written(text, &[text])], None),
+                format!("# {escaped}\n\n## 1. {escaped}\n\n{escaped}\n")
+            );
+            let site = [LlmsSection {
+                heading: text.into(),
+                videos: vec![video_of("a", text, Some(text)), video_of("b", text, None)],
+            }];
+            assert_eq!(
+                llms_txt(text, &site),
+                format!(
+                    "# {escaped}\n\n## {escaped}\n\n- [{escaped}](a/article/): Notice: {escaped}\n- [{escaped}](b/article/)\n"
+                )
+            );
+        }
     }
 
     #[test]
-    fn each_mark_is_escaped_in_a_title_and_in_a_paragraph() {
-        for mark in ["\\", "`", "*", "_", "[", "]", "#", ">", "|", "~"] {
-            let text = format!("a {mark} b");
-            let chapters = [written("H", &[&text])];
-            assert_eq!(
-                video(&text, &chapters, None),
-                format!("# a \\{mark} b\n\n## 1. H\n\na \\{mark} b\n"),
-                "{mark}"
-            );
-        }
-        for start in ["- a", "+ a", "1. a", "1) a"] {
-            let chapters = [written("H", &[start])];
-            let escaped = escape(start);
-            assert_ne!(escaped, start);
-            assert_eq!(
-                video(start, &chapters, None),
-                format!("# {escaped}\n\n## 1. H\n\n{escaped}\n")
-            );
-        }
+    fn a_line_break_of_a_notice_does_not_end_the_front_matter() {
+        assert_eq!(
+            video("T", &[], Some("a\n---\nb")),
+            "---\ntitle: \"T\"\nnotice: \"a\\n---\\nb\"\n---\n\n# T\n"
+        );
     }
 }
