@@ -348,7 +348,7 @@ export class Mobject1DMobject extends PMobjectMobject {
       length === 0
         ? [start]
         : Array.from(
-            engine().arange("Mobject1D", "the line (in steps of 1 / density)", 0, 1, this.epsilon / length),
+            engine().arange("Mobject1D", "the line (in steps of 1 / density)", [0, 1, this.epsilon / length]),
             (t): Point => add(start, mul(sub(end, start), t)),
           );
     return this.addPoints(points, color == null ? {} : { color });

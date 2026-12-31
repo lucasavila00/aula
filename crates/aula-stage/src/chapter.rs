@@ -806,7 +806,7 @@ impl Chapter {
         // The paragraph before ends now: its last frame is its slide (#1262).
         self.slide_empty_check();
         let place = self.here(place);
-        if !lead.is_finite() || lead < 0.0 {
+        if lead < 0.0 {
             return Err(Diagnostic::error("paragraph: lead must be a number of 0 or more")
                 .code("paragraph-bad-lead")
                 .at(place)
@@ -1342,7 +1342,7 @@ impl Chapter {
     pub fn hold(&mut self, place: &Location, seconds: Option<f64>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let moving = self.moving.is_some();
-        if seconds.is_some_and(|x| !x.is_finite() || x < 0.0 || (moving && x == 0.0)) {
+        if seconds.is_some_and(|x| x < 0.0 || (moving && x == 0.0)) {
             let message = if moving {
                 "s.wait: duration must be a number above 0"
             } else {
@@ -1445,7 +1445,7 @@ impl Chapter {
     pub fn play(&mut self, place: &Location, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
-        if play.run_time.is_some_and(|x| !x.is_finite() || x <= 0.0) {
+        if play.run_time.is_some_and(|x| x <= 0.0) {
             return Err(Diagnostic::error("s.play: runTime must be a number above 0")
                 .code("play-bad-runtime")
                 .at(place)

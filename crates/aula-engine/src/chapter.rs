@@ -18,7 +18,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
 use crate::mobject::{of, wrap};
-use crate::{color, num, run, take_all};
+use crate::{color, run, take_all};
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -107,7 +107,6 @@ pub(crate) fn seconds(
     least: f64,
     expected: &str,
 ) -> Result<f64, Diagnostic> {
-    let x = num(label, param, x)?;
     if x < least || (least > 0.0 && x <= 0.0) {
         return Err(crate::convert::err_code(
             format!("{label}: {param} must be {expected}; got the number {}", js_number(x)),

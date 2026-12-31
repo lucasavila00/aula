@@ -151,6 +151,8 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 
 The engine is wasm32. A scene over a limit gets an error at the call, with the fix. A narration over its limit is the error `narration-too-long` of the video.
 
+A number that you give is finite: `NaN` or `Infinity` is the error `bad-argument` at the call. `plot` and `StreamLines` leave out a place where your function has no value, as `1 / x` at 0.
+
 | Limit | Value | Fix |
 | --- | --- | --- |
 | Nested groups | 500 | One flat group. |

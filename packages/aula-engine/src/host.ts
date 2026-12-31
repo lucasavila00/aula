@@ -30,9 +30,10 @@ export interface EngineHost {
 export const isFullStack = (error: unknown): boolean =>
   error instanceof RangeError && error.message.includes("call stack");
 
-const isPoint = (v: unknown): v is Point => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number";
+/** Two numbers, finite or not. */
+const isPair = (v: unknown): v is Point => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number";
 
-const isNumber = (v: unknown): v is number => typeof v === "number";
+const isPoint = (v: unknown): v is Point => isPair(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]);
 
 const isFiniteNumber = (v: unknown): v is number => Number.isFinite(v);
 
@@ -70,7 +71,8 @@ export function engineHost(): EngineHost {
     const ran = run(id, args);
     if (ran == null) return undefined;
     if (is(ran.value)) return ran.value;
-    kept ??= { error: aulaError(`${name}: returned ${String(ran.value)} for ${at}`, hint) };
+    const text = isPair(ran.value) ? `[${ran.value.join(", ")}]` : String(ran.value);
+    kept ??= { error: aulaError(`${name}: returned ${text} for ${at}`, hint) };
     return undefined;
   };
 
@@ -102,10 +104,28 @@ export function engineHost(): EngineHost {
           isPoint,
           "a point function",
           `the point [${p.join(", ")}]`,
-          "a point function returns a point: [x, y], two numbers",
+          "a point function returns a point: [x, y], two finite numbers",
         ),
+      callField: (id, p) => {
+        const value = valueOf(
+          id,
+          [p],
+          isPair,
+          "a field function",
+          `the point [${p.join(", ")}]`,
+          "a field function returns a vector: [x, y], two numbers",
+        );
+        return isPoint(value) ? value : undefined;
+      },
       callNumber: (id, x) =>
-        valueOf(id, [x], isNumber, "a number function", `x = ${String(x)}`, "a number function returns a number"),
+        valueOf(
+          id,
+          [x],
+          isFiniteNumber,
+          "a number function",
+          `x = ${String(x)}`,
+          "a number function returns a finite number",
+        ),
       callRate: (id, t) =>
         valueOf(
           id,
@@ -122,7 +142,7 @@ export function engineHost(): EngineHost {
           (v): v is Point[] => Array.isArray(v) && v.length === starts.length && v.every(isPoint),
           "pathFunc",
           `t = ${String(t)}`,
-          "a path function returns one point [x, y] for each start point",
+          "a path function returns one point [x, y], two finite numbers, for each start point",
         ),
       dropCallback: (id) => void table.delete(id),
       reportPanic: (message) => {

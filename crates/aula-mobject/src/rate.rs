@@ -291,9 +291,6 @@ impl Named {
         let Some(x) = argument else {
             return Ok(Rc::new(self.function()));
         };
-        if !x.is_finite() {
-            return Err(format!("the argument of {self:?} must be a finite number; got {x}"));
-        }
         let f: Rc<dyn Fn(f64) -> f64> = match self {
             Named::Smooth => Rc::new(move |t| smooth_with(t, x)),
             Named::RushInto => Rc::new(move |t| rush_into_with(t, x)),
@@ -543,7 +540,6 @@ mod tests {
         // None is the default, and 10 is the default inflection.
         assert_eq!(Named::Smooth.at(0.3, None).unwrap(), at(Named::Smooth, 0.3, 10.0));
         assert!(Named::Linear.at(0.5, Some(2.0)).is_err());
-        assert!(Named::Smooth.at(0.5, Some(f64::NAN)).is_err());
     }
 
     #[test]
