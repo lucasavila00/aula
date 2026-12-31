@@ -19,11 +19,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
-use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts};
+use crate::lexicon::{
+    self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts, unread_words,
+};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
 use crate::text::Reader;
-use crate::unclear::{UnclearWord, unclear, unread_words};
+use crate::unclear::{UnclearWord, unclear};
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -333,15 +335,20 @@ impl Read {
         }
     }
 
-    /// The error of each word that no rule of aula reads, the error of each sentence of `line`, the cue of this text, that is
-    /// too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose reading is not clear.
+    /// The error of each part of the text with no clear words, the error of each sentence of `line`, the cue of this text,
+    /// that is too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose reading is not
+    /// clear.
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
-        let unread = unread_words(&self.spoken().words, reader.front_end).into_iter();
-        let mut problems: Vec<_> =
-            unread.map(|(word, problem)| problem.at_opt(self.place_of(word))).collect();
+        let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
+        let unread = unread_words(&words, reader.front_end);
         let mut guesses = vec![];
+        let mut too_long = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
+            // A sentence with an error has no sound.
+            if unread.iter().any(|(word, _)| (start..end).contains(word)) {
+                continue;
+            }
             let text = line.words[start..end].join(" ");
             let problem = match reader.read(&text) {
                 Err(error) => Some(error),
@@ -350,9 +357,11 @@ impl Read {
                     speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes)
                 }
             };
-            problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));
+            too_long.extend(problem.map(|problem| (start, problem)));
         }
-        (problems, unclear(&line.words, &guesses, reader.front_end))
+        let problems = unread.into_iter().chain(too_long);
+        let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
+        (problems.collect(), unclear(&line.words, &guesses, reader.front_end))
     }
 
     /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
@@ -524,7 +533,7 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 ///
 /// # Errors
 ///
-/// `text` has no words or a word that no rule of aula reads, or `ipa` is not correct.
+/// `text` has no words or a part with no clear words, or `ipa` is not correct.
 pub fn sentences_of(
     text: &str,
     ipa: &[WordSounds],
@@ -532,7 +541,8 @@ pub fn sentences_of(
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     let front_end = FrontEnd::of(language);
     let words = lexicon::of_server(text, ipa, front_end)?;
-    if let Some((_, problem)) = unread_words(&words, front_end).into_iter().next() {
+    let written: Vec<&str> = words.iter().map(String::as_str).collect();
+    if let Some((_, problem)) = unread_words(&written, front_end).into_iter().next() {
         return Err(problem);
     }
     let spoken = words.join(" ");

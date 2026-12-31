@@ -8,15 +8,11 @@ cauchy	kˈəʊʃi
 changelog	ʧˈeɪnʤ lˈɒɡ
 config	kˈɒnfɪɡ
 configs	kˈɒnfɪɡz
-cos	kˈɒz
-csc	kˈəʊsɛk
 enum	ˈiːnəm
 gflops	ɡˈɪɡəflɒps
 guid	ɡˈuːɪd
 hz	hˈɜːts
-ide	ˌaɪdˌiːˈiː
 ieee	ˌaɪ tɹˈɪpəl ˈiː
-io	ˌaɪˈəʊ
 ipv4	ˌaɪpˌiːvˈiː fˈɔː
 ipv6	ˌaɪpˌiːvˈiː sˈɪks
 isize	ˈaɪ sˈaɪz
@@ -35,7 +31,6 @@ readme	ɹˈiːd mˌiː
 relu	ɹˈeɪluː
 sgn	sˈɪɡnəm
 simd	sˈɪmdiː
-sin	sˈaɪn
 sinh	ʃˈaɪn
 sqrt	skwˈɛə ɹˈuːt
 stderr	stˈændəd ˈɛɹə
@@ -53,19 +48,87 @@ yaml	jˈæməl
 yml	jˈæməl
 css	sˌiːˌɛsˈɛs
 fps	ˌɛfpˌiːˈɛs
+pdf	pˌiːdˌiːˈɛf
+png	pˌiːˌɛnʤˈiː
+svg	ˌɛsvˌiːʤˈiː
+txt	tˌiːˌɛkstˈiː
+NaN	nˈæn
+OS	ˌəʊˈɛs
+QUIC	kwˈɪk
+csc	kˈəʊsɛk
+IDE	ˌaɪdˌiːˈiː
+IO	ˌaɪˈəʊ
 js	ʤˌeɪˈɛs
 jsx	ʤˌeɪˌɛsˈɛks
 md	ˌɛmdˈiː
 mp	ˌɛmpˈiː
-pdf	pˌiːdˌiːˈɛf
-png	pˌiːˌɛnʤˈiː
 py	pˈaɪ
 rs	ˌɑːˈɛs
-svg	ˌɛsvˌiːʤˈiː
 ts	tˌiːˈɛs
 tsx	tˌiːˌɛsˈɛks
-txt	tˌiːˌɛkstˈiː
-uk	jˌuːkˈeɪ
-NaN	nˈæn
-OS	ˌəʊˈɛs
-QUIC	kwˈɪk
+UK	jˌuːkˈeɪ
+.NET	dˈɒt nˈɛt
+2D	tˌuːdˈiː
+3D	θɹˌiːdˈiː
+3G	θɹˌiːʤˈiː
+4G	fˌɔːʤˈiː
+4K	fˌɔːkˈeɪ
+5G	fˌaɪvʤˈiː
+C#	sˌiːʃˈɑːp
+C++	sˌiː plˌʌs plˈʌs
+F#	ˌɛfʃˈɑːp
+GPT-4o	ʤˌiːpˌiːtˈiː fˌɔːɹˈəʊ
+I/O	ˌaɪˈəʊ
+N/A	ˌɛnˈeɪ
+TCP/IP	tˌiːsˌiːpˈiː ˌaɪpˈiː
+jpg	ʒˌɔtɐpˌeʒˈe
+pdf	pˌedˌeˈɛfɪ
+png	pˌeˌenɪʒˈe
+svg	ˌɛsɪvˌeʒˈe
+txt	tˌeʃˌistˈe
+yml	ˌipsilˌõˌemɪˈɛlɪ
+js	ʒˌɔtɐˈɛsɪ
+md	ˌemɪdˈe
+py	pˈaj
+rs	ˌɛxɪˈɛsɪ
+ts	tˌeˈɛsɪ
+.NET	dˈɔʧɪ nˈɛʧɪ
+2D	dˌojzdˈe
+3D	tɾˌeʒdˈe
+3G	tɾˌeʒʒˈe
+4G	kwˌatɾʊʒˈe
+4K	kwˌatɾʊkˈa
+5G	sˌĩkʊʒˈe
+C#	sˌeʃˈaxpɪ
+C++	sˌe mˌajz mˈajs
+F#	ˌɛfɪʃˈaxpɪ
+GPT-4o	ʒˌepˌetˈe kwˌatɾʊˈɔ
+I/O	ˌajˈow
+N/A	ˌenɪˈa
+TCP/IP	tˌesˌepˈe ipˈe
+css	sˌeˌeseˈese
+jpg	xˌotapˌexˈe
+pdf	pˌedˌeˈefe
+png	pˌeˌenexˈe
+svg	ˌesebˌexˈe
+txt	tˌeˌekistˈe
+yml	ʝˌeˌemeˈele
+js	xˌotaˈese
+md	ˌemedˈe
+py	pˈaj
+rs	ˌereˈese
+ts	tˌeˈese
+.NET	dˈot nˈet
+2D	dˌosdˈe
+3D	tɾˌesdˈe
+3G	tɾˌesxˈe
+4G	kwˌatɾoxˈe
+4K	kwˌatɾokˈa
+5G	sˌinkoxˈe
+C#	sˌeʃˈaɾp
+C++	sˌe mˌas mˈas
+F#	ˌefeʃˈaɾp
+GPT-4o	xˌepˌetˈe kwˌatɾoˈo
+I/O	ˌajˈow
+N/A	ˌeneˈa
+TCP/IP	tˌesˌepˈe ipˈe

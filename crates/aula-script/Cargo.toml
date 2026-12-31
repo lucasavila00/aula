@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
-aula-spoken.workspace = true
+aula-text-to-words.workspace = true
 aula-timing.workspace = true
 serde = { version = "1", features = ["derive"] }
 

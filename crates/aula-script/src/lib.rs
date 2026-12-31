@@ -29,7 +29,7 @@
 //!
 //! | Work | Who does it |
 //! | --- | --- |
-//! | The marks and the short words of each language | `aula-spoken` |
+//! | The marks and the short words of each language | `aula-text-to-words` |
 //! | Change a text into phonemes and into speech, and find the problems of the text | `aula-narration` |
 //! | Put the sentences of a paragraph one after the other, with the place of each word in their speech | `aula-narration` |
 //! | Keep the text and the times of a chapter as data | `aula-timing` |

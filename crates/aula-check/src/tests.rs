@@ -87,7 +87,6 @@ fn model() -> CheckedVideo {
     paragraph.unclear.push(WordNote {
         word: "GB".into(),
         kind: UnclearKind::Unknown,
-        reading: None,
         uses: 2,
         place: Some(at("a.ts", 4, 1)),
     });
@@ -110,9 +109,8 @@ fn model() -> CheckedVideo {
         title: "Squares".into(),
         findings: vec![],
         notes: vec![WordNote {
-            word: "sin".into(),
-            kind: UnclearKind::Ambiguous,
-            reading: Some("sine".into()),
+            word: "Manim".into(),
+            kind: UnclearKind::Unsure,
             uses: 3,
             place: None,
         }],
@@ -146,8 +144,8 @@ fn the_text_of_a_timeline() {
     assert_eq!(
         shown(&model()),
         "# Squares
-              note[ambiguous]: \"sin\": the context decides its reading, and the lexicon says \"sine\"
-              fix: give the word its reading with pronounce or in the video lexicon
+              note[unsure]: \"Manim\": aula is not sure how it sounds here
+              fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
 
 ## 01-a
 Metaphor: a square
@@ -156,7 +154,6 @@ Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
-              fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
     5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)

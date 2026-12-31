@@ -223,7 +223,7 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-script",
- "aula-spoken",
+ "aula-text-to-words",
  "aula-timing",
 ]
 
@@ -490,7 +490,7 @@ dependencies = [
  "aula-media",
  "aula-script",
  "aula-sound",
- "aula-spoken",
+ "aula-text-to-words",
  "aula-timing",
  "aula-voice-g2p",
  "aula-voice-tts",
@@ -599,7 +599,7 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
- "aula-spoken",
+ "aula-text-to-words",
  "aula-timing",
  "serde",
 ]
@@ -635,16 +635,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-spoken"
-version = "0.1.0"
-
-[[package]]
 name = "aula-stage"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
  "aula-mobject",
  "aula-timing",
+]
+
+[[package]]
+name = "aula-text-to-words"
+version = "0.1.0"
+dependencies = [
+ "regex-lite",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -660,7 +664,7 @@ name = "aula-voice-g2p"
 version = "0.1.0"
 dependencies = [
  "aula-kernels",
- "aula-spoken",
+ "aula-text-to-words",
  "fancy-regex",
  "libm",
  "serde_json",

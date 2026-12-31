@@ -37,7 +37,7 @@ The program `narration-types` writes the types that the project reads as TypeScr
 
 | Work | Who does it |
 | --- | --- |
-| Write a number as words | `aula-spoken` |
+| Write a number as words | `aula-text-to-words` |
 | Run the two models | `aula-voice-g2p` (text to phonemes) and `aula-voice-tts` (phonemes to sound) |
 | Read the standard IPA of an author | `aula-voice-g2p`, which has the table of the phonemes |
 | The list of the voices and of their files | `aula-voices` |

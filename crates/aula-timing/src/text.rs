@@ -46,21 +46,20 @@ pub fn written(parts: &[SayPart]) -> String {
     parts.iter().map(|part| part.text.as_str()).collect()
 }
 
-/// The byte length of the inline form (`[word](/sounds/)`) at the start of `text`, if
-/// it starts with one. The word has no space and no square bracket; the sounds have no `/`. The voices find the same form
-/// with `aula_spoken::inline_form`: this crate has no rules of a language, because a change of one would compile the
-/// chapter run again. A test of aula-script compares the two.
-fn inline_len(text: &str) -> Option<usize> {
+/// The word, the sounds and the byte length of the inline form (`[word](/sounds/)`) at the start of `text`, if it starts with
+/// one. The word has no space and no square bracket; the sounds have no `/`.
+pub fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
     let after = rest[close..].strip_prefix("](/")?;
     let end = after.find('/')?;
-    after[end + 1..].starts_with(')').then(|| 1 + close + 3 + end + 2)
+    let form = (&rest[..close], &after[..end], 1 + close + 3 + end + 2);
+    after[end + 1..].starts_with(')').then_some(form)
 }
 
 /// True when `word` has the inline form (`[word](/sounds/)`) in it.
 pub fn has_inline_form(word: &str) -> bool {
-    word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
+    word.char_indices().any(|(i, _)| inline_form(&word[i..]).is_some())
 }
 
 /// The words of a narration text: its runs with no space. The inline form
@@ -91,7 +90,7 @@ pub(crate) fn word_spans(text: &str) -> Vec<(usize, &str)> {
         if open.is_none() {
             open = Some(i);
         }
-        i += inline_len(rest).unwrap_or(c.len_utf8());
+        i += inline_form(rest).map_or(c.len_utf8(), |(_, _, length)| length);
     }
     if let Some(b) = open {
         out.push((b, &text[b..]));

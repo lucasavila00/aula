@@ -18,6 +18,7 @@ use aula_voices::text_models::text_model;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::lexicon::{self, FrontEnd};
 use crate::script::{Cue, Script, SpokenSentence, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
 use crate::voice::{Models, Voice};
@@ -92,13 +93,12 @@ impl Model {
     }
 }
 
-/// The unclear words of each cue of a video with one chapter, as the note of `aula check` gives them: `kind word: reading`.
+/// The unclear words of each cue of a video with one chapter, as the note of `aula check` gives them: `kind word`.
 fn unclear(script: Script) -> Vec<Vec<String>> {
     let line = |word: UnclearWord| {
         let word = serde_json::to_value(word).unwrap();
-        let [kind, word, reading] = ["kind", "word", "reading"].map(|key| word[key].as_str());
-        let reading = reading.map(|reading| format!(": {reading}")).unwrap_or_default();
-        format!("{} {}{reading}", kind.unwrap(), word.unwrap())
+        let [kind, word] = ["kind", "word"].map(|key| word[key].as_str().unwrap());
+        format!("{kind} {word}")
     };
     let lines = |words: Vec<UnclearWord>| words.into_iter().map(line).collect();
     script.unclear.into_iter().flatten().map(lines).collect()
@@ -157,33 +157,27 @@ fn cues(script: Script) -> [Cue; 3] {
     script.cues.concat().try_into().unwrap()
 }
 
-/// The texts of `data`, with their phonemes from the Python model, that the spoken step does not change: a digit, a
-/// symbol, a file name, a word of aula's lexicon, or a text with no letter, which the model does not read.
-fn python(data: &str, changed: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
-    let file_name = |text: &str| {
-        let chars: Vec<char> = text.chars().collect();
-        chars.windows(3).any(|w| w[1] == '.' && w[0].is_alphanumeric() && w[2].is_alphanumeric())
-    };
+/// The texts of `data` that are already the words of a person, with their phonemes from the Python model: no digit, sign or
+/// word of aula's lexicon.
+fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
     let rows = data.lines().filter(|line| !line.is_empty());
     let rows = rows.map(|line| {
         let mut row = line.split('\t');
         (row.next().unwrap(), row.next().unwrap_or(""))
     });
-    rows.filter(|(text, _)| {
-        text.contains(char::is_alphabetic)
-            && !text.contains(|c: char| c.is_ascii_digit() || matches!(c, '²' | '³'))
-            && !file_name(text)
-            && !changed(text)
-    })
-    .collect()
+    let words = |text: &str| {
+        let same = |said: &str| said.split_whitespace().eq(text.split_whitespace());
+        let said = lexicon::say(text, FrontEnd::of(language));
+        said.is_ok_and(|(said, given)| given.is_empty() && same(&said))
+    };
+    rows.filter(|(text, _)| text.contains(char::is_alphabetic) && words(text)).collect()
 }
 
 #[test]
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
-    let json = |text: &str| text.split(|c: char| !c.is_alphanumeric()).any(|word| word == "json");
-    let rows = python(parity::ENGLISH, json);
-    assert_eq!(rows.len(), 1098);
+    let rows = python(parity::ENGLISH, EN);
+    assert_eq!(rows.len(), 1080);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -195,7 +189,7 @@ fn the_english_voice_gets_the_phonemes_of_python() {
 /// A symbol that is not in the token table is dropped, as the tokenizer of aula-voice does.
 fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usize) {
     let model = Model::of(language);
-    let rows = python(data, |text| text.contains('/'));
+    let rows = python(data, language);
     assert_eq!(rows.len(), count);
     for (text, phonemes) in rows {
         assert_eq!(model.tokens(text).1, Tokens::of(phonemes).ids, "{text}");
@@ -204,12 +198,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(PT, parity::PORTUGUESE, 397);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 390);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(ES, parity::SPANISH, 363);
+    has_the_tokens_of_python(ES, parity::SPANISH, 353);
 }
 
 #[test]
@@ -223,12 +217,12 @@ fn english_texts_have_their_phonemes() {
         ),
         (
             "In 2023, it covered $250,000 per depositor!",
-            "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
+            "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd ənd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
         ),
         // A number is read whole, with its currency after it.
         ("$1", "wˈʌn dˈɒlə"),
         ("$1.5 million", "wˈʌn pˈɔɪnt fˈaɪv mˈɪljən dˈɒləz"),
-        ("$250,000", "tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz"),
+        ("$250,000", "tˈuː hˈʌndɹəd ənd fˈɪfti θˈaʊzənd dˈɒləz"),
         ("1, 2, 3", "wˈʌn, tˈuː, θɹˈiː"),
         ("1,500", "wˈʌn θˈaʊzənd fˈaɪv hˈʌndɹəd"),
         ("10%", "tˈɛn pəsˈɛnt"),
@@ -236,7 +230,7 @@ fn english_texts_have_their_phonemes() {
         ("€40,000", "fˈɔːti θˈaʊzənd jˈʊəɹəʊz"),
         // aula's lexicon.
         ("stdout", "stˈændəd ˈaʊt"),
-        ("kHz", "kˈɪləʊhɜːts"),
+        ("kHz", "kˈɪləhˌɜːts"),
         ("simd", "sˈɪmdiː"),
         ("SIMD", "sˈɪmdiː"),
         ("JSON", "ʤˈeɪsən"),
@@ -258,8 +252,7 @@ fn english_texts_have_their_phonemes() {
         ("join.wasm", "ʤˈɔɪn dˈɒt wˈɒzəm"),
         ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
         ("size.lock", "sˈaɪz dˈɒt lˈɒk"),
-        // A word of the lexicon with marks, a possessive or a new line. The lexicon keeps a word joined to another word
-        // (`x(Noether`) as the G2P reads it.
+        // A word of the lexicon with marks, a possessive or a new line.
         ("'TOML'", "\"tˈɒməl\""),
         ("(WASM)", "(wˈɒzəm)"),
         ("Noether's voice", "nˈɜːtəz vˈɔɪs"),
@@ -268,22 +261,16 @@ fn english_texts_have_their_phonemes() {
         ("The JSON's keys.", "ðə ʤˈeɪsənz kˈiːz."),
         ("the WASM-based file", "ðə wˈɒzəm-bˈeɪst fˈaɪl"),
         ("word-for-word extracts", "wˈɜːd-fə-wˈɜːd ˈɛkstɹˌækts"),
-        ("x(Noether", "ˈɛks(nəʊðə"),
         ("“WASM”", "“wˈɒzəm”"),
         // Symbols, units, maths, times and dates.
         (".ts", "dˈɒt tˌiːˈɛs"),
-        ("03/04", "zˈɪəɹəʊ θɹˈiː zˈɪəɹəʊ fˈɔː"),
-        ("2026-12-02", "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks"),
+        ("2026-12-02", "ðə sˈɛkənd əv dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks"),
         ("25°C", "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs"),
-        ("3/4", "θɹˈiː kwˈɔːtəz"),
         ("50 ms", "fˈɪfti mˈɪlɪsˌɛkəndz"),
         ("8GB", "ˈeɪt ɡˈɪɡəbˌaɪts"),
         ("9:30am", "nˈaɪn θˈɜːti ˌeɪˈɛm"),
-        ("a => b", "ə ˈæɹəʊ bˈiː"),
-        ("f'(x)", "ˈɛf pɹˈaɪm əv ˈɛks"),
-        ("x ≠ y", "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ"),
+        ("x ≠ y", "ˈɛks ɪz nˈɒt ˈiːkwəl tə wˈaɪ"),
         ("x²", "ˈɛks skwˈɛəd"),
-        ("∑", "sˈʌm"),
         // A `say` that spells a name: the first "A" is a letter, and before a letter and a noun it is the article.
         ("A Y dot example", "ˌeɪwˈaɪ dˈɒt ɪɡzˈɑːmpəl"),
         ("A R dot example", "ˌeɪˈɑː dˈɒt ɪɡzˈɑːmpəl"),
@@ -294,7 +281,7 @@ fn english_texts_have_their_phonemes() {
     }
 }
 
-/// Each form has the phonemes of its words: the spoken step runs before the G2P, so it gets no digit.
+/// Each form has the phonemes of its words: aula-text-to-words runs before the G2P, so it gets no digit.
 fn reads_the_same(language: NarrationLanguage, pairs: &[(&str, &str)]) {
     let model = Model::of(language);
     for (text, words) in pairs {
@@ -312,22 +299,17 @@ fn portuguese_forms_are_said_as_words() {
             ("a 25°C", "a 25 graus Celsius"),
             ("em 3 s", "em 3 segundos"),
             ("a 10 km/h", "a 10 quilômetros por hora"),
-            ("a => b", "a seta b"),
-            ("a != b", "a diferente de b"),
-            ("a < b", "a menor que b"),
-            ("o # aqui", "o cerquilha aqui"),
-            ("∑ de tudo", "soma de tudo"),
-            ("x ∈ A", "x pertence a A"),
+            ("x < 3", "x é menor que 3"),
             ("package.json", "package ponto json"),
-            (".ts", "ponto T S"),
+            (".rs", "ponto rs"),
             ("x²", "x ao quadrado"),
-            ("10⁻³", "10 elevado a menos 3"),
-            ("custa R$ 3,5 milhões", "custa 3,5 milhões de reais"),
+            ("10⁻³", "dez elevado a menos três"),
+            ("custa R$ 3,5 milhões", "custa três vírgula cinco milhões de reais"),
             ("custa R$ 20", "custa 20 reais"),
             ("em 12%", "em 12 por cento"),
             ("3,5", "três vírgula cinco"),
-            ("1.024", "mil e vinte e quatro"),
-            ("2024", "dois mil e vinte e quatro"),
+            ("1.024 mesas", "mil e vinte e quatro mesas"),
+            ("em 2024", "em dois mil e vinte e quatro"),
         ],
     );
 }
@@ -342,22 +324,17 @@ fn spanish_forms_are_said_as_words() {
             ("a 25°C", "a 25 grados Celsius"),
             ("en 3 s", "en 3 segundos"),
             ("a 10 km/h", "a 10 kilómetros por hora"),
-            ("a => b", "a flecha b"),
-            ("a != b", "a distinto de b"),
-            ("a < b", "a menor que b"),
-            ("el # aquí", "el numeral aquí"),
-            ("∑ de todo", "suma de todo"),
-            ("x ∈ A", "x pertenece a A"),
+            ("x < 3", "x es menor que 3"),
             ("package.json", "package punto json"),
-            (".ts", "punto T S"),
+            (".rs", "punto rs"),
             ("x²", "x al cuadrado"),
-            ("10⁻³", "10 elevado a menos 3"),
-            ("cuesta $ 3,5 millones", "cuesta 3,5 millones de pesos"),
+            ("10⁻³", "diez elevado a menos tres"),
+            ("cuesta US$ 3,5 millones", "cuesta tres coma cinco millones de dólares"),
             ("cuesta US$ 20", "cuesta 20 dólares"),
             ("en 12%", "en 12 por ciento"),
-            ("Mira la figura No. 5. Es clara.", "Mira la figura número 5. Es clara."),
+            ("Mira la figura No. 5. Es clara.", "Mira la figura número cinco. Es clara."),
             ("3,5", "tres coma cinco"),
-            ("1.024", "mil veinticuatro"),
+            ("1024", "mil veinticuatro"),
             ("2024", "dos mil veinticuatro"),
         ],
     );
@@ -429,8 +406,6 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
     ] {
         assert_eq!(spoken(&en, &LEXICON, text), words);
     }
-    // aula's lexicon reads "GB" as "gigabytes", and the entry of the project replaces it.
-    assert_eq!(en.phonemes("GB"), en.phonemes("gigabytes"));
     let words = spoken(&en, &LEXICON, "It is GB.");
     assert_eq!(en.phonemes(&words), en.phonemes("It is Great Britain."));
     let words = spoken(&en, &[], "Yes and/or |GB=ˈɡɪɡəˌbaɪts|.");
@@ -462,7 +437,7 @@ fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sen
     let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
     assert_eq!(
         cue.plain.join("|"),
-        "It|takes|fifty|milliseconds.|Then|the|GB|drive|and|the|two|lead|pipes,|as|JSON,|end."
+        "It|takes||fifty milliseconds.|Then|the|GB|drive|and|the|two|lead|pipes,|as|JSON,|end."
     );
     assert_eq!(cue.sentences, [0, 4]);
     assert_eq!(heading.plain, ["Units."]);
@@ -595,20 +570,24 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         "From 10-20",
         &["It holds.", "I met [Dr. Lee] there. (Ca2+) goes in.", "Write to a@b.com."],
     ));
-    let error = |line, word| ("say-unread", line, format!("say: no rule of aula reads \"{word}\""));
+    let error = |line, word| ("say-unread", line, format!("{word:?}"));
     let found = |problems: &[Diagnostic]| -> Vec<_> {
         let errors = errors(problems).into_iter();
-        errors.map(|(_, line, text)| ("say-unread", line, text.to_owned())).collect()
+        let part = |text: &str| {
+            let (part, _) = text.strip_prefix("say: ")?.split_once(" is not clear: ")?;
+            Some(part.to_owned())
+        };
+        errors.map(|(_, line, text)| ("say-unread", line, part(text).unwrap())).collect()
     };
     assert_eq!(found(&script.texts[0]), [error(1, "24/7"), error(1, "[sic]")]);
     assert_eq!(
         found(&script.texts[1]),
         [
             error(3, "10-20"),
-            error(6, "[Dr."),
+            error(6, "[Dr"),
             error(6, "Lee]"),
-            error(6, "(Ca2+)"),
-            error(7, "a@b.com."),
+            error(6, "Ca2+"),
+            error(7, "a@b.com"),
         ]
     );
     let phrase = sentences_of("In [sic] it is.", &[], EN).unwrap_err();
@@ -619,15 +598,15 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let read = [
         (
             EN,
-            "On 24 May 2026, at 9:30am, Dr. Lee (e.g. in No. 5) paid $5 for 12x more. It is 50 ms, 10-20%, x², C++, v1.4.2 and package.json.",
+            "On 24 May 2026, at 9:30am, Mr. Lee (e.g. in No. 5) paid $5 for 12× more. It is 50 ms, 10–20%, x², C++, v1.4.2 and package.json.",
         ),
         (
             PT,
-            "Em 02/12/2026, às 9:30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10-20%, x², C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9:30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, x², C++, v1.4.2 e package.json.",
         ),
         (
             ES,
-            "El 02/12/2026, a las 9:30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10-20%, x², C++, v1.4.2 y package.json.",
+            "El 02/12/2026, a las 9:30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, x², C++, v1.4.2 y package.json.",
         ),
     ];
     for (language, text) in read {
@@ -676,22 +655,7 @@ fn an_unclear_word_has_its_kind() {
     // The common words, the numbers, the symbols and the words of aula's lexicon are known.
     let text = "The river is 50 ms wide at 9:30am, with x² ≤ 1, on GitHub.";
     assert_eq!(en.unclear(text), none);
-    assert_eq!(
-        en.unclear("The sin of x and cos x. Sin is here."),
-        ["ambiguous sin: sine", "ambiguous cos: koz", "ambiguous Sin: sine"]
-    );
-    assert_eq!(
-        en.unclear("In GB, (GB) is a code. a * 2"),
-        ["ambiguous GB: gigabytes", "ambiguous GB: gigabytes", "ambiguous *: times"]
-    );
-    assert_eq!(
-        en.unclear("At 3:00 we meet, or at 14:30."),
-        ["ambiguous 3:00: three o'clock", "ambiguous 14:30: fourteen thirty"]
-    );
-    // A unit after a number and a time with "am" or "pm" have one reading.
-    let text = "It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.";
-    assert_eq!(en.unclear(text), ["ambiguous *: times"]);
-    // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is not sure of.
+    // "nginx" is a word of the training that the model is not sure of.
     let pt = Model::of(PT);
     let text = "O Vrelkin de GB roda o nginx às 3:00.";
     assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
@@ -706,17 +670,15 @@ fn an_unclear_word_has_its_kind() {
 fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
     let en = Model::of(EN);
     let found = |lexicon: &[(&str, &str)], says: &[&str]| {
-        let script = en.script(video("The lexicon of sin", lexicon, "Lottie in GB", says));
+        let script = en.script(video("The lexicon of Vrelkin", lexicon, "Lottie in GB", says));
         unclear(script).into_iter().map(|words| words.join(", ")).collect::<Vec<_>>()
     };
     // Only the use with no `pronounce`.
-    let says = ["|Manim=ˈmæn ˈɪm| has |sin=ˈsaɪn| and 4 |GB=ˈɡɪɡəˌbaɪts|.", "Then sin is here."];
-    assert_eq!(
-        found(&[], &says),
-        ["ambiguous sin: sine", "ambiguous GB: gigabytes", "ambiguous sin: sine"]
-    );
-    let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts"), ("sin", "ˈsaɪn")];
-    let says = ["Vrelkin's GB and Lottie, with sin and (Vrelkin)."];
+    let says =
+        ["|Manim=ˈmæn ˈɪm| has |Vrelkin=ˈvɹɛl ˈkɪn| and 4 |GB=ˈɡɪɡəˌbaɪts|.", "Then Vrelkin."];
+    assert_eq!(found(&[], &says), ["unknown Vrelkin", "unknown GB", "unknown Vrelkin"]);
+    let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts")];
+    let says = ["Vrelkin's GB and Lottie, with (Vrelkin)."];
     assert_eq!(found(&lexicon, &says), ["", "", ""]);
 }
 

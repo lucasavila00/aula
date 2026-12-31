@@ -147,7 +147,7 @@ const AULA: Readonly<Record<string, Separate>> = {
   "crates/aula-script": {
     kind: "logic",
     whySeparate:
-      "The engine, the voice module of the page and the native programs use it. In aula-narration, the first two would get the model that reads text. In aula-spoken, the text tool of aula-voice (another repository) would get the types of the contract and of the times, which it does not use.",
+      "The engine, the voice module of the page and the native programs use it. In aula-narration, the first two would get the model that reads text. In aula-text-to-words, the text tool of aula-voice (another repository) would get the types of the contract and of the times, which it does not use.",
     whyThisBoundary:
       "It has the times that need no model: the estimate from the text, the sentences, and the start and the end of the sound in samples. What needs the readings of the words, the answer of a model or the speech of each sentence is in aula-narration.",
   },
@@ -165,19 +165,19 @@ const AULA: Readonly<Record<string, Separate>> = {
     whyThisBoundary:
       "It has the music with the list of its tracks, the mix, the loudness, the rate, the speed and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
   },
-  "crates/aula-spoken": {
-    kind: "library",
-    whySeparate:
-      "The text model, the engine and the voice module of the page use it. In aula-voice-g2p, the engine and the page would get the text model. In aula-script, the text tool of aula-voice (another repository) would get the types of the contract and of the times: it builds aula-voice-g2p to make its texts as aula does.",
-    whyThisBoundary:
-      "It has the rules and the tables that write a text as words, with the marks of a sentence. Text goes in and text comes out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
-  },
   "crates/aula-stage": {
     kind: "logic",
     whySeparate:
       "It has about 3,400 lines. In aula-mobject, each change of how a chapter runs would compile the 16,300 lines of the shapes again. In aula-scene, each change of the scene file would compile the chapter run again.",
     whyThisBoundary:
       "It moves the shapes on the words of a chapter and checks the result. It gives each step to a `FrameSink` and does not know what keeps it. So the form of the scene file is in aula-scene.",
+  },
+  "crates/aula-text-to-words": {
+    kind: "library",
+    whySeparate:
+      "The text model, the engine and the voice module of the page use it. In aula-voice-g2p, the engine and the page would get the text model. In aula-script, the text tool of aula-voice (another repository) would get the types of the contract and of the times: it builds aula-voice-g2p to make its texts as aula does.",
+    whyThisBoundary:
+      "It has the table of the forms that write a text as words, with the marks of a sentence. A text goes in, and words or errors come out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
   },
   "crates/aula-timing": {
     kind: "logic",

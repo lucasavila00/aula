@@ -220,10 +220,8 @@ fn sound_and_words(
     spoken: &[Phone],
     hop: i64,
 ) -> Result<(SentenceSound, Vec<i64>), Diagnostic> {
-    let sounds = |word: &String| {
-        Ok(reader.phonemes(word)?.chars().filter(|&c| tokens::is_sound(c)).collect())
-    };
-    let read = words.iter().map(sounds).collect::<Result<Vec<Vec<char>>, Diagnostic>>()?;
+    let sounds = |word: String| word.chars().filter(|&c| tokens::is_sound(c)).collect();
+    let read: Vec<Vec<char>> = reader.each_word(words)?.into_iter().map(sounds).collect();
     let (Some(first), Some(last)) = (spoken.first(), spoken.last()) else {
         let text = words.join(" ");
         let message = if read.iter().any(|w| !w.is_empty()) {
@@ -390,7 +388,7 @@ fn warped(
 mod tests {
     use super::*;
 
-    use aula_voice_g2p::neural::TooLarge;
+    use aula_voice_g2p::neural::{Given, TooLarge};
 
     use crate::lexicon::FrontEnd;
     use crate::text::G2p;
@@ -399,7 +397,7 @@ mod tests {
     struct Letters;
 
     impl G2p for Letters {
-        fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
+        fn read(&mut self, text: &str, _: &[Given]) -> Result<Reading, TooLarge> {
             let words = text.chars().map(|c| u32::from(c != ' ')).collect();
             Ok(Reading { phonemes: text.to_lowercase(), text: text.into(), words, guesses: vec![] })
         }
@@ -484,7 +482,7 @@ mod tests {
 
     #[test]
     fn a_sentence_with_no_phonemes_or_no_sound_has_no_speech() {
-        for (text, why) in [("\u{1}", SentenceTime::NoPhonemes), ("...", SentenceTime::NoSpoken)] {
+        for (text, why) in [("", SentenceTime::NoPhonemes), ("...", SentenceTime::NoSpoken)] {
             assert_eq!(time(text).unwrap(), why);
             let model = |_: &Call| panic!("the model speaks nothing");
             let error = speak(&mut reader(&mut Letters), &sentence(text), model).err().unwrap();

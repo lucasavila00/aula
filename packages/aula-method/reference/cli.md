@@ -511,7 +511,7 @@ double-the-side.ts
        fix: start the paragraph first: paragraph()
 ```
 
-- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[ambiguous]: …`).
+- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[unsure]: …`).
 - A note is a finding with the severity `note`.
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
