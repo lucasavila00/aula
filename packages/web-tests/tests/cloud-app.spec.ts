@@ -45,7 +45,16 @@ import { clockOf } from "aula-ui/clock";
 import { type App, appServer, FILE_MISSING, type Shown } from "../app-server.ts";
 import { openChat, publishedCard, watched } from "../card-chat.ts";
 import { expectNarrator, holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
-import { ALL_SOUNDS, mediaServer, NO_SOUND, PREBUILT, VIDEO, videoStart } from "../hosted-media.ts";
+import {
+  ALL_SOUNDS,
+  listedVideo,
+  mediaServer,
+  NO_SOUND,
+  PREBUILT,
+  SECOND,
+  VIDEO,
+  videoStart,
+} from "../hosted-media.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
@@ -253,7 +262,7 @@ for (const deploys of [true, false]) {
       },
       NO_SOUND,
     );
-    const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
+    const props = (): VideoProps => inPlayer(media.url, videoTypical, "");
     await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
     appUrl = server.url;
     const loads = countLoads(page, () => server.url);
@@ -3408,7 +3417,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
     () => true,
     NO_SOUND,
   );
-  const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
+  const props = (): VideoProps => inPlayer(media.url, videoTypical, "");
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
   appUrl = server.url;
   await page.addInitScript(() => {
@@ -3461,13 +3470,30 @@ test("the player in its frame has the mode of the web app: from the first paint,
   expect(await modes(frame())).toEqual(["light", "dark", "light", "dark"]);
 });
 
+/** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
+ * the frame. */
+function inPlayer(media: string, props: VideoProps, place: string): VideoProps {
+  const { playlist } = props;
+  const [current, next] = playlist?.videos ?? [];
+  if (playlist == null || current == null || next == null) throw new Error("the page has no playlist of two videos");
+  const [first, second] = [
+    { ...listedVideo(media, VIDEO, current.link), title: current.title },
+    { ...listedVideo(media, SECOND, next.link), title: next.title },
+  ];
+  return {
+    ...props,
+    frame: `${media}${VIDEO}/${place}`,
+    playlist: { ...playlist, videos: [first, second], after: { type: "video", number: 2, next: second } },
+  };
+}
+
 /** The props of a page of a video, whose player is at `media`: the place of the link as the server
  * gives it to the frame. */
 function videoProps(media: string, props: VideoProps): (query: URLSearchParams) => VideoProps {
   return (query) => {
     const number = query.get("at")?.split(".")[1];
     const place = number == null ? "" : `?chapterNumber=1&paragraph=${number}`;
-    return { ...props, frame: `${media}${VIDEO}/${place}` };
+    return inPlayer(media, props, place);
   };
 }
 
@@ -4743,7 +4769,7 @@ test("the web app ignores the message of a player from another window and from a
     () => true,
     ALL_SOUNDS,
   );
-  const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
+  const props = (): VideoProps => inPlayer(media.url, videoTypical, "");
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
   appUrl = server.url;
   await page.addInitScript(() => {
