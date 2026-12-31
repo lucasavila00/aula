@@ -136,7 +136,8 @@ pub(crate) fn reshapes(m: &Mob) {
 }
 
 thread_local! {
-    /// The first change of the shape or the colours of a loop since [`take_breach`].
+    /// The first change since [`take_breach`] that the engine refuses: of the shape or the colours of
+    /// a loop, or of the children of a group.
     static BREACH: RefCell<Option<Breach>> = const { RefCell::new(None) };
 }
 
@@ -147,12 +148,18 @@ pub fn shape_changed() {
         hint: "For another colour, change the object before you give it to `m.Loop`. To change a loop for another object, use `s.play(m.FadeOut(loop), m.FadeIn(box))`.",
         code: "loop-shape",
     };
+    breached(breach);
+}
+
+/// Keeps `breach`, of a change with no error of its own, for [`take_breach`].
+pub(crate) fn breached(breach: Breach) {
     BREACH.with(|b| {
         b.borrow_mut().get_or_insert(breach);
     });
 }
 
-/// The error of the first change of the shape or the colours of a loop since the last call. The
+/// The error of the first change since the last call that the engine refuses: of the shape or the
+/// colours of a loop, or of the children of a group. The
 /// caller is the call of the author that made the change.
 pub fn take_breach() -> Result<(), Breach> {
     BREACH.with(|b| b.borrow_mut().take()).map_or(Ok(()), Err)

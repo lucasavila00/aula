@@ -45,16 +45,9 @@ interface OwnEntries {
   elementToMobject: ElementToMobject<ElementConfig>;
 }
 
-/** Puts `rect` behind the other submobjects of `mob` (Manim `add_to_back`). */
-function addToBack(mob: Mobject, rect: Mobject): void {
-  const children = mob.submobjects;
-  mob.remove(...children);
-  mob.add(rect, ...children);
-}
-
 /** Manim's `add_background_rectangle`: a BackgroundRectangle behind `mob`. */
 function addBackground(mob: Mobject, color: Color): void {
-  addToBack(mob, BackgroundRectangle(mob, { color }));
+  mob.addToBack(BackgroundRectangle(mob, { color }));
 }
 
 /** The options of the grid of a Table (Manim's `arrange_in_grid` keyword arguments). */
@@ -216,7 +209,7 @@ export class TableMobject extends Mobject {
     opts: { fillOpacity?: number | null | undefined; buff?: number | null | undefined } = {},
   ): this {
     const cell = this.getHighlightedCell(pos, color, opts);
-    addToBack(this, cell);
+    this.addToBack(cell);
     this.#p.backgrounds.set(this.getEntries(pos), cell);
     return this;
   }

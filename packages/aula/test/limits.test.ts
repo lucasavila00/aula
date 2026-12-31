@@ -99,6 +99,87 @@ test("a group nested 500 levels deep draws, and one more level is an error at th
   });
 });
 
+/** `levels` empty groups, each in the group before it: the outermost and the innermost. */
+function shell(levels: number): [outer: m.Mobject, inner: m.Mobject] {
+  const outer = m.VGroup();
+  let inner = outer;
+  for (let i = 1; i < levels; i++) {
+    const next = m.VGroup();
+    inner.add(next);
+    inner = next;
+  }
+  return [outer, inner];
+}
+
+test("a group nested too deep from the inside is an error at the call, and what is taken out does not count", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const DEEP = "this VGroup is nested 501 levels deep; the limit is 500";
+  const [outer, inner] = shell(500);
+  inner.add(m.Dot());
+  const more = m.VGroup(m.Dot());
+  expect(() => inner.add(more)).toThrow(DEEP);
+  // The refused object is in no group.
+  expect([inner.length, outer.getFamily().length]).toEqual([1, 501]);
+  expect(() => outer.addToBack(chain(500))).toThrow(DEEP);
+
+  expect(() => inner.become(chain(2))).toThrow("levels deep; the limit is 500");
+
+  const [start, end] = shell(300);
+  const long = chain(200);
+  end.add(long);
+  end.remove(long);
+  expect(m.VGroup(start).getFamily().length).toBe(301);
+});
+
+test("a group in itself is an error at the call, and the group stays as it was", async () => {
+  await using _run = await videoRun(await pageEngine());
+  let line = 0;
+  const added = await firstError(() => {
+    const group = m.VGroup(m.Dot());
+    line = here() + 1;
+    group.add(group);
+    return moving((s) => s.play(m.FadeIn(group)));
+  }, 1);
+  expect(added).toEqual({ message: "this VGroup cannot be added to itself", hint: "add a copy: `a.copy()`", line });
+
+  const [outer, inner] = shell(4);
+  const LONG = "this VGroup is inside the VGroup that you add to it";
+  expect(() => inner.add(outer)).toThrow(LONG);
+  expect(() => inner.insert(0, outer)).toThrow(LONG);
+  expect(() => inner.addToBack(m.Dot(), outer)).toThrow(LONG);
+  expect([inner.length, outer.getFamily().length]).toEqual([0, 4]);
+  inner.add(outer.copy());
+  expect(outer.getFamily().length).toBe(8);
+});
+
+test("an object is in a group one time, at its last place", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const [a, b] = [m.Dot(), m.Dot()];
+  const group = m.VGroup(a, b, a);
+  expect([group.length, group[0] === b, group[1] === a]).toEqual([2, true, true]);
+  group.add(b);
+  expect([group.length, group[1] === b]).toEqual([2, true]);
+});
+
+test("a redraw that puts its group in itself on each step is an error of the play", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const error = await firstError(
+    () =>
+      moving((s) => {
+        const [outer, inner] = shell(240);
+        inner.add(
+          m.Dot(),
+          m.alwaysRedraw(() => m.VGroup(outer)),
+        );
+        s.add(outer);
+        s.wait(0.2);
+      }),
+    1,
+  );
+  expect(error?.message).toMatch(/^this VGroup is nested \d+ levels deep; the limit is 500$/);
+  expect(error?.line).toBeGreaterThan(0);
+});
+
 /** Animations nested `levels` deep: a `Succession` in an `AnimationGroup` in a `Succession`,
  * with one `FadeIn` at each level. */
 function nested(levels: number): m.Animation {

@@ -121,13 +121,14 @@ fn rows(
             let line = Mob::group([]).named("VGroup");
             let shaped = shape_line(face, &text, em, origin);
             let at: Vec<usize> = shaped.iter().map(|(at, _)| *at).collect();
-            *line.node_mut().children_mut() = shaped
+            let glyphs = shaped
                 .into_iter()
                 .map(|(at, path)| {
                     let style = glyph_style(colors.get(at).copied().unwrap_or(WHITE));
                     Mob::glyph(letter_at(&text, at), path, style)
                 })
                 .collect();
+            line.set_children(glyphs);
             (line, at)
         })
         .collect()
@@ -163,7 +164,7 @@ fn paragraph(
         fonts: crate::fonts::fonts_id(),
     };
     let p = Mob::new(Kind::Text(info), Path::default(), glyph_style(first)).named("Paragraph");
-    p.node_mut().set_children(rows);
+    p.set_children(rows);
     let height = p.height();
     if let Kind::Text(info) = &mut p.node_mut().kind {
         info.initial_height = height;
@@ -257,7 +258,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
                 (0, None) => before.unwrap_or([0.0, 0.0]),
                 _ => glyphs[at - 1].get_center(),
             };
-            row.node_mut().children_mut().truncate(at);
+            row.set_children(glyphs[..at].to_vec());
             alignment.push(dot(space, 0.0, WHITE));
             alignment.extend(glyphs[at..].iter().cloned());
         }
@@ -285,7 +286,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
         }
     };
     let block = Mob::group([]).named("Code");
-    *block.node_mut().children_mut() = std::iter::once(background).chain(parts).collect();
+    block.set_children(std::iter::once(background).chain(parts).collect());
     Ok(block)
 }
 

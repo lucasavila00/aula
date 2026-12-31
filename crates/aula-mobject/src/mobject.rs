@@ -17,6 +17,8 @@
 //! points, children, updaters, target and saved state), because the host can keep a handle
 //! long after the chapter ends.
 
+mod tree;
+
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
@@ -27,6 +29,7 @@ use crate::limits::{CURVES, Count, place, product};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
+use tree::{Children, Links};
 
 /// Fill and stroke of one node (Manim's VMobject style attributes).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -196,10 +199,9 @@ pub struct Node {
     pub path: Path,
     /// Own style.
     pub style: Style,
-    /// Children, drawn after this node, in order. Read them with [`Node::children`]; a change
-    /// goes through [`Node::children_mut`] or [`Node::set_children`], which count it
-    /// ([`structure`]).
-    children: Vec<Mob>,
+    /// Children, drawn after this node, in order. Read them with [`Node::children`]; only
+    /// `tree` changes them.
+    children: Children,
     /// The count of [`structure`] at the last change of the children; 0 before the first one.
     arranged: u64,
     /// What the node is.
@@ -239,16 +241,6 @@ impl Node {
         &self.children
     }
 
-    /// The children, to change: the change counts as a change of the structure
-    /// ([`structure`]).
-    pub(crate) fn children_mut(&mut self) -> &mut Vec<Mob> {
-        self.arranged = STRUCTURE.with(|s| {
-            s.set(s.get() + 1);
-            s.get()
-        });
-        &mut self.children
-    }
-
     /// Grows `corners` (the least and the most of each coordinate) by the box of the node: its own points, or the
     /// corners of the box of a loop. True when it has any.
     fn grow(&self, corners: &mut [P; 2]) -> bool {
@@ -273,11 +265,6 @@ impl Node {
         if self.kind != Kind::CameraFrame {
             self.kind.clone_from(kind);
         }
-    }
-
-    /// Sets the children: a change of the structure ([`structure`]).
-    pub(crate) fn set_children(&mut self, children: Vec<Mob>) {
-        *self.children_mut() = children;
     }
 }
 
@@ -318,6 +305,7 @@ struct Shared {
     written: Cell<bool>,
     writes: Cell<u32>,
     owner: Cell<u32>,
+    links: Links,
     node: RefCell<Node>,
 }
 
@@ -411,6 +399,7 @@ pub fn close_run() {
     });
     for w in nodes {
         let Some(node) = w.upgrade() else { continue };
+        node.links.clear();
         // Take the content out first: its drop can run host code.
         let content = match node.node.try_borrow_mut() {
             Ok(mut n) => (
@@ -488,7 +477,7 @@ impl Mob {
         Mob::made(Node {
             path,
             style,
-            children: Vec::new(),
+            children: Children::default(),
             arranged: 0,
             name: match kind {
                 Kind::Group => "VGroup",
@@ -519,6 +508,7 @@ impl Mob {
             written: Cell::new(false),
             writes: Cell::new(0),
             owner: Cell::new(0),
+            links: Links::default(),
             node: RefCell::new(node),
         }));
         join_run(&m);
@@ -528,7 +518,7 @@ impl Mob {
     /// A group of `children` (Manim `VGroup(*children)`).
     pub fn group<I: IntoIterator<Item = Mob>>(children: I) -> Mob {
         let g = Mob::new(Kind::Group, Path::default(), Style::default());
-        g.node_mut().set_children(children.into_iter().collect());
+        g.set_children(children.into_iter().collect());
         g
     }
 
@@ -588,7 +578,7 @@ impl Mob {
 
     /// The children, in drawing order.
     pub fn children(&self) -> Vec<Mob> {
-        self.node().children.clone()
+        self.node().children.to_vec()
     }
 
     /// The version of [`Mob::children`]: a number that a change of the children makes larger. A
@@ -608,22 +598,6 @@ impl Mob {
     /// Child `i`.
     pub fn child(&self, i: usize) -> Mob {
         self.node().children[i].clone()
-    }
-
-    /// Appends `m` as a child (moving it to the end if it is already one).
-    pub fn add(&self, m: &Mob) -> Mob {
-        let mut n = self.node_mut();
-        let children = n.children_mut();
-        children.retain(|c| c != m);
-        children.push(m.clone());
-        drop(n);
-        self.clone()
-    }
-
-    /// Removes the child `m` if present.
-    pub fn remove(&self, m: &Mob) -> Mob {
-        self.node_mut().children_mut().retain(|c| c != m);
-        self.clone()
     }
 
     /// This node and all its descendants, depth first (Manim's `get_family`).
@@ -784,7 +758,7 @@ impl Mob {
                 looping::shape_changed();
             }
         }
-        for c in &self.node().children {
+        for c in self.node().children.iter() {
             c.map_points(f);
         }
     }
@@ -974,17 +948,6 @@ impl Mob {
         self.clone()
     }
 
-    /// Replaces the child `old` with `new` in this node or the first member that holds it;
-    /// false when no member holds it (Manim's `Scene.replace` inside families).
-    pub fn replace_child(&self, old: &Mob, new: &Mob) -> bool {
-        let at = self.node().children.iter().position(|c| c == old);
-        if let Some(i) = at {
-            self.node_mut().children_mut()[i] = new.clone();
-            return true;
-        }
-        self.children().iter().any(|c| c.replace_child(old, new))
-    }
-
     /// Fill colour and opacity of the family.
     pub fn set_fill(&self, color: Color, opacity: f64) -> Mob {
         self.each_style(|s| {
@@ -1164,7 +1127,7 @@ impl Mob {
         Content {
             path: n.path.clone(),
             style: n.style,
-            children: n.children.clone(),
+            children: n.children.to_vec(),
             kind: n.kind.clone(),
             updating_suspended: n.updating_suspended,
         }
@@ -1177,8 +1140,10 @@ impl Mob {
         n.style = content.style;
         n.kind = content.kind;
         n.updating_suspended = content.updating_suspended;
-        if n.children != content.children {
-            n.set_children(content.children);
+        let same = *n.children == *content.children;
+        drop(n);
+        if !same {
+            self.set_children(content.children);
         }
     }
 
@@ -1188,7 +1153,7 @@ impl Mob {
         let m = Mob::made(Node {
             path: n.path.clone(),
             style: n.style,
-            children: n.children.iter().map(Mob::copy).collect(),
+            children: Children::default(),
             arranged: 0,
             kind: match &n.kind {
                 Kind::CameraFrame | Kind::CameraEffect(_) => Kind::Shape,
@@ -1203,6 +1168,7 @@ impl Mob {
             z_index: n.z_index,
         });
         drop(n);
+        m.copy_children(self);
         m
     }
 }
@@ -1309,11 +1275,11 @@ impl Mob {
         let mut n = self.node_mut();
         n.path = std::mem::take(&mut src.path);
         n.style = src.style;
-        n.set_children(std::mem::take(&mut src.children));
         n.take_kind(&src.kind);
         n.name = src.name;
         n.letter = src.letter;
-        drop(n);
+        drop((n, src));
+        self.set_children(c.children());
         self.clone()
     }
 
@@ -1632,7 +1598,7 @@ impl Mob {
                     p
                 })
                 .collect();
-            self.node_mut().set_children(added);
+            self.set_children(added);
             return self.clone();
         }
         let target = current.len() + n;
@@ -1650,7 +1616,7 @@ impl Mob {
                 list.push(copy);
             }
         }
-        self.node_mut().set_children(list);
+        self.set_children(list);
         self.clone()
     }
 

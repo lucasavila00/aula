@@ -375,8 +375,7 @@ const updatersOf = new WeakMap<object, UpdaterEntry[]>();
 
 /** The children of `m` become `list`, in order (Manim `m.submobjects = list`). */
 function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
-  for (const c of listOf(m, "children")) raw(m).remove(raw(c));
-  for (const c of list) raw(m).add(raw(c));
+  raw(m).setChildren(list.map(raw));
 }
 
 /** The curves of control points, four for each curve. */

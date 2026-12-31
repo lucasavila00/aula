@@ -8,7 +8,7 @@ import { contentOf, namedFiles } from "aula-ui/bundled-names";
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
 /** The names of `files` that do not agree with their content (ADR 44), each with its problem. The
- * hash of a file is of its bytes, but for files that name each other in a circle: `namedFiles`
+ * hash of a file is of its bytes, but for files that name each other in a cycle: `namedFiles`
  * gives each the hash of all their texts, and gives a file with its last name the same name again. */
 export function wrongHashes(files: ReadonlyMap<string, Buffer>): string[] {
   const all = [...files];
@@ -17,6 +17,6 @@ export function wrongHashes(files: ReadonlyMap<string, Buffer>): string[] {
     named[index]?.path === file ? [] : [`${file} has the name ${named[index]?.path ?? ""}`],
   );
   const others = all.filter(([file, bytes]) => !file.includes(`-${sha256(bytes).slice(0, 8)}.`));
-  const inCircle = (bytes: Buffer): boolean => others.some(([other]) => bytes.includes(path.posix.basename(other)));
-  return [...renamed, ...others.flatMap(([file, bytes]) => (inCircle(bytes) ? [] : [`${file} has another hash`]))];
+  const inCycle = (bytes: Buffer): boolean => others.some(([other]) => bytes.includes(path.posix.basename(other)));
+  return [...renamed, ...others.flatMap(([file, bytes]) => (inCycle(bytes) ? [] : [`${file} has another hash`]))];
 }
