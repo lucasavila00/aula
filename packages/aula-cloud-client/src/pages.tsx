@@ -12,14 +12,14 @@
 // (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
-import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table, Tabs, Text } from "@cloudflare/kumo";
+import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table, Text } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import { InertiaLink, type Target, useAction } from "aula-inertia/react";
+import { InertiaLink, useAction } from "aula-inertia/react";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { cloudApp, type CloudDecl } from "./app.ts";
+import { cloudApp } from "./app.ts";
 import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
@@ -42,7 +42,6 @@ import type {
   InstallPeopleProps,
   InstallSettingsProps,
   IssuesProps,
-  OpenItems,
   OrgDraftsProps,
   OrgIssuesProps,
   NarrationProps,
@@ -79,7 +78,7 @@ import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DownloadButton } from "./download-button.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
-import { DraftName, FOCUS, TopBar, type TopBarProps } from "./top-bar.tsx";
+import { DraftName, FOCUS, TopBar } from "./top-bar.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
@@ -87,7 +86,6 @@ import type {
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
-  TextsCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
@@ -97,13 +95,15 @@ import { useWayBack } from "./way-back.tsx";
 import { DraftComments } from "./draft-comments.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
+import { PageTabs, type TabItem } from "./page-tabs.tsx";
+import { PAGE, profileActions, Shell } from "./shell.tsx";
 import { PageButton } from "./page-button.tsx";
 import { CreateOrgDialog, NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { InvitePerson, MembersTable } from "./people.tsx";
-import { kindOf, PAGE_KIND, type PageKind, PageTag, tagWord } from "./page-tag.tsx";
+import { PAGE_KIND, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { inQuery, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
@@ -113,6 +113,7 @@ import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadg
 import { CommitsTable } from "./commits-table.tsx";
 import { OrgsTable, PeopleTable } from "./install-lists.tsx";
 import { InstallSettingsForm } from "./install-settings.tsx";
+import { HomeShell } from "./home-shell.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalHour, LocalTime } from "./local-time.tsx";
 import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
@@ -142,17 +143,12 @@ import { ShareButton } from "./share.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { FIRST_PLAYLISTS, matches } from "./search.ts";
 import { VideoList } from "./videos.tsx";
-import { WordCount } from "./word-count.tsx";
 
-/** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
-const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The focus ring of a link in a box that cuts what is out of it (a list with round corners): the ring is
  * inside the link. */
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
-/** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
-const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
@@ -171,214 +167,7 @@ function OpenVideo({
   );
 }
 
-/** What the profile menu of the bar does. A page of no organization of the person has no settings. After a change of a
- * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
- * menu. */
-const profileActions = (
-  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
-  { org, user }: TopBarData,
-  back: string,
-): Pick<TopBarProps, "onSignOut" | "onCodeModeChange"> => {
-  /** Ends the session in the app and at the issuer. */
-  const onSignOut = (): void => {
-    if (user != null) capabilities.texts.forget(user);
-    void capabilities.inertia.post("/actions/sign-out", {}, {});
-  };
-  if (org == null) return { onSignOut };
-  const stays = { preserveState: true, preserveScroll: true };
-  return {
-    onSignOut,
-    onCodeModeChange: (codeMode) =>
-      void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
-  };
-};
-
-/** One tab: a link to a page, or to another query of the page on the screen. */
-type TabItem<Id extends string> = {
-  readonly id: Id;
-  readonly label: string;
-  readonly link: Target<CloudDecl>;
-  /** A number after the label. A screen reader reads `name` in the place of the two. */
-  readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
-  /** The tag of a tab of the page on the screen. That of a page comes from its path (page-tag.tsx). */
-  readonly kind?: PageKind | null | undefined;
-};
-
-/** The tag of a tab, when not each person sees its page. */
-const tagOf = ({ link, kind }: TabItem<string>): PageKind | null | undefined =>
-  link.to == null ? kind : kindOf(link.to);
-
-/** What a screen reader reads for a tab with a number: the words of the number, and those of the tag. */
-const nameOfTab = (tab: TabItem<string>, counter: string): string => {
-  const tag = tagOf(tab);
-  return tag == null ? counter : `${counter}, ${tagWord(tag)}`;
-};
-
-/** The words of a tab, its number, and the icon of the tag of a page that not each person sees. */
-function TabLabel({ tab }: { readonly tab: TabItem<string> }) {
-  const { label, counter } = tab;
-  const tag = tagOf(tab);
-  const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
-  if (tag == null) return words;
-  return (
-    <span className="flex items-center gap-1.5">
-      {words} <PageTag kind={tag} place="tab" />
-    </span>
-  );
-}
-
-/** The width of the fade at each end of a row of tabs that scrolls, in pixels: that of `--scroll-fade-width` below. Kumo
- * keeps the tab with the focus out of the two fades when the row has the space for it. Its own fade of 48 px leaves too
- * little on a phone for a tab with a number and a tag. */
-const TABS_FADE = 24;
-
-/** Scrolls a row of tabs that is wider than the screen to its current tab, out of the fade. A ref callback: it runs
- * when the page opens. */
-const showCurrentTab = (row: HTMLElement | null | undefined): void => {
-  const current = row?.querySelector<HTMLElement>("[aria-selected=true]");
-  const list = current?.parentElement;
-  if (list == null || current == null) return;
-  list.scrollTo({ left: current.offsetLeft + current.offsetWidth + TABS_FADE - list.clientWidth });
-};
-
-/** The row of tabs of a page, under its head. `inPage`: the page on the screen has the data of each tab. */
-function PageTabs<Id extends string>({
-  capabilities,
-  label,
-  current,
-  tabs,
-  inPage,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly label: string;
-  readonly current: Id;
-  readonly tabs: readonly TabItem<Id>[];
-  readonly inPage?: boolean | null | undefined;
-}) {
-  return (
-    <div ref={showCurrentTab}>
-      <Tabs
-        variant="underline"
-        aria-label={label}
-        value={current}
-        // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
-        // focus ring, which Kumo draws 2 px out of the tab.
-        listClassName="h-9.5 px-0.5 pt-2 [--scroll-fade-width:24px]"
-        tabs={tabs.map((tab) => ({
-          value: tab.id,
-          label: <TabLabel tab={tab} />,
-          nativeButton: false,
-          render: (
-            <InertiaLink
-              capabilities={capabilities}
-              inPage={inPage}
-              {...tab.link}
-              {...(tab.counter == null ? {} : { "aria-label": nameOfTab(tab, tab.counter.name) })}
-            />
-          ),
-        }))}
-      />
-    </div>
-  );
-}
-
-type HomeTab = "projects" | "drafts" | "issues" | "activity" | "narration" | "people" | "runs" | "settings";
-
-/** The number of the open items of a tab. With none, the tab has no number. */
-const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
-  count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
-
-/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and Narration, then People
- * for an organization admin, Runs with code mode on, and Settings for a person who can change one. The tab of this page stays when a person turns
- * code mode off on it. */
-function HomeTabs({
-  capabilities,
-  org,
-  bar: { rights, codeMode },
-  openItems,
-  current,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly bar: TopBarData;
-  readonly openItems: OpenItems;
-  readonly current: HomeTab;
-}) {
-  const tabs: TabItem<HomeTab>[] = [
-    { id: "projects", link: { to: "/{org}", params: { org } }, label: "Projects" },
-    {
-      id: "drafts",
-      link: { to: "/{org}/drafts", params: { org } },
-      label: "Drafts",
-      counter: counterOf("Drafts", openItems.drafts),
-    },
-    {
-      id: "issues",
-      link: { to: "/{org}/issues", params: { org } },
-      label: "Issues",
-      counter: counterOf("Issues", openItems.issues),
-    },
-    { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
-    { id: "narration", link: { to: "/{org}/narration", params: { org } }, label: "Narration" },
-  ];
-  if (rights.includes("changeRoles"))
-    tabs.push({ id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" });
-  if (codeMode || current === "runs")
-    tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
-  tabs.push({ id: "settings", link: { to: "/{org}/settings", params: { org } }, label: "Settings" });
-  return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
-}
-
 type ProjectTab = "videos" | "code" | "branches" | "issues" | "history" | "downloads" | "runs" | "settings";
-
-/** A page of the app: the top bar, then the page on its grey background. `isolate`: the menus and the dialogs are after the
- * app in the body, with no `z-index`. With no layer of its own, a sticky header of the page (`z-10`) shows above them. */
-function Shell({
-  capabilities,
-  bar,
-  head,
-  children,
-}: {
-  readonly capabilities: Capabilities<CloudShellCapability>;
-  readonly bar: TopBarData;
-  readonly head: PageHead;
-  readonly children: ReactNode;
-}) {
-  const { url } = usePage();
-  return (
-    <div className="isolate min-h-dvh bg-page-canvas">
-      <DocumentHead head={head} />
-      <TopBar
-        capabilities={capabilities}
-        data={bar}
-        {...profileActions(capabilities, bar, url)}
-        onCopy={(text) => capabilities.clipboard.writeText(text)}
-      />
-      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>{children}</main>
-    </div>
-  );
-}
-
-/** The head of each page of an organization: its name, the title of the page, and the tabs. The tabs are at the same height
- * on each page. */
-function HomeHead({
-  orgName,
-  title,
-  tag,
-  stacked,
-  children,
-  ...tabs
-}: Parameters<typeof HomeTabs>[0] &
-  Pick<Parameters<typeof PageHeader>[0], "title" | "tag" | "stacked" | "children"> & { readonly orgName: string }) {
-  return (
-    <>
-      <PageHeader type={orgName} title={title} tag={tag} stacked={stacked}>
-        {children}
-      </PageHeader>
-      <HomeTabs {...tabs} />
-    </>
-  );
-}
 
 /** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, Issues, History, Downloads,
  * then Runs and Code with code mode on, then Settings), then the content of the tab. */
@@ -494,29 +283,40 @@ function VideoFrame({
  * shows the steps to connect. */
 export function Videos({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   app,
   connector,
   agentSetups,
   projects,
+  ...page
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [creating, setCreating] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const button = bar.rights.includes("makeProject") && (
+  const button = page.bar.rights.includes("makeProject") && (
     <Button variant="primary" size="lg" className="max-[359px]:px-3" onClick={() => setCreating(true)}>
       New project
     </Button>
   );
-  const page = { org, orgName, openItems, bar, current: "projects", title: "Projects" } as const;
+  const empty = projects.length === 0;
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      {projects.length === 0 ? (
+    <HomeShell
+      capabilities={capabilities}
+      page={page}
+      tab="projects"
+      title="Projects"
+      actions={
+        !empty && (
+          // The narrowest phone has no place for the two buttons at their full width.
+          <div className="flex items-center gap-2 max-[359px]:gap-1">
+            <Button variant="secondary" size="lg" className="max-[359px]:px-3" onClick={() => setConnecting(true)}>
+              Connect your agent
+            </Button>
+            {button}
+          </div>
+        )
+      }
+    >
+      {empty ? (
         <>
-          <HomeHead capabilities={capabilities} {...page} />
           {button !== false && <div>{button}</div>}
           <LayerCard className={STEPS}>
             <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
@@ -524,16 +324,12 @@ export function Videos({
         </>
       ) : (
         <>
-          <HomeHead capabilities={capabilities} {...page} stacked>
-            {/* The narrowest phone has no place for the two buttons at their full width. */}
-            <div className="flex items-center gap-2 max-[359px]:gap-1">
-              <Button variant="secondary" size="lg" className="max-[359px]:px-3" onClick={() => setConnecting(true)}>
-                Connect your agent
-              </Button>
-              {button}
-            </div>
-          </HomeHead>
-          <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} rights={bar.rights} projects={projects} />
+          <ProjectSearch
+            capabilities={capabilities}
+            codeMode={page.bar.codeMode}
+            rights={page.bar.rights}
+            projects={projects}
+          />
           <ConnectDialog
             capabilities={capabilities}
             connector={connector}
@@ -543,8 +339,14 @@ export function Videos({
           />
         </>
       )}
-      <NewProjectDialog capabilities={capabilities} org={org} app={app} open={creating} onOpenChange={setCreating} />
-    </Shell>
+      <NewProjectDialog
+        capabilities={capabilities}
+        org={page.org}
+        app={app}
+        open={creating}
+        onOpenChange={setCreating}
+      />
+    </HomeShell>
   );
 }
 
@@ -865,26 +667,13 @@ export function Branches({
 /** The tab Drafts of the home page: the open drafts of all the projects, the last updated first. */
 export function OrgDrafts({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   branches,
+  ...page
 }: OrgDraftsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="drafts"
-        title="Drafts"
-      />
-      <DraftsList capabilities={capabilities} bar={bar} org={org} address={null} branches={branches} />
-    </Shell>
+    <HomeShell capabilities={capabilities} page={page} tab="drafts" title="Drafts">
+      <DraftsList capabilities={capabilities} bar={page.bar} org={page.org} address={null} branches={branches} />
+    </HomeShell>
   );
 }
 
@@ -917,34 +706,21 @@ export function Issues({
 /** The tab Issues of the home page: the open issues of all the projects, the newest first. */
 export function OrgIssues({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   issues,
+  ...page
 }: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="issues"
-        title="Issues"
-      />
+    <HomeShell capabilities={capabilities} page={page} tab="issues" title="Issues">
       <ProjectIssues
         capabilities={capabilities}
-        codeMode={bar.codeMode}
-        org={org}
+        codeMode={page.bar.codeMode}
+        org={page.org}
         address={null}
         archived={false}
-        rights={bar.rights}
+        rights={page.bar.rights}
         issues={issues}
       />
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -1145,7 +921,7 @@ function ChangedCode({
 }) {
   return (
     <section aria-label="Code changes" className="flex flex-col gap-2">
-      <Text variant="heading">
+      <Text variant="heading" as="h2">
         Code changes from version {String(base.number)}{" "}
         <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
       </Text>
@@ -1524,20 +1300,19 @@ export function Commits({
   const published = branch === "main";
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-baseline gap-2.5 wrap-anywhere">
-          <Text variant="heading" size="lg" as="h1">
-            {published ? (
-              `Published versions of ${projectName}`
-            ) : (
-              <>
-                Commits of{" "}
-                <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
-              </>
-            )}
-          </Text>
-          <PageTag kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]} place="title" />
-        </div>
+      <ItemHead
+        title={
+          published ? (
+            `Published versions of ${projectName}`
+          ) : (
+            <>
+              Commits of{" "}
+              <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
+            </>
+          )
+        }
+        kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]}
+      >
         {!published && (
           <FactsLine
             facts={[
@@ -1549,7 +1324,7 @@ export function Commits({
             ]}
           />
         )}
-      </div>
+      </ItemHead>
       {commits.items.length === 0 ? (
         <Empty title={published ? "Nothing is published yet" : "No change yet"} />
       ) : (
@@ -1795,12 +1570,8 @@ const NO_ACTIVITY: Readonly<Record<ActivityView, string>> = {
  * first, with a list for each day. */
 export function Activity({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   activity,
+  ...page
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const {
     search,
@@ -1813,16 +1584,7 @@ export function Activity({
     only: ["activity"],
   });
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="activity"
-        title="Activity"
-      />
+    <HomeShell capabilities={capabilities} page={page} tab="activity" title="Activity">
       <ListHead
         search={search}
         choice={{
@@ -1840,7 +1602,7 @@ export function Activity({
         <ActivityDays capabilities={capabilities} rows={activity.items} words={search.words} />
       )}
       <PageAfterControls page={activity} onCursor={onCursor} />
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -1851,16 +1613,12 @@ const EVERYONE = "everyone";
  * chooses whose use it shows, but the plan is always their own. */
 export function Narration({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   plan,
   people,
   days,
   voices,
   calls,
+  ...page
 }: NarrationProps & {
   readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
 }) {
@@ -1877,18 +1635,15 @@ export function Narration({
     only: ["days", "voices", "calls"],
   });
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="narration"
-        title="Narration"
-      >
-        {bar.rights.includes("useNarrationUrl") && <AskAboutSounds capabilities={capabilities} org={org} />}
-      </HomeHead>
+    <HomeShell
+      capabilities={capabilities}
+      page={page}
+      tab="narration"
+      title="Narration"
+      actions={
+        page.bar.rights.includes("useNarrationUrl") && <AskAboutSounds capabilities={capabilities} org={page.org} />
+      }
+    >
       <Plan capabilities={capabilities} plan={plan} />
       {people != null && others.length > 0 && (
         <ListHead
@@ -1915,7 +1670,7 @@ export function Narration({
         )}
         <PageAfterControls page={calls} onCursor={onCursor} />
       </section>
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -2048,12 +1803,8 @@ export function InstallActivity({
  * their emails. */
 export function People({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   people,
+  ...page
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
@@ -2061,27 +1812,28 @@ export function People({
     only: ["people"],
   });
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="people"
-        title="People"
-        tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
-      >
-        <InvitePerson capabilities={capabilities} org={org} />
-      </HomeHead>
+    <HomeShell
+      capabilities={capabilities}
+      page={page}
+      tab="people"
+      title="People"
+      tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
+      actions={<InvitePerson capabilities={capabilities} org={page.org} />}
+    >
       <ListHead search={search} />
       {people.items.length === 0 ? (
         <EmptyList search={search} what="person" title="No person yet" />
       ) : (
-        <MembersTable capabilities={capabilities} org={org} orgName={orgName} people={people.items} search={search} />
+        <MembersTable
+          capabilities={capabilities}
+          org={page.org}
+          orgName={page.orgName}
+          people={people.items}
+          search={search}
+        />
       )}
       <PageControls page={people} onCursor={onCursor} />
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -2096,18 +1848,14 @@ export function OrgSettings({
   ...settings
 }: OrgSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="settings"
-        title="Settings"
-      />
+    <HomeShell
+      capabilities={capabilities}
+      page={{ bar, head, org, orgName, openItems }}
+      tab="settings"
+      title="Settings"
+    >
       <OrgSettingsSections capabilities={capabilities} org={org} orgName={orgName} rights={bar.rights} {...settings} />
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -2115,29 +1863,28 @@ export function OrgSettings({
  * same with code mode off. */
 export function Runs({
   capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
   queue,
   runs,
+  ...page
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
+    <HomeShell
+      capabilities={capabilities}
+      page={page}
+      tab="runs"
+      title="Runs"
+      tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} place="title" />}
+    >
+      <RunsList
         capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="runs"
-        title="Runs"
-        tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} place="title" />}
+        rights={page.bar.rights}
+        address={null}
+        list={list}
+        queue={queue}
+        runs={runs}
       />
-      <RunsList capabilities={capabilities} rights={bar.rights} address={null} list={list} queue={queue} runs={runs} />
-    </Shell>
+    </HomeShell>
   );
 }
 
@@ -2790,7 +2537,7 @@ export function Error({
 function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
   return (
     <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
-      <Text variant="heading" size="lg">
+      <Text variant="heading" size="lg" as="h1">
         Allow {client} to use aula-cloud?
       </Text>
       <Text variant="secondary">
@@ -2891,7 +2638,9 @@ export function VideoDiff({
       </PageHeader>
       <section aria-label="Changes" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <Text variant="heading">{changesHeading(base)}</Text>
+          <Text variant="heading" as="h2">
+            {changesHeading(base)}
+          </Text>
           <p>{videoRowLine(video)}</p>
         </div>
         <LayerCard className="p-4">

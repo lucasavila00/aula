@@ -98,6 +98,9 @@
 // of the repository. A path with a variable in the place of the package (`packages/${name}`) goes into
 // each package. A path to the root is free: a file there is in no package. The rule does not see a path
 // that another function gets (`read("packages/aula/package.json")`).
+//
+// `aula/heading-has-level` (ADR 37): Kumo draws `<Text variant="heading">` as a `<span>`, which a screen reader does not
+// find as a heading. The rule wants `as`, with the level of the heading in its page.
 
 import { existsSync, readFileSync } from "node:fs";
 import path, { sep } from "node:path";
@@ -539,6 +542,9 @@ function isEntryFile(relative: string, context: Context, fake: object | null | u
   return false;
 }
 
+const HEADING =
+  'Give this heading `as` with its level in the page (as="h2"): with no `as`, Kumo draws a <span>, which is no heading for a screen reader (ADR 37)';
+
 const FORWARDER =
   "avoid useless function forwarders: use the called function directly instead (packages/dev-scripts/lint-plugin.ts)";
 
@@ -929,6 +935,21 @@ const plugin = {
           },
         };
       },
+    },
+    "heading-has-level": {
+      create: (context: Context) => ({
+        JSXOpeningElement: (node: Node) => {
+          if (Reflect.get(Object(node.name), "name") !== "Text") return;
+          const valueOf = (name: string): Node | null | undefined => {
+            const value = node.attributes?.find((each) => Reflect.get(Object(each.name), "name") === name)?.value;
+            return isNode(value) ? value : null;
+          };
+          const variant = valueOf("variant");
+          const text = variant?.type === "JSXExpressionContainer" ? variant.expression : variant;
+          if (text?.value !== "heading" || valueOf("as") != null) return;
+          context.report({ node, message: HEADING });
+        },
+      }),
     },
     "keep-cause": {
       create: (context: Context) => ({

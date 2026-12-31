@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 1 video added, 1 removed, 1 changed, 2 unchanged.
   - region "Added":
-    - heading "Added" [level=2]
+    - heading "Added" [level=3]
     - text: "1"
     - list:
       - listitem "First Video":
@@ -13,7 +13,7 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/of-version/history/2/videos/first-video
   - region "Removed":
-    - heading "Removed" [level=2]
+    - heading "Removed" [level=3]
     - text: "1"
     - list:
       - listitem "What inflation is":
@@ -24,7 +24,7 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is
   - region "Changed":
-    - heading "Changed" [level=2]
+    - heading "Changed" [level=3]
     - text: "1"
     - list:
       - listitem "Compound interest":
@@ -113,5 +113,5 @@
                 - /url: http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example.1
               - text: Put 100 in the bank.
   - region "Unchanged":
-    - heading "Unchanged 2" [level=2]:
+    - heading "Unchanged 2" [level=3]:
       - button "Unchanged 2"

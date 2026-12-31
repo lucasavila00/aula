@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 1 video changed, 2 unchanged.
   - region "Changed":
-    - heading "Changed" [level=2]
+    - heading "Changed" [level=3]
     - text: "1"
     - list:
       - listitem "Interest with an easy sum":
@@ -18,5 +18,5 @@
           - listitem:
             - button "3 chapters unchanged"
   - region "Unchanged":
-    - heading "Unchanged 2" [level=2]:
+    - heading "Unchanged 2" [level=3]:
       - button "Unchanged 2"

@@ -7,6 +7,8 @@ The player and the aula-cloud web app look and behave as one product.
 - **A behaviour that two places need is a component of the design system, with a story in the Storybook.** A place gives only its data. A component that only the web app shows is in `aula-cloud-client`.
 - **A select that saves at once is `SaveSelect`.** It shows the choice and takes no other until the answer comes. After a refusal it shows the saved value and the error. A select of a form or of a filter is Kumo's `Select`.
 - **A dialog with a form is `FormDialog`, and a dialog that asks before an action is `AskDialog`.** A form starts in its first field, and each error is at its field. The lint refuses each other `LayerDialog.Alert`.
+- **Each page of an organization is in `HomeShell`**: the bar, the title with its tag and buttons, and the tabs. On a phone the buttons are below the title. Each row of tabs under the head of a page is `PageTabs`.
+- **A title is a heading with the level of its place in the page.** Kumo's `Text` draws a heading as a `<span>` until it gets `as`, so the lint refuses a `Text` with `variant="heading"` and no `as`.
 
 | Place | Kumo |
 | --- | --- |

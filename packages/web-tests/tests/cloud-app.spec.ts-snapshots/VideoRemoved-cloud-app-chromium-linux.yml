@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 1 video removed, 3 unchanged.
   - region "Removed":
-    - heading "Removed" [level=2]
+    - heading "Removed" [level=3]
     - text: "1"
     - list:
       - listitem "What inflation is":
@@ -13,5 +13,5 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/video-removed/history/1/videos/what-inflation-is
   - region "Unchanged":
-    - heading "Unchanged 3" [level=2]:
+    - heading "Unchanged 3" [level=3]:
       - button "Unchanged 3"

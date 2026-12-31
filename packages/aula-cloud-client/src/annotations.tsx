@@ -215,7 +215,7 @@ export function DraftErrors({
 }) {
   const { org, address } = run;
   return (
-    <RowsPart title="Errors">
+    <RowsPart level={2} title="Errors">
       <ErrorRows capabilities={capabilities} run={run} errors={errors.slice(0, MOST_ERRORS)} />
       {errors.length > MOST_ERRORS && (
         <p className="m-0 border-t border-kumo-hairline px-4 py-3">
@@ -262,7 +262,7 @@ export function Annotations({
     ...(count === 0 ? [] : [plural(count, "warning", "warnings")]),
   ];
   return (
-    <RowsPart title="Annotations" count={counts.join(" and ")}>
+    <RowsPart level={2} title="Annotations" count={counts.join(" and ")}>
       {errors.length > 0 && (
         <ErrorRows capabilities={capabilities} run={run} errors={errors} lines={lines} onLine={onLine} />
       )}

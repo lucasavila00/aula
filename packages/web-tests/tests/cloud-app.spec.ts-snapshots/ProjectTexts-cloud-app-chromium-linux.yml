@@ -1,11 +1,11 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: No video changed. The project changed.
   - region "Unchanged":
-    - heading "Unchanged 3" [level=2]:
+    - heading "Unchanged 3" [level=3]:
       - button "Unchanged 3"
   - region "Project":
-    - heading "Project" [level=2]
+    - heading "Project" [level=3]
     - list:
       - listitem:
         - text: Description of the project Changed
