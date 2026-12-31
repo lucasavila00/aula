@@ -669,7 +669,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["user"], ANA);
     assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
-        "localId": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
+        "localId": "bonds", "title": "Bonds", "chapters": 1, "seconds": 7.0,
         "link": format!("http://app.test{video_link}"),
         "still": format!("/acme/s/{}/bonds/{PICTURE}", install.site_of(main).await), "lostIssues": 0,
     });

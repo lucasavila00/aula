@@ -213,7 +213,6 @@ const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row[
     videos: videos.map(({ localId, title: videoTitle, chapters }) => ({
       localId,
       title: videoTitle,
-      description: null,
       chapters: chapters.length,
       seconds: chapters.reduce((sum, [, seconds]) => sum + seconds, 0),
       link: videoLinkOf(address, localId),
@@ -381,7 +380,6 @@ const run: RunRow = {
   platform: "mcp",
   milliseconds: 60_000,
   createdAt: TIME,
-  endedAt: "2026-12-19T14:06:00Z",
 };
 
 const PASSED: Check = { state: "passed", detail: { run: 456, place: null, warningCount: 0, step: null } };
@@ -390,7 +388,6 @@ const PASSED: Check = { state: "passed", detail: { run: 456, place: null, warnin
 const commitRows: readonly CommitRow[] = COMMITS.toReversed().map(({ commit, subject }) => ({
   hash: commit,
   subject,
-  body: "",
   author: ANA,
   time: TIME,
   check: commit === HEAD ? PASSED : null,
@@ -595,7 +592,6 @@ export const videoOfOldRevision =
 
 const version3: Version = {
   number: 3,
-  title: DRAFT,
   draft: BRANCH,
   source: HEAD,
   publishedBy: ANA,
@@ -626,7 +622,6 @@ export const history: HistoryProps = {
     {
       ...version3,
       number: 2,
-      title: "Add the equity video",
       draftName: "Add the equity video",
       draft: "ben-equity-video-1217",
       publishedBy: BEN,
@@ -637,7 +632,6 @@ export const history: HistoryProps = {
     {
       ...version3,
       number: 1,
-      title: "The first videos",
       draftName: "The first videos",
       draft: "ana-first-videos-1212",
       date: "2026-12-12T11:00:00Z",

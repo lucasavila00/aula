@@ -694,7 +694,6 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Run
   platform: n > 1 ? "web" : "mcp",
   milliseconds: millisecondsOf(run),
   createdAt: run.at,
-  endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
 });
 /** The runs of the build of a commit, the newest first. */
 const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly RunRow[] =>
@@ -1022,7 +1021,7 @@ const draftPage = (at: Place): BranchProps => {
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;
-      return { hash, subject, body: "", author, time, check: checkOf(one) };
+      return { hash, subject, author, time, check: checkOf(one) };
     }),
     commitCount: commits.length,
     current: shown == null ? null : { commit: shown.hash, videos: videosAt(draft, shown.hash) },

@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
-    CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
+    CursorQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
     OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_rules::DraftState;
@@ -365,7 +365,7 @@ pub async fn commits(
     view: View,
     request: Request,
     path: BranchPath,
-    CommitsQuery { cursor }: CommitsQuery,
+    CursorQuery { cursor }: CursorQuery,
 ) -> Result<CommitsProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
@@ -483,11 +483,10 @@ fn person_of<'a>(commit: &'a Commit, versions: &'a [VersionRow]) -> &'a str {
 }
 
 fn row_of(commit: &Commit, versions: &[VersionRow], check: Option<Check>) -> CommitRow {
-    let (subject, body) = commit.subject_and_body();
+    let (subject, _) = commit.subject_and_body();
     CommitRow {
         hash: commit.id.to_string(),
         subject,
-        body,
         author: person_of(commit, versions).to_owned(),
         time: iso_time(commit.author.time),
         check,
@@ -567,6 +566,7 @@ pub async fn commit(
         branch,
         commit: CommitDetail {
             commit: row,
+            body: commit.subject_and_body().1,
             parent: parent.as_ref().map(ToString::to_string),
             video,
             build,

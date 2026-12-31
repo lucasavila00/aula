@@ -1535,7 +1535,6 @@ const RUNNING: RunProps = {
     step: "check",
     error: null,
     createdAt: "2026-12-22T16:59:00.000Z",
-    endedAt: null,
     warningCount: 0,
     person: "ana@acme.test",
     platform: "mcp",
@@ -2301,8 +2300,7 @@ const closedFor = (query: URLSearchParams): VideoProps["closed"] => {
   }));
   return { count: 2, page: query.get("view") === "closed" ? page : null };
 };
-const runsFor = (query: URLSearchParams) =>
-  pageFor(query, (detail) => ({ ...RUNNING.run, state: "passed", endedAt: RUNNING.run.createdAt, detail }));
+const runsFor = (query: URLSearchParams) => pageFor(query, (detail) => ({ ...RUNNING.run, state: "passed", detail }));
 const PROJECT = "/acme/projects/demo-videos";
 const ISSUE_LIST = { search: searchOf("Search issues"), paged: true } as const;
 const RUN_LIST = { search: searchOf("Search runs"), paged: true } as const;

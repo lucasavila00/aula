@@ -135,7 +135,6 @@ fn row_of(project: &Project, run: &ListedRun) -> RunRow {
         platform: platform(&run.platform),
         milliseconds: milliseconds_of(run),
         created_at: iso(run.created_at),
-        ended_at: run.ended_at.map(iso),
     }
 }
 

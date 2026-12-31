@@ -86,7 +86,6 @@ pub fn iso_time(seconds: i64) -> String {
 pub fn version_of(version: &VersionRow) -> aula_cloud_contract::Version {
     aula_cloud_contract::Version {
         number: version.number,
-        title: version.title.clone(),
         draft: version.draft.clone(),
         source: version.source.to_string(),
         published_by: version.published_by.clone(),
@@ -345,7 +344,6 @@ pub fn video_of(video: &SiteVideo, link: String, still: String) -> Video {
     Video {
         local_id: video.id.clone(),
         title: video.title.clone(),
-        description: video.description.clone(),
         chapters: video.chapters.len(),
         seconds: video.seconds,
         link,

@@ -44,7 +44,6 @@
     {
       "video": "what-is-aula-cloud",
       "title": "What is aula-cloud?",
-      "description": "aula-cloud keeps the videos of a whole team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser.",
       "chapters": 2,
       "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220",
       "main": null,

@@ -122,10 +122,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!((&waits["isError"], text(&waits)), (&json!(false), &*says));
     let files = install.files("").await;
     let row = json!({
-        "id": id, "run": run, "localId": "bonds", "title": "Bonds",
+        "id": id, "run": run, "title": "Bonds",
         "link": "http://app.test/acme/projects/finance/history/1/videos/bonds",
-        "version": "v1", "narrator": "nova", "height": 1080, "fps": 60, "captions": "track",
-        "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
+        "version": "v1", "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
         "askedAt": files[0]["askedAt"],
         "state": { "kind": "run", "state": "queued", "place": 1, "percent": null },
     });

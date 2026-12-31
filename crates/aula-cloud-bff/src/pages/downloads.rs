@@ -78,7 +78,6 @@ async fn row(
     versions: &[VersionRow],
     download: &Download,
 ) -> Result<DownloadRow, Failure> {
-    let options = &download.options;
     let commit = download.commit.as_str();
     let at = |version: &&VersionRow| {
         [version.commit.as_str(), version.source.as_str()].contains(&commit)
@@ -94,15 +93,10 @@ async fn row(
     Ok(DownloadRow {
         id: download.id.key(),
         run: download.run.key(),
-        local_id: download.local_id.clone(),
         title: download.title.clone(),
         link,
         version: download.version.clone(),
-        narrator: options.narrator.clone(),
-        height: options.height,
-        fps: options.fps,
-        captions: options.captions,
-        options: options.text(),
+        options: download.options.text(),
         person: download.person.clone(),
         platform: platform(&download.platform),
         asked_at: iso(download.created_at),

@@ -12,7 +12,7 @@
 //! - **A decision that needs only plain values.** `not_publishable` looks right here, because it is about a draft, but it needs no
 //!   row: `aula-cloud-rules` has it. Two decisions need rows and are here: which of its builds a commit shows, and if Retry works,
 //!   which must be true in the transaction that starts the run.
-//! - **A query with the form of one page or of one job.** The server that shows the page or does the job has it.
+//! - **A query with a form that only one page or one server needs.** That server has it.
 //! - **Who can do something.** A caller asks for a right before it calls. `Actor` only says who did it.
 //!
 //! Its API has no data of a page, no path, no tool, no HTTP and no SQL text. It has a text for a person only when a row keeps it, for example the
