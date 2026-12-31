@@ -9,13 +9,16 @@ import { fileURLToPath } from "node:url";
 import type { FrameLocator, Page, Request } from "@playwright/test";
 import { build } from "rolldown";
 
-const HOST = "https://claude.test";
-const SANDBOX = "https://sandbox.test";
+// Playwright answers each request to these two origins. They are on loopback, as the app of the test is: each browser takes
+// them for secure, and Firefox and WebKit then let them load the app over HTTP.
+const HOST = "http://localhost:4001";
+const SANDBOX = "http://127.0.0.1:4002";
 
 /** The CSP that claude.ai gives a view that declares `resourceDomains: [app]` and
- * `connectDomains: [app]`, word for word as the probe of #2142 read it there, with the origins of
+ * `connectDomains: [app]`, as the probe of #2142 read it there, with the origins of
  * the test: `app` for the app, SANDBOX for the origin of the view, and HOST for
- * claude.ai in `frame-ancestors`. The view and each `blob:` frame and worker of it keep it. */
+ * claude.ai in `frame-ancestors`. It has no `upgrade-insecure-requests` and no `block-all-mixed-content`: the app of the
+ * test has no HTTPS. The view and each frame and `blob:` worker of it keep it. */
 const cspOf = (app: string): string =>
   [
     "default-src 'self'",
@@ -31,8 +34,6 @@ const cspOf = (app: string): string =>
     "object-src 'none'",
     `frame-ancestors ${HOST} https://preview.claude.ai app://localhost`,
     "form-action 'self'",
-    "upgrade-insecure-requests",
-    "block-all-mixed-content",
   ].join("; ");
 
 /** The page of the sandbox proxy: it puts the view into its own frame, and passes the other
@@ -164,8 +165,9 @@ export async function showInChat(page: Page, shown: ChatView) {
   // The host and the proxy are documents that Playwright fulfills: Chromium gives them the public
   // address space, so its Local Network Access check blocks their fetches of the app on
   // loopback (claude.ai and a real app are both public). Allow those fetches, from the
-  // proxy, the card's `blob:` frame and its workers.
-  await page.context().grantPermissions(["local-network-access"]);
+  // proxy, the card's nested frame and its workers. The other browsers do not know this permission.
+  if (page.context().browser()?.browserType().name() === "chromium")
+    await page.context().grantPermissions(["local-network-access"]);
   script ??= hostScript();
   const code = await script;
   const data: ChatPage = {

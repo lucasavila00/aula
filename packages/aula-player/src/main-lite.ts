@@ -1,6 +1,6 @@
 // The entry file of the player lite, `lite-<hash>.html` (#2144, #2184): the player of one video of
 // aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
-// from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
+// with `srcdoc`. The card makes each URL of the lite page absolute at the folder of the
 // player (`/aula-npm/<aula version>/`), with no `<base>` (the CSP of Claude has `base-uri
 // 'self'`), and adds the `aula-start` element: the start of the player (src/page-start.ts), which the tool `watch` gives.
 // The page reads no base URL of its own: the files of the player resolve from the URL of each module, and those of the

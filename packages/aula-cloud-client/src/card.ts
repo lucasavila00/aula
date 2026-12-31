@@ -6,7 +6,8 @@
 // player lite) from the app with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-start` element (the start of the player
 // in the contract) as the first element of its head, and plays it in a
-// nested frame of a `blob:` document with `sandbox="allow-scripts"`. The player runs
+// nested `srcdoc` frame with `sandbox="allow-scripts"`. Not a `blob:` document: it gets Claude's CSP, and Safari then
+// refuses it, because the origin of the card is not in `frame-ancestors`. The player runs
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
 // tool or answer for the host. It can send
 // only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
@@ -62,7 +63,7 @@ const noVideo = (card: Card, why: string): CardPlay => ({
   refused: `The card did not get the video. Open ${openedBy(card)}.\n${why}`,
 });
 
-/** The `blob:` document of the player of the video of `card`, the state of a build that is not
+/** The HTML of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
 async function playerFrame(card: Card): Promise<CardPlay> {
   const answer = await settled(app.callServerTool({ name: "watch", arguments: { link: card.link } }, NO_END));
@@ -99,8 +100,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
   data.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
   parsed.head.prepend(data);
-  const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
-  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })), paragraphs };
+  return { html: `<!doctype html>\n${parsed.documentElement.outerHTML}`, paragraphs };
 }
 
 /** The frames of the players, and what hears the messages of each. */
