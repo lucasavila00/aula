@@ -63,7 +63,7 @@ impl Count {
     /// How many values a range gives: `n` steps of `step`. The error is the end of a sentence that
     /// starts with the name of the range.
     pub fn of_steps(step: f64, n: f64) -> Result<Count, String> {
-        if step.is_nan() || step <= 0.0 {
+        if step <= 0.0 {
             return Err(format!("must have a step > 0; got the number {}", js_number(step)));
         }
         if n > CURVES as f64 {

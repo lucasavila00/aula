@@ -1492,8 +1492,9 @@ export class Mobject {
   /** Adds a `BackgroundRectangle` as the first child (Manim `add_background_rectangle`). */
   addBackgroundRectangle(opts: BackgroundRectangleOptions = {}): this {
     const { color, opacity, buff } = opts;
+    const margin: Point | null | undefined = buff == null ? undefined : [buff, buff];
     // m.BackgroundRectangle(this, { color, fillOpacity: opacity, buff }); geometry.ts imports this file.
-    const rect = styled(wrap(engine().backgroundRectangle(raw(this), color, opacity, buff)), {
+    const rect = styled(wrap(engine().backgroundRectangle([raw(this)], color, opacity, margin, undefined)), {
       strokeWidth: 0,
       strokeOpacity: 0,
     });
@@ -3021,7 +3022,7 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
   const content = text.replaceAll("\t", " ".repeat(engine().count("Text", "tabWidth", tabWidth ?? 4, 0)));
   const mob = wrap(
     engine().text(content, {
-      size: fontSize,
+      fontSize,
       color,
       face: faceStyle("Text", opts, "body"),
       lineSpacing,
@@ -3158,14 +3159,15 @@ export function Code(opts: CodeOptions): CodeMobject {
     addLineNumbers: opts.addLineNumbers ?? true,
     lineNumbersFrom: BigInt(from),
     background: opts.background ?? "rectangle",
-    buff: bg.buff ?? 0.3,
-    ...(bg.fillColor == null ? {} : { fillColor: bg.fillColor }),
-    fillOpacity: bg.fillOpacity ?? 1,
-    ...(bg.strokeColor == null ? {} : { strokeColor: bg.strokeColor }),
-    strokeWidth: bg.strokeWidth ?? 1,
-    cornerRadius: bg.cornerRadius ?? 0.2,
-    fontSize: text.fontSize ?? 24,
-    lineSpacing: text.lineSpacing ?? 0.5,
+    backgroundConfig: {
+      buff: bg.buff ?? 0.3,
+      fillColor: bg.fillColor,
+      fillOpacity: bg.fillOpacity ?? 1,
+      strokeColor: bg.strokeColor,
+      strokeWidth: bg.strokeWidth ?? 1,
+      cornerRadius: bg.cornerRadius ?? 0.2,
+    },
+    paragraphConfig: { fontSize: text.fontSize ?? 24, lineSpacing: text.lineSpacing ?? 0.5 },
     face: faceStyle("Code", text, "mono"),
   });
   return new CodeMobject(block);
@@ -4228,7 +4230,7 @@ class CameraEffectOf<Settings extends CameraAreaSettings> {
     return {
       area: area == null ? undefined : raw(area),
       softEdge,
-      strength: this.#strength(settings),
+      strengthOrBlur: this.#strength(settings),
     };
   }
 
@@ -4254,7 +4256,7 @@ class CameraEffectOf<Settings extends CameraAreaSettings> {
           {
             area: next.area ?? change.area,
             softEdge: next.softEdge ?? change.softEdge,
-            strength: next.strength ?? change.strength,
+            strengthOrBlur: next.strengthOrBlur ?? change.strengthOrBlur,
           },
           opts,
         );
@@ -4629,7 +4631,7 @@ export class Scene {
 
 /** The place of `call` in the chapter file: its first frame in that file. */
 export function placeIn(call: Error, slot: ChapterSlot): Location {
-  const frame = slot.frames(call).find((f) => f.file === slot.source);
+  const frame = slot.frames(call).find((f) => f.id === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
 

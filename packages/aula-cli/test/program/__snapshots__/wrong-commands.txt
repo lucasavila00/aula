@@ -48,12 +48,12 @@ exit 1
 
 $ aula check 1 --project <findings>
 error[wrong-argument]: aula check needs one video of <findings>/aula.json: give --video <id>
-fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
+fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, bad-rule, clean, open
 exit 1
 
 $ aula check --video nobody --project <findings>
 error[wrong-argument]: aula check: <findings>/aula.json has no video nobody
-fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
+fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, bad-rule, clean, open
 exit 1
 
 $ aula export out/a.mov --video notes --project <findings>

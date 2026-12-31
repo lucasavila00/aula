@@ -153,7 +153,7 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOpti
     }),
     name,
     {
-      scale: layoutScale,
+      layoutScale,
       ...(layoutConfig.nlist == null ? {} : { shells: indexes(layoutConfig.nlist) }),
       ...(rotate == null ? {} : { rotate }),
       resolution: layoutConfig.resolution,

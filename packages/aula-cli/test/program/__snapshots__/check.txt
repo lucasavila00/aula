@@ -95,6 +95,9 @@ open/move.ts
   8:52 error[show-open-move]: show: the move "a square fades in" has no animation yet
        fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
 open: 1 error, 0 warnings, 0 notes
-findings: 12 videos, 26 errors, 4 warnings, 5 notes
+bad-rule/theme.ts
+  1 error[api-error]: theme.rules: unknown rule id "no-such-rule"
+    fix: give a rule in the theme, or correct the id
+findings: 13 videos, 27 errors, 4 warnings, 5 notes
 next: fix the first error of each file, then run aula check
 exit 1

@@ -114,6 +114,14 @@
           "chapters": []
         },
         {
+          "localId": "bad-rule",
+          "title": "Bad rule",
+          "music": false,
+          "theme": "bad-rule/theme.ts",
+          "thumbnail": "bad-rule/thumbnail.ts",
+          "chapters": []
+        },
+        {
           "localId": "clean",
           "title": "Clean",
           "music": false,

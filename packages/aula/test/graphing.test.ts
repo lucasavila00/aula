@@ -290,11 +290,11 @@ test("a wrong number is an error that names the argument", async () => {
     [() => m.Rectangle({ gridXstep: NaN }), "Rectangle: gridXstep must be a finite number"],
     [
       () => axes.plotImplicitCurve((x) => x, { maxQuads: NaN }),
-      "ImplicitFunction: maxQuads must be a whole number >= 1; got the number NaN",
+      "ImplicitFunction: maxQuads must be a finite number; got the number NaN",
     ],
     [
       () => m.ArrowVectorField(([x]) => [x, 1], { colorScheme: () => NaN }),
-      "VectorField: the value of a colour must be a number; got NaN",
+      "VectorField: value must be a finite number; got the number NaN",
     ],
     [() => m.VectorField(() => [0, 1], { colors: [] }).posToColor([0, 0]), "VectorField: colors must be a list of one"],
     [() => m.StreamLines(() => [0, 1], { dt: 0 }), "StreamLines: dt must be a number > 0; got the number 0"],

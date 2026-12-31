@@ -273,6 +273,9 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
     }),
   ).toBeUndefined();
   expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
+    "s.play: runTime must be a finite number; got the number NaN",
+  );
+  expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: 0 }))).toBe(
     "s.play: runTime must be a number above 0",
   );
   expect(await first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");

@@ -94,10 +94,6 @@ fn named(scope: &mut v8::PinScope<'_, '_>, specifier: &str, referrer: &str) -> O
 
 /// Throws an error with the diagnostic `problem`, which the code reads (`diagnosticOf` of `aula-engine`).
 fn throw(scope: &mut v8::PinScope<'_, '_>, problem: Diagnostic) {
-    let problem = match State::of(scope).project.get() {
-        Some(project) => project.named(problem),
-        None => problem,
-    };
     let message = string(scope, &problem.message);
     let error = v8::Exception::error(scope, message);
     let json = serde_json::to_string(&problem).expect("a diagnostic is JSON");
@@ -139,9 +135,10 @@ fn problem_of(
     let line = u32::try_from(message.get_line_number(scope)?).ok()?;
     let col = u32::try_from(message.get_start_column()).ok()? + 1;
     let place = project.graph.original(&id, (line, col));
+    let place = place.map(|place| project.graph.at(&id, place));
     let key = string(scope, "message").into();
     let text = error?.to_object(scope)?.get(scope, key)?.to_rust_string_lossy(scope);
-    Some(module_error(text, id.as_str(), place))
+    Some(module_error(text, place))
 }
 
 fn throw_missing(scope: &v8::PinScope<'_, '_>, url: &str, referrer: Option<&str>) {

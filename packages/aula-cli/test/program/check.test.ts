@@ -24,6 +24,20 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
+test("check names each file from the working directory", { tags: ["program"], timeout: 30_000 }, async () => {
+  await using temp = await temporary();
+  const files = async (cwd: string, ...args: string[]): Promise<string[]> => {
+    const given = { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS };
+    const { stdout } = await aula(["check", "--json", ...args], given);
+    const { findings }: { findings: { location: { file: string } }[] } = JSON.parse(stdout);
+    return findings.map((one) => one.location.file);
+  };
+  const inside = await files(FINDINGS);
+  const above = await files(path.dirname(FINDINGS), "--project", "findings");
+  expect(inside).toEqual(expect.arrayContaining(["bad-lexicon/thumbnail.ts", "bad-rule/theme.ts", "aula.json"]));
+  expect(above).toEqual(inside.map((file) => `findings/${file}`));
+});
+
 /** A chapter with notes, a source, a `pronounce` word and two paragraphs. */
 const STORY = `import { AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 export default AulaChapter({
