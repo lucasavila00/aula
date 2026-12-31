@@ -84,6 +84,12 @@ impl Count {
     }
 }
 
+/// The place in a list of `len` for step `i` of `steps`: `i * len / steps`. The engine has 32 bits, and
+/// the product of two counts within the limit does not fit a `usize` there.
+pub(crate) fn place(i: usize, len: usize, steps: usize) -> usize {
+    (i as u64 * len as u64 / steps as u64) as usize
+}
+
 /// `n` with a space between each group of three digits: `100 001`.
 pub fn grouped(n: usize) -> String {
     spaced(&n.to_string())

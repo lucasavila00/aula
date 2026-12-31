@@ -23,7 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext, sign};
-use crate::limits::Count;
+use crate::limits::{Count, place};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
@@ -1638,7 +1638,7 @@ impl Mob {
         let target = current.len() + n;
         let mut counts = vec![0usize; current.len()];
         for i in 0..target {
-            let k = i * current.len() / target;
+            let k = place(i, current.len(), target);
             counts[k] += 1;
         }
         let mut list = Vec::with_capacity(target);
@@ -1671,8 +1671,8 @@ impl Mob {
         let theirs = if theirs.is_empty() { vec![other.clone()] } else { theirs };
         let length = own.len().max(theirs.len());
         for i in 0..length {
-            let a = &own[i * own.len() / length];
-            let b = &theirs[i * theirs.len() / length];
+            let a = &own[place(i, own.len(), length)];
+            let b = &theirs[place(i, theirs.len(), length)];
             a.match_style(b, true);
         }
         self.clone()

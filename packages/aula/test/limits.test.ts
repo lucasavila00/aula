@@ -212,6 +212,11 @@ test("a count or a step that gives too much, or nothing, is an error before the 
       () => m.Square().roundCorners({ componentsPerRoundedCorner: 50_000 }),
       "this Square has 200 000 curves; the limit is 100 000",
     ],
+    [
+      // 65 536 * 65 536 is 0 in 32 bits.
+      () => m.RegularPolygon(65_536).roundCorners({ componentsPerRoundedCorner: 65_536 }),
+      "this RegularPolygon has 4 294 967 295 curves; the limit is 100 000",
+    ],
     [() => m.Square().insertNCurves(-1), "insertNCurves: n must be a whole number >= 0; got the number -1"],
     [
       () => m.VGroup(m.Dot()).addNMoreSubmobjects(-1),
@@ -260,6 +265,14 @@ test("a count or a step that gives too much, or nothing, is an error before the 
   expect(m.RegularPolygon(100_000).getNumCurves()).toBe(100_000);
   expect(() => m.Blink(m.Dot(), { blinks: 100_000 })).not.toThrow();
   expect(line.insertNCurves(0).getNumCurves()).toBe(1);
+});
+
+test("curves added to a path of many curves keep the path", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // 60 000 * 100 000 does not fit 32 bits.
+  const flat = m.Line([0, 0], [1, 0]).insertNCurves(59_999);
+  expect(flat.insertNCurves(40_000).getNumCurves()).toBe(100_000);
+  expect(flat.getEnd()[0]).toBeCloseTo(1, 9);
 });
 
 test("the error of a count is at the line of the call", async () => {

@@ -724,7 +724,7 @@ pub fn round_corners(
     let mut out: Vec<P> = Vec::new();
     let groups = vertex_groups(m);
     let corners: usize = groups.iter().map(Vec::len).sum();
-    curve_count(corners * components_per_rounded_corner.get(), m.class_name())?;
+    curve_count(corners.saturating_mul(components_per_rounded_corner.get()), m.class_name())?;
     for group in groups {
         let n = group.len();
         if n == 0 {

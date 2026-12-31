@@ -5,7 +5,7 @@
 //! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
 use crate::geometry::{P, Vec2Ext, choose, lerp_point, rotate_vector_about};
-use crate::limits::Count;
+use crate::limits::{Count, place};
 
 /// One connected run of cubic curves.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -103,7 +103,7 @@ fn split(curves: &[Vec<P>], n: usize) -> Vec<Vec<P>> {
     }
     let mut factors = vec![0usize; count];
     for i in 0..n {
-        factors[i * count / n] += 1;
+        factors[place(i, count, n)] += 1;
     }
     curves
         .iter()
