@@ -1,8 +1,9 @@
-// The build of a plain core module: a Rust crate (wasm32-unknown-unknown) that becomes one small WebAssembly file with no
+// The build of a plain core module: a Rust crate that becomes one small WebAssembly file with no
 // component, and the TypeScript interface of its exports. engine-build.ts builds the
 // sampler with `buildCoreModule`. Another package runs the command
-// `pnpm --filter aula-engine core-module <crate> <file> <type> <folder>`: @beff/aula-voice builds its voice with it.
-// <folder> is an absolute path. src/core-module.ts has what the code that runs such a module needs.
+// `pnpm --filter aula-engine core-module <crate> <file> <type> <target> <folder>`: @beff/aula-voice builds its voices with it.
+// <target> is that of cargo: wasm32-unknown-unknown, or wasm32-wasip1-threads for a module with threads, which imports its memory
+// and some functions of WASI. <folder> is an absolute path. src/core-module.ts has what the code that runs such a module needs.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -15,7 +16,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * registry, of the checkout and of the standard library (its sources, when the toolchain has the
  * rust-src component) are under short names. Cargo adds these flags of `--config` to those of
  * .cargo/config.toml. */
-function wasmFlags(): string {
+function wasmFlags(target: string): string {
   const cargoHome = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
   const sysroot = spawnSync("rustc", ["--print", "sysroot"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
   const remap = [
@@ -23,7 +24,7 @@ function wasmFlags(): string {
     `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`,
     `--remap-path-prefix=${join(sysroot, "lib/rustlib/src/rust")}=/rust`,
   ];
-  return `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(remap)}`;
+  return `target.${target}.rustflags=${JSON.stringify(remap)}`;
 }
 
 /** The core wasm module `bytes` with no `name` custom section: the names show only in a JS stack
@@ -94,6 +95,9 @@ function wasmType(byte: number): string {
       return "number";
     case 0x7e:
       return "bigint";
+    case 0x7b:
+      // A SIMD value, which JavaScript does not have: only the functions inside the module take it.
+      return "never";
     default:
       throw new Error(`a core module has an unknown value type 0x${byte.toString(16)}`);
   }
@@ -110,16 +114,17 @@ interface WasmExport {
   index: number;
 }
 
-/** A core module: its crate, the name of its file, and the name of the TypeScript interface of its exports. */
+/** A core module: its crate, the name of its file, the name of the TypeScript interface of its exports, and its target. */
 interface CoreModule {
   crate: string;
   file: string;
   type: string;
+  target: string;
 }
 
 /** The TypeScript interface of the exports of the core module `bytes`, from its type,
  * function and export sections. */
-function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: Uint8Array): string {
+function exportsSource({ crate, file, type: interfaceName }: Omit<CoreModule, "target">, bytes: Uint8Array): string {
   let types: WasmFunctionType[] = [];
   const importedFunctions: number[] = [];
   let functionTypes: number[] = [];
@@ -147,8 +152,13 @@ function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: 
         wasmString(section);
         wasmString(section);
         const kind = bytes[section.at++] ?? 0;
-        if (kind !== 0) throw new Error(`the module imports a non-function kind ${String(kind)}`);
-        importedFunctions.push(readUleb(section));
+        if (kind === 0) importedFunctions.push(readUleb(section));
+        else if (kind === 2) {
+          // A memory: its flags, its first size, and its largest size when bit 0 of the flags is set.
+          const hasMost = (readUleb(section) & 1) !== 0;
+          readUleb(section);
+          if (hasMost) readUleb(section);
+        } else throw new Error(`the module imports a value of the kind ${String(kind)}`);
       }
     } else if (id === 3) {
       functionTypes = Array.from({ length: readUleb(section) }, () => readUleb(section));
@@ -187,9 +197,9 @@ function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: 
   ].join("\n");
 }
 
-/** Runs cargo in the checkout, or fails with `what`. */
-export function cargo(args: string[], what: string): void {
-  const run = spawnSync("cargo", ["--config", wasmFlags(), ...args], {
+/** Runs cargo in the checkout for the target `target` of WebAssembly, or fails with `what`. */
+export function cargo(target: string, args: string[], what: string): void {
+  const run = spawnSync("cargo", ["--config", wasmFlags(target), ...args], {
     cwd: ROOT,
     stdio: "inherit",
   });
@@ -199,9 +209,9 @@ export function cargo(args: string[], what: string): void {
 /** Builds the core module `module` into the folder `folder`: `<file>.wasm`, and its TypeScript exports,
  * `<file>-exports.ts`. */
 export function buildCoreModule(module: CoreModule, folder: string): void {
-  const args = ["build", "--release", "--locked", "--quiet", "--target", "wasm32-unknown-unknown", "-p", module.crate];
-  cargo(args, `build crates/${module.crate}`);
-  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${module.crate.replaceAll("-", "_")}.wasm`);
+  const args = ["build", "--release", "--locked", "--quiet", "--target", module.target, "-p", module.crate];
+  cargo(module.target, args, `build crates/${module.crate}`);
+  const wasm = join(ROOT, "target", module.target, "release", `${module.crate.replaceAll("-", "_")}.wasm`);
   const bytes = stripNames(readFileSync(wasm));
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${module.file}.wasm`), bytes);
@@ -209,9 +219,9 @@ export function buildCoreModule(module: CoreModule, folder: string): void {
 }
 
 if (import.meta.main) {
-  const [crate, file, type, folder] = process.argv.slice(2);
-  if (crate == null || file == null || type == null || folder == null) {
-    throw new Error("usage: core-module-build.ts <crate> <file> <type> <folder>");
+  const [crate, file, type, target, folder] = process.argv.slice(2);
+  if (crate == null || file == null || type == null || target == null || folder == null) {
+    throw new Error("usage: core-module-build.ts <crate> <file> <type> <target> <folder>");
   }
-  buildCoreModule({ crate, file, type }, folder);
+  buildCoreModule({ crate, file, type, target }, folder);
 }

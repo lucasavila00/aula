@@ -238,10 +238,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-text-voice": {
-    why: "It is a voice that speaks a text in a web page, as a WebAssembly module. aula-narration has all the steps from a text to its speech, and this crate only gives them exports, so the page and the `aula` program read a text in the same way. The page plays the speech at the rate of its device: aula-sound changes the rate, and aula-timing has the rate of the voice. The language and the exact sounds of a word are in aula-contract, because a speech server gets them in the same form. A text that aula cannot speak gives an error in the words of aula, which aula-diagnostic writes.",
+    why: "It is a voice that speaks a text in a web page, as a WebAssembly module. aula-narration has all the steps from a text to its speech, and this crate only gives them exports, so the page and the `aula` program read a text in the same way. The page plays the speech at the rate of its device: aula-sound changes the rate, and aula-timing has the rate of the voice. It has a second form with threads, and aula-kernels starts them, because its loops use them. The language and the exact sounds of a word are in aula-contract, because a speech server gets them in the same form. A text that aula cannot speak gives an error in the words of aula, which aula-diagnostic writes.",
     imports: [
       "crates/aula-contract",
       "crates/aula-diagnostic",
+      "crates/aula-kernels",
       "crates/aula-narration",
       "crates/aula-sound",
       "crates/aula-timing",

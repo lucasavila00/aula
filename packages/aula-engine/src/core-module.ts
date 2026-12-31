@@ -19,5 +19,8 @@ export function stage(e: Staged, data: Uint8Array | Int32Array | Uint32Array | F
 }
 
 /** The error that the last call of the module kept. */
-export const problemOf = (e: Staged): string =>
-  new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
+export const problemOf = (e: Staged): string => textAt(e, e.error_ptr(), e.error_len());
+
+/** The text of `length` bytes at `at`. A browser decodes no bytes of a memory that threads share, so it is a copy. */
+export const textAt = (e: Pick<Staged, "memory">, at: number, length: number): string =>
+  new TextDecoder().decode(new Uint8Array(e.memory.buffer, at, length).slice());

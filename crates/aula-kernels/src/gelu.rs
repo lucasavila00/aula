@@ -2,7 +2,7 @@
 //! (`MlasComputeErf`), as in GELU. Exp and the softmax are in `exp.rs`.
 
 use crate::simd::V4;
-use crate::wide;
+use crate::{each_rows, wide};
 
 const LOG2E: f32 = core::f64::consts::LOG2_E as f32;
 const SHIFT: f32 = 12_582_912.0;
@@ -105,6 +105,11 @@ fn erf4(x: V4) -> V4 {
 
 /// GELU as the graphs have it (Div, Erf, Add, Mul, Mul), in place.
 pub fn gelu(x: &mut [f32]) {
+    // A value takes about 30 steps.
+    each_rows(x, 1, 4, 30, &mut (), || (), |(), _, x| gelu_part(x));
+}
+
+fn gelu_part(x: &mut [f32]) {
     wide!(gelu_each(x: &mut [f32]));
     let (chunks, rest) = x.as_chunks_mut::<4>();
     for chunk in chunks {

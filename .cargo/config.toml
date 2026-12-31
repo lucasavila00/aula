@@ -12,6 +12,10 @@ include = [{ path = "sccache.toml", optional = true }]
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
 
+# The voice of @beff/aula-voice with threads. The standard library of this target has them, with a stable Rust.
+[target.wasm32-wasip1-threads]
+rustflags = ["-C", "target-feature=+simd128"]
+
 # The threads that V8 starts get the default stack of the C library: 128 KB with musl, which is little
 # for its compilers. musl takes the default from the program: 8 MB, as with glibc.
 # The linker also writes the build id, a hash of the program: the commands of one build share a daemon

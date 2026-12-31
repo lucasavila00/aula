@@ -36,11 +36,23 @@ A long text starts to play after its first sentence, and the page keeps only the
 
 The package has a second entry, `@beff/aula-voice/prepared`, for [prepared sentences](#speak-prepared-sentences).
 
+## Threads
+
+A page can get the first sound in less than half of the time. Its server must send two headers with the page, which make it [cross-origin isolated](https://developer.mozilla.org/en-US/docs/Web/API/Window/crossOriginIsolated):
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+The voice then uses up to 4 threads. The calls and the sound are the same. With these headers, a browser blocks each file of another origin that does not permit its use, for example a picture.
+
 ## What it refuses
 
 - **A time in seconds of something else.** A page that plays its sound at another speed, or at a place of a longer whole, changes its times into samples itself. A field for the speed looks right in the messages of the output, but then the output knows what the sound belongs to.
 - **A rule of the text in TypeScript.** Where a sentence ends and how a word sounds are in Rust (`aula-narration`), so a page says a text as a video does.
-- **An option for the voice, a path or a worker.** aula has one voice for each language, and the package finds its own files.
+- **An option for the voice, a path, a worker or the threads.** aula has one voice for each language, and the package finds its own files. It takes the voice with threads when the page can use it.
+- **Threads in `./prepared`.** A sentence of a video is ready long before its time with one thread.
 - **The words of a sentence in `./prepared`.** A voice of that entry gets sounds, not text: a player of videos must not load the model that reads a text.
 
 ## What it exports
@@ -146,7 +158,7 @@ output.send({ kind: "play", id: 1, at: 0, limit: sound.length });
 
 | Folder | What is in it | Its script |
 | --- | --- | --- |
-| `src/generated/` | The WebAssembly of the two voices, and the types of their exports | `scripts/build.ts` |
+| `src/generated/` | The WebAssembly of the two voices, that of the voice of a text also with threads, and the types of their exports | `scripts/build.ts` |
 | `dist/` | What a page loads as `@beff/aula-voice`: `index.js`, and the worker, the audio worklet and the WebAssembly, whose names have the hash of their content | `scripts/bundle.ts` |
 
 After a change of a crate, run `pnpm build:engine`. After a change of the TypeScript, run `pnpm --filter @beff/aula-voice bundle`.

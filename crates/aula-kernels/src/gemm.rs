@@ -8,7 +8,7 @@
 use std::alloc::{Allocator, Global};
 
 use crate::simd::V4;
-use crate::wide;
+use crate::{each_rows, wide};
 
 /// MLAS's slice sizes of a non-packed SGEMM (sgemm.cpp and convolve.cpp, one thread):
 /// (StrideN, StrideK).
@@ -146,8 +146,44 @@ pub fn gemm<A: Allocator>(
             y: &mut [f32],
         )
     );
-    let xa = &mut scratch.xa;
-    let acc = &mut scratch.acc;
+    let another = || Space::Another(GemmScratch::new(n, max_block));
+    each_rows(y, n, R, k * n, &mut Space::Own(scratch), another, |space, first, y| {
+        let (xa, acc) = space.parts();
+        row_groups(&x[first * k..], y.len() / n, k, w, n, sizes, bias, add, y, xa, acc);
+    });
+}
+
+/// The work space of some rows of a product: that of the caller, or one for another thread.
+enum Space<'a, A: Allocator> {
+    Own(&'a mut GemmScratch<A>),
+    Another(GemmScratch),
+}
+
+impl<A: Allocator> Space<'_, A> {
+    /// The K tile and the block sums.
+    fn parts(&mut self) -> (&mut [f32], &mut [V4]) {
+        match self {
+            Space::Own(scratch) => (&mut scratch.xa, &mut scratch.acc),
+            Space::Another(scratch) => (&mut scratch.xa, &mut scratch.acc),
+        }
+    }
+}
+
+/// The rows of [`gemm`] in the portable form.
+fn row_groups(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+) {
+    let strips = n.div_ceil(L);
     let mut r0 = 0;
     while r0 < rows {
         let count = R.min(rows - r0);

@@ -4,8 +4,11 @@
 
 ## What it is
 
-A voice for a web page that speaks a text of a person: a core WebAssembly module, with no component model and no imports.
+A voice for a web page that speaks a text of a person: a core WebAssembly module, with no component model.
 The package `@beff/aula-voice` ([`packages/aula-voice`](../../packages/aula-voice)) loads it in a worker.
+
+It becomes two modules with the same exports. The one of the target `wasm32-unknown-unknown` has one thread and no imports. The one
+of `wasm32-wasip1-threads` has threads: it imports its memory, what starts a thread, and some functions of WASI.
 
 It is one crate because it is a module of its own. It has the model that reads a text, and a page that plays a video must
 not download that model: such a page loads `aula-browser-voice`.
@@ -23,6 +26,7 @@ Its API has no address of a page, no speaker and no cache: the worker gives the 
 The exports, in the order of use. A negative status is an error: the bytes at `error_ptr()` (`error_len()` of them, UTF-8)
 say why, in the words of aula.
 
+- `start_threads(count)`: only in the module with threads. It starts `count` threads, with the one that calls, and waits until they run.
 - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes for the next call.
 - `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.

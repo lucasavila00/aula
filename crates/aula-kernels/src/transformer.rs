@@ -11,8 +11,8 @@ use std::alloc::Allocator;
 use crate::exp::{softmax_exp, softmax_exp4};
 use crate::wide;
 use crate::{
-    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_welford, packed_len,
-    strides,
+    Arena, GemmScratch, STRIP as L, V4, each_rows, fill_blocks, gelu, gemm, layer_norm_welford,
+    packed_len, strides,
 };
 
 /// The channels of a block.
@@ -112,11 +112,45 @@ pub fn depthwise<const K: usize, A: Allocator>(
 ) {
     // Only ever resized with zeros: never written.
     let zero = &take(zeros, c)[..];
-    wide!(convolve::<K>(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: &mut [f32], zero: &[f32]));
-    convolve::<K>(x, rows, c, w, b, y, zero);
+    each_rows(
+        &mut y[..rows * c],
+        c,
+        1,
+        K * c,
+        &mut (),
+        || (),
+        |(), first, y| {
+            convolve_rows::<K>(x, rows, c, w, b, y, zero, first);
+        },
+    );
 }
 
-/// [`depthwise`], with `zero` of c zeros.
+/// The rows of [`depthwise`] from the row `first`, to y. `zero` has c zeros.
+fn convolve_rows<const K: usize>(
+    x: &[f32],
+    rows: usize,
+    c: usize,
+    w: &[f32],
+    b: &[f32],
+    y: &mut [f32],
+    zero: &[f32],
+    first: usize,
+) {
+    wide!(
+        convolve::<K>(
+            x: &[f32],
+            rows: usize,
+            c: usize,
+            w: &[f32],
+            b: &[f32],
+            y: &mut [f32],
+            zero: &[f32],
+            first: usize,
+        )
+    );
+    convolve::<K>(x, rows, c, w, b, y, zero, first);
+}
+
 #[inline(always)]
 fn convolve<const K: usize>(
     x: &[f32],
@@ -126,10 +160,11 @@ fn convolve<const K: usize>(
     b: &[f32],
     y: &mut [f32],
     zero: &[f32],
+    first: usize,
 ) {
     let (slice, _) = strides(rows, K);
     let half = K / 2;
-    for o in 0..rows {
+    for (o, out) in (first..).zip(y.chunks_exact_mut(c)) {
         let start = o / slice * slice;
         let count = slice.min(rows - start);
         let tail = o - start >= count - count % 4;
@@ -140,7 +175,6 @@ fn convolve<const K: usize>(
             (&w[k * c..(k + 1) * c], row)
         };
         let taps: [(&[f32], &[f32]); K] = core::array::from_fn(tap);
-        let out = &mut y[o * c..(o + 1) * c];
         for ch in 0..c {
             let t = |k: usize| taps[k].0[ch] * taps[k].1[ch];
             let mut acc = t(0);
@@ -253,8 +287,7 @@ pub struct StackWork {
     q: Vec<f32, Arena>,
     kt: Vec<f32, Arena>,
     v: Vec<f32, Arena>,
-    scores: Vec<f32, Arena>,
-    out: Vec<f32, Arena>,
+    queries: QueryWork,
     zeros: Vec<f32, Arena>,
     /// The matrix-product work space. Sized once, in [`StackWork::reserve`].
     pub gemm: GemmScratch<Arena>,
@@ -263,6 +296,36 @@ pub struct StackWork {
 /// A buffer with no space, which does not allocate.
 fn empty() -> Vec<f32, Arena> {
     Vec::new_in(Arena::default())
+}
+
+/// The work space of the attention of some queries of a head.
+struct QueryWork {
+    scores: Vec<f32, Arena>,
+    out: Vec<f32, Arena>,
+    gemm: GemmScratch<Arena>,
+}
+
+impl Default for QueryWork {
+    fn default() -> Self {
+        Self { scores: empty(), out: empty(), gemm: GemmScratch::empty(Arena::default()) }
+    }
+}
+
+impl QueryWork {
+    /// The bytes that [`QueryWork::new`] asks of the arena.
+    fn bytes_for(rows: usize, width: usize) -> usize {
+        let floats = QUERIES * (rows + width) + LONGEST_BLOCK * 4;
+        floats * 4 + rows.max(width).div_ceil(L) * 4 * 2 * std::mem::size_of::<V4>() + 4096
+    }
+
+    /// The space for a head of `width` channels over `rows` time steps.
+    fn new(rows: usize, width: usize, arena: &Arena) -> Self {
+        Self {
+            scores: fill(arena, QUERIES * rows),
+            out: fill(arena, QUERIES * width),
+            gemm: GemmScratch::new_in(rows.max(width), LONGEST_BLOCK, arena.clone()),
+        }
+    }
 }
 
 impl Default for StackWork {
@@ -275,8 +338,7 @@ impl Default for StackWork {
             q: empty(),
             kt: empty(),
             v: empty(),
-            scores: empty(),
-            out: empty(),
+            queries: QueryWork::default(),
             zeros: empty(),
             gemm: GemmScratch::empty(Arena::default()),
         }
@@ -299,11 +361,9 @@ impl StackWork {
             + rows * WIDTH
             + packed_len(WIDTH, rows)
             + packed_len(rows, WIDTH)
-            + QUERIES * rows
-            + QUERIES * WIDTH
             + CHANNELS
             + LONGEST_BLOCK * 4;
-        floats * 4 + acc * std::mem::size_of::<V4>() + 4096
+        floats * 4 + acc * std::mem::size_of::<V4>() + 4096 + QueryWork::bytes_for(rows, WIDTH)
     }
 
     /// Sizes every buffer of a stack with CHANNELS channels, WIDTH channels in a head and the feed-forward channels
@@ -323,8 +383,7 @@ impl StackWork {
         self.q = fill(arena, rows * WIDTH);
         self.kt = fill(arena, packed_len(WIDTH, rows));
         self.v = fill(arena, packed_len(rows, WIDTH));
-        self.scores = fill(arena, QUERIES * rows);
-        self.out = fill(arena, QUERIES * WIDTH);
+        self.queries = QueryWork::new(rows, WIDTH, arena);
         self.zeros = fill(arena, CHANNELS);
         let columns = columns.max(rows).max(feedforward).max(3 * CHANNELS);
         self.gemm = GemmScratch::new_in(columns, LONGEST_BLOCK, arena.clone());
@@ -360,8 +419,6 @@ pub fn attend<const CHANNELS: usize, const WIDTH: usize>(
     // k and v packed as the B of the two products (`pack`): k as [WIDTH, rows], v as [rows, WIDTH].
     let kt = take(&mut s.kt, packed_len(WIDTH, rows));
     let v = take(&mut s.v, packed_len(rows, WIDTH));
-    let scores = take(&mut s.scores, QUERIES * rows);
-    let out = take(&mut s.out, QUERIES * WIDTH);
     let mut score_blocks = [0usize; 8];
     let score_n = fill_blocks(WIDTH, strides(rows, WIDTH).1, &mut score_blocks);
     let score_blocks = &score_blocks[..score_n];
@@ -390,36 +447,34 @@ pub fn attend<const CHANNELS: usize, const WIDTH: usize>(
                 v[(strip * rows + r) * L..(strip * rows + r + 1) * L].copy_from_slice(values);
             }
         }
-        let mut first = 0;
-        while first < rows {
-            let count = QUERIES.min(rows - first);
-            gemm(
-                &q[first * WIDTH..],
-                count,
-                WIDTH,
-                kt,
-                rows,
-                score_blocks,
-                None,
-                false,
-                scores,
-                &mut s.gemm,
-            );
-            for row in scores[..count * rows].chunks_exact_mut(rows) {
-                // The mask of the graph: + 0.
-                for x in row.iter_mut() {
-                    *x += 0.0;
+        let (q, kt, v) = (&*q, &*kt, &*v);
+        let another =
+            || QueryWork::new(rows, WIDTH, &Arena::with_bytes(QueryWork::bytes_for(rows, WIDTH)));
+        let cost = 2 * rows * WIDTH;
+        let y = &mut y[..rows * CHANNELS];
+        each_rows(y, CHANNELS, QUERIES, cost, &mut s.queries, another, |work, start, y| {
+            let QueryWork { scores, out, gemm: scratch } = work;
+            let scores = take(scores, QUERIES * rows);
+            let out = take(out, QUERIES * WIDTH);
+            for (block, y) in y.chunks_mut(QUERIES * CHANNELS).enumerate() {
+                let q = &q[(start + block * QUERIES) * WIDTH..];
+                let count = y.len() / CHANNELS;
+                gemm(q, count, WIDTH, kt, rows, score_blocks, None, false, scores, scratch);
+                for row in scores[..count * rows].chunks_exact_mut(rows) {
+                    // The mask of the graph: + 0.
+                    for x in row.iter_mut() {
+                        *x += 0.0;
+                    }
+                    softmax(row);
                 }
-                softmax(row);
+                gemm(scores, count, rows, v, WIDTH, value_blocks, None, false, out, scratch);
+                for (y, out) in
+                    y.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(out.as_chunks::<WIDTH>().0)
+                {
+                    y[head * WIDTH..(head + 1) * WIDTH].copy_from_slice(out);
+                }
             }
-            gemm(scores, count, rows, v, WIDTH, value_blocks, None, false, out, &mut s.gemm);
-            for i in 0..count {
-                let t = first + i;
-                y[t * CHANNELS + head * WIDTH..t * CHANNELS + (head + 1) * WIDTH]
-                    .copy_from_slice(&out[i * WIDTH..(i + 1) * WIDTH]);
-            }
-            first += QUERIES;
-        }
+        });
     }
 }
 

@@ -221,6 +221,7 @@ async function buildEngine(): Promise<void> {
   const { componentNew } = await import("@bytecodealliance/jco");
   const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   cargo(
+    "wasm32-unknown-unknown",
     [
       "rustc",
       "--release",
@@ -319,7 +320,8 @@ await buildEngine();
 writeConstants();
 writeTypes();
 // After the engine, which clears the folder.
-buildCoreModule({ crate: "aula-sampler", file: "sampler", type: "SamplerExports" }, GENERATED);
+const sampler = { crate: "aula-sampler", file: "sampler", type: "SamplerExports", target: "wasm32-unknown-unknown" };
+buildCoreModule(sampler, GENERATED);
 // The licenses of the Rust crates in the wasm files, that of @beff/aula-voice too (rust-licenses.ts).
 writeRustLicenses(RUST_LICENSES, WASM);
 copyCrateFiles();

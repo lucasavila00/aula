@@ -6,12 +6,14 @@ import { hostedFile } from "aula-engine/test";
 
 import type { SpeakOptions, VoiceOptions } from "../src/generated/text-voice.ts";
 import { TextVoice } from "../src/text-voice.ts";
+import { voiceExports } from "../src/voice-module.ts";
 
 const MODULE = new URL("../src/generated/text-voice.wasm", import.meta.url);
 
 /** The voice of `options`: the samples of each sentence of a text, 48,000 a second. */
 export async function textVoice(options: VoiceOptions) {
-  const opened = await TextVoice.open(await WebAssembly.compile(await readFile(MODULE)), options, ({ url }) =>
+  const exports = await voiceExports(await WebAssembly.compile(await readFile(MODULE)));
+  const opened = await TextVoice.open(exports, options, ({ url }) =>
     hostedFile({ key: url.slice(url.indexOf("/aula-cdn/") + "/aula-cdn/".length) }),
   );
   if (opened._tag === "Left") throw new Error(opened.left);

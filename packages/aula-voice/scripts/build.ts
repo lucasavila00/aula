@@ -1,7 +1,7 @@
 // Writes src/generated/ (`pnpm build:engine` and the `prepare` of this package run it):
-// - voice.wasm and text-voice.wasm, the voices of the crates aula-browser-voice and aula-text-voice, and the TypeScript interface of the
-//   exports of each. A command of aula-engine builds them;
-// - text-voice.ts, the types of the JSON of the second one.
+// - voice.wasm and text-voice.wasm, the voices of the crates aula-browser-voice and aula-text-voice, text-voice-threads.wasm, the second
+//   one with threads, and the TypeScript interface of the exports of each. A command of aula-engine builds them;
+// - text-voice.ts, the types of the JSON of the voice of a text.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,8 +16,9 @@ const module = (...args: string[]): void => {
     stdio: "inherit",
   });
 };
-module("aula-browser-voice", "voice", "VoiceExports");
-module("aula-text-voice", "text-voice", "TextVoiceExports");
+module("aula-browser-voice", "voice", "VoiceExports", "wasm32-unknown-unknown");
+module("aula-text-voice", "text-voice", "TextVoiceExports", "wasm32-unknown-unknown");
+module("aula-text-voice", "text-voice-threads", "TextVoiceThreadsExports", "wasm32-wasip1-threads");
 const types = execFileSync(
   "cargo",
   ["run", "--release", "--locked", "--quiet", "-p", "aula-text-voice", "--bin", "text-voice-types"],

@@ -186,6 +186,6 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 
 | Limit | Issue |
 | --- | --- |
-| In a page, aula-voice-tts runs on one thread (30× real time is enough). | #366 |
+| In the player, aula-voice-tts runs on one thread (30× real time is enough). | #366 |
 | aula does not stop chapter code that changes a global or reads state that another chapter changes. | #414 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |
