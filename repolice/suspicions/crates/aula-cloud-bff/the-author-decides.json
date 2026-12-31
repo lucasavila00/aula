@@ -1,0 +1,34 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "fa064b364c9ae0a9b8917200953deada382f553c",
+  "places": [
+    {
+      "file": "src/snapshot_diff.rs",
+      "line": 97,
+      "code": "    found.map(|(place, _)| place).min_by_key(|place| {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "When the same narration text occurs in more than one paragraph, find_paragraph silently picks the one in the same chapter with the closest paragraph number, and the first one on a tie, instead of reporting the ambiguity."
+    },
+    {
+      "file": "src/issues.rs",
+      "line": 80,
+      "code": "        if times > 1 { instead().or_else(same) } else { same().or_else(instead) }",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When the sentence text appears twice or more in the old video, the diff is tried first but the code still falls back to the text-only lookup (same), which silently picks one occurrence by chapter and number."
+    },
+    {
+      "file": "src/issues.rs",
+      "line": 410,
+      "code": "            match all.iter().rposition(started).filter(|_| *at <= starts.end) {",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When two sentences start in the same visible whole second, rposition silently takes the later one rather than refusing the time as ambiguous."
+    },
+    {
+      "file": "src/issues.rs",
+      "line": 397,
+      "code": "            let has = |one: &Paragraph| plain(&one.text).contains(&words);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The sentence is located by a case-folded, whitespace-collapsed substring pattern of the narration text rather than by an exact identity, so words that appear inside different text can be taken as the named sentence."
+    }
+  ]
+}

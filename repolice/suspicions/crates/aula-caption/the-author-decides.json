@@ -1,0 +1,132 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "cd58de22a275b0e3ef7d7bdef0296f4537aeb799",
+  "places": [
+    {
+      "file": "src/grammar.rs",
+      "line": 65,
+      "code": "const ENGLISH: List = &[",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The crate classifies the author's words by membership in a fixed list of English words to choose the line break, which is a guess at the author's meaning."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 99,
+      "code": "const PORTUGUESE: List = &[",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The crate classifies the author's words by membership in a fixed list of Portuguese words to choose the line break, which is a guess at the author's meaning."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 153,
+      "code": "const SPANISH: List = &[",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The crate classifies the author's words by membership in a fixed list of Spanish words to choose the line break, which is a guess at the author's meaning."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 96,
+      "code": "/// `a` is more often the article than the preposition. `se` is a good start as a conjunction and",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The list classifies an ambiguous word by which reading is more frequent instead of refusing the ambiguity."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 150,
+      "code": "/// `la` and `lo` are more often an article than an object pronoun. `como` and `para` are more",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The list classifies ambiguous Spanish words by which reading is more frequent instead of refusing the ambiguity."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 224,
+      "code": "        let number = part.starts_with(|c: char| c.is_ascii_digit());",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A digit pattern assigns a word to the determiner class to decide where a line may break."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 226,
+      "code": "        list.iter().find(|(_, words)| words.contains(&part)).map_or(other, |(class, _)| *class)",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The function looks the author's word up in the language word list and falls back to another class when it is absent."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 229,
+      "code": "        Some((stem, \"t\")) if stem.ends_with('n') => (Class::Auxiliary, Class::Negation),",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "An apostrophe and ending pattern guesses that the word is an auxiliary plus negation, changing the line-break behavior."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 230,
+      "code": "        Some((stem, \"s\" | \"re\" | \"ve\" | \"ll\" | \"d\" | \"m\"))",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A suffix pattern plus list lookup guesses the classes of a contracted word to decide where a line may break."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 92,
+      "code": "        |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A capitalization pattern is used to guess which adjacent words are a name and must not be split."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 105,
+      "code": "        let names = i > 1 && capital(words[i - 1]) && capital(words[i]);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The line-break choice treats two capitalized words as a name, inferring the author's meaning from a pattern."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 106,
+      "code": "        let forbidden = g[i - 1].holds(mark) || (names && !mark);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The split decision combines the word-list grammar class and the capitalization guess to forbid a boundary."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 108,
+      "code": "        let rank = if mark {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "Candidate line breaks receive a score based on the grammar class of the surrounding words instead of refusing the choice."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 120,
+      "code": "        let rank = if (rank == 2 || rank == 3) && 2 * a.min(b) < a.max(b) { 4 } else { rank };",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "A length score overrides the grammatical guess to select the preferred line break."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 121,
+      "code": "        let key = (forbidden, rank, (one - two).abs(), one);",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The best split is selected by a numeric key that ranks the guesses at the author's phrasing."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 122,
+      "code": "        let better = best.is_none_or(|(b, _)| {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The comparison chooses the candidate with the best score as the line break instead of leaving the choice to the author."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 156,
+      "code": "        let soft = (from..i).rev().find(|&k| spans[k].soft);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "When a block is too long, the code chooses the last soft mark as a break point by pattern."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 199,
+      "code": "    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The layout classifies every word of the author through the word-list grammar to pick the line breaks."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
+  "places": [
+    {
+      "file": "src/model.rs",
+      "line": 136,
+      "code": "    chars.next().map_or(String::new(), |c| c.to_lowercase().chain(chars).collect())",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It changes the first letter of the word the author wrote to lower case, without saying so."
+    },
+    {
+      "file": "src/model.rs",
+      "line": 167,
+      "code": "                let key = format!(\"{kind:?} {lower}\");",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It uses the capitalization pattern of the first letter to treat differently capitalized words as one word and merge their notes, instead of treating the two forms separately."
+    },
+    {
+      "file": "src/model.rs",
+      "line": 172,
+      "code": "                            note.word = word.clone();",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "It picks the lower-case form of the word to show in the note whenever that form occurs, hiding the capital-first form and the distinction between them."
+    }
+  ]
+}

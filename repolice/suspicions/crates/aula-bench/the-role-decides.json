@@ -1,0 +1,13 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "053e22add6995412b0c2506b028e85e53194419b",
+  "places": [
+    {
+      "file": "src/bin/frame.rs",
+      "line": 8,
+      "code": "fn main() -> Result<(), String> {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The `frame` program is a normal auto-discovered binary of this benchmark crate, and only the golden-frame and Manim parity tests use it; it is not behind a test-support feature or a test entry, and drawing frames is not the benchmark kind."
+    }
+  ]
+}
