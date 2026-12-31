@@ -2074,6 +2074,7 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
   await using server = await appServer(
     app,
     {
+      "/": { component: "Orgs", props: () => orgs },
       "/acme": { component: "Videos", props: () => videosManyProjects },
       [project]: { component: "Project", props: () => projectCodeModeOff },
       [error]: { component: "Error", props: () => ({ ...errorNotFound, back: "/acme" }) },
@@ -2097,7 +2098,7 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
   const links: [kind: string, from: string, link: Locator, to: string][] = [
     ["InertiaLink", project, page.getByRole("navigation", { name: "Up" }).getByRole("link").first(), "/acme"],
     ["PageButton", error, main.getByRole("link", { name: "Go back" }), "/acme"],
-    ["PageButton of the bar", project, page.getByRole("banner").getByRole("link", { name: "Home" }), "/acme"],
+    ["PageButton of the bar", project, page.getByRole("banner").getByRole("link", { name: "Home" }), "/"],
     ["tab of a draft", draft, main.getByRole("tab", { name: "Videos" }), `${draft}?tab=videos`],
     ["open comments of a draft", draft, main.getByRole("link", { name: /open comments?$/ }), `${draft}?tab=comments`],
     ["card of a video", project, main.locator("a[data-id]").first(), VIDEO_PAGE],
@@ -2396,7 +2397,10 @@ const LISTS: readonly ListPage[] = [
     component: "Activity",
     props: (query) => ({
       ...noActivity,
-      activity: pageFor(query, (text) => ({ ...firstOf(activityFrom("mine", 0).activity.items), text })),
+      activity: pageFor(query, (text) => ({
+        ...firstOf(activityFrom("mine", 0).activity.items),
+        text: { before: text, link: null, after: "" },
+      })),
     }),
     search: searchOf("Search activity"),
     filter: optionsOf("Whose activity", /^All/, { view: "all" }),
@@ -2479,7 +2483,7 @@ for (const { path, component, props, search, filter, paged } of LISTS)
     await using server = await appServer(
       { version: "1.0.0", visits: [] },
       {
-        "/acme": { component: "People", props: () => people },
+        "/": { component: "Orgs", props: () => orgs },
         [pathname]: {
           component,
           props: (query) => {
@@ -2532,7 +2536,7 @@ for (const { path, component, props, search, filter, paged } of LISTS)
     await page.reload();
     await shows(steps.at(-1));
     await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
-    await expect(page).toHaveURL(new URL("/acme", server.url).href);
+    await expect(page).toHaveURL(new URL("/", server.url).href);
     await page.goBack();
     await shows(steps.at(-1));
     for (const step of steps.slice(0, -1).toReversed()) {
@@ -3078,7 +3082,7 @@ const FIRST_ANSWERS: Record<string, { answer: (retry: string, home: string) => R
 
 for (const [name, { answer, posts }] of Object.entries(FIRST_ANSWERS)) {
   test(`after a deploy, an open tab loads in full when its first answer is ${name}`, async ({ page }) => {
-    const [retry, home] = ["/acme/actions/run/retry", "/acme"];
+    const [retry, home] = ["/acme/actions/run/retry", "/"];
     const app: App = { version: "1.0.0", visits: [] };
     const changed = answer(retry, home);
     const inBackground = changed[FILE_PAGE] != null;
@@ -3223,9 +3227,8 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
         items: times.map((time) => ({
           person: "ana@acme.test",
           platform: "web",
-          text: "created the project Finance",
+          text: { before: "created the project Finance", link: null, after: "" },
           times: 1,
-          href: null,
           time: `2026-12-${time}:00.000Z`,
         })),
         previousCursor: null,
@@ -3295,7 +3298,12 @@ test("Activity opens with the actions of the person, and All has those of the ot
   await expect(rows).toHaveCount(10);
   await expect(others).toHaveCount(0);
   await page.getByRole("button", { name: "Next page" }).click();
+  // The link is only on the name of what the action is about. An archived project has no page for a person who is not an admin.
   await expect(rows.last()).toContainText("archived the project First tries");
+  await expect(rows.last().getByRole("link")).toHaveCount(0);
+  await expect(rows.filter({ hasText: "renamed the project Onboarding to" }).getByRole("link")).toHaveText(
+    "Team onboarding",
+  );
   await expect(mine).toHaveAttribute("aria-selected", "true");
   await all.click();
   await expect(all).toHaveAttribute("aria-selected", "true");
@@ -4552,7 +4560,7 @@ test("the list below a video changes with no load of the video, also with Back",
         component: "Video",
         props: videoProps(media.url, { ...videoOfOpenDraft, comments: draftInReview.comments }),
       },
-      "/acme": { component: "Videos", props: () => videosManyProjects },
+      "/": { component: "Orgs", props: () => orgs },
     },
     () => true,
   );
@@ -4602,7 +4610,7 @@ test("the list below a video changes with no load of the video, also with Back",
 
   // Back from another page is a visit, and the video loads one time. The steps before it keep that video.
   await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
-  await expect(page.getByRole("searchbox", { name: "Search projects and videos" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your organizations" })).toBeVisible();
   await page.goBack();
   await loaded();
   await has({ q: "a", view: "closed" });
@@ -4623,20 +4631,20 @@ test("the list below a video changes with no load of the video, also with Back",
 
 test("after an update of the server, Back and Forward show the page of the address bar", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const HOME = "/acme";
+  const HOME = "/";
   await using server = await appServer(
     app,
     {
       [VIDEO_PAGE]: { component: "Video", props: () => withNoPlayer(videoIssues) },
-      [HOME]: { component: "Videos", props: () => videosManyProjects },
+      [HOME]: { component: "Orgs", props: () => orgs },
     },
     () => true,
   );
-  const search = page.getByRole("searchbox", { name: "Search projects and videos" });
+  const list = page.getByRole("heading", { level: 1, name: "Your organizations" });
   const issues = page.getByRole("region", { name: "Issues", exact: true });
   await page.goto(new URL(VIDEO_PAGE, server.url).href);
   await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
-  await expect(search).toBeVisible();
+  await expect(list).toBeVisible();
   await page.goBack();
   await expect(issues).toBeVisible();
   app.version = "1.0.1";
@@ -4644,7 +4652,7 @@ test("after an update of the server, Back and Forward show the page of the addre
   await expect(issues).toBeVisible();
   for (let turn = 0; turn < 2; turn++) {
     await page.goForward();
-    await expect(search).toBeVisible();
+    await expect(list).toBeVisible();
     await expect(page).toHaveURL(new URL(HOME, server.url).href);
     await page.goBack();
     await expect(issues).toBeVisible();

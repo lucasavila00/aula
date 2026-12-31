@@ -16,7 +16,7 @@ import { Banner, Button, DropdownMenu, Empty, LayerCard, LinkButton, Table, Text
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import { InertiaLink, useAction } from "aula-inertia/react";
+import { useAction } from "aula-inertia/react";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp } from "./app.ts";
@@ -121,7 +121,7 @@ import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
 import { RunReport } from "./run-report.tsx";
 import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
-import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
+import { LinkRow, ListRow, RowLink, RowPart } from "./link-row.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
@@ -149,7 +149,6 @@ import { VideoList } from "./videos.tsx";
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The focus ring of a link in a box that cuts what is out of it (a list with round corners): the ring is
  * inside the link. */
-const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
@@ -1470,8 +1469,8 @@ export function Commit({
   );
 }
 
-/** One action of the activity: the hour, who did what, and how many times in a row. The row opens what the
- * action names. */
+/** One action of the activity: the hour, who did what, and how many times in a row. The name of a thing
+ * that has a page is its link. */
 function ActivityItem({
   capabilities,
   row,
@@ -1481,38 +1480,29 @@ function ActivityItem({
   readonly row: ActivityRow;
   readonly words: readonly string[];
 }) {
-  const box = "block px-4 py-3 wrap-anywhere";
-  const content = (
-    <>
+  const { before, link, after } = row.text;
+  return (
+    <ListRow className="wrap-anywhere">
       <span className="mr-2 text-kumo-subtle tabular-nums">
         <LocalHour capabilities={capabilities} time={row.time} />
       </span>{" "}
       <strong className="font-semibold text-kumo-strong">
         <Marked text={actorOf(row)} words={words} />
       </strong>{" "}
-      <Marked text={row.text} words={words} />
+      <Marked text={before} words={words} />
+      {link != null && (
+        <PageLink capabilities={capabilities} href={link.href}>
+          <Marked text={link.name} words={words} />
+        </PageLink>
+      )}
+      <Marked text={after} words={words} />
       {row.times > 1 && (
         <>
           {" "}
           <span className="whitespace-nowrap text-kumo-subtle">· {String(row.times)} times</span>
         </>
       )}
-    </>
-  );
-  return (
-    <li className="border-b border-kumo-hairline last:border-b-0">
-      {row.href == null ? (
-        <div className={box}>{content}</div>
-      ) : (
-        <InertiaLink
-          capabilities={capabilities}
-          href={row.href}
-          className={`${box} hover:bg-kumo-tint ${FOCUS_INSIDE}`}
-        >
-          {content}
-        </InertiaLink>
-      )}
-    </li>
+    </ListRow>
   );
 }
 
@@ -2485,7 +2475,7 @@ export function Version({
 }
 
 /** An error answer of the web app: the shell, the top bar, the HTTP status, the message, and the ways to go on: the
- * page that the person came from, and the home page. */
+ * page that the person came from, and `/`. */
 export function Error({
   capabilities,
   bar,
@@ -2506,7 +2496,7 @@ export function Error({
             Go back
           </PageButton>
         )}
-        <PageButton capabilities={capabilities} variant={back == null ? "primary" : "secondary"} href={bar.home}>
+        <PageButton capabilities={capabilities} variant={back == null ? "primary" : "secondary"} to="/">
           Home
         </PageButton>
       </div>

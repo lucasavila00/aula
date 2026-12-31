@@ -11,7 +11,7 @@ use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::actions::page_of;
-use super::view::{View, bar_of_no_org, home, missing, page_head, root};
+use super::view::{View, bar_of_no_member, home, missing, page_head, root};
 use super::{WebApp, welcome};
 use crate::answer::Failure;
 use crate::orgs::new_address;
@@ -33,7 +33,7 @@ pub async fn orgs(
     let members = server.memberships(&person).await?;
     let link = |org: Org| OrgLink { href: home(&org.address), name: org.name };
     Ok(OrgsProps {
-        bar: bar_of_no_org(server, Some(&person)),
+        bar: bar_of_no_member(server, Some(&person)),
         head: page_head(&["Your organizations"]),
         app: server.config.app_url.url.clone(),
         can_create: server.store.settings.now().can_create_orgs,

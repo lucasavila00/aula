@@ -9,7 +9,7 @@ import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Check, Revision, ShownRevision } from "./generated/contract.ts";
 import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
-import { LinkRow, RowPart } from "./link-row.tsx";
+import { ListRow, RowPart } from "./link-row.tsx";
 import { PageButton } from "./page-button.tsx";
 import { buildState, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
@@ -77,7 +77,7 @@ export function Revisions({
   const row = ({ number, subject, author, time, check, video, commit }: Revision) => {
     const isNewest = number === newest.number;
     return (
-      <LinkRow key={number} as="li" className="flex items-center gap-4 upto640:items-start">
+      <ListRow key={number} className="flex items-center gap-4 upto640:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-kumo-strong">
             <RevisionState
@@ -122,7 +122,7 @@ export function Revisions({
             Watch
           </PageButton>
         )}
-      </LinkRow>
+      </ListRow>
     );
   };
   return (

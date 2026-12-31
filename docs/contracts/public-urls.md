@@ -62,7 +62,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `<app>/`                                                                  | Home: the organizations of the person. With no sign-in: what aula-cloud is and **Sign in**. |
-| `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
+| `<org>`                                                                 | The projects of the organization. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/issues` | The issues of the videos: the open ones, or the closed ones. |

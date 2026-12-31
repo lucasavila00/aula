@@ -17,8 +17,13 @@ import {
 import { homePage, openItems } from "./data.ts";
 
 type Bar = Pick<ActivityProps, "bar">;
-/** What an action names, in the words of the server, and its page. An archived project has no page. */
-type Named = { readonly name: string; readonly href: string | null | undefined };
+/** What an action names, its page, and the words of the server around the name. An archived project has no page. */
+type Named = {
+  readonly before: string;
+  readonly name: string;
+  readonly after: string;
+  readonly href: string | null | undefined;
+};
 /** The time, the person or "agent of" the person, what they did, with `$` for what it names, and how many times
  * in a row. */
 type Done = readonly [
@@ -29,25 +34,39 @@ type Done = readonly [
   times?: number | null | undefined,
 ];
 
-const rowOf = ([time, by, text, { name, href }, times]: Done): ActivityRow => ({
+/** The text of an action, in the parts that the server gives. */
+const textOf = (text: string, { name, href, ...around }: Named): ActivityRow["text"] => {
+  const [did = "", rest = ""] = text.split("$");
+  const [before, after] = [did + around.before, around.after + rest];
+  return href == null
+    ? { before: before + name + after, link: null, after: "" }
+    : { before, link: { name, href }, after };
+};
+
+const rowOf = ([time, by, text, named, times]: Done): ActivityRow => ({
   ...(typeof by === "string" ? { person: by, platform: "web" } : { person: by.agentOf, platform: "mcp" }),
-  text: text.replace("$", name),
+  text: textOf(text, named),
   times: times ?? 1,
-  href,
   time: `2026-12-${time}:00.000Z`,
 });
 
 const projectAt = (name: string, address: string): Named => ({
+  before: "",
   name,
+  after: "",
   href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address } }),
 });
 const EXPLAINERS = projectAt(PROJECT_NAME, ADDRESS);
 const draftOf = (name: string, branch: string, project: Named): Named => ({
-  name: `the draft ${name} in ${project.name}`,
+  before: "the draft ",
+  name,
+  after: ` in ${project.name}`,
   href: `${String(project.href)}/drafts/${branch}`,
 });
 const videoOf = (title: string, id: string): Named => ({
-  name: `the video ${title} in ${PROJECT_NAME}`,
+  before: "the video ",
+  name: title,
+  after: ` in ${PROJECT_NAME}`,
   href: videoLinkOf(ADDRESS, id),
 });
 const THE_DRAFT = draftOf(DRAFT, BRANCH, EXPLAINERS);
@@ -103,17 +122,12 @@ const WEEK: readonly Done[] = [
   ],
   ["18T17:30", DIEGO, "closed $", VOICE],
   ["18T17:05", { agentOf: DIEGO }, "created $", VOICE],
-  ["18T15:02", DIEGO, "renamed the draft New video to The launch in one minute in Product launch", MINUTE],
-  ["18T14:50", { agentOf: DIEGO }, "created the draft New video in Product launch", MINUTE],
+  ["18T15:02", DIEGO, "renamed the draft New video to $", { ...MINUTE, before: "" }],
+  ["18T14:50", { agentOf: DIEGO }, "created $", { ...MINUTE, name: "New video" }],
   ["18T14:30", DIEGO, "created the project $", LAUNCH],
-  [
-    "18T11:25",
-    ANA,
-    "changed the address of the project Team onboarding from onboarding to team-onboarding",
-    ONBOARDING,
-  ],
-  ["18T11:24", ANA, "renamed the project Onboarding to Team onboarding", ONBOARDING],
-  ["18T11:02", ANA, "archived the project $", { name: "First tries", href: null }],
+  ["18T11:25", ANA, "changed the address of the project $ from onboarding to team-onboarding", ONBOARDING],
+  ["18T11:24", ANA, "renamed the project Onboarding to $", ONBOARDING],
+  ["18T11:02", ANA, "archived the project $", { ...projectAt("First tries", "first-tries"), href: null }],
   ["18T09:41", CLARA, "wrote an issue on $", THE_VIDEO],
   ["18T09:20", BEN, "wrote an issue on $", THE_VIDEO],
   ["17T11:00", BEN, "published $", draftOf("Add the equity video", "ben-equity-video-1217", EXPLAINERS)],
@@ -141,7 +155,8 @@ export const activityFrom = (view: ActivityView, start: number, q?: string | nul
   pageOf(
     (view === "mine" ? OF_ANA : WEEK).filter((done) => {
       const { person, text } = rowOf(done);
-      return q == null || `${person} ${text}`.toLowerCase().includes(q.toLowerCase());
+      const { before, link, after } = text;
+      return q == null || `${person} ${before}${link?.name ?? ""}${after}`.toLowerCase().includes(q.toLowerCase());
     }),
     start,
   );

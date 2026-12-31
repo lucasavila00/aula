@@ -1650,7 +1650,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(failed).not.toContainText("broken");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(page.url()).toBe(draftPage);
-    await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
+    await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
@@ -2137,7 +2137,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Code",
       "Settings",
     ]);
-    await bar.getByRole("link", { name: "Home", exact: true }).click();
+    await bar.getByRole("link", { name: "Projects", exact: true }).click();
     await page.waitForURL(ORG);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -2549,7 +2549,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(bar).toBeVisible();
       await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
       await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
-      await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/acme");
+      await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
       // The way up has the project and the draft, and the arrow goes to the draft. The frame has no link to
       // another page.
       const up = page.getByRole("navigation", { name: "Up" });
@@ -4121,7 +4121,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect.poll(async () => (await pageDataOf(ORG, session)).version, { timeout: 30_000 }).toBe(deployed);
     const loaded = loads;
     await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
-    await page.waitForURL(ORG);
+    await page.waitForURL(`${APP}/`);
     await expect.poll(() => loads).toBe(loaded + 1);
     const data: unknown = JSON.parse((await page.locator('script[data-page="app"]').textContent()) ?? "null");
     expect(Reflect.get(Object(data), "version")).toBe(deployed);

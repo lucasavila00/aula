@@ -8,9 +8,9 @@ import type { AppearanceCapability, CalendarCapability, CloudInertiaCapability }
 import { Person } from "./done-by.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import type { NarrationProps, PlanPeriod, SpeechCall, SpeechResult } from "./generated/contract.ts";
-import { LinkRow, RowLink } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
+import { PageLink } from "./page-link.tsx";
 import { dollars } from "./page-texts.ts";
 
 const PERIODS: Readonly<Record<PlanPeriod, string>> = { hour: "Last hour", day: "Last day", week: "Last week" };
@@ -106,7 +106,7 @@ function Result({ result }: { readonly result: SpeechResult }) {
   return <Badge variant={variant}>{word}</Badge>;
 }
 
-/** What asked for a sentence: a build, whose run or project the row opens, or a narration URL. */
+/** What asked for a sentence: a build, which is the link of its run or its project, or a narration URL. */
 function From({
   capabilities,
   from,
@@ -117,9 +117,9 @@ function From({
   if (from.kind === "computer") return "Computer";
   if (from.kind === "hidden") return "Hidden project";
   return (
-    <RowLink capabilities={capabilities} href={from.href}>
+    <PageLink capabilities={capabilities} href={from.href}>
       {from.name}
-    </RowLink>
+    </PageLink>
   );
 }
 
@@ -169,7 +169,7 @@ export function CallsTable({
             const result = <Result result={call.result} />;
             const cost = dollars(call.cost);
             return (
-              <LinkRow key={at} as="tr" className="align-top">
+              <Table.Row key={at} className="align-top">
                 <Table.Cell className="upto640:hidden">{time}</Table.Cell>
                 {hasPerson && (
                   <Table.Cell className="upto640:hidden">
@@ -199,7 +199,7 @@ export function CallsTable({
                 <Table.Cell className="upto640:hidden">{from}</Table.Cell>
                 <Table.Cell className="upto640:hidden">{result}</Table.Cell>
                 <Table.Cell className="text-right tabular-nums upto640:hidden">{cost}</Table.Cell>
-              </LinkRow>
+              </Table.Row>
             );
           })}
         </Table.Body>
