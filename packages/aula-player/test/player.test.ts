@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
+import { type FromOutput, soundOutput, type ToOutput } from "@beff/aula-voice/prepared";
 import { resolvedVideo } from "@beff/aula/test";
 import {
   type CaptionBlock,
@@ -31,10 +32,9 @@ import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
 import type { HeardPiece, Place, PlayedClip, VideoState } from "../src/saved/state.ts";
-import { webAudio } from "../src/webaudio.ts";
 import { transferables } from "../src/workers/transfer.ts";
-import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { emptyDocument, FILES, syncChannel, unused } from "./fixtures/page-bag.ts";
+import { soundProcessor } from "./fixtures/sound.ts";
 
 /** A worker thread that never answers: the videos of the test answer on their port instead. */
 const silentWorker = (): Worker =>
@@ -239,23 +239,21 @@ function setup(real?: Parts | null | undefined) {
   /** The clock's state: the browser can stop it. */
   let clock: "running" | "suspended" = "running";
   const listeners: (() => void)[] = [];
-  const hearers: ((message: FromProcessor) => void)[] = [];
+  const hearers: ((message: FromOutput) => void)[] = [];
   /** The starts of the clock that the player asked for. */
   const resumes: number[] = [];
   /** Every message of the page to the worklet, and the messages that the worklet did not take yet:
    * it takes them before each block, as an audio thread does. */
-  const sent: ToProcessor[] = [];
-  const pending: ToProcessor[] = [];
+  const sent: ToOutput[] = [];
+  const pending: ToOutput[] = [];
   /** The worklet: the real processor, on the fake clock. */
-  const worklet = new Transport(OUT, {
-    postMessage: (message) => {
-      for (const hearer of hearers) hearer(message);
-    },
+  const worklet = soundProcessor(OUT, (message) => {
+    for (const hearer of hearers) hearer(message);
   });
   /** Each sample that the worklet made. */
   const out: number[] = [];
   const take = (): void => {
-    for (const message of pending.splice(0)) worklet.message(message);
+    for (const message of pending.splice(0)) worklet.send(message);
   };
   const audio = {
     time: () => time,
@@ -264,11 +262,10 @@ function setup(real?: Parts | null | undefined) {
       if (clock !== "running") return;
       for (let left = Math.round(seconds * OUT); left > 0; left -= 128) {
         take();
-        const block = new Float32Array(Math.min(128, left));
-        time = (made + block.length) / OUT;
-        worklet.render(block, made);
-        made += block.length;
-        out.push(...block);
+        const count = Math.min(128, left);
+        made += count;
+        time = made / OUT;
+        out.push(...worklet.render(count));
       }
       take();
     },
@@ -410,12 +407,12 @@ function setup(real?: Parts | null | undefined) {
     },
   };
   const player = createPlayer(capabilities, view);
-  /** The position of each play command. */
-  const plays = (): number[] => sent.flatMap((message) => (message.kind === "play" ? [message.at] : []));
+  /** The position of each play command, at speed 1. */
+  const plays = (): number[] => sent.flatMap((message) => (message.kind === "play" ? [message.at / OUT] : []));
   /** The audio messages that change the pieces: the first message of a video has none. */
-  const audios = (): Extract<ToProcessor, { kind: "audio" }>[] =>
+  const audios = (): Extract<ToOutput, { kind: "audio" }>[] =>
     sent.filter(
-      (message): message is Extract<ToProcessor, { kind: "audio" }> =>
+      (message): message is Extract<ToOutput, { kind: "audio" }> =>
         message.kind === "audio" && (message.pieces.length > 0 || message.drop.length > 0),
     );
   return {
@@ -445,8 +442,8 @@ function setup(real?: Parts | null | undefined) {
 const largest = (values: readonly number[]): number =>
   values.reduce((most, value, i) => (i === 0 ? 0 : Math.max(most, Math.abs(value - (values[i - 1] ?? 0)))), 0);
 
-/** The output samples of one fade. */
-const F = Math.round(FADE * OUT);
+/** The output samples of one fade of the sound output: 0.01 s. */
+const F = 10;
 
 /** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
 const captioned = (text: string): Part => ({
@@ -586,8 +583,14 @@ function blockAudio() {
       return { contextTime: block / 100 - 0.03 + 0.002 * Math.sin(block * 2.4), performanceTime: block * 10 };
     },
   };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioContext subset that `heard` uses
-  const audio = webAudio(() => context as unknown as AudioContext, { url: "", node: unused }, "Chrome");
+  const browser = {
+    navigator: { userAgent: "Chrome" },
+    AudioContext: function () {
+      return context;
+    },
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the browser subset that `heard` uses
+  const audio = soundOutput(browser as unknown as Parameters<typeof soundOutput>[0], "");
   return { at, audio };
 }
 
@@ -729,7 +732,8 @@ describe("the player", () => {
     audio.advance(0.1);
     moment = player.tick(0, 0);
     expect(moment?.waiting).toBe(false);
-    const start = plays().at(-1) ?? NaN;
+    // At speed 1.5, a sample of the sound is 1.5 samples of the video.
+    const start = (plays().at(-1) ?? NaN) * 1.5;
     expect(start).toBeCloseTo(1, 1);
     // The play started with the state, 0.1 s before: 1.1 s of real time is 1.65 video seconds.
     audio.advance(1);
@@ -1204,7 +1208,9 @@ describe("the player", () => {
     audio.advance(0.5);
     player.tick(0, 0);
     publish([4], [done(4)]);
-    expect(audios().map((sent) => [sent.generation, sent.pieces.map((piece) => piece.index), sent.limit])).toEqual([
+    expect(
+      audios().map((sent) => [sent.generation, sent.pieces.map((piece) => piece.index), sent.limit / OUT]),
+    ).toEqual([
       [1, Array.from({ length: 12 }, (_, i) => i), 3],
       [1, [12, 13, 14, 15], 4],
     ]);

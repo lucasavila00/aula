@@ -1,18 +1,19 @@
-// The messages between the paint worker and the voice worker of a page whose browser speaks, on a port of their own.
+// The messages between a voice in its worker (voice-worker.ts) and the thread that asks it to speak, on a port of their own:
+// that thread can be the page or another worker.
 
-/** The voice of the page, as the paint worker uses it. */
+/** A voice in a worker. */
 export interface Voice {
   /** Resolves when the voice is loaded. */
   ready: Promise<void>;
-  /** The speech of a sentence (`SpokenSentence.sentence` of aula-engine), 48,000 samples a second. The voice speaks the
-   * sentences in the order of the calls. */
+  /** The speech of a sentence, 48,000 samples a second. `sentence` is the list of `speak` of crates/aula-browser-voice, and
+   * its buffer moves to the worker. The voice speaks the sentences in the order of the calls. */
   speak(sentence: Uint32Array<ArrayBuffer>): Promise<Float32Array<ArrayBuffer>>;
 }
 
-/** Voice worker to paint worker: the voice is loaded, or the speech of the oldest sentence with no answer. */
+/** A message of the voice: it is loaded, or the speech of the oldest sentence with no answer. */
 export type FromVoice = { kind: "ready" } | { kind: "speech"; samples: Float32Array<ArrayBuffer> };
 
-/** The voice at the other end of `port`. */
+/** The voice at the other end of `port`: the other port of the channel goes to `openVoice`. */
 export function voiceAt(port: MessagePort): Voice {
   const ready = Promise.withResolvers<void>();
   const waiting: ((samples: Float32Array<ArrayBuffer>) => void)[] = [];

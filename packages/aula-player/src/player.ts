@@ -20,7 +20,7 @@
 // each change.
 //
 // The sound comes in pieces (`VideoState.pieces`), with the music and at the speed of the player: the player does no mixing.
-// It sends them to one audio worklet (worklet.ts, through feed.ts).
+// It sends them to the sound output (@beff/aula-voice, through feed.ts).
 //
 // A clip of an `embed` item plays in place of the world of its chapter, below screen space, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
@@ -129,7 +129,6 @@ import {
   type VideoState,
 } from "./saved/state.ts";
 import { chapterAt, makingAt, placeAt, paragraphAt, startSecond } from "./timeline.ts";
-import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined | null): boolean =>
@@ -345,7 +344,7 @@ function waitAt(current: Video, from: number, prepared: ReadonlySet<number>): Wa
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
 const CLICKS: ReadonlySet<Event["type"]> = new Set(["choose", "play", "toggle", "seek", "chapter"]);
 
-/** A segment of the clock of the sound (worklet.ts): from audio time `time`, the position is `at`
+/** A segment of the clock of the sound output, in video seconds: from audio time `time`, the position is `at`
  * (on the page's timeline), and it moves `speed` video seconds in each second, or it stops. */
 interface Segment {
   time: number;
@@ -421,14 +420,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     command++;
     segments = [];
     sync(current);
-    capabilities.audio.send({ kind: "play", id: command, at, limit: readyAt(current, at) }, []);
+    sound.play({ id: command, at, limit: readyAt(current, at) });
   };
 
   /** Stops the sound: its gain falls, then its position stops. */
   const pause = (): void => {
     command++;
     segments = [];
-    capabilities.audio.send({ kind: "pause", id: command }, []);
+    capabilities.audio.send({ kind: "pause", id: command });
   };
 
   /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
@@ -475,20 +474,20 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older
    * command is old news. */
-  capabilities.audio.listen((message: FromProcessor) => {
+  capabilities.audio.listen((message) => {
     if (message.id !== command) return;
-    const at = message.at + sound.offset(message.generation);
+    const heard = sound.heard(message);
     if (message.kind === "segment") {
-      segments.push({ time: message.time, at, moving: message.moving, speed: message.speed });
+      segments.push({ time: message.time, at: heard.at, moving: message.moving, speed: heard.speed });
       // The page reads the position at the speaker, a little before now: keep a few segments.
       if (segments.length > 8) segments = segments.slice(-8);
       return;
     }
-    if (video && state.kind === "playing") dispatch(video, { type: "stalled", at, facts: facts(video) });
+    if (video && state.kind === "playing") dispatch(video, { type: "stalled", at: heard.at, facts: facts(video) });
   });
 
   // The browser can stop the clock while it plays (Safari: tab in the background → interrupted or
-  // suspended). A hung out-of-gesture resume is cleared by webaudio's gate, so a later click can
+  // suspended). A hung out-of-gesture resume is cleared by the gate of the sound output, so a later click can
   // unlock.
   capabilities.audio.changed(() => {
     if (video) dispatch(video, { type: "clock", facts: facts(video) });

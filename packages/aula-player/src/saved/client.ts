@@ -30,7 +30,7 @@ export interface Videos {
   seek(name: string, place: Place): void;
   /** The videos play the voice `voice`, with the player at `place`. */
   voice(voice: string, place: Place): void;
-  /** The rate of the player's sound, at its first play (`AudioLike.rate`). */
+  /** The rate of the player's sound, at its first play (`SoundOutput.rate`). */
   rate(rate: number): void;
   /** The speed of the player (#1151). */
   speed(speed: number): void;

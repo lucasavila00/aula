@@ -1,13 +1,13 @@
-// The page's side of the voice of a page whose browser speaks (voice-task.ts): the page reads its weight file, and gives
-// it to the voice worker. The bytes move: only the worker has them.
+// The voice of a page whose browser speaks (@beff/aula-voice): the page starts its worker and reads its weight file. The voice
+// speaks for the paint worker, which has the other port of the channel.
 
+import { keptFile, openVoice } from "@beff/aula-voice/prepared";
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability } from "aula-engine";
 import type { PageFile } from "aula-engine/site";
 
-import { checkedFile } from "../asset-cache.ts";
-import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
-import { getVoiceWorkerMemoized } from "../workers/page-workers.ts";
+import type { PageAssetsCapability, PageCapability, ThreadCapability } from "./capabilities.ts";
+import { getRunningMemoized } from "./workers/page-workers.ts";
 
 /** The channel between the voice worker (`port1`) and the paint worker (`port2`). */
 export const getVoiceChannelMemoized = (
@@ -21,10 +21,24 @@ export const getVoiceStartedMemoized = (
   capabilities: Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>,
   file: PageFile,
 ): Promise<void> =>
-  once(capabilities, "voice", async () => {
+  once(capabilities, "voice", () => {
     const { cache, voice } = capabilities.assets;
     const request = voice ?? fault("the page has no request for the weight file of its voice", "report it");
-    const worker = getVoiceWorkerMemoized(capabilities);
-    const weights = await checkedFile(cache, file.url, request(), file.sha256);
-    await worker.call("open", { weights, port: getVoiceChannelMemoized(capabilities).port1 });
+    const { start, voice: at } = capabilities.thread;
+    const script = at ?? fault("this page has no voice worker", "report it");
+    const worker = start(script, "aula-voice");
+    getRunningMemoized(capabilities).push({
+      stop: () => {
+        worker.terminate();
+      },
+    });
+    return openVoice({
+      worker,
+      script: script.href,
+      weights: keptFile(cache, file, request()),
+      port: getVoiceChannelMemoized(capabilities).port1,
+      failed: (error) => {
+        throw error;
+      },
+    });
   });

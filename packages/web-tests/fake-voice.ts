@@ -1,4 +1,4 @@
-// The fake voices of the tests take the place of the voice worker of the page (aula-player's workers/voice-worker.ts), so
+// The fake voices of the tests take the place of the voice worker of the page (`serveVoice` of @beff/aula-voice), so
 // CI downloads no model. The init script `voiceSwap` answers `new Worker(…, { name: "aula-voice" })` with a fake worker:
 // it gets the weight file and the port of the paint worker, as the real one, and asks `window.testVoice` for the
 // speech of each sentence. A second init script sets that function. The paint worker is real.
@@ -25,13 +25,13 @@ function voiceSwap(): void {
       super();
       // The page listens after this constructor.
       queueMicrotask(() => {
-        this.say({ kind: "ready" });
+        this.say({ kind: "listens" });
       });
     }
     say(data: unknown): void {
       this.dispatchEvent(new MessageEvent("message", { data }));
     }
-    postMessage({ id, arg: { port } }: { id: number; arg: { port: MessagePort } }): void {
+    postMessage({ port }: { port: MessagePort }): void {
       // oxlint-disable-next-line typescript/no-misused-promises -- the worker of the page has the same handler of an error
       port.addEventListener("message", async ({ data: [start = 0, end = 0] }: MessageEvent<Uint32Array>) => {
         // The voice gives 0.15 s before the sound of a sentence and 0.2 s after it.
@@ -42,7 +42,6 @@ function voiceSwap(): void {
       });
       port.start();
       port.postMessage({ kind: "ready" });
-      this.say({ kind: "result", id, value: undefined });
     }
     terminate(): void {
       // The real worker stops: nothing to stop in the fake.

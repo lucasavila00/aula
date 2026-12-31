@@ -11,6 +11,7 @@
     "@beff/aula-cli": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula-player": "workspace:*",
+    "@beff/aula-voice": "workspace:*",
     "@beff/diy": "^0.0.39",
     "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",

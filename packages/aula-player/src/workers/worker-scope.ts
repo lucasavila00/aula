@@ -1,12 +1,13 @@
-// The global scope of a worker of the page, as its entry gives it to `serveWorker` (serve.ts), and the clock of its bag.
+// The global scope of a worker of the page, as its entry gives it to `serveWorker` (serve.ts) or to `serveVoice`, and the clock of its bag.
 
+import type { VoiceScope } from "@beff/aula-voice/prepared";
 import type { Clock, Http } from "aula-engine/capability";
 
 import type { WorkerScope } from "./serve.ts";
 
 /** The scope of this worker. */
-export const workerScope: WorkerScope = {
-  postMessage: (message, transfer) => {
+export const workerScope: WorkerScope & VoiceScope = {
+  postMessage: (message: unknown, transfer: Transferable[]) => {
     self.postMessage(message, { transfer });
   },
   addEventListener: (type: string, listener: (event: never) => void) => {

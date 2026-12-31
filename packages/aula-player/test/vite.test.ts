@@ -29,10 +29,7 @@ const player: { full: string; lite: string; live: string[] } = JSON.parse(
 
 test("the files that only a page whose browser speaks loads: no other chunk has one as a static import", () => {
   const names = player.live.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
-  expect([...new Set(names)].toSorted()).toEqual([
-    "aula-npm/assets/browser-voice.wasm",
-    "aula-npm/assets/voice-worker.js",
-  ]);
+  expect([...new Set(names)].toSorted()).toEqual(["aula-npm/assets/voice-worker.js", "aula-npm/assets/voice.wasm"]);
   const others = Object.values(manifest).filter(({ file }) => !player.live.includes(file));
   const imported = others.flatMap(({ imports }) => (imports ?? []).map((key) => manifest[key]?.file));
   expect(imported.length).toBeGreaterThan(0);

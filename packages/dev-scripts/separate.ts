@@ -265,6 +265,13 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whyThisBoundary:
       "It loads the videos of a project and draws what is no chapter: a thumbnail and the text of a slide. To run a chapter is in @beff/aula. The steps of a command are in @beff/aula-cli, because only the program asks for them.",
   },
+  "packages/aula-voice": {
+    kind: "app",
+    whySeparate:
+      "It is a package for any web page, and the player is one of its users: a page with a voice and no video must not get the player. As a folder of @beff/aula-player, its code can use a chapter, the time of a video or the player, and no check stops this. In aula-engine, each user of the engine would also have the code of a browser page: workers, an audio worklet and an audio context.",
+    whyThisBoundary:
+      "It has the voice, its worker, the files that a page keeps, and the sound output. A place in a sound is a number of samples here. The chapters, the seek, the speed and the music are in @beff/aula-player, because a page with a voice and no video has none of them. The model is in the crate aula-voice-tts, because the native programs speak with it too.",
+  },
   "packages/aula-ui": {
     whySeparate:
       "The player, the web app of aula-cloud and the homepage use it. In the player, the other two would depend on the engine. In the web app, each site of a user would depend on the pages of aula-cloud.",

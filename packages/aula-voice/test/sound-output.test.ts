@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { webAudio } from "../src/webaudio.ts";
-import { PROCESSOR } from "../src/worklet.ts";
-import { videoRun } from "@beff/aula/commands";
-import { pageEngine } from "aula-engine/test";
+import { soundOutput } from "../src/sound-output.ts";
 
 interface GainEvent {
   kind: "set" | "ramp" | "target";
@@ -124,7 +121,7 @@ function fakeContext(now: number, sampleRate: number, worklet: boolean) {
     },
   };
   return {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioContext subset that webAudio uses
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioContext subset that soundOutput uses
     context: context as unknown as AudioContext,
     gains,
     sources,
@@ -154,43 +151,49 @@ interface FakeNode {
   };
 }
 
-/** The worklet of `webAudio`: a fake node for each node that it makes. */
-function fakeWorklet() {
+/** The URL of the script of the worklet. */
+const SCRIPT = "/assets/sound-worklet.js";
+
+/** The sound output on a fake browser with `context`: what it asked each audio context for, and its nodes. */
+function outputOn(context: AudioContext, userAgent: string) {
+  const asked: (AudioContextOptions | null | undefined)[] = [];
   const nodes: FakeNode[] = [];
-  return {
-    nodes,
-    worklet: {
-      url: "/assets/player-worklet.js",
-      node: (_context: AudioContext, name: string, options: AudioWorkletNodeOptions): AudioWorkletNode => {
-        const node: FakeNode = {
-          name,
-          options,
-          posted: [],
-          connected: [],
-          port: {
-            listeners: [],
-            addEventListener: (_type, listener) => {
-              node.port.listeners.push(listener);
-            },
-            start: () => undefined,
-            postMessage: (message, transfer) => {
-              node.posted.push({ message, transfer });
-            },
+  const browser = {
+    navigator: { userAgent },
+    AudioContext: function (options?: AudioContextOptions | null | undefined): AudioContext {
+      asked.push(options);
+      return context;
+    },
+    AudioWorkletNode: function (_context: BaseAudioContext, name: string, options: AudioWorkletNodeOptions) {
+      const node: FakeNode = {
+        name,
+        options,
+        posted: [],
+        connected: [],
+        port: {
+          listeners: [],
+          addEventListener: (_type, listener) => {
+            node.port.listeners.push(listener);
           },
-        };
-        nodes.push(node);
-        const audioNode = {
-          port: node.port,
-          connect: (destination: unknown) => {
-            node.connected.push(destination);
-            return destination;
+          start: () => undefined,
+          postMessage: (message, transfer) => {
+            node.posted.push({ message, transfer });
           },
-        };
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioWorkletNode subset that webAudio uses
-        return audioNode as unknown as AudioWorkletNode;
-      },
+        },
+      };
+      nodes.push(node);
+      return {
+        port: node.port,
+        connect: (destination: unknown) => {
+          node.connected.push(destination);
+          return destination;
+        },
+      };
     },
   };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the browser subset that soundOutput uses
+  const audio = soundOutput(browser as unknown as Parameters<typeof soundOutput>[0], SCRIPT);
+  return { audio, asked, nodes };
 }
 
 /** Flushes microtasks from `await` of resume's state loop. */
@@ -218,60 +221,48 @@ const heardIn = (userAgent: string): { heard: number; asked: string[] } => {
       return { contextTime: 0, performanceTime: 0 };
     },
   });
-  const audio = webAudio(() => context, fakeWorklet().worklet, userAgent);
+  const { audio } = outputOn(context, userAgent);
   return { heard: audio.heard(0), asked };
 };
 
-describe("webAudio", () => {
+describe("soundOutput", () => {
   test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
-    await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    const { nodes, worklet } = fakeWorklet();
-    const audio = webAudio(() => fake.context, worklet, CHROME);
+    const { audio, nodes } = outputOn(fake.context, CHROME);
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
     const samples = new Float32Array(4);
-    audio.send({ kind: "audio", generation: 1, rate: 24_000, speed: 1, shift: 0, pieces: [], drop: [], limit: 2 }, []);
-    audio.send({ kind: "play", id: 1, at: 0, limit: 2 }, [samples.buffer]);
-    expect(fake.modules.map((m) => m.url)).toEqual(["/assets/player-worklet.js"]);
+    const piece = { index: 0, start: 0, samples };
+    audio.send({ kind: "audio", generation: 1, rate: 24_000, pieces: [piece], drop: [], limit: 4 });
+    audio.send({ kind: "play", id: 1, at: 0, limit: 4 });
+    expect(fake.modules.map((m) => m.url)).toEqual([SCRIPT]);
     expect(nodes).toEqual([]);
     fake.modules[0]?.loaded();
     await flush();
     const [node] = nodes;
-    expect(node?.name).toBe(PROCESSOR);
+    expect(node?.name).toBe("aula-sound");
     expect(node?.options).toEqual({ numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
     // The node plays into the gain of the volume.
     expect(node?.connected).toEqual([fake.gains[0]]);
     expect(node?.posted.map((p) => p.message)).toMatchObject([{ kind: "audio" }, { kind: "play" }]);
-    expect(node?.posted[1]?.transfer).toEqual([samples.buffer]);
+    expect(node?.posted.map((p) => p.transfer)).toEqual([[samples.buffer], []]);
     // After the load, a message goes at once; the messages of the worklet go to the listener.
-    audio.send({ kind: "pause", id: 2 }, []);
+    audio.send({ kind: "pause", id: 2 });
     expect(node?.posted).toHaveLength(3);
-    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true, speed: 1 };
+    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true };
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
     for (const listener of node?.port.listeners ?? []) listener({ data: segment } as MessageEvent);
     expect(heard).toEqual([segment]);
   });
 
-  test("a page with no audio worklet (not secure): an error that says so", async () => {
-    await using _run = await videoRun(await pageEngine());
+  test("a page with no audio worklet (not secure): an error that says so", () => {
     const fake = fakeContext(16, 44_100, false);
-    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const { audio } = outputOn(fake.context, CHROME);
     expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
 
-  test("the context plays at the rate of the device with the playback latency, and gives that rate when it is made", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const asked: AudioContextOptions[] = [];
-    const fake = fakeContext(0, 44_100, true);
-    const audio = webAudio(
-      (options) => {
-        asked.push(options);
-        return fake.context;
-      },
-      fakeWorklet().worklet,
-      CHROME,
-    );
+  test("the context plays at the rate of the device with the playback latency, and gives that rate when it is made", () => {
+    const { audio, asked } = outputOn(fakeContext(0, 44_100, true).context, CHROME);
     const rates: number[] = [];
     audio.made((rate) => rates.push(rate));
     // No context before its first use.
@@ -282,15 +273,11 @@ describe("webAudio", () => {
     expect(rates).toEqual([44_100, -44_100]);
   });
 
-  test("the heard time is the audio time at the speaker: from the output timestamp, never back", async () => {
-    await using _run = await videoRun(await pageEngine());
+  test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {
     // No timestamp yet: the clock less the latency of the output.
-    expect(webAudio(() => fakeContext(10, 24_000, true).context, fakeWorklet().worklet, CHROME).heard(0)).toBeCloseTo(
-      10 - 0.04 - 0.01,
-      9,
-    );
+    expect(outputOn(fakeContext(10, 24_000, true).context, CHROME).audio.heard(0)).toBeCloseTo(10 - 0.04 - 0.01, 9);
     const fake = fakeContext(10, 24_000, true);
-    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const { audio } = outputOn(fake.context, CHROME);
     // The speaker played audio time 9.9 at page time 4 980 ms: 20 ms later, it plays 9.92.
     Object.assign(fake.context, { stamp: { contextTime: 9.9, performanceTime: 4_980 } });
     expect(audio.heard(5_000)).toBeCloseTo(9.92, 9);
@@ -301,10 +288,9 @@ describe("webAudio", () => {
     expect(audio.heard(9_000)).toBe(10);
   });
 
-  test("the heard time moves as evenly as the animation frames, also when each timestamp has an error, and goes to a new latency", async () => {
-    await using _run = await videoRun(await pageEngine());
+  test("the heard time moves as evenly as the animation frames, also when each timestamp has an error, and goes to a new latency", () => {
     const fake = fakeContext(10, 44_100, true);
-    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const { audio } = outputOn(fake.context, CHROME);
     const interval = 1000 / 180;
     /** Plays `seconds` with `latency`, and gives the times that the page heard: each timestamp is up to 3 ms wrong. */
     const play = (from: number, seconds: number, latency: number): number[] =>
@@ -327,17 +313,15 @@ describe("webAudio", () => {
     expect(second.at(-1)).toBeCloseTo(18 - interval / 1000 - 0.09, 2);
   });
 
-  test("Firefox before 164 can stop for ever when a page asks for the output latency: the page does not ask it", async () => {
-    await using _run = await videoRun(await pageEngine());
+  test("Firefox before 164 can stop for ever when a page asks for the output latency: the page does not ask it", () => {
     expect(heardIn(firefox(163))).toEqual({ heard: 10 - 0.01, asked: [] });
     expect(heardIn(firefox(164))).toEqual({ heard: 10 - 0.04 - 0.01, asked: ["getOutputTimestamp", "outputLatency"] });
   });
 
   test("concurrent resume() calls share one browser resume from the click", async () => {
-    await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
-    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const { audio } = outputOn(fake.context, CHROME);
     const first = audio.resume();
     const second = audio.resume();
     await flush();
@@ -349,10 +333,9 @@ describe("webAudio", () => {
   });
 
   test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
-    await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
-    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const { audio } = outputOn(fake.context, CHROME);
     // Drop / autoplay: resume without a gesture can hang.
     const hung = audio.resume();
     await flush();

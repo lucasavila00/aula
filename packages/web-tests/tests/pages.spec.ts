@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
-import { ASSET_CACHE } from "@beff/aula-player/asset-cache";
 import { chaptersTab, openPlaylist, playlistItems, test, views, waitForPage } from "../test.ts";
 import { expect } from "@playwright/test";
 import { isSiteWeights, STEMS } from "../hosts.ts";
@@ -27,10 +26,10 @@ declare global {
     /** Each start of the sound of the page: the time (`performance.now()`) when the page hears
      * of it, and when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
-    /** Each segment of the clock of the player's worklet: from audio time `time` of `context`,
-     * the position is `at`, moving `speed` video seconds in each second, or stopped. The page
+    /** Each segment of the clock of the page's audio worklet: from audio time `time` of `context`,
+     * the position is video second `at` (the test plays at speed 1), moving or stopped. The page
      * gets them on the port of the node, with no animation frame in between. */
-    soundSegments: { at: number; time: number; moving: boolean; speed: number; context: BaseAudioContext }[];
+    soundSegments: { at: number; time: number; moving: boolean; context: BaseAudioContext }[];
     /** The names of the workers that a test page made. */
     workerUrls?: string[] | null | undefined;
   }
@@ -140,13 +139,13 @@ test.beforeAll(async ({ browser }) => {
   await page.addInitScript(() => {
     window.soundStarts = [];
     window.soundSegments = [];
-    // Each start of the sound: a segment of the clock of the player's worklet where the position
+    // Each start of the sound: a segment of the clock of the page's audio worklet where the position
     // moves, from audio time `time`. Every segment goes to `soundSegments`: a stopped one holds
     // the position where the sound holds.
     class Watched extends AudioWorkletNode {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
         super(context, name, options == null ? undefined : options);
-        if (name !== "aula-player") return;
+        if (name !== "aula-sound") return;
         this.port.addEventListener(
           "message",
           (
@@ -155,15 +154,13 @@ test.beforeAll(async ({ browser }) => {
               moving?: boolean | null | undefined;
               time: number;
               at?: number | null | undefined;
-              speed?: number | null | undefined;
             }>,
           ) => {
             if (event.data.kind !== "segment") return;
             window.soundSegments.push({
-              at: event.data.at ?? 0,
+              at: (event.data.at ?? 0) / context.sampleRate,
               time: event.data.time,
               moving: event.data.moving ?? false,
-              speed: event.data.speed ?? 1,
               context,
             });
             if (!event.data.moving) return;
@@ -433,7 +430,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   //   all of them at once), and the player does not sound before they are loaded. The route below
   //   holds each stem answer until the test releases it, so reaching every stem while none is
   //   answered proves they overlap: asked one after the other, the count would stay at the first
-  //   stem until the release. The kept copies go first from the asset cache (asset-cache.ts),
+  //   stem until the release. The kept copies go first from the kept files of the page,
   //   or the click would read them there and ask for nothing. Where the cache holds none — on
   //   WebKit in this file's sequence it is present but empty at this point, though the stems
   //   still come from the network — the eviction deletes nothing and the route below is the
@@ -452,7 +449,7 @@ test("a click on another video starts its sound without waiting for the rest of 
     const wavs = (await cache.keys()).filter((key) => key.url.endsWith(".wav"));
     await Promise.all(wavs.map(async (key) => cache.delete(key)));
     return { gone: wavs.length, left: (await cache.keys()).filter((key) => key.url.endsWith(".wav")).length };
-  }, ASSET_CACHE);
+  }, "aula-assets");
   expect(kept.left).toBe(0);
   const askedStems: string[] = [];
   const allAsked = holding();
@@ -570,9 +567,7 @@ test("one click plays a video while the voice speaks, stops where the voice is l
           const chosen = document.querySelector(".video-title")?.textContent === goal.title;
           const segments = window.soundSegments.slice(goal.segments);
           const last = segments.at(-1);
-          const position = last
-            ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
-            : 0;
+          const position = last ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) : 0) : 0;
           if (
             chosen &&
             document.querySelector("main")?.dataset["playback"] === "playing" &&
@@ -619,9 +614,7 @@ test("one click plays a video while the voice speaks, stops where the voice is l
       new Promise<void>((resolve) => {
         const check = (): void => {
           const last = window.soundSegments.slice(goal.segments).at(-1);
-          const position = last
-            ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
-            : 0;
+          const position = last ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) : 0) : 0;
           if (position > goal.stopped + 1) {
             resolve();
             return;
@@ -690,9 +683,7 @@ const playFromTheStart = async (): Promise<void> => {
           if (reset) {
             const segments = window.soundSegments.slice(count.segments);
             const last = segments.at(-1);
-            const position = last
-              ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
-              : 0;
+            const position = last ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) : 0) : 0;
             if (
               chosen &&
               document.querySelector("main")?.dataset["playback"] === "playing" &&

@@ -3,7 +3,7 @@
 //
 // An error in the worker stops the app: the page gets its crash. So a call has no failure.
 
-import { type Crash, crashOf, FileError, ForeignError, placeStack } from "aula-ui/crash";
+import { type Crash, workerCrash } from "aula-ui/crash";
 
 import { transferables } from "./transfer.ts";
 
@@ -87,14 +87,7 @@ export function workerCalls<F extends Functions>(
   });
   // A worker that did not load, or an error that its own handler did not take.
   worker.addEventListener("error", (event) => {
-    event.preventDefault();
-    const message = event.message || "the worker did not load";
-    // The event of a script that is not there has no message and no place.
-    const error =
-      event.message === "" || event.message == null
-        ? null
-        : new ForeignError(message, placeStack(event.filename, event.lineno, event.colno));
-    end(crashOf(early == null ? (error ?? message) : new FileError(script, error), null));
+    end(workerCrash(event, script, early == null));
   });
   return {
     call: (name, arg) => {

@@ -95,3 +95,36 @@ export function crashOf(error: unknown, place: string | null | undefined): Crash
     ...(missing == null ? {} : { missingFile: missing.url }),
   };
 }
+
+/** The part of a worker's global scope (`self`) that tells its errors. */
+export interface ErrorScope {
+  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
+  addEventListener(type: "unhandledrejection", listener: (event: PromiseRejectionEvent) => void): void;
+}
+
+/** Calls `tell` with the crash of each error that no code of the worker of `scope` handled. The worker posts it to its
+ * page. */
+export function onWorkerError(scope: ErrorScope, tell: (crash: Crash) => void): void {
+  scope.addEventListener("error", (event) => {
+    event.preventDefault();
+    const place = placeText(event.filename, event.lineno, event.colno);
+    tell(crashOf(event.error ?? new Error(event.message), place));
+  });
+  scope.addEventListener("unhandledrejection", (event) => {
+    event.preventDefault();
+    tell(crashOf(event.reason, null));
+  });
+}
+
+/** The crash of the `error` event of a worker, as its page gets it: a worker that did not load, or an error that the worker
+ * did not tell. `script` is the URL of the worker, and `loaded` is true when its code ran. */
+export function workerCrash(event: ErrorEvent, script: string, loaded: boolean): Crash {
+  event.preventDefault();
+  const message = event.message || "the worker did not load";
+  // The event of a script that is not there has no message and no place.
+  const error =
+    event.message === "" || event.message == null
+      ? null
+      : new ForeignError(message, placeStack(event.filename, event.lineno, event.colno));
+  return crashOf(loaded ? (error ?? message) : new FileError(script, error), null);
+}

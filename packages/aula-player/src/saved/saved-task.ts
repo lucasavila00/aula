@@ -1,10 +1,10 @@
 // The videos of the page (host.ts) on its paint worker. The page runs `open` one time: the videos then live in the worker,
 // and talk with the page on the port that `open` gets.
 
+import { voiceAt } from "@beff/aula-voice/prepared";
 import type { Capabilities } from "@beff/diy";
 
 import type { PageStart } from "../page-start.ts";
-import { voiceAt } from "../voice/protocol.ts";
 import { type PaintIo, videosHost } from "./host.ts";
 import type { ToVideos } from "./protocol.ts";
 

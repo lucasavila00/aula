@@ -20,7 +20,8 @@
     "./mathjax": "./src/tex-mathjax.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
-    "./browser-voice": "./src/browser-voice.ts",
+    "./core-module": "./src/core-module.ts",
+    "./core-module-build": "./scripts/core-module-build.ts",
     "./rust-licenses": "./scripts/rust-licenses.ts",
     "./built-files": "./scripts/built-files.ts",
     "./types": "./dist/index.d.ts"

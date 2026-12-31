@@ -7,6 +7,7 @@
 // the videos (src/saved/page-videos.ts), the stills and the slides (app.ts).
 // The start of the page (page-start.ts) comes with its files. `createApp` is the whole app.
 
+import { soundOutput } from "@beff/aula-voice/prepared";
 import { Capabilities } from "@beff/diy";
 import { fault, memoryStorage } from "aula-engine";
 import { settled } from "aula-contract/either";
@@ -21,10 +22,9 @@ import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { LoadReact } from "./shell.ts";
 import { screenWake } from "./wake.ts";
-import { webAudio } from "./webaudio.ts";
 import { compileWasm } from "./workers/wasm.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
-import playerWorklet from "./player-worklet.ts?worker&url";
+import soundWorklet from "./sound-worklet.ts?worker&url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
@@ -58,7 +58,7 @@ export interface Platform {
       | null
       | undefined,
   ): Promise<Response>;
-  /** SubtleCrypto (src/asset-cache.ts): undefined when the page is not a secure context. */
+  /** SubtleCrypto, which checks the kept files: undefined when the page is not a secure context. */
   crypto: { readonly subtle?: SubtleCrypto | null | undefined };
   /** The request for the weight file of aula-voice, from the script in the head of a page whose browser
    * speaks (`voiceScript` of early.ts). */
@@ -106,7 +106,7 @@ interface EntryParts {
   /** The store of the player's settings (src/settings.ts, #1024). An error of the storage goes
    * up. */
   settings: SettingStore;
-  /** The page's Cache Storage (src/asset-cache.ts): null when the page keeps no file there (it is
+  /** The page's Cache Storage, for the kept files: null when the page keeps no file there (it is
    * not a secure context, or it is the player lite: the HTTP cache only). */
   caches: CacheStorage | null | undefined;
   /** The handler of the events of the player (src/player-events.ts) for the host of this page: null
@@ -121,7 +121,6 @@ interface EntryParts {
 /** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
  * the app takes the router. */
 export function createApp(platform: Platform, entry: PageEntry): App {
-  const { AudioContext, AudioWorkletNode } = platform;
   const { start } = entry.files.files() ?? fault("the page has no files of a site", "report it");
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
@@ -137,11 +136,7 @@ export function createApp(platform: Platform, entry: PageEntry): App {
     document: platform.document,
     files: entry.files,
     settings: entry.settings,
-    audio: webAudio(
-      (options) => new AudioContext(options),
-      { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
-      platform.navigator.userAgent,
-    ),
+    audio: soundOutput(platform, soundWorklet),
     thread: {
       start: entry.startWorker,
       paint: entry.paintWorker,

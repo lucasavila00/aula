@@ -5,11 +5,11 @@ import { expect } from "@playwright/test";
 import { FIXTURES_SITE } from "../sites.ts";
 import { test } from "../test.ts";
 
-// What the player's sound processor renders in each browser (#1109, #1110): the built module of
-// the player's audio worklet (aula-player's player-worklet.ts) in an audio context, with the gain
+// What the sound processor of the page renders in each browser (#1109, #1110): the built module of
+// the audio worklet of the page (sound-worklet.ts of aula-player, with `serveSound` of @beff/aula-voice) in an audio context, with the gain
 // node of the page. A recorder node takes the output of the gain on the audio thread, so each
 // sample is there; nothing is connected to the destination, so no sound goes to a device. The
-// player opens its context at the browser's default rate (webaudio.ts), and the paint worker mixes the
+// player opens its context at the browser's default rate (`soundOutput`), and the paint worker mixes the
 // sound at that rate: the processor gets a mix at the rate of the context and plays it from its
 // start. At the default rate, at 48 kHz and at 44.1 kHz, the output is the samples of the mix: no
 // filter, no resample, no change of level.
@@ -24,15 +24,15 @@ declare global {
 /** The path of the built worklet module in the site. */
 function workletPath(): string {
   const files = readdirSync(FIXTURES_SITE, { recursive: true, encoding: "utf8" });
-  const found = files.filter((file) => /(^|\/)player-worklet-[\w-]+\.js$/.test(file));
-  if (found.length !== 1) throw new Error(`the site has ${String(found.length)} player worklet modules`);
+  const found = files.filter((file) => /(^|\/)sound-worklet-[\w-]+\.js$/.test(file));
+  if (found.length !== 1) throw new Error(`the site has ${String(found.length)} sound worklet modules`);
   return `/${(found[0] ?? "").split(path.sep).join("/")}`;
 }
 
 /** The first sample that is not 0. */
 const firstSound = (values: readonly number[]): number => values.findIndex((value) => value !== 0);
 
-test("the player's processor plays the mix as it is, at the browser's default rate, at 48 kHz and at 44.1 kHz", async ({
+test("the sound processor plays the mix as it is, at the browser's default rate, at 48 kHz and at 44.1 kHz", async ({
   page,
 }) => {
   await page.goto("/");
@@ -57,7 +57,7 @@ test("the player's processor plays the mix as it is, at the browser's default ra
         return Array.from({ length: Math.round(rate * 0.5) }, (_, i) => (i < silence ? 0 : 0.5 * next()));
       };
       /** The mix and the output of the processor in a context at `rate` (the default rate when
-       * undefined), with the player's options: from the first sample that is not 0, for the length
+       * undefined), with the options of the page: from the first sample that is not 0, for the length
        * of the mix and 0.1 s. */
       const run = async (
         rate: number | undefined | null,
@@ -68,7 +68,7 @@ test("the player's processor plays the mix as it is, at the browser's default ra
         const mix = mixAt(context.sampleRate);
         await context.audioWorklet.addModule(url);
         await context.audioWorklet.addModule(recorderUrl);
-        const node = new AudioWorkletNode(context, "aula-player", {
+        const node = new AudioWorkletNode(context, "aula-sound", {
           numberOfInputs: 0,
           numberOfOutputs: 1,
           outputChannelCount: [1],
@@ -87,22 +87,19 @@ test("the player's processor plays the mix as it is, at the browser's default ra
           });
         });
         record.port.start();
-        const seconds = mix.length / context.sampleRate;
         const pieces = [{ index: 0, start: 0, samples: Float32Array.from(mix) }];
         const audio = {
           kind: "audio",
           generation: 1,
           rate: context.sampleRate,
-          speed: 1,
-          shift: 0,
           pieces,
           drop: [],
-          limit: seconds,
+          limit: mix.length,
         };
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
         node.port.postMessage(audio);
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-        node.port.postMessage({ kind: "play", id: 1, at: 0, limit: seconds });
+        node.port.postMessage({ kind: "play", id: 1, at: 0, limit: mix.length });
         await context.resume();
         await done;
         await context.close();

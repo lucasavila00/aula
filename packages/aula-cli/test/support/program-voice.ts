@@ -66,7 +66,7 @@ export async function predictedWords(language: NarrationLanguage, texts: readonl
   return words.map(({ length }) => says.splice(0, length).map(({ seconds }) => seconds));
 }
 
-/** The list of `BrowserVoice.speak` for the saved sentence `sentence`, with the sound `sound`. */
+/** The list of `PreparedVoice.speak` for the saved sentence `sentence`, with the sound `sound`. */
 export const spokenList = (
   { tokens, frames, words, text }: SpeechSentence,
   sound: readonly [number, number],

@@ -14,7 +14,7 @@
 //
 // The page's thread keeps only the DOM, the frame clock and the scheduling of the sound. The paint worker (src/workers/)
 // loads the files of the videos, makes the sound (src/saved/) and paints the frames (src/render/). On a page whose browser
-// speaks, the voice worker speaks (src/voice/).
+// speaks, the voice worker speaks (src/voice.ts).
 
 import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
@@ -41,7 +41,7 @@ import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { pageRenderer } from "./render/client.ts";
 import { getVideosMemoized } from "./saved/page-videos.ts";
-import { getVoiceStartedMemoized } from "./voice/start.ts";
+import { getVoiceStartedMemoized } from "./voice.ts";
 import { videoPlaylist } from "./video-playlist.ts";
 import { stopWorkers } from "./workers/page-workers.ts";
 import { readSettings } from "./settings.ts";

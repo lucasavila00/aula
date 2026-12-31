@@ -13,7 +13,7 @@
 // `pnpm test` runs it with the narration tests.
 
 import { fault, Lazy, stackFrames, videoText } from "aula-engine";
-import { BrowserVoice } from "aula-engine/browser-voice";
+import { PreparedVoice } from "@beff/aula-voice/prepared";
 import { AulaChapter, m, type NarrationLanguage, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { paragraph } from "@beff/aula-method";
@@ -131,8 +131,8 @@ function withoutEqualizer(file: Uint8Array): Uint8Array {
 }
 
 /** The voice of a page for `language`, with no equalizer (`withoutEqualizer`). */
-const plainVoice = async (language: NarrationLanguage): Promise<BrowserVoice> =>
-  BrowserVoice.load(tested, withoutEqualizer(await voiceWeights(language)));
+const plainVoice = async (language: NarrationLanguage): Promise<PreparedVoice> =>
+  PreparedVoice.load((url) => tested.assets.wasm(url), withoutEqualizer(await voiceWeights(language)));
 
 /** A cue of one paragraph that says `sentences`, with a second between them. */
 function cueOf(sentences: readonly string[]): Cue {

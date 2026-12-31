@@ -1,9 +1,9 @@
 // The voice of the aula program, in native code, against that of a page, in WebAssembly. The kernels of the two add in
 // another order, so the samples are not equal: a sentence has the same number of samples, and audio within `GATES`.
-// The page speaks what `aula build` saved for it (`BrowserVoice`): the build measured the speech, so the number of samples
+// The page speaks what `aula build` saved for it (`PreparedVoice`): the build measured the speech, so the number of samples
 // of each sentence is exact.
+import { PreparedVoice } from "@beff/aula-voice/prepared";
 import type { NarrationLanguage } from "aula-engine";
-import { BrowserVoice } from "aula-engine/browser-voice";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -29,7 +29,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
     const speak = await programSpeech(language, cues);
     const saved = await savedSentences(language, TEXTS[language]);
-    const voice = await BrowserVoice.load(tested, await voiceWeights(language));
+    const voice = await PreparedVoice.load((url) => tested.assets.wasm(url), await voiceWeights(language));
     for (const [index, one] of saved.entries()) {
       const sentence = sentences[index];
       if (sentence == null) throw new Error("a saved sentence that the test did not write");

@@ -1,16 +1,16 @@
 // The request for the weight file of the live voice. The build writes this classic script into the
 // `<head>` of `index.html` (vite.ts), and `player_page` of aula-site removes it from a page whose browser does not speak. The script is the one place that starts the download
-// (`startVoiceRequest`, src/voice/voice-request.ts, a lazy of the page's `Lazy.scope`). On a
+// (`startVoiceRequest`, src/voice-request.ts, a lazy of the page's `Lazy.scope`). On a
 // page that plays a video (`VIDEO_PAGE_MARK`, which `aula build` writes), it starts at the first
 // byte of the HTML: in parallel with the script of the page, not after it.
 // Another page
 // (the landing page, the page of a playlist) does not download it. The app calls
-// `window.aulaVoice()` when it opens a video (src/voice/start.ts): that starts the same request on
+// `window.aulaVoice()` when it opens a video (src/voice.ts): that starts the same request on
 // any page, and gives the request that is already in progress on a video page. The app gives the
 // bytes to the voice worker, so the file is downloaded once. The page's data (`PageData.live`,
 // src/page-data.ts) has the URL, which holds the SHA-256 of the file, so a new model gets a new URL
 // and an old file cannot ride along with a new app (#623). The page keeps the file in Cache
-// Storage by its URL (src/asset-cache.ts, #961): the script takes the kept copy when there is one.
+// Storage by its URL (`keptFile` of @beff/aula-voice, #961): the script takes the kept copy when there is one.
 
 import { join } from "node:path";
 
@@ -18,19 +18,17 @@ import { build } from "rolldown";
 
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
-import { ASSET_CACHE } from "./src/asset-cache.ts";
-import type { VoiceRequestConfig } from "./src/voice/voice-request.ts";
+import type { VoiceRequestConfig } from "./src/voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled into one classic script that
  * runs `startVoiceRequest` on `window`. */
 export function voiceScript(): Promise<string> {
   const config: VoiceRequestConfig = {
     pageDataId: PAGE_DATA_ID,
-    cache: ASSET_CACHE,
     videoMark: VIDEO_PAGE_MARK,
   };
   return headScript(
-    `import { startVoiceRequest } from "./src/voice/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`,
+    `import { startVoiceRequest } from "./src/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`,
   );
 }
 
