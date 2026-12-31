@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
-import { join } from "node:path";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import type { PlayerVideo } from "aula-contract";
@@ -12,7 +10,6 @@ import type {
   BranchesProps,
   BranchProps,
   Comment,
-  Card,
   CodeProps,
   CommitProps,
   CommitsProps,
@@ -43,24 +40,12 @@ import type {
   WelcomeProps,
   VideoProps,
   VideoParagraph,
-  Watched,
 } from "aula-cloud-client/contract";
 import { clockOf } from "aula-ui/clock";
-import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
-import { clickToHear } from "../click-browser.ts";
-import { showInChat } from "../chat-host.ts";
+import { type App, appServer, FILE_MISSING, type Shown } from "../app-server.ts";
+import { openChat, publishedCard, watched } from "../card-chat.ts";
 import { expectNarrator, holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
-import {
-  ALL_SOUNDS,
-  mediaServer,
-  NO_SOUND,
-  playerPagePath,
-  PREBUILT,
-  VIDEO,
-  videoPicture,
-  videoStart,
-} from "../hosted-media.ts";
-import { HOSTED_SITE } from "../sites.ts";
+import { ALL_SOUNDS, mediaServer, NO_SOUND, PREBUILT, VIDEO, videoStart } from "../hosted-media.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
@@ -185,7 +170,6 @@ const {
   orgDrafts: OrgDraftsProps;
   orgIssues: OrgIssuesProps;
 } = await happyPath("lists");
-const { card: publishedCard }: { card: Card } = await import(import.meta.resolve("aula-storybook/happy-path/cards"));
 
 /** The page for an admin, when its project is archived. */
 const archivedOf = <P extends { readonly bar: TopBarData }>(props: P): P => ({
@@ -4734,38 +4718,6 @@ test("the web app ignores the message of a player from another window and from a
   expect(app.visits).toEqual([]);
 });
 
-/** A chat with the card of one video: `watch` answers each call of the tool. With `holdsMessages`, the chat answers a
- * message only at `takeMessage`. */
-async function openChat(
-  page: Page,
-  media: string,
-  watch: () => Watched | object | Promise<object>,
-  holdsMessages?: boolean | null | undefined,
-) {
-  let watches = 0;
-  const { view, ...chat } = await showInChat(page, {
-    html: readFileSync(join(CLIENT, "card.html"), "utf8"),
-    input: {},
-    result: { content: [], structuredContent: { cards: [publishedCard] } },
-    app: new URL(media).origin,
-    holdsMessages,
-    call: async () => {
-      watches += 1;
-      return { content: [], structuredContent: await watch() };
-    },
-  });
-  return { card: view, watches: () => watches, ...chat };
-}
-
-/** What `watch` answers for the video of the site at `media`. */
-const watched = (media: string): Watched => ({
-  state: "ready",
-  player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
-  start: videoStart(media),
-  still: `${videoStart(media).files}${videoPicture()}`,
-  paragraphs: [],
-});
-
 for (const again of [false, true]) {
   test(`the card: a missing file makes the player again, ${again ? "and a second one shows the error" : "one time"}`, async ({
     page,
@@ -4790,33 +4742,6 @@ for (const again of [false, true]) {
     expect(watches()).toBe(2);
   });
 }
-
-test("the card opens with the player of its video, and one click plays it", async ({ page }) => {
-  await clickToHear(page);
-  let sounds = 0;
-  await using media = await mediaServer(
-    () => "http://127.0.0.1/",
-    () => true,
-    {
-      head: 0,
-      rest: () => {
-        sounds += 1;
-        return Promise.resolve();
-      },
-    },
-  );
-  const { card, watches } = await openChat(page, media.url, () => watched(media.url));
-  const player = card.frameLocator("iframe");
-  // The thumbnail and the one play button of the player. The card has none.
-  await expect(player.locator(".stage > canvas.frame")).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
-  await expect(player.locator(".center-play")).toBeVisible();
-  await expect(card.getByRole("button", { name: "Play" })).toHaveCount(0);
-  await player.locator(".center-play").click();
-  await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  expect(await player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
-  expect(sounds).toBeGreaterThan(0);
-  expect(watches()).toBe(1);
-});
 
 test("the card: while the chat asks the person, it says so; a refused call shows why, and the link", async ({
   page,

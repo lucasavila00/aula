@@ -24,8 +24,7 @@ async function picturePage(): Promise<string> {
   canvas.width = picture.naturalWidth;
   canvas.height = picture.naturalHeight;
   canvas.getContext("2d")?.drawImage(picture, 0, 0);
-  const page = `<!doctype html><body style="margin:0"><img alt="" src="${canvas.toDataURL()}" style="display:block;width:100%">`;
-  return URL.createObjectURL(new Blob([page], { type: "text/html" }));
+  return `<!doctype html><body style="margin:0"><img alt="" src="${canvas.toDataURL()}" style="display:block;width:100%">`;
 }
 
 /** What the chat does with the message of the person. */
@@ -39,7 +38,7 @@ const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
 const VIDEO_OF: Record<"builds" | "failed" | "plays" | "refused" | "waits", () => Promise<CardPlay>> = {
   builds: async () => ({ state: "loading" }),
   failed: async () => ({ state: "error" }),
-  plays: async () => ({ frame: await picturePage(), paragraphs: PARAGRAPHS }),
+  plays: async () => ({ html: await picturePage(), paragraphs: PARAGRAPHS }),
   refused: async () => ({
     refused: "The card did not get the video. Open the full player.\nThe person did not allow the tool.",
   }),
