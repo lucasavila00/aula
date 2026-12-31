@@ -1,10 +1,10 @@
-// The page `/`: the organizations of a person. Look at the page at 1280 px and at 375 px.
+// The states of the page `/` that the aula-cloud happy path does not show. Look at the page at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import { Orgs } from "aula-cloud-client";
 
-import { orgs, orgsEmpty } from "./fixtures.ts";
+import { orgs } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -19,9 +19,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: orgs };
-
-export const Empty: Story = { args: orgsEmpty };
+/** An organization with no project, and one with a long name where nothing is published. */
+export const NothingPublished: Story = {
+  args: {
+    ...orgs,
+    canCreate: false,
+    orgs: [
+      { address: "design", name: "Design team", projects: [], projectCount: 0 },
+      {
+        address: "customers",
+        name: "The team that writes the lessons for the new customers of each country",
+        projects: [{ address: "launch", name: "Product launch", videos: [], videoCount: 0 }],
+        projectCount: 1,
+      },
+    ],
+  },
+};
+export const Empty: Story = { args: { ...orgs, orgs: [] } };
 /** The dialog Create organization. */
 export const Create: Story = {
   args: orgs,

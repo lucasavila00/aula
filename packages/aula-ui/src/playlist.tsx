@@ -59,6 +59,8 @@ export interface PlaylistsProps {
   /** The heading of each playlist title: 2 (default) or 3, when the rows sit in a parent that has a
    * title. */
   readonly headingLevel?: 2 | 3 | null | undefined;
+  /** False: a card has no number. The videos of a row are then not of one playlist. */
+  readonly numbered?: boolean | null | undefined;
   /** Called on a plain click on a video card: the host plays the video (the browser's link
    * stays in the `href`). */
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
@@ -162,6 +164,7 @@ function Card({
   video,
   at,
   strings,
+  numbered,
   renderTitle,
   note,
   menu,
@@ -170,6 +173,7 @@ function Card({
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
+  readonly numbered: boolean;
   readonly renderTitle?: PlaylistsProps["renderTitle"] | null | undefined;
   readonly note?: ReactNode | null | undefined;
   readonly menu?: ReactNode | null | undefined;
@@ -192,7 +196,8 @@ function Card({
         <Thumbnail video={video} className="rounded-lg" />
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">
-            {video.number ?? at + 1}. {renderTitle == null ? video.title : renderTitle(video.title)}
+            {numbered && `${String(video.number ?? at + 1)}. `}
+            {renderTitle == null ? video.title : renderTitle(video.title)}
           </span>
           <span className="text-meta text-page-fg-2">{sizeOf(video, strings)}</span>
           {note}
@@ -245,6 +250,7 @@ function Row({
   playlist,
   strings,
   headingLevel,
+  numbered,
   renderTitle,
   renderNote,
   renderMenu,
@@ -254,6 +260,7 @@ function Row({
   readonly playlist: PlaylistRow;
   readonly strings: PlaylistStrings;
   readonly headingLevel: 2 | 3;
+  readonly numbered: boolean;
   readonly renderTitle?: PlaylistsProps["renderTitle"] | null | undefined;
   readonly renderNote?: PlaylistsProps["renderNote"] | null | undefined;
   readonly renderMenu?: PlaylistsProps["renderMenu"] | null | undefined;
@@ -358,6 +365,7 @@ function Row({
               video={video}
               at={at}
               strings={strings}
+              numbered={numbered}
               renderTitle={renderTitle}
               note={renderNote?.(video)}
               menu={renderMenu?.(playlist, video)}
@@ -377,6 +385,7 @@ export function Playlists({
   playlists,
   strings,
   headingLevel,
+  numbered,
   onPlay,
   onPlaylist,
   renderTitle,
@@ -389,6 +398,7 @@ export function Playlists({
       playlist={one}
       strings={strings}
       headingLevel={headingLevel === 3 ? 3 : 2}
+      numbered={numbered !== false}
       renderTitle={renderTitle}
       renderNote={renderNote}
       renderMenu={renderMenu}

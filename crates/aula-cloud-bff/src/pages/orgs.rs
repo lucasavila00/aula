@@ -2,11 +2,11 @@
 //! and change one.
 
 use aula_cloud_contract::{
-    AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgLink, OrgPath,
-    OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, SetAutoJoin, TransferOrg,
+    AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgPath, OrgSection,
+    OrgSectionProject, OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, SetAutoJoin, TransferOrg,
 };
 use aula_cloud_rules::{Right, Role};
-use aula_cloud_store::orgs::{Org, OrgAddress};
+use aula_cloud_store::orgs::OrgAddress;
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
@@ -15,12 +15,19 @@ use super::view::{View, bar_of_no_member, home, missing, page_head, root};
 use super::{WebApp, welcome};
 use crate::answer::Failure;
 use crate::orgs::new_address;
+use crate::projects::{NewestProject, NewestProjects};
 use crate::records::clean_name;
-use crate::roles::Allowed;
+use crate::roles::{Allowed, Member};
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// The list of the organizations of the person, also when it has one or none.
+/// The most projects of an organization on the page `/`: with their pictures, they are about one screen of a laptop.
+const PROJECTS_OF_ORG: i64 = 3;
+
+/// The most videos of a project on the page `/`: about two times the width of its row.
+const VIDEOS_OF_PROJECT: usize = 8;
+
+/// The organizations of the person with their newest projects, also when there is one organization or none.
 pub async fn orgs(
     app: WebApp,
     person: Option<Person>,
@@ -31,14 +38,41 @@ pub async fn orgs(
     let person = person.ok_or_else(|| welcome(&request))?;
     let server = &app.server;
     let members = server.memberships(&person).await?;
-    let link = |org: Org| OrgLink { href: home(&org.address), name: org.name };
+    let mut newest =
+        server.newest_projects(&members, PROJECTS_OF_ORG).await.map_err(Failure::from)?;
+    let mut orgs = Vec::new();
+    for Member { org, .. } in members {
+        let NewestProjects { first, count } = newest.remove(org.id.key()).unwrap_or_default();
+        let mut projects = Vec::new();
+        for project in first {
+            projects.push(section_project(server, project).await?);
+        }
+        let address = org.address.to_string();
+        orgs.push(OrgSection { address, name: org.name, projects, project_count: count });
+    }
     Ok(OrgsProps {
         bar: bar_of_no_member(server, Some(&person)),
         head: page_head(&["Your organizations"]),
         app: server.config.app_url.url.clone(),
         can_create: server.store.settings.now().can_create_orgs,
-        orgs: members.into_iter().map(|member| link(member.org)).collect(),
+        orgs,
     })
+}
+
+/// A project of the page `/`, with its first published videos.
+async fn section_project(
+    server: &Server,
+    NewestProject { project, site }: NewestProject,
+) -> Result<OrgSectionProject, Failure> {
+    let (mut videos, mut video_count) = (Vec::new(), 0);
+    if let Some(id) = site {
+        let site = server.site(&id).await?.ok_or_else(|| format!("the bucket has no site {id}"))?;
+        let all: Vec<_> = site.playlists().flat_map(|(_, videos)| videos).collect();
+        video_count = all.len();
+        videos = server.published_videos(&project, &id, all.into_iter().take(VIDEOS_OF_PROJECT));
+    }
+    let address = project.address.to_string();
+    Ok(OrgSectionProject { address, name: project.name, videos, video_count })
 }
 
 /// Makes an organization. The person is its owner. An install admin has no exception.

@@ -221,6 +221,11 @@ impl Store {
             .await
     }
 
+    /// The projects `ids`, in no order.
+    pub async fn projects_with(&self, ids: &[String]) -> Result<Vec<Project>> {
+        projects!("WHERE projects.id = ANY($1)", ids).fetch_all(&self.database).await
+    }
+
     /// Each project of all the organizations, for the work of the servers that is of no person.
     pub async fn all_projects(&self) -> Result<Vec<Project>> {
         projects!("ORDER BY projects.id").fetch_all(&self.database).await

@@ -527,8 +527,8 @@ async fn a_person_can_be_in_two_organizations() {
     // Each tool names the organization.
     let (component, props) = install.page("/").await;
     assert_eq!(component, "Orgs");
-    let orgs = json!([{ "name": "ACME", "href": "/acme" }, { "name": "Beta", "href": "/beta" }]);
-    assert_eq!((&props["orgs"], &props["canCreate"]), (&orgs, &json!(false)));
+    assert_eq!([&props["orgs"][0]["name"], &props["orgs"][1]["name"]], ["ACME", "Beta"]);
+    assert_eq!(props["canCreate"], json!(false));
     let list = install.tool("list", json!({})).await["content"][0]["text"].take();
     let list = list.as_str().unwrap();
     assert!(list.contains("(acme/finance)") && list.contains("(beta/finance)"), "{list}");
@@ -570,7 +570,7 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     let moves = |answer: &Answer| answer.header("location").map(str::to_owned);
     // The home page is the list, also with one organization.
     let (component, props) = team.page_of("bruno", "/").await;
-    let only = json!([{ "name": "ACME", "href": "/acme" }]);
+    let only = json!([{ "address": "acme", "name": "ACME", "projects": [], "projectCount": 0 }]);
     assert_eq!((&*component, &props["orgs"], &props["canCreate"]), ("Orgs", &only, &json!(false)));
     let refused = asks(&team, "bruno", "/actions/org/create", Some(create("beta"))).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{refused:?}");

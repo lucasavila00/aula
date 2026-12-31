@@ -34,7 +34,6 @@ import type {
   VersionRow,
   VideoProps,
   WatchProps,
-  OrgsProps,
   WelcomeProps,
   ListedHomeProps,
   ListedProjectProps,
@@ -1131,26 +1130,6 @@ export const videoOfUnlisted: VideoProps = {
     visibility: "public-unlisted",
   },
 };
-/** The bar of the page `/`: it is of no organization. */
-const barOfNoOrg: TopBarData = {
-  ...page(null).bar,
-  org: null,
-  ...NO_RIGHTS,
-  codeMode: false,
-};
-/** The page `/` of a person in two organizations. */
-export const orgs: OrgsProps = {
-  bar: barOfNoOrg,
-  head: { title: "Your organizations · aula-cloud", description: null },
-  app: APP,
-  canCreate: true,
-  orgs: [
-    { name: "Acme", href: "/acme" },
-    { name: "The finance team", href: "/finance-team" },
-  ],
-};
-/** The page `/` of a new person. */
-export const orgsEmpty: OrgsProps = { ...orgs, orgs: [] };
 /** The home page of a person with no sign-in. */
 export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme" };
 /** The page of that video for anyone with its link. */

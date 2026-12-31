@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
-import type { ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
+import type { OrgSectionProject, ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -207,6 +207,42 @@ export function PlaylistRows({
             names={{ project, it: `the video ${quoted(video.title)} of ${playlist}`, last }}
           />
         );
+      }}
+    />
+  );
+}
+
+const ROW_STRINGS: PlaylistStrings = {
+  ...PLAYLIST_STRINGS,
+  videosCount: (count) => (count === 0 ? NOTHING_PUBLISHED : PLAYLIST_STRINGS.videosCount(count)),
+};
+
+/** Some projects of an organization on the page `/`, one row for each, with its first videos. The name of a project is the link of
+ * its page. */
+export function ProjectRows({
+  capabilities,
+  org,
+  projects,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly org: string;
+  readonly projects: readonly OrgSectionProject[];
+}) {
+  return (
+    <Playlists
+      playlists={projects.map(({ address, name, videos, videoCount }) => ({
+        id: `${org}-${address}`,
+        title: name,
+        href: capabilities.inertia.href({ to: "/{org}/projects/{address}", params: { org, address } }),
+        total: videoCount,
+        videos: videos.map((video) => videoOfList(video, false)),
+      }))}
+      strings={ROW_STRINGS}
+      headingLevel={3}
+      numbered={false}
+      onPlay={({ href }) => navigate(capabilities, { href })}
+      onPlaylist={({ href }) => {
+        if (href != null) navigate(capabilities, { href });
       }}
     />
   );

@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT org, id, site, count AS \"count!\" FROM (\n                 SELECT projects.org, projects.id, build.site,\n                   COUNT(*) OVER (PARTITION BY projects.org) AS count,\n                   ROW_NUMBER() OVER (PARTITION BY projects.org\n                     ORDER BY version.published_at DESC NULLS LAST, projects.name, projects.id) AS place\n                 FROM projects\n                   LEFT JOIN LATERAL (\n                     SELECT source, published_at FROM versions WHERE project = projects.id ORDER BY number DESC LIMIT 1\n                   ) AS version ON TRUE\n                   LEFT JOIN LATERAL (\n                     SELECT site FROM builds JOIN tasks ON tasks.id = task\n                     WHERE project = projects.id AND \"commit\" = version.source\n                   ) AS build ON TRUE\n                 WHERE projects.org = ANY($1) AND archived_at IS NULL\n               ) AS newest WHERE place <= $2 ORDER BY org, place",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "org",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "org"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "site",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "site"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "26f4d7473540f90efdd9112f7c4544ae08d8ec365f8ae39be71f472c158521d0"
+}

@@ -269,15 +269,19 @@ impl Server {
         format!("{}{}", self.config.app_url.url, draft_href(project, branch))
     }
 
-    /// `videos` of the published build `published` of `project`, with their links.
+    /// `videos` of the published site with the hash `site` of `project`, with their links.
     pub fn published_videos<'a>(
         &self,
         project: &Project,
-        Passed { id, .. }: &Passed,
+        site: &str,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
     ) -> Vec<Video> {
         let video = |video: &SiteVideo| {
-            video_of(video, self.watch_link(project, &video.link_id), still_url(project, id, video))
+            video_of(
+                video,
+                self.watch_link(project, &video.link_id),
+                still_url(project, site, video),
+            )
         };
         videos.into_iter().map(video).collect()
     }
