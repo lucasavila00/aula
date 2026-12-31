@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use aula_cloud_contract::{Base, DraftIssue, Issue, VideoChange};
+use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON};
 use aula_cloud_rules::{DoneBy, RunState, Visibility};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
@@ -175,13 +176,11 @@ impl Tools {
             (None, None) => {}
         }
         text += &self.build_text(builds, Of::Draft).await?;
-        if builds.is_empty() && draft.is_open() {
-            match &now.waits {
-                Some(why) => write!(text, ". {why}")?,
-                None => {
-                    text +=
-                        ": the app starts its build by itself. Call draft again after 15 seconds";
-                }
+        match now.first_build {
+            None => {}
+            Some(FirstBuild::NeedsPerson) => write!(text, ". {NO_PERSON}")?,
+            Some(FirstBuild::Starts) => {
+                text += ": the app starts its build by itself. Call draft again after 15 seconds";
             }
         }
         text += &changes_text(server, &project, &draft, &now).unwrap_or_default();

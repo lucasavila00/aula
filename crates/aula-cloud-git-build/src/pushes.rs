@@ -1,8 +1,8 @@
 //! What a push asks, and what follows a branch that moved in git: its rows and its first build.
 
 use aula_cloud_contract::{BranchPath, DRAFT, DraftQuery};
+use aula_cloud_rules::drafts::call_draft;
 use aula_cloud_rules::git::CommitId;
-use aula_cloud_rules::pushes::call_draft;
 use aula_cloud_store::Failure;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;

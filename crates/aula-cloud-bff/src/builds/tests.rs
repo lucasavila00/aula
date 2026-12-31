@@ -1587,6 +1587,15 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
         "@{commit}, pushed by bruno@acme.com\n  not built: the app starts its build by itself. Call draft again after 15 seconds\n"
     );
     assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
+    // With no person of the push, the build waits, and the page and the agent read why.
+    install.sql("UPDATE revisions SET pushed_by = NULL").await;
+    let waits = json!("The person who pushed it must sign in first.");
+    assert_eq!(install.props(DRAFT).await["waits"], waits);
+    let (_, now) =
+        install.tool("draft", json!({ "address": "acme/finance", "branch": "draft" })).await;
+    let state = "\n  not built. The build waits: nobody has the email of the person who pushed. That person must sign in first\n";
+    assert!(now["content"][0]["text"].as_str().unwrap().contains(state), "{now}");
+    install.sql("UPDATE revisions SET pushed_by = 'bruno'").await;
     // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
     let of_video = "/acme/projects/finance/revisions/1/videos/one/draft";
     let link = format!("{}{of_video}", server.config.app_url.url);

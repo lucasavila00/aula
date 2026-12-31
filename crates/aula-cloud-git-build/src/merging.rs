@@ -2,11 +2,13 @@
 
 use std::collections::BTreeSet;
 
+use aula_cloud_rules::drafts::is_behind;
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::{self, current};
-use aula_cloud_store::stored::{SITES, SiteFile};
+use aula_cloud_store::stored::SITES;
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, DeclaredVideo};
 use aula_diagnostic::causes;
@@ -129,7 +131,7 @@ impl GitBuild {
         let versions = self.git.versions(project).await?;
         let base = self.git.read(project, |git| git.base(head, &versions))?;
         let Some(newest) = versions.first() else { return Ok(()) };
-        if base.is_some_and(|base| base.number == newest.number) {
+        if !is_behind(&newest.commit, base.map(|base| &base.commit)) {
             return Ok(());
         }
         let Some(of_draft) = self.site_of(project, head).await? else { return Ok(()) };

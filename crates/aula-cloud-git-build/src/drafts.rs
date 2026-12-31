@@ -1,7 +1,7 @@
 //! The rows of a branch from git, the first build of a draft, and its close.
 
+use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON, first_build, is_draft};
 use aula_cloud_rules::git::CommitId;
-use aula_cloud_rules::pushes::NO_PERSON;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
@@ -66,7 +66,7 @@ impl GitBuild {
         branch: &str,
         by: By<'_>,
     ) -> Result<Copied, Failure> {
-        if branch == "main" {
+        if !is_draft(branch) {
             let drafts = self.link_ids_of_drafts(change, project).await?;
             return Ok(Copied::Main(self.copy_versions(change, project, drafts).await?));
         }
@@ -188,13 +188,16 @@ impl GitBuild {
         by: By<'_>,
     ) -> Result<Result<Option<(Task, RunId)>, &'static str>, Failure> {
         let newest = &draft.newest;
-        if matches!(by, By::Close(_))
-            || draft.closed.is_some()
-            || !self.store.builds_of(&project.id, newest.commit.as_str()).await?.is_empty()
-        {
+        if matches!(by, By::Close(_)) {
             return Ok(Ok(None));
         }
-        let Some(person) = &newest.person else { return Ok(Err(NO_PERSON)) };
+        let builds = self.store.builds_of(&project.id, newest.commit.as_str()).await?;
+        match first_build(draft.state(), !builds.is_empty(), newest.person.is_some()) {
+            None => return Ok(Ok(None)),
+            Some(FirstBuild::NeedsPerson) => return Ok(Err(NO_PERSON)),
+            Some(FirstBuild::Starts) => {}
+        }
+        let person = newest.person.as_ref().ok_or("a build that starts has a person")?;
         let build = TaskKind::Build(BuildInput {
             branch: draft.branch.clone(),
             commit: newest.commit.clone(),

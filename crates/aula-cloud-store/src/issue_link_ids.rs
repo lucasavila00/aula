@@ -7,7 +7,8 @@ use sqlx::PgPool;
 
 use crate::Failure;
 use crate::bucket::Bucket;
-use crate::stored::{SITES, SiteFile};
+use crate::stored::SITES;
+use aula_cloud_rules::sites::SiteFile;
 
 /// Writes the `linkId` of each issue of `issues_with_id`, and empties the table, in one transaction: a server that stops in the
 /// middle wrote nothing, and a second server waits for the first one.

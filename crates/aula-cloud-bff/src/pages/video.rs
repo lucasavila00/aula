@@ -24,9 +24,9 @@ use aula_cloud_contract::{
 };
 use aula_cloud_rules::Visibility;
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
-use aula_cloud_store::stored::SiteFile;
 use aula_contract::{AfterVideo, NextVideo, SiteVideo, SnapshotVideo};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;

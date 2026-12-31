@@ -2,9 +2,9 @@
 
 use aula_cloud_contract::{ReadyRevision, ShownRevision};
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, DraftRow, Revision, current, newest};
-use aula_cloud_store::stored::SiteFile;
 
 use crate::answer::Failure;
 use crate::pages::drafts::draft_href;

@@ -1,6 +1,6 @@
 //! Which tool an agent calls for the result of a build or of a download.
 
-use aula_cloud_rules::pushes::call_draft;
+use aula_cloud_rules::drafts::call_draft;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::{NoRetry, Task, TaskKind};

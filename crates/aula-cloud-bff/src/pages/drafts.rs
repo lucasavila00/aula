@@ -8,16 +8,15 @@ use aula_cloud_contract::{
     OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_rules::DraftState;
+use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
-use aula_cloud_rules::pushes::NO_PERSON;
 use aula_cloud_rules::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    self, Build, DraftRow, NotPublishable, ShownBuild, VersionRow, current, missing_version,
-    newest, not_publishable,
+    self, Build, DraftRow, NotPublishable, ShownBuild, VersionRow, current, newest, not_publishable,
 };
-use aula_cloud_store::stored::SiteFile;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -159,8 +158,8 @@ pub struct DraftNow {
     /// What `ready` says in the place of each sentence.
     pub comments: Vec<Comment>,
     pub not_publishable: Option<NotPublishable>,
-    /// Why the server does not start the build of the newest revision now.
-    pub waits: Option<&'static str>,
+    /// What the first build of the newest revision does.
+    pub first_build: Option<FirstBuild>,
 }
 
 impl DraftNow {
@@ -220,12 +219,14 @@ impl Server {
         let shown = ready.as_ref().map(|(number, passed)| (*number, &passed.site));
         let comments = self.comments(project, branch, shown, None).await?;
         let open_comments = comments.iter().filter(|comment| comment.open).count();
-        let missing_version = missing_version(versions.first(), base.commit());
+        let has = base.commit().and_then(CommitId::parse);
+        let missing = versions.first().filter(|newest| is_behind(&newest.commit, has.as_ref()));
+        let missing_version = missing.map(|newest| newest.number);
         let not_publishable =
             not_publishable(draft, missing_version, ShownBuild::of(builds), open_comments);
-        let waits = builds.is_empty() && draft.is_open() && newest.person.is_none();
+        let first_build = first_build(draft.state(), !builds.is_empty(), newest.person.is_some());
         Ok(DraftNow {
-            waits: waits.then_some(NO_PERSON),
+            first_build,
             ready,
             changes,
             issues,
@@ -249,7 +250,7 @@ pub async fn draft_page(
     let server = &view.server;
     let project = view.project(&path.address).await?;
     let (id, branch) = (&project.id, path.branch.as_str());
-    if branch == "main" {
+    if !is_draft(branch) {
         return Err(redirect(project_href(&project)));
     }
     let draft = server.store.draft(id, branch).await?;
@@ -299,7 +300,8 @@ pub async fn draft_page(
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
         retry: view.retry_of(builds).await?,
-        waits: now.waits.map(|_| "The person who pushed it must sign in first.".to_owned()),
+        waits: (now.first_build == Some(FirstBuild::NeedsPerson))
+            .then(|| "The person who pushed it must sign in first.".to_owned()),
         build_errors,
         runs: squashed.runs,
         commits: squashed.commits,
@@ -328,7 +330,7 @@ pub async fn video(
 ) -> Result<VideoDiffProps, Reply> {
     let project = view.project(&path.address).await?;
     let branch = &path.branch;
-    if branch == "main" {
+    if !is_draft(branch) {
         return Err(redirect(project_href(&project)));
     }
     let draft = app.server.store.draft(&project.id, branch).await?;

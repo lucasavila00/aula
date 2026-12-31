@@ -361,6 +361,7 @@ name = "aula-cloud-rules"
 version = "0.1.0"
 dependencies = [
  "aula-contract",
+ "aula-diagnostic",
  "http",
  "schemars 1.2.3",
  "serde",

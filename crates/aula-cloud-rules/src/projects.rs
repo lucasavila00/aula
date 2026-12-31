@@ -1,4 +1,4 @@
-//! The states of a project and of its drafts.
+//! Who can watch a project.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -13,14 +13,4 @@ pub enum Visibility {
     PublicUnlisted,
     /// Anyone, with no sign-in. The page of the project lists the videos for them.
     PublicListed,
-}
-
-/// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
-/// a closed draft again. A published draft takes no more commits.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum DraftState {
-    Open,
-    Published,
-    Closed,
 }

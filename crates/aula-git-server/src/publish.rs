@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aula_cloud_rules::drafts::{DraftState, is_behind, is_draft};
 use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
 
 use crate::git::{BRANCH, Git, MAIN};
@@ -81,7 +82,7 @@ impl Repositories {
         let versions = repository.versions(&refs)?;
         let base = repository.base(commit, &versions)?;
         if let Some(newest) = versions.first()
-            && base.is_none_or(|base| base.number != newest.number)
+            && is_behind(&newest.commit, base.map(|base| &base.commit))
         {
             return refused(&not_in_draft(newest.number));
         }
@@ -168,8 +169,11 @@ impl Repositories {
         let git = Git::In(&repository.folder);
         let is_there = || -> io::Result<bool> {
             let refs = repository.refs()?;
-            let open = refs.published(draft).is_none() && refs.closed(draft, head).is_none();
-            Ok(open && refs.branch(draft) == Some(head) && refs.main() == Some(&newest.commit))
+            let is_version = refs.published(draft).is_some();
+            let state = DraftState::of(is_version, refs.closed(draft, head).is_some());
+            Ok(state == DraftState::Open
+                && refs.branch(draft) == Some(head)
+                && refs.main() == Some(&newest.commit))
         };
         if !is_there()? {
             return Ok(false);
@@ -279,7 +283,7 @@ fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, Error> {
         return Err(Error::Refused(format!("the draft is published as version {version}")));
     }
     refs.branch(draft)
-        .filter(|_| draft != "main")
+        .filter(|_| is_draft(draft))
         .ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
 }
 

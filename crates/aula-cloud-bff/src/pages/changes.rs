@@ -8,9 +8,9 @@ use aula_cloud_contract::{
 };
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::BaseOf;
+use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_cloud_store::stored::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_contract::{ChangeSpan, ChangeState, ChapterPart, SiteVideo, SnapshotChapter};
 
 use super::view::{View, video_at};

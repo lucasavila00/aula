@@ -1,38 +1,60 @@
-//! The values of aula-cloud: the closed lists of its rows, such as the state of a run or the role of a person, and the values
-//! of git. It also has the calls between its two servers, and the sentences that both servers say.
+//! # What it is
 //!
-//! | Module | What it has |
+//! The data and the decisions that the programs of aula-cloud share, as plain types and functions: a policy library, as
+//! Cedar is, but for one product. It knows the words of aula-cloud: draft, version, build, site, role, right, setting. No
+//! other product can use it.
+//!
+//! It is one crate because the database, the git server, the two servers and the web pages must read the same value in the
+//! same way. The database must not depend on the pages, and the pages must not depend on the database.
+//!
+//! # What it refuses
+//!
+//! - **A decision of one program.** The rules of a push look right here, but only the git server checks a push, so
+//!   `aula-git-server` has them. The rule of a merge is in `aula-cloud-git-build` for the same reason.
+//! - **What opens something outside the process:** a file, a connection, the clock, another program.
+//! - **A row of the database.** A function takes plain values: a state, a commit, a site.
+//!
+//! Its API has no table, no transaction, no page and no path of the web app. A sentence is here only when both servers say it.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `Role`, `Right` | Which role has which right: one table | The policies of Cedar |
+//! | `drafts`: `DraftState`, `is_draft`, `is_behind`, `first_build`, with the sentences for the agent that pushed | What a draft is, when it needs the newest version, and when its first build starts. The git + build server acts on it, and the frontend server says it to a person or an agent | The state of a pull request of GitHub, "behind" too |
+//! | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
+//! | `RunState`, `Visibility`, `Captions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows that a page shows too | The enums of a schema |
+//! | `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
+//! | `git` | What a repository has: a commit, a published version, a changed file | `gix`, with its whole code |
+//! | `s2s` | The calls of the frontend server to the git + build server, with their types | A `.proto` file |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
 //! | --- | --- |
-//! | `projects` | Who can watch a project, and the state of a draft |
-//! | `runs` | The state of a run, the captions of an MP4 file, and how a sentence got its sound |
-//! | `actions` | Who did something, and if it was on a page or through an agent |
-//! | `roles` | The roles, the rights, and the one table of which role has which right |
-//! | `settings` | The name of each setting of the install, and the ways to connect an agent |
-//! | `git` | What a repository has: a commit, a published version, a changed file |
-//! | `pushes` | What the agent of a person reads after a push |
-//! | `s2s` | The calls of the frontend server to the git + build server |
+//! | Keep and find the rows and the files of the bucket | `aula-cloud-store` |
+//! | Run git, and check a push | `aula-git-server` |
+//! | Send and answer the calls of `s2s` | The two servers |
+//! | The data and the paths of the pages, and the TypeScript of all types | `aula-cloud-contract` |
+//! | Say what changed inside a video: its chapters and its words | `aula-cloud-bff`, the only program that shows it |
 //!
-//! It is a separate crate because the store writes these values in its rows, the two servers decide with them, the git
-//! server reads the commits, and the web pages show all of them. The database must not depend on the pages, and the pages
-//! must not depend on the database. So each value has one type here, and both sides use it.
-//!
-//! It has no table, no page and no path, and it runs no git: `aula-git-server` does.
-//!
-//! `aula-cloud-contract` writes the types of this crate that a page uses as TypeScript, with its own types.
+//! The JSON of a site is a stored file: `docs/contracts/stored-data.md` has its form.
 
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
 mod actions;
+pub mod drafts;
 pub mod git;
 mod projects;
-pub mod pushes;
 mod roles;
 mod runs;
 pub mod s2s;
 mod settings;
+pub mod sites;
 
 pub use actions::{DoneBy, Platform};
-pub use projects::{DraftState, Visibility};
+pub use drafts::DraftState;
+pub use projects::Visibility;
 pub use roles::{Right, Role};
 pub use runs::{Captions, RunState, SpeechResult};
 pub use settings::{AgentSetup, InstallSetting};
