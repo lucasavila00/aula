@@ -61,7 +61,7 @@ If none is true, it is a module (a file or a folder). "It has another job" is a 
 
 ## What a crate exports
 
-A crate exports only what its README can explain. The README answers four questions, from the role of the crate and not from its users. For a crate, the text is the crate doc in `src/lib.rs`. CI checks that each README starts with the four parts, in this order ([`.markdownlint-cli2.jsonc`](../../.markdownlint-cli2.jsonc)). The review checks that the text is true.
+A crate exports only what its README can explain. The README answers four questions, from the role of the crate and not from its users. For a crate, the text is the crate doc in `src/lib.rs`. The rule that a reviewer checks is [`repolice/rules/readme.md`](../../repolice/rules/readme.md).
 
 | Part | The questions |
 | --- | --- |

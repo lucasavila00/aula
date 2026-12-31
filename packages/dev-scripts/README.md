@@ -20,7 +20,7 @@ The commands of a person or an agent:
 
 | Command | What it does | CI runs it too |
 | --- | --- | --- |
-| `pnpm check:static [rust\|js]` | The format, the lint, the types, the dead code, the headings of the READMEs and the boundary test | The jobs `rust-lint` and `lint`. The pre-push hook runs all of it |
+| `pnpm check:static [rust\|js]` | The format, the lint, the types, the dead code and the boundary test | The jobs `rust-lint` and `lint`. The pre-push hook runs all of it |
 | `pnpm test [<suite>]` | The Rust tests, then Vitest. A suite is `rust`, `rust-cloud` or `vitest` | Each suite is a job |
 | `pnpm check:bundles` | No file of the player is too new for the oldest browsers | The job `lint` |
 | `pnpm build:cloud-images` | The two Docker images of aula-cloud | The jobs `cloud` and `one-vm`, and a release |
