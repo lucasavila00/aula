@@ -81,7 +81,6 @@ impl Placed {
         }
         out
     }
-    /// The places, the origin for a vertex with none.
     /// The place of each vertex. `None` when a vertex has none.
     fn points(self) -> Option<Vec<P>> {
         self.at.into_iter().collect()
