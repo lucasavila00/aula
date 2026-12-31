@@ -772,21 +772,15 @@ test(
     }).toMatchInlineSnapshot(`
       {
         "error": {
-          "chapterNumber": 1,
-          "file": "no-metaphor.ts",
-          "fix": "give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"",
-          "line": 2,
-          "message": "AulaChapter: the chapter has no metaphor",
-          "rule": "api-error",
-          "video": "one",
-        },
-        "result": "failed",
-        "warning": {
           "file": "name.ts",
           "line": 12,
           "message": "Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?",
           "rule": "TS2551",
         },
+        "result": "failed",
+        "warnings": [
+          "test-warning",
+        ],
       }
     `);
 

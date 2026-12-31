@@ -57,8 +57,7 @@ export default AulaDrawing(() => m.Image(photo));
       exit 1
       "
     `);
-    // The import for a type is a warning of `build`.
-    expect(said(await written.run(["build", written.out]))).toBe(checked.replace("1:19 error", "1:19 warning"));
+    expect(said(await written.run(["build", written.out]))).toBe(checked);
 
     // From a folder above, the errors are the same, and `two/index.ts` is still out of the project.
     const above = await aula(["check", "--project", "project"], {
