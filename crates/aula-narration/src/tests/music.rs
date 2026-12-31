@@ -14,7 +14,7 @@ use aula_sound::resample::resampled;
 use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
-use aula_voices::voice_files;
+use aula_voices::live_voice;
 use serde_json::{Value, json};
 
 use crate::cue::{CueTime, joined, time};
@@ -126,7 +126,7 @@ struct CueSpeech {
 
 /// The speech of each of `cues` by the voice of `model`.
 fn spoken(model: &Model, cues: &[Cue]) -> Vec<CueSpeech> {
-    cached(&voice_files(model.0.language)[0]);
+    cached(&live_voice(model.0.language).weights);
     let speech = |cue: &Cue| {
         let sentences = cue.spoken_sentences().unwrap().into_iter();
         let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap().speech).collect();

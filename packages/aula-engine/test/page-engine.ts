@@ -94,8 +94,7 @@ export async function hostedFile({ key }: Pick<HostedFile, "key">): Promise<Uint
 
 /** The hosted files that the narrator of `language` needs: the weight file of its live voice, and the model of its G2P. */
 export function voiceFiles(language: NarrationLanguage): { weights: HostedFile; model: HostedFile } {
-  const [[weights], [model]]: readonly [HostedFile[], HostedFile[]] = hostCall("voice.files", [language]);
-  if (weights == null || model == null) throw new Error(`the narrator of ${language} has no file`);
+  const [weights, model]: readonly [HostedFile, HostedFile] = hostCall("voice.files", [language]);
   return { weights, model };
 }
 

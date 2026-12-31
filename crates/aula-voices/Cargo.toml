@@ -1,6 +1,6 @@
 [package]
 name = "aula-voices"
-description = "The table of the narration languages and of the voices of aula: the default voice of each language, the facts and the files of each voice, and the rules on the voices of a video."
+description = "The voices of aula: the id, the name, the version and the weight file of each one, and which language a voice speaks."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

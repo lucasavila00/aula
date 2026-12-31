@@ -23,7 +23,7 @@ use std::{array, env, fs, iter};
 
 use aula_contract::NarrationLanguage;
 use aula_voice_tts::{Engine, Options, Rate, Speech, tokens::Tokens, weight_file};
-use aula_voices::voice_files;
+use aula_voices::live_voice;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -238,8 +238,8 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);
         }
 
-        let [pinned] = voice_files(release.language) else { panic!("one file of a voice") };
-        let url = aula_cdn::hosted_file(pinned, None).url();
+        let pinned = live_voice(release.language).weights;
+        let url = aula_cdn::hosted_file(&pinned, None).url();
         let (_, name) = pinned.key.rsplit_once('/').unwrap();
         let mut hosted = Engine::new(&cached(&url, name, pinned.sha256)).unwrap();
         for &(phonemes, text) in release.calls {

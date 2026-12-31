@@ -18,7 +18,7 @@ use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE};
-use aula_voices::{default_voice, language_of_locale, own_voices};
+use aula_voices::{language_of_locale, live_voice, own_voices};
 use futures_util::future::join_all;
 
 use super::running::Progress;
@@ -319,7 +319,7 @@ pub(super) fn of_phrase(
         let asked = of_option(&command);
         let voices = if asked.is_empty() {
             let own =
-                own_voices().filter(|one| one.voice.id == default_voice(NarrationLanguage::En));
+                own_voices().filter(|one| one.voice.id == live_voice(NarrationLanguage::En).id);
             Voices { all: own.collect(), server: None }
         } else {
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?

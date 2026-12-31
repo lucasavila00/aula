@@ -13,8 +13,8 @@ use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens::Tokens;
+use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
-use aula_voices::voice_files;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -60,7 +60,7 @@ struct Model(Voice);
 impl Model {
     fn of(language: NarrationLanguage) -> Model {
         static MODELS: LazyLock<Arc<Models>> = LazyLock::new(Arc::default);
-        cached(&text_model(language)[0]);
+        cached(&text_model(language));
         Model(Voice::new(language, cache(), Arc::clone(&MODELS), Arc::new(cached_dag::Disk)))
     }
 
@@ -722,8 +722,8 @@ fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
 
 #[test]
 fn two_asset_caches_use_one_model() {
-    cached(&text_model(EN)[0]);
-    cached(&voice_files(EN)[0]);
+    cached(&text_model(EN));
+    cached(&live_voice(EN).weights);
     let models = Arc::<Models>::default();
     let time = |cache: PathBuf| {
         let voice = Voice::new(EN, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));

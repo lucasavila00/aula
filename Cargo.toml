@@ -8,7 +8,7 @@
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the rules of a project: its aula.json, its imports and its paths, the model of a check of a video, and what the commands print of it),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words, and the native voices),
-# aula-voices (the table of the narration languages and of the voices, and the files of each),
+# aula-voices (the voices of aula, the files of each, and the model that reads the text of each language),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken

@@ -6,7 +6,6 @@ use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
 use aula_cloud_rules::s2s::{AskSpeech, answered};
 use aula_cloud_store::orgs::Org;
 use aula_contract::SpeechRequest;
-use aula_voices::language_of;
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -105,7 +104,7 @@ pub async fn speech(
     };
     let settings = server.store.settings.now();
     // The voices of aula are free.
-    if language_of(&voice).is_none()
+    if aula_voices::voice(&voice).is_none()
         && let Some(why) = no_speech(server, &settings, &person).await?
     {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));

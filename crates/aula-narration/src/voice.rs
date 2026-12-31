@@ -17,14 +17,14 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use aula_cdn::{HostedFile, Pin, hosted_file};
+use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::speech_by_level;
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::Engine;
+use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
-use aula_voices::voice_files;
 use cached_dag::results::{MEASURED_FOLDER, SPEECH_FOLDER};
 use cached_dag::{LockFiles, kept_file};
 
@@ -38,21 +38,16 @@ use crate::text::{Reader, check_symbols};
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
 pub const SENTENCE_MEMORY: u64 = 150 << 20;
 
-/// The first one of `files`, which each language has. `cloud` is the origin of the aula-cloud install that has it.
-fn first(files: &[Pin], cloud: Option<&str>) -> HostedFile {
-    hosted_file(&files[0], cloud)
-}
-
-/// The model file of the G2P of `language`. The other files of a text model are its licenses.
+/// The model file of the G2P of `language`. `cloud` is the origin of the aula-cloud install that has it.
 #[must_use]
 pub fn g2p_file(language: NarrationLanguage, cloud: Option<&str>) -> HostedFile {
-    first(text_model(language), cloud)
+    hosted_file(&text_model(language), cloud)
 }
 
-/// The weight file of the voice of `language`.
+/// The weight file of the voice of `language`, as `g2p_file`.
 #[must_use]
 pub fn weight_file(language: NarrationLanguage, cloud: Option<&str>) -> HostedFile {
-    first(voice_files(language), cloud)
+    hosted_file(&live_voice(language).weights, cloud)
 }
 
 /// No code panics while it has the lock of a value that is half changed.

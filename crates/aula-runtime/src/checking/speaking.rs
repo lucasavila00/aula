@@ -10,7 +10,7 @@ use std::time::Duration;
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
 use aula_narration::speech::of_server;
 use aula_narration::stored::{SpeechKey, bytes};
-use aula_voices::default_voice;
+use aula_voices::live_voice;
 use cached_dag::results::SPEECH_FOLDER;
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
@@ -99,7 +99,7 @@ impl Speaker {
         progress.to_speak(missing.len());
         let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (file, key))| {
             let place = Place { sentence: at, ..place };
-            if key.voice == default_voice(self.language) {
+            if key.voice == live_voice(self.language).id {
                 self.narrator.sentence(place, &key.sentence).await?;
             } else {
                 let server = server.ok_or_else(|| {

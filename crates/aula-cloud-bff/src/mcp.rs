@@ -590,7 +590,7 @@ impl Tools {
                 return Ok(Err(format!(
                     "aula-cloud has no list of the voices: {why}. A video with no theme.narration needs no speech server: \
                      its voice is {}",
-                    aula_voices::default_voice(language)
+                    aula_voices::live_voice(language).id
                 )));
             }
         };
