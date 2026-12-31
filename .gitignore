@@ -15,8 +15,9 @@ node_modules/
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
-# Claude Code's folder: whole checkouts that subagents made (.claude/worktrees/agent-*/).
-.claude/
+# Claude Code's folder: whole checkouts that subagents made (.claude/worktrees/agent-*/). Its skills are ours.
+.claude/*
+!.claude/skills/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 # The pictures of a golden frame of the export that changed (golden-frames.test.ts).

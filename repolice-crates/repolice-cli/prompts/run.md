@@ -1,15 +1,22 @@
 # Start a run
 
-repolice is a tool for agents. A person never runs it, and never reads what the agents found. This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
+repolice is a tool for agents. A person only starts a run, and never reads what the agents found. This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
 
 The work has two roles. Do the one that you were asked to do. Another AI can do the other role at the same time, in its own checkout: no role waits for the other, and each one commits only its own folder. The README of `repolice-cli` names the model of each role for your AI.
 
 For the command `repolice`, run `pnpm -s repolice` at the root of the repository.
 
+## The arguments
+
+A person starts a run with `/repolice <role> <instructions>`, for example `/repolice suspect use DeepSeek V4.1 Flash and 12 agents`.
+
+- The first word is the role, `suspect` or `prove`. With another word or none, name the two roles and stop.
+- The rest is free text, and it can be absent. It wins over this text and the README: the model, the number of agents at the same time, the packages. When you cannot do what it says, for example because your tool does not have the model, say so and stop. Never use another model in its place.
+
 ## The role "suspect"
 
 1. Commit all changes, and run `repolice todo suspect`. Each line is one job: the pair, the file of the rule and the folder of the package.
-2. For each line, start a cheap agent with this message. Start at most five agents at the same time, and start the next one when one ends. A tool that has a script for this step can use the script.
+2. For each line, start a cheap agent with this message. With no other number in the instructions, start at most five agents at the same time, and start the next one when one ends. A tool that has a script for this step can use the script, when the instructions name no model and no number.
 
    ```text
    Read repolice-crates/repolice-cli/prompts/suspect.md and do it. Rule: <file of the rule>. Package: <folder of the package>. Pair: <pair>. For the command `repolice`, run `pnpm -s repolice` at the root of the repository. Give the number that the command prints.
@@ -28,7 +35,7 @@ For the command `repolice`, run `pnpm -s repolice` at the root of the repository
    ```
 
 2. Run `repolice todo prove`. Each line is one job: the folder of the package, then each pair with the numbers of the places to do. Leave out a package that has an open pull request of this role.
-3. For each line, start a strong agent in its own branch and worktree, with this message. Start at most five agents at the same time.
+3. For each line, start a strong agent in its own branch and worktree, with this message. With no other number in the instructions, start at most five agents at the same time.
 
    ```text
    Read repolice-crates/repolice-cli/prompts/prove.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.

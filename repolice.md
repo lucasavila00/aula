@@ -1,0 +1,36 @@
+# How to use repolice
+
+repolice finds code that breaks the rules in `repolice/rules/`, and corrects it. Agents do all the work.
+
+## 1. Start the search
+
+In Claude Code or OpenCode, type:
+
+```text
+/repolice suspect
+```
+
+It opens a pull request with the places to check. Do not read the places. Merge the pull request.
+
+## 2. Start the corrections
+
+```text
+/repolice prove
+```
+
+It opens a pull request for each package that it corrects. Review and merge them.
+
+You can do steps 1 and 2 at the same time. Use a different checkout for each one.
+
+## Give instructions
+
+Write them after the role:
+
+```text
+/repolice suspect use DeepSeek V4.1 Flash and 12 agents
+/repolice prove only crates/aula-check
+```
+
+## Stop and continue
+
+Stop the agent when you want. To continue, type the same command again in the same checkout.
