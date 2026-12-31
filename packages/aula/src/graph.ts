@@ -208,6 +208,7 @@ export class GraphMobject extends Mobject {
     this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
     this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
     if (o.edgeType != null) this.#edgeType = o.edgeType;
+    if (o.vertexType == null) checkVertexKeys(directed ? "DiGraph" : "Graph", o.vertexConfig, names);
     this.addVertices(...vertices, {
       ...(o.labels == null ? {} : { labels: o.labels }),
       labelFillColor: o.labelFillColor ?? BLACK,
@@ -267,7 +268,7 @@ export class GraphMobject extends Mobject {
     const vertices = args.filter((a): a is Vertex => typeof a !== "object");
     const o = args.find((a) => typeof a === "object") ?? {};
     if (o.vertexType == null) {
-      checkVertexKeys(o.vertexConfig, new Set([...this.vertices.keys(), ...vertices].map(String)));
+      checkVertexKeys("addVertices", o.vertexConfig, new Set([...this.vertices.keys(), ...vertices].map(String)));
     }
     const center = this.length > 0 ? this.getCenter() : ORIGIN;
     return vertices.map((v) => {
@@ -358,11 +359,11 @@ const VERTEX_OPTIONS: Readonly<Record<keyof VertexConfig, true>> = {
 
 /** An error for a key of `config` that is not an option and names no vertex: a type cannot tell
  * a wrong option from the name of a vertex. */
-function checkVertexKeys(config: VertexConfigs | undefined | null, names: ReadonlySet<string>): void {
+function checkVertexKeys(call: string, config: VertexConfigs | undefined | null, names: ReadonlySet<string>): void {
   for (const key of Object.keys(config ?? {})) {
     if (Object.hasOwn(VERTEX_OPTIONS, key) || names.has(key)) continue;
     wrong(
-      "Graph",
+      call,
       `vertexConfig has the key ${JSON.stringify(key)}, which is not an option and not a vertex of the graph`,
       `the options are ${Object.keys(VERTEX_OPTIONS).join(", ")}`,
     );

@@ -281,20 +281,19 @@ function entryText<Config>(make: (s: string, c: Config) => Mobject): ElementToMo
   return (i, c) => (i instanceof Mobject ? i : make(String(i), c));
 }
 
+/** A function that makes a table: with entries of its own kind, `elementToMobjectConfig` takes
+ * their options (`Config`); with your `elementToMobject`, it takes those of any entry. */
+export interface TableFunction<Config, Item = Entry> {
+  (table: readonly (readonly Item[])[], opts: TableOptions<ElementConfig> & OwnEntries): TableMobject;
+  (table: readonly (readonly Item[])[], opts?: TableOptions<Config> | null | undefined): TableMobject;
+}
+
 /** Manim's `Table(table, opts)`: each entry becomes `elementToMobject(entry, elementToMobjectConfig)`
  * (a `Paragraph` by default), in a grid with lines between the rows and the columns. */
-export function Table(
-  table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> & OwnEntries,
-): TableMobject;
-export function Table(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<ParagraphOptions> | null | undefined,
-): TableMobject;
-export function Table(
+export const Table: TableFunction<ParagraphOptions> = (
   table: readonly (readonly Entry[])[],
   opts?: TableOptions<ElementConfig> | null | undefined,
-): TableMobject {
+): TableMobject => {
   const {
     rowLabels,
     colLabels,
@@ -365,72 +364,25 @@ export function Table(
   if (addBackgroundRectanglesToEntries) t.addBackgroundToEntries(entriesBackgroundColor);
   if (includeBackgroundRectangle) addBackground(t, backgroundRectangleColor);
   return t;
+};
+
+/** `Table` with other entries: `defaults` are the options that the author does not give. */
+function tableOf(defaults: TableOptions<ElementConfig> & OwnEntries) {
+  return (table: readonly (readonly Entry[])[], opts?: TableOptions<ElementConfig> | null | undefined): TableMobject =>
+    Table(table, { ...defaults, ...opts, elementToMobject: opts?.elementToMobject ?? defaults.elementToMobject });
 }
 
 /** A Table of `MathTex` entries (Manim `MathTable`). */
-export function MathTable(
-  table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> & OwnEntries,
-): TableMobject;
-export function MathTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<TexOptions> | null | undefined,
-): TableMobject;
-export function MathTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<ElementConfig> | null | undefined,
-): TableMobject {
-  return Table(table, { elementToMobject: entryText((s, c) => MathTex(s, c)), ...opts });
-}
+export const MathTable: TableFunction<TexOptions> = tableOf({ elementToMobject: entryText((s, c) => MathTex(s, c)) });
 /** A Table of mobjects as they are (Manim `MobjectTable`). */
-export function MobjectTable(
-  table: readonly (readonly Mobject[])[],
-  opts: TableOptions<ElementConfig> & OwnEntries,
-): TableMobject;
-export function MobjectTable(
-  table: readonly (readonly Mobject[])[],
-  opts?: TableOptions<TexOptions> | null | undefined,
-): TableMobject;
-export function MobjectTable(
-  table: readonly (readonly Mobject[])[],
-  opts?: TableOptions<ElementConfig> | null | undefined,
-): TableMobject {
-  return Table(table, { elementToMobject: entryText((s) => Tex(s)), ...opts });
-}
+export const MobjectTable: TableFunction<TexOptions, Mobject> = tableOf({ elementToMobject: entryText((s) => Tex(s)) });
 /** A Table of `Integer` entries (Manim `IntegerTable`). */
-export function IntegerTable(
-  table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> & OwnEntries,
-): TableMobject;
-export function IntegerTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<DecimalNumberOptions> | null | undefined,
-): TableMobject;
-export function IntegerTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<ElementConfig> | null | undefined,
-): TableMobject {
-  return Table(table, { elementToMobject: numberEntry(Integer), ...opts });
-}
+export const IntegerTable: TableFunction<DecimalNumberOptions> = tableOf({ elementToMobject: numberEntry(Integer) });
 /** A Table of `DecimalNumber` entries with one decimal place (Manim `DecimalTable`). */
-export function DecimalTable(
-  table: readonly (readonly Entry[])[],
-  opts: TableOptions<ElementConfig> & OwnEntries,
-): TableMobject;
-export function DecimalTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<DecimalNumberOptions> | null | undefined,
-): TableMobject;
-export function DecimalTable(
-  table: readonly (readonly Entry[])[],
-  opts?: TableOptions<ElementConfig> | null | undefined,
-): TableMobject {
-  return Table(table, {
-    elementToMobject: numberEntry(DecimalNumber),
-    elementToMobjectConfig: { numDecimalPlaces: 1 },
-    ...opts,
-  });
-}
+export const DecimalTable: TableFunction<DecimalNumberOptions> = tableOf({
+  elementToMobject: numberEntry(DecimalNumber),
+  elementToMobjectConfig: { numDecimalPlaces: 1 },
+});
 
 function numberEntry(make: (n: number, o: DecimalNumberOptions) => Mobject): ElementToMobject<DecimalNumberOptions> {
   return (item, config) => (item instanceof Mobject ? item : make(Number(item), config));
@@ -502,20 +454,19 @@ export class MatrixMobject extends Mobject {
   }
 }
 
+/** A function that makes a matrix: with entries of its own kind, `elementToMobjectConfig` takes
+ * their options (`Config`); with your `elementToMobject`, it takes those of any entry. */
+export interface MatrixFunction<Config, Item = Entry> {
+  (matrix: readonly (readonly Item[])[], opts: MatrixOptions<ElementConfig> & OwnEntries): MatrixMobject;
+  (matrix: readonly (readonly Item[])[], opts?: MatrixOptions<Config> | null | undefined): MatrixMobject;
+}
+
 /** Manim's `Matrix(matrix, opts)`: each entry is `elementToMobject(entry, elementToMobjectConfig)`
  * (a `MathTex` by default), between brackets that `\\left` and `\\right` draw. */
-export function Matrix(
-  matrix: readonly (readonly Entry[])[],
-  opts: MatrixOptions<ElementConfig> & OwnEntries,
-): MatrixMobject;
-export function Matrix(
-  matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<TexOptions> | null | undefined,
-): MatrixMobject;
-export function Matrix(
+export const Matrix: MatrixFunction<TexOptions> = (
   matrix: readonly (readonly Entry[])[],
   opts?: MatrixOptions<ElementConfig> | null | undefined,
-): MatrixMobject {
+): MatrixMobject => {
   const {
     vBuff: vBuffValue,
     hBuff: hBuffValue,
@@ -566,57 +517,28 @@ export function Matrix(
   if (addBackgroundRectanglesToEntries) m.addBackgroundToEntries();
   if (includeBackgroundRectangle) addBackground(m, BLACK);
   return m;
+};
+
+/** `Matrix` with other entries: `defaults` are the options that the author does not give. */
+function matrixOf(defaults: MatrixOptions<ElementConfig> & OwnEntries) {
+  return (
+    matrix: readonly (readonly Entry[])[],
+    opts?: MatrixOptions<ElementConfig> | null | undefined,
+  ): MatrixMobject =>
+    Matrix(matrix, { ...defaults, ...opts, elementToMobject: opts?.elementToMobject ?? defaults.elementToMobject });
 }
 
 /** A Matrix of `DecimalNumber` entries with one decimal place (Manim `DecimalMatrix`). */
-export function DecimalMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts: MatrixOptions<ElementConfig> & OwnEntries,
-): MatrixMobject;
-export function DecimalMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<DecimalNumberOptions> | null | undefined,
-): MatrixMobject;
-export function DecimalMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<ElementConfig> | null | undefined,
-): MatrixMobject {
-  return Matrix(matrix, {
-    elementToMobject: numberEntry(DecimalNumber),
-    elementToMobjectConfig: { numDecimalPlaces: 1 },
-    ...opts,
-  });
-}
+export const DecimalMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({
+  elementToMobject: numberEntry(DecimalNumber),
+  elementToMobjectConfig: { numDecimalPlaces: 1 },
+});
 /** A Matrix of `Integer` entries (Manim `IntegerMatrix`). */
-export function IntegerMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts: MatrixOptions<ElementConfig> & OwnEntries,
-): MatrixMobject;
-export function IntegerMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<DecimalNumberOptions> | null | undefined,
-): MatrixMobject;
-export function IntegerMatrix(
-  matrix: readonly (readonly Entry[])[],
-  opts?: MatrixOptions<ElementConfig> | null | undefined,
-): MatrixMobject {
-  return Matrix(matrix, { elementToMobject: numberEntry(Integer), ...opts });
-}
+export const IntegerMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({ elementToMobject: numberEntry(Integer) });
 /** A Matrix of mobjects as they are (Manim `MobjectMatrix`). */
-export function MobjectMatrix(
-  matrix: readonly (readonly Mobject[])[],
-  opts: MatrixOptions<ElementConfig> & OwnEntries,
-): MatrixMobject;
-export function MobjectMatrix(
-  matrix: readonly (readonly Mobject[])[],
-  opts?: MatrixOptions<TexOptions> | null | undefined,
-): MatrixMobject;
-export function MobjectMatrix(
-  matrix: readonly (readonly Mobject[])[],
-  opts?: MatrixOptions<ElementConfig> | null | undefined,
-): MatrixMobject {
-  return Matrix(matrix, { elementToMobject: entryText((s) => Tex(s)), ...opts });
-}
+export const MobjectMatrix: MatrixFunction<TexOptions, Mobject> = matrixOf({
+  elementToMobject: entryText((s) => Tex(s)),
+});
 
 /** The LaTeX of a matrix (a list is one column) in brackets (Manim `matrix_to_tex_string`). */
 export function matrixToTexString(matrix: readonly (readonly Entry[])[] | readonly Entry[]): string {

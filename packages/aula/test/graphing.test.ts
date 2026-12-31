@@ -484,6 +484,9 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
       9,
     ]
   `);
+  expect(() => styled.addVertices("c", { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: addVertices: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
+  );
   const squares = m.Graph(names, [], { vertexType: () => m.Square(), vertexConfig: { sideLength: 2 } });
   expect(squares.get("a").width).toBe(2);
   // @ts-expect-error -- an edge has no option `colour`
