@@ -1,42 +1,47 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "284554687c26f1186ef4603d1051741f358c5616",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/lib.rs",
       "line": 87,
       "code": "pub mod config;",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "A repository layer on Postgres and S3 does not read the config files of servers, parse their origin and Host header or read environment variables; this module is here because two servers call it."
+      "reason": "The config module reads server config files, parses HTTP origins and Host headers, and reads environment variables, which are words a Postgres and S3 repository layer does not know; it is exported only because the two servers share it.",
+      "true": true
     },
     {
       "file": "src/config.rs",
       "line": 29,
       "code": "pub const ON_THE_PAGE: Elsewhere = Elsewhere {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The crate refuses data of a page, and this exports the name of a page of the web app with the names of the values on it."
+      "reason": "ON_THE_PAGE exports the name of the web app's Settings page and the names of its values, a page word the repository layer does not know and page data the README refuses; the servers use it only to validate their config files.",
+      "true": true
     },
     {
       "file": "src/projects.rs",
       "line": 130,
       "code": "    pub fn path(&self) -> String {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The crate refuses a path and a tool, and this gives the path of a project as the tools and git name it."
+      "reason": "The README refuses a path, and Project::path is an exported method that returns the project path as tools and git name it.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 112,
       "code": "pub use crate::secrets::{random, random_bytes};",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "A repository layer does not give a generator of random secrets for tokens, cookies and link ids; the servers call it for their own values."
+      "reason": "Generating random secrets is a general utility no repository layer has, and it is exported here only because the servers need random values for tokens, cookies and link ids.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 116,
       "code": "pub use crate::time::{iso, time_of};",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "The conversion of a git time and the text form of a time for the web app are general helpers that a repository layer does not export."
+      "reason": "Converting git seconds and formatting times for the web app are general time helpers that a repository layer does not export; time_of is unused inside the crate and the exports exist for callers.",
+      "true": true
     }
   ]
 }

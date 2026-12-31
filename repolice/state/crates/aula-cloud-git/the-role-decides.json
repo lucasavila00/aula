@@ -1,28 +1,31 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "a1ecadaf681c2979dcd35b8798a66f1ec8f4d3c2",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/publish.rs",
       "line": 30,
       "code": "pub aula: &'a str,",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "Publish takes the version of aula that built the commit, a fact of the build, while the package refuses build in its API. A git host takes what a person publishes, not which build made it."
+      "reason": "The field is the `Aula:` trailer text of the version commit message that the package writes, not a build record or build operation; the API still has no build.",
+      "true": false
     },
     {
       "file": "src/publish.rs",
       "line": 38,
       "code": "pub aula_json: Option<String>,",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "Merged and MergedSide (the same line in both) give the text of the product file aula.json of the merge and of its two commits, so that the caller can decide about videos. No git host gives the content of one product file with a merge; it is here only because a caller needs it."
+      "reason": "The public field exposes the text of the product file `aula.json` from a merge and its two sides solely so the caller can decide whether each video is kept. A git host's merge result carries the tree, not the content of one product file, so it is here only because a caller needs it.",
+      "true": true
     },
     {
       "file": "src/read.rs",
       "line": 319,
       "code": "pub aula: String,",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "Version gives back the version of aula that built the commit, a fact of the build, while the package refuses build in its API. A version of a git host is a commit of main, not a build record."
+      "reason": "`aula` is the parsed `Aula:` trailer of a version commit message, which the package's contract for `Version` requires it to read, not a build that the API has.",
+      "true": false
     }
   ]
 }

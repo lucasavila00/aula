@@ -1,28 +1,31 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "02563212911c377f0cb6bc717ad61bce0e36ed91",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/transformer.rs",
       "line": 38,
       "code": "    pub fn tensors(self, prefix: &str, layers: usize, add: &mut dyn FnMut(String, &[usize])) {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "This export gives callers the names of the tensors of a model's weight file (norm1.weight, attention.qkv.weight, expand.weight and others), and the package's README refuses the name of a tensor."
+      "reason": "Shape::tensors is public and produces the names of the model's tensors (norm1.weight, attention.qkv.weight, depthwise.weight, expand.weight and others), which is the tensor-name knowledge that `## What it refuses` names; the code fix is to move it to the model crates.",
+      "true": true
     },
     {
       "file": "src/safetensors.rs",
       "line": 105,
       "code": "    pub fn engine_layout(&self) -> (Vec<usize>, Vec<u8>) {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "This export chooses the layout of a tensor by its name (`name.contains(\"depthwise\")`), so the kernel library knows the names the models give to their tensors, which the README refuses."
+      "reason": "Tensor::engine_layout is public and branches on the tensor name with name.contains(\"depthwise\") to choose the layout, so the kernel crate knows the tensor naming of the models, which `## What it refuses` names; this needs a code fix, not a README fix.",
+      "true": true
     },
     {
       "file": "src/safetensors.rs",
       "line": 50,
       "code": "pub fn count(value: &Value) -> Option<usize> {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "A JSON integer check is neither a float kernel nor part of reading a safetensors file, and no other library of kernels has it; it is exported because the two voice crates parse their config JSON with it."
+      "reason": "count is a generic serde_json integer helper exported from the safetensors module only because aula-voice-tts and aula-voice-g2p parse their config JSON with it; no other kernel library exports such a JSON helper, so the export fits the forbidden 'only because a caller needs it' kind.",
+      "true": true
     }
   ]
 }

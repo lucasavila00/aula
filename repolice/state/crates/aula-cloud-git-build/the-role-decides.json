@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "82e21b0d1a80463d640692c17c0c9145fbad98d1",
+  "package": "c02955e49b892590b808cee06358ea1b81443acf",
   "state": "accused",
   "places": [
     {
@@ -82,14 +82,14 @@
     },
     {
       "file": "src/pushes.rs",
-      "line": 52,
+      "line": 32,
       "code": "pub async fn follow(",
       "rule": "An export that only tests use.",
       "reason": "follow is a public method. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/pushes.rs",
-      "line": 80,
+      "line": 60,
       "code": "pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {",
       "rule": "An export that only tests use.",
       "reason": "pushed is a public method. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."

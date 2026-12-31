@@ -1,42 +1,47 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "5fd326d3344479c5cef6d25543470ab31def9764",
-  "state": "accused",
+  "package": "5feb63466704c86c75aea0d00600412e51520ed1",
+  "state": "broken",
   "places": [
     {
       "file": "src/sites.rs",
       "line": 100,
       "code": "pub fn is_reordered<T: PartialEq>(",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It is a generic helper on any two sequences, not a policy of aula-cloud, and the only caller outside this crate is the changes page of aula-cloud-bff."
+      "reason": "is_reordered is a generic sequence helper with no aula-cloud word or policy; the only reason it is pub is that the changes page of aula-cloud-bff imports it, while sites.rs uses it internally. A policy library has no such generic helper, so the export is here only because a caller needs it.",
+      "true": true
     },
     {
       "file": "src/roles.rs",
       "line": 123,
-      "code": "pub fn refusal(self) -> String {",
+      "code": "    pub fn refusal(self) -> String {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The README refuses a decision of one program and says a sentence is here only when both servers say it, but only aula-cloud-bff says this sentence."
+      "reason": "Right::refusal builds the refusal sentence for a missing right, and its only caller is Member::allow in aula-cloud-bff. The git + build server never says this sentence, so `## What it refuses` excludes it: a sentence is here only when both servers say it, and this is a decision of one program.",
+      "true": true
     },
     {
       "file": "src/settings.rs",
       "line": 72,
-      "code": "pub fn place(self) -> String {",
+      "code": "    pub fn place(self) -> String {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The README says the API has no page of the web app, but this export returns a text that names the page Settings of the Install Admin Panel."
+      "reason": "`Its API has no page or path of the web app` means the crate declares no page data, view or route; place only returns an error sentence that names where an install admin changes a limit. The README's export table expressly puts InstallSetting on their page and in the error of a limit, and both servers call place, so a text naming a page is neither a page of the API nor a one-server sentence.",
+      "true": false
     },
     {
       "file": "src/git/exchange.rs",
       "line": 42,
-      "code": "pub fn of<'a>(method: &str, path: &'a str, query: &str) -> Option<(&'a str, Self)> {",
+      "code": "    pub fn of<'a>(method: &str, path: &'a str, query: &str) -> Option<(&'a str, Self)> {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The README says the API has no path of the web app, but this export parses the HTTP method, path `/git/<name>.git/` and query that the app serves, which is request routing and not a policy."
+      "reason": "Exchange::of recognises a git client's HTTP request (`/git/<name>.git/info/refs`, git-upload-pack), which is git's own protocol path, not a page path of the web app that the README refuses. The git module documents this exchange as the value that the two servers read from the path, and it is a shared plain-value decision used by aula-cloud-bff and aula-cloud-git.",
+      "true": false
     },
     {
       "file": "src/s2s/speech.rs",
       "line": 53,
       "code": "pub fn answered(",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It builds an HTTP response with status and headers for the two servers; a policy library gives decisions and data, not HTTP responses."
+      "reason": "answered builds an HTTP Response with a StatusCode, Content-Type, Retry-After and SPEECH_COST headers, which is HTTP server response construction rather than a policy decision or data of aula-cloud. The README says the two servers send and answer the calls of s2s and the s2s module is the calls with their types, so a policy library has no such response builder and it is exported only because its callers need it.",
+      "true": true
     }
   ]
 }
