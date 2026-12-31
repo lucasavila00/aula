@@ -206,7 +206,6 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
     org: "acme",
-    home: "/acme",
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
@@ -1147,7 +1146,6 @@ export const videoOfUnlisted: VideoProps = {
 const barOfNoOrg: TopBarData = {
   ...page(null).bar,
   org: null,
-  home: "/",
   ...NO_RIGHTS,
   codeMode: false,
 };

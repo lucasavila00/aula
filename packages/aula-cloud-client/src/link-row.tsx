@@ -6,12 +6,23 @@ import type { ReactNode } from "react";
 
 import type { CloudDecl } from "./app.ts";
 
-/** The place that the link of the row covers. A row with a `RowLink` has the colour of the pointer; a row with none opens
- * nothing. */
-const ROW = "relative isolate has-[[data-row-link]]:hover:bg-kumo-tint";
+/** The place that the link of the row covers. */
+const ROW = "relative isolate hover:bg-kumo-tint";
 
-/** The row: a `Table.Row`, or an item of a list. One `RowLink` in it opens its page. Each other link, button and menu of the
- * row is in a `RowPart`. */
+/** An item of a list. The item itself opens nothing. */
+export function ListRow({
+  className,
+  children,
+}: {
+  readonly className?: string | null | undefined;
+  readonly children: ReactNode;
+}) {
+  return <li className={`border-b border-kumo-hairline px-4 py-3 last:border-b-0 ${className ?? ""}`}>{children}</li>;
+}
+
+/** The row that opens a page: a `Table.Row`, or an item of a list. It always has one `RowLink`, which opens the page. Each
+ * other link, button and menu of the row is in a `RowPart`. When only some rows of a list open a page, the rows are a
+ * `ListRow` or a `Table.Row`, and the name is a `PageLink`. */
 export function LinkRow({
   as,
   className,
@@ -23,9 +34,7 @@ export function LinkRow({
   readonly children: ReactNode;
 }) {
   if (as === "tr") return <Table.Row className={`${ROW} ${className ?? ""}`}>{children}</Table.Row>;
-  return (
-    <li className={`${ROW} border-b border-kumo-hairline px-4 py-3 last:border-b-0 ${className ?? ""}`}>{children}</li>
-  );
+  return <ListRow className={`${ROW} ${className ?? ""}`}>{children}</ListRow>;
 }
 
 /** The link of the row, around its title. It covers the row, and its focus ring is around the row. */

@@ -3,7 +3,9 @@
 //!
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
-use aula_cloud_contract::{ActivityRow, InstallOrgRow, InstallPersonRow, Page, PageAfter};
+use aula_cloud_contract::{
+    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, Page, PageAfter,
+};
 use aula_cloud_rules::Platform;
 use aula_cloud_store::install_activity::InstallAction;
 use aula_cloud_store::iso;
@@ -181,9 +183,8 @@ impl Server {
         let items = page.items.into_iter().map(|row| ActivityRow {
             person: row.email,
             platform: Platform::Web,
-            text: text(row.action.0),
+            text: ActivityText { before: text(row.action.0), link: None, after: String::new() },
             times: 1,
-            href: None,
             time: iso(row.at),
         });
         Ok(Ok(PageAfter {

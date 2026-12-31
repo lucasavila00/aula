@@ -153,7 +153,6 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
     org: "acme",
-    home: "/acme",
     up,
     draft: null,
     user: ANA,
