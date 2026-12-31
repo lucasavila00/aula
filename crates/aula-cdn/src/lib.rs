@@ -10,7 +10,8 @@
 //!
 //! - **What a file is for.** The name of a voice or of an instrument looks right here, because each one has a file, but
 //!   `aula-voices` and `aula-sound` have it.
-//! - **The download.** A page also gets this crate, and it cannot have the network code of the programs.
+//! - **The download, in its library.** A page also gets the library, and it cannot have the network code of the programs. The
+//!   [program](#the-program) of the crate downloads.
 //!
 //! # What it exports
 //!
@@ -33,7 +34,7 @@
 //! | --- | --- |
 //! | Which file a voice or a text model has | `aula-voices` |
 //! | Which file an instrument has | `aula-sound` |
-//! | Download a file | `aula-runtime`, and the build server of aula-cloud |
+//! | Download a file when aula needs it | `aula-runtime`, and the build server of aula-cloud |
 //!
 //! # The program
 //!

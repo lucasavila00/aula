@@ -11,7 +11,7 @@ An install of aula-cloud has organizations. An organization has its projects and
 
 Each project is in one organization, and never changes it. A person can be in many organizations, with one account and one sign-in.
 
-One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only three functions of the same file add a member: `create_org`, `join_invited` and `join_at_sign_in`. Only `end_membership` takes one out.
+One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only four functions add a member: `create_org`, `join_invited` and `join_at_sign_in` of the same file, and `set_owner` (`crates/aula-cloud-bff/src/install_admin_panel.rs`), with which an install admin makes a person the owner. Only `end_membership` takes one out.
 
 ## How people get an organization
 
