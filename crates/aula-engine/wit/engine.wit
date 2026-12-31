@@ -86,9 +86,12 @@ interface host {
   call-alpha: func(id: u32, alpha: f64);
   /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
   call-redraw: func(id: u32);
-  /// None when it threw or did not return a point.
+  /// None when it threw or did not return a point of two finite numbers.
   call-point: func(id: u32, p: point) -> option<point>;
-  /// A number function `f(x)`: none when it threw or did not return a number.
+  /// The vector of a field at `p`, or the value of a formula as the x coordinate: none where it has no
+  /// value (a number that is not finite), or when it threw.
+  call-field: func(id: u32, p: point) -> option<point>;
+  /// A number function `f(x)`: none when it threw or did not return a finite number.
   call-number: func(id: u32, x: f64) -> option<f64>;
   /// A rate function `f(t)`: none when it threw or did not return a finite number.
   call-rate: func(id: u32, t: f64) -> option<f64>;
@@ -212,6 +215,7 @@ interface engine {
     id: func() -> u32;
     copy: func() -> result<mobject-handle, diagnostic>;
     bounds: func() -> option<tuple<point, point>>;
+    /// The call of the author is `Mobject.getCriticalPoint`.
     critical: func(direction: point) -> result<point, diagnostic>;
     center: func() -> point;
     left-point: func() -> point;
@@ -232,27 +236,32 @@ interface engine {
     path-ends: func() -> option<tuple<point, point>>;
     /// Scales, turns and moves the family about the point `start`, so that `start` and `end` go to `to-start` and
     /// `to-end`.
-    put-ends-on: func(start: point, end: point, to-start: point, to-end: point) -> result<_, diagnostic>;
+    /// The call of the author is `Mobject.putStartAndEndOn`.
+    put-ends-on: func(from-start: point, from-end: point, start: point, end: point) -> result<_, diagnostic>;
     is-closed: func() -> bool;
     bezier-tuples: func() -> list<tuple<point, point, point, point>>;
     point-from-proportion: func(alpha: f64) -> result<point, diagnostic>;
     apply-points: func(f: u32) -> result<_, diagnostic>;
-    shift: func(v: point) -> result<_, diagnostic>;
-    scale: func(k: f64) -> result<_, diagnostic>;
-    scale-about: func(k: f64, about: point) -> result<_, diagnostic>;
-    scale-about-edge: func(k: f64, edge: point) -> result<_, diagnostic>;
-    stretch: func(k: f64, dim: u32, edge: point) -> result<_, diagnostic>;
-    stretch-to-fit-height: func(height: f64, edge: point) -> result<_, diagnostic>;
-    stretch-to-fit-width: func(width: f64, edge: point) -> result<_, diagnostic>;
+    shift: func(vector: point) -> result<_, diagnostic>;
+    scale: func(scale-factor: f64) -> result<_, diagnostic>;
+    /// The call of the author is `Mobject.scale`.
+    scale-about: func(scale-factor: f64, about-point: point) -> result<_, diagnostic>;
+    /// The call of the author is `Mobject.scale`.
+    scale-about-edge: func(scale-factor: f64, about-edge: point) -> result<_, diagnostic>;
+    stretch: func(factor: f64, dim: u32, about-edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-height: func(height: f64, about-edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-width: func(width: f64, about-edge: point) -> result<_, diagnostic>;
     scale-to-fit-width: func(width: f64) -> result<_, diagnostic>;
     scale-to-fit-height: func(height: f64) -> result<_, diagnostic>;
     rotate: func(angle: f64) -> result<_, diagnostic>;
-    rotate-about: func(angle: f64, about: point) -> result<_, diagnostic>;
-    move-to: func(p: point) -> result<_, diagnostic>;
-    to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
-    to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    /// The call of the author is `Mobject.rotate`.
+    rotate-about: func(angle: f64, about-point: point) -> result<_, diagnostic>;
+    move-to: func(point-or-mobject: point) -> result<_, diagnostic>;
+    to-corner: func(corner: point, buff: f64) -> result<_, diagnostic>;
+    to-edge: func(edge: point, buff: f64) -> result<_, diagnostic>;
     align-to: func(other: borrow<mobject-handle>, direction: point) -> result<_, diagnostic>;
-    align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
+    /// The call of the author is `Mobject.alignTo`.
+    align-to-point: func(mobject-or-point: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject-handle>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     /// Places the children in a row; `buff` defaults to 0.25, `center` to true and
     /// `aligned-edge` to [0, 0] (Manim `arrange`).
@@ -262,7 +271,7 @@ interface engine {
     proportion-from-point: func(point: point) -> result<f64, diagnostic>;
     /// Mirrors the points of the family across the line through `about` in direction `axis`
     /// (Manim `flip`).
-    flip: func(axis: point, about: point) -> result<_, diagnostic>;
+    flip: func(axis: point, about-point: point) -> result<_, diagnostic>;
     /// Moves the critical point of the node in `direction` to the frame edge, `buff` inside
     /// (Manim `align-on-border`).
     align-on-border: func(direction: point, buff: f64) -> result<_, diagnostic>;
@@ -298,7 +307,7 @@ interface engine {
     set-joint-type: func(joint: joint-type, family: bool) -> result<_, diagnostic>;
     joint-type: func() -> joint-type;
     /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
-    set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
+    set-z-index: func(z-index-value: f64, family: bool) -> result<_, diagnostic>;
     z-index: func() -> f64;
     /// Manim `pointwise_become_partial`: the own path becomes the part of `other`'s own path
     /// from proportion `a` to `b`.
@@ -330,7 +339,7 @@ interface engine {
     restore: func() -> result<_, diagnostic>;
     /// The value of a number (`decimal-number`).
     get-value: func() -> result<f64, diagnostic>;
-    set-value: func(value: f64) -> result<_, diagnostic>;
+    set-value: func(number: f64) -> result<_, diagnostic>;
     /// The own control points, four for each curve (Manim `points`).
     get-points: func() -> list<point>;
     /// The own path from control points, four for each curve; the style stays.
@@ -346,21 +355,27 @@ interface engine {
     /// True once it was played or put in another animation.
     used: func() -> bool;
     set-rate-func: func(rate: rate) -> result<_, diagnostic>;
+    /// The call of the author is `lagRatio`.
     set-lag-ratio: func(lag-ratio: f64) -> result<_, diagnostic>;
-    set-shift: func(v: point) -> result<_, diagnostic>;
-    set-scale: func(k: f64) -> result<_, diagnostic>;
+    /// The call of the author is `shift`.
+    set-shift: func(shift: point) -> result<_, diagnostic>;
+    /// The call of the author is `scale`.
+    set-scale: func(scale: f64) -> result<_, diagnostic>;
     set-remover: func() -> result<_, diagnostic>;
-    set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+    /// The call of the author is `pathArc`.
+    set-path-arc: func(path-arc: f64) -> result<_, diagnostic>;
     /// Manim's `path_func`: JS function `f` (called through `call-path`) places the points of
     /// a morph.
     set-path-func: func(f: u32) -> result<_, diagnostic>;
     /// Manim's `suspend_mobject_updating`: false keeps the updaters of a morph running.
     set-suspend-updating: func(suspend: bool) -> result<_, diagnostic>;
     /// Manim's `run_time`, in seconds.
-    set-run-time: func(seconds: f64) -> result<_, diagnostic>;
+    /// The call of the author is `runTime`.
+    set-run-time: func(run-time: f64) -> result<_, diagnostic>;
     /// Manim's `begin`, `interpolate(alpha)` (linear progress) and `finish`, on a stage of
     /// its own: JS drives the animation (in an updater, or inside a driven animation).
     begin: func() -> result<_, diagnostic>;
+    /// The call of the author is `Animation.interpolate`.
     interpolate: func(alpha: f64) -> result<_, diagnostic>;
     finish: func() -> result<_, diagnostic>;
     /// The run time in seconds: the one that was set, or the default of the animation.
@@ -368,10 +383,14 @@ interface engine {
   }
 
   resource tracker-handle {
+    /// The call of the author is `ValueTracker`.
     constructor(value: f64);
     get-value: func() -> f64;
+    /// The call of the author is `ValueTracker.setValue`.
     set-value: func(value: f64) -> result<_, diagnostic>;
+    /// The call of the author is `ValueTracker.animate.setValue`.
     animate-to: func(value: f64) -> result<animation-handle, diagnostic>;
+    /// The call of the author is `ValueTracker.animate.incrementValue`.
     animate-by: func(delta: f64) -> result<animation-handle, diagnostic>;
   }
 
@@ -391,6 +410,7 @@ interface engine {
   // shapes
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
+  /// The call of the author is `MathTex`.
   tex: func(name: string, parts: list<list<glyph>>, color: option<color>) -> result<mobject-handle, diagnostic>;
   /// The slant of a text: `italic` needs an italic face of the family (the built-in
   /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
@@ -413,7 +433,7 @@ interface engine {
   /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
   record text-settings {
     /// The font size: 48 by default.
-    size: option<f64>,
+    font-size: option<f64>,
     /// The colour: the ink by default.
     color: option<color>,
     face: face-style,
@@ -500,22 +520,28 @@ interface engine {
     border: color,
   }
   /// `code` with each tab replaced by spaces up to the next multiple of `width` columns.
-  expand-tabs: func(code: string, width: f64) -> result<string, diagnostic>;
+  /// The call of the author is `Code`.
+  expand-tabs: func(code: string, tab-width: f64) -> result<string, diagnostic>;
   /// The background of `code`.
   enum code-background { rectangle, window }
   /// The settings of `code` (Manim's `Code`). A colour that is none is that of the highlighted code.
-  record code-settings {
-    add-line-numbers: bool,
-    line-numbers-from: s64,
-    background: code-background,
+  /// The panel behind the code (Manim's `background_config`).
+  record code-background-config {
     buff: f64,
     fill-color: option<color>,
     fill-opacity: f64,
     stroke-color: option<color>,
     stroke-width: f64,
     corner-radius: f64,
-    font-size: f64,
-    line-spacing: f64,
+  }
+  /// The text of the code (Manim's `paragraph_config`).
+  record code-paragraph-config { font-size: f64, line-spacing: f64 }
+  record code-settings {
+    add-line-numbers: bool,
+    line-numbers-from: s64,
+    background: code-background,
+    background-config: code-background-config,
+    paragraph-config: code-paragraph-config,
     /// The face of the code: the mono role unless it names another family or role.
     face: face-style,
   }
@@ -524,9 +550,9 @@ interface engine {
   code: func(code: highlighted-code, settings: code-settings) -> result<mobject-handle, diagnostic>;
   /// A group of `children`. A group nested deeper than the limit of the engine is an error.
   v-group: func(children: list<borrow<mobject-handle>>) -> result<mobject-handle, diagnostic>;
-  polygon: func(points: list<point>) -> result<mobject-handle, diagnostic>;
+  polygon: func(vertices: list<point>) -> result<mobject-handle, diagnostic>;
   /// Closed polygons, one subpath for each list of vertices (Manim `Polygram`).
-  polygram: func(groups: list<list<point>>) -> result<mobject-handle, diagnostic>;
+  polygram: func(vertex-groups: list<list<point>>) -> result<mobject-handle, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject-handle, diagnostic>;
   /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
   /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
@@ -537,39 +563,50 @@ interface engine {
   /// Smooth cubic handles through the anchors (Manim `get_smooth_cubic_bezier_handle_points`):
   /// first handles and second handles, one of each for each curve. A closed list of anchors
   /// gives a closed spline.
+  /// The call of the author is `getSmoothCubicBezierHandlePoints`.
   smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
   /// The point at `t` of the Bézier curve of the control points `curve`, of any degree (Manim
   /// `bezier`). No control point is an error.
-  curve-point: func(curve: list<point>, t: f64) -> result<point, diagnostic>;
+  /// The call of the author is `bezier`.
+  curve-point: func(points: list<point>, t: f64) -> result<point, diagnostic>;
   /// The control points of the two halves of `curve` at `t`, the left one first (Manim
   /// `split_bezier`).
-  curve-split: func(curve: list<point>, t: f64) -> result<list<point>, diagnostic>;
+  /// The call of the author is `splitBezier`.
+  curve-split: func(points: list<point>, t: f64) -> result<list<point>, diagnostic>;
   /// The part of `curve`, of any degree, between `t0` and `t1` (Manim `partial_bezier_points`,
   /// by de Casteljau).
-  curve-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// The call of the author is `partialBezierPoints`.
+  curve-partial: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
   /// The curves split into `n` curves, the earlier ones into more pieces (Manim `bezier_remap`).
   /// The curves are of any degree.
-  curves-remap: func(curves: list<list<point>>, n: f64) -> result<list<list<point>>, diagnostic>;
+  /// The call of the author is `bezierRemap`.
+  curves-remap: func(bezier-tuples: list<list<point>>, new-number-of-curves: f64) -> result<list<list<point>>, diagnostic>;
   /// The arc length of control points, four for each curve.
+  /// The call of the author is `Mobject.pointFromProportion`.
   path-length: func(points: list<point>) -> result<f64, diagnostic>;
   /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial`),
   /// four for each curve, keeping the number of curves with point curves at the ends. None
   /// when `points` has no whole curve.
+  /// The call of the author is `Mobject.pointwiseBecomePartial`.
   become-partial-points: func(points: list<point>, a: f64, b: f64) -> option<list<point>>;
   /// The points at progress `alpha` between `starts` and `ends` on arcs about `center`:
   /// each point turns by `arc` about `center` while it moves (Manim `path_along_circles`).
-  path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc: f64, center: point) -> list<point>;
+  path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc-angle: f64, arc-centers: point) -> list<point>;
   /// The points at progress `alpha` between `starts` and `ends`, each turning by
   /// `(alpha - 1) * angle` about its start (Manim `spiral_path`). `angle` is π/2 by default.
+  /// The call of the author is `SpinInFromNothing`.
   spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: option<f64>) -> list<point>;
   /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
   /// `about` is the origin by default.
-  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: option<point>) -> point;
+  /// The call of the author is `Mobject.applyMatrix`.
+  apply-matrix-point: func(point: point, matrix: tuple<f64, f64, f64, f64>, about-point: option<point>) -> point;
   /// The scaled total time of `ChangeSpeed` with `speedinfo`, pairs `(point of the
   /// animation, speed)` (Manim `get_scaled_total_time`).
+  /// The call of the author is `ChangeSpeed`.
   change-speed-total-time: func(speedinfo: list<point>) -> f64;
   /// The progress of `ChangeSpeed` at its eased progress `t`, on `speedinfo`, pairs
   /// `(point of the animation, speed)` (Manim's speed warp).
+  /// The call of the author is `ChangeSpeed`.
   change-speed-warp: func(speedinfo: list<point>, t: f64) -> f64;
   /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
   /// at height 1, rounded to 3 decimals.
@@ -582,6 +619,7 @@ interface engine {
   /// computed here: `spring` and `kamada-kawai` start from a circle, `random` from a fixed
   /// seed). `edges` are indexes of vertices. A vertex that the layout does not place is at the
   /// origin.
+  /// The call of the author is `Graph`.
   graph-positions: func(vertices: u32, edges: list<tuple<u32, u32>>, layout: graph-layout, options: layout-options) -> result<list<point>, diagnostic>;
   enum graph-layout { circular, kamada-kawai, partite, random, shell, spectral, spiral, spring, tree }
   /// The options of `graph-positions`; each layout reads only its own. `scale` is the largest
@@ -592,7 +630,7 @@ interface engine {
   /// `scale`) and `root` its root; `partitions` are the vertex sets of `partite`; `iterations`
   /// the steps of `spring` (default 50).
   record layout-options {
-    scale: option<f64>,
+    layout-scale: option<f64>,
     shells: option<list<list<u32>>>,
     rotate: option<f64>,
     resolution: option<f64>,
@@ -606,11 +644,13 @@ interface engine {
   /// each cubic. `f` is JS function `f(point)` with the value as its x coordinate. The grid
   /// that finds the curves has `2 ** min-depth` cells on each side, and at most `max-quads` cells.
   /// The curves are smooth when `smooth`, else straight between their points.
-  implicit-function: func(f: u32, min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
+  /// The call of the author is `ImplicitFunction`.
+  implicit-function: func(f: u32, min-depth: f64, max-quads: f64, x-range: tuple<f64, f64>, y-range: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
   /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
-  label-point: func(rings: list<list<point>>, precision: option<f64>) -> result<point, diagnostic>;
+  /// The call of the author is `LabeledPolygram`.
+  label-point: func(vertex-groups: list<list<point>>, precision: option<f64>) -> result<point, diagnostic>;
   /// The plain text of Pango markup (Manim `MarkupText`) and what its tags set, by the slice
   /// `"[start:end]"` of the text that each tag covers, in the order in which the tags open.
   markup: func(text: string) -> result<marked-text, diagnostic>;
@@ -632,17 +672,20 @@ interface engine {
   /// The point where the line through the points of `a` meets the line through the points of
   /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
   /// directions below 1e-12).
-  line-intersection: func(a: tuple<point, point>, b: tuple<point, point>) -> option<point>;
+  line-intersection: func(line1: tuple<point, point>, line2: tuple<point, point>) -> option<point>;
   /// The binomial coefficient: the number of ways to choose `k` of `n`.
   choose: func(n: f64, k: f64) -> result<f64, diagnostic>;
   /// `a + t * (b - a)`: the point at `t` between `a` and `b`.
-  lerp-point: func(a: point, b: point, t: f64) -> point;
+  /// The call of the author is `interpolate`.
+  lerp-point: func(start: point, end: point, alpha: f64) -> point;
   /// The integer part and fraction of `(1 - alpha) * start + alpha * end`; at the end it is
   /// `[end - 1, 1]` (Manim `interpolate`).
   integer-interpolate: func(start: f64, end: f64, alpha: f64) -> tuple<f64, f64>;
   /// The `alpha` that `interpolate(start, end, alpha)` maps to `value`.
+  /// The call of the author is `inverseInterpolate`.
   inverse-interpolate-number: func(start: f64, end: f64, value: f64) -> f64;
   /// The `alpha` that `interpolate(start, end, alpha)` maps to `value`, on each axis.
+  /// The call of the author is `inverseInterpolate`.
   inverse-interpolate-point: func(start: point, end: point, value: point) -> point;
   /// True when the last point is the first point, within Manim's tolerance.
   is-closed: func(points: list<point>) -> bool;
@@ -653,12 +696,14 @@ interface engine {
   /// (counter-clockwise for a positive angle; a straight line below 0.01 radians).
   path-along-arc: func(starts: list<point>, ends: list<point>, alpha: f64, arc-angle: f64) -> list<point>;
   /// `p` turned by `angle` around `center`.
-  rotate-vector-about: func(p: point, angle: f64, center: point) -> point;
+  /// The call of the author is `rotateVector`.
+  rotate-vector-about: func(vector: point, angle: f64, center: point) -> point;
   /// For each `i`, the point where the line through `p0s[i]` along `v0s[i]` meets the line
   /// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`). The four lists have the same length.
   find-intersection: func(p0s: list<point>, v0s: list<point>, p1s: list<point>, v1s: list<point>, threshold: f64) -> result<list<point>, diagnostic>;
   /// How many times the closed polygon of `points` goes around the origin, counter-clockwise
   /// (Manim `get_winding_number`).
+  /// The call of the author is `getWindingNumber`.
   winding-number: func(points: list<point>) -> f64;
   /// The trapezoid sum of the points (Manim `shoelace`): positive for a clockwise path.
   shoelace: func(points: list<point>) -> f64;
@@ -671,31 +716,40 @@ interface engine {
   /// The channels from 0 to 1 of a colour in one of Manim's hex forms: `#` or `0x` and 3, 4, 6
   /// or 8 hex digits. `alpha` is the alpha of a form with no alpha digits. Any other string is
   /// an error.
-  color-channels: func(c: string, alpha: f64) -> result<tuple<f64, f64, f64, f64>, diagnostic>;
+  /// The call of the author is `ManimColor`.
+  color-channels: func(value: string, alpha: f64) -> result<tuple<f64, f64, f64, f64>, diagnostic>;
   /// "#RRGGBB" of channels from 0 to 1, or "#RRGGBBAA" with `with-alpha`. Each channel
   /// truncates, as Manim's `to_hex` does.
-  color-hex: func(channels: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
+  /// The call of the author is `ManimColor.toHex`.
+  color-hex: func(rgba: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
   /// Manim's `interpolate_color`, as "#RRGGBB": the hex form truncates, as Manim's does. The
   /// colours are in the hex forms of `color-channels`.
   /// With no `a`, white; with no `b`, black.
-  color-mix: func(a: option<color>, b: option<color>, alpha: f64) -> result<color, diagnostic>;
+  /// The call of the author is `interpolateColor`.
+  color-mix: func(color1: option<color>, color2: option<color>, alpha: f64) -> result<color, diagnostic>;
   /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
   /// `color_gradient`), as "#RRGGBB".
-  color-gradient: func(colors: list<color>, n: f64) -> result<list<color>, diagnostic>;
+  color-gradient: func(colors: list<color>, length-of-output: f64) -> result<list<color>, diagnostic>;
   /// Hue, saturation and value of red, green and blue, each from 0 to 1 (Python's
   /// `colorsys.rgb_to_hsv`), and back (`colorsys.hsv_to_rgb`).
+  /// The call of the author is `ManimColor.toHsv`.
   rgb-to-hsv: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  /// The call of the author is `ManimColor.fromHsv`.
   hsv-to-rgb: func(hsv: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
   /// Hue, saturation and lightness in Manim's HSL order (Python's `colorsys.rgb_to_hls`), and
   /// back (`colorsys.hls_to_rgb`).
+  /// The call of the author is `ManimColor.toHsl`.
   rgb-to-hsl: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  /// The call of the author is `ManimColor.fromHsl`.
   hsl-to-rgb: func(hsl: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
   /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
   /// for each curve.
+  /// The call of the author is `insertNCurves`.
   insert-curves: func(points: list<point>, n: f64) -> result<list<point>, diagnostic>;
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
-  point-squares: func(points: list<point>, side: f64) -> result<mobject-handle, diagnostic>;
+  /// The call of the author is `PMobject`.
+  point-squares: func(points: list<point>, stroke-width: f64) -> result<mobject-handle, diagnostic>;
   /// The style options of a shape (Manim's VMobject keyword arguments).
   record shape-style {
     color: option<color>,
@@ -727,33 +781,36 @@ interface engine {
   /// The centres of the point squares of `points` (16 points for each square, four curves
   /// each).
   square-centres: func(points: list<point>) -> list<point>;
-  /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
+  /// NumPy's `arange` of `values`, which are `(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
   /// values when that is positive. A step of 0 or less, or more values than the limit, is the
   /// error of the argument `param` of `call`.
-  arange: func(call: string, param: string, start: f64, stop: f64, step: f64) -> result<list<f64>, diagnostic>;
+  /// The call of the author is `{call}`.
+  arange: func(call: string, param: string, values: tuple<f64, f64, f64>) -> result<list<f64>, diagnostic>;
   /// The count `n` of an author, the argument `param` of `call`: a whole number of `least` or
   /// more, up to the limit. Each count of an author is a `f64` here, so that the engine refuses
   /// -1 or 2.5: a `u32` changes them to another number.
+  /// The call of the author is `{call}`.
   count: func(call: string, param: string, n: f64, least: u32) -> result<u32, diagnostic>;
   /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with
   /// `floor(2π (r + epsilon) / epsilon)` points on each ring.
+  /// The call of the author is `PointCloudDot`.
   point-cloud-dot-points: func(epsilon: f64, radius: f64) -> result<list<point>, diagnostic>;
   /// Manim `Rectangle` defaults: width 4, height 2.
   rectangle: func(width: option<f64>, height: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `RoundedRectangle` defaults: width 4, height 2, radius 0.5.
-  rounded-rectangle: func(width: option<f64>, height: option<f64>, radius: option<f64>) -> result<mobject-handle, diagnostic>;
+  rounded-rectangle: func(width: option<f64>, height: option<f64>, corner-radius: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Square` default: side 2.
-  square: func(side: option<f64>) -> result<mobject-handle, diagnostic>;
+  square: func(side-length: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Arc` defaults: radius 1, start-angle 0, angle TAU / 4, 9 anchors.
   arc: func(radius: option<f64>, start-angle: option<f64>, angle: option<f64>, num-components: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Circle` default: radius 1.
   circle: func(radius: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Dot` default: radius 0.08.
-  dot: func(p: point, radius: option<f64>, color: color) -> result<mobject-handle, diagnostic>;
+  dot: func(point: point, radius: option<f64>, color: color) -> result<mobject-handle, diagnostic>;
   /// Manim `Ellipse` defaults: width 2, height 1.
   ellipse: func(width: option<f64>, height: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `AnnularSector` defaults: inner radius 1, outer radius 2, angle TAU / 4, start-angle 0.
-  annular-sector: func(inner: option<f64>, outer: option<f64>, angle: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
+  annular-sector: func(inner-radius: option<f64>, outer-radius: option<f64>, angle: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `RegularPolygon`: radius 1; `start-angle` defaults to 90° for an odd `n` and 0° for an even one.
   regular-polygon: func(n: f64, radius: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Triangle`: a regular polygon of 3 vertices, radius 1.
@@ -770,8 +827,10 @@ interface engine {
   tangential-arc: func(line1: borrow<mobject-handle>, line2: borrow<mobject-handle>, radius: f64, corner: option<point>, num-components: f64) -> result<arc-shape, diagnostic>;
   /// Manim `Circle.surround`: scales and places the circle `m` around `other`. `dim-to-match`
   /// defaults to 0, `stretch` to false and `buffer-factor` to 1.2.
-  surround: func(m: borrow<mobject-handle>, other: borrow<mobject-handle>, dim-to-match: option<u32>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
+  /// The call of the author is `Circle.surround`.
+  surround: func(m: borrow<mobject-handle>, mobject: borrow<mobject-handle>, dim-to-match: option<u32>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
   /// Manim `Circle.point_at_angle`: the point of `m` at `angle` around its circle.
+  /// The call of the author is `Circle.pointAtAngle`.
   point-at-angle: func(m: borrow<mobject-handle>, angle: f64) -> result<point, diagnostic>;
   /// Manim `ArcPolygonFromArcs`: the closed path between the ends of the arcs.
   arc-polygon-from-arcs: func(arcs: list<borrow<mobject-handle>>) -> result<mobject-handle, diagnostic>;
@@ -779,31 +838,35 @@ interface engine {
   angle: func(line1: borrow<mobject-handle>, line2: borrow<mobject-handle>, options: angle-settings) -> result<angle-shape, diagnostic>;
   /// Manim `round_corners`: replaces the path of `m` with rounded corners. `radii` defaults to
   /// [0.5], `evenly-distribute-anchors` to false and `components-per-rounded-corner` to 2.
-  round-corners: func(m: borrow<mobject-handle>, radii: option<list<f64>>, evenly-distribute-anchors: option<bool>, components-per-rounded-corner: option<f64>) -> result<_, diagnostic>;
+  /// The call of the author is `Polygram.roundCorners`.
+  round-corners: func(m: borrow<mobject-handle>, radius: option<list<f64>>, evenly-distribute-anchors: option<bool>, components-per-rounded-corner: option<f64>) -> result<_, diagnostic>;
   /// Manim `RegularPolygram`'s vertex groups. `density` defaults to 2 and `radius` to 1.
+  /// The call of the author is `RegularPolygram`.
   regular-groups: func(num-vertices: f64, density: option<f64>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
   /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
+  /// The call of the author is `Rectangle`.
   add-grid: func(m: borrow<mobject-handle>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
   /// The outline of `mobjects` as they are now, `buff` units larger, as one shape with no line and no
   /// fill. A text and a picture are their box. An error when no object has a size.
   outline: func(mobjects: list<borrow<mobject-handle>>, buff: f64) -> result<mobject-handle, diagnostic>;
-  /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
-  box-around: func(mobjects: list<borrow<mobject-handle>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
   /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
   /// defaults to 0.2 and `sharpness` to 2.
   brace: func(m: borrow<mobject-handle>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
   /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none). `buff` defaults to
   /// 0.2 and `sharpness` to 2.
   arc-brace: func(arc: option<borrow<mobject-handle>>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
-  cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject-handle, diagnostic>;
+  cubic-bezier: func(start-anchor: point, start-handle: point, end-handle: point, end-anchor: point) -> result<mobject-handle, diagnostic>;
   /// The dashes of a path: 15 dashes, a ratio of 0.5, no offset and equal lengths by default.
+  /// The call of the author is `DashedVMobject`.
   dashed: func(m: borrow<mobject-handle>, num-dashes: option<f64>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject-handle, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject-handle, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject-handle, diagnostic>;
-  /// Manim `BackgroundRectangle` defaults: black, fill opacity 0.75, buff 0.
-  background-rectangle: func(m: borrow<mobject-handle>, color: option<color>, fill-opacity: option<f64>, buff: option<f64>) -> result<mobject-handle, diagnostic>;
-  /// Manim `SurroundingRectangle` defaults: pure yellow, buff 0.1.
-  surrounding-rectangle: func(m: borrow<mobject-handle>, color: option<color>, buff: option<f64>) -> result<mobject-handle, diagnostic>;
+  /// A filled box behind `mobjects` (Manim `BackgroundRectangle`). The defaults: black, fill opacity 0.75,
+  /// buff 0, no rounded corners.
+  background-rectangle: func(mobjects: list<borrow<mobject-handle>>, color: option<color>, fill-opacity: option<f64>, buff: option<point>, corner-radius: option<f64>) -> result<mobject-handle, diagnostic>;
+  /// A box around `mobjects` (Manim `SurroundingRectangle`). The defaults: pure yellow, buff 0.1, no rounded
+  /// corners.
+  surrounding-rectangle: func(mobjects: list<borrow<mobject-handle>>, color: option<color>, buff: option<point>, corner-radius: option<f64>) -> result<mobject-handle, diagnostic>;
   /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
   record number-settings {
     num-decimal-places: u32,
@@ -848,16 +911,23 @@ interface engine {
   /// A number line: its own path is the line, to the base of the tip; its children are the
   /// tip (when asked), the ticks and the numbers.
   number-line: func(settings: number-line-settings) -> result<mobject-handle, diagnostic>;
+  /// The point of `number` on a number line (Manim `NumberLine.number_to_point`), whose line from `start` to
+  /// `end` has the numbers from `min` to `max`.
+  /// The call of the author is `NumberLine.numberToPoint`.
+  number-line-number-to-point: func(start: point, end: point, number: f64, min: f64, max: f64) -> point;
   /// The value of a point on a number line (Manim `NumberLine.point_to_number`): its projection
   /// on the line from `start` to `end`, mapped from `min` to `max`.
+  /// The call of the author is `NumberLine.pointToNumber`.
   number-line-point-to-number: func(start: point, end: point, point: point, min: f64, max: f64) -> f64;
   /// The point of the line through `start` and `end` nearest to `point` (Manim's projection in
   /// `CoordinateSystem.get_line_from_axis_to_point`).
+  /// The call of the author is `getLineFromAxisToPoint`.
   axis-to-point: func(start: point, end: point, point: point) -> point;
   /// Colours the curves of `graph` by value (Manim's `colorscale` of `plot`): each curve becomes
   /// a child in the colour of its sample, and the graph's own stroke is hidden. `pivots` is the
   /// value of each colour (none: spread evenly over `axis-range`); `values` is the value of each
   /// curve, and `fallback` the value beyond them.
+  /// The call of the author is `colorScale`.
   color-scale-graph: func(graph: borrow<mobject-handle>, colors: list<color>, pivots: option<list<f64>>, axis-range: tuple<f64, f64>, values: list<f64>, fallback: f64) -> result<_, diagnostic>;
   /// The point of `graph` at `x` (Manim `CoordinateSystem.input_to_graph_point`), by bisection
   /// of the path's proportion. `alpha-x` is JS function `f(alpha)` with the x coordinate at
@@ -874,17 +944,20 @@ interface engine {
   /// The positions of `arange(start, stop, dx)`, of the sample point of each strip (at left,
   /// right or centre) and of its right edge (scaled by `width-scale-factor`). `dx` defaults to
   /// 0.1, `sample-type` to left and `width-scale-factor` to 1.001.
-  riemann-sample-positions: func(range: tuple<f64, f64>, dx: option<f64>, sample-type: option<input-sample-type>, width-scale-factor: option<f64>) -> result<riemann-samples, diagnostic>;
+  /// The call of the author is `getRiemannRectangles`.
+  riemann-sample-positions: func(x-range: tuple<f64, f64>, dx: option<f64>, sample-type: option<input-sample-type>, width-scale-factor: option<f64>) -> result<riemann-samples, diagnostic>;
   /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.
   record riemann-rectangle { left: point, right: point, graph: point, invert: bool }
   /// Rectangles under a graph (Manim `CoordinateSystem.get_riemann_rectangles`), as a group.
   /// `colors` defaults to BLUE and GREEN, `stroke-color` to black, `stroke-width` and
   /// `fill-opacity` to 1, and `blend` to false.
+  /// The call of the author is `getRiemannRectangles`.
   riemann-rectangles: func(rects: list<riemann-rectangle>, colors: option<list<color>>, stroke-color: option<color>, stroke-width: option<f64>, fill-opacity: option<f64>, blend: option<bool>) -> result<mobject-handle, diagnostic>;
   /// The antiderivative of JS function `f` through `y-intercept` at 0 (Manim
   /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
-  /// `y-intercept` defaults to 0 and `samples` to 50.
-  plot-antiderivative: func(x: f64, y-intercept: option<f64>, samples: option<f64>, f: u32) -> result<f64, diagnostic>;
+  /// `y-intercept` defaults to 0 and `samples` to 50. None when `f` has no value at a sample.
+  /// The call of the author is `plotAntiderivativeGraph`.
+  plot-antiderivative: func(x: f64, y-intercept: option<f64>, samples: option<f64>, f: u32) -> result<option<f64>, diagnostic>;
   /// The options of `secant-slope-group`. `dx-line-color` defaults to PURE_YELLOW,
   /// `include-secant-line` to true, `secant-line-color` to GREEN and `secant-line-length` to 10.
   record secant-settings {
@@ -895,13 +968,16 @@ interface engine {
     secant-line-length: option<f64>,
   }
   /// The lines and labels of a secant (Manim `CoordinateSystem.get_secant_slope_group`).
+  /// The call of the author is `getSecantSlopeGroup`.
   secant-slope-group: func(p1: point, p2: point, dx: f64, dx-label: option<borrow<mobject-handle>>, dy-label: option<borrow<mobject-handle>>, settings: secant-settings) -> result<mobject-handle, diagnostic>;
   /// `num-lines` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
+  /// The call of the author is `getVerticalLinesToGraph`.
   evenly-spaced: func(start: f64, stop: f64, num-lines: f64) -> result<list<f64>, diagnostic>;
   /// The shifts of the lines of a plane parallel to an axis, and whether each is a bright line
   /// (Manim `_get_lines_parallel_to_axis`). `unit` is one unit of the across axis; `ratio`
   /// defaults to 1.
-  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: option<f64>, unit: point) -> result<list<tuple<point, bool>>, diagnostic>;
+  /// The call of the author is `NumberPlane`.
+  parallel-line-shifts: func(x-range: tuple<f64, f64>, step: f64, faded-line-ratio: option<f64>, unit: point) -> result<list<tuple<point, bool>>, diagnostic>;
   /// The fraction nearest to `x` with a denominator up to `max` (Python's
   /// `limit_denominator`).
   fraction: func(x: f64, max: u32) -> tuple<f64, f64>;
@@ -910,6 +986,7 @@ interface engine {
   record polar-label { turn: f64, point: point, value: f64 }
   /// The positions and values of the azimuth labels of a polar plane. Without `a-values`, the
   /// turns are `arange(0, 1, 1 / azimuth-step)`.
+  /// The call of the author is `PolarPlane.getCoordinateLabels`.
   polar-label-specs: func(a-values: option<list<f64>>, azimuth-step: f64, clockwise: bool, azimuth-offset: f64, radius: f64, value-scale: f64) -> result<list<polar-label>, diagnostic>;
   /// The stroke options of a graph line.
   record graph-line-style {
@@ -940,6 +1017,7 @@ interface engine {
     y-length: f64,
   }
   /// The ranges and lengths of a bar chart from its values and options (Manim `BarChart`).
+  /// The call of the author is `BarChart`.
   bar-chart-layout: func(values: list<f64>, y-length: option<f64>, y-range: option<list<f64>>, x-length: option<f64>) -> result<bar-chart-layout-info, diagnostic>;
   /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
   /// `cell-alignment` defaults to the origin.
@@ -957,13 +1035,16 @@ interface engine {
   table: func(mob-table: list<borrow<mobject-handle>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject-handle>>, h-buff: option<f64>, v-buff: option<f64>, grid: table-grid-options, include-outer-lines: option<bool>, include-inner-lines: option<bool>, line-style: shape-style) -> result<tuple<mobject-handle, mobject-handle, mobject-handle, mobject-handle, mobject-handle, f64, f64>, diagnostic>;
   /// The four corners of the cell at `pos` (`[row, column]`, from 1), with half of the table's
   /// buffs around the entries (Manim `Table.get_cell`).
+  /// The call of the author is `Table.getCell`.
   table-cell: func(cells: list<borrow<mobject-handle>>, row-lengths: list<u32>, pos: tuple<f64, f64>, h-buff: f64, v-buff: f64) -> result<list<point>, diagnostic>;
   /// Places the entries of a matrix in a grid and returns them as a group, their height and the
   /// number of rows of the brackets' LaTeX (Manim `Matrix`). `h-buff` defaults to 1.3,
   /// `v-buff` to 0.8 and `alignment` to DR.
-  matrix-arrange: func(entries: list<borrow<mobject-handle>>, row-lengths: list<u32>, h-buff: option<f64>, v-buff: option<f64>, alignment: option<point>) -> result<tuple<mobject-handle, f64, u32>, diagnostic>;
+  /// The call of the author is `Matrix`.
+  matrix-arrange: func(entries: list<borrow<mobject-handle>>, row-lengths: list<u32>, h-buff: option<f64>, v-buff: option<f64>, element-alignment-corner: option<point>) -> result<tuple<mobject-handle, f64, u32>, diagnostic>;
   /// Places the brackets of a matrix around its entries and returns the matrix's group (Manim
   /// `Matrix`). `stretch` defaults to true and both buffs to MED_SMALL_BUFF (0.25).
+  /// The call of the author is `Matrix`.
   matrix-brackets: func(elements: borrow<mobject-handle>, left: borrow<mobject-handle>, right: borrow<mobject-handle>, brackets: borrow<mobject-handle>, height: f64, stretch: option<bool>, bracket-v-buff: option<f64>, bracket-h-buff: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject-handle, diagnostic>;
@@ -981,14 +1062,16 @@ interface engine {
   /// Where `frame`, of the camera or of the zoomed camera, goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
+  /// The call of the author is `autoZoom`.
   auto-zoom: func(frame: borrow<mobject-handle>, mobs: list<borrow<mobject-handle>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
   /// An effect of the camera on the picture outside its area: the light gives it the colour of the
   /// background, and the focus blurs it.
   enum camera-effect { light, focus }
   /// What a chapter changes of an effect: what is none stays. `soft-edge` is the width of the edge of
-  /// the area in units, and `strength` is 0 to 1.
-  record camera-effect-change { area: option<borrow<mobject-handle>>, soft-edge: option<f64>, strength: option<f64> }
+  /// the area in units. `strength-or-blur` is 0 to 1: the strength of the light or the blur of the focus.
+  record camera-effect-change { area: option<borrow<mobject-handle>>, soft-edge: option<f64>, strength-or-blur: option<f64> }
   /// The change of an effect as an animation: a new area comes in while the old one goes out.
+  /// The call of the author is `s.camera.{effect}.set`.
   change-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<animation-handle, diagnostic>;
   /// The effect goes to the outline of `mobs`, which follows them. An error when no object has a size.
   auto-camera-effect: func(effect: camera-effect, mobs: list<borrow<mobject-handle>>) -> result<animation-handle, diagnostic>;
@@ -997,7 +1080,8 @@ interface engine {
   replacement-transform: func(m: borrow<mobject-handle>, target: borrow<mobject-handle>) -> animation-handle;
   fade-in: func(m: borrow<mobject-handle>) -> animation-handle;
   fade-out: func(m: borrow<mobject-handle>) -> animation-handle;
-  fade-out-to: func(m: borrow<mobject-handle>, p: point) -> result<animation-handle, diagnostic>;
+  /// The call of the author is `FadeOut`.
+  fade-out-to: func(m: borrow<mobject-handle>, target-position: point) -> result<animation-handle, diagnostic>;
   /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape. `stretch` is true
   /// and `dim-to-match` 1 by default.
   fade-transform: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation-handle, diagnostic>;
@@ -1015,7 +1099,7 @@ interface engine {
   /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
   draw-border-then-fill: func(m: borrow<mobject-handle>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation-handle, diagnostic>;
   /// `point-color`: the colour at the start of the growth.
-  grow-from-point: func(m: borrow<mobject-handle>, p: point, point-color: option<color>) -> result<animation-handle, diagnostic>;
+  grow-from-point: func(m: borrow<mobject-handle>, point: point, point-color: option<color>) -> result<animation-handle, diagnostic>;
   grow-from-edge: func(m: borrow<mobject-handle>, edge: point, point-color: option<color>) -> result<animation-handle, diagnostic>;
   grow-from-center: func(m: borrow<mobject-handle>, point-color: option<color>) -> result<animation-handle, diagnostic>;
   grow-arrow: func(arrow: borrow<mobject-handle>, point-color: option<color>) -> result<animation-handle, diagnostic>;
@@ -1043,16 +1127,17 @@ interface engine {
     color: option<color>,
     time-width: option<f64>,
   }
-  flash: func(p: point, options: flash-settings) -> result<animation-handle, diagnostic>;
-  rotate: func(m: borrow<mobject-handle>, angle: f64, about: point) -> result<animation-handle, diagnostic>;
+  flash: func(point: point, options: flash-settings) -> result<animation-handle, diagnostic>;
+  rotate: func(m: borrow<mobject-handle>, angle: f64, about-point: point) -> result<animation-handle, diagnostic>;
   /// Turns `m` at one speed about the point `about`, or else about the critical point of `m` in the
   /// direction `edge` when the animation begins (Manim `Rotating`).
-  rotating: func(m: borrow<mobject-handle>, angle: f64, about: option<point>, edge: point) -> result<animation-handle, diagnostic>;
+  rotating: func(m: borrow<mobject-handle>, angle: f64, about-point: option<point>, about-edge: point) -> result<animation-handle, diagnostic>;
   /// The centre of `m` goes along the own path of `path`, by its length (Manim `MoveAlongPath`).
   move-along-path: func(m: borrow<mobject-handle>, path: borrow<mobject-handle>) -> result<animation-handle, diagnostic>;
   /// The object that plays `a` again and again, from the part `start-at` (0 to 1) of its first round
   /// (`m.Loop`). It takes the animation: no play can have it after this call. An error when the
   /// animation has no formula, or when a function of the author makes the loop on each step.
+  /// The call of the author is `Loop`.
   looped: func(a: borrow<animation-handle>, start-at: f64) -> result<mobject-handle, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
   /// At the end `target` takes the place of `source`. One key for each child. `key-map`: a
@@ -1069,15 +1154,18 @@ interface engine {
   /// `rush-from` and `there-and-back`, the pause ratio of `there-and-back-with-pause`, or the
   /// pull factor of `running-start`; none is Manim's default. An argument of another rate is an
   /// error.
+  /// The call of the author is `a rate function`.
   rate-at: func(name: rate-name, t: f64, argument: option<f64>) -> result<f64, diagnostic>;
   /// The clock of member `index` of `count` with `lag-ratio` at linear progress `alpha`
   /// (Manim `get_sub_alpha` before the rate function), clamped to 0..1. With
   /// `reverse-rate-function`, the clock runs backwards (`1 - t`).
+  /// The call of the author is `Animation.getSubAlpha`.
   sub-alpha: func(alpha: f64, index: f64, count: f64, lag-ratio: f64, reverse-rate-function: bool) -> f64;
   /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
   /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
   /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
   /// default run time.
+  /// The call of the author is `Animation`.
   driven: func(m: option<borrow<mobject-handle>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation-handle, diagnostic>;
   animation-group: func(anims: list<borrow<animation-handle>>) -> result<animation-handle, diagnostic>;
   /// `lag-ratio` is 0.05 by default.
@@ -1096,32 +1184,41 @@ interface engine {
   apply-wave: func(m: borrow<mobject-handle>, direction: option<point>, amplitude: option<f64>, wave-func: option<rate>, time-width: option<f64>, ripples: option<f64>) -> animation-handle;
   /// The point of a homotopy: JS function `f` takes the point relative to `about` and its
   /// result is moved back by `about`.
-  homotopy-point: func(p: point, about: point, f: u32) -> result<point, diagnostic>;
+  /// The call of the author is `Homotopy`.
+  homotopy-point: func(point: point, about-point: point, f: u32) -> result<point, diagnostic>;
   /// The time step of `PhaseFlow` at progress `t` from `last`.
+  /// The call of the author is `PhaseFlow`.
   phase-flow-dt: func(virtual-time: f64, t: f64, last: f64) -> f64;
   /// The point of `PhaseFlow`: `p + dt * v`.
-  phase-flow-point: func(p: point, v: point, dt: f64) -> point;
+  /// The call of the author is `PhaseFlow`.
+  phase-flow-point: func(point: point, vector: point, dt: f64) -> point;
   /// The direction in which `ManimBanner.expand` slides the shapes.
   enum expand-direction { left, right, center }
   /// Manim `ManimBanner.expand`: the shapes slide away and uncover the letters `anim`, then
   /// the clone returns and the shapes are drawn again. `run-time` is split into the slide
   /// (two thirds) and the return (one third).
+  /// The call of the author is `ManimBanner.expand`.
   banner-expand: func(banner: borrow<mobject-handle>, m: borrow<mobject-handle>, anim: borrow<mobject-handle>, shapes: borrow<mobject-handle>, square: borrow<mobject-handle>, scale-factor: f64, run-time: f64, direction: expand-direction) -> result<animation-handle, diagnostic>;
   /// Manim's `SpiralIn` of the banner's shapes, with `run-time`.
+  /// The call of the author is `ManimBanner.create`.
   banner-spiral-in: func(shapes: borrow<mobject-handle>, run-time: f64) -> result<animation-handle, diagnostic>;
   /// The next points of `TracedPath`: a cubic from the last point to `p`.
-  traced-path-update: func(points: list<point>, p: point) -> list<point>;
+  /// The call of the author is `TracedPath`.
+  traced-path-update: func(points: list<point>, point: point) -> list<point>;
   /// The points of a field range: `[min, max]` or `[min, max, step]` (the step is 0.5).
-  record field-range { lo: f64, hi: f64, step: option<f64> }
+  type field-range = tuple<f64, f64, option<f64>>;
   /// The points of `x` and `y` field ranges: the frame by default, the step 0.5, and the end
   /// included (Manim `field_ranges`).
-  field-ranges: func(x: option<field-range>, y: option<field-range>) -> result<tuple<list<f64>, list<f64>>, diagnostic>;
+  /// The call of the author is `VectorField`.
+  field-ranges: func(x-range: option<field-range>, y-range: option<field-range>) -> result<tuple<list<f64>, list<f64>>, diagnostic>;
   /// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`,
   /// mixed as `interpolateColor` (Manim `VectorField.pos_to_color`).
-  vector-field-color: func(value: f64, min: f64, max: f64, colors: list<color>) -> result<color, diagnostic>;
+  /// The call of the author is `VectorField`.
+  vector-field-color: func(value: f64, min-color-scheme-value: f64, max-color-scheme-value: f64, colors: list<color>) -> result<color, diagnostic>;
   /// The colours of `values` for `getVectorizedRgbaGradientFunction`: each value scaled from
   /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1. `opacity`
   /// defaults to 1.
+  /// The call of the author is `VectorField.getVectorizedRgbaGradientFunction`.
   vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: option<f64>) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
   /// One line of `StreamLines`: its anchors and the centre used for its colour.
   record stream-line { anchors: list<point>, middle: point }
@@ -1129,6 +1226,7 @@ interface engine {
   /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`. `n-repeats`
   /// defaults to 1, `dt` to 0.05, `virtual-time` to 3, `max-anchors-per-line` to 100 and
   /// `padding` to 3. The second value is the resolved virtual time.
+  /// The call of the author is `StreamLines`.
   stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
 
@@ -1311,6 +1409,7 @@ interface engine {
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.
     /// `pause` is its own pause (`paragraph-text.pause`).
+    /// The call of the author is `paragraph`.
     paragraph: func(place: location, notes: list<note>, lead: f64, pause: option<f64>) -> result<_, diagnostic>;
     /// A say: its parts in order.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
@@ -1320,16 +1419,19 @@ interface engine {
     /// A prepared clip after the last `say`: the narration is silent for `frames` of the file
     /// and 0.25 s more, then the next `say` starts. `file` is what the host read in the file's
     /// header, or why it could not: an error at this item, and the chapter goes on.
+    /// The call of the author is `embed`.
     embed: func(place: location, note: string, path: string, image: option<string>, file: result<clip-file, string>) -> result<_, diagnostic>;
     /// An open move: its note and its timing text, as `show`.
     open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    /// The call of the author is `s.play`.
     play: func(place: location, anims: list<borrow<animation-handle>>, run-time: option<f64>) -> result<_, diagnostic>;
     add: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
     /// Moves the objects to the back of the stage, in their order (Manim `bring_to_back`).
     bring-to-back: func(mobs: list<borrow<mobject-handle>>) -> result<_, diagnostic>;
     /// A hold of `seconds` (none: 1): in a move, one part of `seconds` Manim seconds.
-    wait: func(place: location, seconds: option<f64>) -> result<_, diagnostic>;
+    /// The call of the author is `s.wait`.
+    wait: func(place: location, duration: option<f64>) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject-handle>>) -> result<_, diagnostic>;
     /// The objects in world space on the stage (Manim `Scene.mobjects`).
     mobjects: func() -> result<list<mobject-handle>, diagnostic>;
@@ -1353,6 +1455,7 @@ interface engine {
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject-handle, diagnostic>;
     /// Changes the light or the focus of the camera now.
+    /// The call of the author is `s.camera.{effect}.set`.
     set-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<_, diagnostic>;
     /// The small frame of the zoomed camera (Manim `ZoomedScene.zoomed_camera.frame`): the zoomed
     /// display shows what is in it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.

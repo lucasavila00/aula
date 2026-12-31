@@ -3,6 +3,7 @@
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) in `engineClient()`.
+//   generated/number-arguments.ts has the numbers that each function takes (number-arguments.ts).
 // It also builds the plain core modules (CORE_MODULES), with no component: generated/sampler.wasm, the sampler of the
 // scene (crates/aula-sampler), which the paint worker of the web app loads (src/sampler.ts), and
 // generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
@@ -22,6 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { copyCrateFiles } from "./built-files.ts";
+import { numberArgumentsSource } from "./number-arguments.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
 
@@ -457,6 +459,8 @@ async function buildEngine(): Promise<void> {
     }
   }
   writeFileSync(join(ENGINE, "component-types.ts"), componentTypesSource(interfaces));
+  const wit = readFileSync(join(ROOT, "crates/aula-engine/wit/engine.wit"), "utf8");
+  writeFileSync(join(ENGINE, "number-arguments.ts"), numberArgumentsSource(wit));
 }
 
 /** Builds each core module into the engine's folder (after the engine, which clears that folder), and its TypeScript

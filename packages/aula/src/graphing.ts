@@ -58,7 +58,6 @@ import {
   type TipShape,
 } from "./geometry.ts";
 import { ManimColor, type ParsableManimColor } from "./colors.ts";
-import { interpolate } from "./utils.ts";
 
 import { VDict, type VDictMobject } from "./mobjects.ts";
 
@@ -190,7 +189,7 @@ function placesOf(step: number): number {
 
 /** NumPy's `arange(start, stop, step)` of the range `param` of `call`. */
 function arange(call: string, param: string, start: number, stop: number, step: number): number[] {
-  return Array.from(engine().arange(call, param, start, stop, step));
+  return Array.from(engine().arange(call, param, [start, stop, step]));
 }
 
 /** The settings that a NumberLine keeps for its methods. */
@@ -216,6 +215,8 @@ const defaultLabel: LabelConstructor = MathTex;
 /** The names of the functions that read the ends of an axis one time, for many points. A symbol: Manim has no such
  * method. */
 const POINTS_NOW = Symbol("aula.pointsNow");
+/** The method of a line or of axes that tells if a coordinate has a point: 0 has none on a logarithmic axis. */
+const HAS_POINT = Symbol("aula.hasPoint");
 const NUMBERS_NOW = Symbol("aula.numbersNow");
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
@@ -264,7 +265,11 @@ export class NumberLineMobject extends LineMobject {
   [POINTS_NOW](): (number: number) => Point {
     const [min, max] = this.#s.xRange;
     const [start, end] = this.getStartAndEnd();
-    return (number) => interpolate(start, end, (this.#s.scaling.inverseFunction(number) - min) / (max - min));
+    return (number) => engine().numberLineNumberToPoint(start, end, this.#s.scaling.inverseFunction(number), min, max);
+  }
+  /** True when `number` has a point on the line: it is finite, and so is its place in the scaling. */
+  [HAS_POINT](number: number): boolean {
+    return Number.isFinite(this.#s.scaling.inverseFunction(number));
   }
   n2p(number: number): Point {
     return this.numberToPoint(number);
@@ -597,10 +602,25 @@ export class PlotMobject extends Mobject {
   }
 }
 
-/** A smooth curve through `point(t)` at `t` from `range[0]` to `range[1]` every `range[2]`. */
-function curveThrough(point: (t: number) => Point, range: readonly [number, number, number]): Mobject {
+/** The coordinates `at(t)` at `t` from `range[0]` to `range[1]` every `range[2]`, those that have a point on `axes`:
+ * a function has no value at some places, as `1 / x` at 0. */
+function sampled(
+  axes: CoordinateSystem,
+  at: (t: number) => readonly [number, number],
+  range: readonly [number, number, number],
+): (readonly [number, number])[] {
   const ts = [...arange("plot", "xRange", range[0], range[1], range[2]), range[1]];
-  const samples = ts.map(point).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  return ts.map(at).filter(([x, y]) => axes[HAS_POINT](x, y));
+}
+
+/** A smooth curve on `axes` through the coordinates of `sampled`. */
+function curveThrough(
+  axes: CoordinateSystem,
+  at: (t: number) => readonly [number, number],
+  range: readonly [number, number, number],
+): Mobject {
+  const point = axes[POINTS_NOW]();
+  const samples = sampled(axes, at, range).map(([x, y]) => point(x, y));
   if (samples.length < 2) return wrong("plot", "the function has fewer than two finite points in the range");
   return polyline(samples).setPointsSmoothly(samples);
 }
@@ -631,6 +651,8 @@ export abstract class CoordinateSystem extends Mobject {
   }
   /** `coordsToPoint` for many coordinates, with the axes as they are now (`POINTS_NOW` of `NumberLine`). */
   abstract [POINTS_NOW](): (x: number, y: number) => Point;
+  /** True when the coordinates have a point (`HAS_POINT`). */
+  abstract [HAS_POINT](x: number, y: number): boolean;
   /** The point of the coordinates `(x, y)` (Manim `coords_to_point`). */
   coordsToPoint(x: number, y: number): Point {
     return this[POINTS_NOW]()(x, y);
@@ -814,7 +836,10 @@ export abstract class CoordinateSystem extends Mobject {
       const point = this[POINTS_NOW]();
       return (x) => point(x, fn(x));
     };
-    const curve = styled(curveThrough(pointsNow(), t), style);
+    const curve = styled(
+      curveThrough(this, (x) => [x, fn(x)], t),
+      style,
+    );
     const graph = new PlotMobject(raw(curve), fn, pointsNow, [t[0], t[1]]);
     if (colorscale != null && colorscale.length > 0) this.#colorscale(graph, colorscale, colorscaleAxis, t);
     return graph;
@@ -833,16 +858,14 @@ export abstract class CoordinateSystem extends Mobject {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- without pairs, each item is a colour
     const colors = pivoted?.map((p) => p[0]) ?? (colorscale as readonly ParsableManimColor[]);
     const range = axis === 0 ? this.xRange : this.yRange;
-    const xs = [...arange("plot", "xRange", t[0], t[1], t[2]), t[1]];
-    const values = xs.map((x) => (axis === 0 ? x : graph.underlyingFunction(x)));
-    const fallback = axis === 0 ? t[1] : graph.underlyingFunction(t[1]);
+    const values = sampled(this, (x) => [x, graph.underlyingFunction(x)], t).map(([x, y]) => (axis === 0 ? x : y));
     engine().colorScaleGraph(
       raw(graph),
       colors.map((c) => (typeof c === "string" && /^(#|0x)/i.test(c) ? c : ManimColor(c).toHex(true))),
       pivoted == null ? undefined : Float64Array.from(pivoted, (p) => p[1]),
       [range[0], range[1]],
       Float64Array.from(values),
-      fallback,
+      values.at(-1) ?? 0,
     );
   }
   /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`): an `ImplicitFunction` over
@@ -865,11 +888,7 @@ export abstract class CoordinateSystem extends Mobject {
   ): Mobject {
     const { tRange: tRangeValue, useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
-    const point = this[POINTS_NOW]();
-    return styled(
-      curveThrough((t) => point(...fn(t)), fullRange(tRange)),
-      style,
-    );
+    return styled(curveThrough(this, fn, fullRange(tRange)), style);
   }
   /** The curve of `rFunc(theta)` in polar coordinates (Manim `plot_polar_graph`). */
   plotPolarGraph(
@@ -880,11 +899,12 @@ export abstract class CoordinateSystem extends Mobject {
     const thetaRange = thetaRangeValue ?? [0, TAU, 0.01];
     const range = fullRange(thetaRange);
     if (thetaRange.length < 3) range[2] = 0.01;
-    const point = this[POINTS_NOW]();
-    const polar = (radius: number, azimuth: number): Point =>
-      point(radius * Math.cos(azimuth), radius * Math.sin(azimuth));
+    const polar = (radius: number, azimuth: number): [number, number] => [
+      radius * Math.cos(azimuth),
+      radius * Math.sin(azimuth),
+    ];
     return styled(
-      curveThrough((th) => polar(rFunc(th), th), range),
+      curveThrough(this, (th) => polar(rFunc(th), th), range),
       style,
     );
   }
@@ -1090,12 +1110,13 @@ export abstract class CoordinateSystem extends Mobject {
     const { yIntercept, samples, useVectorized: _, ...rest } = opts;
     const f = graph.underlyingFunction;
     const antiderivative = (x: number): number =>
+      // `plot` leaves out a sample that is not a finite number.
       engine().plotAntiderivative(
         x,
         yIntercept,
         samples,
         register(([t]: Point): Point => [f(t), 0]),
-      );
+      ) ?? Number.NaN;
     return this.plot(antiderivative, rest);
   }
   /** The lines of a secant from `x` to `x + dx` (Manim `get_secant_slope_group`): `dxLine`,
@@ -1277,6 +1298,9 @@ export class AxesMobject extends CoordinateSystem {
     const [xPoint, yPoint] = [this.xAxis[POINTS_NOW](), this.yAxis[POINTS_NOW]()];
     const origin = xPoint(this.xAxis.scaling.function(originShift(this.xRange)));
     return (x, y) => add(xPoint(x), sub(yPoint(y), origin));
+  }
+  override [HAS_POINT](x: number, y: number): boolean {
+    return this.xAxis[HAS_POINT](x) && this.yAxis[HAS_POINT](y);
   }
   /** The coordinates of `point` (Manim `point_to_coords`). */
   override pointToCoords(point: Point): [number, number] {

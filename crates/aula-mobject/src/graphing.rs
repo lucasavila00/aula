@@ -375,6 +375,12 @@ pub fn axis_to_point(start: P, end: P, point: P) -> P {
     start.add(v.mul(t))
 }
 
+/// The point of `number` on a number line (Manim `NumberLine.number_to_point`), whose line from
+/// `start` to `end` has the numbers `min..max`.
+pub fn number_to_point(start: P, end: P, number: f64, min: f64, max: f64) -> P {
+    crate::geometry::lerp_point(start, end, (number - min) / (max - min))
+}
+
 /// The value of a point on a number line (Manim `NumberLine.point_to_number`): the projection
 /// of `point` on the line from `start` to `end`, mapped from `min..max`.
 pub fn point_to_number(start: P, end: P, point: P, min: f64, max: f64) -> f64 {
@@ -390,23 +396,23 @@ pub fn point_to_number(start: P, end: P, point: P, min: f64, max: f64) -> f64 {
 pub fn input_to_graph_point(
     graph: &Mob,
     x: f64,
-    mut x_at: impl FnMut(f64) -> f64,
-    mut point_x: impl FnMut(P) -> f64,
+    mut x_at: impl FnMut(f64) -> Option<f64>,
+    mut point_x: impl FnMut(P) -> Option<f64>,
 ) -> Option<P> {
-    let x1 = x_at(1.0);
-    let x0 = x_at(0.0);
+    let x1 = x_at(1.0)?;
+    let x0 = x_at(0.0)?;
     let increasing = x1 >= x0;
     let (mut lo, mut hi) = (0.0, 1.0);
     for _ in 0..60 {
         let mid = (lo + hi) / 2.0;
-        if (x_at(mid) < x) == increasing {
+        if (x_at(mid)? < x) == increasing {
             lo = mid;
         } else {
             hi = mid;
         }
     }
     let p = graph.point_from_proportion((lo + hi) / 2.0);
-    if (point_x(p) - x).abs() > 1e-3 {
+    if (point_x(p)? - x).abs() > 1e-3 {
         return None;
     }
     Some(p)
@@ -414,23 +420,23 @@ pub fn input_to_graph_point(
 
 /// The antiderivative of `f` through `y_intercept` at 0 (Manim
 /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
-/// `f` is the author's function.
+/// `f` is the author's function. None when it has no value at a sample.
 pub fn antiderivative(
     x: f64,
     y_intercept: f64,
     samples: Count,
-    mut f: impl FnMut(f64) -> f64,
-) -> f64 {
+    mut f: impl FnMut(f64) -> Option<f64>,
+) -> Option<f64> {
     let samples = samples.get();
     let last = samples as f64 - 1.0;
     let mut sum = 0.0;
     for i in 1..samples {
         let a = x * (i as f64 - 1.0) / last;
         let b = x * i as f64 / last;
-        let (fa, fb) = (f(a), f(b));
+        let (fa, fb) = (f(a)?, f(b)?);
         sum += ((fa + fb) / 2.0) * (b - a);
     }
-    sum + y_intercept
+    Some(sum + y_intercept)
 }
 
 /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.

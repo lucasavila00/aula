@@ -95,7 +95,7 @@ export class VectorFieldMobject extends Mobject {
   posToColor(pos: Point): Color {
     const { single, scheme, min, max, colors } = this.#c;
     if (single != null) return single;
-    return engine().vectorFieldColor(scheme(this.#c.func(pos)), min, max, colors);
+    return engine().vectorFieldColor(finite(scheme(this.#c.func(pos))), min, max, colors);
   }
   /** `func` moved by `shiftVector` (Manim `shift_func`). Also `m.VectorField.shiftFunc`. */
   shiftFunc(func: VectorFunction, shiftVector: Point): VectorFunction {
@@ -142,7 +142,8 @@ export class VectorFieldMobject extends Mobject {
     colors: readonly ParsableManimColor[],
   ): (values: readonly number[], opacity?: number | null | undefined) => [number, number, number, number][] {
     const list = colors.map((c) => rgbToColor(colorToRgb(c)));
-    return (values, opacity) => engine().vectorizedRgbaGradient(Float64Array.from(values), start, end, list, opacity);
+    return (values, opacity) =>
+      engine().vectorizedRgbaGradient(Float64Array.from(values, finite), start, end, list, opacity);
   }
 }
 
@@ -159,14 +160,19 @@ export const VectorField = Object.assign(
   },
 );
 
+/** `value` for the engine: an infinite value of a field takes the colour of an end of the gradient, as the largest
+ * number does. */
+const finite = (value: number): number =>
+  value === Infinity ? Number.MAX_VALUE : value === -Infinity ? -Number.MAX_VALUE : value;
+
 /** `[min, max]` or `[min, max, step]` of a field (the step defaults to 0.5). */
 export type VectorFieldRange = readonly [number, number] | readonly [number, number, number];
 
 /** The engine's field range of a range of the options, or undefined when left out. */
-function rangeOption(r: VectorFieldRange | null | undefined) {
-  if (r == null) return undefined;
-  const [lo, hi, step] = r;
-  return { lo, hi, step };
+function rangeOption(
+  r: VectorFieldRange | null | undefined,
+): [number, number, number | null | undefined] | null | undefined {
+  return r == null ? undefined : [r[0], r[1], r[2]];
 }
 
 /** Manim's field ranges: the frame by default, the step 0.5, and the end included. */

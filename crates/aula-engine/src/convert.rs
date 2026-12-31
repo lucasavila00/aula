@@ -43,7 +43,6 @@ pub(crate) fn no_size(label: &str) -> Diagnostic {
 
 /// `x`, a finite number of 0 or more.
 pub(crate) fn at_least_0(label: &str, param: &str, x: f64) -> Result<f64, Diagnostic> {
-    let x = crate::num(label, param, x)?;
     if x >= 0.0 {
         return Ok(x);
     }
@@ -67,7 +66,7 @@ pub(crate) fn camera_effect_change(
         CameraEffect::Light => ("s.camera.light.set", "strength"),
         CameraEffect::Focus => ("s.camera.focus.set", "blur"),
     };
-    if let Some(x) = change.strength
+    if let Some(x) = change.strength_or_blur
         && !(0.0..=1.0).contains(&x)
     {
         let given = format!("the number {}", aula_mobject::geometry::js_number(x));
@@ -76,7 +75,7 @@ pub(crate) fn camera_effect_change(
     Ok(Change {
         area: change.area.as_ref().map(crate::mobject::of),
         soft_edge: change.soft_edge.map(|x| at_least_0(label, "softEdge", x)).transpose()?,
-        strength: change.strength,
+        strength: change.strength_or_blur,
     })
 }
 
