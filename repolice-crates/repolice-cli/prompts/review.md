@@ -6,7 +6,7 @@ repolice is a linter. Its rules are free-form text, so a model does the matching
 | --- | --- |
 | It is real: the code breaks the rule. The correction is small | Correct the code in your pull request |
 | It is real, and the correction is much work, or needs a decision that you cannot make | Write an issue, and run `repolice report`. The issue is a report: the correction can come later |
-| It is wrong: the code does not break the rule, or the rule asks for something that makes the code no better | **repolice has a defect.** Run `repolice wrong`, and stop: step 5 |
+| It is wrong: the code does not break the rule | **repolice has a defect.** Run `repolice wrong`, and stop: step 5 |
 
 A real place is real also when no person sees a difference in the product, when the correction is hard, or when it adds code. Never use `wrong` for it.
 
@@ -40,7 +40,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
      repolice report <pair> <place> <number of the issue>
      ```
 
-   - A corrected place needs no command when its line is gone. When the line is still there, run `repolice wrong <pair> <place> 'Corrected: <what the code does now>'`. This is no defect of repolice, so go on.
+   - A corrected place needs no command when its line is gone. When the line is still there, run `repolice corrected <pair> <place> '<what the code does now>'`.
 5. When a place is wrong, say why:
 
    ```sh
@@ -50,7 +50,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
    Start no other place. Do step 6 for what is complete, and end. Your caller stops the run and corrects repolice.
 6. Commit the corrections, the tests and the files of `repolice/outcomes/`, and open one pull request for the package. With no correction, it has only the outcomes.
 
-`wrong` and `report` read the code of the last commit. You can use them before or after you commit the correction. Put the text in single quotes: in double quotes, the shell runs a text between backticks.
+`wrong`, `corrected` and `report` read the code of the last commit. You can use them before or after you commit the correction. Put the text in single quotes: in double quotes, the shell runs a text between backticks.
 
 ## The text of a pull request or an issue
 

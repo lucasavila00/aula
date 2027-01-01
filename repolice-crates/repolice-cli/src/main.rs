@@ -44,9 +44,10 @@
 //! | --- | --- |
 //! | `repolice todo review` | It lists each package that has a place with no outcome, when the code and the sentence of the rule are still in the last commit: the folder of the package, then each pair with the numbers of these places |
 //! | `repolice wrong <pair> <place> "<why>"` | It keeps a wrong place out of the list, also a reported one, until repolice is corrected. `why` says what the code does, and what let the place through. The next pull request that corrects repolice deletes the entry |
+//! | `repolice corrected <pair> <place> "<now>"` | It keeps a corrected place out of the list, when its line is still in the code. `now` says what the code does now |
 //! | `repolice report <pair> <place> <issue>` | It gives a real finding to its issue. The place leaves the list, and the correction can come later |
 //!
-//! The number of a place is its position in the file of its suspicions, from 1. `wrong` and `report` print how many places of
+//! The number of a place is its position in the file of its suspicions, from 1. `wrong`, `corrected` and `report` print how many places of
 //! the pair have no outcome. They also drop each outcome whose code or sentence is gone. Each `todo` deletes the files of its
 //! role for the pairs that do not exist now.
 //!
@@ -86,7 +87,8 @@ use repo::{OUTCOMES, Repo, SUSPICIONS, rule_path};
 use repolice_core::{Outcomes, Pair, Status, Suspicions};
 
 const USAGE: &str = "Use one of these commands: repolice todo suspect | repolice suspect <pair> | repolice todo review | \
-                     repolice wrong <pair> <place> \"<why>\" | repolice report <pair> <place> <issue>";
+                     repolice wrong <pair> <place> \"<why>\" | repolice corrected <pair> <place> \"<now>\" | \
+                     repolice report <pair> <place> <issue>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -96,6 +98,9 @@ fn main() -> ExitCode {
         ["todo", "review"] => todo_review(),
         ["suspect", pair] => suspect(pair),
         ["wrong", pair, place, why] => end(pair, place, Status::Wrong { why: why.to_owned() }),
+        ["corrected", pair, place, now] => {
+            end(pair, place, Status::Corrected { now: now.to_owned() })
+        }
         ["report", pair, place, issue] => report(pair, place, issue),
         _ => Err(USAGE.to_owned()),
     };

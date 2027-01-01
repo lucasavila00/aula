@@ -1,7 +1,7 @@
 //! # What it is
 //!
 //! The state of a linter whose rules are free-form text, as plain functions: a first agent gives places of a package that can
-//! break a rule, and a second one checks each place, and says if it is wrong or reported. It knows the words of a review:
+//! break a rule, and a second one checks each place, and says if it is wrong, corrected or reported. It knows the words of a review:
 //! rule, package, pair, place, suspicion, outcome.
 //!
 //! # What it refuses
@@ -18,7 +18,7 @@
 //! | `Config` and `Workspace`: the file `repolice.json` | It says which workspace members the rules look at |
 //! | `Package` and `Pair` | A package is the path of a workspace member. A pair is one rule and one package, the unit of the work |
 //! | `Suspicions` and `Suspicion`: the file of the first agent for a pair | It keeps the places, and the hashes of git for the rule and the package at the check. It says if the pair needs a new check, and which places have no outcome |
-//! | `Outcomes` and `Status`: the file of the second agent for a pair | It keeps how each place ended: wrong with the reason, or reported with the number of its issue. A place and its outcome have the same file, code and sentence of the rule |
+//! | `Outcomes` and `Status`: the file of the second agent for a pair | It keeps how each place ended: wrong with the reason, corrected with what the code does now, or reported with the number of its issue. A place and its outcome have the same file, code and sentence of the rule |
 //! | `suspect` and `ReadFile`: the check of an answer | Each quote of an answer must be in its text. So the agent has read the text. Each place must have a fact |
 //! | `ANSWER`: the form of an answer | The prompt shows the same form as a refusal |
 //!

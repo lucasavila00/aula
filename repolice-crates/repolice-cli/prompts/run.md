@@ -58,5 +58,5 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
    1. Find why the place came out: a sentence of the rule, or a check that `suspect.md` does not have. Look at the other places of the same sentence too.
    2. Make the rule narrower, so that no place of this kind comes out. When most places of a sentence are wrong, or it needs one exception after the other, delete the sentence. When this is so for most sentences, delete the rule. Change `suspect.md` when each rule can have the same problem.
    3. Delete each older entry that says "wrong" from `repolice/outcomes/`. The corrected rules prevent these places. When one still needs its entry, correct the rule for it too.
-   4. Open a pull request with these changes, and end the run. Tell the person to merge it, and to start `/repolice suspect` and then `/repolice review`.
+   4. Open a pull request with these changes, and end the run. Give the person the pull request in one line. After its merge, the next run starts with the role "suspect".
 5. Each agent commits the files of `repolice/outcomes/` in its pull request. With no wrong place, you commit nothing. Tell the person in one or two lines which pull requests are ready.

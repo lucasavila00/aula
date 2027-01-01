@@ -226,6 +226,22 @@ fn each_suspicion_is_wrong_or_goes_to_an_issue() {
 }
 
 #[test]
+fn a_corrected_place_whose_line_is_still_there_leaves_the_list() {
+    let repo = Repo::new();
+    repo.ok(&["suspect", PAIR], &suspicions());
+    repo.ok(&["report", PAIR, "1", "12"], "");
+    let corrected = |now| ["corrected", PAIR, "1", now];
+    assert_eq!(repo.refused(&corrected(" "), ""), "now is empty.\n");
+    assert_eq!(repo.ok(&corrected("The caller checks the list."), ""), "1 with no outcome\n");
+    assert_eq!(repo.todo_review(), format!("crates/list  {PAIR} 2\n"));
+    assert!(repo.read(OUTCOMES).contains(r#""now": "The caller checks the list.""#));
+    assert_eq!(
+        repo.refused(&["report", PAIR, "1", "13"], ""),
+        "Place 1 is corrected already: The caller checks the list.\n"
+    );
+}
+
+#[test]
 fn a_change_of_the_rule_or_of_the_package_needs_a_new_check() {
     let repo = Repo::new();
     assert_eq!(repo.ok(&["suspect", PAIR], &no_places()), "0 suspicions\n");

@@ -80,6 +80,11 @@ pub enum Status {
         /// What the code does.
         why: String,
     },
+    /// The code is corrected, and its line is still there.
+    Corrected {
+        /// What the code does now.
+        now: String,
+    },
     /// The code breaks the rule, and an issue reports it. The correction can come later.
     Reported {
         /// The number of the issue.
@@ -130,8 +135,10 @@ impl Outcomes {
             "There is no place {number}. The number of places of this pair is {}.",
             suspicions.places.len()
         ))?;
-        if let Status::Wrong { why } = &status {
-            check_filled("why", why)?;
+        match &status {
+            Status::Wrong { why } => check_filled("why", why)?,
+            Status::Corrected { now } => check_filled("now", now)?,
+            Status::Reported { .. } => {}
         }
         if line_now(&place.file, &place.code, &place.rule, rule, file_text).is_none() {
             return Err(format!(
@@ -141,6 +148,9 @@ impl Outcomes {
         match self.0.iter().find(|outcome| outcome.is_of(place)).map(|outcome| &outcome.status) {
             Some(Status::Wrong { why }) => {
                 return Err(format!("Place {number} has the outcome \"wrong\" already: {why}"));
+            }
+            Some(Status::Corrected { now }) => {
+                return Err(format!("Place {number} is corrected already: {now}"));
             }
             Some(Status::Reported { issue }) if matches!(status, Status::Reported { .. }) => {
                 return Err(format!("Place {number} is reported already, in issue {issue}."));
