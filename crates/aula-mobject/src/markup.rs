@@ -20,19 +20,18 @@ pub struct Marked {
     pub gradients: Vec<(String, [String; 2])>,
 }
 
-/// An error in markup: what is wrong, and how to fix it.
+/// An error in markup. `message` says what is wrong, with the names of the tags that take part in
+/// it, and `hint` says what to write: the author can fix each one with no other text.
 #[derive(Debug, PartialEq)]
 pub struct MarkupError {
     /// What is wrong.
     pub message: String,
-    /// How to fix it.
-    pub hint: Option<&'static str>,
+    /// How to fix it: what to write.
+    pub hint: &'static str,
 }
 
-/// An error in markup. `message` says what is wrong, with the names of the tags that take part in
-/// it, and `hint` says what to write: the author can fix each one with no other text.
 fn error(message: String, hint: &'static str) -> MarkupError {
-    MarkupError { message, hint: Some(hint) }
+    MarkupError { message, hint }
 }
 
 /// The tags of markup.
@@ -198,8 +197,8 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                 let top = match open.pop() {
                     Some(top) if top.tag == name => top,
                     // A tag opened inside `<name>` and is still open: it closes first, and the author must
-                    // know which one.
-                    Some(top) => {
+                    // know which one. With no `<name>` below it, none is open.
+                    Some(top) if open.iter().any(|t| t.tag == name) => {
                         return Err(error(
                             format!(
                                 "</{name}> closes no open <{name}>: <{}> is still open and must close first",
@@ -208,7 +207,7 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                             "close the tags in the reverse order in which they opened",
                         ));
                     }
-                    None => {
+                    _ => {
                         return Err(error(
                             format!("</{name}> closes no open <{name}>"),
                             "write the opening tag before it, or remove the closing tag",
@@ -362,7 +361,7 @@ mod tests {
         ] {
             let error = markup(bad).unwrap_err();
             assert_eq!(error.message, message, "{bad}");
-            assert!(error.hint.is_some(), "{bad}");
+            assert!(!error.hint.is_empty(), "{bad}");
         }
         let two = "<span font_weight = 'bold'\n  fgcolor=\"#FF0000\">x</span>";
         let read = markup(two).unwrap();
@@ -390,6 +389,11 @@ mod tests {
                 "</b> closes no open <b>: <i> is still open and must close first",
                 "close the tags in the reverse order in which they opened",
             ),
+            (
+                "<i>x</b>",
+                "</b> closes no open <b>",
+                "write the opening tag before it, or remove the closing tag",
+            ),
             ("<b>x<i>y", "<i> is not closed", "write its closing tag: </b> closes <b>"),
             (
                 "<gradient to=\"#FF0000\">x</gradient>",
@@ -403,7 +407,7 @@ mod tests {
             ),
         ] {
             let error = markup(bad).unwrap_err();
-            assert_eq!((error.message, error.hint), (message.to_owned(), Some(hint)), "{bad}");
+            assert_eq!((error.message, error.hint), (message.to_owned(), hint), "{bad}");
         }
     }
 }
