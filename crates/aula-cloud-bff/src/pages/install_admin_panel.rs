@@ -2,8 +2,8 @@
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    CursorQuery, InstallActivityProps, InstallOrgsProps, InstallPeopleProps, ListQuery, PageHead,
-    Refusal, SetOwner,
+    CursorQuery, InstallActivityProps, InstallOrgsProps, InstallPeopleProps, ListQuery, Refusal,
+    SetOwner,
 };
 use aula_inertia::{Request, redirect};
 
@@ -13,11 +13,6 @@ use super::view::{bar_of_install_admin, missing, page_head};
 use crate::install_admin_panel::InstallAdmin;
 use crate::paging::at_url;
 use crate::search::words_of;
-
-/// The head of the page `title` of the Install Admin Panel.
-pub fn head_of_install_admin_panel(title: &str) -> PageHead {
-    page_head(&[title, "Install Admin Panel"])
-}
 
 pub async fn orgs(
     app: WebApp,
@@ -30,7 +25,7 @@ pub async fn orgs(
     let orgs = app.server.install_orgs(&admin, &words, cursor.as_deref()).await?;
     Ok(InstallOrgsProps {
         bar: bar_of_install_admin(&app.server, &admin.person),
-        head: head_of_install_admin_panel("Organizations"),
+        head: page_head(&[]),
         orgs: at_url(&request, orgs, |page| page.previous_cursor.as_ref())?,
         people: app.server.choices_of_owner(&admin).await?,
     })
@@ -61,7 +56,7 @@ pub async fn people(
     let people = app.server.install_people(&admin, &words, cursor.as_deref()).await?;
     Ok(InstallPeopleProps {
         bar: bar_of_install_admin(&app.server, &admin.person),
-        head: head_of_install_admin_panel("People"),
+        head: page_head(&[]),
         people: at_url(&request, people, |page| page.previous_cursor.as_ref())?,
     })
 }
@@ -76,7 +71,7 @@ pub async fn activity(
     let activity = app.server.install_activity(&admin, query.cursor.as_deref()).await?;
     Ok(InstallActivityProps {
         bar: bar_of_install_admin(&app.server, &admin.person),
-        head: head_of_install_admin_panel("Activity"),
+        head: page_head(&[]),
         activity: at_url(&request, activity, |page| page.previous_cursor.as_ref())?,
     })
 }

@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    COMMIT, CommitPath, LevelOf, ListQuery, NotPassed, OrgPath, PROJECT_RUNS, ProjectPath,
-    ProjectRunsProps, QueuedRun, RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunPath, RunProps,
-    RunQuery, RunQueue, RunRow, RunsProps, ShownWarnings, TaskKind, TopBarLevel,
+    COMMIT, CommitPath, LevelOf, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps,
+    QueuedRun, RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunMakes, RunPath, RunProps, RunQuery,
+    RunQueue, RunRow, RunsProps, ShownWarnings, TopBarLevel,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::iso;
@@ -58,7 +58,7 @@ pub async fn runs(
     });
     Ok(RunsProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Runs"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,
@@ -89,7 +89,7 @@ pub async fn project_runs(
     let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     Ok(ProjectRunsProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Runs", &project.name]),
+        head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         queue: queue_with(&view, queue.collect()).await?,
         runs: page.map(|runs| rows_of(&project, &runs)),
@@ -113,25 +113,24 @@ pub fn task_href(project: &Project, run: &ListedRun) -> String {
 
 fn row_of(project: &Project, run: &ListedRun) -> RunRow {
     let Project { org, address, name, .. } = project;
-    let (kind, detail) = match &run.file {
-        Some(file) => (TaskKind::Download, file),
-        None => (TaskKind::Build, &run.subject),
+    let makes = match &run.file {
+        Some(file) => RunMakes::Download(file.clone()),
+        None => RunMakes::Build { subject: run.subject.clone() },
     };
     RunRow {
         org: org.to_string(),
         run: run.id.key(),
         address: address.to_string(),
         project_name: name.clone(),
-        kind,
+        makes,
         id: run.task.key(),
-        detail: detail.clone(),
         href: task_href(project, run),
         branch: run.branch.clone(),
         state: run.state,
         place: run.place,
         percent: run.percent,
         step: run.step.clone(),
-        error: run.why.as_ref().map(NotPassed::to_string),
+        why: run.why.clone(),
         warning_count: run.warnings,
         person: run.person.clone(),
         platform: platform(&run.platform),
@@ -194,7 +193,7 @@ pub async fn run(
     };
     Ok(RunProps {
         bar: view.bar_in_level(&project, level),
-        head: page_head(&[&format!("Run {}", run.id), &project.name]),
+        head: page_head(&[&project.name]),
         warnings,
         retryable: server.retryable(run.id).await?,
         run: RunDetail {

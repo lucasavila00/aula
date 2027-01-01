@@ -7,7 +7,7 @@ import { APP, BEN, CLARA, DIEGO } from "./team.ts";
 /** The page of the owner. */
 export const orgSettings: OrgSettingsProps = {
   ...homePage,
-  head: { title: "Settings · Acme · aula-cloud", description: null },
+  head: { title: "Acme · aula-cloud", description: null },
   org: "acme",
   orgName: "Acme",
   openItems,

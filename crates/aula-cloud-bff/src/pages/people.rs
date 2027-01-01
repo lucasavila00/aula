@@ -32,7 +32,7 @@ pub async fn people(
     let people = at_url(&request, people, |page| page.previous_cursor.as_ref())?;
     Ok(PeopleProps {
         bar: view.bar_of_home(),
-        head: page_head(&["People"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,

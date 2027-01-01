@@ -163,6 +163,36 @@ const PUBLISH = /^Publish revision \d+$/;
 const MORE_ABOUT_ISSUE = /^More about the issue of /;
 const MORE_ABOUT_COMMENT = /^More about the comment of /;
 
+/** What a person reads when they publish a draft, in two languages. */
+const PUBLISHES = {
+  "pt-BR": { button: /^Publicar revisão \d+$/, published: /^O rascunho foi publicado como a versão \d+\.$/ },
+  es: { button: /^Publicar revisión \d+$/, published: /^El borrador está publicado como la versión \d+\.$/ },
+} as const;
+
+/** Publishes the draft of the page `draft` as a person with the web app in `language` does: they watch its video `video` of a project in
+ * English, whose player and captions stay in English, and press the button. Then the web app is in English again. */
+async function publishesIn(
+  language: keyof typeof PUBLISHES,
+  { page, session, draft, video }: { page: Page; session: string; draft: string; video: string },
+): Promise<void> {
+  const reads = async (next: string) => {
+    expect((await actionAs(session, "/-/settings/actions/language", "POST", { language: next })).status).toBe(303);
+  };
+  await reads(language);
+  await page.goto(video);
+  await expect(page.locator("html")).toHaveAttribute("lang", language);
+  await plays(page);
+  await expect(page.frameLocator("iframe").locator("main .caption-text")).toHaveText(/\b(a|bank|the)\b/iu, {
+    timeout: 60_000,
+  });
+  const { button, published } = PUBLISHES[language];
+  await page.goto(draft);
+  await page.getByRole("button", { name: button }).click();
+  await expect(page.getByText(published)).toBeVisible({ timeout: 240_000 });
+  await reads("en");
+  await page.reload();
+}
+
 /** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
  * Gives why the page refused it, or null. */
 async function publishAs(
@@ -1650,8 +1680,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
-    await page.getByRole("button", { name: PUBLISH }).click();
-    await expect(page.getByText("The draft is published as version 1.", { exact: true })).toBeVisible();
+    await publishesIn("es", {
+      page,
+      session,
+      draft: draftPage,
+      video: `${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`,
+    });
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
@@ -3435,8 +3469,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(dialog).toHaveCount(0);
         await expect(publish).toBeEnabled();
       });
-      await page.getByRole("button", { name: PUBLISH }).click();
-      await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
+      await publishesIn("pt-BR", {
+        page,
+        session,
+        draft: `${ORG}/projects/finance/drafts/bob/columns?tab=comments`,
+        video: `${ORG}/projects/finance/revisions/2/videos/two-columns/bob/columns`,
+      });
+      await expect(page.getByText("Published as version 3")).toBeVisible();
       expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns?tab=comments`);
       await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
       // A published draft has no Close.

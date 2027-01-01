@@ -35,9 +35,9 @@ pub struct View {
     pub settings: Arc<Settings>,
 }
 
-/// The head of a page with the title `parts`: the name of the thing first, then the project.
-pub fn page_head(parts: &[&str]) -> PageHead {
-    let title = parts.iter().chain(&["aula-cloud"]).copied().collect::<Vec<_>>().join(" · ");
+/// The head of a page with the title `names`: that of the thing first, then the project.
+pub fn page_head(names: &[&str]) -> PageHead {
+    let title = names.iter().chain(&["aula-cloud"]).copied().collect::<Vec<_>>().join(" · ");
     PageHead { title, description: None }
 }
 

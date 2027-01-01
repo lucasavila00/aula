@@ -110,7 +110,7 @@ pub async fn settings(
     let project = view.with_settings(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Settings", &project.name]),
+        head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         app: view.url(),
     })

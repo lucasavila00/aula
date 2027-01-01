@@ -9,6 +9,7 @@ import { cloudApp } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ChangedFile, CodeChanges, CodeLocation, CodeProps } from "./generated/contract.ts";
 import { ArtifactsProvider } from "./kumo/artifacts/artifacts-context.tsx";
+import { LabelsContext } from "./kumo/artifacts/artifacts-labels.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type { ArtifactsDiffFile, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
 import {
@@ -18,7 +19,9 @@ import {
   type ArtifactsProps,
   type ArtifactsRepoLocation,
 } from "./kumo/artifacts/artifacts.tsx";
+import { kumoLabels } from "./kumo-labels.ts";
 import { codeLink } from "./page-texts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** A changed file as the block takes it. */
 function diffFile({ path, oldPath, status, oldMode, newMode, diff }: ChangedFile): ArtifactsDiffFile {
@@ -54,32 +57,34 @@ function diffOf({ files, omitted }: CodeChanges) {
 }
 
 /** The changed files between two commits, with their lines. */
-export function CodeDiff({ changes }: { readonly changes: CodeChanges }) {
+export function CodeDiff({ strings, changes }: { readonly strings: CloudStrings; readonly changes: CodeChanges }) {
   return (
-    <div className="@container/artifacts flex flex-col">
-      <ArtifactsDiffBrowser {...diffOf(changes)} />
-    </div>
+    <LabelsContext.Provider value={kumoLabels(strings)}>
+      <div className="@container/artifacts flex flex-col">
+        <ArtifactsDiffBrowser {...diffOf(changes)} />
+      </div>
+    </LabelsContext.Provider>
   );
 }
 
 /** The data of the page that the block reads. */
 type CodeData = Pick<CodeProps, "branches" | "tree" | "file"> & { readonly location: CodeLocation };
 
-/** An error with a `code` that the block knows. */
-const refusal = (code: string, message: string): Error => Object.assign(new Error(message), { code });
+/** An error with a `code` that the block knows. The block writes the text. */
+const refusal = (code: string): Error => Object.assign(new Error(code), { code });
 
 /** What the block shows of the file at `path`. */
-function fileOf({ location, tree, file }: CodeData, path: string): ArtifactsFile {
-  if (tree == null) throw noRef(location);
-  if (file == null || file.kind === "missing") throw refusal("NOT_FOUND", "There is no such file.");
-  if (file.kind === "folder") throw refusal("IS_DIRECTORY", `${path} is a folder.`);
-  if (file.kind === "tooLarge") throw Object.assign(new Error("The file has more than 4 MiB."), { status: 413 });
+function fileOf({ tree, file }: CodeData, path: string): ArtifactsFile {
+  if (tree == null) throw noRef();
+  if (file == null || file.kind === "missing") throw refusal("NOT_FOUND");
+  if (file.kind === "folder") throw refusal("IS_DIRECTORY");
+  if (file.kind === "tooLarge") throw Object.assign(new Error("more than 4 MiB"), { status: 413 });
   const { size, url } = file;
   if (file.kind === "binary") return { path, file: { contents: "" }, isBinary: true, size, url };
   return { path, file: { contents: file.text }, isBinary: false, size, url };
 }
 
-const noRef = ({ ref, repo }: CodeLocation): Error => refusal("REF_NOT_FOUND", `Ref "${ref}" not found in "${repo}"`);
+const noRef = (): Error => refusal("REF_NOT_FOUND");
 
 /** The functions that the block reads the data with. */
 function loadersOf(data: CodeData): Omit<ArtifactsLoaders, "repos"> {
@@ -92,12 +97,12 @@ function loadersOf(data: CodeData): Omit<ArtifactsLoaders, "repos"> {
       tags: [],
     }),
     paths: async () => {
-      if (tree == null) throw noRef(location);
+      if (tree == null) throw noRef();
       return tree.paths;
     },
     tree: async () => {
-      if (tree == null) throw noRef(location);
-      if (tree.folder == null) throw refusal("NOT_FOUND", "There is no such folder.");
+      if (tree == null) throw noRef();
+      if (tree.folder == null) throw refusal("NOT_FOUND");
       return tree.folder.map(({ name, kind }) => ({ name, type: kind }));
     },
     file: async ({ path }) => fileOf(data, path),
@@ -117,11 +122,13 @@ function blockLocation(location: CodeLocation): ArtifactsRepoLocation {
 /** The code browser of a project, at the ref and the path of the URL of the page. */
 export function CodeBrowser({
   capabilities,
+  strings,
   org,
   address,
   data,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
   readonly address: string;
   readonly data: CodeData;
@@ -146,8 +153,10 @@ export function CodeBrowser({
   // The block has no prop for the layout of one repository: the provider takes the props and
   // `ArtifactsLayout` takes the repository view, without the repository picker.
   return (
-    <ArtifactsProvider props={props}>
-      <ArtifactsLayout repository={<ArtifactsRepoBrowser back={false} />} />
-    </ArtifactsProvider>
+    <LabelsContext.Provider value={kumoLabels(strings)}>
+      <ArtifactsProvider props={props}>
+        <ArtifactsLayout repository={<ArtifactsRepoBrowser back={false} />} />
+      </ArtifactsProvider>
+    </LabelsContext.Provider>
   );
 }

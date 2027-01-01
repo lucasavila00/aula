@@ -3,10 +3,12 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
+import { fill } from "aula-ui/ui-catalog";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
 import { RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
+import { Filled } from "./filled.tsx";
 import { EmptyList } from "./list-head.tsx";
 import { LocalDay, LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
@@ -16,6 +18,7 @@ import { downloadPrompt } from "./prompts.ts";
 import { actorOf, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
+import { optionsText, sizeText } from "./run-texts.ts";
 import { PageLink } from "./page-link.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
@@ -71,7 +74,9 @@ function DownloadStateCell({
       ) : (
         <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
           <StateIcon state={state.kind === "ready" ? "passed" : "none"} size={16} />
-          {state.kind === "ready" ? `Ready, ${state.size}` : "Expired"}
+          {state.kind === "ready"
+            ? fill(strings.downloads.ready, { size: sizeText(strings, state.size) })
+            : strings.downloads.expired}
         </span>
       )}
       {state.kind === "ready" && (
@@ -81,12 +86,15 @@ function DownloadStateCell({
             size="sm"
             icon={<DownloadSimpleIcon size={14} aria-hidden="true" />}
             href={state.href}
-            aria-label={`Download the file of ${title}`}
+            aria-label={fill(strings.downloads.downloadOf, { title })}
           >
-            Download
+            {strings.downloads.download}
           </LinkButton>
           <span className="text-kumo-subtle">
-            until <LocalDay capabilities={capabilities} strings={strings} time={state.until} />
+            <Filled
+              text={strings.downloads.until}
+              parts={{ day: <LocalDay capabilities={capabilities} strings={strings} time={state.until} /> }}
+            />
           </span>
         </span>
       )}
@@ -97,7 +105,7 @@ function DownloadStateCell({
             capabilities={capabilities}
             org={org}
             run={run}
-            label={`Retry the file of ${title}`}
+            label={fill(strings.downloads.retryOf, { title })}
             back={url}
           />
           {state.kind === "run" && state.state === "failed" && (
@@ -137,7 +145,7 @@ function DownloadItem({
 }) {
   const time = <LocalTime capabilities={capabilities} strings={strings} time={row.askedAt} />;
   const version = <Marked text={row.version} words={words} />;
-  const options = <Marked text={row.options} words={words} />;
+  const options = <Marked text={optionsText(strings, row.options)} words={words} />;
   const person = <Marked text={actorOf(strings, row)} words={words} />;
   return (
     <Table.Row className="align-top">
@@ -145,7 +153,7 @@ function DownloadItem({
         <PageLink capabilities={capabilities} href={row.link} className="font-medium text-kumo-strong">
           <Marked text={row.title} words={words} />
         </PageLink>
-        {codeMode && <span className="block text-kumo-subtle">Download {row.id}</span>}
+        {codeMode && <span className="block text-kumo-subtle">{fill(strings.runs.download, { id: row.id })}</span>}
         <span className="mt-1 hidden flex-col gap-0.5 text-kumo-subtle upto640:flex">
           <span>{version}</span>
           <span>{options}</span>
@@ -177,17 +185,19 @@ function DownloadItem({
 /** The link to all the downloads, when the list has only the download of the query. */
 function OneDownload({
   capabilities,
+  strings,
   org,
   address,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
   readonly address: string;
 }) {
   return (
     <p className="m-0 flex flex-wrap gap-x-3 gap-y-1">
       <PageLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }}>
-        Show all the downloads
+        {strings.downloads.all}
       </PageLink>
     </p>
   );
@@ -214,13 +224,15 @@ export function DownloadsList({
   const { url } = usePage();
   return (
     <>
-      {inQuery(url, "download") != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
+      {inQuery(url, "download") != null && (
+        <OneDownload capabilities={capabilities} strings={strings} org={org} address={address} />
+      )}
       {downloads.items.length === 0 ? (
         <EmptyList
           strings={strings}
           search={search}
-          title="No download yet"
-          description="To get one, press Download on the page of a video."
+          title={strings.downloads.none}
+          description={strings.downloads.noneHow}
         />
       ) : (
         <LayerCard>
@@ -234,11 +246,11 @@ export function DownloadsList({
             </colgroup>
             <Table.Header>
               <Table.Row>
-                <Table.Head>Video</Table.Head>
-                <Table.Head className="upto640:hidden">Version</Table.Head>
-                <Table.Head className="upto640:hidden">Options</Table.Head>
-                <Table.Head className="upto640:hidden">Asked by</Table.Head>
-                <Table.Head>State</Table.Head>
+                <Table.Head>{strings.downloads.video}</Table.Head>
+                <Table.Head className="upto640:hidden">{strings.downloads.version}</Table.Head>
+                <Table.Head className="upto640:hidden">{strings.downloads.options}</Table.Head>
+                <Table.Head className="upto640:hidden">{strings.downloads.askedBy}</Table.Head>
+                <Table.Head>{strings.downloads.state}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>

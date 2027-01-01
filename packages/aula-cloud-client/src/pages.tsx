@@ -17,7 +17,7 @@ import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
-import { fill } from "aula-ui/ui-catalog";
+import { fill, plural } from "aula-ui/ui-catalog";
 import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ActivityDays } from "./activity.tsx";
@@ -69,7 +69,7 @@ import type {
   Right,
   VersionRow,
 } from "./generated/contract.ts";
-import { actorOf, buildState, codeLink, isActive, levelName, plural, versionLine, videoRowLine } from "./page-texts.ts";
+import { actorOf, buildState, codeLink, isActive, levelName, versionLine, videoRowLine } from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
@@ -155,14 +155,16 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
 /** The button that opens the first video of a commit. It is there when the build passed. */
 function OpenVideo({
   capabilities,
+  strings,
   href,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly href: string;
 }) {
   return (
     <PageButton capabilities={capabilities} variant="primary" size="sm" href={href}>
-      Open video
+      {strings.commits.openVideo}
     </PageButton>
   );
 }
@@ -227,8 +229,9 @@ function ProjectShell({
       link: { to: "/{org}/projects/{address}/settings", params },
       label: strings.projectTabs.settings,
     });
+  const title = tab === "videos" ? null : tabs.find(({ id }) => id === tab)?.label;
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell capabilities={capabilities} bar={bar} head={head} title={title}>
       <PageHeader
         type={strings.projectTabs.project}
         title={name}
@@ -630,12 +633,14 @@ function OrgIssues({
 /** The banner of a commit, or of a build of a commit, that is not the newest one of its draft. */
 function NewerCommit({
   capabilities,
+  strings,
   org,
   address,
   branch,
   newest: { commit, subject },
   action,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
@@ -645,15 +650,21 @@ function NewerCommit({
 }) {
   return (
     <StateBanner tone="default" action={action}>
-      The draft has a newer commit:{" "}
-      <CommitRef capabilities={capabilities} org={org} address={address} branch={branch} commit={commit} />{" "}
-      <PageLink
-        capabilities={capabilities}
-        to="/{org}/projects/{address}/commits/{...branch}/{commit}"
-        params={{ org, address, branch, commit }}
-      >
-        {subject}
-      </PageLink>
+      <Filled
+        text={strings.commits.newer}
+        parts={{
+          commit: <CommitRef capabilities={capabilities} org={org} address={address} branch={branch} commit={commit} />,
+          subject: (
+            <PageLink
+              capabilities={capabilities}
+              to="/{org}/projects/{address}/commits/{...branch}/{commit}"
+              params={{ org, address, branch, commit }}
+            >
+              {subject}
+            </PageLink>
+          ),
+        }}
+      />
     </StateBanner>
   );
 }
@@ -843,7 +854,7 @@ function ChangedCode({
         {fill(strings.changes.codeChangesFrom, { number: base.number })}{" "}
         <CommitRef capabilities={capabilities} org={org} address={address} branch="main" commit={base.commit} />
       </Text>
-      {changes != null && <CodeDiff changes={changes} />}
+      {changes != null && <CodeDiff strings={strings} changes={changes} />}
     </section>
   );
 }
@@ -1248,13 +1259,15 @@ function Code({
   tree,
   file,
 }: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="code">
       {location == null ? (
-        <Empty title="Nothing is published yet" />
+        <Empty title={strings.project.nothingPublished} />
       ) : (
         <CodeBrowser
           capabilities={capabilities}
+          strings={strings}
           org={project.org}
           address={project.address}
           data={{ location, branches, tree, file }}
@@ -1278,20 +1291,33 @@ function Commits({
   commits,
 }: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
-  const { onCursor } = useServerList(capabilities, { name: "Commits", views: ONE_VIEW, only: ["commits"] });
+  const { onCursor } = useServerList(capabilities, {
+    name: strings.commits.commits,
+    views: ONE_VIEW,
+    only: ["commits"],
+  });
   const published = branch === "main";
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell
+      capabilities={capabilities}
+      bar={bar}
+      head={head}
+      title={published ? strings.commits.published : fill(strings.commits.of, { draft: name })}
+    >
       <ItemHead
         strings={strings}
         title={
           published ? (
-            `Published versions of ${projectName}`
+            fill(strings.commits.publishedOf, { project: projectName })
           ) : (
-            <>
-              Commits of{" "}
-              <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
-            </>
+            <Filled
+              text={strings.commits.of}
+              parts={{
+                draft: (
+                  <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
+                ),
+              }}
+            />
           )
         }
         kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]}
@@ -1303,18 +1329,18 @@ function Commits({
                 id: "branch",
                 fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} />,
               },
-              { id: "total", fact: plural(commits.total, "commit", "commits") },
+              { id: "total", fact: counted(strings.commits.count, commits.total, strings) },
             ]}
           />
         )}
       </ItemHead>
       {commits.items.length === 0 ? (
-        <Empty title={published ? "Nothing is published yet" : "No change yet"} />
+        <Empty title={published ? strings.project.nothingPublished : strings.commits.noneYet} />
       ) : (
         <CommitsTable
           capabilities={capabilities}
           strings={strings}
-          label={published ? "Published versions" : "Commits"}
+          label={published ? strings.commits.published : strings.commits.commits}
           org={org}
           address={address}
           branch={branch}
@@ -1358,7 +1384,7 @@ function Commit({
         kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}/{commit}"]}
         actions={
           <>
-            {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
+            {commit.video != null && <OpenVideo strings={strings} capabilities={capabilities} href={commit.video} />}
             <PageButton
               capabilities={capabilities}
               variant="secondary"
@@ -1366,7 +1392,7 @@ function Commit({
               icon={<FolderOpenIcon size={14} aria-hidden="true" />}
               href={files}
             >
-              Browse files
+              {strings.commits.browse}
             </PageButton>
             {info != null && <InfoMenu strings={strings} name={commit.subject} info={info} />}
           </>
@@ -1396,14 +1422,20 @@ function Commit({
               id: "commit",
               fact: (
                 <span className="whitespace-nowrap">
-                  Commit{" "}
-                  <CommitRef
-                    capabilities={capabilities}
-                    org={org}
-                    address={address}
-                    branch={branch}
-                    commit={hash}
-                    link={false}
+                  <Filled
+                    text={strings.commits.commit}
+                    parts={{
+                      commit: (
+                        <CommitRef
+                          capabilities={capabilities}
+                          org={org}
+                          address={address}
+                          branch={branch}
+                          commit={hash}
+                          link={false}
+                        />
+                      ),
+                    }}
                   />
                 </span>
               ),
@@ -1415,13 +1447,19 @@ function Commit({
                     id: "parent",
                     fact: (
                       <span className="whitespace-nowrap">
-                        Parent{" "}
-                        <CommitRef
-                          capabilities={capabilities}
-                          org={org}
-                          address={address}
-                          branch={branch}
-                          commit={parent}
+                        <Filled
+                          text={strings.commits.parent}
+                          parts={{
+                            commit: (
+                              <CommitRef
+                                capabilities={capabilities}
+                                org={org}
+                                address={address}
+                                branch={branch}
+                                commit={parent}
+                              />
+                            ),
+                          }}
                         />
                       </span>
                     ),
@@ -1448,13 +1486,20 @@ function Commit({
       </ItemHead>
       {build?.runs.some(isActive) && <ReloadPage every="building" />}
       {newest != null && (
-        <NewerCommit capabilities={capabilities} org={org} address={address} branch={branch} newest={newest} />
+        <NewerCommit
+          capabilities={capabilities}
+          strings={strings}
+          org={org}
+          address={address}
+          branch={branch}
+          newest={newest}
+        />
       )}
       {build != null && newestRun != null && (
-        <section aria-label={`Build ${String(build.id)}`} className="flex flex-col gap-2">
+        <section aria-label={fill(strings.commits.build, { id: build.id })} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <Text variant="heading" as="h2">
-              Build {build.id}
+              {fill(strings.commits.build, { id: build.id })}
             </Text>
             {build.retryable && bar.rights.includes("retryRun") && (
               <RetryButton
@@ -1462,7 +1507,7 @@ function Commit({
                 strings={strings}
                 org={org}
                 run={newestRun.run}
-                name={`build ${String(build.id)}`}
+                name={fill(strings.runs.names.build, { id: build.id })}
                 back={null}
               />
             )}
@@ -1472,7 +1517,10 @@ function Commit({
               facts={[
                 {
                   id: "speech",
-                  fact: `${plural(build.newSpeech.sentences, "new sentence", "new sentences")}, ${build.newSpeech.cost}`,
+                  fact: fill(plural(strings.commits.newSentences, build.newSpeech.sentences, strings.language), {
+                    count: build.newSpeech.sentences.toLocaleString(strings.language),
+                    cost: build.newSpeech.cost,
+                  }),
                 },
               ]}
             />
@@ -1490,14 +1538,14 @@ function Commit({
         base={base}
       />
       {codeChanges != null && (
-        <section aria-label="Changes of the code" className="flex flex-col gap-2">
+        <section aria-label={strings.commits.changesOfCode} className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
-            Changes of the code
+            {strings.commits.changesOfCode}
           </Text>
           {codeChanges.files.length === 0 ? (
-            <p className="m-0 text-kumo-subtle">This commit changes no file.</p>
+            <p className="m-0 text-kumo-subtle">{strings.commits.noFile}</p>
           ) : (
-            <CodeDiff changes={codeChanges} />
+            <CodeDiff strings={strings} changes={codeChanges} />
           )}
         </section>
       )}
@@ -1654,20 +1702,27 @@ function PanelShell({
   readonly children: ReactNode;
 }) {
   const strings = cloudStrings(bar.language);
+  const tabs: TabItem<PanelTab>[] = [
+    { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.home.settings },
+    { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: strings.panel.orgs },
+    { id: "people", link: { to: "/-/install-admin-panel/people" }, label: strings.home.people },
+    { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: strings.home.activity },
+  ];
+  const shown = tabs.find(({ id }) => id === tab);
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell
+      capabilities={capabilities}
+      bar={bar}
+      head={head}
+      title={`${shown?.label ?? ""} · ${strings.profile.installAdminPanel}`}
+    >
       <PageHeader title={strings.profile.installAdminPanel} />
       <PageTabs<PanelTab>
         capabilities={capabilities}
         strings={strings}
         label={strings.panel.tabs}
         current={tab}
-        tabs={[
-          { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.home.settings },
-          { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: strings.panel.orgs },
-          { id: "people", link: { to: "/-/install-admin-panel/people" }, label: strings.home.people },
-          { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: strings.home.activity },
-        ]}
+        tabs={tabs}
       />
       {children}
     </Shell>
@@ -1864,13 +1919,13 @@ function Runs({
   ...page
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(page.bar.language);
-  const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
+  const list = useServerList(capabilities, { name: strings.runs.search, views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <HomeShell
       capabilities={capabilities}
       page={page}
       tab="runs"
-      title="Runs"
+      title={strings.home.runs}
       tag={<PageTag strings={strings} kind={PAGE_KIND["/{org}/runs"]} place="title" />}
     >
       <RunsList
@@ -1897,7 +1952,7 @@ function ProjectRuns({
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { address } = project;
-  const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
+  const list = useServerList(capabilities, { name: strings.runs.search, views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
       <RunsList
@@ -1914,21 +1969,27 @@ function ProjectRuns({
 }
 
 /** Why a run stopped: a person or the install is the cause, and not what the commit has. */
-function NotTheCommit({ errors, stoppedBy }: Pick<RunProps["run"], "errors" | "stoppedBy">) {
+function NotTheCommit({
+  strings,
+  errors,
+  stoppedBy,
+}: Pick<RunProps["run"], "errors" | "stoppedBy"> & { readonly strings: CloudStrings }) {
   if (stoppedBy != null) {
     return (
       <StateBanner tone="alert">
-        <span className={`font-medium wrap-anywhere ${TONE_COLOR.alert}`}>{stoppedBy} stopped this run</span>
+        <span className={`font-medium wrap-anywhere ${TONE_COLOR.alert}`}>
+          {fill(strings.runs.stoppedBy, { person: stoppedBy })}
+        </span>
       </StateBanner>
     );
   }
   return (
     <StateBanner tone="alert">
-      <span className={`font-medium ${TONE_COLOR.alert}`}>The server stopped this run</span>
+      <span className={`font-medium ${TONE_COLOR.alert}`}>{strings.runs.serverStopped}</span>
       <span className="block wrap-anywhere whitespace-pre-line first-letter:uppercase">
         {errors.map(({ message }) => message).join("\n")}
       </span>
-      <span className="block">The videos are not the cause.</span>
+      <span className="block">{strings.runs.notTheVideos}</span>
     </StateBanner>
   );
 }
@@ -1950,7 +2011,7 @@ function Run({
   const { state, org, address } = run;
   const errors = state === "failed" ? run.errors : [];
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell capabilities={capabilities} bar={bar} head={head} title={fill(strings.states.run, { run: run.run })}>
       <ItemHead
         strings={strings}
         title={
@@ -1965,7 +2026,7 @@ function Run({
               word="label"
               size={20}
             />
-            Run {run.run}
+            {fill(strings.states.run, { run: run.run })}
           </span>
         }
         kind={PAGE_KIND["/{org}/projects/{address}/runs/{run}"]}
@@ -1980,7 +2041,7 @@ function Run({
               />
             )}
             {bar.rights.includes("stopRun") && isActive(run) && (
-              <RunButtons capabilities={capabilities} run={run} back={url} />
+              <RunButtons capabilities={capabilities} strings={strings} run={run} back={url} />
             )}
             {retryable && bar.rights.includes("retryRun") && (
               <RetryButton
@@ -1988,7 +2049,7 @@ function Run({
                 strings={strings}
                 org={org}
                 run={run.run}
-                name={`${run.kind} ${String(run.id)}`}
+                name={fill(strings.runs.names[run.makes.kind], { id: run.id })}
                 back={null}
               />
             )}
@@ -1996,7 +2057,7 @@ function Run({
         }
       >
         <p className="m-0 wrap-anywhere">
-          <RunTask capabilities={capabilities} run={run} />
+          <RunTask capabilities={capabilities} strings={strings} run={run} />
         </p>
         <FactsLine
           facts={[
@@ -2015,7 +2076,7 @@ function Run({
                     id: "queue",
                     fact: (
                       <PageLink capabilities={capabilities} to="/{org}/runs" params={{ org }}>
-                        See the queue
+                        {strings.runs.seeQueue}
                       </PageLink>
                     ),
                   },
@@ -2039,11 +2100,11 @@ function Run({
               fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />,
             },
             { id: "start", fact: <LocalTime capabilities={capabilities} strings={strings} time={run.createdAt} /> },
-            ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime run={run} /> }] : []),
+            ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime strings={strings} run={run} /> }] : []),
           ]}
         />
       </ItemHead>
-      {state === "stopped" && <NotTheCommit errors={run.errors} stoppedBy={run.stoppedBy} />}
+      {state === "stopped" && <NotTheCommit strings={strings} errors={run.errors} stoppedBy={run.stoppedBy} />}
       <RunReport
         key={run.run}
         capabilities={capabilities}
@@ -2170,7 +2231,7 @@ function PlayerPage({
       <div key={video} hidden={reads}>
         {below}
       </div>
-      <Fragment key={`dialogs of ${video}`}>{children}</Fragment>
+      <Fragment key={`dialogs/${video}`}>{children}</Fragment>
     </div>
   );
 }
@@ -2461,7 +2522,7 @@ function Downloads({
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { org, address } = project;
-  const list = useServerList(capabilities, { name: "Search downloads", views: ONE_VIEW, only: ["downloads"] });
+  const list = useServerList(capabilities, { name: strings.downloads.search, views: ONE_VIEW, only: ["downloads"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
       <ListHead strings={strings} search={list.search} />
@@ -2524,7 +2585,12 @@ function Version({
   const view = shownTab(url, tabs);
   const build = buildState(check, false);
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell
+      capabilities={capabilities}
+      bar={bar}
+      head={head}
+      title={fill(strings.versions.version, { number: version.number })}
+    >
       {(isActive({ state: build }) || runs.some(isActive)) && <ReloadPage every="building" />}
       <PageHeader
         title={fill(strings.versions.version, { number: version.number })}
@@ -2694,7 +2760,12 @@ function VideoDiff({
     </PageLink>
   );
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell
+      capabilities={capabilities}
+      bar={bar}
+      head={head}
+      title={fill(strings.titles.changesOf, { video: video.title })}
+    >
       <PageHeader
         type={strings.versions.changesOfVideo}
         title={video.title}

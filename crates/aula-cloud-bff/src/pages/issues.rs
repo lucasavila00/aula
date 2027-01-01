@@ -30,7 +30,7 @@ pub async fn issues(
     let IssueList { open, closed, page } = issues;
     Ok(IssuesProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Issues", &project.name]),
+        head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         open,
         closed,
@@ -60,7 +60,7 @@ pub async fn org_issues(
     let issues = at_url(&request, issues, |issues| issues.page.previous_cursor.as_ref())?;
     Ok(OrgIssuesProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Issues"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,

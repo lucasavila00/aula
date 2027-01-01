@@ -71,7 +71,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
     }
     let mut props = CodeProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Code", &project.name]),
+        head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         location: None,
         branches: Vec::new(),

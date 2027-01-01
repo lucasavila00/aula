@@ -761,7 +761,13 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
 
     let runs = install.props("/acme/projects/finance/runs").await["runs"].take();
     let row = &runs["items"][0];
-    let who = json!([row["run"], row["kind"], row["detail"], row["person"], row["platform"]]);
+    let who = json!([
+        row["run"],
+        row["makes"]["kind"],
+        row["makes"]["subject"],
+        row["person"],
+        row["platform"]
+    ]);
     assert_eq!((count(&runs), who), (1, json!([id.key(), "build", "One", ANA, "mcp"])));
     assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }

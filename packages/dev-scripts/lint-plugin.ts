@@ -960,11 +960,15 @@ const plugin = {
     },
     "no-own-text": {
       create: (context: Context) => {
+        const COMPARES = new Set(["===", "!==", "==", "!="]);
+        /** Nobody reads a string of a type or of a comparison. */
+        const isNoText = ({ parent }: Node): boolean =>
+          parent?.type === "TSLiteralType" ||
+          (parent?.type === "BinaryExpression" && COMPARES.has(String(parent.operator)));
         const report = (node: Node, text: unknown, form: RegExp): void => {
-          if (typeof text === "string" && form.test(text) && !NO_TEXT.has(node.parent?.type ?? ""))
+          if (typeof text === "string" && form.test(text) && !isNoText(node))
             context.report({ node, message: OWN_TEXT });
         };
-        const NO_TEXT = new Set(["TSLiteralType", "BinaryExpression"]);
         const START = /^\s*\p{Lu}\p{Ll}/u;
         return {
           JSXText: (node: Node) => report(node, node.value, /\p{L}/u),

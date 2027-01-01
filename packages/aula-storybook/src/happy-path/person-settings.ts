@@ -4,7 +4,7 @@ import { homePage } from "./data.ts";
 
 export const personSettings: PersonSettingsProps = {
   bar: { ...homePage.bar, up: null, rights: [] },
-  head: { title: "Settings · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   language: "en",
   codeMode: false,
 };

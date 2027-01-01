@@ -11,6 +11,7 @@ import type {
   CodeChanges,
   Check,
   DraftRefusal,
+  FileOptions,
   CommitProps,
   Info,
   LogLine,
@@ -482,7 +483,8 @@ interface StoryDownload {
   readonly title: string;
   readonly branch: string;
   readonly commit: string;
-  readonly options: string;
+  readonly version: string;
+  readonly options: FileOptions;
   readonly person: string;
   readonly place?: number | null | undefined;
   readonly percent?: number | null | undefined;
@@ -519,7 +521,8 @@ const DOWNLOADS: readonly StoryDownload[] = [
     title: "Mortgage",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
-    options: "v3, George, 1080p, 60 fps",
+    version: "v3",
+    options: { voice: "George", height: 1080, fps: 60, captions: "track" },
     person: CLARA,
     runs: [
       fail("2026-12-20T10:02:00Z", ended("failed", BAD_CLIP, BOND_FILE, 31_000)),
@@ -531,7 +534,8 @@ const DOWNLOADS: readonly StoryDownload[] = [
     title: "Card payment",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
-    options: "v3, Emma, 720p, 30 fps, captions in the picture",
+    version: "v3",
+    options: { voice: "Emma", height: 720, fps: 30, captions: "picture" },
     person: BEN,
     runs: [fail("2026-12-22T15:31:00Z", ended("failed", BAD_CLIP, CARD_FILE, 31_000))],
   },
@@ -540,7 +544,8 @@ const DOWNLOADS: readonly StoryDownload[] = [
     title: "Bond prices",
     branch: "diego-old-bond-1221",
     commit: "72c43f729e98e06db06f436b58caf2da6c841261",
-    options: "Say the price of an old bond, George, 2160p, 60 fps",
+    version: "Say the price of an old bond",
+    options: { voice: "George", height: 2160, fps: 60, captions: "track" },
     person: DIEGO,
     runs: [
       {
@@ -555,7 +560,8 @@ const DOWNLOADS: readonly StoryDownload[] = [
     title: "Bond prices",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
-    options: "v3, George, 1080p, 60 fps",
+    version: "v3",
+    options: { voice: "George", height: 1080, fps: 60, captions: "track" },
     person: ANA,
     percent: 40,
     runs: [{ state: "running", at: "2026-12-22T16:59:18Z", recorded: PASSED_FILE }],
@@ -565,7 +571,8 @@ const DOWNLOADS: readonly StoryDownload[] = [
     title: "Central bank",
     branch: "main",
     commit: "959836a3fe54b636a255e4d9c999c1251616a73c",
-    options: "v3, George, 1080p, 60 fps",
+    version: "v3",
+    options: { voice: "George", height: 1080, fps: 60, captions: "track" },
     person: ANA,
     place: 2,
     runs: [
@@ -655,7 +662,7 @@ const stepOf = (run: Run): string | null | undefined => {
 };
 
 /** The first line of an error, as the server writes it in the row of the run. */
-const rowError = (error: Finding | null | undefined): string | null | undefined => {
+const rowError = (error: Finding | null | undefined): RunRow["why"] => {
   if (error == null) return null;
   const { video, chapterNumber, file, line, rule, message } = error;
   const at = file == null ? null : `${file}:${String(line)}`;
@@ -664,7 +671,10 @@ const rowError = (error: Finding | null | undefined): string | null | undefined 
     video == null || at == null ? at : `(${at})`,
     rule == null ? null : `[${rule}]`,
   ].filter((part) => part != null);
-  return `${place.length === 0 ? "" : `${place.join(" ")}: `}${message.split("\n")[0] ?? ""}`;
+  return {
+    kind: "failed",
+    error: `${place.length === 0 ? "" : `${place.join(" ")}: `}${message.split("\n")[0] ?? ""}`,
+  };
 };
 
 /** How long a run took, or runs until now. */
@@ -677,9 +687,8 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Run
   run: runOf(commit.hash, n),
   address: ADDRESS,
   projectName: PROJECT_NAME,
-  kind: "build",
+  makes: { kind: "build", subject: commit.subject },
   id: taskOf(commit.hash),
-  detail: commit.subject,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/commits/{...branch}/{commit}",
     params: { org: "acme", address: ADDRESS, branch: draft.branch, commit: commit.hash },
@@ -690,7 +699,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Run
   place: run.state === "queued" ? 1 : null,
   percent: null,
   step: stepOf(run),
-  error: rowError(run.recorded?.errors[0]),
+  why: rowError(run.recorded?.errors[0]),
   warningCount: run.recorded?.warnings.length ?? 0,
   person: draft.author,
   platform: n > 1 ? "web" : "mcp",
@@ -709,9 +718,8 @@ const fileRow = (download: StoryDownload, run: Run, n: number): RunRow => ({
     n,
   ),
   run: runOf(download.id, n),
-  kind: "download",
+  makes: { kind: "download", title: download.title, version: download.version, options: download.options },
   id: taskOf(download.id),
-  detail: `${download.title}, ${download.options}`,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/downloads",
     params: { org: "acme", address: ADDRESS },
@@ -719,7 +727,7 @@ const fileRow = (download: StoryDownload, run: Run, n: number): RunRow => ({
   }),
   place: download.place,
   percent: download.percent,
-  error: run.state === "stopped" ? `stopped by ${BEN}` : rowError(run.recorded?.errors[0]),
+  why: run.state === "stopped" ? { kind: "stoppedBy", person: BEN } : rowError(run.recorded?.errors[0]),
 });
 
 const byTime = (rows: readonly RunRow[]): readonly RunRow[] =>
@@ -905,7 +913,7 @@ const runPageOf = (row: RunRow, commit: string, runs: readonly Run[], run: Run):
   const path = `/acme/projects/${ADDRESS}/runs/${String(row.run)}`;
   return {
     bar: barBelow(RUNS_LEVEL),
-    head: headOf(`Run ${String(row.run)}`, PROJECT_NAME),
+    head: headOf(PROJECT_NAME),
     run: {
       ...row,
       errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
@@ -1146,7 +1154,7 @@ export const runStoppedByPerson: RunProps = {
   ...runStopped,
   run: {
     ...runStopped.run,
-    error: `stopped by ${BEN}`,
+    why: { kind: "stoppedBy", person: BEN },
     errors: [{ message: "a person stopped the run" }],
     stoppedBy: BEN,
   },
@@ -1272,7 +1280,7 @@ export const allRuns: RunsProps = {
   orgName: "Acme",
   openItems: { drafts: 3, issues: 11 },
   bar: homeBar,
-  head: headOf("Runs"),
+  head: headOf(),
   queue: queueOf(activeOf(ROWS)),
   runs: pageOf(endedOf(byTime([...ROWS, ...OTHER_ROWS])), 50),
 };
@@ -1294,7 +1302,7 @@ export const allRunsLongQueue: RunsProps = {
         const turn = at + 1;
         const milliseconds = 20_000 - turn * 1500;
         if (turn === 2) return { kind: "hidden", state: "queued", place: turn, milliseconds };
-        const waits = { state: "queued", place: turn, milliseconds, warningCount: 0, step: null, error: null } as const;
+        const waits = { state: "queued", place: turn, milliseconds, warningCount: 0, step: null, why: null } as const;
         const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
         return { kind: "shown", run: { ...row, ...waits, run: 480 + at, createdAt } };
       }),
@@ -1302,7 +1310,7 @@ export const allRunsLongQueue: RunsProps = {
 };
 export const projectRuns: ProjectRunsProps = {
   bar: { ...happyPath.project.bar, codeMode: true },
-  head: headOf("Runs", PROJECT_NAME),
+  head: headOf(PROJECT_NAME),
   project: { ...happyPath.project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
   queue: queueOf(activeOf(ROWS)),
   runs: pageOf(endedOf(ROWS), 50),
@@ -1324,7 +1332,7 @@ const longRow = <R extends RunRow>(row: R): R => ({
   address: LONG_ADDRESS,
   projectName: LONG_ADDRESS,
   branch: row.branch === "main" ? row.branch : LONG_BRANCH,
-  detail: LONG_DRAFT,
+  makes: row.makes.kind === "build" ? { kind: "build", subject: LONG_DRAFT } : { ...row.makes, title: LONG_DRAFT },
 });
 export const runLongNames: RunProps = {
   ...runFailedInCheck,

@@ -243,7 +243,7 @@ impl Server {
         }
         Ok(match self.ready(download).await? {
             Some((size, until)) => DownloadState::Ready {
-                size: size_text(size),
+                size,
                 until: iso(until),
                 href: file_href(project, download.id),
             },

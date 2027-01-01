@@ -1180,11 +1180,10 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let (_, props) = install.page_of("none", "/acme/projects/finance").await;
     let project = props["project"].clone();
     assert_eq!(project["playlists"][0]["videos"].as_array().unwrap().len(), 2);
-    let description = "Narrated videos that anyone can watch.";
     let home = |projects: Value| {
         json!({
             "errors": {}, "bar": bar, "projects": projects,
-            "head": { "title": "aula-cloud", "description": description },
+            "head": { "title": "aula-cloud", "description": null },
         })
     };
     let one = home(json!({
@@ -1195,8 +1194,6 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
     assert_eq!(answer.header("set-cookie"), None);
     assert!(answer.body.contains("<title data-inertia=\"\">aula-cloud</title>"), "{answer:?}");
-    let meta = format!("<meta name=\"description\" content=\"{description}\"");
-    assert!(answer.body.contains(&meta), "{answer:?}");
 
     // A cursor of no other page goes to the first page.
     for cursor in ["0", "1", "10", "none", ""] {

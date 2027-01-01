@@ -21,7 +21,7 @@ import type {
   VideoChange,
 } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
-import { fill, plural as formOf } from "aula-ui/ui-catalog";
+import { fill, plural } from "aula-ui/ui-catalog";
 import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** An issue, in each list of issues. */
@@ -88,10 +88,6 @@ export const dollars = (amount: number): string => {
   return `$${(Math.floor((micros + 5000) / 10_000) / 100).toFixed(2).replace(/\.00$/, "")}`;
 };
 
-/** A count with its singular or plural noun. */
-export const plural = (count: number, one: string, many: string): string =>
-  `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
-
 /** The video and the chapter of a finding: `card-payment › Chapter 2`. Null: it is of the project. */
 export const findingPlace = (strings: CloudStrings, { video, chapterNumber }: Finding): string | null | undefined => {
   if (video == null || chapterNumber == null) return video;
@@ -149,7 +145,7 @@ export const chapterCount = (strings: CloudStrings, chapters: readonly { readonl
 
 /** What a version does to `count` things: "1 video added". `what` names them with their count. */
 const withState = ({ changes, language }: CloudStrings, state: ChangeState, count: number, what: string): string =>
-  fill(formOf(changes.counts[state], count, language), { what });
+  fill(plural(changes.counts[state], count, language), { what });
 
 /** Counts of videos or of chapters in one line: "1 video added, 2 changed". Only the first one names what it counts. */
 const countsLine = (

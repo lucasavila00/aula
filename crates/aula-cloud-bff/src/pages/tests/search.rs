@@ -17,7 +17,7 @@ struct Found {
 fn found(props: &Value, prop: &str, field: &str) -> Found {
     let list = &props[prop];
     let items = list["items"].as_array().unwrap();
-    let text = |row: &Value| match &row[field] {
+    let text = |row: &Value| match field.split('.').fold(row, |value, name| &value[name]) {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     };
@@ -28,7 +28,7 @@ fn found(props: &Value, prop: &str, field: &str) -> Found {
     }
 }
 
-/// A list with a search: its page, its prop and the field that the test reads.
+/// A list with a search: its page, its prop and the field that the test reads, such as `makes.subject`.
 pub struct List<'a> {
     pub install: &'a Install,
     pub page: &'a str,
@@ -156,7 +156,7 @@ async fn the_runs_by_what_a_row_shows() {
         for search in ["bonds%20720P", "nova%20v1%20fps", &format!("download%20{}", film.id)] {
             assert_eq!(runs.finds(search).await, film_run, "{search}");
         }
-        let subject = List { field: "detail", ..runs };
+        let subject = List { field: "makes.subject", ..runs };
         assert_eq!(subject.finds("SECOND%20build%20more-bonds").await, ["second"]);
         for search in ["bruno", "even%20odd", "passed"] {
             assert_eq!(subject.finds(search).await, NONE, "{search}");
@@ -164,13 +164,13 @@ async fn the_runs_by_what_a_row_shows() {
         List { field: "run", ..subject }.finds_in_pages("even", &even, 50).await;
     }
     let of_org = |field| List { install, page: "/acme/runs", prop: "runs", field };
-    assert_eq!(of_org("detail").finds("financas%20second").await, ["second"]);
-    let of_project = List { page: "/acme/projects/finance/runs", ..of_org("detail") };
+    assert_eq!(of_org("makes.subject").finds("financas%20second").await, ["second"]);
+    let of_project = List { page: "/acme/projects/finance/runs", ..of_org("makes.subject") };
     assert_eq!(of_project.finds("financas%20second").await, NONE);
 
     // The list of the organization has no archived project, for an admin too.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
-    assert_eq!(of_org("detail").finds("second").await, NONE);
+    assert_eq!(of_org("makes.subject").finds("second").await, NONE);
 }
 
 #[tokio::test(flavor = "multi_thread")]
