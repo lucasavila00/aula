@@ -83,7 +83,7 @@ const BREATH_BELOW: f32 = 1.75;
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
 /// other speed, because another speed adds a vowel at the end of a short input (aula issue #527).
-pub(crate) const SPEED: f32 = 1.0;
+const SPEED: f32 = 1.0;
 
 /// The largest duration logit that counts: log(401) in float32.
 pub(crate) const TOP_LOGIT: f32 = 5.993_961_3_f64 as f32;
@@ -630,7 +630,7 @@ impl Model {
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     #[cfg(test)]
-    pub fn set_parity(&mut self, parity: bool) {
+    pub(crate) fn set_parity(&mut self, parity: bool) {
         self.basis = parity.then(|| student_basis(self.rate));
     }
 
@@ -965,7 +965,7 @@ impl Model {
     /// What the head says for each bin in a call of `audio` with this many frames: for each frame, the
     /// log magnitude, the phase and the log magnitude of the aperiodic part of each bin.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
+    pub(crate) fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
         &s.head_out[..frames * 3 * self.rate.bins()]
     }
 

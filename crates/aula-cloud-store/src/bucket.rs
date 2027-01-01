@@ -26,9 +26,9 @@ use crate::start::{ONE_TRY, Refused};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BucketPlace {
     /// The URL of the S3 server.
-    pub endpoint_url: Url,
+    pub(crate) endpoint_url: Url,
     /// Its region.
-    pub region: String,
+    pub(crate) region: String,
     /// The name of the bucket.
     pub bucket_name: String,
 }
@@ -37,9 +37,9 @@ pub struct BucketPlace {
 #[derive(Clone, Default)]
 pub struct BucketKey {
     /// Its id.
-    pub id: String,
+    pub(crate) id: String,
     /// Its secret.
-    pub secret: String,
+    pub(crate) secret: String,
 }
 
 /// The bucket.

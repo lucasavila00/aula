@@ -61,7 +61,7 @@ pub fn loop_of(body: LoopBody) -> Mob {
 }
 
 /// The place of a loop with path `path`: the map from the points of its round to the frame.
-pub(crate) fn place(path: &Path) -> Affine {
+fn place(path: &Path) -> Affine {
     let Some([x, o, y]) = path.subpaths.first().and_then(|s| {
         let [first, second] = s.curves.first_chunk()?;
         Some([s.start, first[2], second[2]])

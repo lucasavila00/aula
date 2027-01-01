@@ -40,7 +40,7 @@ impl Default for Number {
 
 /// Manim's `_get_num_string`: Python's `"{:+,.Nf}".format(value)`, with no minus sign
 /// before a number that rounds to zero.
-pub(crate) fn format_number(n: &Number) -> String {
+fn format_number(n: &Number) -> String {
     let digits = format!("{:.*}", n.num_decimal_places, n.value.abs());
     let (int, frac) = match digits.split_once('.') {
         Some((i, f)) => (i.to_string(), Some(f.to_string())),

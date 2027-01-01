@@ -114,7 +114,7 @@ pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
 }
 
 /// The WIT form of a box.
-pub(crate) fn wit_box(b: &aula_stage::Bounds) -> Rect {
+fn wit_box(b: &aula_stage::Bounds) -> Rect {
     Rect { low: (b.low[0], b.low[1]), high: (b.high[0], b.high[1]) }
 }
 

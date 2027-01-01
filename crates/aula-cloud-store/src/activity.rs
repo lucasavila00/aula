@@ -18,7 +18,7 @@ pub struct Actor<'a> {
     /// The person.
     pub person: &'a PersonId,
     /// Who did it: the person, or their agent.
-    pub platform: Platform,
+    platform: Platform,
 }
 
 impl<'a> Actor<'a> {
@@ -258,7 +258,7 @@ pub struct OnDraft {
 #[serde(rename_all = "camelCase")]
 pub struct OnNarrationUrl {
     /// The id of the URL.
-    pub narration_url: i64,
+    narration_url: i64,
     /// The name of the URL.
     pub name: String,
 }

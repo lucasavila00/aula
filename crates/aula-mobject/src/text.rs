@@ -30,7 +30,7 @@ pub const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
 /// The characters of `content` that neither the face nor the fallback face of `chosen`
 /// draws: they would show as a missing-glyph box. Whitespace and control characters are not
 /// drawn, so they are not listed.
-pub(crate) fn lacking(chosen: Chosen, content: &str) -> impl Iterator<Item = char> + '_ {
+fn lacking(chosen: Chosen, content: &str) -> impl Iterator<Item = char> + '_ {
     content.chars().filter(move |&c| {
         !c.is_whitespace()
             && !c.is_control()
@@ -175,12 +175,7 @@ fn placed(chosen: Chosen, line: &str, em: f64) -> (Vec<Placed>, f64) {
 
 /// [`shape_line`] with the slant of `chosen` (the tangent of the shear of a faux italic about
 /// the baseline), and the advance of the pen.
-pub(crate) fn shape_run(
-    chosen: Chosen,
-    line: &str,
-    em: f64,
-    origin: P,
-) -> (Vec<(usize, Path)>, f64) {
+fn shape_run(chosen: Chosen, line: &str, em: f64, origin: P) -> (Vec<(usize, Path)>, f64) {
     let (glyphs, advance) = placed(chosen, line, em);
     let outlines = glyphs.iter().filter_map(|g| {
         let origin = [origin[0] + g.place[0], origin[1] + g.place[1]];
@@ -324,7 +319,7 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
 /// or for `"[start:end]"` the characters from `start` to `end` (negative from the end,
 /// either one may be left out), whitespace included (Manim's `_find_indexes`).
-pub(crate) fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
+fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
     let slice = key.strip_prefix('[').and_then(|k| k.strip_suffix(']')).and_then(|k| {
         let (a, b) = k.split_once(':')?;
         let index =
@@ -404,7 +399,7 @@ impl TextStyle {
         TextStyle { font, role, weight, slant, ..TextStyle::default() }
     }
     /// The face that the text asks for.
-    pub fn face(&self) -> FaceStyle {
+    fn face(&self) -> FaceStyle {
         FaceStyle {
             font: self.font.clone(),
             role: self.role,

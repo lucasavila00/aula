@@ -111,7 +111,7 @@ impl Request {
 
     /// The path and the query.
     #[must_use]
-    pub fn path(&self) -> String {
+    pub(crate) fn path(&self) -> String {
         match self.url.query() {
             None | Some("") => self.url.path().into(),
             Some(query) => format!("{}?{query}", self.url.path()),

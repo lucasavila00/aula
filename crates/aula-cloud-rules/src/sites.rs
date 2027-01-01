@@ -33,7 +33,7 @@ impl SiteFile {
     }
 
     /// The videos of `playlist`, in order.
-    pub fn videos_of(&self, playlist: &BuildPlaylist) -> Vec<&SiteVideo> {
+    fn videos_of(&self, playlist: &BuildPlaylist) -> Vec<&SiteVideo> {
         playlist.videos.iter().filter_map(|id| self.video(id)).collect()
     }
 

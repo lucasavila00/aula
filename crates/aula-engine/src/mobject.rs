@@ -19,7 +19,7 @@ use crate::point;
 use crate::{AnimationRes, Callback, color, color_or, count, hex, run, xy, xys};
 
 /// A shared handle to one node.
-pub(crate) struct MobjectRes(pub(crate) Mob);
+pub(crate) struct MobjectRes(Mob);
 
 /// A new handle of `m`: the one place that makes a handle. An object with more curves than the
 /// limit ([`aula_mobject::limits::CURVES`]) is an error.
@@ -318,7 +318,7 @@ pub(crate) fn points_of_its_own(m: &Mob, l: &str) -> Result<(), Diagnostic> {
 }
 
 /// The error of a call that gave a loop another shape or other colours.
-pub(crate) fn loop_kept() -> Result<(), Diagnostic> {
+fn loop_kept() -> Result<(), Diagnostic> {
     aula_mobject::looping::take_breach().map_err(crate::convert::breach)
 }
 

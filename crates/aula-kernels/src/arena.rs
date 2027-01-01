@@ -75,11 +75,6 @@ impl Arena {
         Self { inner: Arc::new(Inner { ptr: block.cast(), cap: bytes, at: AtomicUsize::new(0) }) }
     }
 
-    /// Bytes of the block.
-    pub fn capacity(&self) -> usize {
-        self.inner.cap
-    }
-
     fn contains(&self, ptr: *mut u8) -> bool {
         if self.inner.cap == 0 {
             return false;

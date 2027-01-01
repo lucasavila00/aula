@@ -49,15 +49,15 @@ pub struct SiteListPlaylist {
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
     /// The title of the project.
-    pub title: String,
+    pub(crate) title: String,
     /// The description of the project, when it has one.
-    pub description: Option<String>,
+    pub(crate) description: Option<String>,
     /// Its playlists, in order.
-    pub playlists: Vec<SiteListPlaylist>,
+    pub(crate) playlists: Vec<SiteListPlaylist>,
     /// Each hosted file that the page can load, where it loads it from.
-    pub hosted: Vec<PageFile>,
+    pub(crate) hosted: Vec<PageFile>,
     /// The path of each other file of the site, from its root.
-    pub files: Vec<String>,
+    pub(crate) files: Vec<String>,
 }
 
 /// The duck of each instrument of a bed under speech and clips, in decibels.
@@ -79,19 +79,19 @@ pub struct BedDucks {
 #[serde(rename_all = "camelCase")]
 pub struct BedMix {
     /// The distance of the bed under the voice while the narrator speaks, in LU.
-    pub under_voice_lu: f64,
+    under_voice_lu: f64,
     /// The duck of each instrument under speech and clips, in decibels.
-    pub ducks_db: BedDucks,
+    ducks_db: BedDucks,
     /// The duck of every stem under a card with no speech near it, in decibels.
-    pub card_duck_db: f64,
+    card_duck_db: f64,
     /// The shortest pause in which the duck ends, in seconds.
-    pub hold_seconds: f64,
+    hold_seconds: f64,
     /// The start of the duck before the speech, in seconds.
-    pub duck_lead_seconds: f64,
+    duck_lead_seconds: f64,
     /// The full duck after the speech, in seconds.
-    pub release_delay_seconds: f64,
+    release_delay_seconds: f64,
     /// The end of the duck, in seconds.
-    pub duck_release_seconds: f64,
+    duck_release_seconds: f64,
 }
 
 impl BedMix {

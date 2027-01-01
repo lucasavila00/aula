@@ -478,7 +478,7 @@ pub struct StyleArgs {
 
 impl StyleArgs {
     /// Applies the style options in Manim's order: `color`, `fill` and `stroke`.
-    pub fn apply(&self, m: &Mob) -> Mob {
+    pub(crate) fn apply(&self, m: &Mob) -> Mob {
         if let Some(c) = self.color {
             m.restyle(true, |s| {
                 s.fill = c;

@@ -1,0 +1,60 @@
+# What aula ships, for `cargo hawk check` (the job `hawk` of .github/workflows/ci.yml): a `pub` item of a crate that no
+# other crate needs is an error. Hawk starts at these programs and libraries, and follows the uses. The tests, the
+# benchmarks and the programs that only a build runs are not here. Hawk reads their uses too.
+
+[[production]]
+package = "aula-cli"
+bin = "aula"
+reason = "the aula program"
+
+[[production]]
+package = "aula-cloud-bff"
+bin = "aula-cloud-bff"
+reason = "the frontend server of aula-cloud"
+
+[[production]]
+package = "aula-cloud-git-build"
+bin = "aula-cloud-git-build"
+reason = "the git + build server of aula-cloud"
+
+[[production]]
+package = "aula-engine"
+lib = "aula_engine"
+reason = "the WebAssembly component of @beff/aula"
+
+[[production]]
+package = "aula-sampler"
+lib = "aula_sampler"
+reason = "the WebAssembly module of the player"
+
+[[production]]
+package = "aula-browser-voice"
+lib = "aula_browser_voice"
+reason = "a WebAssembly module of @beff/aula-voice"
+
+[[production]]
+package = "aula-text-voice"
+lib = "aula_text_voice"
+reason = "a WebAssembly module of @beff/aula-voice"
+
+[[production]]
+package = "aula-voice-g2p"
+lib = "aula_voice_g2p"
+reason = "the training of aula-voice, another repository, builds it"
+
+# The crates with an example in their documentation that Hawk compiles. The one of `aula-runtime` links V8, and it calls
+# only what `aula-cli` calls.
+[[doctest]]
+package = "aula-cloud-git"
+
+[[doctest]]
+package = "aula-inertia"
+
+[[doctest]]
+package = "aula-text-to-words"
+
+[[doctest]]
+package = "aula-typescript"
+
+[[doctest]]
+package = "aula-voice-tts"
