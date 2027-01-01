@@ -631,6 +631,7 @@ test("the context menu opens at its point with the focus on Info, and closes wit
   expect(opened.state.context).toEqual({ x: 40, y: 30 });
   expect(opened.effects).toEqual([{ kind: "focus", target: "context" }]);
   expect(reduce(opened.state, { type: "outside click" }).state.context).toBeNull();
+  expect(reduce(opened.state, { type: "settings click" }).state).toEqual({ ...opened.state, context: null });
   const escaped = reduce(opened.state, { type: "context closed" });
   expect(escaped).toEqual({
     state: { ...opened.state, context: null },

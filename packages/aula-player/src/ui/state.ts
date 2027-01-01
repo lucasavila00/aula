@@ -937,6 +937,7 @@ export const reduce = (state: UiState, event: UiEvent): Step => counted(step(sta
 function step(state: UiState, event: UiEvent): Step {
   switch (event.type) {
     case "settings click":
+      if (state.context != null) return same({ ...state, context: null });
       return state.menu.open ? close(state, true) : show(state, "main", first);
     case "settings key":
       return show(state, "main", event.key === "ArrowUp" ? last : first);

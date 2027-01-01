@@ -339,6 +339,12 @@ test("while a menu is open, a click or a tap in the player beside it only closes
       await own.mouse.click(x + 5, y + 5);
       await expect(menu).toHaveCount(0);
       await expect(main).toHaveAttribute("data-playback", "playing");
+      // The settings button closes its own menu.
+      for (const count of [1, 0]) {
+        await press(settings);
+        await expect(menu).toHaveCount(count);
+      }
+      await expect(main).toHaveAttribute("data-playback", "playing");
       await hit(0.1, 0.2);
       await expect(main).toHaveAttribute("data-playback", "paused");
     });

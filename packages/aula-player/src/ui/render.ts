@@ -12,7 +12,8 @@ import { controlsShown, type Input, isShortcut, JUMP, pageMode, setting, type Ui
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
   /** The player: it goes into full screen. Its `data-controls` shows or hides the controls over
-   * the picture, and its `data-input` is the kind of the last pointer (the classes of the player). */
+   * the picture, its `data-input` is the kind of the last pointer, and its `data-menu` is "open" while the
+   * settings menu or the context menu is (the classes of the player). */
   player: HTMLElement;
   /** The picture, the control bar and its seek bar. */
   stage: HTMLElement;
@@ -33,7 +34,7 @@ export interface UiDom {
   fullscreen: HTMLButtonElement;
   /** The settings button. Its menu is React (src/pages/settings.tsx). */
   settings: HTMLButtonElement;
-  /** It covers the player while the settings menu or the context menu is open: it gets each click beside them. */
+  /** It covers the player while a menu is open: it gets each click beside the menu. */
   backdrop: HTMLElement;
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
@@ -93,7 +94,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const volume = setting(state, "volume");
   writes.attribute(dom.mute, "aria-pressed", String(volume.muted));
   writes.value(dom.volume, String(volume.level));
-  writes.hidden(dom.backdrop, !state.menu.open && state.context == null);
+  // The backdrop shows with the menu. It is always in the layout: a menu opens with no layout of the page.
+  writes.attribute(dom.player, "data-menu", state.menu.open || state.context != null ? "open" : "closed");
   // The context menu at the point of the click; the player keeps it in its box.
   writes.hidden(dom.context, state.context == null);
   if (state.context != null) {
@@ -153,8 +155,8 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     event.preventDefault();
     send({ type: "settings key", key: event.key });
   });
-  // While a menu is open, the backdrop is over the picture and the controls. So a click beside the menu only closes it: no
-  // other part of the player gets that click.
+  // While a menu is open, the backdrop gets each click in the player beside the menu and the settings button. So that click
+  // only closes the menu: no other part of the player gets it.
   dom.backdrop.addEventListener("click", () => {
     send({ type: "outside click" });
   });
