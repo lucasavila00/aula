@@ -104,7 +104,6 @@
   },
   "changes": {
     "many": false,
-    "line": "1 video added.",
     "videos": [
       {
         "localId": "what-is-aula-cloud",
@@ -313,5 +312,6 @@
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55"
   },
   "older": [],
-  "shown": 1
+  "shown": 1,
+  "needsPerson": false
 }

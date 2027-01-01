@@ -68,6 +68,7 @@ use std::collections::BTreeMap;
 
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
+use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
@@ -884,10 +885,20 @@ data! {
         /// The nearest level, when the page is not directly below the project.
         pub level: Option<TopBarLevel>,
     }
-    /// The level between a project and a page: a draft, or a tab of the project.
+    /// The level between a project and a page.
     pub struct TopBarLevel {
-        pub title: String,
+        pub of: LevelOf,
         pub href: String,
+    }
+    /// What a level is.
+    #[serde(tag = "kind")]
+    pub enum LevelOf {
+        Draft { name: String },
+        Version { number: i64 },
+        /// The tab History.
+        History,
+        /// The tab Runs.
+        Runs,
     }
     /// The draft of a video: its state, and the link of its page.
     pub struct TopBarDraft {
@@ -1438,13 +1449,14 @@ data! {
         pub date: String,
         pub commit: String,
     }
-    /// A version in the History tab: its changes in one line.
+    /// A version in the History tab.
     pub struct VersionRow {
         #[serde(flatten)]
         pub version: PublishedVersion,
         /// The name of the draft that the version published.
         pub draft_name: String,
-        pub summary: String,
+        /// What it changes from the version before it. Null: it is the first one.
+        pub changes: Option<ChangeCounts>,
     }
     /// A place in the code of a project: a folder or a file, at a ref.
     pub struct CodeLocation {
@@ -2016,18 +2028,10 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub video: VideoChange,
-        pub from: DiffFrom,
+        /// The draft or the version that has it.
+        pub from: TopBarLevel,
         pub base: Base,
     }
-    /// The draft or the version that a page of a diff belongs to.
-    pub struct DiffFrom {
-        pub kind: DiffFromKind,
-        /// The name of the draft, or "version 3".
-        pub name: String,
-        pub href: String,
-    }
-    /// What a page of a diff belongs to.
-    pub enum DiffFromKind { Draft, Version }
     /// The code browser of a project.
     pub struct CodeProps {
         pub bar: TopBarData,

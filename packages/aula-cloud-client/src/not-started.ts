@@ -11,6 +11,3 @@ export const START_MS = 10_000;
 /** The classes of the error: it covers the frame. */
 export const NOT_STARTED =
   "not-started absolute inset-0 m-0 flex items-center justify-center bg-black px-4 text-center text-white";
-
-/** The text of the error. `fix` says what the person can do. */
-export const notStarted = (fix: string): string => `The video did not start. ${fix}`;

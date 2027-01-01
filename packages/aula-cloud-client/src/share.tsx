@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Share } from "./generated/contract.ts";
 import { BAR_BUTTON } from "./top-bar.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
+import { fill } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function ShareButton({
@@ -29,11 +30,11 @@ export function ShareButton({
         {...(large === true ? { size: "lg" } : { className: BAR_BUTTON })}
         onClick={() => setOpen(true)}
       >
-        Share
+        {strings.video.share}
       </Button>
       <LayerDialog open={open} onOpenChange={setOpen}>
         <LayerDialog.Content>
-          <LayerDialog.Title>Share {title}</LayerDialog.Title>
+          <LayerDialog.Title>{fill(strings.video.shareTitle, { title })}</LayerDialog.Title>
           <LayerDialog.Description>
             <span className="flex flex-wrap items-center gap-2">
               <VisibilityBadge strings={strings} visibility={share.visibility} />
@@ -41,14 +42,18 @@ export function ShareButton({
             </span>
           </LayerDialog.Description>
           <LayerDialog.Body>
-            <ClipboardText className="contain-inline-size" text={share.link} labels={{ copyAction: "Copy the link" }} />
+            <ClipboardText
+              className="contain-inline-size"
+              text={share.link}
+              labels={{ copyAction: strings.video.copyLink }}
+            />
             {share.embed != null && (
               <>
-                <p className="mt-4 mb-2 text-kumo-subtle">Show the video on another site</p>
+                <p className="mt-4 mb-2 text-kumo-subtle">{strings.video.onAnotherSite}</p>
                 <ClipboardText
                   className="contain-inline-size"
                   text={share.embed}
-                  labels={{ copyAction: "Copy the code of the player" }}
+                  labels={{ copyAction: strings.video.copyPlayer }}
                 />
               </>
             )}

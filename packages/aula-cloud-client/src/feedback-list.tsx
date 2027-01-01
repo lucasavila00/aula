@@ -94,7 +94,7 @@ function Sentences({
           <LayerCard key={items[0]?.id} render={<li />} className={`flex gap-4 upto640:flex-col ${CARD}`}>
             {goTo != null && (
               <div className="w-18 flex-none pt-0.5">
-                <GoTo to={goTo} />
+                <GoTo strings={strings} to={goTo} />
               </div>
             )}
             <ul className="m-0 min-w-0 flex-1 list-none p-0">

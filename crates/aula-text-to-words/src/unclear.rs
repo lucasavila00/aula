@@ -3,7 +3,8 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::forms::{self, Found};
+use crate::facts::Facts;
+use crate::forms;
 
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,12 +26,12 @@ pub enum Why {
 pub(crate) enum No {
     /// The text is not the form of this row.
     OtherForm,
-    /// It is the form of this row, and it has a reading that the row cannot write.
+    /// It is the form of this row, and its one reading is not written.
     Refused(Refusal),
 }
 
 /// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,
     pub(crate) fix: [&'static str; 3],
@@ -63,20 +64,22 @@ refusals! {
         ["write the words that a person says", "write the words that a person says", "write the words that a person says"];
     SLASH: "`/` has more than one meaning: a fraction, a date or a choice",
         [r#"write the words, for example "twenty four hours a day" or "he or she", or a fraction sign such as "½""#,
-         r#"write the words, for example "vinte e quatro horas por dia" or "ele ou ela", or a fraction sign such as "½""#,
-         r#"write the words, for example "veinticuatro horas al día" or "él o ella", or a fraction sign such as "½""#];
+         r#"write the words, for example "vinte e quatro horas por dia" or "ele ou ela", or the words of a fraction, such as "meia xícara""#,
+         r#"write the words, for example "veinticuatro horas al día" or "él o ella", or the words of a fraction, such as "media taza""#];
     FRACTION: "`/` between two numbers is a fraction or a date",
-        [r#"write "⅓" or "one third" for a fraction, or "5 March" for a date"#,
-         r#"write "½ xícara", "meia xícara" or "um terço" for a fraction, or "5 de março" for a date"#,
-         r#"write "½ taza", "media taza" or "un tercio" for a fraction, or "5 de marzo" for a date"#];
+        [r#"write "⅓" or "one third" for a fraction, or "March 5th" for a date"#,
+         r#"write "meia xícara" or "um terço" for a fraction, or "5 de março" for a date"#,
+         r#"write "media taza" or "un tercio" for a fraction, or "5 de marzo" for a date"#];
+    DAY_FIRST: "the day before the month has \"the\" or not, or it counts what is after the month",
+        [r#"write "May 2, 2020" or "May 2nd", or the words, for example "the second of May""#, "write the words", "write the words"];
     HYPHEN: "a hyphen between numbers has more than one meaning: a range, a score, a difference or a code",
-        [r#"write "10–20" (an en dash) or "ten to twenty" for a range, or the words, for example "ten minus twenty""#,
+        [r#"write "10 to 20" or "ten to twenty" for a range, or the words, for example "ten minus twenty""#,
          r#"write "10–20" (an en dash) or "dez a vinte" for a range, or the words, for example "dez menos vinte""#,
          r#"write "10–20" (an en dash) or "diez a veinte" for a range, or the words, for example "diez menos veinte""#];
     DOWN: "the second number of a range must be larger than the first one: this can be a score or a vote",
         [r#"write the words, for example "four to nil""#, r#"write the words, for example "quatro a zero""#, r#"write the words, for example "cuatro a cero""#];
     TOUCHING: "letters that touch a number have more than one meaning: a unit, a name or a short word",
-        [r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "five minutes""#,
+        [r#"write the words, for example "five metres", "five million" or "five minutes""#,
          r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#,
          r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#];
     CODE: "the number of a name or a code is read as one number or digit by digit",
@@ -103,9 +106,9 @@ refusals! {
     // Only Spanish refuses it. The other languages have the two readings.
     CROSS: "a cross between two numbers is \"times\" or \"by\"", ["", "", r#"write "tres por cuatro""#];
     MIDDLE_SIGN: "the sign can belong to each of the two numbers",
-        [r#"write a comma or a word between them, for example "in 2020 it was $20""#,
-         r#"write a comma or a word between them, for example "em 2020 custou US$ 20""#,
-         r#"write a comma or a word between them, for example "en 2020 costó US$ 20""#];
+        [r#"write a comma or a word between them, for example "in May 2020 it was 20 dollars""#,
+         r#"write a comma or a word between them, for example "em maio de 2020 custou US$ 20""#,
+         r#"write a comma or a word between them, for example "en mayo de 2020 costó US$ 20""#];
     COLON: "a colon between numbers is a ratio, a score, a verse or a time",
         [r#"write a time as "9:30 am" or "nine thirty", and another meaning in words, for example "three to two""#,
          r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
@@ -115,22 +118,22 @@ refusals! {
          r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bytes""#,
          r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bytes""#];
     DOLLAR: "`$` is the sign of more than one currency",
-        [r#"write "US$ 20""#, r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
+        ["", r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
     TWICE: "the money is written twice, as a sign and as a word",
-        [r#"write "$5 million""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
+        [r#"write "5 million dollars""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
     TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 h""#, r#"write "14h30" or "14,5 h""#];
     SIDE: "numbers side by side are a telephone number, a list or one number",
         [r#"write each digit as a word, or a comma between two numbers"#, r#"write each digit as a word, or a comma between two numbers"#,
          r#"write each digit as a word, or a comma between two numbers"#];
     SHORT_MONTH: "the short form of a month is read in more than one way",
-        [r#"write the full word, for example "5 November""#, r#"write the full word, for example "5 de novembro""#, r#"write the full word, for example "5 de noviembre""#];
+        [r#"write the full word, for example "November 5th""#, r#"write the full word, for example "5 de novembro""#, r#"write the full word, for example "5 de noviembre""#];
     SHORT_DAY: "the short form of a day is also a word",
         [r#"write the full word, for example "Friday""#, r#"write "sexta-feira""#, r#"write "viernes""#];
     FACTORIAL: "`!` is a factorial or a loud end",
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
     INCHES: "the mark after the number is inches, minutes or a quotation mark",
         [r#"write the word, for example "twelve inches""#, r#"write the word, for example "doze polegadas""#, r#"write the word, for example "doce pulgadas""#];
-    ROMAN: "a Roman number after a name is \"the third\" or \"three\"",
+    ROMAN: "a Roman number is \"the third\" or \"three\", and `I` is also a letter",
         [r#"write the words, for example "Napoleon the Third" or "Rocky two""#,
          r#"write the words, for example "Napoleão terceiro" or "Pio doze""#,
          r#"write the words, for example "Napoleón tercero" or "Alfonso trece""#];
@@ -138,30 +141,34 @@ refusals! {
         [r#"write the number, for example "Class 10", or the word "letter" before a letter"#,
          r#"write the number, for example "Classe 10", or the word "letra" before a letter"#,
          r#"write the number, for example "Clase 10", or the word "letra" before a letter"#];
+    WORLD_WAR: "`I` is the number of the war or the word \"I\"",
+        [r#"write "World War One""#, "write the words", "write the words"];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
         [r#"write the word, for example "Monday to Friday""#, r#"write the word, for example "de segunda a sexta""#, r#"write the word, for example "de lunes a viernes""#];
     IMPOSSIBLE: "this date or time does not exist",
-        [r#"write a correct one, for example "2 May 2020""#, r#"write a correct one, for example "2 de maio de 2020""#, r#"write a correct one, for example "2 de mayo de 2020""#];
+        [r#"write a correct one, for example "May 2, 2020""#, r#"write a correct one, for example "2 de maio de 2020""#, r#"write a correct one, for example "2 de mayo de 2020""#];
     ENDING: "the ending is not the one of this number",
-        [r#"write "21st", "22nd", "23rd" or "24th""#, r#"write "1º" or "1ª""#, r#"write "1.º" or "1.ª""#];
+        [r#"write "21st", "22nd", "23rd" or "24th""#, r#"write "1º" or "1ª""#, r#"write "1er", "2.º" or "1.ª""#];
     VERSION_DATE: "it is a date or a version",
-        [r#"write the month as a word, for example "19 December 1986", or "v19.12.86""#,
+        [r#"write the month as a word, for example "December 19, 1986", or "v19.12.86""#,
          r#"write the month as a word, for example "19 de dezembro de 1986", or "v19.12.86""#,
          r#"write the month as a word, for example "19 de diciembre de 1986", or "v19.12.86""#];
     SHORT_YEAR: "a year of two digits has more than one century",
-        [r#"write the four digits, for example "2009""#, r#"write the four digits, for example "Lei nº 57/2009""#, r#"write the four digits, for example "Ley 57/2009""#];
+        [r#"write the four digits, for example "May 5, 2009""#, r#"write the four digits, for example "Lei nº 57/2009""#, r#"write the four digits, for example "Ley 57/2009""#];
     HALF_NOUN: "the noun goes between the number and the fraction",
         [r#"write the words"#, r#"write the words, for example "uma xícara e meia""#, r#"write the words, for example "una taza y media""#];
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
-        [r#"write the words, for example "half a kilometre", or "0.5 km""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
+        [r#"write the words, for example "half a kilometre", or "0.5 kilometres""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
     FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
         [r#"write the words, for example "x squared" or "Control C""#,
          r#"write the words, for example "x ao quadrado" or "Control C""#,
          r#"write the words, for example "x al cuadrado" or "Control C""#];
     DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
-        [r#"write "—" for a pause, "10–20" for a range, or the words"#,
+        [r#"write "—" for a pause, "10 to 20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#];
+    PAIR: "a comma between two digits in brackets is a decimal or a pair",
+        [r#"write the words"#, r#"write "dois e dois" for a pair, or the words of the decimal"#, r#"write "dos y dos" for a pair, or the words of the decimal"#];
     SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
         ["write the full word", "write the full word", "write the full word"];
 }
@@ -172,7 +179,7 @@ pub(crate) struct Refused {
     pub(crate) languages: &'static [Language],
     pub(crate) refusal: Refusal,
     /// What to write for this text, in place of the fix of `refusal`.
-    pub(crate) write: fn(&Found<'_>) -> Option<String>,
+    pub(crate) write: fn(&str, &Facts) -> Option<String>,
     /// Some written examples, with spaces between them when they are one word.
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) example: &'static str,
@@ -186,17 +193,23 @@ const fn refused(
     refusal: Refusal,
     example: &'static str,
 ) -> Refused {
-    Refused { pattern, languages, refusal, write: |_| None, example }
+    Refused { pattern, languages, refusal, write: |_, _| None, example }
 }
 
 impl Refused {
-    const fn write(self, write: fn(&Found<'_>) -> Option<String>) -> Refused {
+    const fn write(self, write: fn(&str, &Facts) -> Option<String>) -> Refused {
         Refused { write, ..self }
     }
 }
 
 /// The forms with a message of their own. A row has no reading: when a rule reads the same text, its message is not used.
 pub(crate) const REFUSED: &[Refused] = &[
+    refused(
+        r"[1-9][0-9]?(?:–[1-9][0-9]?)? {MONTH}(?:,? {Y})?",
+        &[English],
+        DAY_FIRST,
+        "2 May 2020",
+    ),
     refused(r"{N}-(?:{N}|0[0-9]+)(?:-[0-9]+)*", ALL, HYPHEN, "10-20"),
     refused(r"[1-9]/[1-9][0-9]?", ALL, FRACTION, "1/3"),
     refused(r"[{A}0-9.,ªº%°'’-]+(?:/[{A}0-9.,'’-]+)*/[{A}0-9.,'’-]*[{A}0-9²³]", ALL, SLASH, "24/7"),
@@ -209,6 +222,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
+    refused(r"{MONEY} ?{N}(?: ?{SCALE})?(?: de)? {MONEY_NAME}", ALL, TWICE, "€20 euro"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
@@ -221,3 +235,37 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];
+
+/// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`. `before` has the written words before it.
+pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> Option<Refusal> {
+    let is_digit = |c: char| c.is_ascii_digit();
+    let is_pair =
+        matches!(text.as_bytes(), [a, b',', b] if a.is_ascii_digit() && b.is_ascii_digit());
+    if is_pair && lead.contains('(') && trail.contains(')') {
+        return Some(PAIR);
+    }
+    let mark = trail.chars().next()?;
+    let mut letters = text.chars();
+    // "Press Z!" has the name of a key. A factorial has a small letter.
+    let letter = letters
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() && !"aeoy".contains(c) && letters.next().is_none());
+    if mark == '!' && !lead.contains('¡') && (letter || text.chars().all(is_digit)) {
+        return Some(FACTORIAL);
+    }
+    (text.ends_with(is_digit) && is_open_quote(before, lead, mark)).then_some(INCHES)
+}
+
+/// True for `12"`: the quotation mark `quote` closes nothing.
+fn is_open_quote(before: &[&str], lead: &str, quote: char) -> bool {
+    let count = |marks: &str| {
+        let words = before.iter().flat_map(|word| word.chars()).chain(lead.chars());
+        words.filter(|c| marks.contains(*c)).count()
+    };
+    match quote {
+        '"' => count("\"").is_multiple_of(2),
+        '”' => count("“") <= count("”"),
+        '\'' | '’' => count("‘") == 0 && !lead.contains('\''),
+        _ => false,
+    }
+}

@@ -932,8 +932,8 @@ mod server_tests {
     fn a_word_with_a_reading_keeps_its_spelling_and_its_place_is_after_the_words_of_the_numbers() {
         for (text, said, ipa) in [
             (
-                "It takes 50 ms at 2 May 2020.",
-                "It|takes||fifty milliseconds|at|the second of|May|twenty twenty.",
+                "It takes 50% at May 2, 2020.",
+                "It|takes|fifty percent|at|May||the second, twenty twenty.",
                 &[][..],
             ),
             // A word of the author, with its marks, after a number of two words.
@@ -1163,16 +1163,13 @@ mod tests {
     #[test]
     fn no_digit_gets_past_the_lexicon() {
         for (text, front_end) in [
+            ("It costs $1, 3.5 seconds, v1.2 and 1,024 files in May 2024.", FrontEnd::British),
             (
-                "It costs $1.5 million, 3.5 seconds, v1.2 and 1,024 files in 2024.",
-                FrontEnd::British,
-            ),
-            (
-                "Custa R$ 3,5 milhões, 1.024 arquivos em 2024, às 9h30 de 02/12/2026.",
+                "Custa R$ 3,5 milhões, 1.024 arquivos em maio de 2024, às 9h30 de 02/12/2026.",
                 FrontEnd::Portuguese,
             ),
             (
-                "Cuesta US$ 3,5 millones, 1024 archivos en 2024, a las 9h30 del 02/12/2026.",
+                "Cuesta US$ 3,5 millones, 1024 archivos en mayo de 2024, a las 9h30 del 02/12/2026.",
                 FrontEnd::Spanish,
             ),
         ] {

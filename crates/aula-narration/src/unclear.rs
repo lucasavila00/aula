@@ -64,7 +64,8 @@ fn is_pause(c: char) -> bool {
 /// The written words `words` of a sentence, with a comma in the place of each part that has no clear words. The mark of a
 /// sentence that ends before the last word is a comma too.
 pub(crate) fn silenced(mut words: Vec<String>, front_end: FrontEnd) -> Vec<String> {
-    // The words beside a part decide how a number is read, so the rest is read again. Each turn takes a word or a mark away.
+    // A part can have the opening quotation mark of `"3/4 was 12"`. Without it, `12"` is not clear too, so the rest is read
+    // again. Each turn takes a word or a mark away.
     loop {
         let read: Vec<&str> = words.iter().map(String::as_str).collect();
         let parts = unread_words(&read, front_end);
@@ -220,7 +221,7 @@ pub struct UnclearWord {
 impl UnclearWord {
     fn new(word: &str, message: String) -> Self {
         let warning = Diagnostic::warning(message).code(SOUND_CODE).hint(
-            "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
+            "aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time",
         );
         Self { word: word.to_owned(), warning }
     }

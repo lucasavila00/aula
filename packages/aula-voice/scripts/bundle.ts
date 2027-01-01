@@ -51,7 +51,7 @@ const files = {
   ),
 };
 writeFileSync(join(DIST, "index.js"), await bundled("index.ts", files, false));
-const notices = ["aula-text-to-words-NOTICE.txt", "aula-voice-g2p-NOTICE.txt", "rust-crates-LICENSES.txt"];
+const notices = ["aula-voice-g2p-NOTICE.txt", "rust-crates-LICENSES.txt"];
 const texts = notices.map((name) => {
   const file = NOTICE_FILES[name];
   if (file == null) throw new Error(`aula-engine has no file ${name}`);

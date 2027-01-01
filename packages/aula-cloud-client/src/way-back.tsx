@@ -17,7 +17,7 @@ type Row = "issue" | "comment";
 /** The way from a row to its paragraph in the video, and back. When the top of the video is not in the window,
  * `go` moves the page there too. `button` then goes back to the same place in the list: it is in the first line
  * below the video. */
-export function useWayBack() {
+export function useWayBack({ video }: CloudStrings) {
   /** Where the page was before it moved to the video, the button of the paragraph, and what its row is. */
   const [left, setLeft] = useState<
     { readonly top: number; readonly button: HTMLElement; readonly row: Row } | null | undefined
@@ -46,7 +46,7 @@ export function useWayBack() {
     button:
       left == null ? null : (
         <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
-          Back to the {left.row}
+          {left.row === "issue" ? video.backToIssue : video.backToComment}
         </Button>
       ),
   };

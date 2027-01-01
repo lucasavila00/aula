@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{DoneBy, DraftState, RunState};
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
@@ -16,6 +17,7 @@ use serde::de::IntoDeserializer as _;
 use serde::de::value::{self, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::types::Json;
 use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 
 use crate::Store;
@@ -242,8 +244,8 @@ pub struct StoredVersion {
     pub published_by: String,
     /// The time of the commit of `main`.
     pub published_at: DateTime<Utc>,
-    /// What it changed, in one line.
-    pub summary: String,
+    /// What it changed from the version before it. `None`: it is the first one.
+    pub changes: Option<Json<ChangeCounts>>,
 }
 
 /// The rows of `versions` of the end of a query.
@@ -253,7 +255,7 @@ macro_rules! versions {
             StoredVersion,
             r#"SELECT number, "commit" AS "commit: CommitColumn", draft, source AS "source: CommitColumn", title,
                  (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
-                 published_at, summary
+                 published_at, changes AS "changes: Json<ChangeCounts>"
                FROM versions "# + $end
             $(, $value)*
         )

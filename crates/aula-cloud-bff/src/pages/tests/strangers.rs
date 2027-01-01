@@ -1138,8 +1138,8 @@ impl Finance {
                SELECT $1, branch, revisions.number, revisions."commit", subject, pushed_by, pushed_at
                FROM revisions JOIN versions ON versions.project = revisions.project AND draft = branch
                WHERE revisions.project = $2 AND versions."commit" = $3"#,
-            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
-               SELECT $1, number, "commit", draft, source, title, published_by, published_at, summary
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, changes)
+               SELECT $1, number, "commit", draft, source, title, published_by, published_at, changes
                FROM versions WHERE project = $2 AND "commit" = $3"#,
         ] {
             sqlx::query(copy)

@@ -7,6 +7,7 @@ use std::fmt::{self, Display, Formatter};
 use aula_contract::{BuildPlaylist, SiteVideo};
 use aula_diagnostic::plural;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// `sites/<hash>`: the videos and the playlists of a build that passed.
 #[derive(Debug, Deserialize, Serialize)]
@@ -195,7 +196,7 @@ impl SiteDiff<'_> {
 }
 
 /// What a version changes, in numbers.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize, TS)]
 pub struct ChangeCounts {
     /// The videos that it adds.
     pub added: usize,

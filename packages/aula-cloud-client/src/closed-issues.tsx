@@ -22,7 +22,7 @@ export function useVideoIssues(
   { count, page }: ClosedIssues,
 ) {
   const { search, value, onChange, onCursor } = useServerList(capabilities, {
-    name: "Search issues",
+    name: strings.issues.search,
     views: ISSUE_VIEWS,
     only: ["closed"],
   });
@@ -32,11 +32,11 @@ export function useVideoIssues(
     closed: page?.items,
     /** `open`: the number of the open issues that the search keeps. */
     choiceWith: (open: number): ListChoice<IssueView> => ({
-      name: "Which issues",
+      name: strings.issues.which,
       value,
       options: [
-        { id: "open", word: "Open", count: open },
-        { id: "closed", word: "Closed", count },
+        { id: "open", word: strings.issues.views.open, count: open },
+        { id: "closed", word: strings.issues.views.closed, count },
       ],
       onChange,
     }),
@@ -80,7 +80,7 @@ export function ClosedList({
   /** The video above the list. */
   readonly video: BelowVideo;
 }) {
-  if (closed.length === 0) return <EmptyList strings={strings} search={search} title="No closed issue" />;
+  if (closed.length === 0) return <EmptyList strings={strings} search={search} title={strings.issues.none.closed} />;
   return (
     <FeedbackList
       capabilities={capabilities}
