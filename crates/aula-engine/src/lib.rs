@@ -2500,7 +2500,7 @@ impl Guest for Component {
         thrown::stack_frames(&stack)
     }
     fn ends_sentence(text: String) -> bool {
-        aula_script::sentences::ends_sentence(&text)
+        aula_text_to_words::ends_sentence(&text)
     }
     fn matches_glob(pattern: String, path: String) -> bool {
         glob_match::glob_match(&pattern, &path)

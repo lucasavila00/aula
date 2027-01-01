@@ -60,7 +60,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("decimal with a point", r"(?P<a>[0-9]{1,3})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
     form("number and scale", r"(?P<n>{N}) (?P<scale>{LONG_SCALE})", PT_ES, scaled, (Portuguese, "200 mil mulheres", "duzentas mil mulheres")),
     form("number with a sign", r"(?P<sign>[<>≤≥≈~±+−-])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
-    form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})*)", EN, english_ordinals, (English, "22nd", "twenty second")),
+    form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "22nd", "twenty second")),
     form("ordinal", r"(?P<n>[1-9][0-9]{0,2})(?P<end>\.?[ºª])", PT_ES, ordinals, (Portuguese, "2ª", "segunda")),
     form("ordinal", r"(?P<n>[1-9][0-9]{0,2})(?P<end>\.?er|ero|ro|do|to|mo|vo|no|ra|da|ta|ma|va|na)", ES, ordinals, (Spanish, "3er", "tercer")),
     form("fraction", r"(?P<n>{I})? ?(?P<x>[{FR}])", ALL, fraction, (English, "2½", "two and a half")),
@@ -89,11 +89,11 @@ pub(crate) const FORMS: &[Form] = &[
     form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
-    form(WORDS, r"{W}(?:(?:--|[-—]){W})*-?", ALL, words, (English, "well-known", "well-known")),
+    form(WORDS, r"{W}(?:(?:--|—){W})*-?", ALL, words, (English, "well-known", "well-known")),
     form("name with a number", r"[{A}]+(?:[0-9]{1,2}[A-Z]+)*[0-9]{1,2}[A-Z]*", ALL, name, (English, "B12", "B twelve")),
-    form("name with a number", r"[{A}]{2,}(?:-[{A}]+)*-[0-9]{1,2}(?:-{W})*", ALL, name, (English, "COVID-19", "COVID nineteen")),
-    form("compound", r"(?P<n>{N})(?:[-–](?P<n2>{N}))?-(?P<w>[{A}]{2,}(?:-[{A}]+)*)(?:-(?P<z>[0-9]{1,2}))?", EN, compound, (English, "20-year-old", "twenty year old")),
-    form("compound", r"(?P<w>{W})-(?P<n>[0-9]{1,2})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})*)", EN, english_ordinals, (English, "mid-19th-century", "mid nineteenth century")),
+    form("name with a number", r"[{A}]['’]?{W}-[0-9]{1,2}(?:-{W})?", ALL, name, (English, "COVID-19", "COVID nineteen")),
+    form("compound", r"(?P<n>{N})(?:[-–](?P<n2>{N}))?-(?P<w>[{A}]['’]?{W})(?:-(?P<z>[0-9]{1,2}))?", EN, compound, (English, "20-year-old", "twenty year old")),
+    form("compound", r"(?P<w>{W})-(?P<n>[0-9]{1,2})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "mid-19th-century", "mid nineteenth century")),
     form("version", r"(?P<v>v?)(?P<n>[0-9]{1,2}(?:\.[0-9]{1,3}){0,3})", ALL, version, (English, "v1.4", "version one point four")),
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
     form("initials", r"(?:[A-Z]\.)+[A-Z]\.", ALL, initials, (English, "U.S. law", "U S law")),
@@ -162,7 +162,8 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{UNIT}", r"[A-Za-zµμΩ°º%‰][A-Za-zµμΩ°º%‰·]*[²³]?(?:/[{A}Ωµμ]+[²³]?)*".to_string()),
         ("{N}", facts.number.to_string()),
         ("{I}", facts.whole.to_string()),
-        ("{W}", r"[{A}]+(?:['’][{A}]+)*".to_string()),
+        // A word: letters, with a hyphen, an apostrophe or the two between them ("man-o'-war").
+        ("{W}", r"[{A}]+(?:(?:['’]-?|-['’]?)[{A}]+)*".to_string()),
         ("{A}", "A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ".to_string()),
         ("{Y}", r"(?:1[0-9]{3}|20[0-9]{2})".to_string()),
         ("{H}", r"(?:[01]?[0-9]|2[0-3])".to_string()),
@@ -570,7 +571,8 @@ fn english_ordinals(found: &Found<'_>) -> Result<String, No> {
         return unclear::ENDING.refuse(English);
     }
     let words = format!(
-        "{before} {}{}",
+        "{} {}{}",
+        before.replace('-', " "),
         english_ordinal(number.whole),
         found.part("more").replace('-', " ")
     );
@@ -732,6 +734,12 @@ fn range(found: &Found<'_>) -> Result<String, No> {
 /// The words and the gender of a unit or a rate: `m/s²`, `mg/dose`.
 pub(crate) fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(String, Gender)> {
     let language = facts.language;
+    // The name of the unit is a word of the author, and no sign: "a 16 bit format".
+    if let Some(unit) = unit(symbol, language)
+        && [&unit.one, &unit.many].iter().any(|name| *name == symbol)
+    {
+        return Some((symbol.to_string(), unit.gender));
+    }
     let mut out: Vec<String> = vec![];
     let mut gender = Masculine;
     for (at, part) in symbol.split('/').enumerate() {
@@ -805,13 +813,13 @@ fn quantity(found: &Found<'_>) -> Result<String, No> {
     let article =
         facts.language == English && matches!(&*found.word_before().to_lowercase(), "a" | "an");
     let one = number.is_one(facts.language) || article;
+    let of =
+        if number.ends_in_noun(facts.language) && !"%‰".contains(symbol) { " de" } else { "" };
     let (unit, gender) = quantity_unit(symbol, one, facts).ok_or(OtherForm)?;
-    let mut out = found.facts.sign_before(found.part("sign")) + &first.words(facts, gender);
+    let mut out = facts.sign_before(found.part("sign")) + &first.words(facts, gender);
     if let Some(second) = &second {
         out = format!("{out} {} {}", facts.to, second.words(facts, gender));
     }
-    let of =
-        if number.ends_in_noun(facts.language) && !"%‰".contains(symbol) { " de" } else { "" };
     Ok(format!("{out}{of} {unit}"))
 }
 

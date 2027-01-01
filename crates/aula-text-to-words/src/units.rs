@@ -205,10 +205,9 @@ const JOINED: [(&str, [&str; 3]); 14] = [
     ("ml", ["millilitre", "mililitro", "mililitro"]),
 ];
 
-/// A unit that is also a letter or a word: `5 A`, `16 K`, `5 bar`.
+/// A unit that is also a letter, or the short form of a scale: `5 A`, `16 K`. In Spanish, "ha" is also a verb: "2020 ha".
 pub(crate) fn is_letter_or_word(symbol: &str, language: Language) -> bool {
-    matches!(symbol, "A" | "B" | "K" | "T" | "bar")
-        || symbol == "ha" && language == Language::Spanish
+    matches!(symbol, "A" | "B" | "K" | "T") || symbol == "ha" && language == Language::Spanish
 }
 
 /// A unit that has one meaning with no number before it.

@@ -66,9 +66,15 @@ impl Model {
         ))
     }
 
-    /// The phonemes of `text` from the G2P.
+    /// The phonemes of `text` from the G2P, which reads one sentence at a time.
     fn read(&self, text: &str) -> String {
-        self.0.reads(|model| model.reader().phonemes(text)).unwrap()
+        let words = aula_timing::words(text);
+        let starts = aula_text_to_words::sentence_starts(&words);
+        let ends = starts.iter().skip(1).copied().chain([words.len()]);
+        let read = |(&start, end): (&usize, usize)| {
+            self.0.reads(|model| model.reader().phonemes(&words[start..end].join(" "))).unwrap()
+        };
+        starts.iter().zip(ends).map(read).collect::<Vec<_>>().join(" ")
     }
 
     /// The phonemes and the token ids that the voice gets for `text`, with the pads.

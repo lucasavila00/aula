@@ -717,3 +717,64 @@ fn the_documentation_has_the_tables() {
         assert!(documentation.contains(&table), "The crate doc needs this table:\n{table}");
     }
 }
+
+/// A symbol that is the name of its unit is a word of the author: "16 bit" is no "16 bits". A sign gets its word: "16 GB".
+#[test]
+fn a_unit_that_is_a_word_stays_itself() {
+    let mut words = vec![];
+    for language in LANGUAGES {
+        for symbol in units::symbols(language) {
+            let unit = units::unit(&symbol, language).unwrap();
+            if symbol != unit.one && symbol != unit.many {
+                continue;
+            }
+            for number in ["1", "2", "16", "2,000,000", "1–2"] {
+                let text = format!("{number} {symbol}");
+                let Ok(said) = read(&text, language) else { continue };
+                assert_eq!(said.rsplit(' ').next(), Some(&*symbol), "{text}");
+            }
+            for number in ["1", "2", "16"] {
+                let text = format!("{number} {symbol}");
+                assert!(says(&text, language).ends_with(&format!(" {symbol}")), "{text}");
+            }
+            words.push((language, symbol));
+        }
+    }
+    let want = [(English, "bar"), (English, "bit"), (Portuguese, "mol"), (Portuguese, "bar")];
+    let want = want.into_iter().chain([(Portuguese, "bit"), (Spanish, "mol")]);
+    let want = want.chain([(Spanish, "bar"), (Spanish, "bit")]);
+    assert_eq!(words, want.map(|(language, one)| (language, one.to_string())).collect::<Vec<_>>());
+    for (text, language, words) in [
+        ("bf16 is another 16 bit format.", English, "bf sixteen is another sixteen bit format."),
+        ("8 bit integers, 64 bit floats", English, "eight bit integers, sixty four bit floats"),
+        ("2½ bit, 8–16 bit", English, "two and a half bit, eight to sixteen bit"),
+        ("16 bits at 8 bit/s", English, "sixteen bits at eight bits per second"),
+        ("a 16 GB stick, 5 kbit", English, "a sixteen gigabyte stick, five kilobits"),
+        ("Um formato de 16 bit a 5 bar.", Portuguese, "Um formato de dezesseis bit a cinco bar."),
+        ("Un formato de 16 bit a 5 bar.", Spanish, "Un formato de dieciséis bit a cinco bar."),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+}
+
+/// A word has its hyphens and its apostrophes in any place, in each form that has a word.
+#[test]
+fn an_apostrophe_beside_a_hyphen_is_in_the_word() {
+    for language in LANGUAGES {
+        for text in
+            ["a man-o'-war comes", "Will-o’-the-wisp", "rock-'n'-roll", "(cat-o'-nine-tails)"]
+        {
+            assert_eq!(says(text, language), text);
+        }
+    }
+    for (text, words) in [
+        ("man-o'-war-12", "man o' war twelve"),
+        ("a 3-man-o'-war fleet", "a three man o' war fleet"),
+        ("a 19th-man-o'-war", "a nineteenth man o' war"),
+        ("Friday-the-13th", "Friday the thirteenth"),
+        ("β-man-o'-war", "beta man-o'-war"),
+        ("rock-'n'-roll&jazz", "rock-'n'-roll and jazz"),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+}

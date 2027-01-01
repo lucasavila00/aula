@@ -89,6 +89,37 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }
 
+/// The captions and the speech of a video cut the written text. The words of a number start with a small letter.
+#[test]
+fn the_written_text_gives_the_sentences() {
+    for (language, text, want) in [
+        (
+            Language::English,
+            "Codes vary. 404 means the page is gone.",
+            &["Codes vary.", "four hundred and four means the page is gone."][..],
+        ),
+        (
+            Language::English,
+            "See vol. 2, p. 12. 3 remain.",
+            &["See volume two, page twelve.", "three remain."],
+        ),
+        (Language::English, "It ends. aula starts.", &["It ends.", "aula starts."]),
+        (Language::English, "1. open the file", &["one. open the file"]),
+        (
+            Language::Portuguese,
+            "Os códigos variam. 12 é o maior. Veja o art. 5.",
+            &["Os códigos variam.", "doze é o maior.", "Veja o artigo cinco."],
+        ),
+        (
+            Language::Spanish,
+            "Los códigos varían. 12 es el mayor. Mira la pág. 12.",
+            &["Los códigos varían.", "doce es el mayor.", "Mira la página doce."],
+        ),
+    ] {
+        assert_eq!(inputs(text, language), want);
+    }
+}
+
 /// The small model reads each letter as itself, so the words of the phonemes are those of the text.
 #[test]
 fn each_phoneme_has_its_word_of_the_text() {
@@ -118,9 +149,6 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("a [b](/x/)-c d", "a x-c d"),
         ("a b-[c](/x y/)-d", "a b-x y-d"),
         ("[a](/x/) [b](/y/) [c](/z/)", "x y z"),
-        // The sentences are read one by one.
-        ("a b. [c](/x/)? — d", "a b. x? — d"),
-        ("a b. [c](/x/) d", "a b. x d"),
         ("[Б](/x/) a", "x a"),
         // The model reads the letters of the word, and another word when it has none.
         ("a [__b__](/x/), c", "a x, c"),
@@ -242,33 +270,39 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}")
         };
-        // The model of Python gets the text as words.
-        let text = &inputs(text, language).join(" ");
-        let reading = read(&mut g2p, text).unwrap();
-        let guesses = reading.guesses.iter().map(|g| {
+        // The model of Python gets the text as words, one sentence at a time.
+        let sentences = inputs(text, language);
+        let readings = sentences.iter().map(|one| read(&mut g2p, one).unwrap());
+        let readings: Vec<TextReading> = readings.collect();
+        let guesses = readings.iter().flat_map(|one| &one.guesses).map(|g| {
             let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };
             format!("{doubt} {} {}", g.word, g.phonemes)
         });
         assert_eq!(guesses.collect::<Vec<_>>().join("|"), doubts, "{text}");
-        assert_eq!(reading.phonemes, want, "{text}");
-        // Beside another script the model can cut a word in two.
-        if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
-            continue;
-        }
-        // A word with no small vowel ("XXI", "fps") can have the sounds of more than one word.
-        let words = text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic));
-        for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c))) {
-            let at = word.as_ptr() as usize - text.as_ptr() as usize;
-            let (before, after) = (&text[..at], &text[at + word.len()..]);
-            let got =
-                read(&mut g2p, &format!("{before}[{word}](/{given}/){after}")).unwrap().phonemes;
-            let (left, right) = got.split_once(given).unwrap();
-            // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
-            let old = want.strip_prefix(left.trim_end());
-            let old = old.and_then(|rest| rest.strip_suffix(right.trim_start())).map(str::trim);
-            count += 1;
-            if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
-                wrong.push(format!("{text}\n  {word}\n  {want}\n  {got}"));
+        let phonemes: Vec<&str> = readings.iter().map(|one| one.phonemes.as_str()).collect();
+        assert_eq!(phonemes.join(" "), want, "{text}");
+        for (text, want) in sentences.iter().zip(phonemes) {
+            // Beside another script the model can cut a word in two.
+            if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
+                continue;
+            }
+            // A word with no small vowel ("XXI", "fps") can have the sounds of more than one word.
+            let words =
+                text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic));
+            for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c)))
+            {
+                let at = word.as_ptr() as usize - text.as_ptr() as usize;
+                let (before, after) = (&text[..at], &text[at + word.len()..]);
+                let text = format!("{before}[{word}](/{given}/){after}");
+                let got = read(&mut g2p, &text).unwrap().phonemes;
+                let (left, right) = got.split_once(given).unwrap();
+                // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
+                let old = want.strip_prefix(left.trim_end());
+                let old = old.and_then(|rest| rest.strip_suffix(right.trim_start())).map(str::trim);
+                count += 1;
+                if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
+                    wrong.push(format!("{text}\n  {want}\n  {got}"));
+                }
             }
         }
     }

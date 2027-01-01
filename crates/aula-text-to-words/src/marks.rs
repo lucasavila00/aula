@@ -41,7 +41,7 @@ pub(crate) fn ends(word: &str) -> bool {
 }
 
 /// True when written word `word` can start a sentence: its first letter or digit is a capital letter or a digit.
-pub fn starts_sentence(word: &str) -> bool {
+pub(crate) fn starts_sentence(word: &str) -> bool {
     word.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| c.is_uppercase() || c.is_numeric())
 }
 
@@ -69,7 +69,7 @@ pub(crate) fn has_number(label: &str, next: &str) -> bool {
 /// True when the full stop at the end of `before` does not end a sentence: it is the point of a short word (`e.g.`,
 /// `EE. UU.`), of a title before a name, or of a label before its number (`No. 5`). A short word that can be the last one
 /// of a sentence (`Inc.`) ends it before a capital letter or a digit. `before` has two words or more when the text has them.
-pub fn is_short_word(before: &str, after: &str) -> bool {
+pub(crate) fn is_short_word(before: &str, after: &str) -> bool {
     let before = without_closing(before);
     let next = after.split_whitespace().next().unwrap_or("");
     let first = plain(next).chars().next().unwrap_or(' ');

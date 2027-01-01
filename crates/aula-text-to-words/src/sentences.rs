@@ -1,15 +1,16 @@
-//! aula's split of a cue into sentences: a voice speaks one sentence in each call
-//! (#934, ADR 59), and each voice puts the set pause between two sentences (#1009).
+//! The one split of a text into sentences: a voice speaks one sentence in each call (#934, ADR 59) and learns from
+//! texts of one sentence, each voice puts the set pause between two sentences (#1009), and a caption ends there.
 //!
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
 //! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is.
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! Before some words, the point of an abbreviation can also belong to a name ("the U.S. Army"). The split cuts there, and
-//! `aula-text-to-words` refuses the text, so nobody hears the cut.
-//! The split uses only the text of the cue, so it is the same for each voice.
+//! [`text_to_words`](crate::text_to_words) refuses the text, so nobody hears the cut.
+//! The split uses only the written text, so it is the same for each voice. The words that a person says have lost it: in
+//! "Codes vary. 404 means…", the second sentence starts with the small letter of "four hundred".
 
-use aula_text_to_words::{FINAL, is_short_word, starts_sentence, without_closing};
+use crate::marks::{FINAL, is_short_word, starts_sentence, without_closing};
 
 /// True when written word `word` ends with a final mark.
 fn has_final_mark(word: &str) -> bool {
@@ -40,8 +41,8 @@ fn is_abbreviation(word: &str, first: bool) -> bool {
     !number || factorial || (digits && first)
 }
 
-/// The first word of each sentence of a cue with the written words `words`: 0, then the word
-/// after each sentence end. None for a cue with no words.
+/// The first word of each sentence of a text with the written words `words`: 0, then the word
+/// after each sentence end. None for a text with no words.
 pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
     let mut out = Vec::new();
     if words.is_empty() {
@@ -101,7 +102,7 @@ mod tests {
         assert_eq!(split("1. open the file. 2. Close it."), [0, 4, 5]);
     }
 
-    /// `aula-text-to-words` refuses the cuts that have two meanings, so these are all the cuts that a person can hear.
+    /// `text_to_words` refuses the cuts that have two meanings, so these are all the cuts that a person can hear.
     #[test]
     fn the_point_of_a_short_word_ends_a_sentence_only_when_the_word_can_be_the_last_one() {
         let one = [

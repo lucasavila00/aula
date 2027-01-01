@@ -21,14 +21,13 @@
 //! | `narration`: `script`, with `Text`, `Texts`, `ScriptLine`, `CueKind` and `ScriptOptions` | What a video says, in order, with the silence after each part |
 //! | `narration::narration` | When each word and each sentence starts, from the lengths of the speech |
 //! | `narration::estimate`, `narration::estimate_seconds` | The same with no voice, from the speed of each language. The length of a video is then known before a voice speaks |
-//! | `sentences` | Where a sentence of a text ends. A voice speaks one sentence at a time, and the pause between two sentences is there |
 //! | `pace` | The silence around the sound of a sentence: where the sound starts and ends in the samples, and the cut with its margins. It is the same for each voice |
 //!
 //! # What it does not do
 //!
 //! | Work | Who does it |
 //! | --- | --- |
-//! | The marks and the short words of each language | `aula-text-to-words` |
+//! | Find where a sentence of a text ends | `aula-text-to-words` |
 //! | Change a text into phonemes and into speech, and find the problems of the text | `aula-narration` |
 //! | Put the sentences of a paragraph one after the other, with the place of each word in their speech | `aula-narration` |
 //! | Keep the text and the times of a chapter as data | `aula-timing` |
@@ -36,4 +35,3 @@
 
 pub mod narration;
 pub mod pace;
-pub mod sentences;

@@ -41,7 +41,7 @@ pub struct ScriptLine {
     /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so it
     /// is [`ScriptOptions::SMALLEST`] or more.
     pub pause: f64,
-    /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
+    /// The first word of each sentence ([`aula_text_to_words::sentence_starts`] of the written
     /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
     /// sound of one to the first sound of the next.
     pub sentences: Vec<usize>,
@@ -87,7 +87,7 @@ impl ScriptOptions {
 impl ScriptLine {
     /// The cue with no pauses: [`pace`] sets them.
     fn new(text: String, words: Vec<String>, kind: CueKind) -> ScriptLine {
-        let sentences = crate::sentences::sentence_starts(&aula_timing::words(&text));
+        let sentences = aula_text_to_words::sentence_starts(&aula_timing::words(&text));
         ScriptLine {
             text,
             words,
@@ -154,7 +154,7 @@ impl Text {
             let (words, sentences) = (vec![], vec![]);
             return ScriptLine { spoken, read_seconds, words, sentences, ..self.line(kind) };
         }
-        if !self.text.is_empty() && !crate::sentences::ends_sentence(&self.text) {
+        if !self.text.is_empty() && !aula_text_to_words::ends_sentence(&self.text) {
             self.text.push('.');
             if let Some(last) = self.words.last_mut() {
                 last.push('.');

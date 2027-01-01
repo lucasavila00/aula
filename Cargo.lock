@@ -222,7 +222,6 @@ dependencies = [
  "aula-contract",
  "aula-mobject",
  "aula-scene",
- "aula-script",
  "aula-text-to-words",
  "aula-timing",
 ]
@@ -439,6 +438,7 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-stage",
+ "aula-text-to-words",
  "aula-timing",
  "glob-match",
  "serde_json",
