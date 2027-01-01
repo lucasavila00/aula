@@ -22,7 +22,7 @@ It opens no file: the caller gives the text and the samples.
 
 | Concept | Why it is here |
 | --- | --- |
-| `narration`: `script`, with `Text`, `Texts`, `Line`, `Kind` and `Pauses` | What a video says, in order, with the silence after each part |
+| `narration`: `script`, with `Text`, `Texts`, `Line`, `Kind` and `Options` | What a video says, in order, with the silence after each part |
 | `narration::narration` | When each word and each sentence starts, from the lengths of the speech |
 | `narration::estimate`, `narration::estimate_seconds` | The same with no voice, from the speed of each language. The length of a video is then known before a voice speaks |
 | `sentences` | Where a sentence of a text ends. A voice speaks one sentence at a time, and the pause between two sentences is there |

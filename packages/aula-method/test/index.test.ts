@@ -290,7 +290,7 @@ test("method gives the rules of the method and which cards are spoken, and nothi
 
 test("with the method, the narrator speaks the title and not a heading, and a project can change it", async () => {
   await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({
+  const squares = AulaChapter({
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
@@ -300,7 +300,7 @@ test("with the method, the narrator speaks the title and not a heading, and a pr
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   /** The title, the heading and the paragraph: the text, and the number of words that the narrator speaks. */
   const cards = async (part: m.ThemePart) => {
-    const project = await resolvedVideo({ title: "A project", theme: part, chapters: [chapter] });
+    const project = await resolvedVideo({ title: "A project", theme: part, chapters: [squares] });
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
     const cues = narrationScript("en", videoText(project, [text], host)).flat();
