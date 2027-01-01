@@ -1,5 +1,37 @@
 # @beff/aula-cli
 
+## 0.62.1
+
+### Patch Changes
+
+- 70e0357: aula-cloud writes a script in each page of a player that says that the page runs, and shows an error when this message does not come.
+
+  **Before:** when a browser refused the frame of a player, the card in a chat and the page of a video had an empty box.
+
+  **Now:** the page of the player that aula-cloud sends says `aula-started` when it runs. When the message does not come in 10 seconds, the box says that the video did not start, and what to do. A player that starts later takes the place of the error.
+
+- da5b94e: **Before:** a short sentence of George, the English voice of aula, was often much higher than the sentences around it (aula-voice v0.0.23-george). In four lessons, 28 of 286 sentences jumped by more than 1.5 semitones.
+
+  **Now:** 4 of the 286 sentences jump (aula-voice v0.0.24-george). George learns from takes that all have the exact level of their kind of sentence. The melody inside a sentence stays. His voice file has the same size. aula makes the English speech again one time.
+
+- b47ccbe: The pace of a chapter is one Rust type, `Pace` of `aula-timing`.
+
+  **Before:** `aula-check` had a second type for the same numbers, and computed the words a minute, the share of the silence and the mean length of a shot again.
+
+  **Now:** the drawing of a chapter and the sum of a video fill these three numbers, and each command reads them. No output changes.
+
+- 9f4c845: The plan of `aula preview` is in `aula-runtime`, and no longer in `aula-check`.
+
+  **Before:** the crate of the checks also decided which pictures `aula preview` draws and on which contact sheets, and it had a second form of the timeline of a drawn chapter for this.
+
+  **Now:** the crate that runs the commands has this plan, and reads the same timeline as `aula build`. No output changes.
+
+- 7ba08be: Each tool of the MCP server of aula-cloud refuses an argument that it does not have.
+
+  **Before:** a tool dropped an argument that it did not know, with no message. An agent that called `export` with `narator` in place of `narrator` got the video with the first voice.
+
+  **Now:** the tool gives an error with the name of the wrong argument and the arguments that the tool has. The schema of each tool also says that it takes no other argument.
+
 ## 0.62.0
 
 ### Minor Changes

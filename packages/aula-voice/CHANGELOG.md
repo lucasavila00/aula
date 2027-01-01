@@ -1,5 +1,7 @@
 # @beff/aula-voice
 
+## 0.62.1
+
 ## 0.62.0
 
 ### Minor Changes
