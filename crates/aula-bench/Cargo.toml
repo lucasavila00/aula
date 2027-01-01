@@ -8,12 +8,21 @@ publish.workspace = true
 license.workspace = true
 default-run = "aula-bench"
 
+[features]
+# The binary `frame` of the tests of the golden frames and of the Manim parity.
+test-support = []
+
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
 name = "aula-bench"
 path = "src/main.rs"
+
+[[bin]]
+name = "frame"
+path = "src/bin/frame.rs"
+required-features = ["test-support"]
 
 # Serial by construction (#616): no libtest threads. See tests/alloc_peak.rs.
 [[test]]

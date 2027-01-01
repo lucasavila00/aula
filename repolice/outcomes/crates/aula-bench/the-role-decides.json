@@ -1,0 +1,12 @@
+[
+  {
+    "file": "src/bin/frame.rs",
+    "code": "fn main() -> Result<(), String> {",
+    "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+    "status": {
+      "closed": {
+        "why": "The binary `frame` is behind the feature `test-support` (`required-features = [\"test-support\"]` in `crates/aula-bench/Cargo.toml`), so a build without that feature does not make it. The tests of the golden frames and of the Manim parity build it with `--features aula-bench/test-support`."
+      }
+    }
+  }
+]

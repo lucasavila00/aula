@@ -15,6 +15,9 @@ export const RUST_TESTS: readonly string[] = [
   "test",
   "--workspace",
   ...["aula-cli", ...CLOUD_CRATES].flatMap((crate) => ["--exclude", crate]),
+  // The tests of the golden frames and of the Manim parity start the binary `frame` of aula-bench.
+  "--features",
+  "aula-bench/test-support",
   "--locked",
   "--no-fail-fast",
   ...TARGET_ARGS,

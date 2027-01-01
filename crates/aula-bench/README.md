@@ -18,12 +18,13 @@ It is a separate crate because aula does not ship it: the allocator that counts 
 
 ## What it exports
 
-It has two programs, and the module `workload`, the fixed chapter, for them and for the test of the peak memory.
+It has two programs, and the module `workload`, the fixed chapter, for them and for the test of the peak memory. Only
+for tests, with the feature `test-support`: the program `frame`.
 
 | Program | What it does | Who starts it |
 | --- | --- | --- |
 | `aula-bench` | It prints a table of the time and the allocations of each part. With `--fps <number>`, the chapter has the frames of that frame rate. | The workflow `bench.yml`, and a person |
-| `frame <scene> <width> <height> <frame>...` | It draws frames of a scene file, and writes their pixels to stdout. | The tests of the golden frames and of the Manim parity |
+| `frame <scene> <width> <height> <frame>...` | It draws frames of a scene file, and writes their pixels to stdout. | The tests of the golden frames and of the Manim parity, with the feature `test-support` |
 
 ## What it does not do
 
