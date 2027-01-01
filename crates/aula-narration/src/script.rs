@@ -17,7 +17,7 @@ use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
 use aula_timing::{SAMPLE_RATE, SayPart};
 use aula_voice_g2p::capital::{TextKind, TwoReadings};
-use aula_voice_g2p::neural::Guess;
+use aula_voice_g2p::neural::{Doubt, Guess};
 use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -372,6 +372,9 @@ impl Read {
         reader: &mut Reader<'_>,
     ) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
+        // Those of `line` can have a point of aula at the end.
+        let written = self.spoken().words;
+        let of_author: Vec<&str> = written.iter().map(String::as_str).collect();
         let mut unread = vec![];
         let mut guesses = vec![];
         let mut names = vec![];
@@ -382,7 +385,7 @@ impl Read {
         let mut unsaid = vec![];
         for sentence in line.sentence_words() {
             let start = sentence.start;
-            let errors = unread_words(&words[sentence.clone()], reader.front_end);
+            let errors = unread_words(&of_author[sentence.clone()], reader.front_end);
             // A sentence with an error has no sound.
             if errors.is_empty() {
                 match hear(&words[sentence], kind, &mut guesses, reader) {
@@ -399,10 +402,13 @@ impl Read {
         let problems = unread.into_iter().chain(unsaid);
         let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
         let front_end = reader.front_end;
-        let mut doubts =
-            unclear(&self.spoken().words, &guesses, source, front_end, |word| reader.sounds(word));
-        // A word has one warning.
-        doubts.retain(|(word, _)| names.iter().all(|(name, _)| name != word));
+        let guessed = unclear(&written, &guesses, source, front_end, |word| reader.sounds(word));
+        // A word has one warning. That aula does not know a word says more than that it can be a name.
+        let is_new = |at: usize| guessed.iter().any(|one| (one.0, one.1) == (at, Doubt::New));
+        names.retain(|(word, _)| !is_new(*word));
+        let guessed = guessed.into_iter().map(|(word, _, one)| (word, one));
+        let mut doubts: Vec<_> =
+            guessed.filter(|(word, _)| names.iter().all(|(name, _)| name != word)).collect();
         let name = |(word, two)| (word, UnclearWord::name(&two, source, front_end));
         doubts.extend(names.into_iter().map(name));
         doubts.sort_by_key(|(word, _)| *word);
