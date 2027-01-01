@@ -64,6 +64,8 @@ pub(crate) enum Sense {
     Gender(Gender, Counted),
     Ordinal(Gender),
     Half(Gender),
+    /// `4.000.000` with the "de" of its noun, or without it.
+    Million(bool),
     /// `2½` with a noun after it.
     BeforeNoun,
     /// `2 May` with "the", or without it.
@@ -519,6 +521,11 @@ fn year_or_quantity(
 /// "veintiuno", "veintiún" and "veintiuna". `say` gives the words of the form for a gender.
 fn genders(number: &Number, found: &Found<'_>, say: impl Fn(Gender) -> String) -> Vec<Reading> {
     let words = |gender| cardinal(number.whole, found.facts.language, gender);
+    if number.ends_in_noun(found.facts.language) {
+        let words = say(Itself);
+        let with_de = Reading::of(Sense::Million(true), format!("{words} de"));
+        return vec![with_de, Reading::of(Sense::Million(false), words)];
+    }
     if number.decimals.is_some() || words(Masculine) == words(Feminine) {
         return vec![Reading::of(Sense::Plain, say(Itself))];
     }

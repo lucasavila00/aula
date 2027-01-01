@@ -171,12 +171,12 @@ pub(crate) const FACTS: Facts = Facts {
     function_words: "a ainda algumas alguns ali além amanhã antes ao aos apenas aproximadamente após aquela aquelas aquele \
             aqueles aqui aquém as assim através atrás até aí cada cem cerca cien com como contra cujas cujos da das \
             de demais depois desde deve devem dez do dois dos durante e ela elas ele eles em entre então era eram \
-            essa essas esse esses esta estar estas este estes está estão exatamente fica ficou foi foram ganha havia \
+            essa essas esse esses esta estar estas este estes está estão exatamente faço fica ficou foi foram ganha havia \
             hoje houve há isso isto jamais já lá mais mas menos mesma mesmo meu meus mil minha minhas muitas muitos \
             na nas nem no nos nossa nossas nosso nossos não nós o onde ontem os ou outras outros para pela pelas \
-            pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
+            pelo pelos perde pode podem pois por porque portanto porém pra preciso quais qual quando quase que quem quero se seis \
             sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
-            todos três têm vai vence vocês várias vários vão à às é",
+            todos tenho três têm vai vence vocês várias vários vão à às é",
     plurals: "",
     gender: GenderFacts {
         named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \

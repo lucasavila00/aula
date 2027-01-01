@@ -16,3 +16,9 @@
 - In Portuguese and Spanish, a number before one noun for men and women: `200 atletas`. `os 200 atletas` is clear.
 
 `às 2:30` and `a las 8:30` are times, and are not errors any more.
+
+Three texts are read right now:
+
+- A round number of millions has "de" before its noun in Portuguese and Spanish: `4.000.000 livros` is "quatro milhões de livros". Before, it had no "de".
+- `Tengo 1 casa` is "una casa". Before, it was an error, because "casa" is also a verb.
+- `Press Z!` ends with a loud mark. Before, it was an error, because `Z!` could be a factorial. `5!` and `n!` stay errors.

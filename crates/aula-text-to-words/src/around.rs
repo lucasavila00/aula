@@ -67,6 +67,13 @@ pub(crate) const REMOVALS: &[Removal] = &[
     removal("A number has the gender of its article or of its noun. A number with no noun is masculine.",
         (Portuguese, "São 200 mulheres.", "São duzentas mulheres."),
         |around, one| matches!(one.sense, Sense::Gender(gender, number) if !around.genders(number).contains(&gender))),
+    removal("A round number of millions has \"de\" before its noun, and only there.",
+        (Portuguese, "Temos 4.000.000 livros.", "Temos quatro milhões de livros."),
+        |around, one| match one.sense {
+            Sense::Million(true) => !around.counts(),
+            Sense::Million(false) => around.counts() && !around.can_have_verb(),
+            _ => false,
+        }),
     removal("\"Primer\" stands before a masculine noun, and \"primero\" in each other place.",
         (Spanish, "El 1.º capítulo.", "El primer capítulo."),
         |around, one| matches!(one.sense, Sense::Ordinal(gender) if !around.genders_of_ordinal().contains(&gender))),
@@ -195,6 +202,12 @@ impl<'a> Around<'a> {
             }
         }
         false
+    }
+
+    /// True when the word after the form can be a verb: "somos".
+    fn can_have_verb(&self) -> bool {
+        let word = plain(self.after(0)).to_lowercase();
+        word.ends_with("mos") && of_noun(&word, self.facts).is_none()
     }
 
     /// True when a word after the form can be a noun that a singular unit belongs to: "a 5 km walk", and not "5 km long".
@@ -433,7 +446,8 @@ impl<'a> Around<'a> {
         let mark = self.trail.chars().next()?;
         let mut letters = self.text.chars();
         let letter = letters.next().filter(|_| letters.next().is_none());
-        let letter = letter.is_some_and(|c| c.is_ascii_alphabetic() && !"aeoyAEOYI".contains(c));
+        // "Press Z!" has the name of a key. A factorial has a small letter.
+        let letter = letter.is_some_and(|c| c.is_ascii_lowercase() && !"aeoy".contains(c));
         let number = self.text.chars().all(|c| c.is_ascii_digit());
         if mark == '!' && !self.lead.contains('¡') && (letter || number) {
             return Some(FACTORIAL);

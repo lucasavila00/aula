@@ -159,9 +159,9 @@ pub(crate) const FACTS: Facts = Facts {
             aquí así ayer aún cada casi cem cerca cien como con contra cuando cuyas cuyos cuál cuáles de debe deben \
             del desde después detrás diez donde dos durante e el ella ellas ellos en entonces entre era eran es esa \
             esas ese esos esta estar estas este estos está están exactamente fue fueron gana ha había han hasta hay \
-            hoy hubo la las le les lo los me menos mi mientras mil mis muchas muchos más ni no nos nosotras nosotros \
-            nuestra nuestras nuestro nuestros o otras otros para pero pierde por porque puede pueden pues que queda \
-            quedó quien quienes se según seis ser será sería si sin sobre solo son su sus sólo también te tener \
+            hago hoy hubo la las le les lo los me menos mi mientras mil mis muchas muchos más ni no nos nosotras nosotros \
+            necesito nuestra nuestras nuestro nuestros o otras otros para pero pierde por porque puede pueden pues que queda \
+            quedó quien quienes quiero se según seis ser será sería si sin sobre solo son su sus sólo también te tener tengo \
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
     plurals: "",

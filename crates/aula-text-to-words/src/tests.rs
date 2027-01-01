@@ -277,6 +277,23 @@ fn a_colon_between_numbers_is_no_time_alone() {
     }
 }
 
+/// A factorial has a number or a small letter. After a capital, `!` ends the sentence.
+#[test]
+fn a_loud_end_after_a_capital_is_no_factorial() {
+    for (text, language) in [
+        ("Press Z!", English),
+        ("Look at plan B!", English),
+        ("Aperte Z!", Portuguese),
+        ("Pulsa Z!", Spanish),
+    ] {
+        assert_eq!(says(text, language), text);
+    }
+    for (text, part) in [("It is 5!", "5"), ("It is n!", "n")] {
+        let unclear = read(text, English).unwrap_err();
+        assert_eq!((unclear.len(), &*unclear[0].text), (1, part));
+    }
+}
+
 /// aula reads numbers, and not mathematics or chemistry. The error has all of the formula.
 #[test]
 fn a_formula_is_an_error() {
@@ -673,6 +690,24 @@ fn the_text_gives_the_gender() {
         ("as 200 caixas de leite", Portuguese, "as duzentas caixas de leite"),
         ("os 200 atletas", Portuguese, "os duzentos atletas"),
         ("as 200 atletas", Portuguese, "as duzentas atletas"),
+        ("Tengo 1 casa.", Spanish, "Tengo una casa."),
+        ("Ella compró 1 casa.", Spanish, "Ella compró una casa."),
+        ("Tenho 1 marca.", Portuguese, "Tenho uma marca."),
+        // "de" after a round number of millions.
+        ("Temos 4.000.000 containers.", Portuguese, "Temos quatro milhões de containers."),
+        (
+            "São 2.000.000–3.000.000 novos livros.",
+            Portuguese,
+            "São dois milhões a três milhões de novos livros.",
+        ),
+        ("Temos 1.000.000.000 livros.", Portuguese, "Temos um bilhão de livros."),
+        ("Temos 2.500.000 livros.", Portuguese, "Temos dois milhões e quinhentos mil livros."),
+        ("Temos 4.000.000 de livros.", Portuguese, "Temos quatro milhões de livros."),
+        ("Entre nós, 4.000.000 votaram.", Portuguese, "Entre nós, quatro milhões votaram."),
+        ("São 4.000.000, sem livros.", Portuguese, "São quatro milhões, sem livros."),
+        ("Vendió 2 000 000 libros.", Spanish, "Vendió dos millones de libros."),
+        ("Vendió 2.000.000.000 libros.", Spanish, "Vendió dos mil millones de libros."),
+        ("Vendió 2.500.000 libros.", Spanish, "Vendió dos millones quinientos mil libros."),
         ("200 índices nas tabelas", Portuguese, "duzentos índices nas tabelas"),
         (
             "200 novas vagas e 200 grandes praças",

@@ -27,8 +27,16 @@ pub(crate) fn of_noun(word: &str, facts: &Facts) -> Option<Gender> {
         .or_else(|| units::gender_of(&word, facts.language))
 }
 
+/// True for a word that can be a singular noun: "equipo", and not "compró" or "tienes".
+fn can_be_noun(word: &str, facts: &Facts) -> bool {
+    let listed = facts.gender.nouns.lines().any(|line| has(&line[1..], word));
+    let mut ends = facts.gender.endings.iter().flat_map(|(ends, _)| ends.split(' '));
+    listed || !word.ends_with('s') && ends.any(|end| word.ends_with(end))
+}
+
 /// The gender of the noun `word` after "1", or `None`. A verb can have the same ending ("el equipo 1 juega"), so a noun
-/// in "-a" must be in the list, and one that is also a verb needs a word such as "de" or "com" before the number.
+/// in "-a" must be in the list. One that is also a verb needs a word before the number that the number does not name, such
+/// as "de" or "tengo".
 pub(crate) fn of_singular(word: &str, before: &str, next: &str, facts: &Facts) -> Option<Gender> {
     let is = |mark: char| {
         let line = facts.gender.nouns.lines().find(|line| line.starts_with(mark));
@@ -39,7 +47,7 @@ pub(crate) fn of_singular(word: &str, before: &str, next: &str, facts: &Facts) -
         "só" | "sólo" | "solo" | "apenas" => false,
         // An item of a list: "2 latas, 1 pizca de sal".
         "" | "e" | "y" => next == "de",
-        _ => has(facts.function_words, before),
+        _ => has(facts.function_words, before) || !can_be_noun(before, facts),
     };
     if verb && !clear {
         return None;

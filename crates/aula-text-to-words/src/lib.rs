@@ -143,6 +143,7 @@
 //! | After a plural article or a number in words, a unit is plural. | Conte os km. | Conte os quilômetros. |
 //! | A singular unit or currency after its number stands before a noun. | The stick has 16 GB. | The stick has sixteen gigabytes. |
 //! | A number has the gender of its article or of its noun. A number with no noun is masculine. | São 200 mulheres. | São duzentas mulheres. |
+//! | A round number of millions has "de" before its noun, and only there. | Temos 4.000.000 livros. | Temos quatro milhões de livros. |
 //! | "Primer" stands before a masculine noun, and "primero" in each other place. | El 1.º capítulo. | El primer capítulo. |
 //! | A half has the gender of its noun. With no noun, it is masculine. | Use ½ xícara. | Use meia xícara. |
 //! | The noun of a number and a half stands between the two. | São 2½. | São dois e meio. |
