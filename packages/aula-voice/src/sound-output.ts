@@ -421,7 +421,6 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     goal = null;
     toldEnd = null;
     doing = { kind: "seeking" };
-    element.pause();
     element.currentTime = second;
     change(at, false);
   };
@@ -499,19 +498,23 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
         change(told(), false);
         tell({ kind: "stopped", id });
       }
-    } else if (doing.kind !== "playing" && doing.kind !== "starting" && !element.paused) {
+    } else if (doing.kind !== "playing" && doing.kind !== "starting" && doing.kind !== "seeking" && !element.paused) {
       element.pause();
       tell({ kind: "asked", id });
     }
-    // What the page does not want. The first play is in the silence, in a click: it runs until the browser answers.
+    // The first play is in the silence, in a click: it runs until the browser answers.
     const isFirst = region === silence && !allowed;
-    if ((!want || goal != null) && !isFirst && (doing.kind === "playing" || doing.kind === "starting")) {
+    // The element goes to another place without a pause: after a pause and a play that come close together, WebKit can pause
+    // the element again on its own. WebKit can lose a seek that comes while the element starts to play: it waits for the answer.
+    if (doing.kind !== "starting" && doing.kind !== "stopping" && !isFirst) go();
+    // What the page does not want.
+    if (doing.kind === "seeking") {
+      if (!want && !element.paused) element.pause();
+    } else if ((!want || goal != null) && !isFirst && (doing.kind === "playing" || doing.kind === "starting")) {
       // The pause makes the browser answer a play that waits for its sound.
       doing = doing.kind === "starting" ? { kind: "stopping", play: doing.play } : { kind: "still" };
       element.pause();
     }
-    // What the page wants. WebKit can lose a seek that comes while the element starts to play: it waits for the answer.
-    if (doing.kind !== "starting" && doing.kind !== "stopping" && !isFirst) go();
     if (doing.kind === "still" && want && (goal == null || isFirst)) startPlay();
     fill();
   };
@@ -582,7 +585,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   });
   on("seeked", () => {
     if (doing.kind !== "seeking" || element.seeking) return;
-    doing = { kind: "still" };
+    doing = { kind: element.paused ? "still" : "playing" };
     // The system can move the element during a seek of the output too.
     if (Math.abs(told() - segment.at) > SAME * SOUND_RATE) goal ??= toNext(segment.at);
   });
