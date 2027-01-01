@@ -25,22 +25,28 @@ const PLAYER_JOBS = [
   {
     browsers: "chromium",
     shard: 1,
-    shards: 3,
+    shards: 4,
     select: "--project=base-chromium --workers=2",
   },
   {
     browsers: "chromium firefox webkit",
     shard: 2,
-    shards: 3,
+    shards: 4,
     select:
       "--project=pages-chromium --project=site-chromium --project=pages-firefox --project=site-firefox --project=pages-webkit --workers=2",
   },
   {
     browsers: "chromium firefox webkit",
     shard: 3,
-    shards: 3,
+    shards: 4,
     select:
-      "--project=player-chromium --project=golden-chromium --project=offline-chromium --project=player-firefox --project=offline-firefox --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
+      "--project=player-chromium --project=offline-chromium --project=player-firefox --project=offline-firefox --project=player-webkit --project=offline-webkit --workers=2",
+  },
+  {
+    browsers: "chromium webkit",
+    shard: 4,
+    shards: 4,
+    select: "--project=golden-chromium --project=site-webkit --project=golden-webkit --workers=2",
   },
 ] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/" } as const;
