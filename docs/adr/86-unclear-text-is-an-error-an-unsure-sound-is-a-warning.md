@@ -45,7 +45,7 @@ Each of these is a warning, with the sounds that the voice of aula gives the wor
 
 | The doubt | Example |
 | --- | --- |
-| A word is a name or another word, at a place where its capital letter does not say which one: the start of a sentence, after a colon, a dash or an opening quotation mark, and in a title where each word has a capital | "Lee llegó tarde." in Spanish |
+| A word is a name or another word, at a place where its capital letter does not say which one: the start of a sentence, after a colon, a dash or an opening quotation mark, and in a heading or a title where each word has a capital letter | "Lee llegó tarde." in Spanish |
 | The G2P does not know the word | "Vrelkin" |
 | The G2P knows the word, and is not sure of its sounds in this sentence | "bondholders" |
 

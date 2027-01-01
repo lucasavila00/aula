@@ -4,7 +4,7 @@
 //! Inside a sentence, a capital letter says that a word is a name. It says nothing at two places:
 //!
 //! - At the start of a sentence, or of a part that can be one: after a colon, a dash or an opening quotation mark.
-//! - In a title, where each word has a capital letter.
+//! - In a heading or a title where each word has a capital letter. The caller says what the text is (`TextKind`).
 //!
 //! No list has these words: the model reads the text again with a small letter at the word. Other sounds are two readings.
 //!
@@ -45,6 +45,15 @@ fn before(language: Language) -> &'static str {
     }
 }
 
+/// What a text is: in a title, a capital letter can say nothing at each word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextKind {
+    /// A sentence: a capital letter inside it says that a word is a name.
+    Sentence,
+    /// A heading or a title. Each of its words can have a capital letter.
+    Title,
+}
+
 /// A word whose capital letter hides which of two words it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TwoReadings {
@@ -67,8 +76,8 @@ struct Hidden {
 }
 
 /// The words of `text` whose capital letter says nothing, in the order of the text.
-fn hidden(text: &str) -> Vec<Hidden> {
-    let is_title = is_title(text);
+fn hidden(text: &str, kind: TextKind) -> Vec<Hidden> {
+    let has_capitals = kind == TextKind::Title && has_capitals(text);
     let mut found = vec![];
     let mut is_next = true;
     let mut at = 0;
@@ -82,7 +91,7 @@ fn hidden(text: &str) -> Vec<Hidden> {
         is_next = without_closing(part).ends_with([':', '—']) || first.is_none() && is_start;
         let Some(first) = first else { continue };
         let place = from + first..from + first + word_end(&part[first..]);
-        if (is_start || is_title) && has_only_first_capital(&text[place.clone()]) {
+        if (is_start || has_capitals) && has_only_first_capital(&text[place.clone()]) {
             found.push(Hidden { place, is_start });
         }
     }
@@ -90,7 +99,7 @@ fn hidden(text: &str) -> Vec<Hidden> {
 }
 
 /// True when each long word after the first one has a capital letter, and there is one or more.
-fn is_title(text: &str) -> bool {
+fn has_capitals(text: &str) -> bool {
     let words = text.split(' ').filter_map(|part| {
         let word = &part[part.find(char::is_alphanumeric)?..];
         Some(&word[..word_end(word)])
@@ -162,7 +171,7 @@ fn word_end(text: &str) -> usize {
 }
 
 impl NeuralG2p {
-    /// The words of the sentence `text` whose capital letter hides which of two words each one is. `given` is as in
+    /// The words of `text`, a sentence or a title as `kind` says, whose capital letter hides which of two words each one is. `given` is as in
     /// [`Self::read`]: a word of it has one reading. It is only for a check: `read` does not change.
     ///
     /// A word at a start with no word after it is not checked: no other word says what it is ("No." alone is also the short form
@@ -175,9 +184,10 @@ impl NeuralG2p {
         &mut self,
         text: &str,
         given: &[Given],
+        kind: TextKind,
     ) -> Result<Vec<TwoReadings>, SentenceTooLarge> {
         let mut found = vec![];
-        let hidden = hidden(text);
+        let hidden = hidden(text, kind);
         if hidden.is_empty() {
             return Ok(found);
         }

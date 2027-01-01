@@ -316,7 +316,7 @@ The voice always has sounds for a word, and they can be wrong. `aula check` give
 
 | The doubt | Example |
 | --- | --- |
-| A word can be a name or another word, and its capital letter does not say which one. This is at the start of a sentence, after a colon, after a dash (`—`), after an opening quotation mark, and in a title where each word has a capital letter. Inside a sentence, a capital letter says that a word is a name. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página.", "How to Polish the Table" |
+| A word can be a name or another word, and its capital letter does not say which one. This is at the start of a sentence, after a colon, after a dash (`—`), after an opening quotation mark, and in a heading or a title where each word has a capital letter. Inside a sentence, a capital letter says that a word is a name. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página.", "How to Polish the Table" |
 | aula does not know the word, and guesses. About half of these guesses are wrong. | `Vrelkin` |
 | aula knows the word, and is not sure how it sounds in this sentence | `bondholders` |
 

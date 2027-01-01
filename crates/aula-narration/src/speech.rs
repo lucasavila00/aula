@@ -451,7 +451,7 @@ fn warped(
 mod tests {
     use super::*;
 
-    use aula_voice_g2p::capital::TwoReadings;
+    use aula_voice_g2p::capital::{TextKind, TwoReadings};
     use aula_voice_g2p::neural::{Given, SentenceTooLarge};
 
     use crate::lexicon::FrontEnd;
@@ -475,6 +475,7 @@ mod tests {
             &mut self,
             _: &str,
             _: &[Given],
+            _: TextKind,
         ) -> Result<Vec<TwoReadings>, SentenceTooLarge> {
             Ok(vec![])
         }

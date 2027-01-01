@@ -1163,10 +1163,19 @@ fn a_first_word_that_can_be_a_name_is_a_warning() {
     }
 }
 
-/// A capital letter says nothing after a colon, a dash or an opening quotation mark, and in a title where each word has one.
+/// A capital letter says nothing after a colon, a dash or an opening quotation mark, and in a heading or a title where each word
+/// has one.
 #[test]
 fn a_capital_letter_is_checked_at_each_place_where_it_says_nothing() {
     let mut wrong = vec![];
+    let mut check = |script: Script, text: &'static str, words: &[&str]| {
+        assert_eq!(errors(&script.texts[1]), []);
+        let found = unclear(script).concat();
+        let names: Vec<_> = found.iter().filter_map(|one| one.strip_prefix("name ")).collect();
+        if names != words {
+            wrong.push((text, names.join(" ")));
+        }
+    };
     for (language, text, words) in [
         (ES, "Ana pregunta: Lee llegó tarde.", &["Lee"][..]),
         (ES, "Ana sale — Lee llegó tarde.", &["Lee"]),
@@ -1175,24 +1184,26 @@ fn a_capital_letter_is_checked_at_each_place_where_it_says_nothing() {
         (ES, "Ana dijo «Lee llegó tarde».", &["Lee"]),
         (EN, "He said \"Nice is a city in France\".", &["Nice"]),
         (EN, "One place is best: Nice is a city in France.", &["Nice"]),
-        (EN, "How to Polish the Table", &["Polish"]),
         // Inside a sentence, a capital letter is a name.
         (ES, "Ayer Lee llegó tarde.", &[]),
         (EN, "We like Nice and the sea.", &[]),
+        (EN, "He is Polish.", &[]),
+        (EN, "I am in Nice.", &[]),
+        (EN, "He said: \"Open the file.\"", &[]),
+        (ES, "La nota dice: “Abre la puerta”.", &[]),
+    ] {
+        let script = Model::of(language).script(video("A", &[], "A", &["Uno.", text]));
+        check(script, text, words);
+    }
+    for (language, heading, words) in [
+        (EN, "How to Polish the Table", &["Polish"][..]),
         (EN, "How to polish the table", &[]),
         (EN, "The Price of Money and the Cost of Time", &[]),
         (EN, "Rules That Work with Your Data and for Us", &[]),
-        (EN, "He said: \"Open the file.\"", &[]),
         (PT, "O Preço do Dinheiro Para Você", &[]),
-        (ES, "La nota dice: “Abre la puerta”.", &[]),
     ] {
-        let script = Model::of(language).script(video("A", &[], text, &["Uno."]));
-        assert_eq!(errors(&script.texts[1]), []);
-        let found = unclear(script).concat();
-        let names: Vec<_> = found.iter().filter_map(|one| one.strip_prefix("name ")).collect();
-        if names != words {
-            wrong.push((text, names.join(" ")));
-        }
+        let script = Model::of(language).script(video("A", &[], heading, &["Uno."]));
+        check(script, heading, words);
     }
     assert_eq!(wrong, []);
     let script = Model::of(EN).script(video("A", &[], "How to Polish the Table", &["Uno."]));

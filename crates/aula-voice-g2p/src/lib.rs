@@ -23,6 +23,7 @@
 //! | `neural::TextReading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
 //! | `neural::Given` | The phonemes that the caller has for a part of the text | |
 //! | `capital::TwoReadings` | A word whose capital letter hides if it is a name. `NeuralG2p::hidden_words` finds them, and the caller warns the author | |
+//! | `capital::TextKind` | A sentence or a title: in a title, each word can have a capital letter | |
 //! | `neural::SentenceTooLarge` | A sentence that is too long for the work space of the model | |
 //! | `neural::input` | A sentence as the model gets it. The training of aula-voice reads its sentences here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 //! | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |

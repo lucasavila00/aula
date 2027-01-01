@@ -1,7 +1,7 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
 use aula_diagnostic::{Diagnostic, plural};
-use aula_voice_g2p::capital::TwoReadings;
+use aula_voice_g2p::capital::{TextKind, TwoReadings};
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
@@ -17,7 +17,7 @@ pub(crate) trait G2p {
     /// A sentence is too long for the model.
     fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge>;
 
-    /// The words of the sentence `text` whose capital letter hides which word each one is. `given` is as in [`Self::read`].
+    /// The words of `text`, a sentence or a title as `kind` says, whose capital letter hides which word each one is. `given` is as in [`Self::read`].
     ///
     /// # Errors
     ///
@@ -26,6 +26,7 @@ pub(crate) trait G2p {
         &mut self,
         text: &str,
         given: &[Given],
+        kind: TextKind,
     ) -> Result<Vec<TwoReadings>, SentenceTooLarge>;
 }
 
@@ -38,8 +39,9 @@ impl G2p for NeuralG2p {
         &mut self,
         text: &str,
         given: &[Given],
+        kind: TextKind,
     ) -> Result<Vec<TwoReadings>, SentenceTooLarge> {
-        NeuralG2p::hidden_words(self, text, given)
+        NeuralG2p::hidden_words(self, text, given, kind)
     }
 }
 
@@ -63,7 +65,7 @@ impl Reader<'_> {
         self.g2p.read(&text, &given).map_err(|SentenceTooLarge| sentence_too_long(written, &most()))
     }
 
-    /// The reading of the sentence `text`, and its words whose capital letter hides which word each one is.
+    /// The reading of `text`, a sentence or a title as `kind` says, and its words whose capital letter hides which word each one is.
     ///
     /// # Errors
     ///
@@ -71,10 +73,12 @@ impl Reader<'_> {
     pub(crate) fn check(
         &mut self,
         text: &str,
+        kind: TextKind,
     ) -> Result<(TextReading, Vec<TwoReadings>), Diagnostic> {
         let (words, given) = crate::lexicon::say(text, self.front_end)?;
         let reading = self.g2p.read(&words, &given);
-        let checked = reading.and_then(|one| Ok((one, self.g2p.hidden_words(&words, &given)?)));
+        let checked =
+            reading.and_then(|one| Ok((one, self.g2p.hidden_words(&words, &given, kind)?)));
         checked.map_err(|SentenceTooLarge| sentence_too_long(text, &most()))
     }
 

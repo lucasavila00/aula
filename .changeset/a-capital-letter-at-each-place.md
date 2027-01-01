@@ -7,4 +7,4 @@
 
 **Before:** the warning `sound-unclear` was only for the first word of a sentence, such as "Lee llegó tarde."
 
-**Now:** it is also for a word after a colon, a dash (`—`) or an opening quotation mark, such as "Ana pregunta: Lee llegó tarde.", and for each word of a title where each word has a capital letter, such as "How to Polish the Table".
+**Now:** it is also for a word after a colon, a dash (`—`) or an opening quotation mark, such as "Ana pregunta: Lee llegó tarde.", and for each word of a heading or a title where each word has a capital letter, such as "How to Polish the Table".

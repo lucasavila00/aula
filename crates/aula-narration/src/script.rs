@@ -16,7 +16,7 @@ use aula_script::narration::{
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
 use aula_timing::{SAMPLE_RATE, SayPart};
-use aula_voice_g2p::capital::TwoReadings;
+use aula_voice_g2p::capital::{TextKind, TwoReadings};
 use aula_voice_g2p::neural::Guess;
 use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
@@ -375,13 +375,17 @@ impl Read {
         let mut unread = vec![];
         let mut guesses = vec![];
         let mut names = vec![];
+        let kind = match source {
+            Source::Heading | Source::Title => TextKind::Title,
+            Source::Say | Source::Request => TextKind::Sentence,
+        };
         let mut unsaid = vec![];
         for sentence in line.sentence_words() {
             let start = sentence.start;
             let errors = unread_words(&words[sentence.clone()], reader.front_end);
             // A sentence with an error has no sound.
             if errors.is_empty() {
-                match hear(&words[sentence], &mut guesses, reader) {
+                match hear(&words[sentence], kind, &mut guesses, reader) {
                     Ok(hidden) => {
                         names.extend(hidden.into_iter().map(|(at, two)| (start + at, two)))
                     }
@@ -421,7 +425,7 @@ impl Read {
     }
 }
 
-/// Reads the sentence with the words `words`, and adds its guesses to `guesses`. Gives the words whose capital letter hides which
+/// Reads the sentence or the title, as `kind` says, with the words `words`, and adds its guesses to `guesses`. Gives the words whose capital letter hides which
 /// word each one is, with the number of each.
 ///
 /// # Errors
@@ -429,11 +433,12 @@ impl Read {
 /// The sentence is too long for one call of the voice.
 fn hear(
     words: &[&str],
+    kind: TextKind,
     guesses: &mut Vec<Guess>,
     reader: &mut Reader<'_>,
 ) -> Result<Vec<(usize, TwoReadings)>, Diagnostic> {
     let text = words.join(" ");
-    let (reading, hidden) = reader.check(&text)?;
+    let (reading, hidden) = reader.check(&text, kind)?;
     // The author writes the sounds of a written word. The words that aula says for a number are others.
     let mut next = 0;
     let place = |one: TwoReadings| {
