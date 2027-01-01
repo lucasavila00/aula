@@ -36,7 +36,7 @@
           - /url: http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "1 chapter unchanged"
+            - button "Intro unchanged"
           - listitem "Chapter What interest is, and all the other things that this long chapter says":
             - text: What interest is, and all the other things that this long chapter says Changed Narration
             - link "Watch the chapter":

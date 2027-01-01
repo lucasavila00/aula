@@ -9,7 +9,7 @@
         - link "Compound interest":
           - /url: /acme/projects/intro-hook/changes/sV9Dl_1JCYPesD0pwGV1pg/feature/add-docs
         - button "Hide Compound interest" [expanded]
-        - text: Changed 1 chapter changed · Description
+        - text: Changed Intro changed · Description
         - link "Watch":
           - /url: http://app.test/acme/projects/intro-hook/revisions/1/videos/compound-interest/feature/add-docs
         - list:

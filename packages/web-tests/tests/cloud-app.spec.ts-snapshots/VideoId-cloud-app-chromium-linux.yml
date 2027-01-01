@@ -15,7 +15,7 @@
         - paragraph: "localId: simple-interest → easy-interest"
         - list:
           - listitem:
-            - button "4 chapters unchanged"
+            - button "Intro and 3 chapters unchanged"
   - region "Unchanged":
     - heading "Unchanged 2" [level=3]:
       - button "Unchanged 2"

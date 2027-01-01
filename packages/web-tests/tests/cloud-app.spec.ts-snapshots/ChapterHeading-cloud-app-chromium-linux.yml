@@ -14,7 +14,7 @@
           - /url: http://app.test/acme/projects/chapter-heading/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "2 chapters unchanged"
+            - button "Intro and 1 chapter unchanged"
           - listitem "Chapter The formula of interest":
             - text: The formula of interest Changed Heading
             - link "Watch the chapter":

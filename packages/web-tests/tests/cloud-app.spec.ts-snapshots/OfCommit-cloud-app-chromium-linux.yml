@@ -39,7 +39,7 @@
           - /url: http://app.test/acme/projects/of-commit/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "1 chapter unchanged"
+            - button "Intro unchanged"
           - listitem "Chapter What interest is":
             - text: What interest is
             - code: what-interest-is

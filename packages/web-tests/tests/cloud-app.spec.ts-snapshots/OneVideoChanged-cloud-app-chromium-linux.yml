@@ -3,7 +3,7 @@
   - paragraph: 2 chapters changed, 1 added
   - list:
     - listitem:
-      - button "1 chapter unchanged"
+      - button "Intro unchanged"
     - listitem "Chapter What interest is":
       - text: What interest is Changed Narration
       - link "Watch the chapter":
