@@ -33,7 +33,7 @@ mod plan;
 mod source;
 mod svg;
 
-pub use level::Level;
+pub use level::{Level, straight_alpha};
 pub use plan::{Plan, pick, plan};
 pub use source::PictureSource;
 pub use svg::svg_problem;

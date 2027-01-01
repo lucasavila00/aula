@@ -123,7 +123,7 @@ use crate::saved::{CLOCK, Piece, SavedVideo};
 use crate::spoken::Sentence;
 use aula_caption::CaptionCommands;
 use aula_contract::{CaptionColors, CaptionSize};
-use aula_scene::texture::{PictureSource, Plan, Texture};
+use aula_scene::texture::{PictureSource, Plan, Texture, straight_alpha};
 use aula_scene::{Behind, Sampler};
 use aula_sound::flac;
 use aula_sound::music::{Ducks, Mix};
@@ -404,24 +404,12 @@ pub extern "C" fn texture(width: u32, height: u32) -> i32 {
         let plan = Plan { width, height };
         let mut texture = Texture::make(&source, plan);
         for level in &mut texture.levels {
-            straight(&mut level.pixels);
+            straight_alpha(&mut level.pixels);
         }
         let levels = texture.levels.len() as i32;
         s.texture = Some(texture);
         levels
     })
-}
-
-/// Premultiplied RGBA bytes as straight RGBA bytes, in place.
-fn straight(pixels: &mut [u8]) {
-    for p in pixels.as_chunks_mut::<4>().0 {
-        let a = u32::from(p[3]);
-        if a != 0 && a != 255 {
-            for c in &mut p[..3] {
-                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
-            }
-        }
-    }
 }
 
 fn level<T>(l: u32, f: impl FnOnce(&aula_scene::texture::Level) -> T, none: T) -> T {

@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_git::Version;
+use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::publish::{PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{self, ShownBuild, current, open_comments};
+use aula_cloud_store::records::{self, ShownBuild, current_site, open_comments};
 use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
@@ -26,7 +27,7 @@ impl GitBuild {
         let project = ProjectId::of(repository);
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
         // The build of a commit that has no build that passed gives its reason below.
-        let site = match current(&builds).and_then(|build| build.site.as_deref()) {
+        let site = match current_site(&builds) {
             Some(site) => Some(self.site(site).await?),
             None => None,
         };
@@ -35,7 +36,7 @@ impl GitBuild {
         // publish waits until this version has its rows.
         projects::lock(&mut change, &project).await?;
         let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
-            return Ok(Err("the project has no such draft".to_owned()));
+            return Ok(Err(NO_DRAFT.to_owned()));
         };
         let facts = PublishFacts {
             version: row.version.as_ref().map(|(number, _)| *number),
@@ -80,7 +81,7 @@ impl GitBuild {
     }
 
     /// The site file with the hash `hash`.
-    async fn site(&self, hash: &str) -> Result<SiteFile, Failure> {
+    pub(crate) async fn site(&self, hash: &str) -> Result<SiteFile, Failure> {
         self.store.bucket.kept(SITES, hash).await
     }
 

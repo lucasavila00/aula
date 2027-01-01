@@ -13,6 +13,7 @@ use aula_cloud_contract::{
     IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, Page, VideoParagraph,
 };
 use aula_cloud_rules::DraftState;
+use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
@@ -942,7 +943,7 @@ impl Server {
         // published now.
         lock(&mut change, project).await?;
         let Some(draft) = draft(&mut *change, project, branch).await? else {
-            return refused("the project has no such draft");
+            return refused(NO_DRAFT);
         };
         match draft.state() {
             DraftState::Open => {}

@@ -8,8 +8,9 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{Comment, MCP, OpenIssue, Page, WarningCount};
+use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::s2s::{AskSpeech, SpeechRefusal};
-use aula_cloud_rules::{Captions, Right, RunState};
+use aula_cloud_rules::{Captions, Right, RunState, one_line};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::projects::{Address, Project};
@@ -48,7 +49,6 @@ use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::root;
 use crate::paging::page;
 use crate::projects::{no_address, no_project};
-use crate::records::clean_name;
 use crate::revisions::ready;
 use crate::roles::{Allowed, Member};
 use crate::runs::{ReadRun, why};
@@ -1010,7 +1010,7 @@ impl Tools {
             Err(reason) => return Ok(Err(reason)),
         };
         if records::draft(&self.server.store.database, &project.id, branch).await?.is_none() {
-            return Ok(Err("the project has no such draft".to_owned()));
+            return Ok(Err(NO_DRAFT.to_owned()));
         }
         let revisions = self.server.store.revisions(&project.id, branch).await?;
         let shown = match ready(&revisions) {
@@ -1082,7 +1082,7 @@ impl Tools {
         };
         let Some(draft) = records::draft(&self.server.store.database, &project.id, branch).await?
         else {
-            return refused("the project has no such draft");
+            return refused(NO_DRAFT);
         };
         let (commit, sentence, said) = match link {
             None if sentence.is_some() || seconds.is_some() || narrator.is_some() => {
@@ -1246,7 +1246,7 @@ impl Tools {
         };
         let org = &member.org;
         let path = format!("{}/{address}", org.address);
-        let name = input.name.as_deref().map(clean_name);
+        let name = input.name.as_deref().map(one_line);
         if name.as_ref().is_some_and(String::is_empty) {
             let reason = "a project needs a name: give one, or leave out name";
             return Ok(Err(reason.to_owned()));

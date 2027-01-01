@@ -5,15 +5,15 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_rules::drafts::DraftState;
+use aula_cloud_rules::drafts::{DraftState, NO_DRAFT};
 use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed};
+use aula_cloud_rules::one_line;
 use aula_cloud_rules::publish::NotPublishable;
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository, Version};
 use crate::repositories::{Error, Repositories};
 
-const NO_DRAFT: &str = "the project has no such draft";
 const DRAFT_MOVED: &str = "the draft has a new revision: review it, then publish it";
 
 /// A publish that a person asks for.
@@ -337,15 +337,6 @@ impl Repository {
             })
             .collect()
     }
-}
-
-/// `text` on one line: line ends become spaces.
-fn one_line(text: &str) -> String {
-    text.split(['\r', '\n'])
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// The message of the commit of `main` of a version.

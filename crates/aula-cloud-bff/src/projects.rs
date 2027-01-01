@@ -154,7 +154,7 @@ impl Server {
     }
 
     /// Makes a project of `org` with no commit. `false` when `address` has a project there. `name` is one line
-    /// (`clean_name`). `person` makes it.
+    /// (`one_line`). `person` makes it.
     ///
     /// The address comes first: another create of the same address waits for its row, and makes no repository. When the
     /// repository cannot be made, the address stays free.
@@ -194,7 +194,7 @@ impl Server {
         Ok(true)
     }
 
-    /// Gives a project the name `name` (`clean_name`) and the main address `address`. Its other addresses
+    /// Gives a project the name `name` (`one_line`) and the main address `address`. Its other addresses
     /// stay. `false` when `address` has another project: nothing changes then.
     pub async fn rename_project(
         &self,

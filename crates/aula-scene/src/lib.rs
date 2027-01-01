@@ -26,7 +26,7 @@
 //! | `gzip`, `gunzip` | The scene file is kept with gzip, and the limit of its size is after gzip |
 //! | `SceneView`, `binary` | The reader: it reads the bytes in place. `binary` has the marks of the layers and of the segments |
 //! | `Sampler`, `Frame`, `Behind`, `sample` | The picture at a second as a list of commands: fill, stroke, picture, light. A slide is a frame over the band of a text (`SLIDE_BAND_SHARE`). The commands are the same for each way to paint |
-//! | `texture` | The pixels of the pictures, at the size that the scene shows. `svg_problem` says why an SVG file cannot be drawn: it reads the file with the same parser as the drawing |
+//! | `texture` | The pixels of the pictures, at the size that the scene shows. They have premultiplied alpha, and `straight_alpha` takes it out of the colours for a canvas or a video. `svg_problem` says why an SVG file cannot be drawn: it reads the file with the same parser as the drawing |
 //! | `hash` | The hash of what a scene shows, to find a changed chapter. Only the crate that has the form of the file can say which numbers of it change the picture |
 //!
 //! `Scene` and the types of the module `scene` are the scene before it is bytes: `Recording::scene` makes it, and

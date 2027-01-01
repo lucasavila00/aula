@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{Comment, CommentAnswer, CommentChange, CommentPlace, RevisionSays};
+use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_rules::{DraftState, Platform};
@@ -167,7 +168,7 @@ impl Server {
         // A publish has the same lock. The draft is read after the lock: it can be published now.
         let project = &lock(&mut change, &project.id).await?;
         let Some(draft) = draft(&mut *change, &project.id, branch).await? else {
-            return refused("the project has no such draft".to_owned());
+            return refused(NO_DRAFT.to_owned());
         };
         let head = &draft.newest.commit;
         if matches!(write, Write::Start(_) | Write::Answer(_))

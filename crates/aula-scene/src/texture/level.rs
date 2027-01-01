@@ -83,6 +83,18 @@ fn to_srgb(t: &Tables, p: [f32; 4]) -> [u8; 4] {
     [channel(p[0]), channel(p[1]), channel(p[2]), a as u8]
 }
 
+/// Divides the colours of `pixels` (RGBA, 8 bits a channel) by their alpha: premultiplied alpha becomes straight alpha.
+pub fn straight_alpha(pixels: &mut [u8]) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        if alpha != 0 && alpha != 255 {
+            for color in &mut pixel[..3] {
+                *color = ((u32::from(*color) * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        }
+    }
+}
+
 /// The source pixels that each pixel of a side of `to` pixels covers, from a side of `from`
 /// pixels (`from` ≥ `to`): for each source pixel, the pixels of the result and the share of
 /// each, which add up to 1 for each pixel of the result.

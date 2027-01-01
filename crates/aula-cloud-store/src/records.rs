@@ -64,6 +64,11 @@ pub fn current(builds: &[Build]) -> Option<&Build> {
         .max_by_key(|build| build.run.key())
 }
 
+/// The hash of the site file of a commit: that of its current build. `None`: no build of it passed.
+pub fn current_site(builds: &[Build]) -> Option<&str> {
+    current(builds)?.site.as_deref()
+}
+
 /// What a commit shows of its builds.
 #[derive(Clone, Copy)]
 pub enum ShownBuild<'a> {

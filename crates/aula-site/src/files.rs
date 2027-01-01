@@ -111,8 +111,8 @@ const HEAD: &str = "<head>";
 /// The start of the script of the template that only the pages whose browser speaks have: it
 /// downloads the weight file.
 const VOICE_SCRIPT: &str = "<script data-aula-voice>";
-/// The loading screens of the template: a page keeps one of them (`loading_screen`).
-const SCREENS: [&str; 4] = ["list", "video", "article", "slides"];
+/// The start of each loading screen of the template, before its name. A page keeps one of them (`loading_screen`).
+const SCREEN: &str = "<section id=\"splash\" data-aula-screen=\"";
 /// The start of a slot.
 const SLOT: &str = "{{aula:";
 /// The slots of the template: its language, its title and its data.
@@ -334,8 +334,13 @@ fn player_page(template: &str, page: &HtmlPage<'_>, data: &PageData) -> Result<S
         html = without(&html, VOICE_SCRIPT)?;
     }
     let shown = loading_screen(page);
-    for screen in SCREENS.into_iter().filter(|screen| *screen != shown) {
-        html = without(&html, &format!("<section id=\"splash\" data-aula-screen=\"{screen}\">"))?;
+    let screens = template.split(SCREEN).skip(1).filter_map(|rest| rest.split('"').next());
+    let (kept, others): (Vec<_>, Vec<_>) = screens.partition(|screen| *screen == shown);
+    if kept.is_empty() {
+        return Err(page_error(format!("the site page has no loading screen `{shown}`")));
+    }
+    for screen in others {
+        html = without(&html, &format!("{SCREEN}{screen}\">"))?;
     }
     Ok(Template::new(&html, &json(data))?.page(
         data.language.tag(),
@@ -837,6 +842,9 @@ mod tests {
             let screens: Vec<_> = screens.map(|rest| rest.split('"').next().unwrap()).collect();
             assert_eq!(screens, [name]);
         }
+        let old = PAGE.replace("data-aula-screen=\"slides\"", "data-aula-screen=\"other\"");
+        let error = site_files(&videos, &source(), &old, &player_files(), &options()).unwrap_err();
+        assert_eq!(error.message, "the site page has no loading screen `slides`");
     }
 
     #[test]
