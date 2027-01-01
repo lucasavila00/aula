@@ -5,18 +5,18 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type { NameErrors } from "aula-cloud-client/contract";
-import { ProjectSettings } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { settingsLongName, settingsOfWriter, settingsPrivate, settingsUnlisted } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Project settings",
-  component: ProjectSettings,
+  component: pages.ProjectSettings,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={ProjectSettings} name="ProjectSettings" props={args} />,
-} satisfies Meta<typeof ProjectSettings>;
+  render: (args) => <PageStory component={pages.ProjectSettings} name="ProjectSettings" props={args} />,
+} satisfies Meta<typeof pages.ProjectSettings>;
 
 export default meta;
 
@@ -40,7 +40,7 @@ export const AddressTaken: Story = {
   args: settingsPrivate,
   render: (args) => (
     <PageStory
-      component={ProjectSettings}
+      component={pages.ProjectSettings}
       name="ProjectSettings"
       props={args}
       post={async (_action, _params, _body, options) => {

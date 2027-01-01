@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 
-import { type TexHost, texClient } from "../src/tex-mathjax.ts";
+import { type MathjaxClient, texClient } from "../src/tex-mathjax.ts";
+
+/** What a client needs from aula. */
+type TexHost = Parameters<MathjaxClient["texGlyphs"]>[0];
 
 /** A host that shapes each character of a text part as one small path, and counts its calls. */
 function countingHost(): TexHost & { calls: () => number } {

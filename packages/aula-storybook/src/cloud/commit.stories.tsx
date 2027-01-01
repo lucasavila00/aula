@@ -2,7 +2,7 @@
 // time and videos, its parent, its build with its runs and Retry and its code diff.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Commit } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   commitAtStart,
@@ -25,11 +25,11 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Commit",
-  component: Commit,
+  component: pages.Commit,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Commit} name="Commit" props={args} />,
-} satisfies Meta<typeof Commit>;
+  render: (args) => <PageStory component={pages.Commit} name="Commit" props={args} />,
+} satisfies Meta<typeof pages.Commit>;
 
 export default meta;
 

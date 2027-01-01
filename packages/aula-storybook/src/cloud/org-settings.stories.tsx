@@ -4,18 +4,18 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type { NameErrors } from "aula-cloud-client/contract";
-import { OrgSettings } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { orgSettings, orgSettingsOfAdmin, orgSettingsOfReader } from "../happy-path/org-settings.ts";
 import { CLARA } from "../happy-path/team.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Organization settings",
-  component: OrgSettings,
+  component: pages.OrgSettings,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={OrgSettings} name="OrgSettings" props={args} />,
-} satisfies Meta<typeof OrgSettings>;
+  render: (args) => <PageStory component={pages.OrgSettings} name="OrgSettings" props={args} />,
+} satisfies Meta<typeof pages.OrgSettings>;
 
 export default meta;
 
@@ -30,7 +30,7 @@ export const AddressTaken: Story = {
   args: orgSettings,
   render: (args) => (
     <PageStory
-      component={OrgSettings}
+      component={pages.OrgSettings}
       name="OrgSettings"
       props={args}
       post={async (_action, _params, _body, options) => {

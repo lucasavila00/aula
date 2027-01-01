@@ -3,7 +3,7 @@
 import { screen, userEvent } from "storybook/test";
 
 import type { VideoProps } from "aula-cloud-client/contract";
-import { Video } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { playerFrame } from "aula-cloud-client/player-messages";
 import { type PlayerMessage } from "aula-contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
@@ -26,7 +26,7 @@ export function VideoPage({
   const props = of(storyUrl("Player happy path", "Playing", mode));
   return (
     <PageStory
-      component={Video}
+      component={pages.Video}
       name="Video"
       props={{ ...props, capabilities: storyCapabilities }}
       url={url}

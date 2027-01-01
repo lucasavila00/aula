@@ -13,7 +13,7 @@ import type {
   InstallSettingsErrors,
   InstallSettingsProps,
 } from "aula-cloud-client/contract";
-import * as pages from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { homePage } from "../happy-path/data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "../happy-path/team.ts";
 

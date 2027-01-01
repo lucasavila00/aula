@@ -2,18 +2,18 @@
 // published it and what it changed, for a reader or a writer.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { History } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { historyCodeMode, historyEmpty, historyTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/History",
-  component: History,
+  component: pages.History,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={History} name="History" props={args} />,
-} satisfies Meta<typeof History>;
+  render: (args) => <PageStory component={pages.History} name="History" props={args} />,
+} satisfies Meta<typeof pages.History>;
 
 export default meta;
 

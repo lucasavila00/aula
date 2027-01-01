@@ -1,18 +1,18 @@
 // The page of a listed project for a person with no sign-in. Look at the page at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { ListedProject } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { listedProject, listedProjectEmpty } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/ListedProject",
-  component: ListedProject,
+  component: pages.ListedProject,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={ListedProject} name="ListedProject" props={args} />,
-} satisfies Meta<typeof ListedProject>;
+  render: (args) => <PageStory component={pages.ListedProject} name="ListedProject" props={args} />,
+} satisfies Meta<typeof pages.ListedProject>;
 
 export default meta;
 

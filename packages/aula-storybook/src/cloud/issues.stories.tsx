@@ -2,18 +2,18 @@
 // 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Issues } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { projectIssues, projectIssuesClosed, projectManyIssues, projectNoIssue } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";
 
 const meta = {
   title: "Cloud/Issues",
-  component: Issues,
+  component: pages.Issues,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Issues} name="Issues" props={args} />,
-} satisfies Meta<typeof Issues>;
+  render: (args) => <PageStory component={pages.Issues} name="Issues" props={args} />,
+} satisfies Meta<typeof pages.Issues>;
 
 export default meta;
 
@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
 export const Open: Story = { args: projectIssues };
 /** The page of the closed issues. */
 const closed: Pick<Story, "render"> = {
-  render: (args) => <PageStory component={Issues} name="Issues" url="/?view=closed" props={args} />,
+  render: (args) => <PageStory component={pages.Issues} name="Issues" url="/?view=closed" props={args} />,
 };
 export const Closed: Story = { ...closed, args: projectIssuesClosed };
 export const Empty: Story = { args: projectNoIssue };

@@ -2,18 +2,18 @@
 // of a project, with the author and time of each change.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Commits } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { commitsEmptyWriter, commitsFrom, commitsLongNames, commitsTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Commits",
-  component: Commits,
+  component: pages.Commits,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Commits} name="Commits" props={args} />,
-} satisfies Meta<typeof Commits>;
+  render: (args) => <PageStory component={pages.Commits} name="Commits" props={args} />,
+} satisfies Meta<typeof pages.Commits>;
 
 export default meta;
 

@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type { NameErrors } from "aula-cloud-client/contract";
-import { Videos } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { home } from "../happy-path/data.ts";
 
 import {
@@ -20,11 +20,11 @@ import { barOf } from "../happy-path/roles.ts";
 
 const meta = {
   title: "Cloud/Videos",
-  component: Videos,
+  component: pages.Videos,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Videos} name="Videos" props={args} />,
-} satisfies Meta<typeof Videos>;
+  render: (args) => <PageStory component={pages.Videos} name="Videos" props={args} />,
+} satisfies Meta<typeof pages.Videos>;
 
 export default meta;
 
@@ -47,7 +47,7 @@ const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"
   function Refused(args) {
     return (
       <PageStory
-        component={Videos}
+        component={pages.Videos}
         name="Videos"
         props={args}
         post={async (_action, _params, _body, options) => {
@@ -72,7 +72,7 @@ export const NewProjectAddressTaken: Story = {
 export const NewProjectPending: Story = {
   args: home,
   render: (args) => (
-    <PageStory component={Videos} name="Videos" props={args} post={() => new Promise(() => undefined)} />
+    <PageStory component={pages.Videos} name="Videos" props={args} post={() => new Promise(() => undefined)} />
   ),
   play: inDialog("Customer training", "Create project"),
 };
@@ -130,7 +130,7 @@ const searching = (text: string): NonNullable<Story["render"]> =>
   function Searching(args) {
     return (
       <PageStory
-        component={Videos}
+        component={pages.Videos}
         name="Videos"
         props={args}
         url={`/acme?${String(new URLSearchParams({ q: text }))}`}

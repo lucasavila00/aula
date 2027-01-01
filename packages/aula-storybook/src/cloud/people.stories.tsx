@@ -4,18 +4,18 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type { AddMemberErrors } from "aula-cloud-client/contract";
-import { People } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { longPeople, people } from "../happy-path/people.ts";
 import { BEN } from "../happy-path/team.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/People",
-  component: People,
+  component: pages.People,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={People} name="People" props={args} />,
-} satisfies Meta<typeof People>;
+  render: (args) => <PageStory component={pages.People} name="People" props={args} />,
+} satisfies Meta<typeof pages.People>;
 
 export default meta;
 
@@ -39,7 +39,7 @@ export const AddSuggests: Story = {
   args: people,
   render: (args) => (
     <PageStory
-      component={People}
+      component={pages.People}
       name="People"
       props={args}
       http={async () =>
@@ -59,7 +59,7 @@ export const AddsWithNoAccount: Story = {
   args: people,
   render: (args) => (
     <PageStory
-      component={People}
+      component={pages.People}
       name="People"
       props={args}
       post={async (_action, _params, _body, options) => {

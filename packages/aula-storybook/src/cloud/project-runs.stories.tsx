@@ -1,18 +1,18 @@
 // The Project runs page of the aula-cloud web app: the runs of one project, in each state (runs.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { ProjectRuns } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { projectRuns, projectRunsEmpty, projectRunsLongNames, projectRunsPlain } from "./runs.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Project runs",
-  component: ProjectRuns,
+  component: pages.ProjectRuns,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={ProjectRuns} name="ProjectRuns" props={args} />,
-} satisfies Meta<typeof ProjectRuns>;
+  render: (args) => <PageStory component={pages.ProjectRuns} name="ProjectRuns" props={args} />,
+} satisfies Meta<typeof pages.ProjectRuns>;
 
 export default meta;
 
