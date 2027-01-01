@@ -10,9 +10,7 @@ and of a caption (block, line, outline). A block has one or two lines.
 
 It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 
-**aula controls the subtitles:** where a line breaks, the spacing and the timing. The author writes only `say`, and has no
-control over them, also where a break is not the best one
-([ADR 60](../../docs/adr/60-the-author-picks-the-words.md)).
+**Subtitles are under our control.** aula decides where a line breaks, the spacing and the timing.
 
 **A caption has proper subtitle breaks.** A person reads a line at once, so a line keeps the words that belong together:
 "es siempre ciento ochenta grados", and not "ciento" at the end of a line and "ochenta" at the start of the next one. A
