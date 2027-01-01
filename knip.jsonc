@@ -29,15 +29,14 @@
     },
     "packages/dev-scripts": {
       // pack-check.sh and pack-program.sh run these files by their paths, and a person runs
-      // cloud-sample.ts, which copies the video of sample/. The Workflow tool of Claude Code runs
-      // repolice-workflow.js. Knip finds the files that the root package.json and oxlint.config.ts run.
+      // cloud-sample.ts, which copies the video of sample/. Knip finds the files that the root
+      // package.json and oxlint.config.ts run.
       "entry": [
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "mac-program-check.ts",
         "cloud-sample.ts",
-        "repolice-workflow.js",
         "sample/*.ts",
       ],
     },
