@@ -165,6 +165,24 @@ heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 - A `say` takes no other `${…}`.
 - A word in square brackets with `(/…/)` after it is an error in a `say` (`say-inline-form`).
 
+### The first word of a sentence
+
+Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one. So a name that is also another word has two readings there, and `aula check` and the builds stop with the error `say-two-readings`:
+
+```text
+error[say-two-readings]: "Lee" has two readings at the start of a sentence: "lˈee" or "lˈi"
+  fix: choose one with pronounce("Lee", { ipa: "…" }) or in the video lexicon, or write the sentence so that it does not start with "Lee"
+```
+
+The first reading is what the voice says now. The second one is that of the name. You can copy each of them into `ipa`.
+
+| Language | The name | The other word |
+| --- | --- | --- |
+| English | "Nice is a city in France." | "Nice work." |
+| Spanish | "Lee llegó tarde." | "Lee la página." |
+
+The rule is the same in each language. A sentence of one word is not checked.
+
 ### The video lexicon
 
 Put the words with one reading in the whole video in `theme.narration.lexicon`. A kit and a playlist give theirs in their theme parts. The video's word replaces the same word of a playlist or kit.

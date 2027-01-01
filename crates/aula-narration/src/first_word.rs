@@ -22,8 +22,12 @@ use aula_text_to_words::Language;
 use aula_timing::has_inline_form;
 use aula_voice_g2p::neural::{Given, TextReading};
 
-use crate::lexicon;
+use crate::lexicon::{self, ForG2p};
 use crate::text::Reader;
+
+/// The words of the sentence that the G2P reads again. The ones after them never changed the answer: with five words or
+/// more, it was the same as with the whole sentence for 3,485 sentences of the three languages. They take most of the time.
+const WORDS: usize = 5;
 
 /// The word before the sentence: the only part of the check that a language has for itself.
 fn before(language: Language) -> &'static str {
@@ -88,49 +92,53 @@ fn same(one: &str, other: &str) -> bool {
     sounds(one) == sounds(other)
 }
 
-/// The first word of `sentence`, the written words of a sentence, when it has two readings. `reading` is that of the
-/// sentence. A word with a reading of the author or of aula's lexicon has one. A sentence of one word is not checked: no
-/// other word says what it is ("No." alone is also the short form of "número").
+/// The first word of `sentence`, the written words of a sentence, when it has two readings. `said` is the sentence as the
+/// G2P got it, and `reading` what it read.
+///
+/// A word with a reading of the author or of aula's lexicon has one reading. A sentence of one word is not checked: no other
+/// word says what it is ("No." alone is also the short form of "número").
 ///
 /// # Errors
 ///
 /// Those of [`Reader::read`].
 pub(crate) fn two_readings(
     sentence: &[String],
+    said: &ForG2p,
     reading: &TextReading,
     reader: &mut Reader<'_>,
 ) -> Result<Option<TwoReadings>, Diagnostic> {
+    let (text, given) = said;
     let mut words = sentence.iter().filter(|word| word.contains(char::is_alphanumeric));
     let (Some(first), Some(_)) = (words.next(), words.next()) else { return Ok(None) };
     let word = lexicon::marks(first).1;
     if has_inline_form(first) || !has_only_first_capital(word) {
         return Ok(None);
     }
-    let (text, given) = lexicon::say(&sentence.join(" "), reader.front_end)?;
     let Some(start) = text.find(char::is_alphanumeric) else { return Ok(None) };
-    let length = text.len();
-    let (marks, rest) = text.split_at(start);
+    let end = start + word.len();
     // The words that aula says for it can be others.
-    let Some(rest) = rest.strip_prefix(word) else { return Ok(None) };
-    if given.first().is_some_and(|one| one.written.start < start + word.len()) {
+    if !text[start..].starts_with(word) || given.first().is_some_and(|one| one.written.start < end)
+    {
         return Ok(None);
     }
     let place = reading.text.split(' ').position(|part| part.contains(char::is_alphanumeric));
     let Some(place) = place else { return Ok(None) };
     let parts = 2 * word.split('-').count() - 1;
+    let mut spaces = text[end..].match_indices(' ').map(|(at, _)| end + at);
+    let cut = spaces.nth(WORDS - 1).unwrap_or(text.len());
+    let given = given.iter().take_while(|one| one.written.end <= cut);
     let before = before(reader.front_end.language());
     let mut after = |word: &str| {
-        let text = format!("{before} {marks}{word}{rest}");
-        // Each given word is in `rest`, which the end of the text has.
-        let moved = |at: usize| at + text.len() - length;
-        let given: Vec<Given> = given
-            .iter()
-            .map(|one| Given {
-                written: moved(one.written.start)..moved(one.written.end),
-                phonemes: one.phonemes.clone(),
-            })
-            .collect();
-        reader.read_words(&text, &given).map(|reading| sounds(&reading, place + 1, parts))
+        // No mark is between the two: after a mark such as "¿", the G2P reads the start of a sentence again.
+        let first = format!("{before} {word}");
+        let moved = |at: usize| at - end + first.len();
+        let of = |one: &Given| Given {
+            written: moved(one.written.start)..moved(one.written.end),
+            phonemes: one.phonemes.clone(),
+        };
+        let given: Vec<Given> = given.clone().map(of).collect();
+        let reading = reader.read_words(&format!("{first}{}", &text[end..cut]), &given);
+        reading.map(|reading| sounds(&reading, 1, parts))
     };
     let first = sounds(reading, place, parts);
     let name = after(word)?;

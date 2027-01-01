@@ -686,7 +686,7 @@ fn a_first_word_with_two_readings_is_an_error_until_the_author_chooses() {
         (ES, "Lee, ven a las 3h00.", "Lee", ["lˈee", "lˈi"]),
         (ES, "¿Lee llegó?", "Lee", ["lˈee", "lˈi"]),
         (ES, "«Lee llegó».", "Lee", ["lˈee", "lˈi"]),
-        (ES, "Pete abrió la puerta a |nginx=ˈentʃin ˈekis|.", "Pete", ["pˈete", "pˈit"]),
+        (ES, "Pete abrió |nginx=ˈentʃin ˈekis|.", "Pete", ["pˈete", "pˈit"]),
         (ES, "Pope escribió el poema.", "Pope", ["pˈope", "pˈowp"]),
         (ES, "Cole ganó el premio.", "Cole", ["kˈole", "kˈol"]),
     ] {

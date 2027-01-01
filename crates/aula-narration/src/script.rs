@@ -385,9 +385,9 @@ fn hear(
     reader: &mut Reader<'_>,
 ) -> Result<(), Diagnostic> {
     let text = sentence.join(" ");
-    let reading = reader.read(&text)?;
+    let (said, reading) = reader.say_and_read(&text)?;
     let long = speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes);
-    let two = if long.is_none() { two_readings(sentence, &reading, reader)? } else { None };
+    let two = if long.is_none() { two_readings(sentence, &said, &reading, reader)? } else { None };
     let first = |guess: &Guess| two.as_ref().is_some_and(|two| two.has(&guess.word));
     guesses.extend(reading.guesses.into_iter().skip_while(first));
     long.or_else(|| two.map(|two| two.error())).map_or(Ok(()), Err)

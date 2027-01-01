@@ -5,7 +5,7 @@ use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
-use crate::lexicon::FrontEnd;
+use crate::lexicon::{ForG2p, FrontEnd};
 
 /// The neural G2P of one language.
 pub(crate) trait G2p {
@@ -38,9 +38,19 @@ impl Reader<'_> {
     ///
     /// A reading of the text is not right, or a sentence is too long for the model.
     pub(crate) fn read(&mut self, text: &str) -> Result<TextReading, Diagnostic> {
-        let (words, given) = crate::lexicon::say(text, self.front_end)?;
-        let reading = self.g2p.read(&words, &given);
-        reading.map_err(|SentenceTooLarge| sentence_too_long(text, &most()))
+        Ok(self.say_and_read(text)?.1)
+    }
+
+    /// The words of `text` as they are said, and their reading.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub(crate) fn say_and_read(&mut self, text: &str) -> Result<(ForG2p, TextReading), Diagnostic> {
+        let said = crate::lexicon::say(text, self.front_end)?;
+        let reading = self.g2p.read(&said.0, &said.1);
+        let reading = reading.map_err(|SentenceTooLarge| sentence_too_long(text, &most()))?;
+        Ok((said, reading))
     }
 
     /// The reading of `words`, the words of a text as they are said. `given` are those that have their phonemes.
