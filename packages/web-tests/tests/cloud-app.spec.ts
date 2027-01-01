@@ -4222,7 +4222,7 @@ for (const language of ["pt-BR", "es"] as const)
       () => true,
     );
     const main = page.getByRole("main");
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("alertdialog");
     const open = (path: string) => page.goto(new URL(path, server.url).href);
 
     const [role, roleOfBen, roles, remove] = texts.people;
@@ -4261,7 +4261,7 @@ for (const language of ["pt-BR", "es"] as const)
     await open(`${PANEL}/organizations`);
     await main.getByRole("combobox", { name: ownerOf }).click();
     await page.getByRole("option", { name: "ben@acme.test" }).click();
-    await expect(page.getByRole("alertdialog").or(dialog).filter({ hasText: change })).toContainText(becomes);
+    await expect(dialog.filter({ hasText: change })).toContainText(becomes);
 
     await open(`${PANEL}/people`);
     await expect(main.getByRole("columnheader", { name: texts.lastSignIn })).toBeVisible();
