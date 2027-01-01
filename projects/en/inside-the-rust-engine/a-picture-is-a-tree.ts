@@ -18,8 +18,8 @@ export default AulaChapter({
     const machine = engine(6.4).moveTo([0, 0.6]);
     const gearsAt = machine.gears[0]?.getCenter() ?? m.ORIGIN;
     const start = 2.2;
-    // The picture comes out of the window and becomes a panel. Then the panel goes to the right, to make room for the tree.
-    const shown = panel(5, "finished", start).moveTo([0, 0.6]);
+    // The picture comes out of the window and becomes a panel at the right, next to the tree.
+    const shown = panel(5, "finished", start).moveTo([3.9, 0.6]);
     shown.frame.setZIndex(-1);
     const { picture } = shown;
     const home = picture.getCenter();
@@ -54,7 +54,7 @@ export default AulaChapter({
     const eye = reader(1.3, 1.3);
 
     return [
-      paragraph`the engine turns instructions into pictures, and this video opens it.`({ sources: [CRATE, MOBJECT] }),
+      paragraph`the engine turns instructions into pictures.`({ sources: [CRATE, MOBJECT] }),
       say`The engine of aula is written in Rust, and turns instructions into things that move.`,
       show`the engine fades in at the centre; a code tile comes in from the left and goes into it, its two gears turn, the Sun, the Earth and the Moon on its orbit come up in its window, and the Moon moves along the orbit``90%`(
         (s) => {
@@ -66,25 +66,19 @@ export default AulaChapter({
           s.play(goAround(shown, start, m.TAU), { runTime: 1.6 });
         },
       ),
-      say`This video opens the engine, and follows one small picture through it.`,
-      show`the engine goes to the left and fades out; its picture stays at the centre, grows, and becomes a panel``60%`(
-        (s) => {
-          s.play(
-            picture.animate.scale(1 / small).moveTo(home),
-            comeOut(shown.frame, machine.window),
-            m.FadeOut(machine, { shift: [-3, 0] }),
-            { runTime: 1.2 },
-          );
-        },
-      ),
 
       paragraph`the engine keeps a picture as a tree, and each thing is a leaf with its own outline and colours.`({
         sources: [MOBJECT],
       }),
       say`The engine keeps this picture as a tree.`,
-      show`the panel goes to the right; the Sun, the orbit, the Earth and the Moon each come out of it to the left and become a leaf; the lines of the tree then grow from the leaves up to the root``100%`(
+      show`the engine fades out; its picture goes to the right, grows, and becomes a panel; the Sun, the orbit, the Earth and the Moon each come out of it to the left and become a leaf; the lines of the tree then grow from the leaves up to the root``100%`(
         (s) => {
-          s.play(shown.animate.shift([3.9, 0]), { runTime: 0.7 });
+          s.play(
+            picture.animate.scale(1 / small).moveTo(home),
+            comeOut(shown.frame, machine.window),
+            m.FadeOut(machine, { shift: [-3, 0] }),
+            { runTime: 1 },
+          );
           s.play(m.LaggedStart(...leaves.map((leaf, i) => comeOut(leaf, things[i] ?? shown)), { lagRatio: 0.35 }), {
             runTime: 1.5,
           });

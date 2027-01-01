@@ -298,7 +298,7 @@ async function openArticle(page: Page, chapters: number): Promise<() => Promise<
       const times: {
         chapters?: { scene: { scene: { name: string } } }[] | null | undefined;
       } = JSON.parse(body.toString());
-      // The first one is the title card.
+      // The first one is the intro.
       for (const { scene } of times.chapters?.slice(chapters + 1) ?? []) later.add(scene.scene.name);
     }
     await route.fulfill({ response, body });

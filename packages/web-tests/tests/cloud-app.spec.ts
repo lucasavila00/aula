@@ -3886,7 +3886,7 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   const seek = player.getByRole("slider", { name: "Seek" });
   const position = () => seek.inputValue().then(Number);
   const length = () => seek.getAttribute("max").then(Number);
-  // The title card and the three chapters, on the times of the video.
+  // The intro and the three chapters, on the times of the video.
   await expect(player.locator(".chapters li")).toHaveCount(4);
   // The time is that of the voice that the player sent.
   await page.getByRole("button", { name: "Go to 1:00" }).click();

@@ -175,13 +175,20 @@ export const playlistLine = ({ parts }: PlaylistChange): string =>
 export const chapterCount = (chapters: readonly { readonly number: number }[]): string =>
   plural(chapters.filter(({ number }) => number > 0).length, "chapter", "chapters");
 
+/** The names of `chapters` together, the intro too: "3 chapters", "Intro", or "Intro and 3 chapters". */
+export function chaptersWithIntro(chapters: readonly { readonly number: number }[]): string {
+  const others = chapters.filter(({ number }) => number > 0);
+  if (others.length === chapters.length) return chapterCount(chapters);
+  return others.length === 0 ? "Intro" : `Intro and ${chapterCount(others)}`;
+}
+
 /** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
 export function videoRowLine(video: VideoChange): string {
   if (video.state !== "changed") return `${chapterCount(video.chapters)} · ${clockOf(video.seconds)}`;
   const counts = (["changed", "added", "removed"] as const)
-    .map((state) => ({ state, count: video.chapters.filter((chapter) => chapter.state === state).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ state, count }, at) => `${at === 0 ? plural(count, "chapter", "chapters") : String(count)} ${state}`);
+    .map((state) => ({ state, chapters: video.chapters.filter((chapter) => chapter.state === state) }))
+    .filter(({ chapters }) => chapters.length > 0)
+    .map(({ state, chapters }, at) => `${at === 0 ? chaptersWithIntro(chapters) : String(chapters.length)} ${state}`);
   const parts = partsLine(video.parts.map(({ part }) => VIDEO_PART[part]));
   return [counts.join(", "), parts].filter((text) => text !== "").join(" · ");
 }

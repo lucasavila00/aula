@@ -23,7 +23,15 @@ import type {
   ProjectChange,
   VideoChange,
 } from "./generated/contract.ts";
-import { chapterLine, PLAYLIST_PART, playlistLine, plural, VIDEO_PART, videoRowLine } from "./page-texts.ts";
+import {
+  chapterLine,
+  chaptersWithIntro,
+  PLAYLIST_PART,
+  playlistLine,
+  plural,
+  VIDEO_PART,
+  videoRowLine,
+} from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
 import { Marked } from "./marked.tsx";
@@ -414,7 +422,7 @@ export function VideoBody({
         {runsOf(chapters).map((run) =>
           Array.isArray(run) ? (
             <li key={run[0]?.id} className={CHAPTER_ROW}>
-              <SameRun count={plural(run.length, "chapter", "chapters")}>
+              <SameRun count={chaptersWithIntro(run)}>
                 {run.map(({ id, heading }) => (
                   <span key={id} className="flex items-center gap-2 px-3 text-[14px] leading-5 text-kumo-subtle">
                     <span className="min-w-0 wrap-anywhere">{heading}</span>

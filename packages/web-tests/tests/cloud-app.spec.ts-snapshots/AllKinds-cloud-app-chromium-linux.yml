@@ -35,6 +35,8 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs
         - list:
+          - listitem:
+            - button "1 chapter unchanged"
           - listitem "Chapter What interest is":
             - text: What interest is Changed Narration
             - link "Watch the chapter":

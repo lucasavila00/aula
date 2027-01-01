@@ -1,7 +1,7 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { chapterFile, codePanel, forward } from "example-kit/chapter-video";
-import { GREY, comeOut, earth, goAround, goInto, laptop, moon, robot, sentence } from "example-kit/request-video";
+import { GREY, comeOut, earth, goAround, goInto, moon, robot, sentence } from "example-kit/request-video";
 
 import { EXAMPLE } from "./example.ts";
 
@@ -28,13 +28,7 @@ export default AulaChapter({
   timeline: () => {
     const file = chapterFile(4.2).moveTo([0, 0.5]);
     const agent = robot(2.4).moveTo([-4.6, 0.4]);
-    const computer = laptop(5.2).moveTo([2.7, 0.6]);
-    const screen = computer.screen;
-    // The Moon of the laptop comes out of the file first.
-    const theMoon = screen.moon;
-    const onScreen = theMoon.getCenter();
-    screen.picture.remove(theMoon);
-    theMoon.scale(1.9).moveTo([3.4, 0.6]).setZIndex(2);
+    const theMoon = moon(1.3).moveTo([3.4, 0.6]);
     const line = sentence(EXAMPLE.text, 40).moveTo([2.2, 1.3]);
     const dashes = file.says[0].copy();
     const tile = file.shows[0].copy();
@@ -59,26 +53,14 @@ export default AulaChapter({
           s.play(comeOut(theMoon, file), { runTime: 1 });
         },
       ),
-      say`We follow it from its first line to the screen.`,
-      show`the robot fades out and the file goes to the left; the Moon goes to the right and becomes the Moon on the screen of a laptop, where it goes a part of its way around the Earth``80%`(
-        (s) => {
-          s.play(m.FadeOut(agent), { runTime: 0.5 });
-          s.play(
-            file.animate.moveTo([-4.4, 0.5]),
-            theMoon.animate.scale(1 / 1.9).moveTo(onScreen),
-            m.FadeIn(computer),
-            { runTime: 1 },
-          );
-          s.play(goAround(screen, 0.9, 2.2), { runTime: 1.4 });
-        },
-      ),
 
       paragraph`a chapter has words for the narrator.`({ sources: [CH, MOON] }),
       say`The file has words, and the narrator says them.`,
-      show`the laptop fades out; the file grows, and its three rows of teal words come forward, one after the other``60%`(
+      show`the robot and the Moon fade out; the file goes to the left and grows, and its three rows of teal words come forward, one after the other``60%`(
         (s) => {
-          s.play(m.FadeOut(computer), m.FadeOut(theMoon), { runTime: 0.6 });
-          s.play(file.animate.scale(1.12), { runTime: 0.6 });
+          s.play(m.FadeOut(agent), m.FadeOut(theMoon), file.animate.scale(1.12).moveTo([-4.4, 0.5]), {
+            runTime: 0.9,
+          });
           s.play(m.LaggedStart(...file.says.map((row) => forward(row)), { lagRatio: 0.6 }), {
             runTime: 1.4,
           });

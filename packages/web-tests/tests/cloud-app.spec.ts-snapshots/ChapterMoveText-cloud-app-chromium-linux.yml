@@ -14,7 +14,7 @@
           - /url: http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "1 chapter unchanged"
+            - button "2 chapters unchanged"
           - listitem "Chapter The formula":
             - text: The formula Changed Text of a move
             - link "Watch the chapter":

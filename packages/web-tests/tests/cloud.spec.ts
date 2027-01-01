@@ -1910,7 +1910,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapterNumber=1$/);
     const atChapter = page.frameLocator("iframe").locator("main");
     await expect(atChapter).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    // The title card is before the chapter.
+    // The intro is before the chapter.
     await expect(atChapter.locator(".time")).not.toContainText("0:00 /");
     await expect(atChapter).toHaveAttribute("data-playback", "paused");
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
