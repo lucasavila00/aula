@@ -164,7 +164,7 @@ function keptOf({ versions, videos }: Project): string[][] {
     const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
     // The script of the title and of each chapter, with the places of its texts. Then the time of each sentence.
     const scripts = chapters.map(({ name, uses, sentence }) => JSON.stringify([localId, name, uses.length, sentence]));
-    const sentences = [title, "A part", ...chapters.map(({ sentence }) => sentence)];
+    const sentences = [title, ...chapters.map(({ sentence }) => sentence)];
     checks.push(JSON.stringify([title, line]), ...scripts, ...sentences.map((text) => `time ${text}`));
     // A picture, a colour or a font changes no sound: all the animations of a chapter play at the same time.
     const mixes = chapters.map(({ uses, sentence }, at) =>
@@ -318,7 +318,7 @@ test(
     };
     const built = await run("build", path.join(out, "site"), "--prebuilt");
     // The speech. The checks of one chapter and of the title card, their two scripts, and the times of two sentences. Their drawings, and that of the texts of the slides. Their sounds.
-    expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
+    expect(built.map((files) => files.length)).toEqual([2, 9, 3, 2]);
     const size = ["--resolution", "720", "--fps", "30"];
     expect(await run("export", path.join(out, "a.mp4"), "--video", "one", ...size)).toEqual(built);
   },
@@ -416,6 +416,6 @@ test(
     const checked = await run("check");
     expect(checked).toMatchObject({ code: 0, counted: [10, some, 0] });
     expect(await run("check")).toEqual(checked);
-    expect(await run("build", site)).toMatchObject({ code: 0, counted: [10, 2, 0] });
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [10, 3, 0] });
   },
 );

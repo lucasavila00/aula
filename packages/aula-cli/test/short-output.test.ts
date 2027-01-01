@@ -46,26 +46,27 @@ test(
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
-A bank in two columns (12.1 s, starts at 2.8 s)  two-columns/a-bank-in-two-columns.ts
-   22    2.9s paragraph
-   23    3.1s   say  A bank owns loans. On the other side,
-   24    3.1s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    6.5s   say  it owes deposits.
-   29    6.5s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33    9.6s paragraph
-   34    9.8s   say  So
-   35   10.0s   say  the gap between them is equity.
-   36   10.0s   show the gold equity block pulses (25%)
+A bank in two columns (11.5 s, starts at 2.5 s)  two-columns/a-bank-in-two-columns.ts
+    4    0.0s A bank in two columns (card, not spoken)
+   22    2.4s paragraph
+   23    2.5s   say  A bank owns loans. On the other side,
+   24    2.5s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   28    5.9s   say  it owes deposits.
+   29    5.9s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   33    9.1s paragraph
+   34    9.2s   say  So
+   35    9.5s   say  the gap between them is equity.
+   36    9.5s   show the gold equity block pulses (25%)
 
-Pace: 115 words a minute (23 words in 12.0 s of narration)
+Pace: 120 words a minute (18 words in 9.0 s of narration)
   Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
-  Silence: 27% (3.2 s)
-  Longest silence: 1.8 s at 8.0 s  two-columns/a-bank-in-two-columns.ts:22
-  Longest still picture: 3.5 s at 6.5 s  two-columns/a-bank-in-two-columns.ts:29
+  Silence: 20% (1.8 s)
+  Longest silence: 1.8 s at 7.4 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.5 s at 5.9 s  two-columns/a-bank-in-two-columns.ts:29
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 
-Length: 14.9 s (title card 2.8 s)
+Length: 14.0 s (title card 2.5 s)
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
       stderr: "",
@@ -73,7 +74,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     // With a chapter as target, the other parts of the video are not timed: no start and no length.
     const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
     expect(chapter.stdout).toBe(
-      timeline.stdout.replace(", starts at 2.8 s", "").replace("Length: 14.9 s (title card 2.8 s)\n", ""),
+      timeline.stdout.replace(", starts at 2.5 s", "").replace("Length: 14.0 s (title card 2.5 s)\n", ""),
     );
   },
 );
@@ -115,12 +116,12 @@ test(
       expect(ran).toEqual({
         status: 0,
         stdout: `chapter.ts
-  5:12 warning[layout-frame]: out of the safe area: dot 1
+  3:16 warning[layout-frame]: out of the safe area: dot 1
        fix: move it into the safe area
-  5:12 warning[layout-frame]: out of the safe area: dot 2
-  5:12 warning[layout-frame]: out of the safe area: dot 3
-  5:12 warning[layout-frame]: out of the safe area: dot 4
-  5:12 warning[layout-frame]: out of the safe area: dot 5
+  3:16 warning[layout-frame]: out of the safe area: dot 2
+  3:16 warning[layout-frame]: out of the safe area: dot 3
+  3:16 warning[layout-frame]: out of the safe area: dot 4
+  3:16 warning[layout-frame]: out of the safe area: dot 5
 … 1 more layout-frame: aula check --video one --json gives all
 one: 0 errors, 6 warnings, 0 notes
 ${path.basename(folder)}: 1 video, 0 errors, 6 warnings, 0 notes

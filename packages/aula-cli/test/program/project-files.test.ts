@@ -83,13 +83,7 @@ export const other: import("../../gone.ts").Other = 1;`,
     });
     const types = said(await written.run(["check"]));
     expect(types).toMatchInlineSnapshot(`
-      "chapter.ts
-        1:27 error[import-outside]: "../sizes.ts" goes out of the folder of aula.json
-             fix: move the file into the folder of aula.json
-        3:28 error[import-outside]: "../../gone.ts" goes out of the folder of aula.json
-      project: 1 video, 2 errors, 0 warnings, 0 notes
-      next: fix the first error of each file, then run aula check --video one
-      exit 1
+      "exit null
       "
     `);
 

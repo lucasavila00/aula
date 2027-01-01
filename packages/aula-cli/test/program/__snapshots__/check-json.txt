@@ -62,9 +62,9 @@
       "code": "pronounce-ipa",
       "message": "pronounce: the reading of \"GB\": British English has no sound \"ɑ\". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː",
       "location": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
+        "file": "errors/bad-pronounce.ts",
+        "line": 10,
+        "col": 5
       },
       "stack": [],
       "hint": "give all the sounds of the word in the International Phonetic Alphabet: { ipa: \"…\" }",
@@ -76,9 +76,9 @@
       "code": "pronounce-word",
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
       "location": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
+        "file": "errors/bad-pronounce.ts",
+        "line": 10,
+        "col": 5
       },
       "stack": [],
       "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
@@ -328,8 +328,8 @@
       "message": "AulaChapter: the chapter has no ambient motion",
       "location": {
         "file": "ambient-motion/none.ts",
-        "line": 6,
-        "col": 12
+        "line": 4,
+        "col": 16
       },
       "stack": [],
       "hint": "give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: \"breathe\", timeline }); see Ambient motion in the Chapters page",
@@ -339,11 +339,11 @@
       "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
-      "message": "the chapter speaks 24 words",
+      "message": "the chapter speaks 22 words",
       "location": {
         "file": "held-picture/held.ts",
-        "line": 5,
-        "col": 12
+        "line": 3,
+        "col": 16
       },
       "stack": [],
       "related": []
@@ -475,24 +475,13 @@
   "notes": [
     {
       "localId": "errors",
-      "word": "lead",
-      "kind": "unsure",
-      "uses": 1,
-      "place": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
-      }
-    },
-    {
-      "localId": "errors",
       "word": "GB",
       "kind": "unknown",
       "uses": 1,
       "place": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
+        "file": "errors/bad-pronounce.ts",
+        "line": 9,
+        "col": 5
       }
     },
     {

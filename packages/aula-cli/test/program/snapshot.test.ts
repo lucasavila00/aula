@@ -150,7 +150,7 @@ export default { picture: { notice: "For the team"${picture} }${more} };
 /** Two chapters: the heading and the picture of the second one. */
 const chapters = (one: string, two: string): Record<string, string> => ({
   "a.ts": CHAPTER.replace('id: "one"', 'id: "a"'),
-  "b.ts": CHAPTER.replace('id: "one"', 'id: "b"').replace("say`One`", `say\`${one}\``).replace("m.Square()", two),
+  "b.ts": CHAPTER.replace('id: "one"', 'id: "b"').replace('"One"', JSON.stringify(one)).replace("m.Square()", two),
 });
 const listOf = (...files: string[]): string => aulaJson({ one: { linkId: LINK_ID, ...videoIn(".", ...files) } }, {});
 
@@ -286,17 +286,17 @@ test(
     const kept = async (): Promise<number> => (await fs.readdir(path.join(cache, "aula-check"))).length;
     const first = await timeline();
     expect(first.code).toBe(0);
-    // The scripts of the title and of the chapter, and the times of their three sentences.
-    expect(await kept()).toBe(5);
+    // The scripts of the title and of the chapter, and the times of their two sentences.
+    expect(await kept()).toBe(4);
     expect(await timeline()).toEqual(first);
     expect(await timeline("--isolation", "process")).toEqual(first);
-    expect(await kept()).toBe(5);
+    expect(await kept()).toBe(4);
     await one.write({ "chapter.ts": CHAPTER.replace("draws a square", "draws a blue square") });
     const changed = await timeline();
     expect(changed.stdout).not.toBe(first.stdout);
     expect(await timeline("--isolation", "process")).toEqual(changed);
     // The script of the chapter and the time of the changed sentence are new. There is no speech and no drawing.
-    expect(await kept()).toBe(7);
+    expect(await kept()).toBe(6);
     expect((await fs.readdir(cache)).toSorted()).toEqual([...folders, "aula-check"].toSorted());
   },
 );

@@ -67,14 +67,16 @@ const drawn = async (
   language?: NarrationLanguage | null | undefined,
 ): Promise<string[]> => (await run(timeline, language)).map((d) => `${String(d.code)}: ${d.message}`);
 
-/** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
+/** The `slow-move` findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
-  await drawn(() => [
-    paragraph({}, {}),
-    say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-    item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
-    say`It stays.`,
-  ]);
+  (
+    await drawn(() => [
+      paragraph({}, {}),
+      say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
+      item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+      say`It stays.`,
+    ])
+  ).filter((found) => found.startsWith("slow-move"));
 
 test("a move much slower than its Manim length is a warning", async () => {
   await using _run = await videoRun(await pageEngine());

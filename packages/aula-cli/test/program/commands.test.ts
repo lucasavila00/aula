@@ -67,10 +67,10 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
   const chapter = "a-bank-in-two-columns";
   expect([...drawn.files.keys()].toSorted()).toEqual(
     [
-      ...["sheet-00.png", "sheet-01.png", ...times(25)].map((name) => `${chapter}/motion/${name}`),
-      ...["L0024.png", "L0029.png", "L0036.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
+      ...["sheet-00.png", "sheet-01.png", ...times(23)].map((name) => `${chapter}/motion/${name}`),
+      ...["L0024.png", "L0029.png", "L0036.png", "card.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
       "thumbnail.png",
-      ...["sheet-00.png", ...times(6)].map((name) => `title/motion/${name}`),
+      ...["sheet-00.png", ...times(5)].map((name) => `title/motion/${name}`),
       ...["sheet-00.png", "title.png"].map((name) => `title/stills/${name}`),
     ].toSorted(),
   );
@@ -81,17 +81,17 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
   };
   expect({
     oneStill: size("title/stills/sheet-00.png"),
-    sixTimes: size("title/motion/sheet-00.png"),
-    threeStills: size(`${chapter}/stills/sheet-00.png`),
+    fiveTimes: size("title/motion/sheet-00.png"),
+    fourStills: size(`${chapter}/stills/sheet-00.png`),
     sixteenTimes: size(`${chapter}/motion/sheet-00.png`),
-    nineTimes: size(`${chapter}/motion/sheet-01.png`),
+    sevenTimes: size(`${chapter}/motion/sheet-01.png`),
     oneTime: size(`${chapter}/motion/t000.0s.png`),
   }).toEqual({
     oneStill: [854, 480],
-    sixTimes: [4 * 480, 2 * 270],
-    threeStills: [3 * 854, 480],
+    fiveTimes: [4 * 480, 2 * 270],
+    fourStills: [3 * 854, 2 * 480],
     sixteenTimes: [4 * 480, 4 * 270],
-    nineTimes: [4 * 480, 3 * 270],
+    sevenTimes: [4 * 480, 2 * 270],
     oneTime: [854, 480],
   });
 

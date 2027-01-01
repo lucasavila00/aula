@@ -391,7 +391,7 @@ test("the requests use the proxy of the person", { tags: ["program"], timeout: 2
   const far = "http://cloud.test";
   const proxied = await made.build(far + SECRET, { HTTP_PROXY: made.server.url });
   expect([proxied.code, proxied.stderr]).toEqual([0, ""]);
-  expect(proxied.asked).toHaveLength(5);
+  expect(proxied.asked).toHaveLength(4);
   for (const one of proxied.asked) expect(one).toContain(` ${far}${SECRET}/`);
   // An address of `NO_PROXY` gets the request itself.
   const direct = await made.build(made.url, { HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1" });
@@ -407,7 +407,7 @@ test("export gives the video the voice of --narrator", { tags: ["program"], time
   const done = await made.export(made.url, "--narrator", SERVER_VOICE);
   expect([done.code, done.stderr]).toEqual([0, ""]);
   expect(done.stdout).toContain(", voice acme/maeve");
-  expect(done.asked).toHaveLength(5);
+  expect(done.asked).toHaveLength(4);
   const unknown = await made.export(made.url, "--narrator", "acme/nobody");
   expect([unknown.code, unknown.stderr]).toEqual([
     1,
@@ -547,8 +547,8 @@ test(
     made.server.answers = [[500, { "Speech-Cost-Dollars": "1.5" }, "no voice today"]];
     const failed = await made.export(made.url);
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
-    expect(failed.stderr).toMatch(/\n3 new sentences, \$1\.51\n$/);
-    expect(failed.asked).toHaveLength(5);
+    expect(failed.stderr).toMatch(/\n2 new sentences, \$1\.51\n$/);
+    expect(failed.asked).toHaveLength(4);
     const again = await made.export(made.url);
     expect([again.code, again.stderr]).toEqual([0, ""]);
     // The list of the voices, and the sentence that failed.

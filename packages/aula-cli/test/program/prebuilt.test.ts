@@ -178,7 +178,7 @@ test(
       quiet.set(name, sound.fill(0, 12 + sound.readUInt32LE(8)));
       await fs.writeFile(path.join(speech, name), sound);
     }
-    expect(quiet.size).toBe(4);
+    expect(quiet.size).toBe(3);
     const chapter = path.join(cwd, "a-cup-shrinks.ts");
     const text = await fs.readFile(chapter, "utf8");
     // The new sentence is longer: a scene has only frames, so with the same number of frames it stays the same file.
@@ -186,7 +186,7 @@ test(
     const next = await made.build("--prebuilt");
     // The build used the silent sentences, and spoke one more.
     for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(speech, name))).toEqual(bytes);
-    expect(await fs.readdir(speech)).toHaveLength(5);
+    expect(await fs.readdir(speech)).toHaveLength(4);
     // The site has the files of this build only.
     expect([...next.files.keys()].toSorted()).toEqual(namesOf(next).toSorted());
     const changed = [Object.values(next.mix.times)[0] ?? "", next.times.chapters[1]?.scene.scene.name ?? ""];
@@ -195,7 +195,7 @@ test(
     // Without the option, the site has the same scenes and the same lengths, and no sound: the browser speaks. The build
     // makes no speech.
     const plain = await made.build();
-    expect(await fs.readdir(speech)).toHaveLength(5);
+    expect(await fs.readdir(speech)).toHaveLength(4);
     expect([...plain.files.keys()].toSorted()).toEqual(namesOf(plain).toSorted());
     expect(picturesOf(plain.times)).toEqual(picturesOf(next.times));
     expect(plain.times.chapters.map(({ sound }) => soundFile(sound))).toEqual([null, null]);

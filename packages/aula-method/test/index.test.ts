@@ -207,9 +207,9 @@ test("the method starts each move 0.1 s before its words", async () => {
   await using _run = await videoRun(await pageEngine());
   const core = await moveStarts(coreParagraph({}, {}));
   const methodStarts = await moveStarts(paragraph`a square doubles its area`({ sources: [] }));
-  // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
-  // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
-  expect(methodStarts).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
+  // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The card of the chapter is on the screen until the
+  // first word, so the first move starts at its word.
+  expect(methodStarts).toEqual([core[0], (core[1] ?? 0) - 6]);
 });
 
 test("a paragraph with its own pause has it in place of the pause of the theme", async () => {

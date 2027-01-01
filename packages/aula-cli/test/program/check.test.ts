@@ -68,11 +68,11 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     said(await written.run(["timeline", "--video", "one", "--words", ...args]));
   // An open move and a warning of a move do not change the words.
   expect(await words()).toMatchInlineSnapshot(`
-    "1. One
+    "--- 1. One (card, not spoken) ---
 
     Vello draws a square.
 
-    2. The price of bread
+    --- 2. The price of bread (card, not spoken) ---
 
     Bread has two prices. The POS can use only one.
 
@@ -81,7 +81,7 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     "
   `);
   expect(await words("2")).toMatchInlineSnapshot(`
-    "2. The price of bread
+    "--- 2. The price of bread (card, not spoken) ---
 
     Bread has two prices. The POS can use only one.
 
@@ -196,9 +196,10 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  imports.ts
-                    6:12 warning[head-rule]: the chapter is wrong
+                    4:16 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
+          4       - One (card, not spoken)
          10       - paragraph
          11       -   say  Vello draws a square.
          12       -   show a square fades in (25%)
@@ -208,6 +209,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  throws.ts
+          2       - One (card, not spoken)
           8       - paragraph
           9       -   say  Vello draws a square.
          10       -   show a square fades in (25%)
@@ -338,12 +340,12 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.4 s)  chapter.ts
-          8    2.2s paragraph
+      Two dots (9.6 s)  chapter.ts
+          8    2.4s paragraph
                     note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
                     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
-          9    2.4s   say  A dot named Vrelkin comes in.
-         10    2.4s   show a dot comes in (25%)
+          9    2.5s   say  A dot named Vrelkin comes in.
+         10    2.5s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 1 warning, 0 open moves, 1 note
@@ -885,6 +887,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  bridge.ts
+          3       - One (card, not spoken)
           9       - paragraph
          10       -   say  Vello draws a square.
          11       -   show a square fades in (25%)
@@ -1154,14 +1157,12 @@ test(
       "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long} ${capitals}`),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
-      "aula.json
-        1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
-              fix: write it as two sentences: a voice speaks each sentence in one piece
-      chapter.ts
+      "chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
+            fix: write it as two sentences: a voice speaks each sentence in one piece
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
-      one: 3 errors, 0 warnings, 0 notes
-      project: 1 video, 3 errors, 0 warnings, 0 notes
+      one: 2 errors, 0 warnings, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -1402,7 +1403,7 @@ test(
     });
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
-        "at the end of a paragraph": "3.25",
+        "at the end of a paragraph": "3.27",
         "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }

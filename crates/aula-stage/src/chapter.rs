@@ -1694,9 +1694,10 @@ impl Chapter {
     }
 
     /// The frames of the fade of the last picture ([`LAST_FADE`]): none in the last chapter of the
-    /// video, which keeps its picture.
+    /// video, which keeps its picture, and none on the title card, whose card takes itself off the screen.
     fn fade_frames(&self) -> i64 {
-        if self.chapter + 1 < self.chapter_count { self.clock.frames(LAST_FADE) } else { 0 }
+        let fades = !self.is_title() && self.chapter + 1 < self.chapter_count;
+        if fades { self.clock.frames(LAST_FADE) } else { 0 }
     }
 
     /// The frames of the chapter before the fade of its last picture (the render pass, after

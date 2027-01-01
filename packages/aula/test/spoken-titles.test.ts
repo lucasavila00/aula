@@ -70,7 +70,7 @@ test("a say in heading does not compile, and is an error at the line of its chap
   const found = diagnosticOf(tested, thrown._tag === "Left" ? thrown.left : undefined, "", host);
   expect([found.code, found.hint, found.location?.file, found.location?.line]).toEqual([
     "api-error",
-    'heading: "Double the side"',
+    'give the chapter a heading: heading: "Double the side"',
     "spoken-titles.test.ts",
     line,
   ]);
