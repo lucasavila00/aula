@@ -123,11 +123,11 @@ test("tracker.animate takes the animation options, as mob.animate does", async (
 
 test("bringToFront and bringToBack change the drawing order", async () => {
   await using _run = await videoRun(await pageEngine());
-  const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
   const order: string[][] = [];
-  const names = (s: m.Scene) =>
-    s.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
   await runMove((s) => {
+    const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
+    const names = (scene: m.Scene) =>
+      scene.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
     s.add(a, b, c);
     order.push(names(s));
     s.bringToFront(a);

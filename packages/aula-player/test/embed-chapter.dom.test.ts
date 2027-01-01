@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { chapterAtLoad, onChapter } from "../src/embed-chapter.ts";
 
-const IDS = ["loans", "2", "a-run"];
+const IDS = ["intro", "loans", "2", "a-run"];
 const start = (chapterNumber: number) => ({ chapterNumber, number: 0 });
 const at = (search: string) => chapterAtLoad(IDS, search);
 
@@ -10,6 +10,7 @@ test("the URL of an embed chooses a chapter by its id or its number", () => {
   expect(at("?chapter=a-run")).toEqual(start(3));
   expect(at("?chapterNumber=1")).toEqual(start(1));
   expect(at("?chapterNumber=0")).toEqual(start(0));
+  expect(at("?chapter=intro")).toEqual(start(0));
   // An id can have only digits: it is not a number of a chapter.
   expect(at("?chapter=2")).toEqual(start(2));
   expect(at("?chapter=3")).toBeNull();

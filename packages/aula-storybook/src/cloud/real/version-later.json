@@ -9,7 +9,30 @@
     },
     "draft": null,
     "user": "lucas@example.com",
-    "rights": ["makeProject", "renameProject", "push", "renameDraft", "publishDraft", "closeDraft", "setFixes", "closeIssue", "closeComment", "retryRun", "stopRun", "moveRun", "export", "useNarrationUrl", "readArchived", "archiveProject", "changeVisibility", "readAllNarration", "changeRoles", "changeOrgSettings", "renameOrg", "transferOrg"],
+    "rights": [
+      "makeProject",
+      "renameProject",
+      "push",
+      "renameDraft",
+      "publishDraft",
+      "closeDraft",
+      "setFixes",
+      "closeIssue",
+      "closeComment",
+      "retryRun",
+      "stopRun",
+      "moveRun",
+      "export",
+      "useNarrationUrl",
+      "readArchived",
+      "archiveProject",
+      "changeVisibility",
+      "readAllNarration",
+      "changeRoles",
+      "changeOrgSettings",
+      "renameOrg",
+      "transferOrg"
+    ],
     "orgSettings": true,
     "codeMode": false,
     "installAdmin": false,
@@ -52,7 +75,9 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": ["What is aula-cloud?"],
+        "videos": [
+          "What is aula-cloud?"
+        ],
         "narrator": "aula/george",
         "others": []
       }
@@ -74,10 +99,13 @@
         "chapters": [
           {
             "id": "one-place",
+            "number": 1,
             "heading": "One place for the team's videos",
             "oldHeading": null,
             "state": "changed",
-            "parts": ["narration"],
+            "parts": [
+              "narration"
+            ],
             "paragraphs": [
               {
                 "state": "changed",
@@ -170,6 +198,7 @@
           },
           {
             "id": "from-request-to-link",
+            "number": 2,
             "heading": "From a request to a published link",
             "oldHeading": null,
             "state": "same",
@@ -200,12 +229,14 @@
         "chapters": [
           {
             "id": "one-place",
+            "number": 1,
             "heading": "One place for the team's videos",
             "start": 0,
             "link": "https://videos.lucasavila.com/acme/projects/test123/history/2/videos/what-is-aula-cloud"
           },
           {
             "id": "from-request-to-link",
+            "number": 2,
             "heading": "From a request to a published link",
             "start": 3,
             "link": "https://videos.lucasavila.com/acme/projects/test123/history/2/videos/what-is-aula-cloud"

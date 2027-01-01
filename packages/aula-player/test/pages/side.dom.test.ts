@@ -59,13 +59,14 @@ const sideOrder = (): string[] => {
   );
 };
 
-test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; and the splash ends", async () => {
+test("the article: the title of the video is its one h1, each chapter a section, the intro with the title and each other one with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; and the splash ends", async () => {
   open = await article();
   expect(document.querySelector("main")?.dataset["view"]).toBe("article");
   const view = document.querySelector("main article");
   expect([...(view?.querySelectorAll("h1") ?? [])].map((h) => [h.id, h.textContent])).toEqual([["c0", "Intro"]]);
   expect([...document.querySelectorAll("h1")]).toHaveLength(1);
   expect([...(view?.querySelectorAll("section") ?? [])].map((s) => s.getAttribute("aria-labelledby"))).toEqual([
+    "c0",
     "c1",
     "c2",
   ]);
@@ -97,12 +98,12 @@ test("the still of each paragraph (#1265): below its text, in the element of its
     expect(document.querySelectorAll("main article figure img")).toHaveLength(3);
   });
   expect(paragraphs.map((one) => one.querySelector("figure img")?.getAttribute("alt"))).toEqual([
-    "notes of 0.0",
-    "notes of 0.1",
     "notes of 1.0",
+    "notes of 1.1",
+    "notes of 2.0",
   ]);
   expect(paragraphs.every((one) => one.querySelector("img")?.getAttribute("src")?.startsWith("still:"))).toBe(true);
-  expect(open.stilled).toEqual(["intro/0.0", "intro/0.1", "intro/1.0"]);
+  expect(open.stilled).toEqual(["intro/1.0", "intro/1.1", "intro/2.0"]);
 });
 
 test("the notice of the video (#1319, #1345) is in the title block, under the title, and at the top of the article, before its first heading, on the screen and in a print; a video with none has no such line", async () => {
@@ -118,7 +119,7 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
   // screen, and a print (which leaves the side column out) shows it once, at the top.
   const top = document.querySelector("main article .notice");
   expect(top?.textContent).toBe("Confidential — do not share");
-  expect(top?.nextElementSibling?.id).toBe("c0");
+  expect(top?.nextElementSibling?.querySelector("h1")?.id).toBe("c0");
   showSync(() => {
     open?.page.notice(null);
   });

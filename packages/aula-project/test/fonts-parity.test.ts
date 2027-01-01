@@ -136,7 +136,9 @@ test(
     expect(checkFonts(video, { host: disk })).toEqual([]);
     for (let index = 0; index < video.chapters.length; index++) {
       const checked = checkChapter(video, index, { host: disk });
-      expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
+      // This video has no hook.
+      const found = checked.diagnostics.filter(({ code }) => code !== "no-intro");
+      expect(found, `chapter ${String(index)}`).toEqual([]);
     }
 
     // With no fonts (no file, no theme font), the same chapters draw other glyphs: the title

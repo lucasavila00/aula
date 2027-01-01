@@ -20,7 +20,7 @@ import { type Diagnostic, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -56,7 +56,7 @@ async function run(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(
-    narrationScript(project.language, videoText(project, [read.value], stackHost(tested)))[1] ?? [],
+    narrationScript(project.language, videoText(project, [textOf(project, 0), read.value], stackHost(tested)))[1] ?? [],
   );
   return renderChapter(project, 1, { narration }).diagnostics;
 }

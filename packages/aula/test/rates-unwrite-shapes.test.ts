@@ -132,14 +132,15 @@ test("the built-in rate functions are functions, with Manim's values", async () 
 
 test("rateFunc takes any function: a built-in one, or (t) => number", async () => {
   await using _run = await videoRun(await pageEngine());
-  const dot = m.Dot([0, 0]);
+  let dot: m.Mobject | null = null;
   const { seen, errors } = await played(
     (s) => {
+      dot = m.Dot([0, 0]);
       s.play(dot.animate({ rateFunc: (t) => t * t }).shift([4, 0]));
       s.play(dot.animate({ rateFunc: m.easeInOutSine }).shift([-4, 0]));
       s.play(m.Indicate(dot).setRateFunc((t) => m.thereAndBack(t) / 2));
     },
-    () => dot.getX().toFixed(2),
+    () => (dot?.getX() ?? 0).toFixed(2),
   );
   expect(errors).toEqual([]);
   // Each quarter of a second of the three plays of one second.
