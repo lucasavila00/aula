@@ -121,7 +121,7 @@ test(
         .find((file) => file.startsWith("{") && file.includes('"cues"'));
       const times: VideoTimes = JSON.parse(saved ?? "");
       return [
-        said?.seconds ?? 0,
+        word?.seconds ?? 0,
         ((times.chapters[1]?.cues[1]?.start ?? 0) - (times.chapters[0]?.samples ?? 0)) / 48_000,
       ];
     };
