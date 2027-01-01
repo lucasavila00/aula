@@ -13,7 +13,9 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_cloud_git::{FileLimit, GitHost, GitHttp, Person, Publish, Push, Repositories, Version};
+use aula_cloud_git::{
+    FileLimit, GitHost, GitHttp, GitUser, NewVersion, Push, Repositories, Version,
+};
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId};
 use axum::extract::Request;
 use axum::{Router, routing};
@@ -136,7 +138,7 @@ impl Site {
         let git = Arc::new(git);
         let answer = async move |request: Request| {
             let email = request.headers()[PERSON].to_str().unwrap().to_owned();
-            git.answer(Person { id: email.clone(), email }, request).await
+            git.answer(GitUser { id: email.clone(), email }, request).await
         };
         let router = Router::new().route("/git/{*path}", routing::any(answer));
         runtime.spawn(async move { axum::serve(listener, router).await });
@@ -208,7 +210,7 @@ impl Site {
         self.repositories
             .publish(
                 &finance(),
-                &Publish {
+                &NewVersion {
                     draft,
                     commit: &id(commit),
                     title: "Two\ncolumns",
@@ -1005,7 +1007,7 @@ fn publish_of_texts_with_odd_spaces() {
     }
     let head = ana.git(&["rev-parse", "HEAD"]);
     ana.git(&["push", "-q", "origin", draft]);
-    let publish = Publish {
+    let publish = NewVersion {
         draft,
         commit: &id(&head),
         title: "\u{3000}\t Two \r\n\n\u{a0}columns\u{85} ",

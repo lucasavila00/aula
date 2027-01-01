@@ -11,7 +11,7 @@ use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
 use crate::binary::layer_bytes;
 use crate::record::Recording;
-use crate::scene::{Kind, Segment};
+use crate::scene::{Segment, SegmentKind};
 
 /// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
 pub(crate) const SCENE_BYTES: usize = 1_000_000;
@@ -148,7 +148,7 @@ impl Line {
 /// new on its one frame (`flash`).
 fn drawn_again(s: &Segment, flash: bool) -> bool {
     match &s.kind {
-        Kind::Keys { keys, .. } => {
+        SegmentKind::Keys { keys, .. } => {
             flash || keys.iter().any(|k| k.outline.outline != keys[0].outline.outline)
         }
         _ => false,

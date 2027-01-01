@@ -59,10 +59,10 @@ mod tests {
     use super::*;
     use crate::Env;
     use crate::command::{Command, CommandName};
-    use crate::daemon::contract::{Answer, Request, Run, Stream};
+    use crate::daemon::contract::{Answer, CommandRun, DaemonRequest, Stream};
 
-    fn run() -> Request {
-        Request::Run(Box::new(Run {
+    fn run() -> DaemonRequest {
+        DaemonRequest::Run(Box::new(CommandRun {
             command: Command::new(CommandName::Draw),
             args: vec!["draw".to_owned(), "a.png".to_owned()],
             env: Env {
@@ -96,7 +96,8 @@ mod tests {
 
     #[test]
     fn a_stream_with_no_whole_message_is_an_error() {
-        let kind = |mut bytes: &[u8]| read::<Request>(&mut bytes).expect_err("no message").kind();
+        let kind =
+            |mut bytes: &[u8]| read::<DaemonRequest>(&mut bytes).expect_err("no message").kind();
         let mut whole = Vec::new();
         write(&mut whole, &run()).expect("a write");
         assert_eq!(kind(&whole[..2]), ErrorKind::UnexpectedEof);

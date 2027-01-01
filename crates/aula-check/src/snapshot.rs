@@ -1,11 +1,11 @@
 //! The snapshot of a build: the hashes of what each chapter shows and says.
 
 use aula_contract::{SiteSettings, SnapshotChapter, SnapshotItem, SnapshotVideo, ThemeCaptions};
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_scene::hash::{Hashed, hash_scene};
-use aula_script::narration::Kind;
+use aula_script::narration::CueKind;
 use aula_timing::FPS;
-use aula_timing::timeline::Clip;
+use aula_timing::timeline::ChapterClip;
 use sha2::{Digest, Sha256};
 
 use crate::types::{
@@ -64,13 +64,13 @@ fn hash_music(hash: &mut Sha256, music: Option<&MusicPick>) {
 
 /// Adds the narration script of a chapter to `hash`: each cue's words and timing, without its
 /// source line (`place`).
-fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
+fn hash_script(hash: &mut Sha256, cues: &[ScriptCue]) {
     hash_u32(hash, cues.len() as u32);
     for cue in cues {
         hash.update([match cue.kind {
-            Kind::Title => 0,
-            Kind::Heading => 1,
-            Kind::Paragraph => 2,
+            CueKind::Title => 0,
+            CueKind::Heading => 1,
+            CueKind::Paragraph => 2,
         }]);
         hash_str(hash, &cue.text);
         hash_u32(hash, cue.words.len() as u32);
@@ -199,7 +199,7 @@ fn snapshot_chapter(
 
 impl CheckedSnapshot {
     /// The clips of each chapter. The caller hashes their files for [`finish`](Self::finish).
-    pub fn clips(&self) -> impl Iterator<Item = &[Clip]> {
+    pub fn clips(&self) -> impl Iterator<Item = &[ChapterClip]> {
         self.chapters.iter().map(|chapter| &*chapter.clips)
     }
 

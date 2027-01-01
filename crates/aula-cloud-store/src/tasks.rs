@@ -3,7 +3,7 @@
 //! `downloads`. A run makes the result: `runs.rs`.
 //!
 //! Each side asks and retries with the functions of this file: they only write rows, and the queue finds them. A kind matters
-//! only in the `match`es on [`TaskKind`] here and in `tasks.rs` of the git + build server.
+//! only in the `match`es on [`TaskInput`] here and in `tasks.rs` of the git + build server.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -13,7 +13,7 @@ use sqlx::{PgConnection, Result};
 
 use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
-use crate::downloads::{self, Options};
+use crate::downloads::{self, DownloadOptions};
 use crate::projects::{self, Project, ProjectId};
 use crate::records::CommitColumn;
 use crate::runs::{New, Run, RunId, start};
@@ -50,13 +50,13 @@ pub struct Task {
     /// Its project.
     pub project: ProjectId,
     /// What somebody wants.
-    pub kind: TaskKind,
+    pub kind: TaskInput,
     /// The same for a person: `commit 3f2a9c1`, or `MP4 of Bonds, v12, George, 1080p, 60 fps`.
     title: String,
 }
 
 /// What somebody wants, with all that its work needs.
-pub enum TaskKind {
+pub enum TaskInput {
     /// The site of a commit: a row of `builds`.
     Build(BuildInput),
     /// The MP4 file of a video: a row of `downloads`.
@@ -80,7 +80,7 @@ pub struct DownloadInput {
     /// The title of the video in that build.
     pub title: String,
     /// The options of the file.
-    pub options: Options,
+    pub options: DownloadOptions,
     /// The hash of the project and of all that decides the bytes of the file.
     pub content: String,
 }
@@ -92,7 +92,7 @@ impl Display for Task {
     }
 }
 
-impl TaskKind {
+impl TaskInput {
     /// The column `kind`, and the word for a person.
     pub const fn column(&self) -> &'static str {
         match self {
@@ -136,7 +136,7 @@ impl TaskKind {
                     id.key(),
                 );
                 let row = row.fetch_one(database).await?;
-                let options = Options {
+                let options = DownloadOptions {
                     narrator: row.narrator,
                     height: row.height,
                     fps: row.fps,
@@ -231,7 +231,7 @@ impl Task {
             id.key(),
         );
         let Some(row) = row.fetch_optional(&mut *database).await? else { return Ok(None) };
-        let (kind, title) = TaskKind::read(database, id, &row.kind, row.key).await?;
+        let (kind, title) = TaskInput::read(database, id, &row.kind, row.key).await?;
         Ok(Some(Self { id, project: row.project, kind, title }))
     }
 
@@ -281,7 +281,7 @@ pub async fn ask(
     change: &mut PgConnection,
     bucket: &Bucket,
     project: &Project,
-    kind: &TaskKind,
+    kind: &TaskInput,
     by: Actor<'_>,
     new: New,
 ) -> Result<Asked, Failure> {

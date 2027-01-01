@@ -19,7 +19,7 @@ import type {
   ChapterChange,
   Changes,
   ParagraphChange,
-  ParagraphText,
+  ChangeText,
   ProjectChange,
   VideoChange,
 } from "./generated/contract.ts";
@@ -206,7 +206,7 @@ function Said({
   side,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  said: ParagraphText;
+  said: ChangeText;
   link: string | null | undefined;
   /** Null: its words did not change. */
   side?: keyof typeof SIDE | null | undefined;

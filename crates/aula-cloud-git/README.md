@@ -15,7 +15,7 @@ git + build server (`aula-cloud-git-build`), and no other product can use it.
 
 - **What needs the database.** The rows of a draft look right here, but a push gets its rows, its build and its lines for
   the person from the `GitHost`. The tests then need only a folder.
-- **Who can do something.** The caller checked it before, and gives the `Person`. This crate reads no token, and no header
+- **Who can do something.** The caller checked it before, and gives the `GitUser`. This crate reads no token, and no header
   of the calls between the two servers.
 - **A repository that is not one of aula-cloud.** A commit of `main` that is no version is an error.
 
@@ -25,11 +25,11 @@ Its API has no project, address, role, build, run, page or speech.
 
 | Concept | Why it is here | The same in |
 | --- | --- | --- |
-| `Repositories`, with `Error` | The folder of the bare repositories: create one, publish or close a draft, and add a version to a draft. `Error` separates a refusal, which a person reads, from a failure of the disk | The repository service of Gitea |
-| `Publish` | What a person publishes, for the message of the version | `git commit-tree` |
+| `Repositories`, with `RepositoryError` | The folder of the bare repositories: create one, publish or close a draft, and add a version to a draft. `RepositoryError` separates a refusal, which a person reads, from a failure of the disk | The repository service of Gitea |
+| `NewVersion` | What a person publishes, for the message of the version | `git commit-tree` |
 | `Merged`, `MergedSide` | The merge of a version into a draft, before a ref has it: the caller decides if it keeps each video | `git merge-tree` |
 | `Repository`, `Refs`, `Version` | The reads: the drafts, the versions, the commits, the files and the changes. `Version` is what the message of a commit of `main` says. The types of the other answers are in `aula_cloud_rules::git` | `Repository` of `gix` |
-| `GitHttp`, `Person` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
+| `GitHttp`, `GitUser` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
 | `GitHost`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
 | `pre_receive` | The check of a push. Git runs it as a program | The hook `pre-receive` |
 

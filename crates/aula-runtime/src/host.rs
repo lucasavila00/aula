@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::files::{Files, Kind};
+use crate::files::{FileKind, Files};
 use crate::run::{State, call, string};
 use crate::web::{method, throw_type};
 use crate::{highlight, project, wasm};
@@ -118,7 +118,7 @@ pub fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> O
 }
 
 /// What is at `path`, and its size. `None`: nothing is there.
-pub fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(Kind, u64)>> {
+pub fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(FileKind, u64)>> {
     match files.stat(path, follow) {
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
             Ok(None)
@@ -166,7 +166,7 @@ pub fn files_of(
                 continue;
             }
             let path = if inside.is_empty() { name } else { format!("{inside}/{name}") };
-            if kind != Kind::Folder {
+            if kind != FileKind::Folder {
                 found.push(path);
             } else if !other(&root.join(&path)) {
                 folders.push(path);
@@ -197,7 +197,7 @@ pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), F
 /// Removes what is at `path`: a path where nothing is stays so. A link goes, and not its target.
 pub fn remove(files: &dyn Files, path: &Path) -> Result<(), Failure> {
     match look(files, path, false) {
-        Ok(Some((Kind::Folder, _))) => files.remove_folder(path),
+        Ok(Some((FileKind::Folder, _))) => files.remove_folder(path),
         Ok(Some(_)) => files.remove_file(path),
         Ok(None) => Ok(()),
         Err(error) => Err(error),

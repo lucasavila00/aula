@@ -150,7 +150,7 @@ impl From<CommitColumn> for CommitId {
 
 /// A row of `revisions`: a push to a draft.
 #[derive(Clone)]
-pub struct Revision {
+pub struct StoredRevision {
     /// 1 is the first.
     pub number: i64,
     /// The newest commit of the push.
@@ -174,7 +174,7 @@ pub struct DraftRow {
     /// What people read.
     pub name: String,
     /// Its newest revision: its commit is the head of the draft.
-    pub newest: Revision,
+    pub newest: StoredRevision,
     /// Who closed it and when. `None`: it is not closed.
     pub closed: Option<DoneBy>,
     /// The number of the version that it is, and its commit of `main`. `None`: it is not published.
@@ -212,7 +212,7 @@ macro_rules! drafts {
             project: row.project,
             branch: row.branch,
             name: row.name,
-            newest: Revision {
+            newest: StoredRevision {
                 number: row.revision,
                 commit: row.head.into(),
                 subject: row.subject,
@@ -227,7 +227,7 @@ macro_rules! drafts {
 }
 
 /// A row of `versions`.
-pub struct VersionRow {
+pub struct StoredVersion {
     /// 1 is the first.
     pub number: i64,
     /// The commit of `main`.
@@ -250,7 +250,7 @@ pub struct VersionRow {
 macro_rules! versions {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
-            VersionRow,
+            StoredVersion,
             r#"SELECT number, "commit" AS "commit: CommitColumn", draft, source AS "source: CommitColumn", title,
                  (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
                  published_at, summary
@@ -291,7 +291,7 @@ pub async fn draft(
 pub async fn latest(
     database: impl PgExecutor<'_>,
     project: &ProjectId,
-) -> Result<Option<VersionRow>> {
+) -> Result<Option<StoredVersion>> {
     versions!("WHERE project = $1 ORDER BY number DESC LIMIT 1", project.key())
         .fetch_optional(database)
         .await
@@ -401,9 +401,9 @@ impl Store {
         &self,
         project: &ProjectId,
         branch: &str,
-    ) -> Result<Vec<(Revision, Vec<Build>)>> {
+    ) -> Result<Vec<(StoredRevision, Vec<Build>)>> {
         let revisions = sqlx::query_as!(
-            Revision,
+            StoredRevision,
             r#"SELECT number, "commit" AS "commit: CommitColumn", subject, pushed_at,
                  pushed_by AS "person: PersonId", (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by
                FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC"#,
@@ -425,7 +425,7 @@ impl Store {
         for build in builds {
             of_commit.entry(build.commit.clone()).or_default().push(build);
         }
-        let with_builds = |revision: Revision| {
+        let with_builds = |revision: StoredRevision| {
             let builds = of_commit.remove(revision.commit.as_str()).unwrap_or_default();
             (revision, builds)
         };
@@ -433,7 +433,7 @@ impl Store {
     }
 
     /// The published versions of a project, newest first.
-    pub async fn versions(&self, project: &ProjectId) -> Result<Vec<VersionRow>> {
+    pub async fn versions(&self, project: &ProjectId) -> Result<Vec<StoredVersion>> {
         versions!("WHERE project = $1 ORDER BY number DESC", project.key())
             .fetch_all(&self.database)
             .await

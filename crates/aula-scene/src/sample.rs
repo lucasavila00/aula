@@ -41,7 +41,7 @@
 //!
 //! The time is exact: there is no nearest frame. A layer shows when `start <= time < stop`. For each
 //! layer that shows (from the index of its second), the sampler
-//! finds the segment at that time (a binary search), and computes it ([`crate::scene::Kind`]):
+//! finds the segment at that time (a binary search), and computes it ([`crate::scene::SegmentKind`]):
 //! the progress `u` of a segment of an animation comes from its clock, and each clock is
 //! computed one time for each frame.
 //!
@@ -2175,7 +2175,8 @@ mod tests {
     fn the_path_kinds_draw_the_frames_of_every_look() {
         use aula_mobject::anim::{create, grow_arrow, uncreate, wait};
         use aula_mobject::effects::{
-            CircumscribeOpts, Frame, circumscribe, draw_border_then_fill, flash, unwrite, write,
+            CircumscribeFrame, CircumscribeOpts, circumscribe, draw_border_then_fill, flash,
+            unwrite, write,
         };
         use aula_mobject::shapes::{ArrowOpts, arrow, circle, star};
         let painted = |m: Mob| {
@@ -2219,7 +2220,7 @@ mod tests {
                 );
                 c.add(&m);
                 let o = CircumscribeOpts {
-                    shape: Frame::Circle,
+                    shape: CircumscribeFrame::Circle,
                     fade_in: false,
                     fade_out: false,
                     time_width: 0.3,
@@ -2500,8 +2501,10 @@ mod tests {
     /// order.
     #[test]
     fn a_frame_draws_only_its_layers_in_any_order_of_frames() {
-        use crate::scene::{Content, Kind, Layer, Path, Placed, Scene, Segment, ShapeLayer};
-        let square = vec![Path {
+        use crate::scene::{
+            Content, Layer, OutlinePath, Placed, Scene, Segment, SegmentKind, ShapeLayer,
+        };
+        let square = vec![OutlinePath {
             closed: true,
             points: vec![[0.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 4.0], [4.0, 4.0]],
         }];
@@ -2514,7 +2517,7 @@ mod tests {
             content: Content::Shape(ShapeLayer {
                 segments: vec![Segment {
                     from: f64::NEG_INFINITY,
-                    kind: Kind::Hold {
+                    kind: SegmentKind::Hold {
                         outline: Placed { outline: 0, at: [(i % 200) as f32, (i / 200) as f32] },
                         paint: [i as f32 / layers as f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                     },

@@ -15,11 +15,11 @@ use std::{env, fs, thread};
 use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
 use aula_narration::script::VideoText;
-use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
+use aula_narration::voice::{LiveVoice, Models, SENTENCE_MEMORY};
 use aula_scene::Recording;
 use aula_sound::library::DEFAULT_TRACK;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Ducks, Mix, Place, Take};
+use aula_sound::music::{Bed, ChapterPlace, Ducks, Mix, Take};
 use aula_sound::opus::encode;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
@@ -28,7 +28,6 @@ use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
 
-use crate::Disk;
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
 use crate::export::plan::{ExportChapter, ShownClip, VideoFormat, chapter_args};
@@ -39,6 +38,7 @@ use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, SoundToEncode, sound_memory};
 use crate::nodes::NO_WORK;
 use crate::sheets::{Sheet, Tile};
+use cached_dag::Disk;
 
 /// The allocator of the program.
 #[global_allocator]
@@ -110,7 +110,8 @@ fn sentence() -> u64 {
     let language = NarrationLanguage::En;
     let cache = own_cache();
     let models = Arc::<Models>::default();
-    let voice = Voice::new(language, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));
+    let voice =
+        LiveVoice::new(language, cache, Arc::clone(&models), Arc::new(cached_dag::Disk::default()));
     let sentence = |text: &str| {
         let place = json!({ "file": "a.ts", "line": 1, "col": 1 });
         let text = json!({
@@ -153,7 +154,7 @@ fn mix(minutes: u32) -> u64 {
             Some(&bed),
             &timeline,
             &[speech],
-            Place { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
         )
         .expect("a sound");
         encode(&sound).expect("a file")

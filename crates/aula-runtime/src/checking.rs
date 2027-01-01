@@ -25,8 +25,8 @@ use aula_check::project_rules::paths::resolve;
 use aula_check::project_rules::project::RunVideo;
 use aula_check::run::{CheckEnd, Report};
 use aula_check::steps::{
-    CardStep, DrawKeeps, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep,
-    RuleFindings, RulesStep, RulesVideo, ThumbnailStep,
+    CardStep, DrawKeeps, DrawingAnswer, LoadStep, LoadedVideo, ProjectStep, RuleFindings,
+    RulesStep, RulesVideo, ThumbnailStep, UnloadedVideo,
 };
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::words_text;
@@ -36,8 +36,8 @@ use aula_check::types::{
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_contract::{SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Location, report};
-use aula_narration::script::{Cue, Script, VideoText};
-use aula_timing::timeline::Clip;
+use aula_narration::script::{Script, ScriptCue, VideoText};
+use aula_timing::timeline::ChapterClip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};
 use futures_util::stream::{FuturesOrdered, StreamExt};
@@ -91,7 +91,7 @@ pub struct Checking {
 struct Selected {
     local_ids: Vec<String>,
     /// Those whose themes load.
-    videos: Vec<ListedVideo>,
+    videos: Vec<UnloadedVideo>,
     /// The errors of the themes of the others. The theme of a playlist gives its errors to each of its videos: they are here one
     /// time.
     failed: Vec<Diagnostic>,
@@ -99,7 +99,7 @@ struct Selected {
 
 impl Selected {
     /// The video of a command that needs one.
-    fn one(&self) -> Result<&ListedVideo, Failed> {
+    fn one(&self) -> Result<&UnloadedVideo, Failed> {
         self.videos.first().ok_or_else(|| match &self.failed[..] {
             [] => Failed::Isolate("no video".to_owned()),
             failed => Failed::Problems(failed.to_vec()),
@@ -136,11 +136,11 @@ impl ComingThumbnail {
 
 /// A video whose text is read.
 struct Written {
-    listed: ListedVideo,
+    listed: UnloadedVideo,
     loaded: LoadedVideo,
     text: Arc<VideoText>,
     /// The cues of each chapter, the intro first.
-    cues: Arc<Vec<Vec<Cue>>>,
+    cues: Arc<Vec<Vec<ScriptCue>>>,
     /// `None`: the command checks only some chapters.
     thumbnail: Option<ComingThumbnail>,
 }
@@ -249,7 +249,7 @@ impl Checking {
     /// The videos of the command.
     async fn select(&self) -> Result<Selected, Failed> {
         let (listed, ..) =
-            self.step::<Vec<Either<Vec<Diagnostic>, ListedVideo>>>(&ProjectStep::List).await?;
+            self.step::<Vec<Either<Vec<Diagnostic>, UnloadedVideo>>>(&ProjectStep::List).await?;
         let local_ids: Vec<_> =
             self.project.run.videos.iter().map(|video| video.local_id.clone()).collect();
         let (mut videos, mut failed) = (Vec::new(), Vec::new());
@@ -269,7 +269,7 @@ impl Checking {
     }
 
     /// The place of the video `listed` in `aula.json`.
-    fn place_of(&self, listed: &ListedVideo) -> Result<Location, Failed> {
+    fn place_of(&self, listed: &UnloadedVideo) -> Result<Location, Failed> {
         Ok(self.project.graph.place(&self.project.video(&listed.local_id)?.place))
     }
 
@@ -283,7 +283,7 @@ impl Checking {
         let step = ProjectStep::Load(LoadStep { local_ids, chapters });
         let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step).await?;
         let language = self.project.declared.json.language;
-        let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
+        let checked = |(listed, loaded): (&UnloadedVideo, Either<_, LoadedVideo>)| {
             let mut loaded = loaded.result()?;
             let place = self.place_of(listed).map_err(problems)?;
             loaded.findings.splice(0..0, voices::problems_of_video(listed, language, &place));
@@ -429,7 +429,7 @@ impl Checking {
     /// The hashes of the clips of each chapter of `said`.
     fn clips(&self, said: &CheckedSnapshot) -> Result<Vec<Vec<ClipHash>>, Failure> {
         let hash = |id: &String| self.project.graph.hash(&self.project.media(id)?);
-        let clip = |clip: &Clip| {
+        let clip = |clip: &ChapterClip| {
             let image = clip.image.as_ref().map(hash).transpose()?;
             Ok(ClipHash { file: hash(&clip.path)?, image })
         };
@@ -533,7 +533,7 @@ impl Checking {
         let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
         let of_videos = selected.videos.iter().zip(loaded).zip(coming).zip(to);
         let running = (1..).zip(of_videos).map(
-            |(at, (((ListedVideo { local_id, .. }, loaded), thumbnail), to))| {
+            |(at, (((UnloadedVideo { local_id, .. }, loaded), thumbnail), to))| {
                 self.told(format!("checking {at}/{count} {local_id}"), false);
                 one(at, local_id, loaded, thumbnail, to)
             },
@@ -560,7 +560,7 @@ impl Checking {
         let mut videos = Vec::new();
         let mut texts = Vec::new();
         let mut all_written = Vec::new();
-        for (ListedVideo { local_id, .. }, (made, printed)) in selected.videos.iter().zip(ends) {
+        for (UnloadedVideo { local_id, .. }, (made, printed)) in selected.videos.iter().zip(ends) {
             self.print(printed);
             match made {
                 Ok((model, said, written)) => {

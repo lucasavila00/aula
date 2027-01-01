@@ -4,7 +4,7 @@ use std::pin::pin;
 use std::time::Duration;
 
 use crate::activity::Action;
-use crate::bucket::{Bucket, BucketKey, Place};
+use crate::bucket::{Bucket, BucketKey, BucketPlace};
 use crate::config::Secrets;
 use crate::database::open;
 use crate::install_activity::InstallAction;
@@ -237,7 +237,7 @@ async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
 }
 
 /// Opens the database and the bucket, as a server does.
-async fn open_store(url: &Url, place: &Place, secrets: &Secrets) -> Result<Store, Failure> {
+async fn open_store(url: &Url, place: &BucketPlace, secrets: &Secrets) -> Result<Store, Failure> {
     let database = open_database(url, &secrets.password).await?;
     Store::open(database, place, &secrets.key, LONGEST).await
 }
@@ -309,7 +309,8 @@ async fn a_bucket_that_does_not_open_says_why() {
     assert!(Bucket::open(&place(&bucket.0), &key()).await.is_ok());
     let missing = Bucket::open(&place("not-there"), &key()).await;
     assert_eq!(not_yet(missing), "the bucket does not exist. Make it");
-    let nobody = Place { endpoint_url: Url::parse("http://127.0.0.1:1").unwrap(), ..place("none") };
+    let nobody =
+        BucketPlace { endpoint_url: Url::parse("http://127.0.0.1:1").unwrap(), ..place("none") };
     assert!(not_yet(Bucket::open(&nobody, &key()).await).contains("refused"));
     let key = BucketKey { secret: "wrong".to_owned(), ..key() };
     let error = wrong(Bucket::open(&place(&bucket.0), &key).await);

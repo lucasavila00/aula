@@ -8,13 +8,13 @@
 //! for the music, and the music of a chapter is known when the chapter starts.
 //!
 //! At another speed only the speech is faster. The music is that of the timeline at the speed
-//! ([`aula_sound::music::Chapter::at_speed`]).
+//! ([`aula_sound::music::BedChapter::at_speed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, Chapter, Place};
+use aula_sound::music::{Bed, BedChapter, ChapterPlace};
 use aula_sound::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
@@ -252,11 +252,11 @@ impl Spoken {
     }
 
     /// The chapter `index` for the music.
-    fn chapter(&self, index: usize) -> Chapter {
+    fn chapter(&self, index: usize) -> BedChapter {
         let chapter = &self.chapters[index];
-        Chapter::new(
+        BedChapter::new(
             chapter.samples as u32,
-            Place {
+            ChapterPlace {
                 index: index as u32,
                 count: self.chapters.len() as u32,
                 paragraph_before: index > 0 && self.chapters[index - 1].cues.len() > 1,
@@ -277,11 +277,11 @@ mod tests {
     use crate::saved::SavedVideo;
     use aula_sound::library::DEFAULT_TRACK;
     use aula_sound::loudness::levels;
-    use aula_sound::mix::{Part, chapter_sound, gain, join};
+    use aula_sound::mix::{ChapterAudio, chapter_sound, gain, join};
     use aula_sound::music::{Ducks, Mix, Take};
     use aula_sound::stretch::stretch;
     use aula_timing::narration::Narration;
-    use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace};
+    use aula_timing::timeline::{ChapterClip, ChapterTimeline, CuePlace};
     use aula_timing::{Clock, EmbedKind, FPS};
 
     /// Noise from -0.5 to 0.5.
@@ -386,7 +386,7 @@ mod tests {
             let end = cue.pieces.last().map_or(0, |piece| piece.at + piece.samples);
             CuePlace { at, samples: end - at, pieces: cue.pieces }
         };
-        let clip = |(start, end): (u32, u32)| Clip {
+        let clip = |(start, end): (u32, u32)| ChapterClip {
             path: String::new(),
             image: None,
             kind: EmbedKind::Video,
@@ -414,7 +414,7 @@ mod tests {
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
         let mixes = (0..3).map(|index| {
             let (timeline, speeches) = drawn(index);
-            let place = Place {
+            let place = ChapterPlace {
                 index: index as u32,
                 count: 3,
                 paragraph_before: index > 0,
@@ -424,7 +424,7 @@ mod tests {
             (sound, timeline.samples as u32)
         });
         let mixes: Vec<_> = mixes.collect();
-        let parts = mixes.iter().map(|(samples, length)| Part { samples, length: *length });
+        let parts = mixes.iter().map(|(samples, length)| ChapterAudio { samples, length: *length });
         let sound = join(&parts.collect::<Vec<_>>());
         if f64::from(rate) == SAMPLE_RATE {
             return sound;

@@ -13,7 +13,9 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
 
 use aula_runtime::command::{Command, CommandName};
-use aula_runtime::daemon::contract::{Answer, Place, Request, Run, Status, Stream, read, write};
+use aula_runtime::daemon::contract::{
+    Answer, CommandRun, DaemonPlace, DaemonRequest, Status, Stream, read, write,
+};
 use aula_runtime::daemon::{Commands, Daemon};
 use aula_runtime::{Env, Release};
 use rustix::fs::Mode;
@@ -78,7 +80,7 @@ impl Served {
         umask(Mode::empty());
         let folder = env::temp_dir().join(format!("aula-daemon-{test}-{}", process::id()));
         fs::create_dir_all(&folder).expect("a folder");
-        let place = Place::beside(&folder.join("s.sock"));
+        let place = DaemonPlace::beside(&folder.join("s.sock"));
         let listener = UnixListener::bind(&place.socket).expect("a socket");
         let program = folder.join("aula");
         fs::write(&program, "").expect("a file");
@@ -117,7 +119,7 @@ impl Served {
         Self { folder, log, thread }
     }
 
-    fn ask(&self, request: &Request) -> UnixStream {
+    fn ask(&self, request: &DaemonRequest) -> UnixStream {
         let mut client = UnixStream::connect(self.folder.join("s.sock")).expect("a connection");
         client.set_read_timeout(Some(SOON)).expect("a limit");
         write(&mut client, request).expect("the request goes");
@@ -125,12 +127,12 @@ impl Served {
     }
 
     fn send(&self, name: &str) -> UnixStream {
-        self.ask(&Request::Run(Box::new(self.command(name))))
+        self.ask(&DaemonRequest::Run(Box::new(self.command(name))))
     }
 
-    fn command(&self, name: &str) -> Run {
+    fn command(&self, name: &str) -> CommandRun {
         let positional = vec!["a.png".to_owned()];
-        Run {
+        CommandRun {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
             env: Env {
@@ -161,7 +163,7 @@ impl Served {
 
     /// Asks the daemon to stop: the connection.
     fn stop(&self) -> UnixStream {
-        let mut client = self.ask(&Request::Stop);
+        let mut client = self.ask(&DaemonRequest::Stop);
         assert_eq!(next(&mut client), Some(Answer::Stopping));
         client
     }
@@ -215,7 +217,7 @@ fn a_command_that_throws_does_not_end_the_others() {
     assert_eq!(next(&mut throws), end(1));
     // A command gives its exit code before the daemon takes it out of the status.
     daemon.logs("run 2: ended with 1 ");
-    let answer = next(&mut daemon.ask(&Request::Status));
+    let answer = next(&mut daemon.ask(&DaemonRequest::Status));
     let Some(Answer::Status(Status { pid, running, build_id, .. })) = answer else {
         panic!("no status");
     };
@@ -324,8 +326,11 @@ fn a_command_with_another_limit_of_memory_ends_the_daemon() {
     let daemon = Served::start("memory", LONG);
     let mut waits = daemon.run("waits");
     assert_eq!(next(&mut waits), started());
-    let other = Run { max_memory: MAX_MEMORY / 2, ..daemon.command("prints") };
-    assert_eq!(next(&mut daemon.ask(&Request::Run(Box::new(other)))), Some(Answer::OtherDaemon));
+    let other = CommandRun { max_memory: MAX_MEMORY / 2, ..daemon.command("prints") };
+    assert_eq!(
+        next(&mut daemon.ask(&DaemonRequest::Run(Box::new(other)))),
+        Some(Answer::OtherDaemon)
+    );
     daemon.logs("takes no new command: a command has another limits.maxMemoryGigabytes");
     drop(waits);
     daemon.ends("a command has another limits.maxMemoryGigabytes");
@@ -341,7 +346,7 @@ fn it_does_not_remove_the_socket_of_a_newer_daemon() {
     daemon.logs(&format!("{}", daemon.folder.join("aula").display()));
     fs::rename(&socket, daemon.folder.join("old")).expect("the old socket moves");
     let _newer = UnixListener::bind(&socket).expect("a socket");
-    write(&mut client, &Request::Stop).expect("the request goes");
+    write(&mut client, &DaemonRequest::Stop).expect("the request goes");
     assert_eq!(next(&mut client), Some(Answer::Stopping));
     daemon.logs("ended: stop");
     assert!(socket.exists());

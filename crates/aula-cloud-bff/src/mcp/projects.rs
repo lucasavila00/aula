@@ -9,7 +9,9 @@ use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON};
 use aula_cloud_rules::publish::NotPublishable;
 use aula_cloud_rules::{DoneBy, RunState, Visibility};
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{self, Build, DraftRow, Revision, ShownBuild, VersionRow, current};
+use aula_cloud_store::records::{
+    self, Build, DraftRow, ShownBuild, StoredRevision, StoredVersion, current,
+};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::stored::{RunReport, StepTime};
 use aula_contract::SiteVideo;
@@ -81,7 +83,7 @@ impl Tools {
         let latest = server.latest(&project.id).await?;
         let mut text = line_of(&project, latest.as_ref());
         let published = match &latest {
-            Some(VersionRow { commit, .. }) => {
+            Some(StoredVersion { commit, .. }) => {
                 let builds = server.store.builds_of(&project.id, commit.as_str()).await?;
                 write!(text, "\n  main @{commit}{}", self.build_text(&builds, Of::Main).await?)?;
                 server.passed(current(&builds)).await?
@@ -111,7 +113,7 @@ impl Tools {
         write!(text, "\n  {count}: call draft with this address and the branch")?;
         let versions = server.store.versions(&project.id).await?;
         for DraftRow { name, branch, newest, .. } in &drafts {
-            let Revision { number, commit, pushed_by, .. } = newest;
+            let StoredRevision { number, commit, pushed_by, .. } = newest;
             let by = pushed_by.as_deref().unwrap_or_default();
             let builds = server.store.builds_of(&project.id, commit.as_str()).await?;
             let state = match ShownBuild::of(&builds) {
@@ -159,7 +161,7 @@ impl Tools {
             )));
         };
         let now = server.draft_now(&project, &draft).await?;
-        let (Revision { number, commit, pushed_by, .. }, builds) = now.newest()?;
+        let (StoredRevision { number, commit, pushed_by, .. }, builds) = now.newest()?;
         let by = pushed_by.as_deref().unwrap_or_default();
         let mut text = format!(
             "{}{} ({branch}) in {}: revision {number} @{commit}, pushed by {by}",
@@ -247,11 +249,11 @@ impl Tools {
 const ARCHIVED: &str = "ARCHIVED: ";
 
 /// A project in one line, with its newest version `latest`.
-fn line_of(project: &Project, latest: Option<&VersionRow>) -> String {
+fn line_of(project: &Project, latest: Option<&StoredVersion>) -> String {
     let of = format!("{} ({})", project.name, project.path());
     let latest = latest.map_or_else(
         || "no version yet".to_owned(),
-        |VersionRow { number, title, published_by, .. }| {
+        |StoredVersion { number, title, published_by, .. }| {
             format!("version {number}, \"{title}\", published by {published_by}")
         },
     );

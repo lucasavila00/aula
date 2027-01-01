@@ -2,7 +2,7 @@
 
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, PartProblem};
-use aula_contract::link_id::{self, Random};
+use aula_contract::link_id::{self, LinkIdBytes};
 use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use ts_rs::TS;
@@ -136,7 +136,7 @@ pub fn declared(
     folder: &str,
     text: Option<&str>,
     listed: impl Fn(&str) -> Result<String, Diagnostic>,
-    random: impl FnMut() -> Random,
+    random: impl FnMut() -> LinkIdBytes,
     cloud: Option<String>,
 ) -> Result<DeclaredProject, Vec<Diagnostic>> {
     let cwd = resolve("/", cwd);
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn a_project_has_the_modules_that_its_graph_gives_and_each_error_at_its_place() {
         let of = |listed: &dyn Fn(&str) -> Result<String, Diagnostic>| {
-            declared("/work", "/work/en", Some(TEXT), listed, Random::default, None)
+            declared("/work", "/work/en", Some(TEXT), listed, LinkIdBytes::default, None)
         };
         let project = of(&|path| Ok(path.replace("./", "real/"))).unwrap();
         assert_eq!((&*project.folder, &*project.shown), ("/work/en", "en/aula.json"));

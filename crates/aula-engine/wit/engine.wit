@@ -14,7 +14,7 @@ interface types {
   /// A place in a file: `col` 0 means the whole line.
   record location { file: string, line: u32, col: u32 }
   /// A kit frame between the chapter line and the failure.
-  record frame { function: string, location: location }
+  record call-frame { function: string, location: location }
   /// Another place that matters.
   record related { label: string, location: location }
   enum severity { error, warning }
@@ -27,7 +27,7 @@ interface types {
     location: option<location>,
     /// The number of the chapter that threw it; the intro is 0.
     chapter: option<u32>,
-    stack: list<frame>,
+    stack: list<call-frame>,
     hint: option<string>,
     related: list<related>,
   }
@@ -104,7 +104,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, say-part, embed-kind, narration-language};
+  use types.{point, color, diagnostic, location, call-frame, note, chapter-text, say-part, embed-kind, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -1504,7 +1504,7 @@ interface engine {
     name: string,
     message: string,
     hint: option<string>,
-    frames: list<frame>,
+    frames: list<call-frame>,
     diagnostic: option<diagnostic>,
     defined: option<location>,
   }
@@ -1514,7 +1514,7 @@ interface engine {
   thrown-diagnostic: func(chain: list<thrown>, chapter-file: string) -> diagnostic;
   /// The frames of the text of a stack of V8, the innermost first,
   /// with `file:` URLs as paths.
-  stack-frames: func(stack: string) -> list<frame>;
+  stack-frames: func(stack: string) -> list<call-frame>;
   /// True when `text` ends a sentence (the rule of crates/aula-script): its last word ends with
   /// `.`, `!`, `?` or `…`, with closing marks after it allowed.
   ends-sentence: func(text: string) -> bool;

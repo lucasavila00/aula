@@ -10,18 +10,18 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Some keys are not constants: the engine reads `g2p` ([`G2p`]) and `sample_rate` ([`Rate`]), which also gives the value of
+//! Some keys are not constants: the engine reads `g2p` ([`G2p`]) and `sample_rate` ([`SampleRate`]), which also gives the value of
 //! `hop`, `head_fft` and `harmonic_limit`, and those that a model can have: `eq`, the equalizer of
 //! the voice ([`crate::eq`]), and the parts of [`Parts`].
 
 use aula_kernels::transformer::HEADS;
 use serde_json::Value;
 
-use crate::Error;
+use crate::EngineError;
 use crate::eq::{EQ, Equalizer};
 use crate::meaning::STATES;
 use crate::model::{F0_MAX, F0_MIN, PITCH_REF, SOURCE_FADE, UNVOICED_NOISE};
-use crate::rate::{Rate, SAMPLE_RATE};
+use crate::rate::{SAMPLE_RATE, SampleRate};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER, HEAD_KERNEL, KERNEL,
     LEVEL_IN, PROSODY_LAYERS,
@@ -90,7 +90,7 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
 ];
 
 /// The keys whose value the sample rate gives.
-fn of_rate(rate: Rate) -> [(&'static str, Setting); 3] {
+fn of_rate(rate: SampleRate) -> [(&'static str, Setting); 3] {
     [
         ("hop", Setting::Number(rate.hop() as f64)),
         // The window of the head's STFT and inverse STFT. 0 would mean n_fft.
@@ -124,23 +124,23 @@ pub(crate) struct Parts {
 
 impl Parts {
     /// Those of the settings of a model whose file has a tensor for `levels` levels of the highs, or 0.
-    pub fn of(settings: &Value, levels: usize) -> Result<Parts, Error> {
+    pub fn of(settings: &Value, levels: usize) -> Result<Parts, EngineError> {
         let flag = |key: &str| match settings.get(key) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(flag)) => Ok(*flag),
-            Some(other) => Err(Error::new(format!(
+            Some(other) => Err(EngineError::new(format!(
                 "the model's config.json has {key} {other}; it must be true or false"
             ))),
         };
         let states = settings.get(TEXT_STATES).filter(|states| **states != Value::Null);
         if let Some(other) = states.filter(|states| states.as_u64() != Some(STATES as u64)) {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "the model's config.json has {TEXT_STATES} {other}; the engine has {STATES}"
             )));
         }
         let high_levels = if flag(HIGH_LEVELS)? { levels } else { 0 };
         if flag(HIGH_LEVELS)? && levels == 0 {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "the model's config.json has {HIGH_LEVELS}, and the model has no tensor \"{LEVEL_IN}\""
             )));
         }
@@ -151,7 +151,7 @@ impl Parts {
             meaning: states.is_some(),
         };
         if parts.meaning && !parts.reading {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "the model's config.json has {TEXT_STATES} and no {READING_ENCODER}; the engine needs both"
             )));
         }
@@ -210,7 +210,7 @@ pub(crate) const NOT_USED: &[&str] = &[
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
     /// Its sample rate.
-    pub rate: Rate,
+    pub rate: SampleRate,
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
     /// The equalizer of the voice: none = no filter.
@@ -227,12 +227,12 @@ pub(crate) fn check(
     vocab: usize,
     head_blocks: usize,
     levels: usize,
-) -> Result<Settings, Error> {
+) -> Result<Settings, EngineError> {
     let Value::Object(fields) = settings else {
-        return Err(Error::new("the model's config.json: student_config is not an object"));
+        return Err(EngineError::new("the model's config.json: student_config is not an object"));
     };
     let header = [("vocab_size", vocab), ("head_blocks", head_blocks)];
-    let rate = Rate::of(settings)?;
+    let rate = SampleRate::of(settings)?;
     let of_rate = of_rate(rate);
     let known = |key: &str| {
         SETTINGS.iter().chain(&of_rate).any(|&(k, _)| k == key)
@@ -244,7 +244,7 @@ pub(crate) fn check(
             || NOT_USED.contains(&key)
     };
     if let Some((key, value)) = fields.iter().find(|&(key, _)| !known(key)) {
-        return Err(Error::new(format!(
+        return Err(EngineError::new(format!(
             "the model's config.json has {key} {value}, a setting that the engine does not know"
         )));
     }
@@ -261,7 +261,7 @@ pub(crate) fn check(
             }
             Some(_) => continue,
         };
-        return Err(Error::new(message));
+        return Err(EngineError::new(message));
     }
     let got = settings.get(G2P);
     let g2p =
@@ -269,7 +269,7 @@ pub(crate) fn check(
     let g2p = g2p.ok_or_else(|| {
         let names: Vec<String> = G2PS.iter().map(|g2p| format!("{:?}", g2p.name())).collect();
         let got = got.map_or_else(|| format!("no {G2P}"), |got| format!("{G2P} {got}"));
-        Error::new(format!(
+        EngineError::new(format!(
             "the model's config.json has {got}; the engine has {}",
             names.join(" or ")
         ))
@@ -313,7 +313,7 @@ mod tests {
         let keys = SETTINGS
             .iter()
             .copied()
-            .chain(of_rate(Rate::Khz24))
+            .chain(of_rate(SampleRate::Khz24))
             .chain([("vocab_size", Setting::Number(178.0)), ("head_blocks", Setting::Number(8.0))]);
         for (key, want) in keys {
             assert_eq!(
@@ -347,8 +347,8 @@ mod tests {
             }
             check(&settings, 178, 8, 35).map(|settings| settings.rate).map_err(|e| e.to_string())
         };
-        assert_eq!(fits("24000", "300", "600", "0.1042"), Ok(Rate::Khz24));
-        assert_eq!(fits("48000", "600", "1200", "0.0521"), Ok(Rate::Khz48));
+        assert_eq!(fits("24000", "300", "600", "0.1042"), Ok(SampleRate::Khz24));
+        assert_eq!(fits("48000", "600", "1200", "0.0521"), Ok(SampleRate::Khz48));
         let error = |message: &str| Err(format!("the model's config.json has {message}"));
         assert_eq!(fits("48000", "300", "1200", "0.0521"), error("hop 300; the engine has 600"));
         assert_eq!(

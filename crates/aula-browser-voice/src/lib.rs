@@ -45,7 +45,7 @@ use std::cell::RefCell;
 use aula_script::pace::{SentenceSound, cut_sentence};
 use aula_sound::resample::resampled;
 use aula_timing::SAMPLE_RATE;
-use aula_voice_tts::{Engine, Options};
+use aula_voice_tts::{Engine, SpeechOptions};
 
 /// The voice, the staged bytes, and what the last call gave.
 #[derive(Default)]
@@ -83,7 +83,7 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
     let (ids, rest) = tokens.split_at(count);
     let (frames, words) = rest.split_at(count);
     let text: String = text.iter().filter_map(|&c| char::from_u32(c)).collect();
-    let options = Options { durations: Some(frames), text: &text, words };
+    let options = SpeechOptions { durations: Some(frames), text: &text, words };
     let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
     let rate = voice.rate().hertz();
     let to_model = |sample: u32| i64::from(sample) * i64::from(rate) / SAMPLE_RATE as i64;

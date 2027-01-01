@@ -11,7 +11,7 @@ use std::{process, thread};
 use crate::{Kept, Program, Release, RunError, RunStop};
 use cached_dag::machine;
 
-use crate::daemon::contract::{Answer, Request, Run, Stream, read, write};
+use crate::daemon::contract::{Answer, CommandRun, DaemonRequest, Stream, read, write};
 use crate::daemon::remote;
 use crate::daemon::serve::lock;
 
@@ -53,7 +53,7 @@ impl Commands {
         mut from: impl Read + Send + 'static,
         to: impl Write + Send + 'static,
     ) -> io::Result<()> {
-        let Some(Request::Run(run)) = read(&mut from)? else {
+        let Some(DaemonRequest::Run(run)) = read(&mut from)? else {
             return Err(io::Error::new(ErrorKind::InvalidData, "no command came"));
         };
         let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(run.max_memory)));
@@ -68,7 +68,7 @@ impl Commands {
     pub(crate) fn run(
         &self,
         kept: &Arc<Kept>,
-        run: Run,
+        run: CommandRun,
         (mut from, client): (impl Read + Send + 'static, Writer),
         stop: &RunStop,
         gone: impl FnOnce() + Send + 'static,
@@ -102,7 +102,7 @@ impl Commands {
     fn execute(
         &self,
         kept: &Arc<Kept>,
-        run: Run,
+        run: CommandRun,
         client: &Writer,
         stop: &RunStop,
     ) -> Result<i32, RunError> {
@@ -146,7 +146,7 @@ mod tests {
 
     /// The answers to a command of `commands`.
     fn answers(commands: &Commands, kept: &Arc<Kept>) -> Vec<Answer> {
-        let run = Run {
+        let run = CommandRun {
             command: Command::new(CommandName::Check),
             args: vec!["check".to_owned()],
             env: Env { cwd: "/dev/null".to_owned(), ..Env::default() },

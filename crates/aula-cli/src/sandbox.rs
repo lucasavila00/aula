@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use aula_runtime::Env;
 use aula_runtime::command::Command;
-use aula_runtime::daemon::contract::{Request, write};
-use aula_runtime::daemon::{Config, Limits, watch};
+use aula_runtime::daemon::contract::{DaemonRequest, write};
+use aula_runtime::daemon::{ComputerSettings, ProcessLimits, watch};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 
@@ -21,17 +21,17 @@ const TIME: Duration = Duration::from_secs(60 * 60);
 pub fn run(
     command: Command,
     args: Vec<String>,
-    config: &Config,
+    config: &ComputerSettings,
     env: Env,
 ) -> Result<i32, Box<dyn Error>> {
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
     let temp = tempfile::Builder::new().prefix("aula-").tempdir_in(&env.temp)?;
     let run = message(command, args, config, env)?.in_sandbox(temp.path())?;
-    let request = Request::Run(Box::new(run));
+    let request = DaemonRequest::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;
     let (runs, ended) = channel();
-    let limits = Limits { time: Some(TIME), ..Limits::new(config.max_memory()) };
+    let limits = ProcessLimits { time: Some(TIME), ..ProcessLimits::new(config.max_memory()) };
     let watched = thread::spawn(move || watch(process, limits, &ended));
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);

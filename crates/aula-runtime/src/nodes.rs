@@ -18,11 +18,11 @@ use aula_contract::asset_cache::{
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
-use aula_narration::script::{Cue, Part, SpokenSentence, VideoText};
+use aula_narration::script::{ChapterScript, ScriptCue, SpokenSentence, VideoText};
 use aula_narration::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
 use aula_narration::stored;
-use aula_narration::voice::{SENTENCE_MEMORY, Voice};
-use cached_dag::{Error, TooLarge, kept_file};
+use aula_narration::voice::{LiveVoice, SENTENCE_MEMORY};
+use cached_dag::{NodeError, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -116,7 +116,7 @@ nodes! {
     /// Draws the texts of the slides of a video.
     SlideTexts { step: SlideTextsStep } -> Answer,
     /// Reads a part of the script: the title or a chapter. The asset cache keeps it.
-    ReadScript { text: Arc<VideoText>, part: usize } -> Part,
+    ReadScript { text: Arc<VideoText>, part: usize } -> ChapterScript,
     /// Predicts the time of a sentence. The asset cache keeps it.
     Time { sentence: SpokenSentence } -> SentenceTime,
     /// Makes the speech of a sentence. The asset cache keeps it.
@@ -125,7 +125,7 @@ nodes! {
     /// and not the sound.
     Measure { sentence: SpokenSentence } -> MeasuredSentence,
     /// Reads the times of the cues of `chapter` from their stored speech, and the hash of that speech.
-    StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize } -> (Vec<CueTime>, Hash),
+    StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<ScriptCue>>>, chapter: usize } -> (Vec<CueTime>, Hash),
     /// Draws a contact sheet and its pictures into the folder `out`.
     Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool } -> (),
     /// Makes the final sound of a chapter. The asset cache keeps it.
@@ -148,7 +148,7 @@ pub struct Context {
     pub ffmpeg: Ffmpeg,
     pub progress: Progress,
     /// `aula export-cloud` has none.
-    pub voice: Option<Arc<Voice>>,
+    pub voice: Option<Arc<LiveVoice>>,
     /// `aula export-cloud` and `aula speak --text` have none.
     pub of_project: Option<OfProject>,
 }
@@ -195,7 +195,7 @@ impl Context {
             .ok_or_else(|| Failed::Isolate(defect(&"a VideoNode has no project")))
     }
 
-    fn voice(&self) -> Result<&Voice, Failed> {
+    fn voice(&self) -> Result<&LiveVoice, Failed> {
         let voice = self.voice.as_deref();
         voice.ok_or_else(|| Failed::Isolate(defect(&"a VideoNode has no voice")))
     }
@@ -471,12 +471,12 @@ pub fn too_large(TooLarge { what, needs, most_memory }: &TooLarge, fix: &str) ->
     Diagnostic::error(error).code("not-enough-memory").hint(fix)
 }
 
-impl From<Error> for Failed {
-    fn from(error: Error) -> Self {
+impl From<NodeError> for Failed {
+    fn from(error: NodeError) -> Self {
         match error {
-            Error::TooLarge(error) => too_large(&error, MORE).into(),
-            Error::Panic(panic) => Self::Isolate(defect(&*panic)),
-            Error::File(error) => Diagnostic::error(error).into(),
+            NodeError::TooLarge(error) => too_large(&error, MORE).into(),
+            NodeError::Panic(panic) => Self::Isolate(defect(&*panic)),
+            NodeError::File(error) => Diagnostic::error(error).into(),
         }
     }
 }

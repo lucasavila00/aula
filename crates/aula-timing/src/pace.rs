@@ -4,7 +4,7 @@
 //! of `@beff/aula-method`) use the same numbers.
 //!
 //! The clock is the clock of the picture: the narration with its pauses and its waits. The
-//! words are the words that the narrator spoke ([`crate::narration::Cue::spoken`]: a number is
+//! words are the words that the narrator spoke ([`crate::narration::NarrationCue::spoken`]: a number is
 //! its words). A narration that the narrator did not count (an estimate) has no pace.
 //!
 //! - **Speech** is the time from the first word of a cue to the end of its speech. **Silence**

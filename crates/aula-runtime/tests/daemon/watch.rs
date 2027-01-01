@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use aula_runtime::daemon::{Limits, watch};
+use aula_runtime::daemon::{ProcessLimits, watch};
 
 /// JavaScript has no part here: a shell holds 200 MB of text for some seconds. It does not become the program `sleep`,
 /// because it has one more command.
@@ -19,7 +19,7 @@ fn sh(script: &str) -> Child {
 }
 
 /// The answer of `watch` for `script`, which ends before the script would.
-fn over(script: &str, limits: Limits) -> Option<String> {
+fn over(script: &str, limits: ProcessLimits) -> Option<String> {
     let (_running, ended) = channel();
     let start = Instant::now();
     let over = watch(sh(script), limits, &ended).expect("the watch works");
@@ -29,14 +29,15 @@ fn over(script: &str, limits: Limits) -> Option<String> {
 
 #[test]
 fn a_process_over_its_time_is_killed() {
-    let limits = Limits { memory: u64::MAX, time: Some(Duration::from_millis(300)), look: LOOK };
+    let limits =
+        ProcessLimits { memory: u64::MAX, time: Some(Duration::from_millis(300)), look: LOOK };
     let error = "error: the run took more than its 0.005 minutes";
     assert_eq!(over("exec sleep 20", limits).as_deref(), Some(error));
 }
 
 #[test]
 fn a_process_over_its_memory_is_killed() {
-    let limits = Limits { memory: 100 << 20, time: Some(LONG), look: LOOK };
+    let limits = ProcessLimits { memory: 100 << 20, time: Some(LONG), look: LOOK };
     let error = "error: the run used more than its 0.098 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
     assert_eq!(over(HOLD, limits).as_deref(), Some(error));
     // The memory of a process that the process started.
@@ -48,7 +49,7 @@ fn a_process_over_its_memory_is_killed() {
 fn a_process_in_its_limits_goes_to_its_end() {
     let mut other = sh(HOLD);
     let (running, ended) = channel();
-    let limits = Limits { memory: 100 << 20, time: Some(LONG), look: LOOK };
+    let limits = ProcessLimits { memory: 100 << 20, time: Some(LONG), look: LOOK };
     let child = sh("sleep 0.5");
     let watched = thread::spawn(move || watch(child, limits, &ended).expect("the watch works"));
     thread::sleep(Duration::from_secs(1));

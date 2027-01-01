@@ -107,7 +107,7 @@ pub async fn install(
     let (tarballs, here) = tarballs.await?;
     let count = tarballs.len();
     say(&format!("Packages: {count} (on the server: {here}, from npm: {})", count - here));
-    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let all = stream::iter(tarballs).map(|tarball| one(install, work, &disk, tarball, project));
     let mut all = all.buffer_unordered(AT_ONCE);
     let all = async {

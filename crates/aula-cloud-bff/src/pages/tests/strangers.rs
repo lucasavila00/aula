@@ -257,7 +257,7 @@ pub fn actions() -> Vec<String> {
 
 /// Publishes `commit` of `draft`, and gives the commit of `main`.
 async fn publish(install: &Install, project: &RepositoryId, draft: &str, commit: &str) -> String {
-    let publish = Publish {
+    let publish = NewVersion {
         draft,
         commit: &CommitId::parse(commit).unwrap(),
         title: "Bonds",

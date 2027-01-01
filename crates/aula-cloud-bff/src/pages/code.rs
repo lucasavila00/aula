@@ -4,7 +4,7 @@ use aula_cloud_contract::{
     Base, CodeBranch, CodeEntry, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree,
     ProjectPath, RAW_CODE, code_key,
 };
-use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Entry, text_of};
+use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, FolderEntry, text_of};
 use aula_cloud_rules::s2s::{ChangesOf, Paths, Tree};
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request};
@@ -108,7 +108,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
                 }
                 None => None,
             };
-            let entry = |Entry { name, kind, .. }| CodeEntry { name, kind };
+            let entry = |FolderEntry { name, kind, .. }| CodeEntry { name, kind };
             let entries = folder.map(|entries| entries.into_iter().map(entry).collect());
             (Some(CodeTree { paths, folder: entries }), file)
         };
@@ -211,7 +211,7 @@ struct Files<'a> {
 
 /// What is at a path.
 enum Found {
-    Folder(Vec<Entry>),
+    Folder(Vec<FolderEntry>),
     /// A file: the id of its object.
     File(String),
 }
@@ -259,14 +259,14 @@ impl Files<'_> {
 }
 
 /// The folders first, then the files, by name.
-fn sorted(mut entries: Vec<Entry>) -> Vec<Entry> {
+fn sorted(mut entries: Vec<FolderEntry>) -> Vec<FolderEntry> {
     entries
         .sort_by_cached_key(|entry| (entry.kind != CodeEntryKind::Tree, entry.name.to_lowercase()));
     entries
 }
 
 /// Whether the page shows the file below the entries of its folder: the rule of `findReadme` of the web app.
-fn is_readme(entry: &Entry) -> bool {
+fn is_readme(entry: &FolderEntry) -> bool {
     const NAMES: [&str; 4] = ["readme", "readme.md", "readme.markdown", "readme.txt"];
     entry.kind == CodeEntryKind::Blob && NAMES.contains(&&*entry.name.to_ascii_lowercase())
 }

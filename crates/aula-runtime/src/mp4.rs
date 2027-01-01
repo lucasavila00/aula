@@ -10,13 +10,13 @@ use aula_caption::CaptionedVideo;
 use aula_check::numbers::duration_text;
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_sound::mix::{Part, join};
+use aula_sound::mix::{ChapterAudio, join};
 use aula_timing::SAMPLE_RATE;
 use cached_dag::{both, in_order};
 use serde::Serialize;
 
 use crate::chapters::Failed;
-use crate::command::{Captions, Command};
+use crate::command::{Command, ExportCaptions};
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::export::plan::{
     ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
@@ -239,7 +239,8 @@ impl SoundToEncode {
         let sound = {
             let sounds = times.chapters.iter().map(|one| Ok((folder.sound(one)?, one.samples)));
             let sounds = sounds.collect::<Result<Vec<_>, Failed>>()?;
-            let parts = sounds.iter().map(|(samples, length)| Part { samples, length: *length });
+            let parts =
+                sounds.iter().map(|(samples, length)| ChapterAudio { samples, length: *length });
             join(&parts.collect::<Vec<_>>())
         };
         write(&*folder.files, Path::new(wav), &aula_media::float_wav(&sound, SAMPLE_RATE as u32))?;
@@ -288,7 +289,7 @@ pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -
 pub struct Mp4 {
     pub out: String,
     pub format: VideoFormat,
-    pub captions: Option<Captions>,
+    pub captions: Option<ExportCaptions>,
 }
 
 /// What a finished file is.

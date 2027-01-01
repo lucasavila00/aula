@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::runner::BuildFailure;
 use aula_cloud_store::Failure;
 use aula_cloud_store::runs::Run;
-use aula_cloud_store::tasks::TaskKind;
+use aula_cloud_store::tasks::TaskInput;
 use aula_contract::Finding;
 use aula_diagnostic::causes;
 use sqlx::{PgConnection, PgPool};
@@ -31,8 +31,8 @@ impl Work {
     /// The work of `run`.
     pub async fn open(database: &PgPool, run: &Run) -> Result<Self, Failure> {
         Ok(match &run.task.kind {
-            TaskKind::Build(build) => Self::Build(Making::new(run, build)),
-            TaskKind::Download(download) => {
+            TaskInput::Build(build) => Self::Build(Making::new(run, build)),
+            TaskInput::Download(download) => {
                 Self::Download(Downloading::open(database, run, download).await?)
             }
         })

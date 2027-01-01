@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_narration::script::SpokenSentence;
-use aula_narration::voice::{Models, Voice};
+use aula_narration::voice::{LiveVoice, Models};
 
 /// With another name, all the speech is made again, and the speech of a server is paid again. A new version of the voice
 /// changes these names, and no other change does.
 #[test]
 fn a_speech_and_its_measures_keep_their_names() {
-    let voice = Voice::new(
+    let voice = LiveVoice::new(
         NarrationLanguage::PtBr,
         "cache".into(),
         Arc::<Models>::default(),
-        Arc::new(cached_dag::Disk),
+        Arc::new(cached_dag::Disk::default()),
     );
     let sentence = |ipa, plain: &str, words: &[&str]| SpokenSentence {
         ipa,

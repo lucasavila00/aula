@@ -7,7 +7,7 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use aula_check::steps::ListedVideo;
+use aula_check::steps::UnloadedVideo;
 use aula_diagnostic::Diagnostic;
 use cached_dag::both;
 use tokio::sync::oneshot;
@@ -118,7 +118,7 @@ impl Progress {
 
 impl Checking {
     /// The voices of `command`: those of `--narrator`, or else those of each of `videos`.
-    fn asked(&self, command: &Command, videos: &[ListedVideo]) -> Result<Vec<Asked>, Failed> {
+    fn asked(&self, command: &Command, videos: &[UnloadedVideo]) -> Result<Vec<Asked>, Failed> {
         let given = of_option(command);
         if !given.is_empty() {
             return Ok(given);

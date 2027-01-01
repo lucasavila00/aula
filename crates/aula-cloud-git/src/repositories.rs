@@ -12,20 +12,20 @@ use crate::git::{command, command_in, failure};
 
 /// Why a repository did not change.
 #[derive(Debug)]
-pub enum Error {
+pub enum RepositoryError {
     /// The request does not hold. The text is for the person who asked.
     Refused(String),
     /// Git or the disk failed.
     Failed(io::Error),
 }
 
-impl From<io::Error> for Error {
+impl From<io::Error> for RepositoryError {
     fn from(error: io::Error) -> Self {
         Self::Failed(error)
     }
 }
 
-impl fmt::Display for Error {
+impl fmt::Display for RepositoryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Refused(reason) => f.write_str(reason),
@@ -34,7 +34,7 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for RepositoryError {}
 
 /// The bare repositories of an install, `<folder>/<repository>.git`. A clone is the same folder with
 /// the same lock.

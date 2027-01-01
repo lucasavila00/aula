@@ -7,8 +7,8 @@ use aula_timing::narration as n;
 use aula_timing::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
-    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Related,
-    Say, SayPart, Severity,
+    CallFrame, ChapterText, Diagnostic, Embed, EmbedKind, Location, Move, Note, ParagraphText,
+    Related, Say, SayPart, Severity,
 };
 use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
@@ -93,7 +93,8 @@ pub(crate) fn place(l: &Location) -> d::Location {
 pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
     let d::Diagnostic { severity, code, message, location: at, chapter, stack, hint, related } =
         x.clone();
-    let frame = |d::Frame { function, location: at }| Frame { function, location: location(&at) };
+    let frame =
+        |d::CallFrame { function, location: at }| CallFrame { function, location: location(&at) };
     Diagnostic {
         severity: match severity {
             d::Severity::Error => Severity::Error,
@@ -321,7 +322,7 @@ pub(crate) fn narration(x: Narration) -> n::Narration {
         cues: x
             .cues
             .into_iter()
-            .map(|c| n::Cue {
+            .map(|c| n::NarrationCue {
                 text: c.text,
                 speech_start: c.speech_start.into(),
                 end: c.end.into(),

@@ -4,7 +4,7 @@
 use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery};
 use aula_cloud_rules::RunState;
 use aula_cloud_rules::git::CommitId;
-use aula_cloud_store::downloads::{Options, captions};
+use aula_cloud_store::downloads::{DownloadOptions, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{CommitColumn, StateColumn};
@@ -85,7 +85,7 @@ macro_rules! runs {
         .map(|row| {
             let options = row.narrator.zip(row.height).zip(row.fps).zip(row.captions);
             let options = options.map(|(((narrator, height), fps), column)| {
-                Options { narrator, height, fps, captions: captions(&column) }.text()
+                DownloadOptions { narrator, height, fps, captions: captions(&column) }.text()
             });
             let file = row.title.zip(options);
             ListedRun {

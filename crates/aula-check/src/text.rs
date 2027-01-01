@@ -2,7 +2,7 @@
 
 use crate::numbers::duration_text;
 use aula_contract::ItemKind;
-use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::unclear::UnclearKind;
 use aula_timing::pace::{Pace, PaceStretch};
@@ -39,10 +39,10 @@ fn note_text(note: &WordNote) -> String {
 const UNDER: usize = 14;
 
 /// The entry of a note.
-fn note_entry(note: &WordNote) -> Entry {
+fn note_entry(note: &WordNote) -> ReportEntry {
     let place = note.place.as_ref();
     let kind = note_kind_name(note.kind);
-    Entry {
+    ReportEntry {
         file: place.map(|at| at.file.clone()),
         line: place.map_or(0, |at| at.line),
         col: 0,
@@ -56,8 +56,8 @@ fn note_entry(note: &WordNote) -> Entry {
 pub(crate) fn entries<'a>(
     findings: impl IntoIterator<Item = &'a Diagnostic>,
     notes: impl IntoIterator<Item = &'a WordNote>,
-) -> Vec<Entry> {
-    findings.into_iter().map(Entry::from).chain(notes.into_iter().map(note_entry)).collect()
+) -> Vec<ReportEntry> {
+    findings.into_iter().map(ReportEntry::from).chain(notes.into_iter().map(note_entry)).collect()
 }
 
 /// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.

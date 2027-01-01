@@ -54,9 +54,13 @@ trait CleanFiles {
     fn remove(&self, path: &Path) -> io::Result<bool>;
 }
 
-/// The files of the disk.
-#[derive(Clone, Copy, Debug)]
-pub struct Disk;
+/// The files of the disk, with the rights of this process.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Disk {
+    /// The rights that a new file or folder does not get, more than those of the umask of this process. 0 for a process that
+    /// works for one person. A process with the umask 0 that works for many gives the one of each person here.
+    pub umask: u32,
+}
 
 /// Marks `file` as used now, for a program that reads it only later: sets its modified time when it is older than one day.
 /// [`clean`] keeps a file for 2 days after its last use, and a look at a time costs less than a new time. The file stays
@@ -138,7 +142,7 @@ pub(crate) fn present<T>(done: io::Result<T>) -> io::Result<Option<T>> {
 ///
 /// One line with the first error. The other files and folders are cleaned.
 pub fn clean(folders: &[Folder], now: SystemTime) -> Result<(), String> {
-    clean_in(&Disk, folders, now)
+    clean_in(&Disk::default(), folders, now)
 }
 
 fn clean_in(files: &dyn CleanFiles, folders: &[Folder], now: SystemTime) -> Result<(), String> {

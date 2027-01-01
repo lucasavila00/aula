@@ -6,7 +6,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_rules::s2s::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{self, VersionRow, current, newest};
+use aula_cloud_store::records::{self, StoredVersion, current, newest};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -21,7 +21,7 @@ pub fn history_href(project: &Project) -> String {
         .href(&path_of(project), &aula_cloud_contract::SearchQuery::default())
 }
 
-fn version_href(project: &Project, version: &VersionRow) -> String {
+fn version_href(project: &Project, version: &StoredVersion) -> String {
     let path = VersionPath {
         org: project.org.to_string(),
         address: project.address.to_string(),
@@ -31,14 +31,14 @@ fn version_href(project: &Project, version: &VersionRow) -> String {
 }
 
 /// The level above the pages of a video of a version: the version.
-pub fn version_level(project: &Project, version: &VersionRow) -> TopBarLevel {
+pub fn version_level(project: &Project, version: &StoredVersion) -> TopBarLevel {
     TopBarLevel {
         title: format!("Version {}", version.number),
         href: version_href(project, version),
     }
 }
 
-fn video_href(project: &Project, version: &VersionRow, link_id: &str) -> String {
+fn video_href(project: &Project, version: &StoredVersion, link_id: &str) -> String {
     let (ProjectPath { org, address }, link_id) = (path_of(project), link_id.to_owned());
     let path = VersionChangesPath { org, address, version: version.number, link_id };
     aula_cloud_contract::VERSION_VIDEO_CHANGES.href(&path, &())
@@ -46,10 +46,10 @@ fn video_href(project: &Project, version: &VersionRow, link_id: &str) -> String 
 
 /// The version `number` of `versions`, or the answer when there is none.
 fn find<'a>(
-    versions: &'a [VersionRow],
+    versions: &'a [StoredVersion],
     address: &Address,
     number: i64,
-) -> Result<&'a VersionRow, Reply> {
+) -> Result<&'a StoredVersion, Reply> {
     let version = versions.iter().find(|version| version.number == number);
     version.ok_or_else(|| missing(format!("{address} has no version {number}")))
 }

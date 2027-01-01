@@ -6,7 +6,7 @@ use aula_kernels::portable;
 use crate::config::Parts;
 use crate::meaning::Table;
 use crate::weights::synthetic_weight_file;
-use crate::{Engine, Options, Rate};
+use crate::{Engine, SampleRate, SpeechOptions};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of the optimized build: durations, then audio. When a change of the engine is meant to change them, first
@@ -109,7 +109,7 @@ fn sha256_of_abc() {
 
 #[test]
 fn golden_hashes() {
-    let out = portable(|| engine().speak(&IDS, &Options::default())).unwrap();
+    let out = portable(|| engine().speak(&IDS, &SpeechOptions::default())).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
 }
@@ -123,7 +123,7 @@ fn the_encoder_gives_the_bytes_of_onnx_runtime() {
     let encoded = portable(|| {
         [1, 2, 5, 17, 37, 70].map(|length| {
             let ids: Vec<u32> = (0..length).map(|i| (i * 37 + length) % 178).collect();
-            e.encode(&ids, &Options::default()).unwrap().encoder
+            e.encode(&ids, &SpeechOptions::default()).unwrap().encoder
         })
     });
     assert_eq!(
@@ -136,7 +136,7 @@ fn the_encoder_gives_the_bytes_of_onnx_runtime() {
 #[test]
 fn the_equalizer_of_a_model_filters_the_speech() {
     use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let speech = portable(|| engine().speak(&IDS, &Options::default())).unwrap().audio;
+    let speech = portable(|| engine().speak(&IDS, &SpeechOptions::default())).unwrap().audio;
     let equalized = |eq: &str| {
         let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
         let engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
@@ -156,11 +156,11 @@ fn the_equalizer_of_a_model_filters_the_speech() {
 #[test]
 fn the_voiced_filters_of_a_model_change_only_its_voiced_frames() {
     use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let hop = Rate::Khz24.hop();
+    let hop = SampleRate::Khz24.hop();
     let speak = |eq: &str| {
         let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
         let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-        let speech = e.speak(&IDS, &Options::default()).unwrap();
+        let speech = e.speak(&IDS, &SpeechOptions::default()).unwrap();
         let voiced = e.scratch.voiced(speech.audio.len() / hop);
         (speech.audio, voiced)
     };
@@ -195,7 +195,7 @@ fn with_levels(edit: impl Fn(&str, &mut [f32])) -> crate::Speech {
         edit(name, values);
     }
     let mut engine = Engine::of(weights);
-    portable(|| engine.speak(&IDS, &Options::default())).unwrap()
+    portable(|| engine.speak(&IDS, &SpeechOptions::default())).unwrap()
 }
 
 /// A model at 48 kHz has two times the samples in a frame, and it can have pulses in the highs of its voiced frames. The bytes are those that WebAssembly gives too.
@@ -210,14 +210,14 @@ fn a_model_at_48_khz_speaks_with_the_same_code() {
             .replace("\"head_fft\": 600", "\"head_fft\": 1200")
             .replace("\"harmonic_limit\": 0.1042", "\"harmonic_limit\": 0.0521");
         let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-        assert_eq!((e.rate(), e.rate().hop()), (Rate::Khz48, 600));
-        let speech = portable(|| e.speak(&IDS, &Options::default())).unwrap();
+        assert_eq!((e.rate(), e.rate().hop()), (SampleRate::Khz48, 600));
+        let speech = portable(|| e.speak(&IDS, &SpeechOptions::default())).unwrap();
         assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * 600);
         assert_eq!(sha256(speech.durations.iter().copied()), GOLDEN.0, "durations");
         assert_eq!(sha256(speech.audio.iter().map(|x| x.to_bits())), audio, "audio");
-        let fast = e.speak(&IDS, &Options::default()).unwrap();
+        let fast = e.speak(&IDS, &SpeechOptions::default()).unwrap();
         e.set_parity(true);
-        let exact = e.speak(&IDS, &Options::default()).unwrap();
+        let exact = e.speak(&IDS, &SpeechOptions::default()).unwrap();
         let (snr, max) = distance(&fast.audio, &exact.audio);
         assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
     }
@@ -255,13 +255,15 @@ fn a_model_that_knows_the_words_reads_them_in_the_text() {
     assert!(!String::from_utf8_lossy(&wide).contains("text_model.up"));
     let mut wide = Engine::new(&wide).unwrap();
     let mut say = |text| {
-        wide.speak(&IDS, &Options { text, words: &words, ..Options::default() }).unwrap().audio
+        wide.speak(&IDS, &SpeechOptions { text, words: &words, ..SpeechOptions::default() })
+            .unwrap()
+            .audio
     };
     assert_ne!(say("the cat ."), say("the cafe ."));
 
     let mut knows = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
     let mut speak = |text: &str, words: &[u32]| {
-        portable(|| knows.speak(&IDS, &Options { text, words, ..Options::default() }))
+        portable(|| knows.speak(&IDS, &SpeechOptions { text, words, ..SpeechOptions::default() }))
     };
     let speech = speak("the cat .", &words).unwrap();
     assert_eq!(speak("the cat .", &words).unwrap(), speech);
@@ -269,7 +271,7 @@ fn a_model_that_knows_the_words_reads_them_in_the_text() {
     assert_eq!(speak("The C\u{e1}t .", &words).unwrap(), speech);
     assert_ne!(speak("the cafe .", &words).unwrap().audio, speech.audio);
     assert_ne!(speak("the cat .", &[0, 2, 2, 2, 0, 1, 1, 3, 0]).unwrap().audio, speech.audio);
-    let error = |result: Result<crate::Speech, crate::Error>| result.unwrap_err().to_string();
+    let error = |result: Result<crate::Speech, crate::EngineError>| result.unwrap_err().to_string();
     assert_eq!(
         error(speak("", &[])),
         "the voice needs the word of each token: 0 words for 9 tokens"
@@ -280,7 +282,9 @@ fn a_model_that_knows_the_words_reads_them_in_the_text() {
         "the sentence has 513 pieces of words for the language model of the voice; the limit is 512"
     );
     let plain = |text| {
-        portable(|| engine().speak(&IDS, &Options { text, words: &words, ..Options::default() }))
+        portable(|| {
+            engine().speak(&IDS, &SpeechOptions { text, words: &words, ..SpeechOptions::default() })
+        })
     };
     assert_eq!(plain("the cat .").unwrap(), plain("").unwrap());
 }
@@ -309,9 +313,9 @@ fn an_unvoiced_frame_has_no_levels() {
 #[test]
 fn optimized_against_parity() {
     let mut e = engine();
-    let a = e.speak(&IDS, &Options::default()).unwrap();
+    let a = e.speak(&IDS, &SpeechOptions::default()).unwrap();
     e.set_parity(true);
-    let b = e.speak(&IDS, &Options::default()).unwrap();
+    let b = e.speak(&IDS, &SpeechOptions::default()).unwrap();
     assert_eq!(a.durations, b.durations);
     let (snr, max) = distance(&a.audio, &b.audio);
     assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
@@ -336,13 +340,13 @@ fn distance(ours: &[f32], reference: &[f32]) -> (f64, f32) {
 fn engines_with_shared_weights_speak_at_the_same_time() {
     let ids: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
     let first = engine();
-    let exact = portable(|| first.another().speak(&ids, &Options::default())).unwrap();
+    let exact = portable(|| first.another().speak(&ids, &SpeechOptions::default())).unwrap();
     let all: Vec<_> = std::thread::scope(|scope| {
         let threads: Vec<_> = (0..3)
             .map(|_| {
                 let mut engine = first.another();
                 let ids = &ids;
-                scope.spawn(move || engine.speak(ids, &Options::default()).unwrap())
+                scope.spawn(move || engine.speak(ids, &SpeechOptions::default()).unwrap())
             })
             .collect();
         threads.into_iter().map(|thread| thread.join().unwrap()).collect()
@@ -357,26 +361,27 @@ fn engines_with_shared_weights_speak_at_the_same_time() {
 #[test]
 fn the_same_bytes_on_reuse() {
     let mut e = engine();
-    let short = e.speak(&IDS, &Options::default()).unwrap();
+    let short = e.speak(&IDS, &SpeechOptions::default()).unwrap();
     let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
-    e.speak(&long, &Options::default()).unwrap();
-    let again = e.speak(&IDS, &Options::default()).unwrap();
+    e.speak(&long, &SpeechOptions::default()).unwrap();
+    let again = e.speak(&IDS, &SpeechOptions::default()).unwrap();
     assert_eq!(again.durations, short.durations);
     assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
-    assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
+    assert_eq!(e.durations(&IDS, &SpeechOptions::default()).unwrap(), short.durations);
     // A failed call changes nothing.
-    let huge = Options { durations: Some(&[1 << 23, 1]), ..Options::default() };
+    let huge = SpeechOptions { durations: Some(&[1 << 23, 1]), ..SpeechOptions::default() };
     assert!(e.speak(&[1, 2], &huge).is_err());
-    e.speak(&long, &Options::default()).unwrap();
-    assert_eq!(e.speak(&IDS, &Options::default()).unwrap(), short);
+    e.speak(&long, &SpeechOptions::default()).unwrap();
+    assert_eq!(e.speak(&IDS, &SpeechOptions::default()).unwrap(), short);
 }
 
 #[test]
 fn given_durations_give_audio_of_that_length() {
     let mut e = engine();
     let durations: Vec<u32> = (0..9).map(|i| 1 + i % 5).collect();
-    let out =
-        e.speak(&IDS, &Options { durations: Some(&durations), ..Options::default() }).unwrap();
+    let out = e
+        .speak(&IDS, &SpeechOptions { durations: Some(&durations), ..SpeechOptions::default() })
+        .unwrap();
     assert_eq!(out.audio.len(), durations.iter().sum::<u32>() as usize * e.rate().hop());
     assert_eq!(out.durations, durations);
     assert!(out.audio.iter().all(|x| x.is_finite()) && out.audio.iter().any(|&x| x != 0.0));
@@ -387,8 +392,9 @@ fn given_durations_give_audio_of_that_length() {
 #[test]
 fn the_predicted_durations_give_the_same_samples_when_they_are_given() {
     let first = engine();
-    let predicted = first.another().speak(&IDS, &Options::default()).unwrap();
-    let options = Options { durations: Some(&predicted.durations), ..Options::default() };
+    let predicted = first.another().speak(&IDS, &SpeechOptions::default()).unwrap();
+    let options =
+        SpeechOptions { durations: Some(&predicted.durations), ..SpeechOptions::default() };
     let given = first.another().speak(&IDS, &options).unwrap();
     assert_eq!(given.durations, predicted.durations);
     assert!(
@@ -402,7 +408,7 @@ fn the_predicted_durations_give_the_same_samples_when_they_are_given() {
 fn the_model_always_speaks_at_speed_1() {
     let mut e = engine();
     let ids: Vec<u32> = (1..60).collect();
-    let logits = e.encode(&ids, &Options::default()).unwrap().logits;
+    let logits = e.encode(&ids, &SpeechOptions::default()).unwrap().logits;
     let at_speed_1: Vec<u32> = logits
         .iter()
         .map(|&x| {
@@ -411,29 +417,39 @@ fn the_model_always_speaks_at_speed_1() {
                 .max(1)
         })
         .collect();
-    assert_eq!(e.durations(&ids, &Options::default()).unwrap(), at_speed_1);
-    assert_eq!(e.speak(&ids, &Options::default()).unwrap().durations, at_speed_1);
+    assert_eq!(e.durations(&ids, &SpeechOptions::default()).unwrap(), at_speed_1);
+    assert_eq!(e.speak(&ids, &SpeechOptions::default()).unwrap().durations, at_speed_1);
 }
 
 /// The input faults of #24 that the types of Rust allow (whole numbers are already whole).
 #[test]
 fn bad_inputs_give_errors() {
     let mut s = engine();
-    let fails = |e: &mut Engine, ids: &[u32], o: Options, what: &str| {
+    let fails = |e: &mut Engine, ids: &[u32], o: SpeechOptions, what: &str| {
         let error = e.speak(ids, &o).err().unwrap_or_else(|| panic!("no error for {what}"));
         assert!(!error.to_string().is_empty());
     };
-    fails(&mut s, &[], Options::default(), "no tokens");
-    fails(&mut s, &[178], Options::default(), "a token out of range");
+    fails(&mut s, &[], SpeechOptions::default(), "no tokens");
+    fails(&mut s, &[178], SpeechOptions::default(), "a token out of range");
     let huge = [u32::MAX; 9];
-    fails(&mut s, &IDS, Options { durations: Some(&huge), ..Options::default() }, "huge durations");
     fails(
         &mut s,
         &IDS,
-        Options { durations: Some(&[1; 3]), ..Options::default() },
+        SpeechOptions { durations: Some(&huge), ..SpeechOptions::default() },
+        "huge durations",
+    );
+    fails(
+        &mut s,
+        &IDS,
+        SpeechOptions { durations: Some(&[1; 3]), ..SpeechOptions::default() },
         "short durations",
     );
-    fails(&mut s, &IDS, Options { durations: Some(&[0; 9]), ..Options::default() }, "no frames");
+    fails(
+        &mut s,
+        &IDS,
+        SpeechOptions { durations: Some(&[0; 9]), ..SpeechOptions::default() },
+        "no frames",
+    );
 }
 
 #[test]
@@ -562,7 +578,7 @@ fn the_weight_file_of_a_release_loads_and_speaks_as_its_tensors() {
     assert_eq!(crate::weight_file(&model, &config).unwrap(), made);
     let mut ours = Engine::new(&made).unwrap();
     ours.set_parity(false);
-    let o = Options::default();
+    let o = SpeechOptions::default();
     assert_eq!(ours.speak(&IDS, &o).unwrap(), engine().speak(&IDS, &o).unwrap());
     // The header has `student_config` with no spaces, and the keys in their order.
     let text = String::from_utf8_lossy(&made[8..200]).into_owned();
@@ -609,7 +625,9 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, Table::default()) {
+    for (tensor, shape) in
+        tensor_list(178, 2, 8, Parts::default(), SampleRate::Khz24, Table::default())
+    {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -620,7 +638,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, Table::default())
+    crate::weights::tensor_list(178, 2, 8, Parts::default(), SampleRate::Khz24, Table::default())
         .iter()
         .position(|(n, _)| n == name)
         .unwrap()

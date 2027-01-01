@@ -2,8 +2,8 @@
 //! speech is here only.
 
 use aula_timing::Clock;
-use aula_timing::narration::{Cue, Narration, Sentence, Word, sample_at};
-use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace, Piece};
+use aula_timing::narration::{Narration, NarrationCue, Sentence, Word, sample_at};
+use aula_timing::timeline::{ChapterClip, ChapterTimeline, CuePlace, Piece};
 
 use crate::chapter::Chapter;
 
@@ -21,7 +21,7 @@ impl Chapter {
             clips: self
                 .played()
                 .iter()
-                .map(|p| Clip {
+                .map(|p| ChapterClip {
                     path: p.path.clone(),
                     image: p.image.clone(),
                     kind: p.kind,
@@ -52,7 +52,7 @@ fn delayed(narration: &Narration, waits: &[(i64, i64)]) -> Narration {
         cues: narration
             .cues
             .iter()
-            .map(|c| Cue {
+            .map(|c| NarrationCue {
                 text: c.text.clone(),
                 spoken: c.spoken,
                 speech_start: shift(c.speech_start),
@@ -76,7 +76,7 @@ fn delayed(narration: &Narration, waits: &[(i64, i64)]) -> Narration {
 /// samples of its sentence when the word starts a sentence, so a wait never comes between the
 /// start of a sentence (its soft onset) and its first word. Any other word: its own sample
 /// ([`sample_at`]).
-pub(crate) fn wait_sample(cue: &Cue, word: usize) -> i64 {
+pub(crate) fn wait_sample(cue: &NarrationCue, word: usize) -> i64 {
     cue.sentences.iter().find(|s| s.word == word).map_or_else(|| sample_at(cue, word), |s| s.start)
 }
 
@@ -128,8 +128,8 @@ mod tests {
 
     use super::*;
 
-    fn cue(start: i64, end: i64) -> Cue {
-        Cue {
+    fn cue(start: i64, end: i64) -> NarrationCue {
+        NarrationCue {
             text: "A b.".into(),
             speech_start: start,
             end,
@@ -171,7 +171,7 @@ mod tests {
             assert_eq!(total, c.end - c.speech_start);
         }
         // The mix of the speeches by their pieces is the narration with the waits.
-        let speech = |c: &Cue| (c.speech_start..c.end).map(|s| s as f32).collect();
+        let speech = |c: &NarrationCue| (c.speech_start..c.end).map(|s| s as f32).collect();
         let speeches: Vec<Vec<f32>> = n.cues.iter().map(speech).collect();
         let length = 100 + 31;
         let out = mixed(&places, &speeches, length);
@@ -186,7 +186,7 @@ mod tests {
         let word = |text: &str, start| Word { text: text.into(), start };
         let words =
             vec![word("A", 100), word("line", 300), word("ends", 800), word("there.", 1200)];
-        let worded = Cue { text: "A line ends there.".into(), words, ..cue(100, 1900) };
+        let worded = NarrationCue { text: "A line ends there.".into(), words, ..cue(100, 1900) };
         let mut c = worded.clone();
         c.sentences = vec![Sentence { word: 0, start: 40 }, Sentence { word: 2, start: 700 }];
         assert_eq!(wait_sample(&c, 0), 40);

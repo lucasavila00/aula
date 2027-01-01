@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use aula_cloud_git::Publish;
+use aula_cloud_git::NewVersion;
 use aula_cloud_store::projects::ProjectId;
 use aula_contract::{
     MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
@@ -291,7 +291,7 @@ impl Server {
 }
 
 /// Publishes a draft only in git. A person publishes with a call, which also asks for a build that passed and writes the rows.
-pub async fn publish(server: &GitBuild, project: &ProjectId, publish: &Publish<'_>) {
+pub async fn publish(server: &GitBuild, project: &ProjectId, publish: &NewVersion<'_>) {
     server.git.publish(project, publish).await.unwrap().unwrap();
 }
 

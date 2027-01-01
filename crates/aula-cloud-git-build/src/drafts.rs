@@ -8,7 +8,7 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::{New, RunId};
-use aula_cloud_store::tasks::{BuildInput, Task, TaskKind, ask};
+use aula_cloud_store::tasks::{BuildInput, Task, TaskInput, ask};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::GitBuild;
@@ -198,7 +198,7 @@ impl GitBuild {
             Some(FirstBuild::Starts) => {}
         }
         let person = newest.person.as_ref().ok_or("a build that starts has a person")?;
-        let build = TaskKind::Build(BuildInput {
+        let build = TaskInput::Build(BuildInput {
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
         });

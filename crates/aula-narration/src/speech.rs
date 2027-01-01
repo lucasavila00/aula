@@ -23,7 +23,7 @@ use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_g2p::neural::TextReading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, Tokens};
-use aula_voice_tts::{G2p, Options, Rate, WARP_RATE};
+use aula_voice_tts::{G2p, SampleRate, SpeechOptions, WARP_RATE};
 use serde::{Deserialize, Serialize};
 
 use crate::align::{Phone, align_words};
@@ -99,8 +99,8 @@ impl ModelInput {
     }
 
     /// The options of the engine for this call.
-    pub(crate) fn options(&self) -> Options<'_> {
-        Options { text: &self.text, words: &self.words, ..Options::default() }
+    pub(crate) fn options(&self) -> SpeechOptions<'_> {
+        SpeechOptions { text: &self.text, words: &self.words, ..SpeechOptions::default() }
     }
 }
 
@@ -127,7 +127,7 @@ pub struct Frames {
     /// The frames of each token.
     pub(crate) tokens: Vec<u32>,
     /// The sample rate of the model. It gives the samples of a frame.
-    pub(crate) rate: Rate,
+    pub(crate) rate: SampleRate,
 }
 
 impl Frames {
@@ -444,24 +444,24 @@ mod tests {
     }
 
     /// Two frames for each token.
-    fn frames(call: &ModelInput, rate: Rate) -> Frames {
+    fn frames(call: &ModelInput, rate: SampleRate) -> Frames {
         Frames { tokens: vec![2; call.tokens.len()], rate }
     }
 
-    fn time_at(rate: Rate, text: &str) -> Result<SentenceTime, Diagnostic> {
+    fn time_at(rate: SampleRate, text: &str) -> Result<SentenceTime, Diagnostic> {
         predict(&mut reader(&mut Letters), &sentence(text), |call| Ok(frames(call, rate)))
     }
 
     fn time(text: &str) -> Result<SentenceTime, Diagnostic> {
-        time_at(Rate::Khz24, text)
+        time_at(SampleRate::Khz24, text)
     }
 
     /// The speech has the rate of the video, and a voice has the same times at each rate of its model.
     #[test]
     fn the_first_word_starts_at_the_sound_and_the_others_at_their_predicted_places() {
         for (rate, samples) in [
-            (Rate::Khz24, resampled(vec![0.5; 100], 24_000, 48_000).unwrap()),
-            (Rate::Khz48, vec![0.5; 100]),
+            (SampleRate::Khz24, resampled(vec![0.5; 100], 24_000, 48_000).unwrap()),
+            (SampleRate::Khz48, vec![0.5; 100]),
         ] {
             // The start mark, "hi", a space, "you", the period and the end mark.
             let hop = rate.hop() as i64;

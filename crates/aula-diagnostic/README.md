@@ -19,7 +19,7 @@ Agents read these reports and act on them, so each part of aula uses this form.
 | Item | Why it is here |
 | --- | --- |
 | `Diagnostic` | One problem. The crates `miette` and `codespan` have the same |
-| `Location`, `Frame`, `Severity` | The parts of a problem |
+| `Location`, `CallFrame`, `Severity` | The parts of a problem |
 | `report` | The text of a list of problems: each file and each fix one time, and a limit for each code if the caller wants one |
 | `plural` | A count and its word |
 | `plain` | A text from the code of a project, safe for a terminal |

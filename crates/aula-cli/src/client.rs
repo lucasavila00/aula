@@ -9,8 +9,10 @@ use std::{fs, process};
 
 use aula_runtime::Env;
 use aula_runtime::command::{Command, CommandName};
-use aula_runtime::daemon::Config;
-use aula_runtime::daemon::contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
+use aula_runtime::daemon::ComputerSettings;
+use aula_runtime::daemon::contract::{
+    Answer, CommandRun, DaemonPlace, DaemonRequest, Stream, build_id, read, write,
+};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -55,11 +57,11 @@ pub enum Failed {
 pub fn run(
     command: Command,
     args: Vec<String>,
-    config: &Config,
+    config: &ComputerSettings,
     env: Env,
     runner: &dyn Runner,
 ) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(Box::new(message(command, args, config, env)?));
+    let request = DaemonRequest::Run(Box::new(message(command, args, config, env)?));
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -84,9 +86,14 @@ pub fn run(
 }
 
 /// `command`, with all that it has from this process.
-pub fn message(command: Command, args: Vec<String>, config: &Config, env: Env) -> io::Result<Run> {
+pub fn message(
+    command: Command,
+    args: Vec<String>,
+    config: &ComputerSettings,
+    env: Env,
+) -> io::Result<CommandRun> {
     let reads = command.name == CommandName::Draw;
-    Ok(Run {
+    Ok(CommandRun {
         command,
         args: shown(args),
         env,
@@ -157,7 +164,7 @@ pub fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Erro
 /// The daemon that all commands of this build share. It is on a socket.
 pub struct SharedDaemon {
     program: PathBuf,
-    place: Place,
+    place: DaemonPlace,
     /// The most memory of the daemon, in bytes.
     max_memory: u64,
 }
@@ -165,7 +172,7 @@ pub struct SharedDaemon {
 impl SharedDaemon {
     pub fn new(env: &Env, max_memory: u64) -> Result<Self, Box<dyn Error>> {
         let program = daemon::program()?;
-        let place = Place::of(&socket_folder(env), &build_id(&program)?)?;
+        let place = DaemonPlace::of(&socket_folder(env), &build_id(&program)?)?;
         Ok(Self { program, place, max_memory })
     }
 

@@ -4,7 +4,7 @@
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
 use aula_cloud_contract::{
-    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, Page, PageAfter, PersonChoice,
+    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice,
 };
 use aula_cloud_rules::Platform;
 use aula_cloud_store::install_activity::{InstallAction, record};
@@ -86,7 +86,7 @@ impl Server {
         by: &InstallAdmin,
         words: &[String],
         cursor: Option<&str>,
-    ) -> Result<Result<Page<InstallOrgRow>, String>, Failure> {
+    ) -> Result<Result<PageOf<InstallOrgRow>, String>, Failure> {
         let database = &self.store.database;
         let all = orgs!(r#"SELECT count(*) AS "count!""#, "", words).fetch_one(database).await?;
         let page = match page(cursor, ROWS_OF_PAGE, all.count.try_into()?, |_| Vec::<()>::new()) {
@@ -188,7 +188,7 @@ impl Server {
         _: &InstallAdmin,
         words: &[String],
         cursor: Option<&str>,
-    ) -> Result<Result<Page<InstallPersonRow>, String>, Failure> {
+    ) -> Result<Result<PageOf<InstallPersonRow>, String>, Failure> {
         let database = &self.store.database;
         let all = people!(r#"SELECT count(*) AS "count!""#, "", words).fetch_one(database).await?;
         let page = match page(cursor, ROWS_OF_PAGE, all.count.try_into()?, |_| Vec::<()>::new()) {

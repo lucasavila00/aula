@@ -24,7 +24,7 @@ use std::{array, env, fs, iter};
 
 use aula_cdn::{Download, HostedFile};
 use aula_contract::NarrationLanguage;
-use aula_voice_tts::{Engine, Options, Rate, Speech, tokens::Tokens, weight_file};
+use aula_voice_tts::{Engine, SampleRate, Speech, SpeechOptions, tokens::Tokens, weight_file};
 use aula_voices::live_voice;
 use cached_dag::{Disk, LockFiles};
 use serde_json::Value;
@@ -103,7 +103,7 @@ fn sha256(bytes: &[u8]) -> String {
 fn cached(url: &str, file: &HostedFile) -> Vec<u8> {
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let runtime = runtime::Builder::new_current_thread().enable_time().build().unwrap();
     let started = Download::start(&disk, &cache, file, Path::metadata);
     if let Some(mut download) = runtime.block_on(started).unwrap() {
@@ -179,7 +179,7 @@ fn powers(ours: &[f32], reference: &[f32]) -> (f64, f64) {
 }
 
 /// The SNR of `ours` in dB: the median of the frames that are not silent, and that of the whole call.
-fn snrs(rate: Rate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
+fn snrs(rate: SampleRate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
     let hop = rate.hop();
     assert_eq!(ours.len(), reference.len());
     let snr = |(signal, error): (f64, f64)| 10.0 * (signal / error).log10();
@@ -232,7 +232,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
                 Engine::new(&weight_file(&model, &without_equalizer(&config)).unwrap()).unwrap();
             let (phonemes, text) = release.calls[2];
             let words = words(phonemes);
-            let options = Options { text, words: &words, ..Options::default() };
+            let options = SpeechOptions { text, words: &words, ..SpeechOptions::default() };
             let ours = plain.speak(&ids, &options).unwrap();
             assert_eq!(ours.durations, durations);
             let (median, whole) = snrs(plain.rate(), &ours.audio, &audio);
@@ -246,7 +246,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
         let mut hosted = Engine::new(&cached(&pinned.url(), &pinned)).unwrap();
         for &(phonemes, text) in release.calls {
             let words = words(phonemes);
-            let options = Options { text, words: &words, ..Options::default() };
+            let options = SpeechOptions { text, words: &words, ..SpeechOptions::default() };
             let ids = Tokens::of(phonemes).ids;
             let reference = float32.speak(&ids, &options).unwrap();
             let ours = hosted.speak(&ids, &options).unwrap();

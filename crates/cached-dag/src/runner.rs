@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, spawn_blocking};
 
 use crate::queue::{AnswerTo, Entry, Given, NewWorker, Started};
-use crate::{Claim, Error, LockFiles, Making, Node, Queue, claim};
+use crate::{Claim, LockFiles, Making, Node, NodeError, Queue, claim};
 
 /// The stack of the thread of a worker: an interpreter uses more of it than other code.
 const STACK: usize = 4 << 20;
@@ -82,7 +82,7 @@ impl<N: Node> Runner<N> {
     pub async fn run(&self, place: N::Place, node: N) -> Result<N::Output, N::Failed> {
         let enter = || async {
             let entered = self.queue.enter(self.run, place, &node).await;
-            entered.map_err(|error| N::Failed::from(Error::TooLarge(error)))
+            entered.map_err(|error| N::Failed::from(NodeError::TooLarge(error)))
         };
         let (making, (started, entry)) = match node.file(&self.context) {
             None => (None, enter().await?),
@@ -119,7 +119,7 @@ impl<N: Node> Runner<N> {
         let run = move || kept(node.run(&context)?, &node, making);
         let made = joined(spawn_blocking(move || {
             let made = catch_unwind(AssertUnwindSafe(run));
-            (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
+            (made.unwrap_or_else(|panic| Err(NodeError::Panic(panic).into())), entry)
         }));
         // The place comes back here, on the thread of the futures: no node starts between an error and `in_order`.
         let (made, _entry) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
@@ -384,12 +384,12 @@ mod tests {
         }
     }
 
-    impl From<Error> for String {
-        fn from(error: Error) -> Self {
+    impl From<NodeError> for String {
+        fn from(error: NodeError) -> Self {
             match error {
-                Error::TooLarge(_) => "too large".to_owned(),
-                Error::File(error) => error,
-                Error::Panic(panic) => {
+                NodeError::TooLarge(_) => "too large".to_owned(),
+                NodeError::File(error) => error,
+                NodeError::Panic(panic) => {
                     format!("a panic: {}", panic.downcast_ref::<&str>().expect("a text"))
                 }
             }
@@ -420,7 +420,7 @@ mod tests {
 
     /// The runner of a run on a computer with `cores` cores.
     fn runner<N: Node<Context = ()>>(cores: usize) -> Runner<N> {
-        Runner::new(&Arc::new(Queue::new(cores, 16 << 30, 0)), 1, Arc::new(Disk), ())
+        Runner::new(&Arc::new(Queue::new(cores, 16 << 30, 0)), 1, Arc::new(Disk::default()), ())
     }
 
     /// What `work` gives. It fails when `what` does not come.
@@ -521,7 +521,7 @@ mod tests {
     #[test]
     fn a_worker_does_the_steps_of_a_run_until_an_error_or_its_last_step() {
         let queue = Arc::new(Queue::new(1, 16 << 30, 0));
-        let runner = Runner::new(&queue, 1, Arc::new(Disk), false);
+        let runner = Runner::new(&queue, 1, Arc::new(Disk::default()), false);
         let made = ends("the steps", async {
             let mut made = Vec::new();
             for step in [Step::Count, Step::Count, Step::Fail, Step::Count, Step::Last, Step::Count]
@@ -536,7 +536,7 @@ mod tests {
         for thread in runner.end_workers() {
             thread.join().expect("the worker ends");
         }
-        let broken = Runner::new(&queue, 2, Arc::new(Disk), true);
+        let broken = Runner::new(&queue, 2, Arc::new(Disk::default()), true);
         let made = ends("the error of the start", broken.run((), Step::Count));
         assert_eq!(made, Err("no worker".to_owned()));
     }

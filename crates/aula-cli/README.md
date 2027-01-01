@@ -49,7 +49,7 @@ It starts two other programs:
 | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 | `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
 
-Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
+Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`ComputerSettings` of
 [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
 
 ### Where a command runs

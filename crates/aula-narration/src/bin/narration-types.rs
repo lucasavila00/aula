@@ -3,14 +3,15 @@
 
 use aula_contract::typescript::File;
 use aula_narration::script::{Script, VideoText};
-use aula_script::narration::Options;
+use aula_script::narration::ScriptOptions;
 use serde_json::json;
 
 fn main() {
     let mut file = File::default();
     file.add::<VideoText>();
     file.add::<Script>();
-    let Options { speak_title, speak_headings, paragraph_pause, sentence_pause } = Options::DEFAULT;
+    let ScriptOptions { speak_title, speak_headings, paragraph_pause, sentence_pause } =
+        ScriptOptions::DEFAULT;
     file.constant(
         "DEFAULT_NARRATION",
         "The options of the default theme that decide the script.",
@@ -24,7 +25,7 @@ fn main() {
     file.constant(
         "SMALLEST_PAUSE",
         "The shortest pause between two paragraphs or two sentences, in seconds.",
-        &json!(Options::SMALLEST),
+        &json!(ScriptOptions::SMALLEST),
     );
     let imports = "\nimport type { Diagnostic, Location, SayPart } from \"./interfaces/aula-engine-types.js\";\n";
     print!("{}", file.text("aula-narration", imports));

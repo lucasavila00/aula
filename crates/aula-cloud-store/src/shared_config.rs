@@ -9,7 +9,7 @@ use tokio::time::sleep;
 use url::Url;
 
 use crate::Failure;
-use crate::bucket::Place;
+use crate::bucket::BucketPlace;
 use crate::config::Origin;
 use crate::start::{LONGEST, Refused, wait};
 
@@ -21,7 +21,7 @@ pub struct SharedConfig {
     /// The language of the projects that the app builds.
     pub video_language: NarrationLanguage,
     /// The bucket of the files that the viewers load.
-    pub s3: Place,
+    pub s3: BucketPlace,
 }
 
 impl SharedConfig {
@@ -56,7 +56,7 @@ impl SharedConfig {
         Ok(Some(Self {
             app_url: Url::parse(&row.app_url)?.try_into()?,
             video_language: serde_json::from_value(row.video_language.into())?,
-            s3: Place {
+            s3: BucketPlace {
                 endpoint_url: Url::parse(&row.s3_endpoint_url)?,
                 region: row.s3_region,
                 bucket_name: row.s3_bucket_name,

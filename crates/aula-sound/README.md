@@ -24,7 +24,7 @@ watches. The two must sound the same.
 | --- | --- |
 | Module `library` | The tracks that a video can choose, and the takes that a seed picks. The build picks the takes, and the page gets their names, so the page does not have this list |
 | `Take`, `Bed`, `Mix` and `Ducks` of `music` | The loaded music, and how loud it is. The loudness is measured one time, when the music loads. A viewer can change the values in the player, so they are not fixed in the mix |
-| `Chapter` and `Bed::part` of `music` | A part of the music of a chapter. The page makes some milliseconds at a time, at the speed of the viewer, before it has the speech |
+| `BedChapter` and `Bed::part` of `music` | A part of the music of a chapter. The page makes some milliseconds at a time, at the speed of the viewer, before it has the speech |
 | `levels` and `Powers` of `loudness` | How loud and how dark a speech is. The music follows it, and the page must know it before the voice speaks. The levels of a paragraph come from the `Powers` of each of its sentences, with no sound |
 | `chapter_sound` and `join` of `mix` | The whole sound of a chapter and of a video, for a file |
 | `gain` of `mix` | The page adds the parts itself, and must end at the same level |

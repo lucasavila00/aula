@@ -4,11 +4,11 @@
 use aula_cloud_contract::{DownloadState, DownloadsQuery, PageAfter};
 use aula_cloud_rules::RunState;
 use aula_cloud_store::activity::{Action, Actor, OnTask, record};
-use aula_cloud_store::downloads::{self, Options};
+use aula_cloud_store::downloads::{self, DownloadOptions};
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{New, RunId};
-use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskKind, ask};
+use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskInput, ask};
 use aula_cloud_store::{Store, iso};
 use aula_contract::SiteVideo;
 use chrono::{DateTime, Utc};
@@ -50,7 +50,7 @@ pub struct Download {
     pub version: String,
     /// The draft of that build.
     pub branch: String,
-    pub options: Options,
+    pub options: DownloadOptions,
     /// The bytes of the file, and the end of its time.
     pub made: Option<(i64, DateTime<Utc>)>,
     /// The number of the newest run. The next fields are of it.
@@ -94,7 +94,7 @@ macro_rules! downloads {
             commit: row.commit,
             version: row.version,
             branch: row.branch,
-            options: Options {
+            options: DownloadOptions {
                 narrator: row.narrator,
                 height: row.height,
                 fps: row.fps,
@@ -140,11 +140,11 @@ impl Server {
         project: &Project,
         passed: &Passed,
         video: &SiteVideo,
-        options: Options,
+        options: DownloadOptions,
         by: Actor<'_>,
     ) -> Result<Asked, Failure> {
         let content = self.content_of(project, passed, video, &options)?;
-        let file = TaskKind::Download(DownloadInput {
+        let file = TaskInput::Download(DownloadInput {
             build: passed.build.task,
             local_id: video.id.clone(),
             title: video.title.clone(),
@@ -166,9 +166,9 @@ impl Server {
         project: &Project,
         passed: &Passed,
         video: &SiteVideo,
-        options: &Options,
+        options: &DownloadOptions,
     ) -> Result<String, Failure> {
-        let Options { narrator, height, fps, captions } = options;
+        let DownloadOptions { narrator, height, fps, captions } = options;
         let all = (
             (project.id.key(), &video.play, &passed.site.aula, &self.web_app.version),
             (narrator, height, fps, downloads::column(*captions)),

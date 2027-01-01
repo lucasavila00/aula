@@ -15,9 +15,11 @@ use crate::{Kept, RunStop};
 use cached_dag::{CLEAN_EVERY, clean, machine};
 
 use crate::daemon::commands::{Commands, Writer, answer};
-use crate::daemon::contract::{Answer, Place, Request, Run, Running, Status, read};
+use crate::daemon::contract::{
+    Answer, CommandRun, DaemonPlace, DaemonRequest, Running, Status, read,
+};
 use crate::daemon::log::Log;
-use crate::daemon::{Config, system};
+use crate::daemon::{ComputerSettings, system};
 
 /// The stack of the thread of a command: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
@@ -32,8 +34,8 @@ pub struct Daemon {
     /// The version of TypeScript of the program.
     pub typescript: &'static str,
     /// The socket of this daemon, and the files next to it.
-    pub place: Place,
-    /// The most memory of the process, in bytes. A command with another `Run::max_memory` needs another daemon.
+    pub place: DaemonPlace,
+    /// The most memory of the process, in bytes. A command with another `CommandRun::max_memory` needs another daemon.
     pub max_memory: u64,
     /// The daemon ends when no command ran for this time.
     pub idle: Duration,
@@ -73,7 +75,7 @@ struct State {
     quiet_since: Instant,
     /// Why the daemon ends. It then starts no command.
     leaving: Option<&'static str>,
-    /// The clients of `Request::Stop`. The end of the daemon closes their connections.
+    /// The clients of `DaemonRequest::Stop`. The end of the daemon closes their connections.
     stopping: Vec<Writer>,
 }
 
@@ -193,7 +195,7 @@ impl Shared {
     /// The daemon starts no command from now on, and it ends when no command runs. The first call removes its socket
     /// before a client can see that the daemon ends: a client that connects again finds no daemon or a newer one.
     fn close_door(&self, why: &'static str) {
-        let Place { socket, lock, .. } = &self.daemon.place;
+        let DaemonPlace { socket, lock, .. } = &self.daemon.place;
         let lock = File::options().create(true).append(true).mode(0o600).open(lock);
         let locked = lock.and_then(|lock| lock.lock().map(|()| lock));
         let mut state = self.state();
@@ -265,7 +267,7 @@ fn keep_clean(shared: &Arc<Shared>, cache: PathBuf, config: PathBuf) {
     let started = thread::Builder::new().spawn(move || {
         loop {
             // With a wrong file, it removes nothing: the person can want to keep more than the limits of aula do.
-            let cleaned = Config::read(&config)
+            let cleaned = ComputerSettings::read(&config)
                 .and_then(|config| clean(&config.folders(&cache), (of_job.daemon.now)()));
             if let Err(error) = cleaned {
                 of_job.log.line(&format!("the cleaning of the asset cache: {error}"));
@@ -280,10 +282,10 @@ fn keep_clean(shared: &Arc<Shared>, cache: PathBuf, config: PathBuf) {
 
 /// Does the request of one client. A connection that breaks needs no answer.
 fn connection(shared: &Arc<Shared>, mut client: Client) {
-    let done = match read::<Request>(&mut client.reader) {
-        Ok(Some(Request::Run(run))) => command(shared, client, *run),
-        Ok(Some(Request::Status)) => answer(&client.writer, &Answer::Status(shared.status())),
-        Ok(Some(Request::Stop)) => {
+    let done = match read::<DaemonRequest>(&mut client.reader) {
+        Ok(Some(DaemonRequest::Run(run))) => command(shared, client, *run),
+        Ok(Some(DaemonRequest::Status)) => answer(&client.writer, &Answer::Status(shared.status())),
+        Ok(Some(DaemonRequest::Stop)) => {
             shared.close_door("stop");
             let answered = answer(&client.writer, &Answer::Stopping);
             shared.stop_all(client.writer);
@@ -299,7 +301,7 @@ fn connection(shared: &Arc<Shared>, mut client: Client) {
 
 /// Runs the command `run` of `client`. A daemon that ends closes the connection with no answer, and the client connects
 /// again.
-fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
+fn command(shared: &Arc<Shared>, client: Client, run: CommandRun) -> io::Result<()> {
     let Client { reader, writer, close, same_system } = client;
     if !same_system {
         shared.log.line("refused: a client that does not see the files of the daemon");

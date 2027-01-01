@@ -18,7 +18,7 @@ const MAX_MEMORY: u64 = 4 << 30;
 /// The settings file of a computer.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Config {
+pub struct ComputerSettings {
     /// The limits of the folders of the asset cache.
     #[serde(default)]
     cache: CacheLimits<Option<CacheLimit>>,
@@ -39,7 +39,7 @@ struct Limits {
 /// `limits.speechRequestsAtOnce` on a computer whose person gives none.
 const SPEECH_REQUESTS_AT_ONCE: NonZeroU32 = NonZeroU32::new(8).unwrap();
 
-impl Config {
+impl ComputerSettings {
     /// The sentences that a command asks of the speech server at the same time.
     #[must_use]
     pub fn speech_requests_at_once(&self) -> NonZeroU32 {
@@ -122,7 +122,7 @@ mod tests {
         let packages = write("aula-packages/a");
         let there = || results.each_ref().map(|path| path.exists());
         let start = SystemTime::now();
-        let folders = Config::default().folders(cache);
+        let folders = ComputerSettings::default().folders(cache);
         let clean_on = |day| clean(&folders, start + DAY * day).unwrap();
 
         clean_on(29);

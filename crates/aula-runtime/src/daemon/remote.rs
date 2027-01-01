@@ -5,11 +5,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::command::CommandName;
-use crate::{Disk, Env, Files, Host, MayFetch, StartFfmpeg};
+use crate::{Env, Files, Host, MayFetch, StartFfmpeg};
+use cached_dag::Disk;
 use cached_dag::machine;
 
 use crate::daemon::commands::{Commands, Writer, answer};
-use crate::daemon::contract::{Answer, Run, Stream};
+use crate::daemon::contract::{Answer, CommandRun, Stream};
 use crate::daemon::permissions::Permissions;
 use crate::daemon::permissions::refused;
 use crate::ffmpeg::start_ffmpeg;
@@ -30,8 +31,8 @@ pub struct Remote {
 
 /// The host of the command `run` of `client`, and the memory of its computer: all that the command has from its client is
 /// here.
-pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
-    // `Run::in_sandbox` gives its real path.
+pub fn of(commands: &Commands, run: CommandRun, client: Writer) -> io::Result<(Remote, u64)> {
+    // `CommandRun::in_sandbox` gives its real path.
     let out =
         run.command.positional.first().filter(|_| run.command.name == CommandName::BuildCloud);
     let out = out.map(PathBuf::from);

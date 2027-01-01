@@ -1,15 +1,15 @@
-//! The files that a run reaches. The caller gives one of two implementations: `Disk` is the disk as
+//! The files that a run reaches. The caller gives one of two implementations: `Disk` of `cached-dag` is the disk as
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use cached_dag::{LockFiles, mark_used, take_lock};
+use cached_dag::{Disk, LockFiles, mark_used, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
@@ -34,9 +34,9 @@ pub trait Files: Send + Sync {
         self.create(path)?.write_all(bytes)
     }
     /// The names in the folder `path`, in any order.
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>>;
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>>;
     /// What is at `path`, and its size. With `follow`, what is after its links: never a link.
-    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)>;
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)>;
     /// Makes the folder `path` and those above it that are not there.
     fn make_folder(&self, path: &Path) -> io::Result<()>;
     /// Removes the file or the link `path`.
@@ -83,7 +83,7 @@ pub fn lock_files(files: &Arc<dyn Files>) -> Arc<dyn LockFiles> {
 
 /// What is at a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub enum FileKind {
     /// A file, or another thing that is no folder and no link.
     File,
     /// A folder.
@@ -92,7 +92,7 @@ pub enum Kind {
     Link,
 }
 
-impl Kind {
+impl FileKind {
     fn new(link: bool, folder: bool) -> Self {
         match (link, folder) {
             (true, _) => Self::Link,
@@ -111,23 +111,16 @@ macro_rules! entries {
                 let entry = entry?;
                 let kind = entry.file_type()?;
                 let name = entry.file_name().to_string_lossy().into_owned();
-                Ok((name, Kind::new(kind.is_symlink(), kind.is_dir())))
+                Ok((name, FileKind::new(kind.is_symlink(), kind.is_dir())))
             })
             .collect()
     };
 }
 
-/// The whole disk, with the rights of this process.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Disk {
-    /// The rights that a new file or folder does not get, more than those of the umask of this process. A process that
-    /// works for one person has 0 here. The daemon has the umask 0, and the one of each client is here.
-    pub umask: u32,
-}
-
+/// The whole disk.
 impl Files for Disk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        std::fs::read(path)
+        LockFiles::read(self, path)
     }
     fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
         Ok(Box::new(File::open(path)?))
@@ -137,18 +130,18 @@ impl Files for Disk {
         open.write(true).create(true).truncate(true).mode(0o666 & !self.umask);
         Ok(Box::new(open.open(path)?))
     }
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         entries!(std::fs::read_dir(path)?)
     }
-    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)> {
         let found = if follow { path.metadata() } else { path.symlink_metadata() }?;
-        Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
+        Ok((FileKind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        std::fs::DirBuilder::new().recursive(true).mode(0o777 & !self.umask).create(path)
+        LockFiles::make_folder(self, path)
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        std::fs::remove_file(path)
+        LockFiles::remove_file(self, path)
     }
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_dir_all(path)
@@ -157,12 +150,10 @@ impl Files for Disk {
         mark_used(&File::open(path)?)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        std::fs::rename(from, to)
+        LockFiles::rename(self, from, to)
     }
     fn lock(&self, path: &Path) -> io::Result<Option<File>> {
-        let mut open = std::fs::OpenOptions::new();
-        open.write(true).create(true).truncate(false).mode(0o666 & !self.umask);
-        take_lock(open.open(path)?, || path.metadata().map(|at| (at.dev(), at.ino())))
+        LockFiles::lock(self, path)
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         path.canonicalize()
@@ -278,14 +269,14 @@ impl Files for Folders {
         let (folder, path) = self.change_in(path)?;
         Ok(Box::new(folder.create(path)?))
     }
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         let (folder, path) = self.read_in(path)?;
         entries!(folder.read_dir(path)?)
     }
-    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)> {
         let (folder, path) = self.read_in(path)?;
         let found = if follow { folder.metadata(path) } else { folder.symlink_metadata(path) }?;
-        Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
+        Ok((FileKind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
         let (folder, path) = self.change_in(path)?;
@@ -373,13 +364,13 @@ impl Release {
     }
 
     /// The entries of the folder `path` of the release.
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         let mut found = BTreeMap::new();
         for (name, _) in self.files {
             let Ok(rest) = Path::new(name).strip_prefix(path) else { continue };
             let mut parts = rest.components();
             if let Some(Component::Normal(name)) = parts.next() {
-                let kind = if parts.next().is_some() { Kind::Folder } else { Kind::File };
+                let kind = if parts.next().is_some() { FileKind::Folder } else { FileKind::File };
                 found.insert(name.to_string_lossy().into_owned(), kind);
             }
         }
@@ -411,17 +402,17 @@ impl Files for WithRelease {
             None => self.disk.open(path),
         }
     }
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         match self.release.inside(path) {
             Some(path) => self.release.list(path),
             None => self.disk.list(path),
         }
     }
-    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)> {
         let Some(path) = self.release.inside(path) else { return self.disk.stat(path, follow) };
         match self.release.file(path) {
-            Ok(bytes) => Ok((Kind::File, bytes.len() as u64)),
-            Err(_) => self.release.list(path).map(|_| (Kind::Folder, 0)),
+            Ok(bytes) => Ok((FileKind::File, bytes.len() as u64)),
+            Err(_) => self.release.list(path).map(|_| (FileKind::Folder, 0)),
         }
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
@@ -458,7 +449,7 @@ impl Files for WithRelease {
 mod tests {
     use std::pin::pin;
 
-    use cached_dag::{Claim, Error, claim};
+    use cached_dag::{Claim, NodeError, claim};
     use futures_util::FutureExt;
 
     use super::*;
@@ -475,7 +466,7 @@ mod tests {
         for (name, files) in [("disk", &disk as &dyn Fn() -> _), ("folders", &folders)] {
             let path = root.join(name).join("a");
             let (one, other) = (lock_files(&files()), lock_files(&files()));
-            let turn = || async { Ok::<_, Error>(()) };
+            let turn = || async { Ok::<_, NodeError>(()) };
             runtime.block_on(async {
                 let Claim::Own(making, ()) = claim(&one, &path, turn).await.unwrap() else {
                     panic!("no one has it")

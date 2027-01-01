@@ -2,12 +2,25 @@
 
 The author of a video is an AI agent. It knows what its text means, and it can write the text again at no cost. A wrong guess of aula is a wrong word that nobody sees.
 
-So aula reads a written form only when all its texts have one meaning. Another form is an error of `aula check` that gives the forms with one meaning. The agent then writes the words, or uses `pronounce` to keep the caption.
+So aula never picks between two readings. In doubt, the agent picks: it writes the words, or uses `pronounce` to keep the caption.
+
+## The rules
+
+They are the same in English, Portuguese and Spanish.
+
+| | Rule | Example |
+| --- | --- | --- |
+| 1 | **A word is a word.** aula does not change it, whatever is beside it. | "log e", "tan a menudo" |
+| 2 | **aula reads numbers.** A number, with its money, unit, date, time or name, is read from its own characters. The words beside it give only an ending, or a doubt. | `$20`, `5 km`, `2020-05-02`, `200 casas` ("duzentas") |
+| 3 | **aula does not read mathematics or chemistry.** A formula is an error. The author draws it with `m.MathTex` and says it in words. | `y = 3x + 2`, `x²`, `f(x)`, `H₂O` |
+| 4 | **A doubt is an error.** The error gives the forms with one meaning. | `10-20`, `1024 files` |
+
+## How a text is read
 
 | Way | When | Example |
 | --- | --- | --- |
-| A form of the table | The form has one meaning in each text | `5%`, `$20`, `2020-05-02` |
-| **An error** | The form has two meanings, or the table does not have it | `3/4/2013`, `10-3`, `5m` |
+| A form of the table | The form has one meaning | `5%`, `$20`, `2020-05-02` |
+| **An error** | The form has two meanings, it is a formula, or the table does not have it | `3/4/2013`, `10-3`, `x²` |
 | **An error** | The first word of a sentence is a name or another word: its capital letter does not say which one | "Lee llegó tarde." in Spanish, "Nice won the match." |
 | Learned by the model | The sound is knowledge of the word, or comes from the sentence | "kubectl", "read" |
 | A note | aula speaks the word, but is not sure of its sound | a new name |

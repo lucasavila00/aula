@@ -10,7 +10,7 @@ use tokio::sync::oneshot;
 
 use crate::runner::kept;
 use crate::state::{Action, Needs, On, Ready, State};
-use crate::{Error, Making, Node, TooLarge};
+use crate::{Making, Node, NodeError, TooLarge};
 
 /// The places and the memory of a process: each node of each run takes them first. So the runs of a process together do no
 /// more at the same time than the computer has cores, and than the limit of the memory lets.
@@ -226,7 +226,7 @@ impl<N: Node> NewWorker<N> {
             // A defect of `Node::work`: the one that waits for the output panics.
             Ok(Ok(())) => return,
             Ok(Err(error)) => error,
-            Err(panic) => Error::Panic(panic).into(),
+            Err(panic) => NodeError::Panic(panic).into(),
         };
         let _ = answer.send((Err(error), entry));
     }
@@ -246,7 +246,7 @@ impl<N: Node> Worker<N> {
         let Some((making, AnswerTo { answer, mut entry })) = self.open.take() else { return };
         let made = made.and_then(|output| {
             let kept = catch_unwind(AssertUnwindSafe(|| kept(output, node, making)));
-            kept.unwrap_or_else(|panic| Err(Error::Panic(panic).into()))
+            kept.unwrap_or_else(|panic| Err(NodeError::Panic(panic).into()))
         });
         entry.more = more;
         // When the run ended, nobody takes it. The drop gives the place back.

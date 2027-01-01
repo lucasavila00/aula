@@ -21,6 +21,8 @@ mod repository_id;
 
 pub use commit_id::CommitId;
 pub use exchange::{Exchange, Service, Step};
-pub use files::{ChangedFile, CodeChanges, CodeEntryKind, Entry, FileDiff, FileStatus, text_of};
+pub use files::{
+    ChangedFile, CodeChanges, CodeEntryKind, FileDiff, FileStatus, FolderEntry, text_of,
+};
 pub use history::{Commit, Signature, Squashed};
 pub use repository_id::{RepositoryId, is_name};

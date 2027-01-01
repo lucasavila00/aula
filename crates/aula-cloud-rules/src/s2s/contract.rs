@@ -81,7 +81,7 @@ mod tests {
     fn the_contract_has_each_call_and_each_type_that_a_call_reaches() {
         let text = text();
         for line in [
-            "/log Log Array<Commit>",
+            "/log CommitsOf Array<Commit>",
             "/file ReadFile bytes",
             "/ask-speech AskSpeech bytes speech-cost-dollars | SpeechRefusal",
             "aula-email",

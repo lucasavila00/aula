@@ -6,9 +6,9 @@ use std::sync::{Arc, OnceLock};
 use aula_cdn::{Pin, hosted_file};
 use aula_check::types::MusicPick;
 use aula_diagnostic::Diagnostic;
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Ducks, Mix, Place, Take};
+use aula_sound::music::{Bed, ChapterPlace, Ducks, Mix, Take};
 use aula_timing::timeline::ChapterTimeline;
 use serde::Serialize;
 
@@ -71,7 +71,7 @@ struct MixKey<'a> {
     /// The track, and the SHA-256 of each stem.
     music: Option<(&'a str, Vec<&'a str>)>,
     /// The music starts and ends with the video, and rises before a card that nobody speaks.
-    place: Place,
+    place: ChapterPlace,
 }
 
 /// A drawn chapter, with all that its final sound needs.
@@ -82,7 +82,7 @@ pub struct ChapterToMix {
     pub(super) timeline: ChapterTimeline,
     pub(super) music: Option<Arc<Music>>,
     /// Those of the video.
-    pub(super) cues: Arc<Vec<Vec<Cue>>>,
+    pub(super) cues: Arc<Vec<Vec<ScriptCue>>>,
     pub(super) index: usize,
     pub(super) count: usize,
 }
@@ -93,10 +93,10 @@ impl ChapterToMix {
     }
 
     /// Its place in the video.
-    fn place(&self) -> Place {
+    fn place(&self) -> ChapterPlace {
         let next = self.cues.get(self.index + 1).and_then(|cues| cues.first());
         let before = self.index.checked_sub(1).and_then(|before| self.cues.get(before));
-        Place {
+        ChapterPlace {
             index: self.index as u32,
             count: self.count as u32,
             paragraph_before: before.is_some_and(|cues| cues.len() > 1),

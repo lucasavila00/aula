@@ -52,7 +52,7 @@ async fn get(
     folder: &Path,
     say: Say<'_>,
 ) -> Result<(), BuildFailure> {
-    let files: Arc<dyn LockFiles> = Arc::new(Disk);
+    let files: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let claimed =
         claim_as(&files, folder, || folder.metadata(), async || Ok::<_, BuildFailure>(()));
     let making = match claimed.await? {

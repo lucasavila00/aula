@@ -14,7 +14,7 @@ use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::one_line;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
-use aula_cloud_store::tasks::TaskKind;
+use aula_cloud_store::tasks::TaskInput;
 use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -372,7 +372,7 @@ pub async fn retry(
     let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
     let found = run_of(&view, body.run).await?;
     let (project, task, person) = (&found.project, &found.run.task, &allowed.person);
-    if let TaskKind::Build(_) = task.kind
+    if let TaskInput::Build(_) = task.kind
         && let Some(why) = no_build(server, &view.settings, person).await?
     {
         return Ok(text_refused(back.unwrap_or_else(|| run_href(project, found.run.id)), why));

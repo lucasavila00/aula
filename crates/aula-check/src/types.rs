@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 
 use aula_contract::{ItemKind, NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
 use aula_timing::ChapterText;
 use aula_timing::pace::Pace;
-use aula_timing::timeline::{ChapterTimeline, Clip};
+use aula_timing::timeline::{ChapterClip, ChapterTimeline};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -81,7 +81,7 @@ pub(crate) struct CheckOptions {
     /// The findings of the video: its fonts, lexicon and lazy parts.
     pub findings: Vec<Diagnostic>,
     /// The narration script, the intro first.
-    pub script: Vec<Vec<Cue>>,
+    pub script: Vec<Vec<ScriptCue>>,
     /// The chapters of the script that are checked: all when none.
     pub scope: Option<Vec<u32>>,
     /// The words of each cue whose reading is not clear.
@@ -141,7 +141,7 @@ pub struct VideoLength {
 pub struct CheckedCard {
     /// The line of the heading. The title is in `aula.json`, and has no line here.
     pub line: Option<u32>,
-    /// Whether the narrator speaks it ([`Cue::spoken`](aula_narration::script::Cue::spoken)).
+    /// Whether the narrator speaks it ([`ScriptCue::spoken`](aula_narration::script::ScriptCue::spoken)).
     pub spoken: bool,
 }
 
@@ -271,9 +271,9 @@ pub struct CheckedSnapshot {
 #[derive(Clone, Debug)]
 pub(crate) struct DrawnChapter {
     /// Its narration script.
-    pub(crate) script: Vec<Cue>,
+    pub(crate) script: Vec<ScriptCue>,
     /// Its clips.
-    pub(crate) clips: Vec<Clip>,
+    pub(crate) clips: Vec<ChapterClip>,
     /// The second of its scene where its first move starts. A chapter with no move has infinity.
     pub(crate) first_move: f64,
     /// Its scene.

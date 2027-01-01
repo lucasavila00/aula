@@ -78,7 +78,7 @@ pub(crate) fn of(number: &Number, found: &Found<'_>) -> Result<Gender, No> {
     }
     let before = found.word_before().to_lowercase();
     let year = is_year(number, found, &before);
-    if has(facts.gender.named, &before) && !year || found.beside_sign() || before_era(found) {
+    if has(facts.gender.named, &before) && !year || before_era(found) {
         return Ok(Itself);
     }
     let article = [(facts.gender.feminine, Feminine), (facts.gender.masculine, Masculine)];

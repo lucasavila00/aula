@@ -8,7 +8,7 @@ use aula_mobject::color::BLACK;
 use aula_stage::{Chapter, TimedParagraph};
 use aula_timing::SayPart;
 use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{NarrationCue, Word};
 
 /// A sentence of `n` words.
 fn sentence(n: usize) -> String {
@@ -25,7 +25,7 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
     let rate = 100.0;
     let at = |seconds: f64| (seconds * rate) as i64;
     let text = sentence(n);
-    let cue = |text: &str, spoken: Option<usize>, start: f64, end: f64| Cue {
+    let cue = |text: &str, spoken: Option<usize>, start: f64, end: f64| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken,
@@ -91,7 +91,7 @@ fn held(speech: f64) -> TimedParagraph {
         sample_rate: rate,
         end: at(2.0 + speech + 1.0),
         cues: vec![
-            Cue {
+            NarrationCue {
                 sentences: vec![],
                 text: "A heading.".into(),
                 spoken: Some(2),
@@ -99,7 +99,7 @@ fn held(speech: f64) -> TimedParagraph {
                 end: at(1.0),
                 words: vec![],
             },
-            Cue {
+            NarrationCue {
                 sentences: vec![],
                 text: text.into(),
                 spoken: Some(4),

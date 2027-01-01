@@ -11,7 +11,7 @@ use aula_cloud_rules::Right;
 use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
-use aula_inertia::{Kind, UNLIMITED};
+use aula_inertia::{RouteKind, UNLIMITED};
 
 const KIB: usize = 1 << 10;
 const MIB: usize = 1 << 20;
@@ -211,7 +211,7 @@ const _: () = {
     while at < ROUTES.len() {
         let row = &ROUTES[at];
         assert!(
-            !matches!((row.kind, &row.who), (Kind::Action, Who::Person)),
+            !matches!((row.kind, &row.who), (RouteKind::Action, Who::Person)),
             "an action is a row of `EachRole` or of `With`"
         );
         at += 1;

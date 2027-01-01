@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use aula_check::steps::ListedVideo;
+use aula_check::steps::UnloadedVideo;
 use aula_contract::{NarrationLanguage, ServerVoice};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_voices::{family, language_of_locale, own_voices, speaks};
@@ -56,13 +56,13 @@ pub(super) fn of_option(command: &Command) -> Vec<Asked> {
 }
 
 /// The narrator of the video `listed`, which is at `place`.
-pub(super) fn narrator(listed: &ListedVideo, place: &Location) -> Asked {
+pub(super) fn narrator(listed: &UnloadedVideo, place: &Location) -> Asked {
     let id = listed.narrator.clone();
     Asked { id, by: "theme.narration.narrator", place: Some(place.clone()) }
 }
 
 /// The voices of the video `listed`, which is at `place`: each one time, and its narrator first.
-pub(super) fn of_video(listed: &ListedVideo, place: &Location) -> Vec<Asked> {
+pub(super) fn of_video(listed: &UnloadedVideo, place: &Location) -> Vec<Asked> {
     let mut seen = HashSet::from([&listed.narrator]);
     let more = listed.voices().iter().filter(|id| seen.insert(*id)).map(|id| Asked {
         id: id.clone(),
@@ -198,7 +198,7 @@ pub(super) fn problems(asked: &[Asked], language: NarrationLanguage) -> Vec<Diag
 /// The errors of the voices of the video `listed`, which is at `place`: its narrator is not one of its prebuilt voices, and
 /// `problems`.
 pub(super) fn problems_of_video(
-    listed: &ListedVideo,
+    listed: &UnloadedVideo,
     language: NarrationLanguage,
     place: &Location,
 ) -> Vec<Diagnostic> {

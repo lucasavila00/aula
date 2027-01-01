@@ -10,11 +10,11 @@
 //!
 //! | The client sends | The daemon answers |
 //! | --- | --- |
-//! | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command, then `Answer::End` |
-//! | `Request::Run`, after the program file of the daemon was replaced, or with another `Run::max_memory` than that of the daemon | `Answer::OtherDaemon`: the client connects again, and gets a new daemon |
-//! | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
-//! | `Request::Status` | `Answer::Status` |
-//! | `Request::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |
+//! | `DaemonRequest::Run` | `Answer::Started`, then `Answer::Out` for each text of the command, then `Answer::End` |
+//! | `DaemonRequest::Run`, after the program file of the daemon was replaced, or with another `CommandRun::max_memory` than that of the daemon | `Answer::OtherDaemon`: the client connects again, and gets a new daemon |
+//! | `DaemonRequest::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
+//! | `DaemonRequest::Status` | `Answer::Status` |
+//! | `DaemonRequest::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |
 //!
 //! No message stops one command. When the connection of a command closes, the daemon stops the command. So Ctrl+C, a kill
 //! and a closed terminal are one case. When the daemon ends, its connections close with no `End`. With no `Started` before,
@@ -22,8 +22,8 @@
 //!
 //! ## The place
 //!
-//! Each user has one folder for the sockets (`Place::make_folder`). The name of a socket has the build id of its program
-//! (`build_id`, `Place::of`). So a client and its daemon are always the same build, and a message has no version.
+//! Each user has one folder for the sockets (`DaemonPlace::make_folder`). The name of a socket has the build id of its program
+//! (`build_id`, `DaemonPlace::of`). So a client and its daemon are always the same build, and a message has no version.
 
 mod build;
 mod frame;
@@ -37,13 +37,13 @@ use serde::{Deserialize, Serialize};
 
 pub use build::build_id;
 pub use frame::{read, write};
-pub use place::Place;
+pub use place::DaemonPlace;
 
 /// The first and only message of a client on a connection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Request {
+pub enum DaemonRequest {
     /// Run a command.
-    Run(Box<Run>),
+    Run(Box<CommandRun>),
     /// Say what the daemon does: `aula daemon status`.
     Status,
     /// Stop the commands and end the daemon: `aula daemon stop`.
@@ -52,7 +52,7 @@ pub enum Request {
 
 /// A command, with all that a process of its own would have.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Run {
+pub struct CommandRun {
     /// What it runs.
     pub command: Command,
     /// The arguments as the person wrote them, for the status and the log of the daemon. `<url>` is in the place of the URL

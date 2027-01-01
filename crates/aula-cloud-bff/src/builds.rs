@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::{NewSpeech, Page, WarningCount};
+use aula_cloud_contract::{NewSpeech, PageOf, WarningCount};
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::TaskId;
 use aula_contract::{Dollars, Finding};
@@ -19,7 +19,7 @@ pub fn warnings(
     rule: Option<&str>,
     cursor: Option<&str>,
     size: usize,
-) -> Result<Page<Finding>, String> {
+) -> Result<PageOf<Finding>, String> {
     let kept = warnings.iter().filter(|one| {
         (video.is_none() || one.video.as_deref() == video)
             && (rule.is_none() || one.rule.as_deref() == rule)

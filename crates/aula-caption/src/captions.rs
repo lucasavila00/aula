@@ -19,7 +19,7 @@ use aula_mobject::fonts::house_normal;
 use aula_text_to_words::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
-use aula_timing::timeline::{ChapterTimeline, Time, Video, VideoChapter, video};
+use aula_timing::timeline::{ChapterTimeline, Time, VideoChapter, VideoTimeline, video};
 
 use crate::grammar::{Grammar, grammar};
 use crate::words::{Outlines, Span, Word, longest, shape, width};
@@ -47,7 +47,7 @@ pub struct Block {
 #[derive(Clone, Debug)]
 pub struct CaptionedVideo {
     /// The timeline.
-    pub video: Video,
+    pub video: VideoTimeline,
     /// The caption blocks of each chapter.
     pub captions: Vec<Vec<Block>>,
     /// The outlines of the glyphs of the captions, each one time: numbers that only
@@ -270,13 +270,13 @@ mod tests {
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
-        use aula_timing::narration::{Cue, Word};
+        use aula_timing::narration::{NarrationCue, Word};
         Narration {
             sample_rate: 10.0,
             end: cues.last().map_or(0, |c| c.2),
             cues: cues
                 .iter()
-                .map(|(text, starts, end)| Cue {
+                .map(|(text, starts, end)| NarrationCue {
                     text: text.to_string(),
                     speech_start: starts.first().copied().unwrap_or(0),
                     end: *end,

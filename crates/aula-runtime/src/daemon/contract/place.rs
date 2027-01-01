@@ -14,7 +14,7 @@ const MOST: usize = 100;
 
 /// The files of the daemon of one build.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
+pub struct DaemonPlace {
     /// The socket on which the daemon listens.
     pub socket: PathBuf,
     /// A process has the lock of this file while it makes or removes the socket.
@@ -23,7 +23,7 @@ pub struct Place {
     pub log: PathBuf,
 }
 
-impl Place {
+impl DaemonPlace {
     /// The place of the daemon of the program with the build id `build_id` in `folder`, the folder of the sockets of this
     /// user. It makes no file and no folder.
     ///
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn the_folder_is_for_the_user_only() {
         let runtime = runtime("own");
-        let place = Place::of(&runtime.join("aula"), ID).expect("a place");
+        let place = DaemonPlace::of(&runtime.join("aula"), ID).expect("a place");
         place.make_folder().expect("a folder");
         let mode = fs::metadata(runtime.join("aula")).expect("a folder").permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn a_folder_that_others_can_reach_is_refused() {
         let runtime = runtime("others");
-        let place = Place::of(&runtime.join("aula"), ID).expect("a place");
+        let place = DaemonPlace::of(&runtime.join("aula"), ID).expect("a place");
         let refused = || place.make_folder().expect_err("no folder").kind();
         let at = runtime.join("aula");
         fs::create_dir(&at).expect("a folder");
@@ -120,11 +120,11 @@ mod tests {
 
     #[test]
     fn the_files_of_a_daemon_have_the_build_id_in_their_names() {
-        let place = Place::of(Path::new("/run/1/aula"), ID).expect("a place");
+        let place = DaemonPlace::of(Path::new("/run/1/aula"), ID).expect("a place");
         assert_eq!(place.socket, Path::new("/run/1/aula/daemon-0123456789abcdef.sock"));
         assert_eq!(place.lock, Path::new("/run/1/aula/daemon-0123456789abcdef.lock"));
         assert_eq!(place.log, Path::new("/run/1/aula/daemon-0123456789abcdef.log"));
-        let error = Place::of(Path::new(&"/a".repeat(50)), ID).expect_err("a long path");
+        let error = DaemonPlace::of(Path::new(&"/a".repeat(50)), ID).expect_err("a long path");
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
     }
 }

@@ -1,7 +1,7 @@
 //! Git through the app, and the app with no git + build server, or with one that has other calls.
 
 use aula_cloud_rules::Right;
-use aula_cloud_rules::s2s::Log;
+use aula_cloud_rules::s2s::CommitsOf;
 
 use super::*;
 
@@ -169,7 +169,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     let next = web_app(install.folder.path(), "1.11.0");
     let mut next = Server::open(install.config(), next).await.unwrap();
     let repository = install.id("finance").await.repository().clone();
-    let main = || Log { repository: repository.clone(), at: "main".to_owned() };
+    let main = || CommitsOf { repository: repository.clone(), at: "main".to_owned() };
     assert!(next.git.call(main()).await.is_ok());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);

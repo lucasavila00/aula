@@ -5,7 +5,7 @@ A long list of aula-cloud has one of two types of `aula-cloud-contract`. [`pagin
 | Type | The list | A page starts |
 | --- | --- | --- |
 | `PageAfter<T>` | The builds and the activity: new items come at its start all the time | After the last item of the page before it. The list has no total. |
-| `Page<T>` | Each other list | At a number. The list has a total. |
+| `PageOf<T>` | Each other list | At a number. The list has a total. |
 
 - **A client asks for a page with a `cursor`**, as in the lists of the MCP specification. No cursor is the first page.
 - **A client only sends a cursor back.** It does not make one and does not read one.

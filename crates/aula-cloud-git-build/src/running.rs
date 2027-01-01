@@ -9,7 +9,7 @@ use aula_cloud_store::Failure;
 use aula_cloud_store::log::{self, Log};
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::stored::RunReport;
-use aula_cloud_store::tasks::TaskKind;
+use aula_cloud_store::tasks::TaskInput;
 use aula_contract::Finding;
 use sqlx::Connection as _;
 use tokio::time::timeout;
@@ -149,7 +149,7 @@ impl Running {
         }
         change.commit().await?;
         run.tell_end(state, &report.errors, &report.steps);
-        if let (RunState::Passed, TaskKind::Build(build)) = (state, &run.task.kind) {
+        if let (RunState::Passed, TaskInput::Build(build)) = (state, &run.task.kind) {
             server.add_version_at(&run.task.project, &build.commit).await;
         }
         Ok(())

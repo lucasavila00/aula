@@ -25,7 +25,7 @@
 //! | `page_handler`, `action_handler`, `endpoint_handler` and their types | The code that answers a path | The handlers of axum |
 //! | `Reply` and the functions that make one, `answer`, `Fault` | A redirect, a failure, a page with the errors of its form | `Redirect` of axum, `back()->withErrors()` of Laravel |
 //! | `Inertia` | It finds the row of a request, and speaks the protocol | `Router` of axum |
-//! | `routes!`, `Route`, `Kind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
+//! | `routes!`, `Route`, `RouteKind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
 //!
 //! # What it does not do
 //!
@@ -168,7 +168,9 @@ pub use axum::http::Method;
 pub use page::{Once, Props};
 pub use path::{Endpoint, Page, PageAction, Params};
 pub use reply::{Fault, Reply, away, failure, fault, page_again, page_here, redirect};
-pub use routes::{ANY, Cache, Kind, Needs, NeedsNothing, Route, UNLIMITED, needs, needs_nothing};
+pub use routes::{
+    ANY, Cache, Needs, NeedsNothing, Route, RouteKind, UNLIMITED, needs, needs_nothing,
+};
 pub use server::{
     ActionHandler, App, EndpointHandler, Inertia, Let, Lets, PageHandler, Request, action_handler,
     answer, endpoint_handler, page_handler,

@@ -16,12 +16,12 @@ It is not in `aula-cli`, which has the finished JavaScript in it: here the tests
   the caller. To read a variable or an argument of the process looks right here, but a daemon runs the commands of many clients, each with
   its own environment.
 - **A rule of a project, or a part of a check.** They are in `aula-check`.
-- **A way around the sandbox.** A caller chooses the sandbox or not (`Run::in_sandbox`). It cannot give a command another
+- **A way around the sandbox.** A caller chooses the sandbox or not (`CommandRun::in_sandbox`). It cannot give a command another
   list of folders or addresses.
 
 ## What it exports
 
-`Commands` runs a command that runs the code of a project. It gets the files of aula as data, and reads one message, the `Run` of a
+`Commands` runs a command that runs the code of a project. It gets the files of aula as data, and reads one message, the `CommandRun` of a
 client:
 
 ```rust
@@ -46,7 +46,7 @@ commands.once(from, to)?;
 | Export | Why the commands have it |
 | --- | --- |
 | `Release` | The files of aula, in the memory of the program: the JavaScript, the WebAssembly and the built pages. A command finds them at a folder that no disk can have |
-| `daemon` | `Commands` and `Daemon` run the commands of clients. `contract` has their messages, `Config` the settings of the computer, and `watch` and `until_over` end a process over its limits |
+| `daemon` | `Commands` and `Daemon` run the commands of clients. `contract` has their messages, `ComputerSettings` the settings of the computer, and `watch` and `until_over` end a process over its limits |
 | `command` | The command line: `read` makes a `Command` of the arguments, or the text of a help |
 | `Env` | The environment of a command: its folders, its variables and its terminal |
 | `ThisProcess`, with `music`, `write_player` and `export_cloud` | The commands that run no code of a project. They need no client, so they run in the process of the caller |
@@ -60,7 +60,7 @@ Only the tests of this crate use these from outside. They run a command on files
 | --- | --- |
 | `Program`, `Module`, `RunError` | Runs one command with the JavaScript of the test, and looks at its error |
 | `Host`, `MayFetch`, `StartFfmpeg` | Gives the run its environment, its output and its addresses |
-| `Files`, `Disk`, `Folders`, `Kind`, `ReadSeek` | Gives the run its files, and sees each read |
+| `Files`, `Folders`, `FileKind`, `ReadSeek` | Gives the run its files, and sees each read |
 | `Kept`, `RunStop` | Shares what the process keeps between two runs, and stops a run |
 
 ## What it does not do
@@ -115,7 +115,7 @@ the message of an error and for the text of a diagnostic.
 
 #### The files
 
-The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
+The caller gives `Disk` of `cached-dag`, the whole disk, or `Folders`, some folders and nothing else.
 [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
 what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. A run
 only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::own_files`.
