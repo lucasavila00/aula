@@ -30,12 +30,49 @@ use crate::unclear::{self, Source};
 struct Words {
     /// The match has any case.
     any: &'static [(&'static str, &'static str)],
-    /// The match has this case only: in another case it is another word (`nan`, `os`, `Rs 100`).
+    /// The match has this case only: in another case it is another word (`nan`, `os`).
     exact: &'static [(&'static str, &'static str)],
+    /// The place of the language in the sounds of an ending.
+    at: usize,
 }
 
+/// The endings of the files, with their sounds in English, Portuguese and Spanish: the G2P does not read all of them as a person
+/// does. An ending needs its sounds in the three languages. The match has any case.
+const ENDINGS: &[(&str, [&str; 3])] = &[
+    ("css", ["ˌsiːˌɛsˈɛs", "ˌseˌɛsɪˈɛsɪ", "ˌseˌeseˈese"]),
+    ("csv", ["ˌsiːˌɛsˈviː", "ˌseˌɛsɪˈve", "ˌseˌeseˈbe"]),
+    ("html", ["ˌeɪtʃˌtiːˌɛmˈɛl", "aˌɡaˌteˌemɪˈɛlɪ", "ˌatʃeˌteˌemeˈele"]),
+    ("jpg", ["ˈdʒeɪpɛɡ", "ˌʒɔtɐˌpeˈʒe", "ˌxotaˌpeˈxe"]),
+    ("json", ["ˈdʒeɪsən", "ˈdʒejzõ", "ˈʝejson"]),
+    ("jsonl", ["ˈdʒeɪsən ˈɛl", "ˈdʒejzõ ˈɛlɪ", "ˈʝejson ˈele"]),
+    ("pdf", ["ˌpiːˌdiːˈɛf", "ˌpeˌdeˈɛfɪ", "ˌpeˌdeˈefe"]),
+    ("php", ["ˌpiːˌeɪtʃˈpiː", "ˌpeaˌɡaˈpe", "ˌpeˌatʃeˈpe"]),
+    ("png", ["ˌpiːˌɛnˈdʒiː", "ˌpeˌenɪˈʒe", "ˌpeˌeneˈxe"]),
+    ("sql", ["ˌɛsˌkjuːˈɛl", "ˌɛsɪˌkeˈɛlɪ", "ˌeseˌkuˈele"]),
+    ("svg", ["ˌɛsˌviːˈdʒiː", "ˌɛsɪˌveˈʒe", "ˌeseˌbeˈxe"]),
+    ("toml", ["ˈtɒməl", "ˈtomew", "ˈtomel"]),
+    ("txt", ["ˌtiːˌɛksˈtiː", "ˌteˌʃisˈte", "ˌteˌekisˈte"]),
+    ("wasm", ["ˈwɒzəm", "ˈwazmɪ", "ˈwasem"]),
+    ("wav", ["ˈweɪv", "ˈwejvɪ", "ˈwab"]),
+    ("xml", ["ˌɛksˌɛmˈɛl", "ˌʃisˌemɪˈɛlɪ", "ˌekisˌemeˈele"]),
+    ("yaml", ["ˈjæməl", "ˈjamew", "ˈʃamel"]),
+    ("yml", ["ˈjæməl", "ˌipsiˌlõˌemɪˈɛlɪ", "ˌʃeˌemeˈele"]),
+];
+
+/// The endings that are another word with capital letters (`Rs 100`, `MD`): the match has this case only.
+const SMALL_ENDINGS: &[(&str, [&str; 3])] = &[
+    ("js", ["ˌdʒeɪˈɛs", "ˌʒɔtɐˈɛsɪ", "ˌxotaˈese"]),
+    ("jsx", ["ˌdʒeɪˌɛsˈɛks", "ˌʒɔtɐˌɛsɪˈʃis", "ˌxotaˌeseˈekis"]),
+    ("md", ["ˌɛmˈdiː", "ˌemɪˈde", "ˌemeˈde"]),
+    ("mp", ["ˌɛmˈpiː", "ˌemɪˈpe", "ˌemeˈpe"]),
+    ("py", ["ˈpaɪ", "ˈpaj", "ˈpaj"]),
+    ("rs", ["ˌɑːˈɛs", "ˌɛʁɪˈɛsɪ", "ˌereˈese"]),
+    ("ts", ["ˌtiːˈɛs", "ˌteˈɛsɪ", "ˌteˈese"]),
+    ("tsx", ["ˌtiːˌɛsˈɛks", "ˌteˌɛsɪˈʃis", "ˌteˌeseˈekis"]),
+];
+
 /// The standard is British English, as a teacher says the word in a lesson.
-const ENGLISH: Words = Words { any: ENGLISH_ANY, exact: ENGLISH_EXACT };
+const ENGLISH: Words = Words { any: ENGLISH_ANY, exact: ENGLISH_EXACT, at: 0 };
 
 const ENGLISH_ANY: &[(&str, &str)] = &[
     // "arc cos", "arc sine", "arc tan", not "arcoz", "arksin", "arktan".
@@ -69,10 +106,6 @@ const ENGLISH_ANY: &[(&str, &str)] = &[
     ("ipv6", "ˌaɪˌpiːˈviː ˈsɪks"),
     // "I size", not "is-ize".
     ("isize", "ˈaɪ ˈsaɪz"),
-    // "jason", not "J S O N".
-    ("json", "ˈdʒeɪsən"),
-    // "jason L", not "J S O N L".
-    ("jsonl", "ˈdʒeɪsən ˈɛl"),
     // "kilohertz", not "K H Z".
     ("khz", "ˈkɪləʊhɜːts"),
     // "la-GRAHNZH", not "LAG-range".
@@ -113,26 +146,12 @@ const ENGLISH_ANY: &[(&str, &str)] = &[
     ("tflops", "ˈtɛɹəflɒps"),
     // "to do", not "T O D O".
     ("todo", "ˈtuː ˈduː"),
-    // "TOM-el", not "T O M L".
-    ("toml", "ˈtɒməl"),
     // "U size", not "use-ize".
     ("usize", "ˈjuː ˈsaɪz"),
     // "wazzy", not "W A S I".
     ("wasi", "ˈwɒzi"),
-    // "wazzum", not "W A S M".
-    ("wasm", "ˈwɒzəm"),
-    // "wave", not "W A V".
-    ("wav", "ˈweɪv"),
-    // "YAM-el", not "W Y A M L" or "IM-el".
-    ("yaml", "ˈjæməl"),
-    ("yml", "ˈjæməl"),
-    // The ending of a file name (`dot css`), and a unit after a number (`60 fps`).
-    ("css", "ˌsiːˌɛsˈɛs"),
+    // A unit after a number: `60 fps`.
     ("fps", "ˌɛfˌpiːˈɛs"),
-    ("pdf", "ˌpiːˌdiːˈɛf"),
-    ("png", "ˌpiːˌɛnˈdʒiː"),
-    ("svg", "ˌɛsˌviːˈdʒiː"),
-    ("txt", "ˌtiːˌɛksˈtiː"),
 ];
 
 const ENGLISH_EXACT: &[(&str, &str)] = &[
@@ -145,14 +164,6 @@ const ENGLISH_EXACT: &[(&str, &str)] = &[
     ("csc", "ˈkəʊsɛk"),
     ("IDE", "ˌaɪˌdiːˈiː"),
     ("IO", "ˌaɪˈəʊ"),
-    ("js", "ˌdʒeɪˈɛs"),
-    ("jsx", "ˌdʒeɪˌɛsˈɛks"),
-    ("md", "ˌɛmˈdiː"),
-    ("mp", "ˌɛmˈpiː"),
-    ("py", "ˈpaɪ"),
-    ("rs", "ˌɑːˈɛs"),
-    ("ts", "ˌtiːˈɛs"),
-    ("tsx", "ˌtiːˌɛsˈɛks"),
     ("UK", "ˌjuːˈkeɪ"),
     // The names with a sign or a digit.
     (".NET", "ˈdɒt ˈnɛt"),
@@ -171,22 +182,10 @@ const ENGLISH_EXACT: &[(&str, &str)] = &[
     ("TCP/IP", "ˌtiːˌsiːˈpiː ˌaɪˈpiː"),
 ];
 
-/// The names, and the endings of the files that the G2P does not read as their letters: "jota esse", not "xtdos".
+/// The names with a sign or a digit.
 const PORTUGUESE: Words = Words {
-    any: &[
-        ("jpg", "ˌʒɔtɐˌpeˈʒe"),
-        ("pdf", "ˌpeˌdeˈɛfɪ"),
-        ("png", "ˌpeˌenɪˈʒe"),
-        ("svg", "ˌɛsɪˌveˈʒe"),
-        ("txt", "ˌteˌʃisˈte"),
-        ("yml", "ˌipsiˌlõˌemɪˈɛlɪ"),
-    ],
+    any: &[],
     exact: &[
-        ("js", "ˌʒɔtɐˈɛsɪ"),
-        ("md", "ˌemɪˈde"),
-        ("py", "ˈpaj"),
-        ("rs", "ˌɛʁɪˈɛsɪ"),
-        ("ts", "ˌteˈɛsɪ"),
         (".NET", "ˈdɔtʃɪ ˈnɛtʃɪ"),
         ("2D", "ˌdojzˈde"),
         ("3D", "ˌtɾeʒˈde"),
@@ -202,25 +201,13 @@ const PORTUGUESE: Words = Words {
         ("N/A", "ˌenɪˈa"),
         ("TCP/IP", "ˌteˌseˈpe iˈpe"),
     ],
+    at: 1,
 };
 
-/// The names, and the endings of the files that the G2P does not read as their letters: "jota ese", not "xtdos".
+/// The names with a sign or a digit.
 const SPANISH: Words = Words {
-    any: &[
-        ("css", "ˌseˌeseˈese"),
-        ("jpg", "ˌxotaˌpeˈxe"),
-        ("pdf", "ˌpeˌdeˈefe"),
-        ("png", "ˌpeˌeneˈxe"),
-        ("svg", "ˌeseˌbeˈxe"),
-        ("txt", "ˌteˌekisˈte"),
-        ("yml", "ˌʃeˌemeˈele"),
-    ],
+    any: &[],
     exact: &[
-        ("js", "ˌxotaˈese"),
-        ("md", "ˌemeˈde"),
-        ("py", "ˈpaj"),
-        ("rs", "ˌereˈese"),
-        ("ts", "ˌteˈese"),
         (".NET", "ˈdot ˈnet"),
         ("2D", "ˌdosˈde"),
         ("3D", "ˌtɾesˈde"),
@@ -236,6 +223,7 @@ const SPANISH: Words = Words {
         ("N/A", "ˌeneˈa"),
         ("TCP/IP", "ˌteˌseˈpe iˈpe"),
     ],
+    at: 2,
 };
 
 impl Words {
@@ -249,9 +237,14 @@ impl Words {
 
     /// The sounds of a word of the tables.
     fn find(&self, word: &str) -> Option<&'static str> {
-        let exact = self.exact.iter().find(|(w, _)| *w == word);
-        let any = || self.any.iter().find(|(w, _)| w.eq_ignore_ascii_case(word));
-        exact.or_else(any).map(|(_, sounds)| *sounds)
+        let any = |one: &str| one.eq_ignore_ascii_case(word);
+        let ending = || {
+            let small = SMALL_ENDINGS.iter().find(|(one, _)| *one == word);
+            small.or_else(|| ENDINGS.iter().find(|(one, _)| any(one))).map(|(_, all)| all[self.at])
+        };
+        let exact = self.exact.iter().find(|(one, _)| *one == word);
+        let name = exact.or_else(|| self.any.iter().find(|(one, _)| any(one)));
+        name.map(|(_, sounds)| *sounds).or_else(ending)
     }
 
     /// The sounds of a word of the tables, or of the plural of one that ends in a capital letter (`IDEs`, `GUIDs`).
@@ -1130,7 +1123,7 @@ mod project_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{FrontEnd, Words, inline, middle};
+    use super::{ENDINGS, FrontEnd, SMALL_ENDINGS, Words, inline, middle};
 
     fn apply(text: &str) -> String {
         say(text, FrontEnd::British)
@@ -1202,21 +1195,36 @@ mod tests {
         }
     }
 
+    fn has_symbols(word: &str, front_end: FrontEnd, phonemes: &str, any_case: bool) {
+        assert_eq!(say(word, front_end), inline(word, phonemes));
+        if any_case {
+            let upper = word.to_ascii_uppercase();
+            assert_eq!(say(&upper, front_end), inline(&upper, phonemes));
+        }
+    }
+
     /// Another symbol is another sound of the word, and the narrator makes each kept sentence with it again.
     #[test]
     fn each_word_of_the_tables_has_its_symbols() {
         let mut rows = include_str!("../tests/data/lexicon.tsv").lines();
         for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
-            let Words { any, exact } = Words::of(front_end);
+            let Words { any, exact, .. } = Words::of(front_end);
             for (n, (word, _)) in any.iter().chain(*exact).enumerate() {
                 let row = rows.next().unwrap_or_default();
                 let (kept, phonemes) = row.split_once('\t').unwrap_or((row, ""));
                 assert_eq!(kept, *word);
-                assert_eq!(say(word, front_end), inline(word, phonemes));
-                if n < any.len() {
-                    let upper = word.to_ascii_uppercase();
-                    assert_eq!(say(&upper, front_end), inline(&upper, phonemes));
-                }
+                has_symbols(word, front_end, phonemes, n < any.len());
+            }
+        }
+        // An ending of a file has one row, with its symbols in each language.
+        for (n, (word, _)) in ENDINGS.iter().chain(SMALL_ENDINGS).enumerate() {
+            let row: Vec<_> = rows.next().unwrap_or_default().split('\t').collect();
+            let [kept, en, pt, es] = row[..] else { panic!("{word}: {row:?}") };
+            assert_eq!(kept, *word);
+            for (front_end, phonemes) in
+                [(FrontEnd::British, en), (FrontEnd::Portuguese, pt), (FrontEnd::Spanish, es)]
+            {
+                has_symbols(word, front_end, phonemes, n < ENDINGS.len());
             }
         }
         assert_eq!(rows.next(), None);
