@@ -64,7 +64,7 @@ const commit = (file: object): ChangesPage => {
 /** The page of the changes of one video of the draft. */
 const oneVideo = (file: object): ChangesPage => {
   const { head, name } = DRAFT;
-  const from = { kind: "draft", name, href: DRAFT_HREF };
+  const from = { of: { kind: "draft", name }, href: DRAFT_HREF };
   return { component: "VideoDiff", props: VideoDiff.parse({ bar: below(DRAFT), head, from, ...file }) };
 };
 
