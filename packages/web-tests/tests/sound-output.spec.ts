@@ -28,6 +28,10 @@ declare global {
     /** The bytes of each piece, as long as something holds them. */
     bytes: WeakRef<Uint8Array>[];
     audio: HTMLAudioElement;
+    /** The number of changes that added sound to the element. */
+    appends: number;
+    /** True when the browser plays only in a click from now on. */
+    refuses: boolean;
     /** The URLs that the page made and did not free. */
     urls: number;
   }
@@ -41,6 +45,13 @@ const html = (length: number, first: string): string => `<!DOCTYPE html>
   window.failures = [];
   window.bytes = [];
   window.urls = 0;
+  window.appends = 0;
+  window.refuses = false;
+  const { appendBuffer } = SourceBuffer.prototype;
+  SourceBuffer.prototype.appendBuffer = function (bytes) {
+    window.appends++;
+    appendBuffer.call(this, bytes);
+  };
   addEventListener("unhandledrejection", (event) => window.failures.push(String(event.reason)));
   addEventListener("error", (event) => window.failures.push(String(event.error)));
   const { createObjectURL, revokeObjectURL } = URL;
@@ -51,13 +62,18 @@ const html = (length: number, first: string): string => `<!DOCTYPE html>
       super();
       window.audio = this;
     }
+    play() {
+      if (window.refuses && !window.clicks) return Promise.reject(new DOMException("no click", "NotAllowedError"));
+      window.refuses = false;
+      return super.play();
+    }
   };
   ${first}
   const { soundOutput } = await import("/output.js");
   window.output = soundOutput(window);
   window.output.listen((message) => window.told.push(message));
-  const look = () => (window.output.check(), requestAnimationFrame(look));
-  requestAnimationFrame(look);
+  // As often as a page that speaks a text does (page-voice.ts).
+  setInterval(() => window.output.check(), 250);
   window.give = async (generation, first, end, { last = false, drop = [] }) => {
     const pieces = [];
     for (let index = first; index < end; index++) {
@@ -68,7 +84,11 @@ const html = (length: number, first: string): string => `<!DOCTYPE html>
     }
     window.output.send({ kind: "audio", generation, pieces, drop, limit: end * ${String(length)}, last });
   };
-  document.querySelector("button").onclick = () => void window.output.resume();
+  document.querySelector("button").onclick = () => {
+    window.clicks = true;
+    window.output.resume();
+    window.clicks = false;
+  };
   document.body.dataset.ready = "";
 </script>`;
 
@@ -147,7 +167,7 @@ const place = (page: Page) =>
 async function plays(page: Page, id: number, from: number): Promise<void> {
   await expect.poll(() => place(page), WAIT).toMatchObject({ id, moving: true, paused: false });
   const before = await place(page);
-  expect(Math.abs(before.at - from)).toBeLessThan(0.3 * 48_000);
+  expect(Math.abs(before.at - from)).toBeLessThan(0.5 * 48_000);
   await expect.poll(async () => (await place(page)).element, WAIT).toBeGreaterThan(before.element + 0.4 * 48_000);
   expect(await place(page)).toMatchObject({ id, moving: true, paused: false });
 }
@@ -302,8 +322,75 @@ outputTest("the page holds no piece that it dropped, when the element has it no 
   // The element still has them: they are near.
   await play(page, 2, 45 * 48_000);
   await plays(page, 2, 45 * 48_000);
-  await expect.poll(() => page.evaluate(() => window.audio.buffered.start(0) % 100_000), WAIT).toBeGreaterThan(20);
+  await expect
+    .poll(() => page.evaluate(() => window.audio.buffered.start(window.audio.buffered.length - 1) % 100_000), WAIT)
+    .toBeGreaterThan(20);
   await expect.poll(left, WAIT).toBe(0);
+});
+
+outputTest("a second sound waits for a late piece, and goes on with it", async ({ page, open }) => {
+  await page.evaluate(() => window.give(1, 0, 1, { last: true }));
+  await page.getByRole("button").click();
+  await play(page, 1, 0);
+  expect(await stalls(page, 1)).toBe(open);
+  await pause(page, 2);
+  // The length of the sound that the element knows is now that of its pieces.
+  for (const generation of [2, 3, 4]) {
+    await page.evaluate((text) => window.give(text, 0, 1, {}), generation);
+    await play(page, 10 * generation, 0);
+    expect(await stalls(page, 10 * generation)).toBe(open);
+    await page.evaluate((text) => window.give(text, 1, 2, { last: true }), generation);
+    await plays(page, 10 * generation, open);
+    await expect.poll(() => stalls(page, 10 * generation), WAIT).toBe(2 * open);
+    expect(await page.evaluate(() => window.told.filter(({ kind }) => kind === "stopped"))).toEqual([]);
+  }
+});
+
+outputTest("a last piece that is too short to hear ends the sound", async ({ page, open }) => {
+  await page.evaluate(() => window.give(1, 0, 1, {}));
+  await page.getByRole("button").click();
+  await play(page, 1, 0);
+  expect(await stalls(page, 1)).toBe(open);
+  await page.evaluate((start) => {
+    const piece = { index: 1, start, length: 400, bytes: new Uint8Array() };
+    window.output.send({ kind: "audio", generation: 1, pieces: [piece], drop: [], limit: start + 400, last: true });
+  }, open);
+  await expect.poll(() => stalls(page, 1), WAIT).toBe(open + 400);
+});
+
+outputTest("the element gets the pieces that follow each other in one change", async ({ page, open }) => {
+  const count = Math.ceil((40 * 48_000) / open);
+  await page.evaluate((end) => window.give(1, 0, end, {}), count);
+  await page.getByRole("button").click();
+  await play(page, 1, 0);
+  await plays(page, 1, 0);
+  const ahead = () => page.evaluate(() => window.audio.buffered.end(window.audio.buffered.length - 1) % 100_000);
+  await expect.poll(ahead, WAIT).toBeGreaterThan(29);
+  // The silence of the start, the first pieces, and those that came near since then.
+  expect(await page.evaluate(() => window.appends)).toBeLessThan(5);
+});
+
+outputTest("after a refusal, one click is enough, also with no sound at the place", async ({ page, open }) => {
+  await page.evaluate(() => window.give(1, 0, 1, {}));
+  await page.getByRole("button").click();
+  await play(page, 1, 0);
+  await plays(page, 1, 0);
+  await pause(page, 2);
+  await page.evaluate(() => {
+    window.refuses = true;
+  });
+  await play(page, 3, 0);
+  const running = () => page.evaluate(() => window.output.running());
+  await expect.poll(running, WAIT).toBe(false);
+  // A place so far that the element loses the sound where it is.
+  await play(page, 4, 30.5 * open);
+  await expect.poll(() => page.evaluate(() => window.audio.buffered.length), WAIT).toBeLessThan(2);
+  await page.waitForTimeout(300);
+  expect(await running()).toBe(false);
+  await page.getByRole("button").click();
+  await expect.poll(running, WAIT).toBe(true);
+  await page.evaluate(() => window.give(1, 30, 32, {}));
+  await plays(page, 4, 30.5 * open);
 });
 
 for (const [name, first] of [

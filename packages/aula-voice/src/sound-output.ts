@@ -13,7 +13,8 @@
 //   output tells a segment: from audio time `time`, the place is `at`, and it moves or it stops. Between two segments the
 //   place is exact from the last one.
 // - The start: a browser plays sound only after a click. The element starts with one second of silence, so a play inside
-//   the click works before the first piece of the sound is there. It stays in the silence until the browser lets it play.
+//   the click works before the first piece of the sound is there. It stays in the silence until the browser lets it play,
+//   and goes back there when the browser lets it no more.
 // - The steps: what the page wants is in `want` and `goal`, and what the output did with the element is in `doing`. Each
 //   command of the page, each event of the browser and each frame calls `step`, which compares the two with the element and
 //   does the next thing. No event does a thing of its own: a late one, or one that never comes, leaves no wrong state. The
@@ -233,6 +234,17 @@ function addedEnd(region: Region, at: number): number {
   return end;
 }
 
+/** The bytes of `pieces`, one after the other. */
+function joined(pieces: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(pieces.reduce((length, piece) => length + piece.length, 0));
+  let at = 0;
+  for (const piece of pieces) {
+    bytes.set(piece, at);
+    at += piece.length;
+  }
+  return bytes;
+}
+
 /** The parts that the page or the element still has. */
 const keptParts = (parts: readonly Part[]): Part[] => parts.filter(({ bytes, added }) => bytes != null || added);
 
@@ -264,8 +276,10 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   let next: { region: Region; scale: number; shift: number } | null | undefined = null;
   /** The place to go to, in `next` or else in `region`. */
   let goal: number | null | undefined = null;
-  /** The page knows that the sound ends at the goal. */
-  let isTold = false;
+  /** The element has the silence of the start. */
+  let hasSilence = false;
+  /** The place where the page knows that the sound ends, when the goal is there or after it. */
+  let toldEnd: number | null | undefined = null;
   /** The ranges of the element with the regions before, in seconds. */
   let old: [number, number][] = [];
   let bases = 0;
@@ -355,9 +369,21 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
           // Not in a click. For example after a call, the page needs another click too.
           doing = { kind: "refused" };
           allow(false);
+          hush();
         });
       },
     );
+  };
+
+  /** Goes back to the silence: the next click can play it, also when the element has no sound at its place. */
+  const hush = (): void => {
+    if (region === silence) return;
+    goal ??= toNext(place());
+    if (next != null) old.push([region.base, region.base + REGION / 2]);
+    next ??= { region, scale: 1, shift: 0 };
+    region = silence;
+    doing = { kind: "seeking" };
+    element.currentTime = 0;
   };
 
   /** Goes to the goal, or into the new generation, when its first pieces are in the element. */
@@ -368,9 +394,9 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     const at = goal ?? toNext(place());
     if (want && at >= lastEnd(to) - SLACK) {
       // There is no sound to go to. A piece that comes later plays.
-      if (to.parts.length === 0 || isTold) return;
-      isTold = true;
       const end = to.last ? to.limit : at;
+      if (to.parts.length === 0 || toldEnd === end) return;
+      toldEnd = end;
       if (next == null) change(end, false);
       tell({ kind: "stalled", id, generation: to.generation, at: end });
       return;
@@ -381,12 +407,12 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     // Chromium tells the element the new length of the sound later than the source, and cuts a seek at the old one.
     if (!(element.duration > second)) return;
     if (next != null) {
-      old.push([region.base, region.base + REGION / 2]);
+      if (region !== silence) old.push([region.base, region.base + REGION / 2]);
       region = to;
       next = null;
     }
     goal = null;
-    isTold = false;
+    toldEnd = null;
     doing = { kind: "seeking" };
     element.pause();
     element.currentTime = second;
@@ -399,17 +425,31 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     const to = next?.region ?? region;
     const at = goal ?? toNext(place());
     const near = at + AHEAD * SOUND_RATE;
+    if (!hasSilence) {
+      hasSilence = true;
+      if (buffer.timestampOffset !== 0) buffer.timestampOffset = 0;
+      buffer.appendBuffer(Uint8Array.from(SOUND_START.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
+      return;
+    }
+    // The pieces that follow each other go in one change: on a slow page, the sound must get ahead of the place fast.
+    const run: Uint8Array[] = [];
+    let runEnd = 0;
     for (const part of to.parts) {
-      if (part.added || part.bytes == null || !canPlay(to, part)) continue;
-      if (part.start + part.length <= at || part.start >= near) continue;
-      if (buffer.timestampOffset !== to.base) buffer.timestampOffset = to.base;
-      part.added = true;
-      if (to.end != null && part.start >= to.end - SLACK) {
+      const { start, length, bytes } = part;
+      if (part.added || bytes == null || !canPlay(to, part) || start + length <= at || start >= near) continue;
+      if (run.length > 0 && start !== runEnd) break;
+      if (to.end != null && start >= to.end - SLACK) {
         // The element stops at the end that it knew, or stopped there. A seek makes it go on.
         goal = at;
         to.end = null;
       }
-      buffer.appendBuffer(part.bytes);
+      part.added = true;
+      run.push(bytes);
+      runEnd = start + length;
+    }
+    if (run.length > 0) {
+      if (buffer.timestampOffset !== to.base) buffer.timestampOffset = to.base;
+      buffer.appendBuffer(joined(run));
       return;
     }
     const range = old.pop();
@@ -432,12 +472,13 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       buffer.remove(to.base + first.start / SOUND_RATE, to.base + end / SOUND_RATE - 0.001);
       return;
     }
+    if (source.readyState !== "open") return;
     // Without this, a browser waits for more sound before the last samples.
-    const isWhole = to.last && to.parts.length > 0 && addedEnd(to, at) >= to.limit - SLACK;
-    if (isWhole && source.readyState === "open") {
+    if (to.last && to.parts.length > 0 && addedEnd(to, at) >= to.limit - SLACK) {
       source.endOfStream();
       to.end = lastEnd(to);
-    }
+      // The end of a sound before this one gave the element a length. At that length, it would end.
+    } else if (source.duration !== Infinity) source.duration = Infinity;
   };
 
   /** Compares what the page wants with what the element does, and does the next thing. */
@@ -445,8 +486,10 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     // What the browser or the system did.
     if (doing.kind === "playing" && element.paused) {
       doing = { kind: "still" };
-      // At the end of the sound, the goal is the end. A late piece can be there already, so the element does not say `ended`.
-      if (goal == null && region.end != null && told() >= region.end - SLACK) goal = toNext(told());
+      // At the end of its pieces, the element stops itself: the goal is there. A late piece can be there already, so the
+      // element does not say `ended`.
+      const end = region.end ?? addedEnd(region, told());
+      if (goal == null && (element.ended || told() >= end - SLACK)) goal = toNext(told());
       else if (goal == null && want) {
         want = false;
         change(told(), false);
@@ -479,10 +522,11 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       if (at > segment.at + 1 && end > at) change(at, true);
       return;
     }
+    // The sound waits for its next piece. Alone, WebKit would jump over the start of it by the time of the wait. There, the
+    // time of the element stops some hundredths of a second before the end.
+    if (region.end == null && place() >= end && at >= end - JUMP * SOUND_RATE) goal = toNext(end);
     // After a break, the sound moves again when the time of the element does.
-    if (!clock.measure(page(), segment.time + (at - segment.at) / SOUND_RATE)) change(at, false);
-    // The sound waits for its next piece. Alone, WebKit would jump over the start of it by the time of the wait.
-    else if (region.end == null && place() >= end) goal = toNext(end);
+    else if (!clock.measure(page(), segment.time + (at - segment.at) / SOUND_RATE)) change(at, false);
   };
 
   /** Takes the audio of a message. */
@@ -507,7 +551,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     bases += REGION;
     const { scale, shift } = message.from ?? { scale: 1, shift: 0 };
     if (goal != null) goal = Math.round(goal * scale + shift);
-    isTold = false;
+    toldEnd = null;
     if (next?.region.parts.some((part) => part.added)) old.push([next.region.base, next.region.base + REGION / 2]);
     next = {
       region: { generation: message.generation, base: bases, parts, limit, last },
@@ -565,12 +609,12 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
               Array.from({ length: buffered.length }, (_, i) => i).some(
                 (i) => buffered.start(i) <= second && second < buffered.end(i),
               );
+            hasSilence &&= has(0.5);
             for (const part of region.parts)
               part.added &&= has(region.base + (part.start + part.length / 2) / SOUND_RATE);
             region.parts = keptParts(region.parts);
           });
         });
-        own.appendBuffer(Uint8Array.from(SOUND_START.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
       });
     });
     if (url == null) element.srcObject = made;
@@ -616,7 +660,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
           if (goal == null) change(place(), false);
           return;
         }
-        isTold = false;
+        toldEnd = null;
         if (doing.kind === "refused") doing = { kind: "still" };
         const isHere = region !== silence && next == null && goal == null && !element.seeking;
         if (isHere && Math.abs(message.at - told()) < SAME * SOUND_RATE) change(message.at, false);
