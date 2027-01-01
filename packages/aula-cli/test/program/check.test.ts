@@ -199,6 +199,7 @@ test(
                     6:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
+          6       - One (card)
          10       - paragraph
          11       -   say  Vello draws a square.
          12       -   show a square fades in (25%)
@@ -208,6 +209,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  throws.ts
+          4       - One (card)
           8       - paragraph
           9       -   say  Vello draws a square.
          10       -   show a square fades in (25%)
@@ -885,6 +887,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  bridge.ts
+          5       - One (card)
           9       - paragraph
          10       -   say  Vello draws a square.
          11       -   show a square fades in (25%)

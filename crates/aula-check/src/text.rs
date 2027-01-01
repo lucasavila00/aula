@@ -97,7 +97,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
 
 /// The view of one chapter: `## name`, its metaphor, its ambient motion, the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
-/// findings and notes of the chapter, and each item with its findings and notes under it. A
+/// findings and notes of the chapter, the row of its card, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
 fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let mut lines = vec![format!("## {}", c.name)];
@@ -113,6 +113,11 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let under = Under { indent: UNDER, file: loaded.then_some(&c.file), line: None };
     lines.extend(printer.lines(&entries(&c.findings, &c.notes), under, None));
     if loaded {
+        // The targets of a line have only the items of their paragraphs.
+        if let Some(line) = c.card_line.filter(|_| c.line.is_none()) {
+            let seconds = seconds_text(c.seconds.map(|_| 0.0));
+            lines.push(format!("{line:>5} {seconds} {} (card)", c.heading));
+        }
         for item in &c.items {
             lines.extend(item_lines(item));
             let under = Under { line: Some(item.line), ..under };

@@ -216,6 +216,7 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
+- The first row of a chapter is its card: `4    0.0s Double the side (card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
@@ -234,7 +235,7 @@ finance/
 
 - It runs the order pass of `check` first, and draws nothing after an error. It prints the findings, then one line for each chapter folder and the thumbnail, then the count line.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
-- `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
+- `stills/L<line>.png` is the end state of each move, and `stills/card.png` is the card of the chapter with its heading. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.
 - `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move. The title card has no lines: `0:<line>` is an error.
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.

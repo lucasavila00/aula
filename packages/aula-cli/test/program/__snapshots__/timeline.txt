@@ -4,6 +4,7 @@
 Metaphor: a square
 Ambient motion: off
 Good  unloaded/good.ts
+    5       - Good (card)
     9       - paragraph
    10       -   say  A square appears.
    11       -   show a square fades in (25%)
@@ -22,6 +23,7 @@ exit 1
 Metaphor: a square for breathe
 Ambient motion: breathe
 Ambient motion breathe  ambient-motion/breathe.ts
+    5       - Ambient motion breathe (card)
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -30,6 +32,7 @@ Ambient motion breathe  ambient-motion/breathe.ts
 Metaphor: a square for drift
 Ambient motion: drift
 Ambient motion drift  ambient-motion/drift.ts
+    5       - Ambient motion drift (card)
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -38,6 +41,7 @@ Ambient motion drift  ambient-motion/drift.ts
 Metaphor: a square for off
 Ambient motion: off
 Ambient motion off  ambient-motion/off.ts
+    5       - Ambient motion off (card)
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -48,6 +52,7 @@ Ambient motion: off
 No ambient motion  ambient-motion/none.ts
               6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
                    fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: "breathe", timeline }); see Ambient motion in the Chapters page
+    6       - No ambient motion (card)
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -62,6 +67,7 @@ Metaphor: a square
 Ambient motion: off
 Held picture (12.1 s, starts at 2.8 s)  held-picture/held.ts
               5:12 warning[test-clock]: the chapter speaks 24 words
+    5    0.0s Held picture (card)
     9    2.3s paragraph
               warning[test-clock]: 22 words in 10 s, word times true, says at 2.5 7.7 12.1
    12    2.5s   say  Node.js reads 1,024 GPU rows.

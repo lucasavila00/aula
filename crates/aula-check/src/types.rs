@@ -153,6 +153,9 @@ pub struct ChapterCheck {
     pub heading: String,
     /// Its file.
     pub file: String,
+    /// The line of its card: that of the chapter.
+    #[serde(skip)]
+    pub card_line: Option<u32>,
     /// Its metaphor.
     pub metaphor: String,
     /// Its ambient motion.

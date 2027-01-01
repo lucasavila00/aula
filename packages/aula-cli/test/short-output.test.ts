@@ -47,6 +47,7 @@ test(
 Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
 A bank in two columns (12.1 s, starts at 2.8 s)  two-columns/a-bank-in-two-columns.ts
+    6    0.0s A bank in two columns (card)
    22    2.9s paragraph
    23    3.1s   say  A bank owns loans. On the other side,
    24    3.1s   show the loans block rises on the left, matched by gold equity on the right (25%)
