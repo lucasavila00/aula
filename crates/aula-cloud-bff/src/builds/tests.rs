@@ -20,7 +20,7 @@ use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_rules::AgentSetup;
 use aula_cloud_rules::Right;
 use aula_cloud_rules::git::CommitId;
-use aula_cloud_rules::s2s::Log;
+use aula_cloud_rules::s2s::CommitsOf;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::config::{Origin, Secrets};
@@ -29,7 +29,7 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
-use aula_cloud_store::tasks::{NoRetry, Task, TaskKind};
+use aula_cloud_store::tasks::{NoRetry, Task, TaskInput};
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
 use aula_contract::asset_cache::BUILT_IN;
@@ -481,7 +481,7 @@ impl Install {
     /// The commit of `main` in git.
     async fn main(&self) -> String {
         let repository = self.finance().await.repository().clone();
-        let log = Log { repository, at: "main".to_owned() };
+        let log = CommitsOf { repository, at: "main".to_owned() };
         let log = self.server.git.call(log).await.unwrap();
         log[0].id.to_string()
     }
@@ -559,7 +559,7 @@ fn run_page(run: i64) -> String {
 /// The build of the run `id`, as its commit has it.
 pub async fn build_of(server: &Server, id: RunId) -> Build {
     let Task { project, kind, .. } = server.store.run(id).await.unwrap().unwrap().task;
-    let TaskKind::Build(input) = kind else { panic!("the run {id} is of no build") };
+    let TaskInput::Build(input) = kind else { panic!("the run {id} is of no build") };
     let builds = server.store.builds_of(&project, input.commit.as_str()).await.unwrap();
     builds.into_iter().find(|build| build.run == id).unwrap()
 }

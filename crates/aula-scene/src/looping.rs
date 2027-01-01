@@ -15,7 +15,7 @@ use aula_mobject::{Mob, P};
 
 use crate::record::{ClockParent, Recording, Run, SceneClock, file_of};
 use crate::scene::{
-    Content, Kind, Layer, Outlines, Picture, Placed, RATE_LOOP, RATE_TABLE, Segment,
+    Content, Layer, Outlines, Picture, Placed, RATE_LOOP, RATE_TABLE, Segment, SegmentKind,
 };
 
 /// The fewest steps of the recording of a round.
@@ -90,7 +90,8 @@ fn union(a: Option<(P, P)>, b: Option<(P, P)>) -> Option<(P, P)> {
 fn round(recording: Recording, steps: usize) -> Result<Round, Breach> {
     let (layers, pictures, outlines) = recording.layers();
     let mut layers: Vec<Layer> = layers.into_iter().map(|(layer, _)| layer).collect();
-    let keys = |l: &Layer| l.content.segments().iter().any(|s| matches!(s.kind, Kind::Keys { .. }));
+    let keys =
+        |l: &Layer| l.content.segments().iter().any(|s| matches!(s.kind, SegmentKind::Keys { .. }));
     if layers.is_empty() || layers.iter().any(keys) {
         return Err(no_formula());
     }
@@ -104,7 +105,8 @@ fn round(recording: Recording, steps: usize) -> Result<Round, Breach> {
 /// Makes the times of `layer` parts of a round of `steps` frames. The layer shows for the whole
 /// round: where it does not draw, it has a segment with no paint.
 fn in_parts(layer: &mut Layer, steps: f64) {
-    let hidden = Kind::Hold { outline: Placed { outline: 0, at: [0.0; 2] }, paint: [0.0; 9] };
+    let hidden =
+        SegmentKind::Hold { outline: Placed { outline: 0, at: [0.0; 2] }, paint: [0.0; 9] };
     let (start, stop) = (layer.start / steps, layer.stop / steps);
     let segments = layer.content.segments_mut();
     // Output frame `k` is the progress `(k + 1) / steps`.
@@ -171,7 +173,7 @@ impl Recording {
 
 /// Gives `kind` the numbers of the recording of a chapter: outline `k` is `outlines[k]`, clock
 /// `k` is `clocks + k`, and `rate` gives the number of a rate.
-fn renumber(kind: &mut Kind, outlines: &[u32], clocks: u32, rate: &impl Fn(u32) -> u32) {
+fn renumber(kind: &mut SegmentKind, outlines: &[u32], clocks: u32, rate: &impl Fn(u32) -> u32) {
     kind.outlines_mut().into_iter().for_each(|outline| *outline = outlines[*outline as usize]);
     let Some(timing) = kind.timing_mut() else { return };
     timing.clock += clocks;

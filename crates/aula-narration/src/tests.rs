@@ -20,9 +20,9 @@ use serde_json::{Value, json};
 use tokio::runtime;
 
 use crate::lexicon::{self, FrontEnd};
-use crate::script::{Cue, Lexicon, Script, Source, SpokenSentence, VideoText, sentences_of};
+use crate::script::{Lexicon, Script, ScriptCue, Source, SpokenSentence, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
-use crate::voice::{Models, Voice};
+use crate::voice::{LiveVoice, Models};
 
 const EN: NarrationLanguage = NarrationLanguage::En;
 const PT: NarrationLanguage = NarrationLanguage::PtBr;
@@ -39,7 +39,7 @@ fn cache() -> PathBuf {
 fn cached(file: &Pin) -> Vec<u8> {
     let (cache, file) = (cache(), aula_cdn::hosted_file(file, None));
     let url = file.url();
-    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let runtime = runtime::Builder::new_current_thread().enable_time().build().unwrap();
     let started = Download::start(&disk, &cache, &file, Path::metadata);
     if let Some(mut download) = runtime.block_on(started).unwrap() {
@@ -52,13 +52,18 @@ fn cached(file: &Pin) -> Vec<u8> {
 }
 
 /// The voice of a language, with the file of its G2P. The tests share the models.
-struct Model(Voice);
+struct Model(LiveVoice);
 
 impl Model {
     fn of(language: NarrationLanguage) -> Model {
         static MODELS: LazyLock<Arc<Models>> = LazyLock::new(Arc::default);
         cached(&text_model(language));
-        Model(Voice::new(language, cache(), Arc::clone(&MODELS), Arc::new(cached_dag::Disk)))
+        Model(LiveVoice::new(
+            language,
+            cache(),
+            Arc::clone(&MODELS),
+            Arc::new(cached_dag::Disk::default()),
+        ))
     }
 
     /// The phonemes of `text` from the G2P.
@@ -148,7 +153,7 @@ fn errors(problems: &[Diagnostic]) -> Vec<(&str, u32, &str)> {
 }
 
 /// The cues of `script`, which has no problem: the title, the heading and the paragraph.
-fn cues(script: Script) -> [Cue; 3] {
+fn cues(script: Script) -> [ScriptCue; 3] {
     assert_eq!(script.lexicon, []);
     assert_eq!(script.texts.concat(), []);
     script.cues.concat().try_into().unwrap()
@@ -729,7 +734,8 @@ fn two_asset_caches_use_one_model() {
     cached(&live_voice(EN).weights);
     let models = Arc::<Models>::default();
     let time = |cache: PathBuf| {
-        let voice = Voice::new(EN, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));
+        let voice =
+            LiveVoice::new(EN, cache, Arc::clone(&models), Arc::new(cached_dag::Disk::default()));
         let words = vec!["Go.".to_owned()];
         let sentence = SpokenSentence { ipa: vec![], plain: "Go.".to_owned(), words };
         voice.time(&sentence).map(|time| format!("{time:?}")).unwrap()

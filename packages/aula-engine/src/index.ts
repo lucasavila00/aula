@@ -120,7 +120,7 @@ export type {
   ChapterDrawn,
   ChapterRead,
   ChapterStep,
-  ListedVideo,
+  UnloadedVideo,
   LoadStep,
   LoadedVideo,
   ProjectFacts,

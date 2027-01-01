@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use super::common_js;
 use super::once::Once;
-use crate::Kind;
+use crate::FileKind;
 
 /// The end of an error about a file of a package.
 const RULES: &str = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
@@ -53,11 +53,15 @@ impl FileSystem for Disk {
     }
     fn metadata(&self, path: &Path) -> io::Result<FileMetadata> {
         let (kind, _) = self.0.stat(path, true)?;
-        Ok(FileMetadata::new(kind == Kind::File, kind == Kind::Folder, false))
+        Ok(FileMetadata::new(kind == FileKind::File, kind == FileKind::Folder, false))
     }
     fn symlink_metadata(&self, path: &Path) -> io::Result<FileMetadata> {
         let (kind, _) = self.0.stat(path, false)?;
-        Ok(FileMetadata::new(kind == Kind::File, kind == Kind::Folder, kind == Kind::Link))
+        Ok(FileMetadata::new(
+            kind == FileKind::File,
+            kind == FileKind::Folder,
+            kind == FileKind::Link,
+        ))
     }
     fn read_link(&self, _: &Path) -> Result<PathBuf, ResolveError> {
         Err(io::Error::from(io::ErrorKind::InvalidInput).into())
@@ -155,7 +159,7 @@ impl Packages {
         let package = from
             .ancestors()
             .map(|folder| folder.join(PACKAGES).join(name))
-            .find(|at| self.files.kind(at) == Some(Kind::Folder))?;
+            .find(|at| self.files.kind(at) == Some(FileKind::Folder))?;
         Some(json(&self.files, &package.join("package.json")).unwrap_or_default())
     }
 

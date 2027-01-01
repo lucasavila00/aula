@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-use cached_dag::{Claim, Error, LockFiles, Making, claim_as};
+use cached_dag::{Claim, LockFiles, Making, NodeError, claim_as};
 use sha2::{Digest as _, Sha256};
 
 use crate::HostedFile;
@@ -64,9 +64,9 @@ impl Download {
     }
 }
 
-fn text(error: Error) -> String {
+fn text(error: NodeError) -> String {
     match error {
-        Error::File(why) => why,
-        Error::TooLarge(_) | Error::Panic(_) => unreachable!("a download is no node"),
+        NodeError::File(why) => why,
+        NodeError::TooLarge(_) | NodeError::Panic(_) => unreachable!("a download is no node"),
     }
 }

@@ -23,7 +23,7 @@
 //! | `who`, `Who`, `Credential` | Who can ask for a path, as a type that the server gives a guard, and as data | The security schemes of an OpenAPI file |
 //! | `is_reserved` | The addresses that an organization cannot have, because a path of the table starts with them | |
 //! | The props of each page, for example `ProjectProps`, with their parts | What the server sends and a page shows | The response schemas of an OpenAPI file |
-//! | `Page`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
+//! | `PageOf`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
 //! | The body of each action, for example `CreateOrg`, and the errors of the forms | What the web app sends, and what a form shows after a refusal | The request schemas of an OpenAPI file |
 //! | `Shown`, `Watched` | What a card in a chat shows: it is a page in the frame of another program, and the tools `show` and `watch` give it its data | |
 //! | `code_key` | The name under which the browser keeps the changed files between two commits. The server reads it in a request, and then does not send them again | The key of a query of TanStack Query |
@@ -135,11 +135,11 @@ fn code_once(bar: &TopBarData, from: Option<&str>, to: &str) -> Option<Once> {
     bar.code_mode.then(|| Once { prop: "codeChanges", key: code_key(from, to) })
 }
 
-impl<T> Page<T> {
+impl<T> PageOf<T> {
     /// The same page of the list, with the items that `items` makes from its items.
-    pub fn map<U>(self, items: impl FnOnce(Vec<T>) -> Vec<U>) -> Page<U> {
+    pub fn map<U>(self, items: impl FnOnce(Vec<T>) -> Vec<U>) -> PageOf<U> {
         let Self { items: old, total, start, size, previous_cursor, next_cursor } = self;
-        Page { items: items(old), total, start, size, previous_cursor, next_cursor }
+        PageOf { items: items(old), total, start, size, previous_cursor, next_cursor }
     }
 }
 
@@ -813,7 +813,7 @@ data! {
     // `page` of `aula-cloud-bff` makes each one. The web app and the MCP server give this same type.
     /// One page of a list. A client sends a cursor back as it got it.
     #[derive(JsonSchema)]
-    pub struct Page<T> {
+    pub struct PageOf<T> {
         /// The items of this page. A list with no items is `[]`.
         pub items: Vec<T>,
         /// The number of all the items of the list.
@@ -1121,7 +1121,7 @@ data! {
         /// The number of the warnings for each video and rule, most first.
         pub groups: Vec<WarningCount>,
         /// A page of the open group. Null: no group is open.
-        pub page: Option<Page<Finding>>,
+        pub page: Option<PageOf<Finding>>,
     }
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
@@ -1196,7 +1196,7 @@ data! {
         pub changed: bool,
     }
     /// The old or the new text of a paragraph.
-    pub struct ParagraphText {
+    pub struct ChangeText {
         /// Its start in its own video, with the first narrator of the video, as each time of a change.
         pub seconds: f64,
         pub text: Vec<ChangeSpan>,
@@ -1205,9 +1205,9 @@ data! {
     pub struct ParagraphChange {
         pub state: ChangeState,
         /// The text in the base. An added paragraph has none.
-        pub before: Option<ParagraphText>,
+        pub before: Option<ChangeText>,
         /// The text in this version. A removed paragraph has none.
-        pub after: Option<ParagraphText>,
+        pub after: Option<ChangeText>,
         /// The link that plays the video of this version from this paragraph. A removed paragraph has none.
         pub link: Option<String>,
     }
@@ -1397,7 +1397,7 @@ data! {
     /// A published version: the number of the commit of main (1 is the first), the draft and the
     /// draft commit that was built and reviewed (`source`), who published it, the time of the commit (ISO 8601), and the
     /// commit of main.
-    pub struct Version {
+    pub struct PublishedVersion {
         pub number: i64,
         pub draft: String,
         pub source: String,
@@ -1408,7 +1408,7 @@ data! {
     /// A version in the History tab: its changes in one line.
     pub struct VersionRow {
         #[serde(flatten)]
-        pub version: Version,
+        pub version: PublishedVersion,
         /// The name of the draft that the version published.
         pub draft_name: String,
         pub summary: String,
@@ -1494,7 +1494,7 @@ data! {
     pub struct ClosedIssues {
         pub count: usize,
         /// The newest close is first. Null: nobody asked for them.
-        pub page: Option<Page<ClosedIssue>>,
+        pub page: Option<PageOf<ClosedIssue>>,
     }
     /// A closed issue on a published video.
     pub struct ClosedIssue {
@@ -1790,7 +1790,7 @@ data! {
         /// The number of the closed issues that the search keeps.
         pub closed: usize,
         /// The newest first: the open ones by the time of the issue, the closed ones by the time of the close.
-        pub issues: Page<ListedIssue>,
+        pub issues: PageOf<ListedIssue>,
     }
     /// The issues of all the projects: the open ones, the newest first.
     pub struct OrgIssuesProps {
@@ -1801,7 +1801,7 @@ data! {
         /// The name of the organization.
         pub org_name: String,
         pub open_items: OpenItems,
-        pub issues: Page<ListedIssue>,
+        pub issues: PageOf<ListedIssue>,
     }
     /// The drafts of all the projects: the open ones, the one with the newest push first.
     pub struct OrgDraftsProps {
@@ -1890,7 +1890,7 @@ data! {
         pub name: String,
         /// The branch of git: the id of the draft, or `main`.
         pub branch: String,
-        pub commits: Page<CommitRow>,
+        pub commits: PageOf<CommitRow>,
     }
     /// The page of one commit.
     pub struct CommitProps {
@@ -1943,7 +1943,7 @@ data! {
         /// The address of the organization.
         pub org: String,
         pub address: String,
-        pub version: Version,
+        pub version: PublishedVersion,
         /// The name of the draft that the version published.
         pub draft_name: String,
         /// Null when the commit has no build.
@@ -2180,7 +2180,7 @@ data! {
         pub open_items: OpenItems,
         /// The link of the [`KnownEmails`] that the organization can add: `KNOWN_EMAILS`.
         pub known_emails: String,
-        pub people: Page<PersonRow>,
+        pub people: PageOf<PersonRow>,
     }
     /// A member of the organization.
     pub struct PersonRow {
@@ -2234,7 +2234,7 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         /// In the order of their names.
-        pub orgs: Page<InstallOrgRow>,
+        pub orgs: PageOf<InstallOrgRow>,
         /// Each person who can be an owner: all the people of the install, in the order of their emails.
         pub people: Vec<PersonChoice>,
     }
@@ -2255,7 +2255,7 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         /// In the order of their emails.
-        pub people: Page<InstallPersonRow>,
+        pub people: PageOf<InstallPersonRow>,
     }
     /// A person who signed in one time or more.
     pub struct InstallPersonRow {
@@ -2430,7 +2430,7 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         /// The listed projects that have a published video.
-        pub projects: Page<ListedProject>,
+        pub projects: PageOf<ListedProject>,
     }
     /// The page of a listed project, for a person with no sign-in.
     pub struct ListedProjectProps {

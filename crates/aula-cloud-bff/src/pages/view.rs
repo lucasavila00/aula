@@ -11,7 +11,7 @@ use aula_cloud_contract::{
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
+use aula_cloud_store::records::{Build, ShownBuild, StoredVersion, published};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::{iso, time_of};
 use aula_contract::{SiteChapter, SiteVideo, chapter_count, chapter_number};
@@ -83,8 +83,8 @@ pub fn iso_time(seconds: i64) -> String {
 }
 
 /// The version of the pages.
-pub fn version_of(version: &VersionRow) -> aula_cloud_contract::Version {
-    aula_cloud_contract::Version {
+pub fn version_of(version: &StoredVersion) -> aula_cloud_contract::PublishedVersion {
+    aula_cloud_contract::PublishedVersion {
         number: version.number,
         draft: version.draft.clone(),
         source: version.source.to_string(),

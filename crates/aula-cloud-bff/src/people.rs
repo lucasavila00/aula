@@ -1,7 +1,7 @@
 //! The people of an organization: the table `members`, and the page that lists them. `orgs.rs` writes a row when a person
 //! joins at the sign-in or leaves.
 
-use aula_cloud_contract::{Page, PersonRow};
+use aula_cloud_contract::{PageOf, PersonRow};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, record_of_org};
 use aula_cloud_store::people::PersonId;
@@ -69,7 +69,7 @@ impl Server {
         by: &Allowed,
         words: &[String],
         cursor: Option<&str>,
-    ) -> Result<Result<Page<PersonRow>, String>, Failure> {
+    ) -> Result<Result<PageOf<PersonRow>, String>, Failure> {
         let rows = self.rows_of_people(by, words).await?;
         Ok(page(cursor, ROWS_OF_PAGE, rows.len(), |range| {
             rows.into_iter().skip(range.start).take(range.len()).collect()

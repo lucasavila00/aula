@@ -26,7 +26,7 @@ use aula_cloud_rules::Visibility;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
-use aula_cloud_store::records::{self, DraftRow, Revision, ShownBuild, VersionRow};
+use aula_cloud_store::records::{self, DraftRow, ShownBuild, StoredRevision, StoredVersion};
 use aula_contract::{ListedVideo, SiteVideo, SnapshotVideo, VideoPlaylist, chapter_number};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
@@ -110,9 +110,9 @@ pub enum VideoOf {
     Published(CommitId),
     Revision {
         draft: Box<DraftRow>,
-        revision: Revision,
+        revision: StoredRevision,
     },
-    Version(VersionRow),
+    Version(StoredVersion),
 }
 
 impl VideoOf {
@@ -465,7 +465,7 @@ async fn bar_of(
         VideoOf::Revision { draft, revision } => (draft, revision),
     };
     let branch = &draft.branch;
-    let same = |revision: &Revision, site: &SiteFile| {
+    let same = |revision: &StoredRevision, site: &SiteFile| {
         let video = site.linked(&video.link_id)?;
         Some(revision_href(project, branch, revision.number, &video.id))
     };

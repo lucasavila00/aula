@@ -2183,12 +2183,12 @@ impl Guest for Component {
         m: MobjectHandleBorrow<'_>,
         o: CircumscribeSettings,
     ) -> Result<AnimationHandle, Diagnostic> {
-        use aula_mobject::effects::{CircumscribeOpts, Frame};
+        use aula_mobject::effects::CircumscribeOpts;
         let l = "Circumscribe";
         let o = CircumscribeOpts {
             shape: match o.shape {
-                CircumscribeFrame::Rectangle => Frame::Rectangle,
-                CircumscribeFrame::Circle => Frame::Circle,
+                CircumscribeFrame::Rectangle => aula_mobject::effects::CircumscribeFrame::Rectangle,
+                CircumscribeFrame::Circle => aula_mobject::effects::CircumscribeFrame::Circle,
             },
             fade_in: o.fade_in.unwrap_or(false),
             fade_out: o.fade_out.unwrap_or(false),
@@ -2472,7 +2472,7 @@ impl Guest for Component {
         paragraph_pause: f64,
         sentence_pause: f64,
     ) -> Vec<bindings::exports::aula::engine::engine::Narration> {
-        let options = aula_script::narration::Options {
+        let options = aula_script::narration::ScriptOptions {
             speak_title,
             speak_headings,
             paragraph_pause,
@@ -2486,7 +2486,7 @@ impl Guest for Component {
     ) -> Diagnostic {
         thrown::thrown_diagnostic(&chain, &chapter_file)
     }
-    fn stack_frames(stack: String) -> Vec<bindings::aula::engine::types::Frame> {
+    fn stack_frames(stack: String) -> Vec<bindings::aula::engine::types::CallFrame> {
         thrown::stack_frames(&stack)
     }
     fn ends_sentence(text: String) -> bool {

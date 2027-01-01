@@ -14,8 +14,8 @@ use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::Chapter;
 use aula_timing::SayPart;
-use aula_timing::narration::Cue;
 use aula_timing::narration::Narration;
+use aula_timing::narration::NarrationCue;
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -33,7 +33,7 @@ fn chapter(
     mode: &str,
     play: impl FnOnce(&mut Chapter, &Mob) -> Result<(), Diagnostic>,
 ) -> Result<Scene, Diagnostic> {
-    let cue = |text: &str, start, end| Cue {
+    let cue = |text: &str, start, end| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken: None,

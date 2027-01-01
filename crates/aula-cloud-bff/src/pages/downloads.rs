@@ -8,7 +8,7 @@ use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::downloads as files;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::VersionRow;
+use aula_cloud_store::records::StoredVersion;
 use aula_cloud_store::tasks::TaskId;
 use aula_inertia::{Reply, Request};
 use axum::extract;
@@ -75,11 +75,11 @@ pub async fn downloads(
 async fn row(
     server: &Server,
     project: &Project,
-    versions: &[VersionRow],
+    versions: &[StoredVersion],
     download: &Download,
 ) -> Result<DownloadRow, Failure> {
     let commit = download.commit.as_str();
-    let at = |version: &&VersionRow| {
+    let at = |version: &&StoredVersion| {
         [version.commit.as_str(), version.source.as_str()].contains(&commit)
     };
     let link = match versions.iter().find(at) {

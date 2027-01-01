@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::{Files, Kind, ReadSeek, lock};
+use crate::{FileKind, Files, ReadSeek, lock};
 
 /// The bytes of a file, or why there are none.
 type Kept = Result<Arc<[u8]>, (ErrorKind, String)>;
@@ -48,20 +48,20 @@ impl Once {
     }
 
     /// What is at `path`, and its size. With `follow`, what is after its links.
-    pub fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+    pub fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)> {
         match self.written(path) {
-            Some(text) => Ok((Kind::File, text.len() as u64)),
+            Some(text) => Ok((FileKind::File, text.len() as u64)),
             None => self.files.stat(path, follow),
         }
     }
 
     /// What is after the links of `path`.
-    pub fn kind(&self, path: &Path) -> Option<Kind> {
+    pub fn kind(&self, path: &Path) -> Option<FileKind> {
         self.stat(path, true).ok().map(|(kind, _)| kind)
     }
 
     /// The names in the folder `path`.
-    pub fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    pub fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         self.files.list(path)
     }
 

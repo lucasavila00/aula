@@ -3,14 +3,14 @@
 //!
 //! The parts of a script ([`VideoText::parts`]) can be read at the same time:
 //!
-//! 1. [`Voice::read`](crate::voice::Voice::read) reads one part: a chapter. The intro is the first one.
+//! 1. [`LiveVoice::read`](crate::voice::LiveVoice::read) reads one part: a chapter. The intro is the first one.
 //! 2. [`VideoText::script`] makes the script from all the parts.
 
 use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_script::narration::{self, Kind, Line, Options, Text, Texts};
+use aula_script::narration::{self, CueKind, ScriptLine, ScriptOptions, Text, Texts};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
@@ -93,7 +93,7 @@ struct SpokenParagraph {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct Script {
     /// The cues of each chapter, the intro first.
-    pub cues: Vec<Vec<Cue>>,
+    pub cues: Vec<Vec<ScriptCue>>,
     /// The problems of the project lexicon.
     #[ts(type = "Array<Diagnostic>")]
     pub lexicon: Vec<Diagnostic>,
@@ -107,7 +107,7 @@ pub struct Script {
 /// One cue of the script.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct Cue {
+pub struct ScriptCue {
     /// The text as written.
     pub text: String,
     /// The words that the narrator speaks: one for each word of `text`, and none when it is not `spoken`. A word with a reading has the form
@@ -115,7 +115,7 @@ pub struct Cue {
     pub words: Vec<String>,
     /// What it is.
     #[ts(type = "\"title\" | \"heading\" | \"paragraph\"")]
-    pub kind: Kind,
+    pub kind: CueKind,
     /// Whether the narrator speaks it: `theme.narration` decides it for the title and the headings.
     pub spoken: bool,
     /// The line of its heading or paragraph.
@@ -174,10 +174,10 @@ pub struct CueSentence {
     pub spoken: SpokenSentence,
 }
 
-impl Cue {
+impl ScriptCue {
     /// Its line, for the clock of its chapter.
-    fn line(&self) -> Line {
-        Line {
+    fn line(&self) -> ScriptLine {
+        ScriptLine {
             text: self.text.clone(),
             words: self.words.clone(),
             kind: self.kind,
@@ -252,9 +252,9 @@ impl Cue {
     #[must_use]
     pub fn no_spoken(&self, chapter: u32) -> Diagnostic {
         let kind = match self.kind {
-            Kind::Title => "title",
-            Kind::Heading => "heading",
-            Kind::Paragraph => "paragraph",
+            CueKind::Title => "title",
+            CueKind::Heading => "heading",
+            CueKind::Paragraph => "paragraph",
         };
         let text = json!(self.text);
         Diagnostic::error(format!(
@@ -285,7 +285,7 @@ fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize)>, 
 ///
 /// `spoken` is not the speech of `cues`: a defect of aula.
 pub fn narration(
-    cues: &[Cue],
+    cues: &[ScriptCue],
     spoken: &[Spoken],
     sample_rate: f64,
 ) -> Result<Narration, Diagnostic> {
@@ -293,13 +293,13 @@ pub fn narration(
     if spoken.len() != cues.len() {
         return Err(error(format!("{} speeches for {} cues", spoken.len(), cues.len())));
     }
-    let lines: Vec<_> = cues.iter().map(Cue::line).collect();
+    let lines: Vec<_> = cues.iter().map(ScriptCue::line).collect();
     narration::narration(&lines, spoken, sample_rate).map_err(error)
 }
 
 /// One part of a script: a chapter.
 #[derive(Serialize, Deserialize)]
-pub struct Part {
+pub struct ChapterScript {
     /// The problems of the project lexicon. The intro has them.
     lexicon: Vec<Diagnostic>,
     texts: Vec<Read>,
@@ -318,7 +318,7 @@ struct Read {
     says: Vec<(usize, Location)>,
 }
 
-impl Part {
+impl ChapterScript {
     /// Its problems, with those of the lexicon.
     pub fn problems(&self) -> impl Iterator<Item = &Diagnostic> {
         self.lexicon.iter().chain(&self.problems)
@@ -343,7 +343,11 @@ impl Read {
     /// The error of each part of the text with no clear words, the error of each sentence of `line`, the cue of this text,
     /// that is too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose reading is not
     /// clear.
-    fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
+    fn listen(
+        &self,
+        line: &ScriptLine,
+        reader: &mut Reader<'_>,
+    ) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
         let unread = unread_words(&words, reader.front_end, Source::Video);
@@ -468,7 +472,7 @@ impl VideoText {
     }
 
     /// Reads the part `part`, the chapter of this number.
-    pub(crate) fn read(&self, part: usize, reader: &mut Reader<'_>) -> Part {
+    pub(crate) fn read(&self, part: usize, reader: &mut Reader<'_>) -> ChapterScript {
         let LexiconText { place, entries } = &self.lexicon;
         let (project, problems) = lexicon::project(entries, reader.front_end);
         let intro = part == 0;
@@ -494,7 +498,7 @@ impl VideoText {
         if let Some(card) = read.texts.first_mut().filter(|_| intro) {
             card.place = None;
         }
-        Part { lexicon, ..read }
+        ChapterScript { lexicon, ..read }
     }
 
     /// Checks that the narration of the chapters that loaded is not too long, by its estimate. It needs no voice and no G2P.
@@ -525,8 +529,8 @@ impl VideoText {
         .code("narration-too-long"))
     }
 
-    fn options(&self) -> Options {
-        Options {
+    fn options(&self) -> ScriptOptions {
+        ScriptOptions {
             speak_title: self.speak_title,
             speak_headings: self.speak_headings,
             paragraph_pause: self.paragraph_pause_seconds,
@@ -536,7 +540,7 @@ impl VideoText {
 
     /// The script in `language` of `parts`, which are all the parts in order.
     #[must_use]
-    pub fn script(&self, mut parts: Vec<Part>, language: NarrationLanguage) -> Script {
+    pub fn script(&self, mut parts: Vec<ChapterScript>, language: NarrationLanguage) -> Script {
         let front_end = FrontEnd::of(language);
         let texts = parts.iter().map(|part| part.texts.iter().map(Read::spoken));
         let chapters = texts.map(|mut chapter| Texts {
@@ -556,10 +560,10 @@ impl VideoText {
 }
 
 /// The cue of `line`, the line of the text `read`.
-fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
+fn cue(line: ScriptLine, read: &Read, front_end: FrontEnd) -> ScriptCue {
     let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
     let ServerText { words: plain, ipa } = for_server(&words, front_end);
-    Cue {
+    ScriptCue {
         text: line.text,
         words: line.words,
         kind: line.kind,
@@ -633,11 +637,11 @@ pub fn one_sentence(
 
 /// The cues of the card and the paragraphs `texts`, to look at their words: their pauses are not used. `spoken`: the narrator
 /// speaks the card.
-fn lines(texts: &[Read], spoken: bool) -> Vec<Line> {
+fn lines(texts: &[Read], spoken: bool) -> Vec<ScriptLine> {
     let mut texts = texts.iter().map(Read::spoken);
     let heading = texts.next().unwrap_or_default();
     let chapter = Texts { heading, paragraphs: texts.collect() };
-    let options = Options { speak_headings: spoken, ..Options::DEFAULT };
+    let options = ScriptOptions { speak_headings: spoken, ..ScriptOptions::DEFAULT };
     narration::script(vec![Texts::default(), chapter], options).pop().unwrap_or_default()
 }
 
@@ -659,7 +663,7 @@ impl SpokenChapter {
         of_card: &Card<'_>,
         project: &Lexicon,
         reader: &mut Reader<'_>,
-    ) -> Part {
+    ) -> ChapterScript {
         let mut problems = Vec::new();
         let front_end = reader.front_end;
         let heading = (&*self.heading_parts, of_card.place);
@@ -707,6 +711,6 @@ impl SpokenChapter {
             problems.extend(long);
             unclear.push(words);
         }
-        Part { lexicon: vec![], texts, problems, unclear }
+        ChapterScript { lexicon: vec![], texts, problems, unclear }
     }
 }

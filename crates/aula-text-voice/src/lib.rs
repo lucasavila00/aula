@@ -55,7 +55,7 @@ use std::collections::BTreeMap;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::Diagnostic;
-use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_narration::cue::default_gap;
 use aula_narration::models::{TextModel, VoiceModel, g2p_file, weight_file};
 use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, Source, sentences_of};
@@ -136,7 +136,11 @@ fn status(call: impl FnOnce(&mut State) -> Result<usize, Diagnostic>) -> i32 {
         Ok(value) => value as i32,
         Err(error) => {
             // The page throws it: its class says that it is an error, and a visitor can read it.
-            let entry = Entry { text: error.message.clone(), code: None, ..Entry::from(&error) };
+            let entry = ReportEntry {
+                text: error.message.clone(),
+                code: None,
+                ..ReportEntry::from(&error)
+            };
             s.error = Printer::default().lines(&[entry], Under::default(), None).join("\n");
             -1
         }

@@ -15,7 +15,7 @@ use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::video::CheckedPasses;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::{Cue, CueSentence, Lexicon, Source, sentences_of};
+use aula_narration::script::{CueSentence, Lexicon, ScriptCue, Source, sentences_of};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE};
 use aula_voices::{language_of_locale, live_voice, own_voices};
@@ -168,7 +168,7 @@ impl Speaker {
 /// Which words of the `cues` of a chapter the line `line` gives: a cue, and its words. `text` and `name` are those of the
 /// chapter.
 fn at_line(
-    cues: &[Cue],
+    cues: &[ScriptCue],
     line: u32,
     text: &ChapterText,
     name: &str,
@@ -186,7 +186,7 @@ fn at_line(
 fn lines_of(
     chapter: u32,
     targets: &[RunTarget],
-    cues: &[Cue],
+    cues: &[ScriptCue],
     text: Option<&ChapterText>,
     name: &str,
 ) -> Result<Vec<Line>, Diagnostic> {

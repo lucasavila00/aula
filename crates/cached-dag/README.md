@@ -20,7 +20,7 @@ Its API has no word of a product, no voice and no video.
 
 | Concept | Why a build system has it |
 | --- | --- |
-| `Node`, `Runner`, `Queue`, `Worker`, with `Error` and `TooLarge` | The graph. A node runs when a core and the memory for it are free. `ninja` has the same as its jobs |
+| `Node`, `Runner`, `Queue`, `Worker`, with `NodeError` and `TooLarge` | The graph. A node runs when a core and the memory for it are free. `ninja` has the same as its jobs |
 | `in_order`, `joined`, `both` | They await many nodes at the same time |
 | `kept_file`, `claim`, `claim_as`, `take_lock`, `Claim`, `Making`, `LockFiles`, `Disk` | One program makes a kept result one time, also when two need it at the same moment |
 | `clean`, `Folder`, `FolderLimit`, `CLEAN_EVERY`, `mark_used` | The folders stay small: the results that nobody uses go |

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::{Script, VideoText};
-use aula_script::narration::Kind;
+use aula_script::narration::CueKind;
 use aula_timing::ChapterText;
 use serde_json::Value;
 
@@ -197,7 +197,7 @@ impl VideoToCheck {
             shown.push(DrawnChapter { script: cues(index), clips, first_move, scene });
         }
         let mut all = script.cues.iter().flatten();
-        let first = all.find(|cue| matches!(cue.kind, Kind::Paragraph));
+        let first = all.find(|cue| matches!(cue.kind, CueKind::Paragraph));
         let snapshot = CheckedSnapshot {
             checked: model.clone(),
             description: first.map(|cue| cue.text.clone()),

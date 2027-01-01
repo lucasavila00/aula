@@ -7,17 +7,17 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{Comment, MCP, OpenIssue, Page, WarningCount};
+use aula_cloud_contract::{Comment, MCP, OpenIssue, PageOf, WarningCount};
 use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::s2s::{AskSpeech, SpeechRefusal};
-use aula_cloud_rules::{Captions, Right, RunState, one_line};
+use aula_cloud_rules::{DownloadCaptions, Right, RunState, one_line};
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::downloads::Options;
+use aula_cloud_store::downloads::DownloadOptions;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{self, current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
-use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
+use aula_cloud_store::tasks::{Asked, TaskId, TaskInput};
 use aula_contract::{Dollars, Finding, ServerVoice};
 use aula_diagnostic::plural;
 use axum::http::request::Parts;
@@ -203,7 +203,7 @@ struct ExportInput {
     /// The frames of a second: 60 (default) or 30.
     fps: Option<i64>,
     /// The captions: track (default) is a track that the viewer turns on and off, picture is always in the picture, off is none.
-    captions: Option<Captions>,
+    captions: Option<DownloadCaptions>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -316,7 +316,7 @@ struct RunWarnings {
     /// not change it.
     summary: Vec<WarningCount>,
     /// The warnings that the filters keep.
-    warnings: Page<Finding>,
+    warnings: PageOf<Finding>,
 }
 
 /// The `structuredContent` of the tool `errors`.
@@ -326,21 +326,21 @@ struct RunErrors {
     run: i64,
     /// The step that ended the run: `npm ci`. The errors of `aula check` are of `build`.
     step: Option<String>,
-    errors: Page<Finding>,
+    errors: PageOf<Finding>,
 }
 
 /// The `structuredContent` of the tool `issues`.
 #[derive(JsonSchema, Serialize)]
 struct ProjectIssues {
     /// The open issues of the project, the oldest first. `place` is in the published video.
-    issues: Page<OpenIssue>,
+    issues: PageOf<OpenIssue>,
 }
 
 /// The `structuredContent` of the tool `comments`.
 #[derive(JsonSchema, Serialize)]
 struct DraftComments {
     /// The open comments on the draft, the oldest first.
-    comments: Page<Comment>,
+    comments: PageOf<Comment>,
 }
 
 impl ServerHandler for Tools {
@@ -755,7 +755,7 @@ impl Tools {
             Err(why) => return refused(why),
         };
         let (project, task, by) = (&found.project, &found.run.task, allowed.through_agent());
-        if let TaskKind::Build(_) = task.kind
+        if let TaskInput::Build(_) = task.kind
             && let Some(why) =
                 limits::no_build(server, &server.store.settings.now(), person).await?
         {
@@ -882,8 +882,8 @@ impl Tools {
                 found.voices.join(", ")
             ));
         }
-        let captions = captions.unwrap_or(Captions::Track);
-        let options = Options { narrator, height, fps, captions };
+        let captions = captions.unwrap_or(DownloadCaptions::Track);
+        let options = DownloadOptions { narrator, height, fps, captions };
         let by = allowed.through_agent();
         let Asked { task, run, started } =
             self.server.export(&project, &passed, found, options, by).await?;

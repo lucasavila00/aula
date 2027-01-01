@@ -5,8 +5,10 @@
 
 use std::io;
 
-use aula_cloud_git::{Error, Merged, Publish, Refs, Repositories, Repository, Version};
-use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed};
+use aula_cloud_git::{
+    Merged, NewVersion, Refs, Repositories, Repository, RepositoryError, Version,
+};
+use aula_cloud_rules::git::{CodeEntryKind, CommitId, FolderEntry, Squashed};
 use aula_cloud_rules::s2s::NewestCommits;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
@@ -144,7 +146,7 @@ impl ProjectGit {
     pub(crate) async fn publish(
         &self,
         project: &ProjectId,
-        publish: &Publish<'_>,
+        publish: &NewVersion<'_>,
     ) -> Result<Result<(), String>, Failure> {
         refused(reading(|| self.0.publish(project.repository(), publish)))
     }
@@ -195,11 +197,11 @@ fn newest(git: &Repository, squashed: &[Squashed], most: usize) -> io::Result<Ne
 }
 
 /// Splits why git refuses a change from an error.
-fn refused<T>(done: Result<T, Error>) -> Result<Result<T, String>, Failure> {
+fn refused<T>(done: Result<T, RepositoryError>) -> Result<Result<T, String>, Failure> {
     match done {
         Ok(done) => Ok(Ok(done)),
-        Err(Error::Refused(why)) => Ok(Err(why)),
-        Err(Error::Failed(error)) => Err(error.into()),
+        Err(RepositoryError::Refused(why)) => Ok(Err(why)),
+        Err(RepositoryError::Failed(error)) => Err(error.into()),
     }
 }
 
@@ -214,7 +216,7 @@ fn add_paths(
     let Some(mut entries) = git.tree(tree)? else { return Ok(false) };
     entries
         .sort_by_cached_key(|entry| (entry.kind != CodeEntryKind::Tree, entry.name.to_lowercase()));
-    for Entry { name, id, kind, .. } in entries {
+    for FolderEntry { name, id, kind, .. } in entries {
         match kind {
             CodeEntryKind::Tree => {
                 add_paths(git, &id, &format!("{folder}{name}/"), paths)?;

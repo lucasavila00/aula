@@ -21,7 +21,7 @@ pub enum Cache {
 
 /// What a row does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub enum RouteKind {
     /// It shows a page of the web app.
     Page,
     /// It changes something from a page of the web app.
@@ -35,7 +35,7 @@ pub struct Route<N: 'static, W: 'static> {
     /// The name of its constant.
     pub name: N,
     /// What it does.
-    pub kind: Kind,
+    pub kind: RouteKind,
     /// [`ANY`]: each method.
     pub methods: &'static [Method],
     /// The pattern of the path.
@@ -183,7 +183,7 @@ macro_rules! routes {
         $($(const _: () = {
             let row = &ROUTES[Name::$name as usize];
             assert!(
-                matches!(row.kind, $crate::Kind::Endpoint)
+                matches!(row.kind, $crate::RouteKind::Endpoint)
                     || matches!(row.cache, $crate::Cache::Nobody),
                 concat!(stringify!($name), ": nobody can keep a page or the answer of an action"),
             );
@@ -238,7 +238,7 @@ macro_rules! routes {
         pub static ROUTES: &[$crate::Route<Name, Who>] = &[$($($crate::Route {
             name: Name::$name,
             kind: $crate::routes!(@kind $($verb)|+:
-                { $crate::Kind::Page } { $crate::Kind::Action } { $crate::Kind::Endpoint }),
+                { $crate::RouteKind::Page } { $crate::RouteKind::Action } { $crate::RouteKind::Endpoint }),
             methods: $crate::routes!(@methods $($verb)|+),
             path: $path,
             who: Who::$who $(($needs))?,

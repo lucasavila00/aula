@@ -15,12 +15,11 @@ use std::{env, fs, thread};
 
 use aula_contract::asset_cache::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 use aula_media::float_wav;
+use cached_dag::Disk;
 
-use crate::command::{Line, read};
+use crate::command::{CommandLine, read};
 use crate::hosted::own_cache;
-use crate::{
-    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, compile,
-};
+use crate::{Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, compile};
 
 /// The number of start orders. Each is a whole build, and most of its time is the start of the isolates with the engine.
 const ORDERS: u64 = 5;
@@ -176,7 +175,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let url = speech_server();
     let command = |args: &[&str]| {
         let args = [args, &["--speech-server", &url]].concat();
-        let Ok(Line::Run(command)) = read(&args.into_iter().map(str::to_owned).collect::<Vec<_>>())
+        let Ok(CommandLine::Run(command)) =
+            read(&args.into_iter().map(str::to_owned).collect::<Vec<_>>())
         else {
             panic!("a command")
         };

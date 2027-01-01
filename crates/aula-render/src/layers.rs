@@ -10,7 +10,7 @@ use aula_mobject::shapes::rectangle;
 use aula_scene::{Behind, Recorder, Recording};
 use aula_stage::Chapter;
 use aula_timing::SayPart;
-use aula_timing::narration::{Cue, Narration, Word};
+use aula_timing::narration::{Narration, NarrationCue, Word};
 
 use crate::{ClipPicture, Player};
 
@@ -23,7 +23,7 @@ macro_rules! here {
 /// The player of chapter 1 of `count` (10 s, with the intro in the count): a white logo in screen
 /// space at the left, and a red box in world space in the middle, which has a higher `z_index`.
 fn chapter(count: usize) -> Player {
-    let cue = |text: &str, speech_start, end, words| Cue {
+    let cue = |text: &str, speech_start, end, words| NarrationCue {
         text: text.into(),
         speech_start,
         end,

@@ -1,7 +1,7 @@
 //! The MP4 files of the videos: the options of a file, and its place in the bucket. `docs/contracts/stored-data.md` has the
 //! table.
 
-use aula_cloud_rules::Captions;
+use aula_cloud_rules::DownloadCaptions;
 use aula_voices::voice;
 use sqlx::PgExecutor;
 
@@ -10,7 +10,7 @@ use crate::bucket::Bucket;
 use crate::tasks::TaskId;
 
 /// The options of a file.
-pub struct Options {
+pub struct DownloadOptions {
     /// The id of the voice.
     pub narrator: String,
     /// The lines of the picture.
@@ -18,17 +18,17 @@ pub struct Options {
     /// The frames of a second.
     pub fps: i64,
     /// Where the captions are.
-    pub captions: Captions,
+    pub captions: DownloadCaptions,
 }
 
-impl Options {
+impl DownloadOptions {
     /// The options for a person: `George, 1080p, 60 fps`.
     pub fn text(&self) -> String {
         let Self { narrator, height, fps, captions } = self;
         let captions = match captions {
-            Captions::Track => "",
-            Captions::Picture => ", captions in the picture",
-            Captions::Off => ", no captions",
+            DownloadCaptions::Track => "",
+            DownloadCaptions::Picture => ", captions in the picture",
+            DownloadCaptions::Off => ", no captions",
         };
         format!("{}, {height}p, {fps} fps{captions}", voice_name(narrator))
     }
@@ -45,20 +45,20 @@ fn voice_name(id: &str) -> String {
 }
 
 /// The text of the column `captions`.
-pub const fn column(captions: Captions) -> &'static str {
+pub const fn column(captions: DownloadCaptions) -> &'static str {
     match captions {
-        Captions::Track => "track",
-        Captions::Picture => "picture",
-        Captions::Off => "off",
+        DownloadCaptions::Track => "track",
+        DownloadCaptions::Picture => "picture",
+        DownloadCaptions::Off => "off",
     }
 }
 
 /// The captions of the column `captions`.
-pub fn captions(column: &str) -> Captions {
+pub fn captions(column: &str) -> DownloadCaptions {
     match column {
-        "picture" => Captions::Picture,
-        "off" => Captions::Off,
-        _ => Captions::Track,
+        "picture" => DownloadCaptions::Picture,
+        "off" => DownloadCaptions::Off,
+        _ => DownloadCaptions::Track,
     }
 }
 

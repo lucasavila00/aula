@@ -48,7 +48,7 @@ pub struct Push {
 
 /// Who clones or pushes.
 #[derive(Clone, Debug)]
-pub struct Person {
+pub struct GitUser {
     /// The id, for [`Push::by`].
     pub id: String,
     /// The email that the committer of each new commit must have.
@@ -92,7 +92,7 @@ impl<H: GitHost> GitHttp<H> {
     }
 
     /// The answer to a request of `person` to a path of `/git/`.
-    pub async fn answer(self: Arc<Self>, person: Person, request: Request) -> Response {
+    pub async fn answer(self: Arc<Self>, person: GitUser, request: Request) -> Response {
         let (parts, body) = request.into_parts();
         let query = parts.uri.query().unwrap_or_default();
         let found = Exchange::of(parts.method.as_str(), parts.uri.path(), query);
@@ -209,7 +209,7 @@ async fn push<H: GitHost>(
     server: Arc<GitHttp<H>>,
     repository: RepositoryId,
     folder: &Path,
-    Person { id: by, email }: Person,
+    GitUser { id: by, email }: GitUser,
     headers: &HeaderMap,
     body: Body,
 ) -> io::Result<Body> {

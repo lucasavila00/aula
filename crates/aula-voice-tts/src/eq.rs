@@ -34,8 +34,8 @@
 use aula_kernels::{Biquad, Filter, Shape, decibels};
 use serde_json::{Map, Value};
 
-use crate::Error;
-use crate::rate::Rate;
+use crate::EngineError;
+use crate::rate::SampleRate;
 
 /// The key of the equalizer in `student_config`.
 pub(crate) const EQ: &str = "eq";
@@ -45,7 +45,7 @@ const RAMP: f64 = 0.03;
 /// The equalizer of a model.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Equalizer {
-    rate: Rate,
+    rate: SampleRate,
     /// The factor of each sample.
     gain: f64,
     filters: Vec<Biquad>,
@@ -54,7 +54,7 @@ pub(crate) struct Equalizer {
 
 impl Equalizer {
     /// The equalizer of the JSON `eq`, for a voice at `rate`.
-    pub(crate) fn read(eq: &Value, rate: Rate) -> Result<Equalizer, Error> {
+    pub(crate) fn read(eq: &Value, rate: SampleRate) -> Result<Equalizer, EngineError> {
         let eq = Fields::of(EQ.into(), eq)?;
         eq.only(&["gain", "filters", "voiced_filters"])?;
         let gain = decibels(eq.number("gain", "a number", |_| true)?);
@@ -101,14 +101,19 @@ impl Equalizer {
 }
 
 /// The filters of `list`, the JSON of the key `key` of `eq`.
-fn biquads(eq: &Fields, key: &str, list: &Value, rate: Rate) -> Result<Vec<Biquad>, Error> {
+fn biquads(
+    eq: &Fields,
+    key: &str,
+    list: &Value,
+    rate: SampleRate,
+) -> Result<Vec<Biquad>, EngineError> {
     let filters = list.as_array().ok_or_else(|| eq.wrong(key, list, "an array"))?;
     let filters = filters.iter().enumerate();
     filters.map(|(i, filter)| biquad(format!("{EQ}.{key}[{i}]"), filter, rate)).collect()
 }
 
 /// The filter of the JSON `filter`, which is at `path`.
-fn biquad(path: String, filter: &Value, rate: Rate) -> Result<Biquad, Error> {
+fn biquad(path: String, filter: &Value, rate: SampleRate) -> Result<Biquad, EngineError> {
     let filter = Fields::of(path, filter)?;
     let kind = filter.get("type")?;
     let q = || filter.number("q", "a number above 0", |q| q > 0.0);
@@ -139,17 +144,17 @@ struct Fields<'a> {
 }
 
 impl<'a> Fields<'a> {
-    fn of(path: String, value: &'a Value) -> Result<Fields<'a>, Error> {
+    fn of(path: String, value: &'a Value) -> Result<Fields<'a>, EngineError> {
         match value {
             Value::Object(fields) => Ok(Fields { path, fields }),
-            _ => Err(Error::new(format!("the model's config.json: {path} is not an object"))),
+            _ => Err(EngineError::new(format!("the model's config.json: {path} is not an object"))),
         }
     }
 
     /// An error when there is a key that is not in `keys`.
-    fn only(&self, keys: &[&str]) -> Result<(), Error> {
+    fn only(&self, keys: &[&str]) -> Result<(), EngineError> {
         match self.fields.iter().find(|(key, _)| !keys.contains(&key.as_str())) {
-            Some((key, value)) => Err(Error::new(format!(
+            Some((key, value)) => Err(EngineError::new(format!(
                 "the model's config.json has {}.{key} {value}, a setting that the engine does not know",
                 self.path
             ))),
@@ -162,21 +167,26 @@ impl<'a> Fields<'a> {
         self.fields.get(key).filter(|value| !value.is_null())
     }
 
-    fn get(&self, key: &str) -> Result<&'a Value, Error> {
+    fn get(&self, key: &str) -> Result<&'a Value, EngineError> {
         self.find(key).ok_or_else(|| {
-            Error::new(format!("the model's config.json has no {}.{key}", self.path))
+            EngineError::new(format!("the model's config.json has no {}.{key}", self.path))
         })
     }
 
     /// The finite number of `key`, if it `fits`. `want` says what it must be.
-    fn number(&self, key: &str, want: &str, fits: impl Fn(f64) -> bool) -> Result<f64, Error> {
+    fn number(
+        &self,
+        key: &str,
+        want: &str,
+        fits: impl Fn(f64) -> bool,
+    ) -> Result<f64, EngineError> {
         let value = self.get(key)?;
         let number = value.as_f64().filter(|&n| n.is_finite() && fits(n));
         number.ok_or_else(|| self.wrong(key, value, want))
     }
 
-    fn wrong(&self, key: &str, value: &Value, want: &str) -> Error {
-        Error::new(format!(
+    fn wrong(&self, key: &str, value: &Value, want: &str) -> EngineError {
+        EngineError::new(format!(
             "the model's config.json has {}.{key} {value}; it must be {want}",
             self.path
         ))

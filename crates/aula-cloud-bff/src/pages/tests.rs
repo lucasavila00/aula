@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-use aula_cloud_git::Publish;
+use aula_cloud_git::NewVersion;
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_rules::git::{CommitId, RepositoryId};
 use aula_cloud_rules::s2s::OneCommit;
@@ -332,7 +332,7 @@ impl Install {
     }
 
     /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
-    async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
+    async fn publishes(&self, project: &RepositoryId, publish: &NewVersion<'_>) -> String {
         let project = ProjectId::of(project.clone());
         support::publish(&self.git_build, &project, publish).await;
         let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
@@ -668,7 +668,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["project"]["counts"], json!({ "playlists": 0, "videos": 0 }));
     assert_eq!(props["location"], json!(null));
 
-    let publish = Publish {
+    let publish = NewVersion {
         draft: "ana/bonds",
         commit: &CommitId::parse(&first).unwrap(),
         title: "Bonds",
@@ -2232,7 +2232,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
 async fn the_number_of_open_drafts() {
     let install = Install::new().await;
     let finance = install.finance().await;
-    let publish = Publish {
+    let publish = NewVersion {
         draft: "ana/published",
         commit: &CommitId::parse(&install.commit("ana/published", "published").await).unwrap(),
         title: "Published",
@@ -2381,7 +2381,7 @@ async fn the_addresses_of_a_project() {
     let install = Install::new().await;
     let finance = install.finance().await;
     let draft = install.commit("ana/bonds", "first").await;
-    let publish = Publish {
+    let publish = NewVersion {
         draft: "ana/bonds",
         commit: &CommitId::parse(&draft).unwrap(),
         title: "Bonds",
@@ -3078,7 +3078,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
 
     // Ana pushes the first draft, and Bruno publishes it.
     let first = install.commit("ana/bonds", "first").await;
-    let publish = Publish {
+    let publish = NewVersion {
         draft: "ana/bonds",
         commit: &CommitId::parse(&first).unwrap(),
         title: "Bonds",

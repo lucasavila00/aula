@@ -6,7 +6,7 @@ use aula_mobject::color::BLACK;
 use aula_stage::Chapter;
 use aula_timing::SayPart;
 use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{NarrationCue, Word};
 use aula_timing::pace::{Pace, PaceParagraph, PaceStretch};
 
 /// 24 kHz: 400 samples a frame at 60 frames a second.
@@ -21,13 +21,13 @@ fn line(n: u32) -> Location {
 }
 
 /// A cue whose words start at `starts` (seconds), with its speech from the first word to `end`.
-fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
+fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> NarrationCue {
     let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
         .map(|(text, &s)| Word { text: text.into(), start: at(s) })
         .collect();
-    Cue {
+    NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken,

@@ -2,7 +2,7 @@
 //! from the script when it is not narrated.
 
 use aula_contract::NarrationLanguage;
-use aula_timing::narration::{Cue, Narration, Sentence, Spoken, Word};
+use aula_timing::narration::{Narration, NarrationCue, Sentence, Spoken, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_timing::{ChapterText, Clock};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 /// What a cue of the narration script is: it sets the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Kind {
+pub enum CueKind {
     /// The title of the video: the card of the intro.
     Title,
     /// A chapter heading.
@@ -22,28 +22,28 @@ pub enum Kind {
 
 /// One cue of the narration script.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Line {
+pub struct ScriptLine {
     /// The text as written: the word times are on its words ([`aula_timing::words`]).
     pub text: String,
     /// The words that the narrator speaks, one for each word of `text`, and none for a cue that is not [spoken](Self::spoken): each `pronounce` word
     /// and each word of the project lexicon is in the inline form (`[word](/phonemes/)`). The narrator gives the start of each.
     pub words: Vec<String>,
     /// What it is.
-    pub kind: Kind,
-    /// Whether the narrator speaks it. The theme decides it for the cards ([`Options`]), and a paragraph is always spoken. A cue
-    /// that nobody speaks has a text and a time, and no words and no sentences. On its clock, [`Cue::has_speech`] has the answer.
+    pub kind: CueKind,
+    /// Whether the narrator speaks it. The theme decides it for the cards ([`ScriptOptions`]), and a paragraph is always spoken. A cue
+    /// that nobody speaks has a text and a time, and no words and no sentences. On its clock, [`NarrationCue::has_speech`] has the answer.
     pub spoken: bool,
     /// Seconds of silence after it, from its last sound to the first sound of the next cue: 1 after the title and the
-    /// last paragraph of a chapter, 1.5 after a heading, 1.1 after a card that nobody speaks, and the pause between paragraphs of [`Options`] after each other one. A paragraph can have
+    /// last paragraph of a chapter, 1.5 after a heading, 1.1 after a card that nobody speaks, and the pause between paragraphs of [`ScriptOptions`] after each other one. A paragraph can have
     /// its own pause in place of these. The last cue of the video has none. The
     /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so it
-    /// is [`Options::SMALLEST`] or more.
+    /// is [`ScriptOptions::SMALLEST`] or more.
     pub pause: f64,
     /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
     /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
     /// sound of one to the first sound of the next.
     pub sentences: Vec<usize>,
-    /// Seconds between two sentences of the cue (the pause between sentences of [`Options`]).
+    /// Seconds between two sentences of the cue (the pause between sentences of [`ScriptOptions`]).
     pub sentence_pause: f64,
 }
 
@@ -62,19 +62,19 @@ const CHAPTER_GAP: f64 = 1.0;
 
 /// The options of `theme.narration` that decide the script. A pause is in seconds, from the last sound to the next first sound.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Options {
+pub struct ScriptOptions {
     /// Whether the narrator speaks the title of the video (`speakTitle`).
     pub speak_title: bool,
     /// Whether the narrator speaks the heading of each chapter (`speakHeadings`).
     pub speak_headings: bool,
     /// The pause between two paragraphs of a chapter (`paragraphPauseSeconds`).
     pub paragraph_pause: f64,
-    /// The pause between two sentences of a cue (`sentencePauseSeconds`): the narrator puts it ([`Line::words`] are spoken as
+    /// The pause between two sentences of a cue (`sentencePauseSeconds`): the narrator puts it ([`ScriptLine::words`] are spoken as
     /// one).
     pub sentence_pause: f64,
 }
 
-impl Options {
+impl ScriptOptions {
     /// Those of the default theme.
     pub const DEFAULT: Self =
         Self { speak_title: true, speak_headings: true, paragraph_pause: 2.0, sentence_pause: 1.0 };
@@ -82,19 +82,19 @@ impl Options {
     pub const SMALLEST: f64 = LEAD_MARGIN + TRAIL_MARGIN;
 }
 
-impl Line {
+impl ScriptLine {
     /// The cue with no pauses: [`pace`] sets them.
-    fn new(text: String, words: Vec<String>, kind: Kind) -> Line {
+    fn new(text: String, words: Vec<String>, kind: CueKind) -> ScriptLine {
         let sentences = crate::sentences::sentence_starts(&aula_timing::words(&text));
-        Line { text, words, kind, spoken: true, pause: 0.0, sentences, sentence_pause: 0.0 }
+        ScriptLine { text, words, kind, spoken: true, pause: 0.0, sentences, sentence_pause: 0.0 }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
-    fn plain(text: String, kind: Kind) -> Line {
+    fn plain(text: String, kind: CueKind) -> ScriptLine {
         let words = aula_timing::words(&text).into_iter().map(str::to_string).collect();
-        let mut line = [Line::new(text, words, kind)];
-        set_pauses(&mut line, Options::DEFAULT);
+        let mut line = [ScriptLine::new(text, words, kind)];
+        set_pauses(&mut line, ScriptOptions::DEFAULT);
         let [line] = line;
         line
     }
@@ -120,10 +120,10 @@ impl Text {
 
     /// The cue of a card (the title or a heading). When the narrator speaks it, it ends with a period when the written text
     /// has no final mark.
-    fn card(mut self, kind: Kind, spoken: bool) -> Line {
+    fn card(mut self, kind: CueKind, spoken: bool) -> ScriptLine {
         self.text = self.text.trim().to_string();
         if !spoken {
-            return Line { spoken, words: vec![], sentences: vec![], ..self.line(kind) };
+            return ScriptLine { spoken, words: vec![], sentences: vec![], ..self.line(kind) };
         }
         if !self.text.is_empty() && !crate::sentences::ends_sentence(&self.text) {
             self.text.push('.');
@@ -134,8 +134,8 @@ impl Text {
         self.line(kind)
     }
 
-    fn line(self, kind: Kind) -> Line {
-        Line::new(self.text, self.words, kind)
+    fn line(self, kind: CueKind) -> ScriptLine {
+        ScriptLine::new(self.text, self.words, kind)
     }
 }
 
@@ -163,17 +163,17 @@ impl Texts {
 /// The narration script of a video, one list of cues for each of `chapters`, the intro first: its card (the title of the
 /// video, or the heading) and the text of each paragraph. `options` says
 /// which cards are spoken, and sets the pause after each paragraph with no pause of its own.
-pub fn script(chapters: Vec<Texts>, options: Options) -> Vec<Vec<Line>> {
+pub fn script(chapters: Vec<Texts>, options: ScriptOptions) -> Vec<Vec<ScriptLine>> {
     let mut out = Vec::new();
     let mut own: Vec<Vec<Option<f64>>> = Vec::new();
     for (number, Texts { heading, paragraphs }) in chapters.into_iter().enumerate() {
         own.push(std::iter::once(None).chain(paragraphs.iter().map(|p| p.pause)).collect());
         let (kind, spoken) = match number {
-            0 => (Kind::Title, options.speak_title),
-            _ => (Kind::Heading, options.speak_headings),
+            0 => (CueKind::Title, options.speak_title),
+            _ => (CueKind::Heading, options.speak_headings),
         };
         let mut lines = vec![heading.card(kind, spoken)];
-        lines.extend(paragraphs.into_iter().map(|p| p.line(Kind::Paragraph)));
+        lines.extend(paragraphs.into_iter().map(|p| p.line(CueKind::Paragraph)));
         out.push(lines);
     }
     pace(&mut out, &own, options);
@@ -181,7 +181,7 @@ pub fn script(chapters: Vec<Texts>, options: Options) -> Vec<Vec<Line>> {
 }
 
 /// Sets the pauses of each cue of `chapters` from the `options` of the theme and the own pause of each cue.
-fn pace(chapters: &mut [Vec<Line>], own: &[Vec<Option<f64>>], options: Options) {
+fn pace(chapters: &mut [Vec<ScriptLine>], own: &[Vec<Option<f64>>], options: ScriptOptions) {
     for (lines, own) in chapters.iter_mut().zip(own) {
         set_pauses(lines, options);
         if let Some(last) = lines.last_mut().filter(|last| last.spoken) {
@@ -197,13 +197,13 @@ fn pace(chapters: &mut [Vec<Line>], own: &[Vec<Option<f64>>], options: Options) 
 }
 
 /// Sets the pauses of each of `lines`, as if a cue came after it in its chapter.
-fn set_pauses(lines: &mut [Line], options: Options) {
+fn set_pauses(lines: &mut [ScriptLine], options: ScriptOptions) {
     for line in lines {
         line.pause = match line.kind {
             _ if !line.spoken => SILENT_CARD_PAUSE,
-            Kind::Title => CHAPTER_GAP,
-            Kind::Heading => HEADING_PAUSE,
-            Kind::Paragraph => options.paragraph_pause,
+            CueKind::Title => CHAPTER_GAP,
+            CueKind::Heading => HEADING_PAUSE,
+            CueKind::Paragraph => options.paragraph_pause,
         };
         line.sentence_pause = options.sentence_pause;
     }
@@ -211,7 +211,7 @@ fn set_pauses(lines: &mut [Line], options: Options) {
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
 /// speaks the words of `lines[i]`; the caller gives as many, and that of a line that is not
-/// [spoken](Line::spoken) is not read). Start i is the start of written
+/// [spoken](ScriptLine::spoken) is not read). Start i is the start of written
 /// word i ([`aula_timing::words`] of the text). Each cue is its speech and its pause, one
 /// after the other from sample 0; the audio ends after the pause of the last cue. The pause is
 /// from the last sound of a speech to the first sound of the next. A speech with sentence starts
@@ -222,7 +222,11 @@ fn set_pauses(lines: &mut [Line], options: Options) {
 /// after the last cue is in this chapter.
 /// The caller puts the samples of each speech at its `speech_start`. A speech with
 /// another number of starts than its words is an error.
-pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
+pub fn narration(
+    lines: &[ScriptLine],
+    spoken: &[Spoken],
+    sample_rate: f64,
+) -> Result<Narration, String> {
     let clock = Clock { rate: sample_rate, fps: aula_timing::FPS };
     // The margins of a speech, in samples: none when it has no sentence starts.
     let margins = |speech: &Spoken| match speech.sentences {
@@ -281,7 +285,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .into_iter()
                 .collect(),
         };
-        cues.push(Cue {
+        cues.push(NarrationCue {
             text: line.text.clone(),
             spoken: speech.spoken,
             speech_start,
@@ -327,7 +331,7 @@ fn chars_per_second(language: NarrationLanguage) -> f64 {
 /// each cue that is spoken has the speed of the voice of the language, with its pause between two sentences, and no word times
 /// and no margins: so a chapter has the length of its narration. It is for [`estimate_seconds`] and for tests: a video has the
 /// times of a voice.
-pub fn estimate(lines: &[Line], language: NarrationLanguage) -> Narration {
+pub fn estimate(lines: &[ScriptLine], language: NarrationLanguage) -> Narration {
     let chars_per_second = chars_per_second(language);
     let spoken: Vec<Spoken> = lines
         .iter()
@@ -347,9 +351,9 @@ pub fn estimate(lines: &[Line], language: NarrationLanguage) -> Narration {
 
 /// The seconds of the narration of a video, from the script `chapters`: the [`estimate`] of each chapter, with 1 second or
 /// more for each sentence.
-pub fn estimate_seconds(chapters: &[Vec<Line>], language: NarrationLanguage) -> f64 {
+pub fn estimate_seconds(chapters: &[Vec<ScriptLine>], language: NarrationLanguage) -> f64 {
     let chars_per_second = chars_per_second(language);
-    let missing = |line: &Line| -> f64 {
+    let missing = |line: &ScriptLine| -> f64 {
         let words = aula_timing::words(&line.text);
         let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
         let sentence = |(&start, end): (&usize, usize)| {
@@ -358,7 +362,7 @@ pub fn estimate_seconds(chapters: &[Vec<Line>], language: NarrationLanguage) -> 
         };
         line.sentences.iter().zip(ends).map(sentence).sum()
     };
-    let chapter = |lines: &Vec<Line>| {
+    let chapter = |lines: &Vec<ScriptLine>| {
         let estimate = estimate(lines, language);
         estimate.end as f64 / ESTIMATE_RATE + lines.iter().map(missing).sum::<f64>()
     };
@@ -369,8 +373,8 @@ pub fn estimate_seconds(chapters: &[Vec<Line>], language: NarrationLanguage) -> 
 mod tests {
     use super::*;
 
-    fn line(text: &str, kind: Kind) -> Line {
-        Line::plain(text.into(), kind)
+    fn line(text: &str, kind: CueKind) -> ScriptLine {
+        ScriptLine::plain(text.into(), kind)
     }
 
     #[test]
@@ -394,14 +398,15 @@ mod tests {
                 embeds: vec![],
             }],
         };
-        let chapters = script(vec![titled("Lines!"), Texts::written(&text)], Options::DEFAULT);
+        let chapters =
+            script(vec![titled("Lines!"), Texts::written(&text)], ScriptOptions::DEFAULT);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
             texts,
             [vec!["Lines!"], vec!["A line.", "A line ends there. It then restarts."]]
         );
-        assert_eq!(chapters[1][1].kind, Kind::Paragraph);
+        assert_eq!(chapters[1][1].kind, CueKind::Paragraph);
         // The intro is a chapter of its own: its pause is the gap between chapters.
         assert_eq!(chapters[0][0].pause, CHAPTER_GAP);
         assert_eq!(chapters[1][1].pause, 0.0);
@@ -414,7 +419,7 @@ mod tests {
 
     /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter),
     /// with the pauses `set`.
-    fn pauses(chapters: &[usize], set: Options) -> Vec<Vec<f64>> {
+    fn pauses(chapters: &[usize], set: ScriptOptions) -> Vec<Vec<f64>> {
         use aula_diagnostic::Location;
         use aula_timing::{ParagraphText, Say};
         let at = Location::new("a.ts", 4, 3);
@@ -448,7 +453,7 @@ mod tests {
         // An intro with only the title, a chapter of two paragraphs, a chapter of only a heading, and a last
         // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
         // and the last cue of the video has none.
-        let set = Options::DEFAULT;
+        let set = ScriptOptions::DEFAULT;
         assert_eq!(
             pauses(&[2, 0, 1], set),
             [vec![1.0], vec![1.5, 2.0, 1.0], vec![1.0], vec![1.5, 0.0]]
@@ -459,10 +464,10 @@ mod tests {
 
     #[test]
     fn a_paragraph_has_the_set_pause_and_the_other_cues_keep_theirs() {
-        let set = Options { paragraph_pause: 3.25, ..Options::DEFAULT };
+        let set = ScriptOptions { paragraph_pause: 3.25, ..ScriptOptions::DEFAULT };
         // The last cue of a chapter has the gap between chapters, with a longer and with a shorter pause of the theme.
         assert_eq!(pauses(&[2, 1], set), [vec![1.0], vec![1.5, 3.25, 1.0], vec![1.5, 0.0]]);
-        let short = Options { paragraph_pause: 0.25, ..Options::DEFAULT };
+        let short = ScriptOptions { paragraph_pause: 0.25, ..ScriptOptions::DEFAULT };
         assert_eq!(pauses(&[2, 1], short), [vec![1.0], vec![1.5, 0.25, 1.0], vec![1.5, 0.0]]);
     }
 
@@ -470,7 +475,7 @@ mod tests {
     fn the_hook_comes_1_second_after_the_title_and_the_gap_between_chapters_is_after_the_hook() {
         let chapter =
             |text: &str| Texts { paragraphs: vec![Text::written("A line.")], ..titled(text) };
-        let chapters = script(vec![chapter("Title"), chapter("Heading")], Options::DEFAULT);
+        let chapters = script(vec![chapter("Title"), chapter("Heading")], ScriptOptions::DEFAULT);
         let pauses: Vec<Vec<f64>> =
             chapters.iter().map(|c| c.iter().map(|l| l.pause).collect()).collect();
         assert_eq!(pauses, [vec![1.0, 1.0], vec![1.5, 0.0]]);
@@ -485,7 +490,7 @@ mod tests {
             ..Default::default()
         };
         let texts = [chapter(&[Some(5.0), None, Some(0.0), Some(0.5)]), chapter(&[Some(5.0)])];
-        let set = Options { paragraph_pause: 3.0, ..Options::DEFAULT };
+        let set = ScriptOptions { paragraph_pause: 3.0, ..ScriptOptions::DEFAULT };
         let made: Vec<Vec<f64>> = script(
             [titled("Title")].into_iter().chain(texts.iter().map(Texts::written)).collect(),
             set,
@@ -500,7 +505,7 @@ mod tests {
     #[test]
     fn the_estimate_starts_at_once_and_has_one_speed() {
         let n = estimate(
-            &[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)],
+            &[line("Next.", CueKind::Heading), line("A line.", CueKind::Paragraph)],
             NarrationLanguage::En,
         );
         // The speech of the heading at once, then the pause after it (1.5 s). An estimate has no margins.
@@ -516,7 +521,7 @@ mod tests {
 
     #[test]
     fn the_estimate_has_the_pause_between_sentences() {
-        let mut one = line("It runs. Then it stops. Done.", Kind::Paragraph);
+        let mut one = line("It runs. Then it stops. Done.", CueKind::Paragraph);
         assert_eq!(one.sentences, [0, 2, 5]);
         one.sentence_pause = 0.75;
         let n = estimate(&[one], NarrationLanguage::En);
@@ -527,7 +532,7 @@ mod tests {
 
     #[test]
     fn a_narration_puts_each_speech_after_the_pause_of_the_cue_before() {
-        let lines = [line("Next.", Kind::Title), line("A line.", Kind::Paragraph)];
+        let lines = [line("Next.", CueKind::Title), line("A line.", CueKind::Paragraph)];
         let spoken = [
             Spoken { samples: 1000, spoken: None, words: Some(vec![0]), sentences: Some(vec![0]) },
             Spoken {
@@ -560,15 +565,15 @@ mod tests {
     fn cards(speak_title: bool, speak_headings: bool) -> [Narration; 2] {
         let heading = Text::written("It runs. Then stops");
         let chapter = Texts { heading, paragraphs: vec![Text::written("A line.")] };
-        let options = Options { speak_title, speak_headings, ..Options::DEFAULT };
+        let options = ScriptOptions { speak_title, speak_headings, ..ScriptOptions::DEFAULT };
         let chapters = script(vec![titled("A title"), chapter], options);
         // A speech of 850 samples, with the margin of 150 samples before its first sound.
-        let speech = |line: &Line| {
+        let speech = |line: &ScriptLine| {
             let starts = |count: usize| Some((0..count as i64).map(|n| 150 + n).collect());
             let (words, sentences) = (starts(line.words.len()), starts(line.sentences.len()));
             Spoken { samples: 850, spoken: Some(line.words.len()), words, sentences }
         };
-        let made = |lines: &Vec<Line>| {
+        let made = |lines: &Vec<ScriptLine>| {
             narration(lines, &lines.iter().map(speech).collect::<Vec<_>>(), 1000.0).unwrap()
         };
         [made(&chapters[0]), made(&chapters[1])]
@@ -610,7 +615,7 @@ mod tests {
 
     #[test]
     fn a_narration_has_the_start_of_each_sentence_and_needs_all_the_starts() {
-        let lines = [line("It runs. Then stops.", Kind::Paragraph)];
+        let lines = [line("It runs. Then stops.", CueKind::Paragraph)];
         let made = |words: usize, sentences: usize| {
             let spoken = Spoken {
                 samples: 4000,
@@ -645,9 +650,9 @@ mod tests {
             sentences: Some(vec![0]),
         };
         for (pause, heard) in [(2.0, 2.0), (1.0, 1.0), (0.35, 0.35), (0.25, 0.35), (0.0, 0.35)] {
-            let mut first = line("A line.", Kind::Paragraph);
+            let mut first = line("A line.", CueKind::Paragraph);
             first.pause = pause;
-            let lines = [first, line("A line.", Kind::Paragraph)];
+            let lines = [first, line("A line.", CueKind::Paragraph)];
             let n = narration(&lines, &[spoken(), spoken()], 1000.0).unwrap();
             let last_sound = n.cues[0].speech_start + 650;
             let next_sound = n.cues[1].speech_start + 150;
@@ -659,12 +664,12 @@ mod tests {
 
     /// The narration of the one paragraph cue `paragraph`, with word i of the narrator at
     /// second i.
-    fn narrated(paragraph: Text) -> (Line, Narration) {
+    fn narrated(paragraph: Text) -> (ScriptLine, Narration) {
         let heading = Text { words: vec!["[Files](/fˈIlz/)".into()], ..Text::written("Files") };
         let title = Texts { heading, paragraphs: vec![] };
         let chapter = Texts { heading: Text::written("Sizes"), paragraphs: vec![paragraph] };
         // The title has a reading (the project lexicon).
-        let chapters = script(vec![title, chapter], Options::DEFAULT);
+        let chapters = script(vec![title, chapter], ScriptOptions::DEFAULT);
         assert_eq!(chapters[0][0].text, "Files.");
         assert_eq!(chapters[0][0].words, ["[Files](/fˈIlz/)."]);
         // The word time of the title is on its written word.
@@ -713,7 +718,7 @@ mod tests {
 
     #[test]
     fn an_empty_title_or_heading_does_not_become_a_lone_stop() {
-        let chapters = script(vec![Texts::default(), Texts::default()], Options::DEFAULT);
+        let chapters = script(vec![Texts::default(), Texts::default()], ScriptOptions::DEFAULT);
         assert_eq!(chapters[0][0].text, "");
         assert!(chapters[0][0].words.is_empty());
         assert_eq!(chapters[1][0].text, "");

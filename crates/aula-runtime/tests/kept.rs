@@ -14,7 +14,8 @@ use crate::seen::Seen;
 use crate::steps::modules;
 use crate::support::{TestHost, host, kept as kept_of, new_kept, program};
 use aula_runtime::command::{Command, CommandName};
-use aula_runtime::{Disk, Kept, Module, Program, RunError, RunStop};
+use aula_runtime::{Kept, Module, Program, RunError, RunStop};
+use cached_dag::Disk;
 
 /// The first run compiles the module, and the next one finds it. A run with another `Kept` does not.
 #[test]

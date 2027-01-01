@@ -4,7 +4,7 @@
 use aula_cloud_contract::*;
 use aula_cloud_rules::Role;
 use aula_contract::PLAYER_FOLDER;
-use aula_inertia::{Cache, Kind, Route};
+use aula_inertia::{Cache, Route, RouteKind};
 use axum::http::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -309,8 +309,8 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 6] {
     const NO: StatusCode = StatusCode::FORBIDDEN;
     const NONE: StatusCode = StatusCode::NOT_FOUND;
     let passed = match route.kind {
-        Kind::Page | Kind::Endpoint => StatusCode::OK,
-        Kind::Action => StatusCode::BAD_REQUEST,
+        RouteKind::Page | RouteKind::Endpoint => StatusCode::OK,
+        RouteKind::Action => StatusCode::BAD_REQUEST,
     };
     let open = |open: bool| if open { passed } else { StatusCode::NOT_FOUND };
     match route.who {
@@ -329,7 +329,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 6] {
             [stranger, passed, passed, passed, passed, open(public)]
         }
         Who::Person => {
-            assert_ne!(route.kind, Kind::Action, "{:?}", route.name);
+            assert_ne!(route.kind, RouteKind::Action, "{:?}", route.name);
             [SIGN_IN, passed, passed, passed, passed, NONE]
         }
         Who::EachRole => {
@@ -567,7 +567,7 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
-            if route.kind != Kind::Page || !route.path.contains("{address}") {
+            if route.kind != RouteKind::Page || !route.path.contains("{address}") {
                 continue;
             }
             pages += 1;

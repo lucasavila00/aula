@@ -30,7 +30,7 @@ import type {
   ProjectRow,
   ProjectSettingsProps,
   PublishedVideo,
-  Version,
+  PublishedVersion,
   Revision,
   RunRow,
   VersionRow,
@@ -914,7 +914,7 @@ export const codeLongNames: CodeProps = {
 };
 
 // The History tab and the page of a version.
-const version = (number: number, publishedBy: string, date: string): Version => ({
+const version = (number: number, publishedBy: string, date: string): PublishedVersion => ({
   number,
   draft: `${publishedBy.split("@")[0] ?? "ana"}-version-${String(number)}-1219`,
   source: DEMO_FEATURE,
@@ -922,7 +922,7 @@ const version = (number: number, publishedBy: string, date: string): Version => 
   date,
   commit: DEMO_MAIN,
 });
-const versionRow = (one: Version, draftName: string, summary: string): VersionRow => ({
+const versionRow = (one: PublishedVersion, draftName: string, summary: string): VersionRow => ({
   ...one,
   draftName,
   summary,

@@ -2,7 +2,7 @@ use super::*;
 
 /// The text of each line that is not written, with `-- <step>` for the start of a step and `!` before an error.
 fn texts(log: &Log) -> Vec<String> {
-    let text = |Line { step, text, error, .. }| match text {
+    let text = |StoredLogLine { step, text, error, .. }| match text {
         Some(text) => format!("{}{text}", if error { "! " } else { "" }),
         None => format!("-- {step}"),
     };

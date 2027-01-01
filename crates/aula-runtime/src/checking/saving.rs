@@ -22,7 +22,7 @@ use aula_contract::{
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
 use aula_narration::cue::{CueTime, MeasuredCue, joined};
-use aula_narration::script::{Cue, SpokenSentence};
+use aula_narration::script::{ScriptCue, SpokenSentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_timing::timeline::{Time, VideoChapter};
@@ -74,7 +74,11 @@ impl StoredVoice {
     }
 
     /// The time of each of `cues`, those of chapter `chapter`, and the hash of all that [`Self::speech`] gives for them.
-    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<(Vec<CueTime>, Hash), Failed> {
+    pub fn times(
+        &self,
+        chapter: usize,
+        cues: &[ScriptCue],
+    ) -> Result<(Vec<CueTime>, Hash), Failed> {
         let mut hash = Sha256::new();
         let mut all = Vec::with_capacity(cues.len());
         for cue in cues {
@@ -103,8 +107,8 @@ impl StoredVoice {
     }
 
     /// The samples of each of `cues`.
-    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<Vec<f32>>, Failed> {
-        let cue = |cue: &Cue| {
+    pub(super) fn speech(&self, cues: &[ScriptCue]) -> Result<Vec<Vec<f32>>, Failed> {
+        let cue = |cue: &ScriptCue| {
             let sentences = cue.spoken_sentences()?;
             let sentences =
                 sentences.iter().map(|one| self.sentence(one)).collect::<Result<_, _>>()?;
@@ -424,7 +428,7 @@ impl Checking {
         let language = self.project.declared.json.language;
         let Saving { progress, texts, .. } = saving;
         let cues = &video.cues[index];
-        let sentences = cues.iter().map(Cue::spoken_sentences);
+        let sentences = cues.iter().map(ScriptCue::spoken_sentences);
         let sentences = sentences.collect::<Result<Vec<_>, _>>()?.concat();
         let (server, keep) = match &saving.speech {
             Speech::Stored { server, .. } => (server.as_ref(), Keep::Sound),
@@ -665,7 +669,7 @@ impl Checking {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Disk;
+    use cached_dag::Disk;
 
     #[test]
     fn a_saved_picture_has_the_sha_256_of_its_bytes_as_its_name() {

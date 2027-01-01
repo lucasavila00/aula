@@ -4,8 +4,8 @@
 use aula_check::project::ProjectFacts;
 use aula_check::project_rules::project::RunProject;
 use aula_check::steps::{
-    ChapterRead, ChapterStep, DrawingAnswer, ListedVideo, LoadedVideo, ProjectStep, RuleFindings,
-    SceneDrawn,
+    ChapterRead, ChapterStep, DrawingAnswer, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn,
+    UnloadedVideo,
 };
 use aula_check::types::ChapterDrawn;
 use aula_contract::typescript::File;
@@ -17,7 +17,7 @@ fn main() {
     file.add::<ProjectStep<'static>>();
     file.add::<ChapterStep>();
     file.add::<ChapterRead>();
-    file.add::<ListedVideo>();
+    file.add::<UnloadedVideo>();
     file.add::<LoadedVideo>();
     file.add::<DrawingAnswer>();
     file.add::<RuleFindings>();

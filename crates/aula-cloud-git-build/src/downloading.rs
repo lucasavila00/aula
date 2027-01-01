@@ -7,7 +7,7 @@ use crate::runner::{BuildFailure, ExportOptions, export, program};
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, Object};
-use aula_cloud_store::downloads::{self, Options};
+use aula_cloud_store::downloads::{self, DownloadOptions};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::{SITES, file_key};
 use aula_cloud_store::tasks::{DownloadInput, TaskId};
@@ -58,7 +58,7 @@ impl Downloading {
             r#"SELECT site AS "site!" FROM builds WHERE task = $1"#,
             download.build.key(),
         );
-        let Options { narrator, height, fps, captions } = &download.options;
+        let DownloadOptions { narrator, height, fps, captions } = &download.options;
         Ok(Self {
             id: run.task.id,
             site: site.fetch_one(database).await?,

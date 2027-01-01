@@ -99,15 +99,15 @@ pub(crate) fn timeline(drawn: Option<&ChapterTimeline>, text: &ChapterText) -> V
 
 #[cfg(test)]
 mod tests {
-    use aula_script::narration::Options;
+    use aula_script::narration::ScriptOptions;
     use aula_timing::{Clock, FPS};
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
     /// The defaults of the theme of the video.
-    const PAUSES: Options = Options::DEFAULT;
+    const PAUSES: ScriptOptions = ScriptOptions::DEFAULT;
 
     use super::*;
-    use aula_timing::timeline::Clip;
+    use aula_timing::timeline::ChapterClip;
     use aula_timing::{Move, ParagraphText, Say};
 
     fn at() -> Location {
@@ -256,7 +256,7 @@ mod tests {
         let mut p = paragraph(&["A square joins the row.", "Then it grows."], &[(0, "a square")]);
         p.embeds = vec![clip()];
         let text = chapter(vec![p]);
-        let played = Clip {
+        let played = ChapterClip {
             path: "clips/demo.mp4".into(),
             image: None,
             kind: aula_timing::EmbedKind::Video,

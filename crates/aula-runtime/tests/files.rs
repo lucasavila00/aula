@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind};
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use aula_runtime::{Files, Folders, Kind};
+use aula_runtime::{FileKind, Files, Folders};
 
 fn folders(root: &Path) -> Folders {
     Folders::open([root]).expect("the folder opens")
@@ -50,13 +50,19 @@ fn a_run_uses_the_files_of_its_folders() {
         entries
     };
     let entry = |name: &str, kind| (name.to_owned(), kind);
-    let links =
-        [entry("dangling", Kind::Link), entry("link", Kind::Link), entry("loop", Kind::Link)];
-    assert_eq!(list(&one), [&[entry("a", Kind::Folder)], &links[..]].concat());
-    assert_eq!(list(&one.join("link")), [entry("large", Kind::File), entry("small", Kind::File)]);
-    assert_eq!(files.stat(&one.join("a/b/small"), true).expect("a file"), (Kind::File, 2));
-    assert_eq!(files.stat(&one.join("link"), true).expect("a folder").0, Kind::Folder);
-    assert_eq!(files.stat(&one.join("link"), false).expect("a link").0, Kind::Link);
+    let links = [
+        entry("dangling", FileKind::Link),
+        entry("link", FileKind::Link),
+        entry("loop", FileKind::Link),
+    ];
+    assert_eq!(list(&one), [&[entry("a", FileKind::Folder)], &links[..]].concat());
+    assert_eq!(
+        list(&one.join("link")),
+        [entry("large", FileKind::File), entry("small", FileKind::File)]
+    );
+    assert_eq!(files.stat(&one.join("a/b/small"), true).expect("a file"), (FileKind::File, 2));
+    assert_eq!(files.stat(&one.join("link"), true).expect("a folder").0, FileKind::Folder);
+    assert_eq!(files.stat(&one.join("link"), false).expect("a link").0, FileKind::Link);
     assert_eq!(kind(files.stat(&one.join("dangling"), true)), Some(ErrorKind::NotFound));
     files.rename(&one.join("a/b/small"), &two.join("moved")).expect("the file moves");
     assert_eq!(files.read(&two.join("moved")).expect("a file"), [1, 2]);
@@ -135,7 +141,7 @@ fn a_run_only_reads_a_folder_that_it_does_not_change() {
     symlink(&outside, inside.join("absolute")).expect("the link is made");
     let files = folders(&inside).and_read(&outside).expect("the folder opens");
     assert_eq!(files.read(&kept).expect("a file"), b"kept");
-    assert_eq!(files.stat(&kept, true).expect("a file"), (Kind::File, 4));
+    assert_eq!(files.stat(&kept, true).expect("a file"), (FileKind::File, 4));
     assert_eq!(files.list(&outside).expect("a folder").len(), 1);
     let to = |path: &str| PathBuf::from(format!("{}/{path}", inside.display()));
     for (at, result) in [

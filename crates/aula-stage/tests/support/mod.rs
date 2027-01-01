@@ -1,7 +1,7 @@
 //! The narration of the tests, and the place of a call.
 
 use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{NarrationCue, Word};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -15,7 +15,7 @@ macro_rules! here {
 /// frame 355.
 pub fn narration() -> Narration {
     let text = "A line ends there. It then restarts.";
-    let cue = |text: &str, speech_start, end, words| Cue {
+    let cue = |text: &str, speech_start, end, words| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken: None,

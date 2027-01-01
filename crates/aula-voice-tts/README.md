@@ -28,9 +28,9 @@ in the module of a page with threads.
 | --- | --- | --- |
 | `Engine`: `new`, `another`, `rate`, `durations`, `speak`, `equalize` | The model of a voice and its work space. `another` has the same weights in memory, for another thread | `InferenceSession` of ONNX Runtime |
 | `tokens::Tokens` | The input of a call: the ids of some phonemes with the pads, and the place that each one came from | The tokenizer of Kokoro |
-| `Options`, `Speech`, `Error` | The words of the sentence and the given lengths; the samples and the lengths; what is wrong with an input or a file | |
+| `SpeechOptions`, `Speech`, `EngineError` | The words of the sentence and the given lengths; the samples and the lengths; what is wrong with an input or a file | |
 | `G2p`, `Engine::check_g2p` | Which phonemes the model learned. Those of another text model are an error | |
-| `Rate` | The sample rate of a model: 24 or 48 kHz | |
+| `SampleRate` | The sample rate of a model: 24 or 48 kHz | |
 | `tokens::is_sound`, `is_stress`, `is_nasal`, `MAX_CALL_PHONEMES` | What each phoneme is, and how many of them a call takes | |
 | `warp`, `WARP_RATE` | The place of each word in the sound of a voice that gives no lengths, from the sound of a voice of aula | `librosa.sequence.dtw` |
 | `weight_file` | The weight file of a release of aula-voice | |

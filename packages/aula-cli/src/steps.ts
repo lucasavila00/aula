@@ -22,7 +22,7 @@ import {
   fault,
   getEngine,
   type Host,
-  type ListedVideo,
+  type UnloadedVideo,
   type LoadedVideo,
   type LoadStep,
   Problems,
@@ -46,7 +46,7 @@ interface StepAnswer {
   value: Either<
     readonly Diagnostic[],
     | ChapterMade["value"]
-    | readonly Either<readonly Diagnostic[], ListedVideo>[]
+    | readonly Either<readonly Diagnostic[], UnloadedVideo>[]
     | readonly Either<readonly Diagnostic[], LoadedVideo>[]
     | DrawingAnswer
     | RuleFindings
@@ -120,7 +120,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     return now;
   };
 
-  const list = (): Either<readonly Diagnostic[], ListedVideo>[] =>
+  const list = (): Either<readonly Diagnostic[], UnloadedVideo>[] =>
     valueOf(loaded).map((each) => {
       if (each._tag === "Left") return each;
       const { localId, theme } = each.right;

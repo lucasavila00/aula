@@ -26,7 +26,7 @@ impl RunState {
 /// Where the captions of an MP4 file are: in a track that the viewer turns on and off, in the picture, or not in the file.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Captions {
+pub enum DownloadCaptions {
     Track,
     Picture,
     Off,

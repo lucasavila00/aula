@@ -16,7 +16,7 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 /// The most that a process can use.
 #[derive(Clone, Copy, Debug)]
-pub struct Limits {
+pub struct ProcessLimits {
     /// The most resident memory in bytes: of the process, and of the processes that it started.
     pub memory: u64,
     /// The most time, if there is one.
@@ -26,7 +26,7 @@ pub struct Limits {
     pub look: Duration,
 }
 
-impl Limits {
+impl ProcessLimits {
     /// Those of `--isolation sandbox` and of `aula export-cloud`, with the most memory `memory` and no most time.
     #[must_use]
     pub fn new(memory: u64) -> Self {
@@ -44,7 +44,11 @@ impl Limits {
 ///
 /// The system does not give the memory of the child: the child is then killed too, because nothing limits it. Or the
 /// system does not kill the child, or does not give its end.
-pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
+pub fn watch(
+    mut child: Child,
+    limits: ProcessLimits,
+    ended: &Receiver<()>,
+) -> io::Result<Option<String>> {
     let over = until_over(child.id(), limits, ended);
     if !matches!(over, Ok(None)) {
         child.kill()?;
@@ -60,7 +64,7 @@ pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Resu
 /// The system does not give the memory of the process.
 pub fn until_over(
     process: u32,
-    limits: Limits,
+    limits: ProcessLimits,
     ended: &Receiver<()>,
 ) -> io::Result<Option<String>> {
     let start = Instant::now();

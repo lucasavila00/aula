@@ -23,7 +23,7 @@ import { predictedWords, programSpeech, savedSentences, spokenList } from "@beff
 import { resolvedVideo, textOf } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
-  type Cue,
+  type ScriptCue,
   cueSpeech,
   narratedChapter,
   narratedChapters,
@@ -135,7 +135,7 @@ const plainVoice = async (language: NarrationLanguage): Promise<PreparedVoice> =
   PreparedVoice.load((url) => tested.assets.wasm(url), withoutEqualizer(await voiceWeights(language)));
 
 /** A cue of one paragraph that says `sentences`, with a second between them. */
-function cueOf(sentences: readonly string[]): Cue {
+function cueOf(sentences: readonly string[]): ScriptCue {
   const words = sentences.map((sentence) => sentence.split(" "));
   const starts = words.map((_, i) => words.slice(0, i).flat().length);
   return {

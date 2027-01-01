@@ -3,13 +3,13 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_cloud_git::{FileLimit, GitHost, GitHttp, Person, Push};
+use aula_cloud_git::{FileLimit, GitHost, GitHttp, GitUser, Push};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
-    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, CONTRACT, Call, ChangesOf, CloseDraft, EMAIL,
-    Log, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree,
-    VersionCommits, answered,
+    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, CONTRACT, Call, ChangesOf, CloseDraftCall,
+    CommitsOf, EMAIL, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile,
+    SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -40,7 +40,7 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, MakeRepository { repository }| async move {
             server.git.create(&id(repository)).await
         }))
-        .merge(on(|server, Log { repository, at }| async move {
+        .merge(on(|server, CommitsOf { repository, at }| async move {
             server.git.read(&id(repository), |git| git.log(&at))
         }))
         .merge(on(|server, OneCommit { repository, branch, commit }| async move {
@@ -65,8 +65,8 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
             server.git.read(&id(repository), |git| git.changes(base.as_ref(), &head))
         }))
         .merge(on(|server, publish: Publish| async move { server.publish(publish).await }))
-        .merge(on(|server, close: CloseDraft| async move {
-            let CloseDraft { repository, draft, commit, person } = close;
+        .merge(on(|server, close: CloseDraftCall| async move {
+            let CloseDraftCall { repository, draft, commit, person } = close;
             server.close_draft(&id(repository), &draft, &commit, &PersonId::of(person)).await
         }))
         .with_state(server.clone())
@@ -127,9 +127,9 @@ async fn of_git(git: Arc<GitHttp<Git>>, request: Request) -> Response {
 }
 
 /// Who clones or pushes.
-fn person(headers: &HeaderMap) -> Option<Person> {
+fn person(headers: &HeaderMap) -> Option<GitUser> {
     let text = |name| Some(std::str::from_utf8(headers.get(name)?.as_bytes()).ok()?.to_owned());
-    Some(Person { id: text(PERSON)?, email: text(EMAIL)? })
+    Some(GitUser { id: text(PERSON)?, email: text(EMAIL)? })
 }
 
 /// The answer of a call that failed. The log has the reason.

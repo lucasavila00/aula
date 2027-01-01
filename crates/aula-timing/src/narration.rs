@@ -56,7 +56,7 @@ pub struct Sentence {
 /// One narration cue: the title, a chapter heading or a paragraph.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Cue {
+pub struct NarrationCue {
     /// The text.
     pub text: String,
     /// The audio sample where it starts: that of its speech.
@@ -67,7 +67,7 @@ pub struct Cue {
     /// `text`, in order. None in an estimate, and with no speech.
     pub words: Vec<Word>,
     /// The number of words that the narrator speaks, after its text normalization: a number is
-    /// its words ("1,024" is four), as the narrator reads it. 0: nobody speaks it ([`Cue::has_speech`]). None when the narrator did not
+    /// its words ("1,024" is four), as the narrator reads it. 0: nobody speaks it ([`NarrationCue::has_speech`]). None when the narrator did not
     /// count them (an estimate): then the words of `text` count.
     pub spoken: Option<usize>,
     /// Where each sentence starts, in order. An estimate has its first sentence only, at the
@@ -75,7 +75,7 @@ pub struct Cue {
     pub sentences: Vec<Sentence>,
 }
 
-impl Cue {
+impl NarrationCue {
     /// Whether the narrator speaks it. A cue with no speech has a time and a text, and no caption.
     #[must_use]
     pub fn has_speech(&self) -> bool {
@@ -93,7 +93,7 @@ pub struct Narration {
     /// The length of the audio in samples: it ends after the pause of the last cue.
     pub end: i64,
     /// The cues of the chapter: its heading (or the title), then its paragraphs.
-    pub cues: Vec<Cue>,
+    pub cues: Vec<NarrationCue>,
 }
 
 impl Narration {
@@ -127,7 +127,7 @@ fn text_weights(text: &str) -> Vec<f64> {
 /// Audio sample where word number `word` of `cue` starts ([`crate::words`] of its text). Past
 /// the last word it is the cue's speech end. With no word timings (an estimate), it is a
 /// character estimate weighted by punctuation.
-pub fn sample_at(cue: &Cue, word: usize) -> i64 {
+pub fn sample_at(cue: &NarrationCue, word: usize) -> i64 {
     if !cue.words.is_empty() {
         return cue.words.get(word).map_or(cue.end, |w| w.start);
     }
@@ -147,8 +147,8 @@ pub fn sample_at(cue: &Cue, word: usize) -> i64 {
 mod tests {
     use super::*;
 
-    fn cue(words: bool) -> Cue {
-        Cue {
+    fn cue(words: bool) -> NarrationCue {
+        NarrationCue {
             text: "A line ends there.".into(),
             spoken: None,
             sentences: vec![],

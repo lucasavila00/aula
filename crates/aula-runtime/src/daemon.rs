@@ -27,13 +27,13 @@
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `Run::in_sandbox` | It takes from a command all that the code must not have of the person. The client calls it. |
-//! | `Permissions` | The files and the addresses that the host gives a command with `Run::sandbox` |
+//! | `CommandRun::in_sandbox` | It takes from a command all that the code must not have of the person. The client calls it. |
+//! | `Permissions` | The files and the addresses that the host gives a command with `CommandRun::sandbox` |
 //! | `watch` | It ends the process of a command that goes over its memory or its time. The process that started it calls it. |
 //!
-//! Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
+//! Only a daemon for one command takes `CommandRun::sandbox`: its memory is the memory of that command.
 //!
-//! `Run::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon shares it between the work of all its
+//! `CommandRun::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon shares it between the work of all its
 //! commands. When the computer or its container has less memory, that number counts. It gets the number at its start and keeps it: a command with another number ends this daemon and starts a new
 //! one. Only `watch` ends a process that goes over the number.
 //!
@@ -41,7 +41,7 @@
 //!
 //! A daemon that ends removes its socket before a client can see that it ends. So a client that connects again finds no
 //! daemon, or a newer one. A daemon never removes the socket of a newer one: it looks at the file under the lock of
-//! `Place::lock`.
+//! `DaemonPlace::lock`.
 //!
 //! ## What a command gets
 //!
@@ -53,7 +53,7 @@
 //!
 //! ## The settings of the computer
 //!
-//! `Config` (`src/daemon/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
+//! `ComputerSettings` (`src/daemon/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
 //! there. The `aula` command reads the file at its start, and stops when it is wrong. The daemon reads it before each cleaning, so
 //! a change needs no restart.
 //!
@@ -72,6 +72,6 @@ mod system;
 mod watch;
 
 pub use commands::Commands;
-pub use config::Config;
+pub use config::ComputerSettings;
 pub use serve::Daemon;
-pub use watch::{Limits, until_over, watch};
+pub use watch::{ProcessLimits, until_over, watch};

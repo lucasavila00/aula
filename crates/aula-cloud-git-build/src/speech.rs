@@ -450,7 +450,7 @@ async fn find(
     asker: &Asker,
     request: &SpeechRequest,
 ) -> Result<Option<Found>, Failure> {
-    let files: Arc<dyn LockFiles> = Arc::new(Disk);
+    let files: Arc<dyn LockFiles> = Arc::new(Disk::default());
     // The lock comes before the turn: a sentence that is asked for again is one time in the line.
     let making = match claim(&files, file, async || Ok(())).await.map_err(not_kept)? {
         Claim::Here(sound) => return Ok(Some(Found::Kept(sound))),
@@ -508,10 +508,10 @@ fn keep(making: Making, sound: &[u8]) -> Result<(), Failure> {
 }
 
 /// The error of the disk in `error`.
-fn not_kept(error: cached_dag::Error) -> Failure {
+fn not_kept(error: cached_dag::NodeError) -> Failure {
     match error {
-        cached_dag::Error::File(why) => why.into(),
-        cached_dag::Error::TooLarge(_) | cached_dag::Error::Panic(_) => {
+        cached_dag::NodeError::File(why) => why.into(),
+        cached_dag::NodeError::TooLarge(_) | cached_dag::NodeError::Panic(_) => {
             unreachable!("a sentence of a speech server is no node")
         }
     }

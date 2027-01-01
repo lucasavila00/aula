@@ -6,7 +6,7 @@ use std::path::Path;
 use aula_cdn::Pin;
 use aula_media::probe_clip;
 use aula_narration::cue;
-use aula_narration::script::{Cue, narration};
+use aula_narration::script::{ScriptCue, narration};
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored::SpeechKey;
 use aula_timing::narration::Spoken;
@@ -55,7 +55,7 @@ pub fn host_call(process: &ThisProcess, name: &str, args: Value) -> Result<Strin
             serde_json::to_string(&Either::from(hosted::hosted_alone(process, &call)))
         }
         "narrations" => {
-            let (chapters, sample_rate): (Vec<(Vec<Cue>, Vec<Spoken>)>, f64) =
+            let (chapters, sample_rate): (Vec<(Vec<ScriptCue>, Vec<Spoken>)>, f64) =
                 serde_json::from_value(args)?;
             let one = |(cues, spoken): &(Vec<_>, Vec<_>)| narration(cues, spoken, sample_rate);
             let made: Result<Vec<_>, _> = chapters.iter().map(one).collect();

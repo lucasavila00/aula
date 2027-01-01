@@ -1,7 +1,7 @@
 // The narration of a chapter from the speech of its sentences, for the tests. A person's narration is made in Rust
 // (crates/aula-narration).
 import { fault, type Narration } from "../src/index.ts";
-import type { Cue, WordSounds } from "../src/generated/narration.ts";
+import type { ScriptCue, WordSounds } from "../src/generated/narration.ts";
 import { joinedSpeech, narrations } from "./page-engine.ts";
 
 /** The samples a second of the sound of a video. */
@@ -37,7 +37,7 @@ export interface NarratedChapter {
 }
 
 /** What a voice reads of a cue with no exact sounds: its words, its plain words and the first word of each sentence. */
-export type CueText = Pick<Cue, "words" | "plain" | "sentences">;
+export type CueText = Pick<ScriptCue, "words" | "plain" | "sentences">;
 
 /** The sentences of `cue`, a cue with no exact sounds: all that a voice gets. */
 export const cueSentences = ({ words, plain, sentences }: CueText): Sentence[] =>
@@ -48,12 +48,12 @@ export const cueSentences = ({ words, plain, sentences }: CueText): Sentence[] =
   }));
 
 /** The speech of `cue`, whose sentences `speak` gives. */
-export const cueSpeech = async (cue: Cue, speak: Speak): Promise<CueSpeech> =>
+export const cueSpeech = async (cue: ScriptCue, speak: Speak): Promise<CueSpeech> =>
   joinedSpeech(await Promise.all(cueSentences(cue).map(speak)), cue.sentencePause);
 
 /** The narration of each of `chapters`, from sample 0: `speeches[i]` speaks `cues[i]`. */
 export function narratedChapters(
-  chapters: readonly { cues: readonly Cue[]; speeches: readonly CueSpeech[] }[],
+  chapters: readonly { cues: readonly ScriptCue[]; speeches: readonly CueSpeech[] }[],
 ): NarratedChapter[] {
   const made = narrations(
     chapters.map(({ cues, speeches }) => [cues, speeches.map((one) => ({ ...one, samples: one.samples.length }))]),
@@ -63,7 +63,7 @@ export function narratedChapters(
 }
 
 /** The narration of the `cues` of one chapter: that of `narratedChapters`. */
-export function narratedChapter(cues: readonly Cue[], speeches: readonly CueSpeech[]): NarratedChapter {
+export function narratedChapter(cues: readonly ScriptCue[], speeches: readonly CueSpeech[]): NarratedChapter {
   const [made] = narratedChapters([{ cues, speeches }]);
   if (made == null) throw new Error("the program gave no narration");
   return made;

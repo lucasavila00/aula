@@ -1,6 +1,6 @@
 //! The command line of aula: the table of the commands and their options, the help, and the parser.
 //!
-//! `read` makes a `Line` from the arguments after `aula`: a text to print, the version, or a `Command` to run. It does
+//! `read` makes a `CommandLine` from the arguments after `aula`: a text to print, the version, or a `Command` to run. It does
 //! no I/O. The `aula` program reads its command line one time, before it starts a command. The code of the command gets the
 //! `Command` as data.
 //!
@@ -15,7 +15,7 @@ mod table;
 use serde::{Deserialize, Serialize};
 
 pub use help::{command_help, command_list};
-pub use read::{Line, read};
+pub use read::{CommandLine, read};
 
 /// The name of a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,7 +87,7 @@ pub enum Isolation {
 /// The captions of `aula export`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Captions {
+pub enum ExportCaptions {
     /// In the picture.
     Picture,
     /// A subtitle track in the MP4.
@@ -132,7 +132,7 @@ pub struct Command {
     /// `--no-guides`.
     pub no_guides: bool,
     /// `--captions <…>`.
-    pub captions: Option<Captions>,
+    pub captions: Option<ExportCaptions>,
     /// `--resolution <…>`.
     pub resolution: Option<u32>,
     /// `--fps <30|60>`.

@@ -16,7 +16,7 @@ async fn the_code_of_a_project() {
     fs::write(work.join("docs/data.png"), [0, 1, 2]).unwrap();
     fs::write(work.join("docs/large.txt"), "a".repeat((4 << 20) + 1)).unwrap();
     let first = install.commit("ana/bonds", "first").await;
-    let publish = Publish {
+    let publish = NewVersion {
         draft: "ana/bonds",
         commit: &CommitId::parse(&first).unwrap(),
         title: "Bonds",

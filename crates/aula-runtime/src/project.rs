@@ -10,7 +10,7 @@ use aula_check::project_rules::project::{
     DeclaredProject, RunProject, RunVideo, declared, no_aula_json,
 };
 use aula_check::targets::{run_targets, run_videos};
-use aula_contract::link_id::Random;
+use aula_contract::link_id::LinkIdBytes;
 use aula_diagnostic::Diagnostic;
 use aula_media::Clip;
 
@@ -64,7 +64,7 @@ impl Project {
         let written = read(&*files, &file).ok();
         let written = written.as_deref().map(String::from_utf8_lossy);
         let random = || {
-            let mut random = Random::default();
+            let mut random = LinkIdBytes::default();
             getrandom::fill(&mut random).expect("the computer gives random bytes");
             random
         };

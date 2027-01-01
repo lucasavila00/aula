@@ -3,7 +3,7 @@
 use std::env;
 use std::thread;
 
-use crate::bucket::{BucketKey, Place, client};
+use crate::bucket::{BucketKey, BucketPlace, client};
 use tokio::runtime::Builder;
 use url::Url;
 use uuid::Uuid;
@@ -19,9 +19,9 @@ pub fn key() -> BucketKey {
 }
 
 /// The place of the bucket `bucket` of a test.
-pub fn place(bucket: &str) -> Place {
+pub fn place(bucket: &str) -> BucketPlace {
     let endpoint = env::var(S3).unwrap_or_else(|_| COMPOSE.to_owned());
-    Place {
+    BucketPlace {
         endpoint_url: Url::parse(&endpoint).unwrap(),
         region: "us-east-1".to_owned(),
         bucket_name: bucket.to_owned(),

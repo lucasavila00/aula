@@ -15,7 +15,7 @@ import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
 import { CallbackError } from "./engine-errors.ts";
-import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { Diagnostic, CallFrame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { FilePlace } from "./generated/check.ts";
 import type { ClipFile, Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
@@ -156,7 +156,7 @@ function causeChain(value: unknown): unknown[] {
  * them (the frames of files that `host` does not name are left out). A `CallbackError` is what the callback threw,
  * with the frames of the call after its own. */
 function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unknown, host: Host): Thrown {
-  const framesOf = (at: Error): Frame[] =>
+  const framesOf = (at: Error): CallFrame[] =>
     host
       .frames(at)
       .filter((f) => host.name(f.id) != null)

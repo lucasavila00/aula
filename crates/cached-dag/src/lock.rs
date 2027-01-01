@@ -2,7 +2,7 @@
 
 use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind, Write};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use crate::cleaning::present;
-use crate::{Disk, Error};
+use crate::{Disk, NodeError};
 
 /// The time between two looks at a lock that another one has.
 const LOOK: Duration = Duration::from_millis(10);
@@ -56,11 +56,12 @@ impl LockFiles for Disk {
         fs::read(path)
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        fs::create_dir_all(path)
+        fs::DirBuilder::new().recursive(true).mode(0o777 & !self.umask).create(path)
     }
     fn lock(&self, path: &Path) -> io::Result<Option<File>> {
-        let file = File::options().write(true).create(true).truncate(false).open(path)?;
-        lock_at(file, path)
+        let mut open = File::options();
+        open.write(true).create(true).truncate(false).mode(0o666 & !self.umask);
+        lock_at(open.open(path)?, path)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::rename(from, to)
@@ -130,8 +131,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// [`Error::File`].
-    pub fn keep(mut self, bytes: &[u8]) -> Result<(), Error> {
+    /// [`NodeError::File`].
+    pub fn keep(mut self, bytes: &[u8]) -> Result<(), NodeError> {
         self.write(bytes)?;
         self.finish()
     }
@@ -140,8 +141,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// [`Error::File`].
-    pub fn write(&mut self, bytes: &[u8]) -> Result<(), Error> {
+    /// [`NodeError::File`].
+    pub fn write(&mut self, bytes: &[u8]) -> Result<(), NodeError> {
         self.file.write_all(bytes).map_err(failed("write", &self.path))
     }
 
@@ -149,8 +150,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// [`Error::File`].
-    pub fn file(&self) -> Result<File, Error> {
+    /// [`NodeError::File`].
+    pub fn file(&self) -> Result<File, NodeError> {
         self.file.try_clone().map_err(failed("write", &self.path))
     }
 
@@ -158,8 +159,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// [`Error::File`].
-    pub fn finish(mut self) -> Result<(), Error> {
+    /// [`NodeError::File`].
+    pub fn finish(mut self) -> Result<(), NodeError> {
         let named = self.files.rename(&self.part, &self.path);
         self.kept = named.is_ok();
         named.map_err(failed("write", &self.path))
@@ -170,8 +171,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// [`Error::File`].
-    pub fn finish_folder(self, made: &Path) -> Result<(), Error> {
+    /// [`NodeError::File`].
+    pub fn finish_folder(self, made: &Path) -> Result<(), NodeError> {
         // The drop removes the file, which was only the lock.
         self.files.rename(made, &self.path).map_err(failed("write", &self.path))
     }
@@ -186,9 +187,9 @@ impl Drop for Making {
     }
 }
 
-fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> Error {
+fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> NodeError {
     let work = format!("{work} {}", path.display());
-    move |error| Error::File(format!("cannot {work}: {error}"))
+    move |error| NodeError::File(format!("cannot {work}: {error}"))
 }
 
 /// The result at `path`, as `read` reads it, or its lock. It does not wait.
@@ -196,7 +197,7 @@ fn look<R>(
     files: &Arc<dyn LockFiles>,
     path: &Path,
     read: impl Fn() -> io::Result<R>,
-) -> Result<Now<R>, Error> {
+) -> Result<Now<R>, NodeError> {
     let read = || present(read()).map_err(failed("read", path));
     if let Some(here) = read()? {
         return Ok(Now::Here(here));
@@ -223,8 +224,8 @@ fn look<R>(
 ///
 /// # Errors
 ///
-/// [`Error::File`], or that of `turn`.
-pub async fn claim<T, E: From<Error>, F: Future<Output = Result<T, E>>>(
+/// [`NodeError::File`], or that of `turn`.
+pub async fn claim<T, E: From<NodeError>, F: Future<Output = Result<T, E>>>(
     files: &Arc<dyn LockFiles>,
     path: &Path,
     turn: impl Fn() -> F,
@@ -238,7 +239,7 @@ pub async fn claim<T, E: From<Error>, F: Future<Output = Result<T, E>>>(
 /// # Errors
 ///
 /// As [`claim`].
-pub async fn claim_as<R, T, E: From<Error>, F: Future<Output = Result<T, E>>>(
+pub async fn claim_as<R, T, E: From<NodeError>, F: Future<Output = Result<T, E>>>(
     files: &Arc<dyn LockFiles>,
     path: &Path,
     read: impl Fn() -> io::Result<R>,
@@ -284,7 +285,7 @@ mod tests {
     }
 
     fn disk() -> Arc<dyn LockFiles> {
-        Arc::new(Disk)
+        Arc::new(Disk::default())
     }
 
     /// The result at `path`, which `make` makes when no other thread does.

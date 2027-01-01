@@ -4,12 +4,12 @@ use aula_diagnostic::Diagnostic;
 
 use super::help::{command_help, command_list};
 use super::table::{CLOUD, COMMANDS, CommandRow, Count, ISOLATION, OPTIONS, OptionRow, PROJECT};
-use super::{Captions, Command, CommandName, Isolation};
+use super::{Command, CommandName, ExportCaptions, Isolation};
 use url::Url;
 
 /// What a command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Line {
+pub enum CommandLine {
     /// A help text.
     Help(String),
     /// The list of the commands, as an error: the command line has nothing to do.
@@ -44,26 +44,28 @@ fn no_more(rest: &[String]) -> Result<(), Diagnostic> {
 /// # Errors
 ///
 /// An argument is wrong or missing.
-pub fn read(args: &[String]) -> Result<Line, Diagnostic> {
-    let Some((first, rest)) = args.split_first() else { return Ok(Line::Nothing(command_list())) };
+pub fn read(args: &[String]) -> Result<CommandLine, Diagnostic> {
+    let Some((first, rest)) = args.split_first() else {
+        return Ok(CommandLine::Nothing(command_list()));
+    };
     match first.as_str() {
         "help" | "--help" | "-h" => {
             let Some((name, more)) = rest.split_first() else {
-                return Ok(Line::Help(command_list()));
+                return Ok(CommandLine::Help(command_list()));
             };
             no_more(more)?;
-            Ok(Line::Help(command_help(named(name)?.name)))
+            Ok(CommandLine::Help(command_help(named(name)?.name)))
         }
         "--version" | "-V" => {
             no_more(rest)?;
-            Ok(Line::Version)
+            Ok(CommandLine::Version)
         }
         name => {
             let row = named(name)?;
             if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
-                return Ok(Line::Help(command_help(row.name)));
+                return Ok(CommandLine::Help(command_help(row.name)));
             }
-            command(row, rest).map(|command| Line::Run(Box::new(command)))
+            command(row, rest).map(|command| CommandLine::Run(Box::new(command)))
         }
     }
 }
@@ -181,10 +183,10 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--no-guides" => command.no_guides = true,
         "--captions" => {
             command.captions = Some(match value.as_str() {
-                "picture" => Captions::Picture,
-                "track" => Captions::Track,
-                "srt" if option.choices.contains(&"srt") => Captions::Srt,
-                "off" => Captions::Off,
+                "picture" => ExportCaptions::Picture,
+                "track" => ExportCaptions::Track,
+                "srt" if option.choices.contains(&"srt") => ExportCaptions::Srt,
+                "off" => ExportCaptions::Off,
                 _ => return Err(not_a_choice(option, &value)),
             });
         }

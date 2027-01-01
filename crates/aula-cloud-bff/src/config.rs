@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use aula_cloud_store::bucket::Place;
+use aula_cloud_store::bucket::BucketPlace;
 use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Origin, Secrets, necessary};
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_contract::NarrationLanguage;
@@ -45,7 +45,7 @@ pub struct Config {
     #[serde(deserialize_with = "config::database_url")]
     pub database_url: Url,
     /// The bucket of the files that the viewers load.
-    pub s3: Place,
+    pub s3: BucketPlace,
     /// The OIDC issuer of the sign-in.
     pub oidc_issuer_url: String,
     /// The client of the app at the issuer.

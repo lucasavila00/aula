@@ -9,9 +9,9 @@ use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::CueTime;
 use aula_narration::models::{g2p_file, weight_file};
-use aula_narration::script::{Cue, Script, SpokenSentence, VideoText};
+use aula_narration::script::{Script, ScriptCue, SpokenSentence, VideoText};
 use aula_narration::speech::{MeasuredSentence, SentenceSpeech};
-use aula_narration::voice::{Models, Voice};
+use aula_narration::voice::{LiveVoice, Models};
 use cached_dag::in_order;
 use serde::Deserialize;
 
@@ -55,7 +55,7 @@ fn no_file(failed: &hosted::Failed) -> Diagnostic {
 /// The voice of a run, for the future of its command.
 #[derive(Clone)]
 pub struct Narrator {
-    voice: Arc<Voice>,
+    voice: Arc<LiveVoice>,
     pub runner: Runner,
     g2p: Arrival,
     weights: Arrival,
@@ -70,7 +70,7 @@ impl Narrator {
     ) -> Result<Self, Failure> {
         let (cache, files) = (state.hosted.folder.clone(), lock_files(&state.hosted.files));
         let models = Arc::clone(&state.kept.models);
-        let voice = Voice::new(call.language, cache.clone(), models, Arc::clone(&files));
+        let voice = LiveVoice::new(call.language, cache.clone(), models, Arc::clone(&files));
         let voice = Arc::new(voice);
         let closed = || "only the first isolate of a run has a voice".to_owned();
         let isolate = Arc::clone(&state.isolates.as_ref().ok_or_else(closed)?.start);
@@ -141,7 +141,7 @@ impl Narrator {
     pub async fn times(
         &self,
         place: Place,
-        cues: &[&Cue],
+        cues: &[&ScriptCue],
         file: &Location,
         done: impl Fn(usize),
     ) -> Result<Vec<Option<CueTime>>, Failed> {
@@ -151,7 +151,7 @@ impl Narrator {
         let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(file.clone()))?;
         let ends = Cell::new(0);
-        let cue = async |(at, cue): (usize, &&Cue)| {
+        let cue = async |(at, cue): (usize, &&ScriptCue)| {
             let place = Place { sentence: at, ..place };
             let sentences = cue.spoken_sentences()?.into_iter();
             let times = sentences.map(async |sentence| run!(self.runner, place, Time { sentence }));
@@ -172,7 +172,7 @@ pub(crate) fn script_alone(
 ) -> Result<Script, Diagnostic> {
     get_alone(process, call.g2p())?;
     let (cache, files) = (process.env.cache.clone(), lock_files(&process.files()));
-    let voice = Voice::new(call.language, cache, Arc::<Models>::default(), files);
+    let voice = LiveVoice::new(call.language, cache, Arc::<Models>::default(), files);
     let parts = (0..text.parts()).map(|part| voice.read(text, part)).collect::<Result<_, _>>()?;
     Ok(text.script(parts, call.language))
 }

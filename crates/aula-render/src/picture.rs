@@ -144,8 +144,8 @@ mod tests {
 
     use aula_mobject::rate::Named;
     use aula_scene::scene::{
-        Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, RateClock,
-        Scene, Segment, Space, TIME, Timing,
+        Content, Layer, Outline, OutlinePath, OutlinePlace, Picture, PictureLayer, Placed,
+        RateClock, Scene, Segment, SegmentKind, Space, TIME, Timing,
     };
     use aula_scene::texture::{PictureSource, Plan, Texture};
     use aula_timing::FPS;
@@ -169,7 +169,10 @@ mod tests {
     fn rectangle(w: f32, h: f32) -> Outline {
         let corners = [[0.0, 0.0], [-w, 0.0], [-w, h], [0.0, h], [0.0, 0.0]];
         let sides = corners.windows(2).flat_map(|c| [c[0], c[1], c[1]]);
-        vec![Path { closed: true, points: std::iter::once(corners[0]).chain(sides).collect() }]
+        vec![OutlinePath {
+            closed: true,
+            points: std::iter::once(corners[0]).chain(sides).collect(),
+        }]
     }
 
     /// White with `opacity`, and no stroke.
@@ -184,10 +187,10 @@ mod tests {
     }
 
     /// A segment from frame `from` that moves outline 0 between two places on clock `clock`.
-    fn transform(from: f64, ends: [Place; 2], opacity: [f32; 2], clock: u32) -> Segment {
+    fn transform(from: f64, ends: [OutlinePlace; 2], opacity: [f32; 2], clock: u32) -> Segment {
         Segment {
             from: from / FPS,
-            kind: Kind::Transform {
+            kind: SegmentKind::Transform {
                 outline: 0,
                 centre: [100.0, 100.0],
                 ends,
@@ -249,7 +252,7 @@ mod tests {
                     picture: 0,
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
-                        kind: Kind::Hold {
+                        kind: SegmentKind::Hold {
                             outline: Placed {
                                 outline: 0,
                                 at: [position[0] + own.0 as f32 * scale, position[1]],
@@ -430,7 +433,7 @@ mod tests {
             height: own.1,
             bytes: bytes.to_vec(),
         };
-        let place = |position: [f32; 2], scale: f32, degrees: f32| Place {
+        let place = |position: [f32; 2], scale: f32, degrees: f32| OutlinePlace {
             position,
             scale: [scale; 2],
             angle: degrees.to_radians(),
@@ -479,8 +482,11 @@ mod tests {
             height: 128,
             bytes: bytes.to_vec(),
         };
-        let place =
-            |scale: f32| Place { position: [128.0 * scale, 0.0], scale: [scale; 2], angle: 0.0 };
+        let place = |scale: f32| OutlinePlace {
+            position: [128.0 * scale, 0.0],
+            scale: [scale; 2],
+            angle: 0.0,
+        };
         Scene {
             width: 128,
             height: 128,
