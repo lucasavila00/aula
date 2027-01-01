@@ -790,7 +790,9 @@ test("a page of another site cannot show the consent page or answer it", async (
   html = `<form method="post" action="${APP}/authorize"><input name="handle" value="${handle}"><input name="decision" value="allow"><button>Win a prize</button></form>`;
   await page.goto(site.url);
   await page.getByRole("button", { name: "Win a prize" }).click();
-  await expect(page.getByText("This authorization was not started in this browser")).toBeVisible();
+  await expect(
+    page.getByText("The sign-in took more than 10 minutes, or it started in another browser."),
+  ).toBeVisible();
 
   // The click of the person on the page still works.
   await allow.click();

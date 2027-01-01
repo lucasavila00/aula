@@ -20,8 +20,8 @@ $ aula check --project not-chapter
 not-chapter/chapter.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write `export default AulaChapter(…)` in the module: aula.json lists it
-one: 1 error, 0 warnings, 0 notes
-not-chapter: 1 video, 1 error, 0 warnings, 0 notes
+one: 1 error, 0 warnings
+not-chapter: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video one
 exit 1
 
@@ -29,8 +29,8 @@ $ aula check --project no-default
 no-default/chapter.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write `export default AulaChapter(…)` in the module: aula.json lists it
-one: 1 error, 0 warnings, 0 notes
-no-default: 1 video, 1 error, 0 warnings, 0 notes
+one: 1 error, 0 warnings
+no-default: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video one
 exit 1
 
