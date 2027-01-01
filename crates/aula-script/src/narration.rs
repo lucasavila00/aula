@@ -179,7 +179,7 @@ impl Text {
         if !self.text.is_empty() && !aula_text_to_words::ends_sentence(&self.text) {
             self.text.push('.');
             if let Some(last) = self.words.last_mut() {
-                last.push_str(aula_text_to_words::CARD_END);
+                last.push('.');
             }
         }
         self.line(kind)
@@ -759,7 +759,7 @@ mod tests {
         // The title has a reading (the project lexicon).
         let chapters = script(vec![title, chapter], ScriptOptions::DEFAULT);
         assert_eq!(chapters[0][0].text, "Files.");
-        assert_eq!(chapters[0][0].words, ["[Files](/fˈIlz/)\u{2060}."]);
+        assert_eq!(chapters[0][0].words, ["[Files](/fˈIlz/)."]);
         // The word time of the title is on its written word.
         let title = narration(
             std::slice::from_ref(&chapters[0][0]),

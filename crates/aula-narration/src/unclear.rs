@@ -14,7 +14,7 @@ use aula_text_to_words::{self as words, CLAUSE, FINAL, Unclear, without_closing}
 use aula_timing::has_inline_form;
 use aula_voice_g2p::capital::TwoReadings;
 use aula_voice_g2p::ipa;
-use aula_voice_g2p::neural::{self, Guess, clean};
+use aula_voice_g2p::neural::{self, Doubt, Guess, clean};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -326,7 +326,7 @@ pub(crate) fn unclear(
     source: Source,
     front_end: FrontEnd,
     mut alone: impl FnMut(&str) -> Option<String>,
-) -> Vec<(usize, UnclearWord)> {
+) -> Vec<(usize, Doubt, UnclearWord)> {
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The words as the G2P reads their letters.
     let said: Vec<String> = words.iter().map(|w| clean(w)).collect();
@@ -358,7 +358,7 @@ pub(crate) fn unclear(
         } else {
             alone(word)
         };
-        Some((at, UnclearWord::guess(word, guess.doubt, ipa, source)))
+        Some((at, guess.doubt, UnclearWord::guess(word, guess.doubt, ipa, source)))
     });
     unclear.collect()
 }
@@ -386,7 +386,7 @@ mod tests {
         ];
         let alone = |word: &str| Some(format!("all of {word}"));
         let out = unclear(&words, &guesses, Source::Say, FrontEnd::British, alone);
-        let out: Vec<_> = out.iter().map(|(at, one)| (*at, &*one.warning.message)).collect();
+        let out: Vec<_> = out.iter().map(|(at, _, one)| (*at, &*one.warning.message)).collect();
         let new = "aula does not know it, and guesses how it sounds: pronounce";
         // The guess "js" has the sounds of a part of "Node.js".
         assert_eq!(

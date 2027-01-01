@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, plural};
-use aula_text_to_words::{CARD_END, Language, OPENING, Unclear, is_end_mark, text_to_words};
+use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
 use aula_timing::{SayPart, has_inline_form, inline_form};
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::Given;
@@ -429,9 +429,7 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(Range<usi
     let mut out: Vec<Said> = Vec::with_capacity(words.len());
     let mut text = String::new();
     let (mut places, mut known) = (Vec::with_capacity(words.len()), vec![]);
-    let is_card = words.last().is_some_and(|word| word.ends_with(CARD_END));
     for word in words {
-        let word = word.strip_suffix(CARD_END).unwrap_or(word);
         let said = given(word, front_end);
         let start = text.len();
         text.push_str(said.as_ref().map_or(word, |said| &said.text));
@@ -456,7 +454,25 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(Range<usi
             *said = joined(tokens, " ");
         }
     }
-    if let Some(last) = out.last_mut().filter(|_| is_card) {
+    Ok(out)
+}
+
+/// What is said for each of `words`, the written words of a sentence that has no error. [`unread_words`] finds the errors, in the
+/// words of the author, and one of them is a short form with its point. So the point at the end of `words` ends the sentence: the
+/// author wrote it, or aula put it after a heading or a title ("Modern art").
+///
+/// # Errors
+///
+/// Those of [`said`].
+fn said_to_the_end(
+    words: &[&str],
+    front_end: FrontEnd,
+) -> Result<Vec<Said>, Vec<(Range<usize>, Unclear)>> {
+    let Some((last, before)) = words.split_last() else { return Ok(vec![]) };
+    let letters = last.strip_suffix('.').filter(|one| !one.is_empty() && !one.ends_with('.'));
+    let Some(letters) = letters else { return said(words, front_end) };
+    let mut out = said(&[before, &[letters]].concat(), front_end)?;
+    if let Some(last) = out.last_mut() {
         last.text.push('.');
     }
     Ok(out)
@@ -515,7 +531,7 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
     // The words of a request are clear here: `sentences_of` or `page_sentences` read them.
-    said(words, front_end)
+    said_to_the_end(words, front_end)
         .map_err(|mut unread| unclear::of_text(unread.swap_remove(0).1, Source::Say, None))
 }
 
@@ -621,7 +637,8 @@ pub(crate) fn for_server(words: &[&str], front_end: FrontEnd) -> ServerText {
         let word = |word: &&str| Said { text: written_words(word), sounds: vec![] };
         words.iter().map(word).collect()
     };
-    for Said { text: said, sounds } in said(words, front_end).unwrap_or_else(as_written) {
+    for Said { text: said, sounds } in said_to_the_end(words, front_end).unwrap_or_else(as_written)
+    {
         let mut text = String::new();
         let mut at = 0;
         for (i, (place, sounds)) in sounds.iter().enumerate() {

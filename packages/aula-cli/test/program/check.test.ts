@@ -1080,10 +1080,9 @@ test(
   "check has a warning for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3h00.").replace(
-      '      s.warn("test-warning", "a warning of a move");\n',
-      "",
-    );
+    const chapter = CHAPTER.replace("say`One`", "say`O quadrado`")
+      .replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3h00.")
+      .replace('      s.warn("test-warning", "a warning of a move");\n', "");
     const lexicon = { Vrelkin: { ipa: "ˈvɾɛwkĩ" }, nginx: { ipa: "ˈẽdʒĩ ˈʃis" } };
     const title = "O vídeo";
     await using project = await writtenProject({

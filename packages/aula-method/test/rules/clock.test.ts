@@ -168,18 +168,25 @@ test("a paragraph of more than 45 spoken words; an estimate has no count and no 
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
 });
 
+/** Two sentences for each language, 42 words in all. */
+const LONG_PARAGRAPH = {
+  en: [
+    say`The square grows on the left and the circle grows on the right while the line joins both shapes up there.`,
+    say`A label moves above the pair so every viewer sees the whole picture and its two parts in one clear frame.`,
+  ],
+  "pt-BR": [
+    say`O quadrado cresce no lado esquerdo e o círculo cresce no lado direito enquanto a linha une as duas formas no alto.`,
+    say`Um texto passa por cima delas e cada pessoa vê a figura inteira e as duas partes num quadro claro.`,
+  ],
+  es: [
+    say`El cuadrado crece en el lado izquierdo y el círculo crece en el lado derecho mientras la línea une las dos formas arriba.`,
+    say`Un texto pasa encima de ellas y cada persona ve la figura entera y las partes en un cuadro.`,
+  ],
+} as const satisfies Record<NarrationLanguage, readonly TimelineItem[]>;
+
 /** The `long-paragraph` code of the clock draw of a paragraph of two sentences, 42 words, in `language`. */
 async function longParagraphCodes(language: NarrationLanguage): Promise<string[]> {
-  return (
-    await drawn(
-      () => [
-        paragraph({}, {}),
-        say`The square grows on the left and the circle grows on the right while the line joins both shapes up there.`,
-        say`A label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
-      ],
-      language,
-    )
-  )
+  return (await drawn(() => [paragraph({}, {}), ...LONG_PARAGRAPH[language]], language))
     .map((finding) => finding.split(":")[0])
     .filter((code) => code === "long-paragraph");
 }

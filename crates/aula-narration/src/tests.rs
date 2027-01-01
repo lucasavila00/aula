@@ -24,6 +24,7 @@ use crate::script::{
     Lexicon, OnUnclear, Script, ScriptCue, Source, SpokenSentence, VideoText, page_sentences,
     sentences_of,
 };
+use crate::stored::SpeechKey;
 use crate::unclear::{UnclearWord, of_text, to_copy};
 use crate::voice::{LiveVoice, Models};
 
@@ -182,7 +183,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1215);
+    assert_eq!(rows.len(), 1219);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -378,10 +379,10 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
     let [title, heading, cue] =
         cues(en.script(video("Aula and GB", &LEXICON, "What aula's Mobject draws", &[text])));
     assert_eq!(title.text, "Aula and GB.");
-    assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/)\u{2060}.")]);
+    assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/).")]);
     assert_eq!(heading.text, "What aula's Mobject draws.");
     let object = format!("[Mobject](/{object}/)");
-    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws\u{2060}."]);
+    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws."]);
     assert_eq!(cue.text, text);
     assert_eq!(cue.words, ["So", "([aula's](/ˈaʊləz/))", &object, "is", "here."]);
     for (text, words) in [
@@ -419,9 +420,9 @@ fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
         "Why |lead=ˈlɛd| pipes failed",
         &[text],
     )));
-    assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story\u{2060}."]);
-    assert_eq!(heading.words, ["Why", led, "pipes", "failed\u{2060}."]);
-    assert_eq!((heading.text, heading.plain), (cue.text, cue.plain));
+    assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story."]);
+    assert_eq!(heading.words, ["Why", led, "pipes", "failed."]);
+    assert_eq!((heading.text, heading.words), (cue.text, cue.words));
 }
 
 /// `plain` is the text for a speech server, and `ipa` the sounds of its words that have a reading.
@@ -1009,8 +1010,9 @@ fn each_line_of_a_short_form_can_be_copied() {
                             });
                             let lexicon = Lexicon::of(entry.as_slice(), language).unwrap();
                             let text = lexicon.read(text).unwrap();
-                            let said = lexicon::say(&text, front_end);
-                            assert!(said.is_ok(), "{message}\n{line}\n{text}: {said:?}");
+                            let unread =
+                                lexicon::unread_words(&aula_timing::words(&text), front_end);
+                            assert!(unread.is_empty(), "{message}\n{line}\n{text}: {unread:?}");
                         }
                         count += 1;
                     }
@@ -1048,7 +1050,10 @@ fn the_end_of_a_card_is_not_the_point_of_a_short_form() {
         let [title, heading, _] = cues(script);
         for cue in [title, heading] {
             assert_eq!(cue.plain.join(" "), format!("{card}."));
-            assert_eq!(cue.sentences().unwrap().len(), 1);
+            // The voice speaks it: the letters are the word, and the point is the end.
+            let [sentence] = &cue.spoken_sentences().unwrap()[..] else { panic!("{cue:?}") };
+            let said = Model::of(language).read(&sentence.words.join(" "));
+            assert_eq!(said, Model::of(language).read(card) + ".");
         }
         let point = Model::of(language).script(video("A", &[], &format!("{card}."), &["Uno."]));
         assert_eq!(errors(&point.texts[1]).len(), 1);
@@ -1059,6 +1064,25 @@ fn the_end_of_a_card_is_not_the_point_of_a_short_form() {
         message.starts_with("\"Gen\" is a short form, or the word \"Gen\". Pick one:"),
         "{message}"
     );
+}
+
+/// A heading with no final mark has the same speech as a `say` with the same words and a point: the same file, and the same text for a
+/// speech server.
+#[test]
+fn a_heading_has_the_speech_of_the_same_words_in_a_say() {
+    for (language, card) in [(EN, "Banks"), (PT, "Bancos"), (ES, "Los bancos")] {
+        let script = Model::of(language).script(video(card, &[], card, &[&format!("{card}.")]));
+        let [title, heading, paragraph] =
+            cues(script).map(|cue| cue.sentences().unwrap().remove(0));
+        assert_eq!(heading.text, paragraph.text);
+        let speech = |one: &SpokenSentence| {
+            let file = SpeechKey::live(language, one).speech_file(&cache());
+            (file, one.plain.clone(), one.words.clone())
+        };
+        assert_eq!(speech(&heading.spoken), speech(&paragraph.spoken));
+        assert_eq!(speech(&title.spoken), speech(&paragraph.spoken));
+        assert_eq!(heading.spoken.plain, format!("{card}."));
+    }
 }
 
 /// What the author reads for a short form.
