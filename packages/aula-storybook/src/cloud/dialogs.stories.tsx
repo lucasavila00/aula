@@ -53,6 +53,7 @@ export const FormRefused: Story = { render: () => <Form pending={false} error="T
 const ask = (name: string, tone: "primary" | "destructive", pending: boolean): Story => ({
   render: () => (
     <AskDialog
+      strings={STRINGS}
       title={`Leave ${name}?`}
       action="Leave"
       tone={tone}

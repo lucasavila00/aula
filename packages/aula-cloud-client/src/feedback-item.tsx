@@ -271,7 +271,13 @@ export function FeedbackItem({
             {place === "whole draft" ? (
               <WholeDraft />
             ) : (
-              <PlaceBox capabilities={capabilities} place={place} words={words} underLost={underLost === true} />
+              <PlaceBox
+                capabilities={capabilities}
+                strings={strings}
+                place={place}
+                words={words}
+                underLost={underLost === true}
+              />
             )}
           </div>
         )}

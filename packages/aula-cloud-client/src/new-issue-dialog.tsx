@@ -56,7 +56,7 @@ export function NewIssueDialog({
         void write.submit(issue, { ...ONLY_ISSUES, ...sent });
       }}
     >
-      <SentencePicker paragraphs={paragraphs} narrator={narrator} at={at} onAt={onAt} />
+      <SentencePicker strings={strings} paragraphs={paragraphs} narrator={narrator} at={at} onAt={onAt} />
     </ReasonDialog>
   );
 }

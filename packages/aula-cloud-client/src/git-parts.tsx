@@ -12,12 +12,13 @@ import {
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 
 import { Marked } from "./marked.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { Check, RunRow, RunState } from "./generated/contract.ts";
 import { PageLink } from "./page-link.tsx";
-import { ordinal, plural } from "./page-texts.ts";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 type Look = {
   /** The color of the icon. */
@@ -43,36 +44,25 @@ interface Progress {
   readonly percent?: number | null | undefined;
 }
 
-/** A word for each state. */
-type Words = { readonly [Name in RunState | "none"]: string };
+/** A word for each state: `runs` of `states` in code mode, and `videos` for the videos of a draft or the file of a download. */
+type Words = CloudStrings["states"]["runs"];
 
-/** The words of code mode: a run, or the build of a commit. */
-const RUN_WORDS: Words = {
-  none: "No build",
-  queued: "Queued",
-  running: "Running",
-  passed: "Passed",
-  failed: "Failed",
-  stopped: "Stopped",
-};
-
-/** The words for a person with code mode off: the videos of a draft, or the file of a download. */
-export const READY_WORDS: Words = {
-  none: "Not ready",
-  queued: "Waiting",
-  running: "Preparing",
-  passed: "Ready",
-  failed: "Failed",
-  stopped: "Stopped",
-};
-
-const textOf = (words: Words, state: RunState | "none", { place, percent }: Progress): string => {
-  if (place != null) return `${words[state]}, ${ordinal(place)}`;
-  return percent == null ? words[state] : `${words[state]}, ${String(percent)}%`;
+const textOf = (
+  { language, states: { places, percent: ofPercent } }: CloudStrings,
+  words: Words,
+  state: RunState | "none",
+  { place, percent }: Progress,
+): string => {
+  if (place != null) {
+    const form = new Intl.PluralRules(language, { type: "ordinal" }).select(place);
+    return fill(places[form] ?? places.other, { state: words[state], place });
+  }
+  return percent == null ? words[state] : fill(ofPercent, { state: words[state], percent });
 };
 
 /** The state of a run in words: `Queued, 2nd`, or `Running, 40%`. */
-export const stateText = (state: RunState | "none", progress: Progress): string => textOf(RUN_WORDS, state, progress);
+export const stateText = (strings: CloudStrings, state: RunState | "none", progress: Progress): string =>
+  textOf(strings, strings.states.runs, state, progress);
 
 /** The icon of a state of a run. */
 export function StateIcon({
@@ -100,13 +90,14 @@ export const runOfCheck = (check: Check | null | undefined) =>
 type Word = "wide" | "label";
 
 /** The number of the warnings of a run. */
-export function WarningBadge({ count }: { readonly count: number }) {
-  return <Badge variant="warning">{plural(count, "warning", "warnings")}</Badge>;
+export function WarningBadge({ strings, count }: { readonly strings: CloudStrings; readonly count: number }) {
+  return <Badge variant="warning">{counted(strings.states.warnings, count, strings)}</Badge>;
 }
 
 /** A state: its icon and its word of `words`. With `run`, it is a link to the page of the run. */
 export function StateLabel({
   capabilities,
+  strings,
   words,
   state,
   place,
@@ -116,6 +107,7 @@ export function StateLabel({
   word,
   size,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly words: Words;
   readonly state: RunState | "none";
@@ -125,7 +117,7 @@ export function StateLabel({
   /** The size of the icon in pixels. Null: 16. */
   readonly size?: number | null | undefined;
 } & Progress) {
-  const text = textOf(words, state, { place, percent });
+  const text = textOf(strings, words, state, { place, percent });
   const box = {
     className:
       "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default tabular-nums",
@@ -160,6 +152,7 @@ export function StateLabel({
 /** The state of a run in code mode: its icon and its word, and the number of its warnings. */
 export function RunStateLabel({
   capabilities,
+  strings,
   org,
   address,
   run,
@@ -167,6 +160,7 @@ export function RunStateLabel({
   word,
   size,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
@@ -179,16 +173,17 @@ export function RunStateLabel({
   readonly size?: number | null | undefined;
 }) {
   const state = run?.state ?? "none";
-  const text = stateText(state, run ?? {});
+  const text = stateText(strings, state, run ?? {});
   const warnings = run?.warningCount ?? 0;
   const part = (
     <StateLabel
       capabilities={capabilities}
-      words={RUN_WORDS}
+      strings={strings}
+      words={strings.states.runs}
       state={state}
       place={run?.place}
       percent={run?.percent}
-      title={run == null ? text : `Run ${String(run.run)}: ${text}`}
+      title={run == null ? text : fill(strings.states.runIs, { run: run.run, state: text })}
       run={run == null || !link ? null : { org, address, run: run.run }}
       word={word}
       size={size}
@@ -198,7 +193,7 @@ export function RunStateLabel({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {part}
-      <WarningBadge count={warnings} />
+      <WarningBadge strings={strings} count={warnings} />
     </span>
   );
 }
@@ -206,14 +201,16 @@ export function RunStateLabel({
 /** `Run 456`, with the link to its page. */
 export function RunLink({
   capabilities,
+  strings,
   run: { org, address, run },
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Pick<RunRow, "org" | "address" | "run">;
 }) {
   return (
     <PageLink capabilities={capabilities} to="/{org}/projects/{address}/runs/{run}" params={{ org, address, run }}>
-      Run {run}
+      {fill(strings.states.run, { run })}
     </PageLink>
   );
 }

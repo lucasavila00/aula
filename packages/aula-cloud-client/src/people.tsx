@@ -154,12 +154,14 @@ export function AddPerson({
 /** Removes the member, after a question. */
 function RemoveDialog({
   capabilities,
+  strings,
   org,
   orgName,
   person: { id, email },
   open,
   onOpenChange,
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly orgName: string;
   readonly person: { readonly id: string; readonly email: string };
@@ -170,6 +172,7 @@ function RemoveDialog({
   const remove = useAction(capabilities, "/{org}/actions/people/remove", { org });
   return (
     <AskDialog
+      strings={strings}
       title={`Remove ${email}?`}
       action="Remove"
       tone="destructive"
@@ -256,6 +259,7 @@ function PersonItem({
         </div>
         <RemoveDialog
           capabilities={capabilities}
+          strings={strings}
           org={org}
           orgName={orgName}
           person={{ id, email }}

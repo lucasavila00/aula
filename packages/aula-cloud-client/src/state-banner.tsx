@@ -42,11 +42,11 @@ export function StateBanner({
   );
 }
 
-/** What a person reads when the videos of a revision or of a version are not ready. */
-export const NOT_READY = {
-  none: { tone: "default", title: "is not ready", why: null },
-  queued: { tone: "default", title: "waits for its turn", why: null },
-  running: { tone: "default", title: "is being prepared", why: null },
-  failed: { tone: "error", title: "could not be prepared", why: null },
-  stopped: { tone: "alert", title: "is not ready", why: "Its preparation stopped." },
-} as const;
+/** The color of the banner of a revision or of a version whose videos are not ready. `notReady` of the catalog has its text. */
+export const NOT_READY_TONE = {
+  none: "default",
+  queued: "default",
+  running: "default",
+  failed: "error",
+  stopped: "alert",
+} as const satisfies Record<string, keyof typeof TONE_COLOR>;

@@ -2,26 +2,35 @@
 // that says which one it shows. A revision is one push to the draft. Code mode adds its commit and its run.
 import type { Capabilities } from "@beff/diy";
 import { Badge, LayerCard } from "@cloudflare/kumo";
+import { fill } from "aula-ui/ui-catalog";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Person } from "./done-by.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Check, Revision, ShownRevision } from "./generated/contract.ts";
-import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
+import { CommitRef, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { ListRow, RowPart } from "./link-row.tsx";
 import { PageButton } from "./page-button.tsx";
 import { buildState, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
-import { NOT_READY, StateBanner } from "./state-banner.tsx";
+import { StateBanner } from "./state-banner.tsx";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The number of a revision, with a mark on the newest one of its draft. */
-function RevisionNumber({ number, newest }: { readonly number: number; readonly newest: boolean }) {
+function RevisionNumber({
+  strings,
+  number,
+  newest,
+}: {
+  readonly strings: CloudStrings;
+  readonly number: number;
+  readonly newest: boolean;
+}) {
   return (
     <>
-      <span className="tabular-nums">Revision {number}</span>
-      {newest && <Badge variant="outline">Newest</Badge>}
+      <span className="tabular-nums">{fill(strings.draft.revision, { number })}</span>
+      {newest && <Badge variant="outline">{strings.draft.newest}</Badge>}
     </>
   );
 }
@@ -29,6 +38,7 @@ function RevisionNumber({ number, newest }: { readonly number: number; readonly 
 /** A revision and the state of its videos: "Revision 5", then "Ready". In code mode the state is that of its run, and opens it. */
 export function RevisionState({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -37,6 +47,7 @@ export function RevisionState({
   check,
   ended,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly org: string;
@@ -50,13 +61,25 @@ export function RevisionState({
 }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
-      <RevisionNumber number={number} newest={newest} />
+      <RevisionNumber strings={strings} number={number} newest={newest} />
       {codeMode ? (
         <RowPart>
-          <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
+          <RunStateLabel
+            capabilities={capabilities}
+            strings={strings}
+            org={org}
+            address={address}
+            run={runOfCheck(check)}
+            link
+          />
         </RowPart>
       ) : (
-        <StateLabel capabilities={capabilities} words={READY_WORDS} state={buildState(check, ended)} />
+        <StateLabel
+          capabilities={capabilities}
+          strings={strings}
+          words={strings.states.videos}
+          state={buildState(check, ended)}
+        />
       )}
     </span>
   );
@@ -85,6 +108,7 @@ export function Revisions({
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-kumo-strong">
             <RevisionState
               capabilities={capabilities}
+              strings={strings}
               codeMode={codeMode}
               org={org}
               address={address}
@@ -128,16 +152,16 @@ export function Revisions({
             capabilities={capabilities}
             variant="secondary"
             href={video}
-            aria-label={`Watch revision ${String(number)}`}
+            aria-label={fill(strings.draft.watchRevision, { number })}
           >
-            Watch
+            {strings.draft.watch}
           </PageButton>
         )}
       </ListRow>
     );
   };
   return (
-    <section aria-label="Revisions" className="max-w-[880px]">
+    <section aria-label={strings.draft.revisions} className="max-w-[880px]">
       <LayerCard render={<ol />}>{[newest, ...older].map(row)}</LayerCard>
     </section>
   );
@@ -147,9 +171,11 @@ export function Revisions({
  * with no reload of the person, and it never changes the video that plays. */
 export function ShownRevisionLine({
   capabilities,
+  strings,
   revision: { number, newest, state, ready },
   ended,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly revision: ShownRevision;
   /** The draft is not open: no newer revision comes. */
@@ -164,7 +190,7 @@ export function ShownRevisionLine({
     return (
       <>
         <p role="status" className="m-0 flex items-center gap-2 text-kumo-subtle">
-          <RevisionNumber number={number} newest />
+          <RevisionNumber strings={strings} number={number} newest />
         </p>
         {reload}
       </>
@@ -178,15 +204,15 @@ export function ShownRevisionLine({
         action={
           ready == null ? null : (
             <PageButton capabilities={capabilities} variant="secondary" size="sm" href={ready.link}>
-              Watch revision {ready.number}
+              {fill(strings.draft.watchRevision, { number: ready.number })}
             </PageButton>
           )
         }
       >
-        <span className="font-medium">
-          This is revision {number} of {newest}.
-        </span>{" "}
-        Revision {newest} {now === "passed" ? "is ready" : NOT_READY[now].title}.
+        <span className="font-medium">{fill(strings.draft.thisIs, { number, newest })}</span>{" "}
+        {now === "passed"
+          ? fill(strings.draft.revisionReady, { number: newest })
+          : `${fill(strings.notReady[now], { of: fill(strings.notReady.revision, { number: newest }) })}.`}
       </StateBanner>
       {reload}
     </>

@@ -306,8 +306,7 @@ pub async fn draft_page(
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
         retry: view.retry_of(builds).await?,
-        waits: (now.first_build == Some(FirstBuild::NeedsPerson))
-            .then(|| "The person who pushed it must sign in first.".to_owned()),
+        needs_person: now.first_build == Some(FirstBuild::NeedsPerson),
         build_errors,
         runs: squashed.runs,
         commits: squashed.commits,

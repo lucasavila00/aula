@@ -21,7 +21,7 @@ use chrono::Utc;
 use super::{Answer, BranchInput, ProjectInput, Tools, state_name};
 use crate::answer::Failure;
 use crate::builds;
-use crate::pages::changes::{NO_BASE, base_of};
+use crate::pages::changes::{NO_BASE, base_of, counts_of};
 use crate::pages::drafts::DraftNow;
 use crate::pages::projects::head_of;
 use crate::pages::view::Passed;
@@ -127,16 +127,18 @@ impl Tools {
                 let older;
                 let line = match (&base, &published) {
                     (Base::None, _) => Some(NO_BASE.to_owned()),
-                    (Base::First, _) => Some(site.changes_from(None).line()),
+                    (Base::First, _) => Some(site.changes_from(None).counts().to_string()),
                     (Base::Version { commit, .. }, Some(published))
                         if published.build.commit == *commit =>
                     {
-                        Some(site.changes_from(Some(&published.site)).line())
+                        Some(site.changes_from(Some(&published.site)).counts().to_string())
                     }
                     // The build of the base did not pass: nothing says what changed.
                     (Base::Version { commit, .. }, _) => {
                         older = server.site_of(&project.id, commit).await?;
-                        older.as_ref().map(|older| site.changes_from(Some(older)).line())
+                        older
+                            .as_ref()
+                            .map(|older| site.changes_from(Some(older)).counts().to_string())
                     }
                 };
                 if let Some(line) = line {
@@ -291,10 +293,10 @@ fn changes_text(
         return Some(with_no_kind("The build of the version to compare with did not pass."));
     };
     let mut text = match &now.base {
-        Base::None => return Some(with_no_kind(&changes.line)),
-        Base::First => format!("\n  the first version: {}", changes.line),
+        Base::None => return Some(with_no_kind(NO_BASE)),
+        Base::First => format!("\n  the first version: {}", counts_of(changes)),
         Base::Version { number, .. } => {
-            format!("\n  changes from version {number}: {}", changes.line)
+            format!("\n  changes from version {number}: {}", counts_of(changes))
         }
     };
     for VideoChange { local_id, title, state, link: page, .. } in &changes.videos {

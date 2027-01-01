@@ -4,6 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { Button, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useId, useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
@@ -11,20 +12,20 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import { DoneByLine } from "./done-by.tsx";
 import type { ProjectHead, Right, Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
+import { LabelsContext } from "./kumo/artifacts/artifacts-labels.tsx";
+import { kumoLabels } from "./kumo-labels.ts";
 import { Part } from "./part.tsx";
 import { projectStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { SaveSelect } from "./save-select.tsx";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
-/** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
-const ASKS: Readonly<
-  Record<Visibility, { readonly title: (name: string) => string; readonly button: string } | null | undefined>
-> = {
+/** The text of what the dialog asks before a project gets the value. Null: it does not ask. */
+const ASKS = {
   private: null,
-  "public-unlisted": { title: (name) => `Make ${name} unlisted?`, button: "Make unlisted" },
-  "public-listed": { title: (name) => `Make ${name} public?`, button: "Make public" },
-};
+  "public-unlisted": "makeUnlisted",
+  "public-listed": "makePublic",
+} as const satisfies Record<Visibility, keyof CloudStrings["projectSettings"] | null | undefined>;
 
 type SectionProps = { readonly project: ProjectHead };
 
@@ -69,7 +70,8 @@ function WhoCanWatch({
   const [asks, setAsks] = useState(false);
   /** The value that the dialog asks for. It stays while the dialog closes. */
   const [asked, setAsked] = useState<Visibility>("public-unlisted");
-  const question = ASKS[asked];
+  const ask = ASKS[asked];
+  const question = ask == null ? null : strings.projectSettings[ask];
   const about = useId();
   const set = (next: Visibility): void => {
     void change.submit(
@@ -78,9 +80,9 @@ function WhoCanWatch({
     );
   };
   return (
-    <Part title="Visibility">
+    <Part title={strings.projectSettings.visibility}>
       <SaveSelect
-        label="Visibility"
+        label={strings.projectSettings.visibility}
         describedBy={about}
         items={strings.badges.visibility}
         value={visibility}
@@ -103,7 +105,8 @@ function WhoCanWatch({
       </Text>
       {question != null && (
         <AskDialog
-          title={question.title(name)}
+          strings={strings}
+          title={fill(question.title, { name })}
           action={question.button}
           tone="primary"
           pending={change.pending}
@@ -111,7 +114,7 @@ function WhoCanWatch({
           onOpenChange={setAsks}
           onConfirm={() => set(asked)}
         >
-          {strings.visibilityMeans[asked]} Its drafts, its issues and its comments stay private.
+          {fill(strings.projectSettings.staysPrivate, { means: strings.visibilityMeans[asked] })}
         </AskDialog>
       )}
     </Part>
@@ -121,26 +124,29 @@ function WhoCanWatch({
 /** The archive. Its dialog asks for the name of the project. The server then sends the person to the home page. */
 function Archive({
   capabilities,
+  strings,
   project: { org, address, name },
-}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: SectionProps & { readonly strings: CloudStrings; readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const [open, setOpen] = useState(false);
   const about = useId();
   return (
-    <Part title="Archive">
+    <Part title={strings.projectSettings.archive}>
       <Text variant="secondary" id={about}>
-        The videos of the project stop playing, and nobody can change it.
+        {strings.projectSettings.archiveMeans}
       </Text>
       <div>
         <Button variant="secondary-destructive" aria-describedby={about} onClick={() => setOpen(true)}>
-          Archive project
+          {strings.projectSettings.archiveProject}
         </Button>
       </div>
-      <DeleteDialog
-        open={open}
-        onOpenChange={setOpen}
-        repo={name}
-        onDelete={() => capabilities.inertia.post("/{org}/actions/project/archive", { org }, { address })}
-      />
+      <LabelsContext.Provider value={kumoLabels(strings)}>
+        <DeleteDialog
+          open={open}
+          onOpenChange={setOpen}
+          repo={name}
+          onDelete={() => capabilities.inertia.post("/{org}/actions/project/archive", { org }, { address })}
+        />
+      </LabelsContext.Provider>
     </Part>
   );
 }
@@ -163,7 +169,7 @@ export function SettingsSections({
       {rights.includes("changeVisibility") && (
         <WhoCanWatch capabilities={capabilities} strings={strings} project={project} />
       )}
-      {rights.includes("archiveProject") && <Archive capabilities={capabilities} project={project} />}
+      {rights.includes("archiveProject") && <Archive capabilities={capabilities} strings={strings} project={project} />}
     </div>
   );
 }

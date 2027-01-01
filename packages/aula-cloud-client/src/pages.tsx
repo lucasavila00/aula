@@ -17,6 +17,7 @@ import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp } from "./app.ts";
@@ -104,6 +105,7 @@ import { inQuery, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
+import { Filled } from "./filled.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { OrgsTable, PeopleTable } from "./install-lists.tsx";
@@ -134,7 +136,7 @@ import { PlaylistRows, ProjectCountsLine } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadPage } from "./reload-page.tsx";
 import { Revisions, RevisionState, ShownRevisionLine } from "./revisions.tsx";
-import { NOT_READY, StateBanner, TONE_COLOR } from "./state-banner.tsx";
+import { NOT_READY_TONE, StateBanner, TONE_COLOR } from "./state-banner.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
@@ -143,7 +145,7 @@ import { VisibilityBadge } from "./visibility.tsx";
 import { matches } from "./search.ts";
 import { PageLink } from "./page-link.tsx";
 import { VideoList } from "./videos.tsx";
-import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
+import { cloudStrings, type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
@@ -185,34 +187,48 @@ function ProjectShell({
   const strings = cloudStrings(bar.language);
   const params = { org, address };
   const tabs: TabItem<ProjectTab>[] = [
-    { id: "videos", link: { to: "/{org}/projects/{address}", params }, label: "Videos" },
+    { id: "videos", link: { to: "/{org}/projects/{address}", params }, label: strings.projectTabs.videos },
     {
       id: "branches",
       link: { to: "/{org}/projects/{address}/drafts", params },
-      label: "Drafts",
-      counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
+      label: strings.projectTabs.drafts,
+      counter: {
+        count: openDrafts,
+        name: fill(strings.home.openOf, { tab: strings.projectTabs.drafts, count: openDrafts }),
+      },
     },
     {
       id: "issues",
       link: { to: "/{org}/projects/{address}/issues", params },
-      label: "Issues",
-      counter: { count: openIssues, name: `Issues, ${String(openIssues)} open` },
+      label: strings.projectTabs.issues,
+      counter: {
+        count: openIssues,
+        name: fill(strings.home.openOf, { tab: strings.projectTabs.issues, count: openIssues }),
+      },
     },
-    { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: "History" },
-    { id: "downloads", link: { to: "/{org}/projects/{address}/downloads", params }, label: "Downloads" },
+    { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: strings.projectTabs.history },
+    {
+      id: "downloads",
+      link: { to: "/{org}/projects/{address}/downloads", params },
+      label: strings.projectTabs.downloads,
+    },
   ];
   const codeTabs: TabItem<ProjectTab>[] = [
-    { id: "runs", link: { to: "/{org}/projects/{address}/runs", params }, label: "Runs" },
-    { id: "code", link: { to: "/{org}/projects/{address}/tree", params }, label: "Code" },
+    { id: "runs", link: { to: "/{org}/projects/{address}/runs", params }, label: strings.projectTabs.runs },
+    { id: "code", link: { to: "/{org}/projects/{address}/tree", params }, label: strings.projectTabs.code },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
   if (!bar.archived && bar.rights.includes("renameProject"))
-    tabs.push({ id: "settings", link: { to: "/{org}/projects/{address}/settings", params }, label: "Settings" });
+    tabs.push({
+      id: "settings",
+      link: { to: "/{org}/projects/{address}/settings", params },
+      label: strings.projectTabs.settings,
+    });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
-        type="Project"
+        type={strings.projectTabs.project}
         title={name}
         // Nobody watches an archived project with no sign-in, whatever its visibility was.
         tag={
@@ -236,7 +252,13 @@ function ProjectShell({
       >
         {share == null ? null : <ShareButton strings={strings} title={name} share={share} large />}
       </PageHeader>
-      <PageTabs capabilities={capabilities} strings={strings} label="Project tabs" current={tab} tabs={tabs} />
+      <PageTabs
+        capabilities={capabilities}
+        strings={strings}
+        label={strings.projectTabs.tabs}
+        current={tab}
+        tabs={tabs}
+      />
       {children}
     </Shell>
   );
@@ -324,7 +346,7 @@ function Project({
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
       {playlists.length === 0 && !bar.rights.includes("push") ? (
-        <Empty title="No video" />
+        <Empty title={strings.projectTabs.noVideo} />
       ) : playlists.length === 0 ? (
         <LayerCard className={STEPS}>
           <FirstVideo
@@ -354,12 +376,8 @@ function Project({
   );
 }
 
-/** The states of a draft that a list shows one at a time, with their words. */
-const DRAFTS = [
-  { id: "open", word: "Open" },
-  { id: "published", word: "Published" },
-  { id: "closed", word: "Closed" },
-] as const;
+/** The states of a draft that a list shows one at a time. */
+const DRAFTS = ["open", "published", "closed"] as const satisfies readonly DraftState[];
 
 /** The drafts of a project, one state at a time, or the open ones of all the projects: then a row has the name of its project. A
  * row opens the page of the draft. Code mode adds the branch. */
@@ -384,8 +402,8 @@ function DraftsList({
     value: view,
     onChange,
   } = usePageList<DraftState>(capabilities, {
-    name: "Search drafts",
-    views: all ? ["open"] : ["open", "published", "closed"],
+    name: strings.drafts.search,
+    views: all ? ["open"] : DRAFTS,
   });
   const { words } = search;
   const found = branches.filter(({ name, author, branch, projectName }) =>
@@ -401,11 +419,11 @@ function DraftsList({
           all
             ? null
             : {
-                name: "Which drafts",
+                name: strings.drafts.which,
                 value: view,
-                options: DRAFTS.map(({ id, word }) => ({
+                options: DRAFTS.map((id) => ({
                   id,
-                  word,
+                  word: strings.drafts.views[id],
                   count: found.filter(({ state }) => state === id).length,
                 })),
                 onChange,
@@ -413,7 +431,7 @@ function DraftsList({
         }
       />
       {shown.length === 0 ? (
-        <EmptyList strings={strings} search={search} title={`No ${view} draft`} />
+        <EmptyList strings={strings} search={search} title={strings.drafts.none[view]} />
       ) : (
         <LayerCard>
           {/* Fixed columns: they stay when a person chooses other drafts. */}
@@ -426,10 +444,10 @@ function DraftsList({
             </colgroup>
             <Table.Header>
               <Table.Row>
-                <Table.Head>Draft</Table.Head>
-                {all && <Table.Head className="upto640:hidden">Project</Table.Head>}
-                {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
-                <Table.Head className="upto640:hidden">Updated by</Table.Head>
+                <Table.Head>{strings.draft.draft}</Table.Head>
+                {all && <Table.Head className="upto640:hidden">{strings.projectTabs.project}</Table.Head>}
+                {bar.codeMode && <Table.Head className="upto640:hidden">{strings.drafts.branch}</Table.Head>}
+                <Table.Head className="upto640:hidden">{strings.drafts.updatedBy}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -450,6 +468,7 @@ function DraftsList({
                           {draft.state === "open" && (
                             <RevisionState
                               capabilities={capabilities}
+                              strings={strings}
                               codeMode={bar.codeMode}
                               org={org}
                               address={draft.address}
@@ -547,7 +566,7 @@ function OrgDrafts({
   ...page
 }: OrgDraftsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
-    <HomeShell capabilities={capabilities} page={page} tab="drafts" title="Drafts">
+    <HomeShell capabilities={capabilities} page={page} tab="drafts" title={cloudStrings(page.bar.language).home.drafts}>
       <DraftsList capabilities={capabilities} bar={page.bar} org={page.org} address={null} branches={branches} />
     </HomeShell>
   );
@@ -589,7 +608,7 @@ function OrgIssues({
 }: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(page.bar.language);
   return (
-    <HomeShell capabilities={capabilities} page={page} tab="issues" title="Issues">
+    <HomeShell capabilities={capabilities} page={page} tab="issues" title={strings.home.issues}>
       <ProjectIssues
         capabilities={capabilities}
         strings={strings}
@@ -646,7 +665,7 @@ function NotReadyBanner({
   of,
   state,
   retry,
-  waits,
+  needsPerson,
   ended,
   children,
 }: {
@@ -658,15 +677,18 @@ function NotReadyBanner({
   readonly of: NotReadyOf;
   readonly state: RunState | "none";
   readonly retry: BranchProps["retry"];
-  readonly waits?: string | null | undefined;
+  /** The person who pushed it did not sign in, so the server starts no build. */
+  readonly needsPerson: boolean;
   /** The draft is closed: a person can do nothing here. */
   readonly ended: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
   const { url } = usePage();
   if (state === "passed") return null;
-  const { tone, title, why } = NOT_READY[state];
-  const more = waits ?? why;
+  const { notReady } = strings;
+  const tone = NOT_READY_TONE[state];
+  const more = needsPerson ? notReady.needsPerson : state === "stopped" ? notReady.whyStopped : null;
+  const name = fill(of.kind === "draft" ? notReady.revision : notReady.version, { number: of.number });
   const action =
     ended || isActive({ state }) ? null : state === "failed" ? (
       rights.includes("push") && (
@@ -682,10 +704,8 @@ function NotReadyBanner({
     );
   return (
     <StateBanner tone={tone} building={isActive({ state })} action={action}>
-      <span className={`font-medium ${TONE_COLOR[tone]}`}>
-        {of.kind === "draft" ? "Revision" : "Version"} {of.number} {title}
-      </span>
-      .{!ended && more != null && ` ${more}`}
+      <span className={`font-medium ${TONE_COLOR[tone]}`}>{fill(notReady[state], { of: name })}</span>.
+      {!ended && more != null && ` ${more}`}
       {children}
     </StateBanner>
   );
@@ -725,24 +745,25 @@ const tabHref = (url: string, tab: PageTab): string => withQuery(url, { tab: tab
 /** The tabs of the draft page or of the version page `url`. The page has the data of all of them. Only a draft has
  * revisions, comments and issues. */
 const viewTabs = (
+  { draft }: CloudStrings,
   url: string,
   codeMode: boolean,
   commitCount: number,
   ofDraft: readonly Omit<TabItem<PageTab>, "link">[],
 ): readonly TabItem<PageTab>[] =>
   [
-    { id: FIRST_TAB, label: "Changes" },
-    { id: "videos" as const, label: "Videos" },
+    { id: FIRST_TAB, label: draft.changes },
+    { id: "videos" as const, label: draft.videos },
     ...ofDraft,
     ...(codeMode
       ? ([
           {
             id: "commits",
-            label: "Commits",
+            label: draft.commits,
             kind: "codeMode",
-            counter: { count: commitCount, name: `Commits, ${String(commitCount)}` },
+            counter: { count: commitCount, name: fill(draft.countOf, { tab: draft.commits, count: commitCount }) },
           },
-          { id: "runs", label: "Runs", kind: "codeMode" },
+          { id: "runs", label: draft.runs, kind: "codeMode" },
         ] as const)
       : []),
   ].map((tab) => ({ ...tab, link: { href: tabHref(url, tab.id) } }));
@@ -769,14 +790,14 @@ function CommitsView({
   readonly commits: readonly CommitRow[];
 }) {
   return (
-    <section aria-label="Commits" className="flex flex-col items-start gap-4 *:w-full">
+    <section aria-label={strings.draft.commits} className="flex flex-col items-start gap-4 *:w-full">
       {commits.length === 0 ? (
-        <Empty title="No new commit" />
+        <Empty title={strings.draft.noNewCommit} />
       ) : (
         <CommitsTable
           capabilities={capabilities}
           strings={strings}
-          label="Commits"
+          label={strings.draft.commits}
           org={org}
           address={address}
           branch={branch}
@@ -789,7 +810,7 @@ function CommitsView({
           to="/{org}/projects/{address}/commits/{...branch}"
           params={{ org, address, branch }}
         >
-          All commits of the branch
+          {strings.draft.allCommits}
         </PageLink>
       </p>
     </section>
@@ -799,11 +820,13 @@ function CommitsView({
 /** The changes of the code of a draft or of a version, from the version before it. */
 function ChangedCode({
   capabilities,
+  strings,
   org,
   address,
   base,
   changes,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
@@ -811,9 +834,9 @@ function ChangedCode({
   readonly changes: CodeChanges | null | undefined;
 }) {
   return (
-    <section aria-label="Code changes" className="flex flex-col gap-2">
+    <section aria-label={strings.changes.codeChanges} className="flex flex-col gap-2">
       <Text variant="heading" as="h2">
-        Code changes from version {String(base.number)}{" "}
+        {fill(strings.changes.codeChangesFrom, { number: base.number })}{" "}
         <CommitRef capabilities={capabilities} org={org} address={address} branch="main" commit={base.commit} />
       </Text>
       {changes != null && <CodeDiff changes={changes} />}
@@ -846,6 +869,7 @@ function GitView({
     return (
       <VideoList
         capabilities={capabilities}
+        strings={strings}
         org={org}
         address={address}
         branch={branch}
@@ -870,6 +894,7 @@ function GitView({
     <>
       <VideoChanges
         capabilities={capabilities}
+        strings={strings}
         org={org}
         address={address}
         changes={changes}
@@ -877,7 +902,14 @@ function GitView({
         base={base}
       />
       {bar.codeMode && base.kind === "version" && (
-        <ChangedCode capabilities={capabilities} org={org} address={address} base={base} changes={codeChanges} />
+        <ChangedCode
+          capabilities={capabilities}
+          strings={strings}
+          org={org}
+          address={address}
+          base={base}
+          changes={codeChanges}
+        />
       )}
     </>
   );
@@ -922,7 +954,7 @@ function DraftActions({
           className="text-accent"
           href={commentsHref}
         >
-          {plural(openComments, "open comment", "open comments")}
+          {counted(strings.draft.openComments, openComments, strings)}
         </PageButton>
       )}
       {state !== "published" && rights.includes("publishDraft") && (
@@ -933,12 +965,12 @@ function DraftActions({
           loading={publish.pending}
           onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
         >
-          Publish revision {newest.number}
+          {fill(strings.draft.publish, { number: newest.number })}
         </Button>
       )}
-      <InfoMenu name={name} info={info}>
+      <InfoMenu strings={strings} name={name} info={info}>
         {rights.includes("renameDraft") && (
-          <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+          <DropdownMenu.Item onClick={() => setRenaming(true)}>{strings.draft.rename}</DropdownMenu.Item>
         )}
         {state === "open" && rights.includes("closeDraft") && (
           <DropdownMenu.Item
@@ -946,7 +978,7 @@ function DraftActions({
             disabled={close.pending}
             onClick={() => void close.submit({ address, branch, commit, back: url })}
           >
-            Close
+            {strings.draft.close}
           </DropdownMenu.Item>
         )}
       </InfoMenu>
@@ -982,7 +1014,7 @@ function Branch({
   closed,
   version,
   retry,
-  waits,
+  needsPerson,
   buildErrors,
   runs,
   commits,
@@ -1003,17 +1035,29 @@ function Branch({
   const { author, time, check } = newest;
   const build = buildState(check, ended);
   const openComments = comments.filter((comment) => comment.open).length;
-  const tabs = viewTabs(url, bar.codeMode, commitCount, [
-    { id: "revisions", label: "Revisions" },
+  const tabs = viewTabs(strings, url, bar.codeMode, commitCount, [
+    { id: "revisions", label: strings.draft.revisions },
     {
       id: "comments",
-      label: "Comments",
-      counter: openComments === 0 ? null : { count: openComments, name: `Comments, ${String(openComments)} open` },
+      label: strings.draft.comments,
+      counter:
+        openComments === 0
+          ? null
+          : {
+              count: openComments,
+              name: fill(strings.home.openOf, { tab: strings.draft.comments, count: openComments }),
+            },
     },
     {
       id: "issues",
-      label: "Issues",
-      counter: issues.length === 0 ? null : { count: issues.length, name: `Issues, ${String(issues.length)}` },
+      label: strings.draft.issues,
+      counter:
+        issues.length === 0
+          ? null
+          : {
+              count: issues.length,
+              name: fill(strings.draft.countOf, { tab: strings.draft.issues, count: issues.length }),
+            },
     },
   ]);
   const view = shownTab(url, tabs);
@@ -1024,21 +1068,25 @@ function Branch({
       <PageHeader
         type={
           <>
-            Draft{" "}
+            {strings.draft.draft}{" "}
             <DraftBadge strings={strings} state={state}>
               {closed != null ? (
                 <DoneByLine capabilities={capabilities} strings={strings} what="closed" by={closed} />
               ) : version == null ? null : (
-                <>
-                  Published as{" "}
-                  <PageLink
-                    capabilities={capabilities}
-                    to="/{org}/projects/{address}/history/{version}"
-                    params={{ org, address, version }}
-                  >
-                    version {String(version)}
-                  </PageLink>
-                </>
+                <Filled
+                  text={strings.draft.publishedAs}
+                  parts={{
+                    version: (
+                      <PageLink
+                        capabilities={capabilities}
+                        to="/{org}/projects/{address}/history/{version}"
+                        params={{ org, address, version }}
+                      >
+                        {fill(strings.draft.version, { number: version })}
+                      </PageLink>
+                    ),
+                  }}
+                />
               )}
             </DraftBadge>
           </>
@@ -1054,6 +1102,7 @@ function Branch({
                   fact: (
                     <RevisionState
                       capabilities={capabilities}
+                      strings={strings}
                       codeMode={bar.codeMode}
                       org={org}
                       address={address}
@@ -1076,6 +1125,7 @@ function Branch({
                 )}
                 <DraftIssuesLine
                   capabilities={capabilities}
+                  strings={strings}
                   count={issues.length}
                   href={tabHref(url, "issues")}
                   onShow={toViews}
@@ -1111,7 +1161,7 @@ function Branch({
           <PageTabs
             capabilities={capabilities}
             strings={strings}
-            label="Draft views"
+            label={strings.draft.views}
             inPage
             current={view}
             tabs={tabs}
@@ -1125,18 +1175,17 @@ function Branch({
             state={build}
             rights={bar.rights}
             retry={retry}
-            waits={waits}
+            needsPerson={needsPerson}
             ended={ended}
           >
             {shown != null &&
-              (view === "videos"
-                ? ` You see revision ${String(shown)}.`
-                : ` The tab Videos shows revision ${String(shown)}.`)}
+              ` ${fill(view === "videos" ? strings.notReady.youSee : strings.notReady.videosShow, { number: shown })}`}
           </NotReadyBanner>
           {/* The server gives the errors only in code mode. */}
           {check?.detail != null && buildErrors.length > 0 && (
             <DraftErrors
               capabilities={capabilities}
+              strings={strings}
               run={{ ...check.detail, commit, org, address }}
               errors={buildErrors}
             />
@@ -1312,7 +1361,7 @@ function Commit({
             >
               Browse files
             </PageButton>
-            {info != null && <InfoMenu name={commit.subject} info={info} />}
+            {info != null && <InfoMenu strings={strings} name={commit.subject} info={info} />}
           </>
         }
       >
@@ -1325,7 +1374,16 @@ function Commit({
           facts={[
             {
               id: "state",
-              fact: <RunStateLabel capabilities={capabilities} org={org} address={address} run={newestRun} link />,
+              fact: (
+                <RunStateLabel
+                  capabilities={capabilities}
+                  strings={strings}
+                  org={org}
+                  address={address}
+                  run={newestRun}
+                  link
+                />
+              ),
             },
             {
               id: "commit",
@@ -1415,7 +1473,15 @@ function Commit({
           <BranchRuns capabilities={capabilities} strings={strings} scope="build" runs={build.runs} />
         </section>
       )}
-      <VideoChanges capabilities={capabilities} org={org} address={address} changes={changes} codeMode base={base} />
+      <VideoChanges
+        capabilities={capabilities}
+        strings={strings}
+        org={org}
+        address={address}
+        changes={changes}
+        codeMode
+        base={base}
+      />
       {codeChanges != null && (
         <section aria-label="Changes of the code" className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
@@ -1654,7 +1720,7 @@ function PanelShell({
         label="Install Admin Panel tabs"
         current={tab}
         tabs={[
-          { id: "settings", link: { to: "/-/install-admin-panel" }, label: "Settings" },
+          { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.projectTabs.settings },
           { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: "Organizations" },
           { id: "people", link: { to: "/-/install-admin-panel/people" }, label: "People" },
           { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: "Activity" },
@@ -1698,7 +1764,13 @@ function InstallOrgs({
       {orgs.items.length === 0 ? (
         <EmptyList strings={strings} search={search} title="No organization yet" />
       ) : (
-        <OrgsTable capabilities={capabilities} orgs={orgs.items} people={people} words={search.words} />
+        <OrgsTable
+          capabilities={capabilities}
+          strings={strings}
+          orgs={orgs.items}
+          people={people}
+          words={search.words}
+        />
       )}
       <PageControls strings={strings} page={orgs} onCursor={onCursor} />
     </PanelShell>
@@ -1931,6 +2003,7 @@ function Run({
           <span className="flex items-center gap-2.5">
             <RunStateLabel
               capabilities={capabilities}
+              strings={strings}
               org={org}
               address={address}
               run={run}
@@ -1977,8 +2050,8 @@ function Run({
               id: "state",
               fact: (
                 <span role="status" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium text-kumo-default">{stateText(state, run)}</span>
-                  {run.warningCount > 0 && <WarningBadge count={run.warningCount} />}
+                  <span className="font-medium text-kumo-default">{stateText(strings, state, run)}</span>
+                  {run.warningCount > 0 && <WarningBadge strings={strings} count={run.warningCount} />}
                 </span>
               ),
             },
@@ -2149,10 +2222,12 @@ function PlayerPage({
  * which has no space in the bar. */
 function DraftLine({
   capabilities,
+  strings,
   bar: { up },
   draft,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly bar: TopBarData;
   readonly draft: TopBarDraft;
 }) {
@@ -2161,7 +2236,12 @@ function DraftLine({
       className={`px-4 py-2 medium:px-aula-6 wide:px-aula-3 upto640:flex upto640:flex-wrap upto640:items-center upto640:gap-x-3 upto640:gap-y-1 ${FOCUS}`}
     >
       {up?.level != null && <DraftName capabilities={capabilities} level={up.level} />}
-      <ShownRevisionLine capabilities={capabilities} revision={draft.revision} ended={draft.state !== "open"} />
+      <ShownRevisionLine
+        capabilities={capabilities}
+        strings={strings}
+        revision={draft.revision}
+        ended={draft.state !== "open"}
+      />
     </div>
   );
 }
@@ -2242,7 +2322,7 @@ function Video({
               <VisibilityBadge strings={strings} visibility={share.visibility} />
             </div>
           )}
-          {bar.draft != null && <DraftLine capabilities={capabilities} bar={bar} draft={bar.draft} />}
+          {bar.draft != null && <DraftLine capabilities={capabilities} strings={strings} bar={bar} draft={bar.draft} />}
         </>
       }
       frame={{
@@ -2472,7 +2552,7 @@ function Version({
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { url } = usePage();
-  const tabs = viewTabs(url, bar.codeMode, commitCount, []);
+  const tabs = viewTabs(strings, url, bar.codeMode, commitCount, []);
   const view = shownTab(url, tabs);
   const build = buildState(check, false);
   return (
@@ -2490,6 +2570,7 @@ function Version({
                       fact: (
                         <RunStateLabel
                           capabilities={capabilities}
+                          strings={strings}
                           org={org}
                           address={address}
                           run={runOfCheck(check)}
@@ -2524,7 +2605,7 @@ function Version({
           />
         }
       >
-        {info != null && <InfoMenu name={`version ${String(version.number)}`} info={info} />}
+        {info != null && <InfoMenu strings={strings} name={`version ${String(version.number)}`} info={info} />}
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
@@ -2542,6 +2623,7 @@ function Version({
             org={org}
             address={address}
             of={{ kind: "version", number: version.number }}
+            needsPerson={false}
             state={build}
             rights={bar.rights}
             retry={retry}
@@ -2628,13 +2710,14 @@ function VideoDiff({
   from,
   base,
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { link } = video;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
         type="Changes of a video"
         title={video.title}
-        tag={<ChangeBadge state={video.state} />}
+        tag={<ChangeBadge strings={strings} state={video.state} />}
         stacked
         below={
           <p className="m-0 text-kumo-subtle">
@@ -2654,12 +2737,12 @@ function VideoDiff({
       <section aria-label="Changes" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <Text variant="heading" as="h2">
-            {changesHeading(base)}
+            {changesHeading(strings, base)}
           </Text>
-          <p>{videoRowLine(video)}</p>
+          <p>{videoRowLine(strings, video)}</p>
         </div>
         <LayerCard className="p-4">
-          <VideoBody capabilities={capabilities} video={video} codeMode={bar.codeMode} />
+          <VideoBody capabilities={capabilities} strings={strings} video={video} codeMode={bar.codeMode} />
         </LayerCard>
       </section>
     </Shell>

@@ -63,6 +63,7 @@ export function CommitsTable({
                     <RowPart>
                       <RunStateLabel
                         capabilities={capabilities}
+                        strings={strings}
                         org={org}
                         address={address}
                         run={runOfCheck(check)}

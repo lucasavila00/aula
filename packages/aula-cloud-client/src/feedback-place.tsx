@@ -12,6 +12,7 @@ import type { ChangeSpan } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { PageButton } from "./page-button.tsx";
 import { cutSentence, type CutSentence, type Sides, textOfSpans } from "./sentence-cut.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The video of the row. */
 interface FeedbackVideo {
@@ -118,17 +119,22 @@ function VideoName({
 }
 
 /** The sentence as one width of the window shows it. */
-function Shown({ sentence, sides, words }: Marking & { readonly sentence: FeedbackSentence; readonly sides: Sides }) {
+function Shown({
+  strings,
+  sentence,
+  sides,
+  words,
+}: Marking & { readonly strings: CloudStrings; readonly sentence: FeedbackSentence; readonly sides: Sides }) {
   const [first = [], second = []] = sides;
   if (sentence.kind === "changed") {
     return (
       <div className="flex flex-col gap-1">
-        <NamedSide side="before" name={sentence.before.name} spans={first} words={words} />
-        <NamedSide side="after" name={sentence.after.name} spans={second} words={words} />
+        <NamedSide strings={strings} side="before" name={sentence.before.name} spans={first} words={words} />
+        <NamedSide strings={strings} side="after" name={sentence.after.name} spans={second} words={words} />
       </div>
     );
   }
-  if (sentence.kind === "gone") return <NamedSide side="before" spans={first} words={words} />;
+  if (sentence.kind === "gone") return <NamedSide strings={strings} side="before" spans={first} words={words} />;
   return (
     <p className="m-0 text-kumo-default">
       <Marked text={textOfSpans(first)} words={words} />
@@ -137,18 +143,20 @@ function Shown({ sentence, sides, words }: Marking & { readonly sentence: Feedba
 }
 
 function NamedSide({
+  strings,
   side,
   name,
   spans,
   words,
 }: Marking & {
+  readonly strings: CloudStrings;
   readonly side: keyof typeof SIDE;
   /** Which text has it. */
   readonly name?: string | null | undefined;
   readonly spans: readonly ChangeSpan[];
 }) {
   return (
-    <ChangeSide side={side}>
+    <ChangeSide strings={strings} side={side}>
       <span className="min-w-0 flex-1 text-kumo-default">
         {name != null && (
           <Badge variant="outline" className="float-right ml-3 upto640:float-none upto640:mr-2 upto640:ml-0">
@@ -162,7 +170,11 @@ function NamedSide({
 }
 
 /** The sentence. A long one is cut, and a button shows all of it. A phone shows less than a computer. */
-function Sentence({ sentence, words }: Marking & { readonly sentence: FeedbackSentence }) {
+function Sentence({
+  strings,
+  sentence,
+  words,
+}: Marking & { readonly strings: CloudStrings; readonly sentence: FeedbackSentence }) {
   const [all, setAll] = useState(false);
   const sides: Sides =
     sentence.kind === "changed"
@@ -170,7 +182,7 @@ function Sentence({ sentence, words }: Marking & { readonly sentence: FeedbackSe
       : [[{ text: sentence.text, changed: false }]];
   const [computer, phone] = [cutSentence(sides, "computer", words), cutSentence(sides, "phone", words)];
   const shown = (view: CutSentence) => (
-    <Shown sentence={sentence} sides={all && view.cut ? sides : view.sides} words={words} />
+    <Shown strings={strings} sentence={sentence} sides={all && view.cut ? sides : view.sides} words={words} />
   );
   const isSame = computer.sides.every((spans, at) => textOfSpans(spans) === textOfSpans(phone.sides[at] ?? []));
   return (
@@ -213,16 +225,18 @@ export function WholeDraft() {
 
 export function PlaceBox({
   capabilities,
+  strings,
   words,
   underLost,
   place: { video, sentence, goTo },
 }: Marking & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The heading of the list says that the video does not have the sentence: the box does not say it again. */
   readonly underLost: boolean;
   readonly place: FeedbackPlace;
 }) {
-  if (underLost && sentence?.kind === "gone") return <Sentence sentence={sentence} words={words} />;
+  if (underLost && sentence?.kind === "gone") return <Sentence strings={strings} sentence={sentence} words={words} />;
   const state = sentence?.kind === "changed" ? "changed" : sentence?.kind === "gone" ? "removed" : null;
   const isOld = sentence?.kind === "said" && !underLost;
   const left = video != null || goTo != null;
@@ -244,7 +258,7 @@ export function PlaceBox({
           )}
           {state != null && (
             <span className={`flex flex-none items-center gap-1.5 ${left ? "ml-auto upto640:ml-0" : ""}`}>
-              <ChangeBadge state={state} />
+              <ChangeBadge strings={strings} state={state} />
               {sentence?.kind === "gone" && <Badge variant="outline">{sentence.by}</Badge>}
             </span>
           )}
@@ -255,7 +269,7 @@ export function PlaceBox({
           )}
         </div>
       )}
-      {sentence != null && <Sentence sentence={sentence} words={words} />}
+      {sentence != null && <Sentence strings={strings} sentence={sentence} words={words} />}
     </div>
   );
 }

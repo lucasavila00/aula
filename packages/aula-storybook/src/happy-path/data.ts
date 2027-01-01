@@ -481,7 +481,7 @@ export const draft = draftWith(explainerChanges["happy-path-draft"], {
   codeChanges: CODE,
   issues: issuesOfPage(draftLink(VIDEO)),
   comments: finishedReview(draftLink(VIDEO)),
-  waits: null,
+  needsPerson: false,
   notPublishable: null,
   refused: null,
 });
@@ -490,7 +490,7 @@ export const published: BranchProps = {
   ...draft,
   state: "published",
   version: 3,
-  waits: null,
+  needsPerson: false,
   notPublishable: { code: "published", version: 3 },
 };
 export const draftNoComment: BranchProps = { ...draft, issues: [], comments: [] };
@@ -499,7 +499,7 @@ export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftL
 export const draftInReview: BranchProps = {
   ...draft,
   comments: review(draftLink(VIDEO)),
-  waits: null,
+  needsPerson: false,
   notPublishable: { code: "openComments", count: 2 },
 };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };

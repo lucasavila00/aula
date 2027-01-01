@@ -78,10 +78,12 @@ function EveryoneJoins({
 /** The transfer: the owner chooses a member, and a dialog asks one time. */
 function Owner({
   capabilities,
+  strings,
   org,
   name,
   members,
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly name: string;
   readonly members: readonly PersonChoice[];
@@ -116,6 +118,7 @@ function Owner({
         </Button>
       </div>
       <AskDialog
+        strings={strings}
         title={`Transfer ${name}?`}
         action="Transfer"
         tone="destructive"
@@ -136,9 +139,14 @@ function Owner({
 /** The end of the membership of the person. */
 function Leave({
   capabilities,
+  strings,
   org,
   name,
-}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly name: string }) {
+}: OrgProps & {
+  readonly strings: CloudStrings;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly name: string;
+}) {
   const leave = useAction(capabilities, "/{org}/actions/org/leave", { org });
   const [asks, setAsks] = useState(false);
   return (
@@ -149,6 +157,7 @@ function Leave({
         </Button>
       </div>
       <AskDialog
+        strings={strings}
         title={`Leave ${name}?`}
         action="Leave"
         tone="destructive"
@@ -184,9 +193,13 @@ export function OrgSettingsSections({
         <General capabilities={capabilities} strings={strings} org={org} name={orgName} app={app} />
       )}
       {autoJoin != null && <EveryoneJoins capabilities={capabilities} org={org} role={autoJoin.role} />}
-      {members != null && <Owner capabilities={capabilities} org={org} name={orgName} members={members} />}
+      {members != null && (
+        <Owner capabilities={capabilities} strings={strings} org={org} name={orgName} members={members} />
+      )}
       {/* The owner cannot leave. */}
-      {!rights.includes("transferOrg") && <Leave capabilities={capabilities} org={org} name={orgName} />}
+      {!rights.includes("transferOrg") && (
+        <Leave capabilities={capabilities} strings={strings} org={org} name={orgName} />
+      )}
     </div>
   );
 }

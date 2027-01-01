@@ -687,7 +687,7 @@ export const branchEmptyWriter: BranchProps = {
   base: VERSION_3,
   comments: [],
   issues: [],
-  waits: null,
+  needsPerson: false,
   notPublishable: null,
   refused: null,
 };
@@ -710,7 +710,7 @@ export const branchTypicalWriter: BranchProps = {
   base: VERSION_3,
   comments: [],
   issues: [],
-  waits: null,
+  needsPerson: false,
   notPublishable: null,
   refused: null,
 };
@@ -739,14 +739,14 @@ export const branchLongNames: BranchProps = {
   base: VERSION_3,
   comments: [],
   issues: [],
-  waits: null,
+  needsPerson: false,
   notPublishable: null,
   refused: null,
 };
 const NOT_IN_DRAFT: DraftRefusal = { code: "missing", version: 4 };
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
-  waits: null,
+  needsPerson: false,
   notPublishable: NOT_IN_DRAFT,
   refused: { action: "publish", why: NOT_IN_DRAFT },
 };
@@ -756,7 +756,7 @@ export const branchChanges = draftWith(demoChanges["code-mode"], branchTypicalWr
 export const branchOutOfDate: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
-  waits: null,
+  needsPerson: false,
   notPublishable: NOT_IN_DRAFT,
 };
 /** The same, while the build of its newest revision runs. */
@@ -771,7 +771,7 @@ export const branchClosed: BranchProps = {
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
-  waits: null,
+  needsPerson: false,
   notPublishable: { code: "closed" },
 };
 // The Commits page.
@@ -935,12 +935,12 @@ const typicalVersions: VersionRow[] = [
   versionRow(
     version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
     "Add the doubling example",
-    demoChanges["of-version"].changes.line,
+    "1 video changed, 2 unchanged.",
   ),
   versionRow(
     version(3, "ben@acme.test", "2026-12-17T10:00:00Z"),
     "Fix the voice of the formula",
-    demoChanges["video-replaced"].changes.line,
+    "1 video added, 1 removed, 2 unchanged.",
   ),
   versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", "1 video added, 1 unchanged."),
   versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", "The first version."),
@@ -1447,7 +1447,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     base: { kind: "version", number: 2, commit: DEMO_MAIN },
     comments: [],
     issues: [],
-    waits: null,
+    needsPerson: false,
     notPublishable: null,
     refused: null,
   });
