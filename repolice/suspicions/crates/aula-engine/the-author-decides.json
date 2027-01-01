@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "041f1b0276632f8145ac078120d22ca39278720a",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "33fc7bcf66e08ef3e905e4bec377d35f67b71550",
   "places": [
     {
       "file": "src/text.rs",

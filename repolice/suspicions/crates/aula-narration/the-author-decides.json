@@ -1,5 +1,5 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
   "package": "41d4d287033bffdba8962260d2cbc13f137eb80c",
   "places": [
     {
@@ -71,6 +71,41 @@
       "code": "            Ok(sounds) => words.push((word.clone(), sounds)),",
       "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
       "reason": "Two lexicon entries with the same word and different readings are both accepted here without an error, leaving the code to choose one of the author's two meanings."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 263,
+      "code": "        self.find(word).map(str::to_owned).or_else(plural)",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When a capitalized word ending in s is not in the tables, the code strips the s, finds the stem in the tables and adds the s sound without saying it. It completes and changes the author's word by a pattern."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 357,
+      "code": "    if parts.iter().skip(1).any(later) && parts.iter().all(|p| !p.is_empty()) {",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The code decides from the name tables whether a hyphenated token is a sequence of words and splits it at each hyphen. A hyphenated word the author wrote gets the readings of the listed parts by this pattern."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 468,
+      "code": "        let Some(place) = rest.iter().position(|said| same(said, word)) else { continue };",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The code finds each written word in the spoken words by matching their marks and takes the first matching position. This pattern guesses which spoken word belongs to which written word, and can choose a different match when a word repeats."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 797,
+      "code": "        Lexicon { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "Duplicate keys of the project lexicon are all kept and reversed so that a later entry silently replaces an earlier one. The author gets no error that the same word has two readings, and does not see which one the narrator uses."
+    },
+    {
+      "file": "src/unclear.rs",
+      "line": 53,
+      "code": "            said[i][from..].match_indices(guess.word.as_str()).find_map(|(p, part)| {",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The code finds the word a G2P guess belongs to by searching its letters in the written words and taking the first occurrence with an alphabetic boundary. This pattern can attach a guess or its note to the wrong written word when the same letters appear more than once."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "cd58de22a275b0e3ef7d7bdef0296f4537aeb799",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "da39f0f7f3b9627de26b3d03f206f6071152c1f3",
   "places": [
     {
       "file": "src/grammar.rs",

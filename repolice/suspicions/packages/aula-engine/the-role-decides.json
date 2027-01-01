@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "aeaa9423753a570365f6c9d652bff96cae5ad20e",
+  "package": "76bfd9c1a1739693d988b575c32bbcf48a016644",
   "places": [
     {
       "file": "src/index.ts",
@@ -270,21 +270,21 @@
     },
     {
       "file": "src/index.ts",
-      "line": 139,
+      "line": 138,
       "code": "  CaptionColors,",
       "rule": "A type, a list or a rule that another package has too.",
       "reason": "CaptionColors is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
     },
     {
       "file": "src/index.ts",
-      "line": 140,
+      "line": 139,
       "code": "  CaptionSize,",
       "rule": "A type, a list or a rule that another package has too.",
       "reason": "CaptionSize is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
     },
     {
       "file": "src/index.ts",
-      "line": 144,
+      "line": 143,
       "code": "  NarrationLanguage,",
       "rule": "A type, a list or a rule that another package has too.",
       "reason": "NarrationLanguage is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
@@ -358,6 +358,83 @@
       "code": "    \"rust-licenses\": \"node scripts/rust-licenses.ts\"",
       "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
       "reason": "The rust-licenses command writes the licenses of Rust crates for a release, a release build tool that is not a binding of the engine or sampler."
+    },
+    {
+      "file": "package.json",
+      "line": 33,
+      "code": "    \"rust-licenses\": \"node scripts/rust-licenses.ts\"",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The rust-licenses command writes the license texts of the Rust crates of a release. A bindings package has no license-writing command; it is here only because the release build of the aula program calls it."
+    },
+    {
+      "file": "package.json",
+      "line": 32,
+      "code": "    \"core-module\": \"node scripts/core-module-build.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The core-module command builds a WebAssembly module from another package's Rust crate and writes its TypeScript exports. A bindings package gives bindings and has no general builder command for other packages; @beff/aula-voice needs it here."
+    },
+    {
+      "file": "package.json",
+      "line": 24,
+      "code": "    \"./built-files\": \"./scripts/built-files.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The ./built-files entry gives other builds and tests the paths of license texts, crate notices, the host manifest and the engine WIT file. Those are build and release artifacts, not words or values of the WebAssembly bindings, and the entry is here only because other packages' scripts read it."
+    },
+    {
+      "file": "package.json",
+      "line": 25,
+      "code": "    \"./types\": \"./dist/index.d.ts\"",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The ./types entry exposes the declarations of this package only so the build of @beff/aula can copy them. A bindings package does not give its declarations through a second entry for another package's build."
+    },
+    {
+      "file": "package.json",
+      "line": 16,
+      "code": "    \"./parsers\": \"./src/parsers.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The ./parsers entry gives Beff validators of the site data to the player and to build scripts that use no engine. These validators are a second kind of thing in a bindings package, here only because callers need them."
+    },
+    {
+      "file": "package.json",
+      "line": 19,
+      "code": "    \"./lazy\": \"./src/lazy.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The ./lazy entry gives a general lazy scope and its close helper. Neither is about the WebAssembly engine or sampler; the module is here only because other packages use Lazy for their own caches."
+    },
+    {
+      "file": "package.json",
+      "line": 20,
+      "code": "    \"./mathjax\": \"./src/tex-mathjax.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The ./mathjax entry gives a MathJax formula renderer, which is a JavaScript library adapter and not a binding of a WebAssembly module. It is here only because the aula program needs a Tex implementation for formulas."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 4,
+      "code": "export { ASSET_EXTENSIONS, assetName, fileAsset, isAsset, notAsset, ownModule, resolveAsset } from \"./asset.ts\";",
+      "rule": "An export that only tests use.",
+      "reason": "This line exports fileAsset, which only tests of other packages use to make an Asset value; its own comment says a test makes the value with it. It is given from the main entry and not behind an entry for tests."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 26,
+      "code": "export { readScene } from \"./scene.ts\";",
+      "rule": "An export that only tests use.",
+      "reason": "This line exports readScene, which the tests of other packages use to read the layers of a scene; the README says it is only for tests. It is given from the main entry and not behind an entry for tests."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 67,
+      "code": "export { estimateNarration, videoText } from \"./text.ts\";",
+      "rule": "An export that only tests use.",
+      "reason": "This line exports estimateNarration along with videoText; estimateNarration is used only by the tests of other packages and the README says it is only for tests. It is given from the main entry and not behind an entry for tests."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 8,
+      "code": "export { PAGE_DATA_ID } from \"./site.ts\";",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "This line exports PAGE_DATA_ID, the id of a data element of a site's HTML page. A bindings package of the engine and sampler does not know page data ids; the value is here only because the player and its build need it."
     }
   ]
 }

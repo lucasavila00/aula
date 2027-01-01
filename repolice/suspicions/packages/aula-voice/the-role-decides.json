@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "fee7ad253703b166c553520480d10b9d7c3575e5",
+  "package": "84e0f8ca442e125e0dfa151b773a4384daa28e14",
   "places": [
     {
       "file": "src/prepared.ts",
@@ -50,6 +50,76 @@
       "code": "    \"./prepared\": \"./src/prepared.ts\",",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
       "reason": "The `./prepared` entry gives the player low-level exports such as worker and path setup, the file cache and output speed that a voice in a web page does not have; only the player needs them."
+    },
+    {
+      "file": "package.json",
+      "line": 27,
+      "code": "    \"./notices\": \"./dist/THIRD-PARTY-NOTICES.txt\",",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "The `./notices` entry gives a license text file, not anything that the voice of a page knows."
+    },
+    {
+      "file": "package.json",
+      "line": 27,
+      "code": "      \"./notices\": \"./dist/THIRD-PARTY-NOTICES.txt\"",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "The published `./notices` entry gives a license text file, not anything that the voice of a page knows."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 64,
+      "code": "export { keptFile, keptResponse } from \"./kept-files.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It gives the cache storage and fetch helpers of the prepared entry only for the player."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 68,
+      "code": "export { serveSound } from \"./sound-worklet.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal worklet-side entry only for the player's worklet script."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 69,
+      "code": "export { voiceAt } from \"./voice-port.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal message-port wrapper of the prepared voice only for the player."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 70,
+      "code": "export { serveVoice } from \"./voice-worker.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal worker-side entry of the prepared voice only for the player's worker script."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 72,
+      "code": "export type { FileStore } from \"./kept-files.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal cache store type only because the player needs it."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 74,
+      "code": "export type { FromOutput, SoundPiece, ToOutput } from \"./sound-worklet.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal messages between the output sides only because the player needs them."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 75,
+      "code": "export type { Voice } from \"./voice-port.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal port voice type of the prepared entry only because the player needs it."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 76,
+      "code": "export type { VoiceScope } from \"./voice-worker.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports the internal worker scope type of the prepared voice only because the player needs it."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "f01b2c66896ebce7491e46f4dfff7f3e4596adfc",
+  "package": "83adab583211e295e896f77380c672ceed82bea7",
   "places": [
     {
       "file": "src/lib.rs",
@@ -8,6 +8,20 @@
       "code": "pub use download::Download;",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
       "reason": "A list of hosted files has no download state machine: Download gives a concurrency lock and a hash check to the two programs and two builds that need the same file, and its rationale is those callers. The kind of this package is the manifest and its URLs and paths, so this export is here only because callers need it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 174,
+      "code": "pub const IMMUTABLE: &str = \"public, max-age=31536000, immutable\";",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "IMMUTABLE is an HTTP Cache-Control header for browsers and a mirror, not a fact of the manifest of files; the list package keeps it because the host and a mirror must give the same header."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 178,
+      "code": "pub fn has_hash(path: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The function is the HTTP caching rule for URL file names, kept here because a host and a mirror must decide the same way; a list of files does not own that rule."
     }
   ]
 }
