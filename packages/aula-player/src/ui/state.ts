@@ -348,6 +348,7 @@ export type UiEvent =
   /** The number field `field` applies `value`: the viewer typed it and left the field or pressed
    * Enter, or stepped it (its stepper, an arrow key or the wheel). */
   | { type: "field change"; field: FieldId; value: number }
+  /** A click on the backdrop of the open menu, or out of the player. */
   | { type: "outside click" }
   | { type: "captions click" }
   | { type: "autoplay click" }
@@ -398,7 +399,7 @@ export type UiEvent =
   | { type: "mouse leave" }
   /** The mouse is over the control bar, or not. */
   | { type: "bar hover"; over: boolean }
-  /** A click or a tap on the picture. */
+  /** A click or a tap on the picture. None comes while a menu is open: its backdrop gets the click. */
   | { type: "stage click"; at: number }
   /** A drag of the seek bar starts or ends. */
   | { type: "drag"; on: boolean }
@@ -936,6 +937,7 @@ export const reduce = (state: UiState, event: UiEvent): Step => counted(step(sta
 function step(state: UiState, event: UiEvent): Step {
   switch (event.type) {
     case "settings click":
+      if (state.context != null) return same({ ...state, context: null });
       return state.menu.open ? close(state, true) : show(state, "main", first);
     case "settings key":
       return show(state, "main", event.key === "ArrowUp" ? last : first);

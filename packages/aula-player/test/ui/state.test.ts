@@ -237,6 +237,8 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
     "speed:1.5",
     "speed:1.75",
     "speed:2",
+    "speed:2.5",
+    "speed:3",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "mix" }).state)).toEqual([
     "back:mix",
@@ -629,6 +631,7 @@ test("the context menu opens at its point with the focus on Info, and closes wit
   expect(opened.state.context).toEqual({ x: 40, y: 30 });
   expect(opened.effects).toEqual([{ kind: "focus", target: "context" }]);
   expect(reduce(opened.state, { type: "outside click" }).state.context).toBeNull();
+  expect(reduce(opened.state, { type: "settings click" }).state).toEqual({ ...opened.state, context: null });
   const escaped = reduce(opened.state, { type: "context closed" });
   expect(escaped).toEqual({
     state: { ...opened.state, context: null },

@@ -41,7 +41,7 @@ The player has seven settings: narrator, captions, caption colours, spoken word,
 | Mode                          | none                                                            | the browser's mode                                                                                                |
 | Spoken word, speed, music mix | none                                                            | off, 1×, aula's mix                                                                                               |
 
-- The speed is 1× to 2×. On a dynamic page only the speech goes faster, and on a prebuilt page the music too. The pitch does not change.
+- The speed is 1× to 3×. On a dynamic page only the speech goes faster, and on a prebuilt page the music too. The pitch does not change.
 - Only a dynamic page has the music mix.
 - The speed and the music mix change only the player. `aula export` always uses the theme, 1× and aula's mix.
 

@@ -26,6 +26,7 @@ const facts = (over: Partial<Facts>): Facts => ({
     { title: "C", start: 8 },
   ],
   duration: 12,
+  speed: 1,
   last: false,
   ready: () => 4,
   wait: () => ({ kind: "picture", chapter: 1 }),
@@ -156,6 +157,12 @@ describe("events in an unusual order", () => {
     expect(paused).toMatchObject({ kind: "paused", at: 9 });
     expect(next(paused, { type: "changed", facts: facts({ ready: () => 12 }) })).toBe(paused);
     expect(next(paused, { type: "frame", facts: facts({ ready: () => 12 }) }).kind).toBe("paused");
+  });
+
+  test("playback holds with fewer than 2 seconds of sound ready at each speed: at 3× they are 6 video seconds", () => {
+    const at = (ready: number): State => next(playing(), { type: "frame", facts: { ...f(1, ready), speed: 3 } });
+    expect(at(6.9).kind).toBe("waiting");
+    expect(at(7).kind).toBe("playing");
   });
 
   test("the end of the ready part during playback is a wait; the end of the video is the end", () => {

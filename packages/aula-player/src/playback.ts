@@ -43,8 +43,9 @@
 import type { TimelineChapter } from "./saved/state.ts";
 import { chapterAt } from "./timeline.ts";
 
-/** Seconds of ready sound after the position: playback starts, or starts again after a seek or a
- * hold, when this many are ready, and it holds when fewer are ready (#1022). */
+/** Seconds of ready sound after the position, as the viewer hears them: playback starts, or starts again after a seek or
+ * a hold, when this many are ready, and it holds when fewer are ready (#1022). At speed `k` they are `k` times as many
+ * video seconds: a late piece has the same time to come at each speed. */
 export const BUFFER = 2;
 /** Seconds of a wait before the page shows the loading indicator: a chapter that is almost ready
  * does not make it flash. */
@@ -99,6 +100,8 @@ export interface Facts {
   clock: boolean;
   chapters: readonly TimelineChapter[];
   duration: number;
+  /** The speed of the player. */
+  speed: number;
   /** True when the scene of the last chapter is loaded: the video can end there. */
   last: boolean;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
@@ -157,10 +160,10 @@ interface Stopped {
   since?: number | null | undefined;
 }
 
-/** True when `BUFFER` seconds after video second `at` are ready, or the rest of the video. */
+/** True when `BUFFER` seconds of sound after video second `at` are ready, or the rest of the video. */
 const enough = (at: number, facts: Facts): boolean => {
   const end = facts.ready(at);
-  return at < end && end >= Math.min(at + BUFFER, facts.duration);
+  return at < end && end >= Math.min(at + BUFFER * facts.speed, facts.duration);
 };
 
 /** The state of a wanted playback from a stop at `stop.at`. It ends at the end of the

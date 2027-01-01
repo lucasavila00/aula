@@ -1,6 +1,6 @@
 //! The time stretch of the player's speed (issue #1151): the audio of a chapter at speed `k` is
-//! `1 / k` as long, with the same pitch. The player plays a video at 1.25×, 1.5×, 1.75× or 2×
-//! with it; `aula export` is at 1×.
+//! `1 / k` as long, with the same pitch. The player plays a video at up to 3× with it;
+//! `aula export` is at 1×.
 //!
 //! The method is WSOLA (overlap-add with a search for the best match, Verhelst and Roelands 1993),
 //! a time-scale method for speech. The output is made in blocks of 15 ms. Block `b` is a
@@ -248,7 +248,7 @@ mod tests {
     use std::f64::consts::TAU;
 
     const RATE: u32 = 48_000;
-    const SPEEDS: [f64; 4] = [1.25, 1.5, 1.75, 2.0];
+    const SPEEDS: [f64; 6] = [1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
     /// A tone of `hz` for `seconds`.
     fn tone(hz: f64, seconds: f64) -> Vec<f32> {

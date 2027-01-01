@@ -7,9 +7,9 @@ import { press } from "../controls.ts";
 import { recordSound } from "../sound-recorder.ts";
 
 // The speed of the player (#1151), on the site of the fixtures: the Speed row of the settings menu,
-// the kept setting, and a video at 2×. A fake voice says tones of 220 Hz (at
+// the kept setting, and a video at 3×, the fastest speed. A fake voice says tones of 220 Hz (at
 // once, so the player never waits for it), and an audio worklet records what the page plays. At
-// 2× the time of the video goes 2 seconds for each second of the audio clock, and the tone keeps
+// 3× the time of the video goes 3 seconds for each second of the audio clock, and the tone keeps
 // its pitch: the engine stretches the sound with no change of pitch (crates/aula-sound/src/
 // stretch.rs). The video has no music, so the recording is the tone and silence.
 
@@ -82,7 +82,7 @@ const moment = (page: Page): Promise<{ at: number; clock: number }> =>
     return { at: Number(seek.value), clock: window.audioClock() };
   });
 
-test("the Speed row of the settings menu: 2× is kept, and the video plays 2 seconds a second with the pitch of the voice", async ({
+test("the Speed row of the settings menu: 3× is kept, and the video plays 3 seconds a second with the pitch of the voice", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -97,7 +97,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "paused");
 
-  await test.step("the Speed row opens its submenu; a pick of 2× checks it, shows it in the row and keeps it", async () => {
+  await test.step("the Speed row opens its submenu; a pick of 3× checks it, shows it in the row and keeps it", async () => {
     await press(page.getByRole("button", { name: "Settings" }));
     const menu = page.getByRole("menu", { name: "Settings" });
     await menu.getByRole("menuitem", { name: "Speed: Auto · 1×" }).click();
@@ -106,31 +106,31 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
       "aria-checked",
       "true",
     );
-    await speeds.getByRole("menuitemradio", { name: "2×" }).click();
-    await expect(speeds.getByRole("menuitemradio", { name: "2×" })).toHaveAttribute("aria-checked", "true");
-    expect(await page.evaluate(() => localStorage.getItem("aula.speed"))).toBe('{"speed":2}');
+    await speeds.getByRole("menuitemradio", { name: "3×" }).click();
+    await expect(speeds.getByRole("menuitemradio", { name: "3×" })).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => localStorage.getItem("aula.speed"))).toBe('{"speed":3}');
     await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("menuitem", { name: "Speed: 2×" })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "Speed: 3×" })).toBeFocused();
     await page.keyboard.press("Escape");
   });
 
-  await test.step("at 2× the video plays 2 seconds for each second of the audio clock", async () => {
+  await test.step("at 3× the video plays 3 seconds for each second of the audio clock", async () => {
     await press(main.locator("button.play"));
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
-    // The sound of the next minute is made at 2×: the player does not wait for it.
+    // The sound of the next minute is made at 3×: the player does not wait for it.
     await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
     const before = await moment(page);
     await expect
       .poll(async () => Number(await page.locator(".seek").inputValue()), { timeout: 30_000 })
-      .toBeGreaterThanOrEqual(before.at + 4);
+      .toBeGreaterThanOrEqual(before.at + 9);
     const after = await moment(page);
     await expect(main).toHaveAttribute("data-playback", "playing");
     const ratio = (after.at - before.at) / (after.clock - before.clock);
     expect(
       ratio,
       `${String(after.at - before.at)} video seconds in ${String(after.clock - before.clock)} s`,
-    ).toBeGreaterThan(1.8);
-    expect(ratio).toBeLessThan(2.2);
+    ).toBeGreaterThan(2.7);
+    expect(ratio).toBeLessThan(3.3);
     // The tone of each word keeps its pitch.
     await waitForPage(
       page,
@@ -149,7 +149,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     await page.reload();
     await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
     await press(page.getByRole("button", { name: "Settings" }));
-    await expect(page.getByRole("menuitem", { name: "Speed: 2×" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Speed: 3×" })).toBeVisible();
   });
 });
 

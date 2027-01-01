@@ -37,10 +37,10 @@
 // the list once for each new state of the video, and every use reads it: the start rule, the hold,
 // the wait, the limit of the sound and the seek bar (#1025). So the bar never shows a part as
 // ready where a seek waits.
-// Playback starts, and starts again after a seek, when `BUFFER` (2) seconds after the position
+// Playback starts, and starts again after a seek, when `BUFFER` (2) seconds of sound after the position
 // are ready (or the rest of the video, when less is left). The voice can be slower than
 // playback (on a slow CPU), and a file can be late: while it plays, playback
-// holds at the position when fewer than `BUFFER` seconds after it are ready (#1022). The hold is
+// holds at the position when fewer than `BUFFER` seconds of sound after it are ready (#1022). The hold is
 // the state `waiting`, with the loading indicator and its reason, and the sound stops
 // before the ready part ends. It plays again by the
 // rule of a start.
@@ -395,6 +395,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       clock: capabilities.audio.running(),
       chapters: current.chapters,
       duration: current.duration,
+      speed,
       last: last >= 0 && current.loaded[last] != null,
       ready: (from) => readyAt(current, from),
       wait: (at) => waitAt(current, at, prepared),
@@ -596,9 +597,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       partsOf(current, () => true),
       at,
     );
-    if (ready >= Math.min(at + BUFFER, current.duration)) return;
+    if (ready >= Math.min(at + BUFFER * speed, current.duration)) return;
     throw new Error(
-      `the paint worker stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER)} s: it would wait with no end`,
+      `the paint worker stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER * speed)} s: it would wait with no end`,
     );
   };
 

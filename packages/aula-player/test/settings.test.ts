@@ -143,7 +143,7 @@ test("the caption colours parser takes each value of the menu; a value that does
 test("the speed parser takes each speed of the menu, and nothing else; a value that does not parse is the video's value, and its key stays", () => {
   for (const speed of SPEEDS)
     expect(read(SETTINGS.speed, JSON.stringify({ speed }))).toEqual({ value: viewer(speed), kept: true });
-  for (const text of ["{bad", "1.5", '{"speed":3}', '{"speed":"2"}', '{"speed":0.5}', "{}"])
+  for (const text of ["{bad", "1.5", '{"speed":4}', '{"speed":"2"}', '{"speed":0.5}', "{}"])
     expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
