@@ -4291,16 +4291,16 @@ const RUN_TEXTS = {
       "Emma, 720p, 30 fps, legendas na imagem",
       "Expirado",
     ],
-    code: "Buscar um arquivo",
+    code: "Buscar um arquivo pelo nome",
     commit: ["Commit 3f1c9a7", "Mudanças no código", "Este commit não muda nenhum arquivo."],
     changed: /arquivos? alterados?/,
   },
   es: {
-    queue: ["Cola", "1 en ejecución", "Más sobre la ejecución 457", ["Mover al principio", "Detener"]],
+    queue: ["Cola", "1 en curso", "Más sobre la ejecución 457", ["Mover al principio", "Detener"]],
     hidden: "Una ejecución de un proyecto que no puedes ver",
     search: "Buscar ejecuciones",
     title: "Ejecuciones · aula-cloud",
-    run: ["Ejecución 456", "Pasos", "Log completo", "En ejecución"],
+    run: ["Ejecución 456", "Pasos", "Log completo", "En curso"],
     makes: "Build 122 · Add the docs page",
     file: "Descarga 123 · Bond prices, v3, George, 1080p, 60 fps",
     downloads: [
@@ -4309,7 +4309,7 @@ const RUN_TEXTS = {
       "Emma, 720p, 30 fps, subtítulos en la imagen",
       "Vencido",
     ],
-    code: "Buscar un archivo",
+    code: "Buscar un archivo por su nombre",
     commit: ["Commit 3f1c9a7", "Cambios en el código", "Este commit no cambia ningún archivo."],
     changed: /archivos? cambiados?/,
   },
@@ -4375,6 +4375,7 @@ for (const language of ["pt-BR", "es"] as const)
     await expect(main.getByRole("link", { name: download })).toBeVisible();
 
     await open("/code");
+    await main.getByRole("button", { name: texts.code, exact: true }).click();
     await expect(main.getByPlaceholder(texts.code)).toBeVisible();
 
     await open("/commit");

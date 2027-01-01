@@ -14,7 +14,6 @@ use crate::install_admin_panel::InstallAdmin;
 use crate::paging::at_url;
 use crate::search::words_of;
 
-/// The head of the page `title` of the Install Admin Panel.
 pub async fn orgs(
     app: WebApp,
     admin: InstallAdmin,
