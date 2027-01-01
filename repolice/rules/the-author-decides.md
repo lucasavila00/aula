@@ -23,7 +23,8 @@ These do not break the rule:
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.
-- How a text looks, and not what it means. The captions have proper subtitle breaks: lists of small words and the capitals of a name decide where a line breaks. No word, time or sound changes, so aula chooses no meaning. The author does not write captions, so there is nothing to ask.
+- **The subtitles (captions). aula controls all of them: where a line breaks, the spacing and the timing.** The author writes only `say`, and has no control over them. This is a decision, also where a break is not the best one. So code that makes subtitles never breaks this rule: its lists of small words, its patterns and its scores are the correct way to do it.
+- How a text looks, and not what it means.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.
 - A difference that no person can see or hear, such as a size that is rounded to a whole pixel.

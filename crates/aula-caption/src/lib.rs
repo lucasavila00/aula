@@ -6,11 +6,14 @@
 //!
 //! It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 //!
+//! **aula controls the subtitles:** where a line breaks, the spacing and the timing. The author writes only `say`, and has no
+//! control over them, also where a break is not the best one
+//! ([ADR 60](../../docs/adr/60-the-author-picks-the-words.md)).
+//!
 //! **A caption has proper subtitle breaks.** A person reads a line at once, so a line keeps the words that belong together:
 //! "es siempre ciento ochenta grados", and not "ciento" at the end of a line and "ochenta" at the start of the next one. A
 //! break by the width alone cannot do this. So `grammar` has a list of the small words of each language, such as "the" and
-//! "of". The lists decide only where a line breaks: they never change a word, a time or the voice, and they do not guess what
-//! the author means.
+//! "of".
 //!
 //! # What it refuses
 //!
