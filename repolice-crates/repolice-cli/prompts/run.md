@@ -13,11 +13,11 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
 - The first word is the role, `suspect` or `prove`. With another word or none, name the two roles and stop.
 - The rest is free text, and it can be absent. The person can change these things of the run with it, in their own words:
 
-  | What                                          | With no instruction                                   |
-  | --------------------------------------------- | ----------------------------------------------------- |
-  | The model of the agents that you start        | The model of the role in the README of `repolice-cli` |
-  | The largest number of agents at the same time | The number in the steps of the role                   |
-  | The packages or the rules                     | All lines of the list                                 |
+ | What | With no instruction |
+ | --- | --- |
+ | The model of the agents that you start | The model of the role in the README of `repolice-cli` |
+ | The largest number of agents at the same time | The number in the steps of the role |
+ | The packages or the rules | All lines of the list |
 
   An instruction wins over this text. A number can be a part of the name of a model: `DeepSeek V4.1 Flash 1214` is a model, and `max 12` is the number of agents.
 
