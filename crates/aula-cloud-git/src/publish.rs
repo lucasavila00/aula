@@ -265,7 +265,7 @@ fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, RepositoryError
             version: number(version)?,
         }));
     }
-    refs.draft(draft).ok_or_else(|| RepositoryError::Refused(DraftRefusal::NoDraft))
+    refs.draft(draft).ok_or(RepositoryError::Refused(DraftRefusal::NoDraft))
 }
 
 /// The number of a version, as the rules have it.
