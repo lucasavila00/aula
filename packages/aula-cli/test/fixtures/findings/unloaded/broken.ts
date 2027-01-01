@@ -1,4 +1,4 @@
-import { AulaChapter, say } from "@beff/aula";
+import { AulaChapter } from "@beff/aula";
 
 export default AulaChapter({
   id: "broken",

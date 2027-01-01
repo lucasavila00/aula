@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { AulaError, diagnosticOf, fileAsset, runUserCode, stackFrames } from "aula-engine";
-import { AulaChapter, m, paragraph, say } from "../src/index.ts";
+import { AulaChapter, m, paragraph } from "../src/index.ts";
 import { resolveChapters, videoRun } from "../src/commands.ts";
 import { lazyVideo, partOf, resolvedVideo } from "./test-inputs.ts";
 import type { Card } from "../src/index.ts";
