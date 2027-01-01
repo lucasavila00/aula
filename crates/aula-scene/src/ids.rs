@@ -1,18 +1,18 @@
-//! Maps and sets of the serial numbers of nodes ([`crate::Mob::id`]). The recorder looks up each node that a step
-//! writes, 240 steps a second. A serial number comes from the engine and not from other people's data, so one
+//! Maps and sets of the serial numbers of nodes ([`aula_mobject::Mob::id`]). The recorder looks up each node that a
+//! step writes, 240 steps a second. A serial number comes from the engine and not from other people's data, so one
 //! multiplication is enough as its hash; the default hash of Rust takes much longer.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 /// A map from the serial number of a node.
-pub type IdMap<V> = HashMap<usize, V, BuildHasherDefault<IdHasher>>;
+pub(crate) type IdMap<V> = HashMap<usize, V, BuildHasherDefault<IdHasher>>;
 /// A set of serial numbers of nodes.
-pub type IdSet = HashSet<usize, BuildHasherDefault<IdHasher>>;
+pub(crate) type IdSet = HashSet<usize, BuildHasherDefault<IdHasher>>;
 
 /// The hash of one serial number.
 #[derive(Default)]
-pub struct IdHasher(u64);
+pub(crate) struct IdHasher(u64);
 
 impl Hasher for IdHasher {
     fn finish(&self) -> u64 {

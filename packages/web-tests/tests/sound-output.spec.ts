@@ -289,8 +289,20 @@ outputTest(
 );
 
 outputTest("a piece that comes after the end plays from its start, each time", async ({ page, open }) => {
+  // The silence after the end is no sound of the page: no `moved` comes from there. The time of the element can go on a
+  // little before this reads it.
+  await page.evaluate((length) => {
+    window.output.listen(({ kind }) => {
+      const late = (window.audio.currentTime % 100_000) - (window.bytes.length * length) / 48_000;
+      if (kind === "moved" && late > 0.02) window.failures.push(`moved ${String(late)} s after the end`);
+    });
+  }, open);
   await page.getByRole("button").click();
   for (let id = 1; id < 7; id++) {
+    await pause(page, 10 + id);
+    await page.evaluate(() => {
+      window.bytes = [];
+    });
     await page.evaluate((text) => window.give(text, 0, 1, { last: true }), id);
     // So near to the end that the page can look at the sound for the first time after it.
     await play(page, id, open - 0.1 * 48_000);
@@ -306,6 +318,7 @@ outputTest("a piece that comes after the end plays from its start, each time", a
     );
     expect(new Set(starts)).toEqual(new Set([open]));
   }
+  await expect.poll(() => stalls(page, 6), WAIT).toBe(2 * open);
   expect(await page.evaluate(() => window.failures)).toEqual([]);
 });
 

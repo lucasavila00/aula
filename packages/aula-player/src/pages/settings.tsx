@@ -395,9 +395,10 @@ function SettingsMenu({
 }) {
   const shown: Panel = state.menu.open ? state.menu.panel : "main";
   return (
+    // In a small card, the menu is 210 px high: a half row at its end shows that it scrolls.
     // oxlint-disable-next-line jsx-a11y-js/interactive-supports-focus -- the menu's items take the focus (a roving focus, tabindex -1 on each item, as the menu button pattern of WAI-ARIA has it); the menu only hears their clicks and keys
     <div
-      className="settings-menu absolute right-aula-3 bottom-[calc(var(--aula-bar-height)_+_var(--aula-space-1))] z-10 max-h-[min(380px,var(--aula-player-height,60vh)_-_var(--aula-bar-height)_-_var(--aula-space-4))] w-max min-w-[220px] max-w-[min(360px,calc(100vw_-_var(--aula-space-3)*2))] overflow-y-auto rounded-lg bg-menu py-aula-2 text-[14px] text-fg invisible [contain:layout_paint] data-[open=true]:visible sheet:fixed sheet:inset-x-0 sheet:bottom-0 sheet:w-auto sheet:min-w-0 sheet:max-w-none sheet:max-h-[70dvh] sheet:rounded-t-lg sheet:rounded-b-none sheet:pt-aula-2 sheet:pr-[var(--aula-inset-right)] sheet:pb-[calc(var(--aula-space-2)_+_var(--aula-inset-bottom))] sheet:pl-[var(--aula-inset-left)]"
+      className="settings-menu absolute right-aula-3 bottom-[calc(var(--aula-bar-height)_+_var(--aula-space-1))] z-10 max-h-[min(380px,var(--aula-player-height,60vh)_-_var(--aula-bar-height)_-_var(--aula-space-4))] w-max min-w-[220px] max-w-[min(360px,calc(100vw_-_var(--aula-space-3)*2))] overflow-y-auto rounded-lg bg-menu py-aula-2 text-[14px] text-fg invisible [contain:layout_paint] data-[open=true]:visible sheet:fixed sheet:inset-x-0 sheet:bottom-0 sheet:w-auto sheet:min-w-0 sheet:max-w-none sheet:max-h-[max(70dvh,min(100dvh_-_32px,210px))] sheet:rounded-t-lg sheet:rounded-b-none sheet:pt-aula-2 sheet:pr-[var(--aula-inset-right)] sheet:pb-[calc(var(--aula-space-2)_+_var(--aula-inset-bottom))] sheet:pl-[var(--aula-inset-left)]"
       id="settings-menu"
       role="menu"
       // A click is a `menu click` of its item.

@@ -1,11 +1,10 @@
 // The cards of the video of the happy path in a chat, and of its draft in each state.
 import type { Card } from "aula-cloud-client/contract";
-import { ADDRESS, APP, BRANCH, DRAFT, PROJECT_NAME, revisionLinkOf, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
+import { ADDRESS, APP, DRAFT, PROJECT_NAME, revisionLinkOf, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 const published = (video: string, title: string): Card => ({
   kind: "main",
   link: `${APP}${videoLinkOf(ADDRESS, video)}`,
-  page: `${APP}${videoLinkOf(ADDRESS, video)}`,
   title,
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -17,7 +16,6 @@ const link = `${APP}${revisionLinkOf(3, VIDEO)}`;
 export const cardDraft: Card = {
   kind: "commit",
   link,
-  page: `${APP}/acme/projects/${ADDRESS}/drafts/${BRANCH}`,
   title: VIDEO_TITLE,
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -26,13 +24,11 @@ export const cardDraft: Card = {
 };
 export const cardPublishedDraft: Card = {
   ...cardDraft,
-  page: link,
   draft: { name: DRAFT, state: "published", revision: 3, newest: 3, ready: null },
   version: 3,
 };
 export const cardClosedDraft: Card = {
   ...cardDraft,
-  page: link,
   draft: { name: DRAFT, state: "closed", revision: 3, newest: 3, ready: null },
 };
 /** The person watches an older revision, and a newer one is ready. */

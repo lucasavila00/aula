@@ -955,7 +955,11 @@ impl Guest for Component {
     }
     fn markup(text: String) -> Result<MarkedText, Diagnostic> {
         let m = aula_mobject::markup::markup(&text).map_err(|e| {
-            crate::convert::err_code(format!("MarkupText: {}", e.message), e.hint, "markup-bad")
+            crate::convert::err_code(
+                format!("MarkupText: {}", e.message),
+                Some(e.hint),
+                "markup-bad",
+            )
         })?;
         Ok(MarkedText {
             text: m.text,

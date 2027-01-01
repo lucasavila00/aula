@@ -254,7 +254,7 @@ function setup(real?: Parts | null | undefined) {
   };
   const audio = {
     time: () => time,
-    /** The audio thread renders `seconds` of sound, in blocks of a millisecond. */
+    /** The audio thread renders `seconds` of sound, in blocks of a millisecond. Then the page gets the time of the sound. */
     advance: (seconds: number) => {
       if (clock !== "running") return;
       for (let left = Math.round(seconds * OUT); left > 0; left -= OUT / 1000) {
@@ -265,6 +265,7 @@ function setup(real?: Parts | null | undefined) {
         out.push(output.render(count)[0] ?? NaN);
       }
       take();
+      output.time();
     },
     /** The browser stops or starts the clock. */
     set: (state: "running" | "suspended") => {

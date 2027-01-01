@@ -46,6 +46,10 @@ const START_CONTROLS =
  * after the video, the end has no such screen, and the bar and the buttons in the middle stay as before the end. */
 const END_CONTROLS =
   "group-data-[playback=ended]/main:group-has-[.end-screen[data-shown]]/player:bg-[linear-gradient(transparent,var(--aula-bar)_var(--aula-space-6))]";
+/** While a menu is open, the backdrop under the bar gets the clicks on the bar too. Only the settings button, which closes
+ * its menu, gets its own. */
+const MENU_CONTROLS =
+  "group-data-[menu=open]/player:pointer-events-none! group-data-[menu=open]/player:*:pointer-events-none!";
 /** The classes of the aula button: a narrow bar has no place for it. */
 const AULA_BUTTON =
   "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/autoplay:hidden max-compact:[.write:not([hidden])~.autoplay:not([hidden])~&]:hidden";
@@ -70,7 +74,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
   const controls = strings.controls;
   return `
     <main data-working="true" data-playback="idle" class="${MAIN}">
-      <div class="player ${PLAYER} ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse">
+      <div class="player ${PLAYER} ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse" data-menu="closed">
         <div class="stage ${STAGE}">
           <p class="hint absolute inset-0 m-0 grid place-items-center text-fg-2">${controls.hint}</p>
           <p class="caption-text absolute m-0 size-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]" aria-live="polite"></p>
@@ -92,7 +96,8 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>
-        <div class="controls ${CONTROLS} ${START_CONTROLS} ${END_CONTROLS}">
+        <div class="menu-backdrop invisible absolute inset-0 z-6 group-data-[menu=open]/player:visible"></div>
+        <div class="controls ${CONTROLS} ${START_CONTROLS} ${END_CONTROLS} ${MENU_CONTROLS}">
           <span class="track ${TRACK}">
             <input class="seek m-0 h-full w-full cursor-pointer touch-none appearance-none bg-transparent accent-fg [&::-webkit-slider-thumb]:h-(--aula-seek-head) [&::-webkit-slider-thumb]:w-(--aula-seek-head) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent [&::-moz-range-thumb]:h-(--aula-seek-head) [&::-moz-range-thumb]:w-(--aula-seek-head) [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-track]:bg-transparent" type="range" aria-label="${controls.seek}" min="0" max="0" step="any" value="0" disabled />
             <span class="bar ${TRACK_BAR}" aria-hidden="true"><span class="ready absolute inset-0"></span><span class="making absolute inset-0 bg-[repeating-linear-gradient(-45deg,var(--aula-ready)_0_4px,transparent_4px_8px)] bg-[length:11.32px_100%] animate-making motion-reduce:animate-none [&:not([data-span])]:invisible [&:not([data-span])]:animate-none"></span><span class="played absolute inset-0 origin-left bg-fg [transform:scaleX(0)] will-change-transform"></span><span class="ticks absolute inset-0"></span></span>
@@ -125,7 +130,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             <button class="captions relative ${CONTROL_BUTTON} aria-pressed:after:absolute aria-pressed:after:right-aula-3 aria-pressed:after:bottom-aula-1 aria-pressed:after:left-aula-3 aria-pressed:after:h-0.5 aria-pressed:after:rounded-round aria-pressed:after:bg-focus aria-pressed:after:content-['']" aria-label="${controls.captions}" aria-pressed="true">
               ${iconHtml("captions", "size-6 fill-current")}
             </button>
-            <button class="settings-button ${CONTROL_BUTTON}" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
+            <button class="settings-button ${CONTROL_BUTTON} group-data-[menu=open]/player:pointer-events-auto" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               ${iconHtml("gear", "size-6 fill-current")}
             </button>
             ${aulaButton(controls, fullVideo)}

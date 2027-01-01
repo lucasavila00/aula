@@ -590,7 +590,7 @@ mod tests {
     #[test]
     fn the_pieces_of_the_requests_are_the_sound_made_at_one_time() {
         let (files, chapters) = video();
-        for (rate, speed) in [(48_000, 1.0), (24_000, 1.0), (44_100, 1.25), (48_000, 2.0)] {
+        for (rate, speed) in [(48_000, 1.0), (24_000, 1.0), (44_100, 1.25), (48_000, 3.0)] {
             let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
             sound.speed(speed).unwrap();
             sound.rate(rate).unwrap();
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn a_short_last_piece_is_the_end_of_the_sound() {
         for rate in [24_000, 44_100, 48_000] {
-            for speed in [1.25, 1.5, 1.75, 2.0] {
+            for speed in [1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
                 let piece = Stretch::new(rate, speed).unwrap().span(BLOCKS);
                 // The samples of the video in one piece.
                 let own = piece as f64 * speed * SAMPLE_RATE / f64::from(rate);
@@ -626,7 +626,7 @@ mod tests {
                 let mut after = 0;
                 for (last, period) in [2, 40, 100]
                     .into_iter()
-                    .flat_map(|last| [302.0, 668.0, 682.0].map(|period| (last, period)))
+                    .flat_map(|last| [302.0, 668.0, 682.0, 770.0].map(|period| (last, period)))
                 {
                     let samples = (2.0 * own).ceil() as u32 + last;
                     let wave = |n: u32| (n as f32 * std::f32::consts::TAU / period).sin() * 0.4;

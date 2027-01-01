@@ -12,7 +12,8 @@ import { controlsShown, type Input, isShortcut, JUMP, pageMode, setting, type Ui
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
   /** The player: it goes into full screen. Its `data-controls` shows or hides the controls over
-   * the picture, and its `data-input` is the kind of the last pointer (the classes of the player). */
+   * the picture, its `data-input` is the kind of the last pointer, and its `data-menu` is "open" while the
+   * settings menu or the context menu is (the classes of the player). */
   player: HTMLElement;
   /** The picture, the control bar and its seek bar. */
   stage: HTMLElement;
@@ -33,6 +34,8 @@ export interface UiDom {
   fullscreen: HTMLButtonElement;
   /** The settings button. Its menu is React (src/pages/settings.tsx). */
   settings: HTMLButtonElement;
+  /** It covers the player while a menu is open: it gets each click beside the menu. */
+  backdrop: HTMLElement;
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
@@ -67,6 +70,7 @@ export function uiDom(root: ParentNode): UiDom {
     volume: find(player, ".controls .volume", HTMLInputElement),
     fullscreen: find(player, ".controls .fullscreen", HTMLButtonElement),
     settings: find(player, ".controls .settings-button", HTMLButtonElement),
+    backdrop: find(player, ".menu-backdrop", HTMLElement),
     context,
     contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
     toast: find(player, ".toast", HTMLElement),
@@ -90,6 +94,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const volume = setting(state, "volume");
   writes.attribute(dom.mute, "aria-pressed", String(volume.muted));
   writes.value(dom.volume, String(volume.level));
+  // The backdrop shows with the menu. It is always in the layout: a menu opens with no layout of the page.
+  writes.attribute(dom.player, "data-menu", state.menu.open || state.context != null ? "open" : "closed");
   // The context menu at the point of the click; the player keeps it in its box.
   writes.hidden(dom.context, state.context == null);
   if (state.context != null) {
@@ -149,15 +155,13 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     event.preventDefault();
     send({ type: "settings key", key: event.key });
   });
+  // While a menu is open, the backdrop gets each click in the player beside the menu and the settings button. So that click
+  // only closes the menu: no other part of the player gets it.
+  dom.backdrop.addEventListener("click", () => {
+    send({ type: "outside click" });
+  });
   document.addEventListener("click", (event) => {
-    // The menu is React, in a portal in the player: it is the `.settings-menu` of the player.
-    const menu = dom.player.querySelector(".settings-menu");
-    if (
-      event.target instanceof Node &&
-      !(menu?.contains(event.target) ?? false) &&
-      !dom.settings.contains(event.target)
-    )
-      send({ type: "outside click" });
+    if (event.target instanceof Node && !dom.player.contains(event.target)) send({ type: "outside click" });
   });
   // A right-click or a long press on the player opens its own context menu in place of the
   // browser's; in a dialog and on a link it is the browser's (to copy a text or a link, or to open

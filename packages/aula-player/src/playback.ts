@@ -1,7 +1,9 @@
 // The state of the player (#772): one state, and one pure function that changes it.
 //
 // The player (player.ts) sends each event here: a click (choose, play, pause, toggle, seek, a
-// chapter), a new state of the video, a change of the audio clock and each animation frame.
+// chapter), a new state of the video, a change of the audio clock, and the place of the sound, which
+// the output tells about four times a second while it plays. An animation frame is no event: it only draws the state, so a
+// hidden tab, which has no animation frames, plays by the same rules.
 // `next(state, event)` gives the new state. It is the only place that changes the state. It has
 // no DOM and no audio: each event carries the facts that it needs (`Facts`: the audio time, the
 // audio clock, the timeline and the ready part).
@@ -43,8 +45,9 @@
 import type { TimelineChapter } from "./saved/state.ts";
 import { chapterAt } from "./timeline.ts";
 
-/** Seconds of ready sound after the position: playback starts, or starts again after a seek or a
- * hold, when this many are ready, and it holds when fewer are ready (#1022). */
+/** Seconds of ready sound after the position, as the viewer hears them: playback starts, or starts again after a seek or
+ * a hold, when this many are ready, and it holds when fewer are ready (#1022). At speed `k` they are `k` times as many
+ * video seconds: a late piece has the same time to come at each speed. */
 export const BUFFER = 2;
 /** Seconds of a wait before the page shows the loading indicator: a chapter that is almost ready
  * does not make it flash. */
@@ -99,6 +102,8 @@ export interface Facts {
   clock: boolean;
   chapters: readonly TimelineChapter[];
   duration: number;
+  /** The speed of the player. */
+  speed: number;
   /** True when the scene of the last chapter is loaded: the video can end there. */
   last: boolean;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
@@ -134,8 +139,8 @@ export type Event =
   | { type: "speed"; facts: Facts }
   /** The sound came to the end of the ready part, video second `at`, while it plays: it is 0. */
   | { type: "stalled"; at: number; facts: Facts }
-  /** An animation frame. */
-  | { type: "frame"; facts: Facts };
+  /** The sound plays, and told its place. */
+  | { type: "moved"; facts: Facts };
 
 /** The states where the viewer wants playback. */
 export const wants = (state: State): boolean =>
@@ -157,16 +162,16 @@ interface Stopped {
   since?: number | null | undefined;
 }
 
-/** True when `BUFFER` seconds after video second `at` are ready, or the rest of the video. */
+/** True when `BUFFER` seconds of sound after video second `at` are ready, or the rest of the video. */
 const enough = (at: number, facts: Facts): boolean => {
   const end = facts.ready(at);
-  return at < end && end >= Math.min(at + BUFFER, facts.duration);
+  return at < end && end >= Math.min(at + BUFFER * facts.speed, facts.duration);
 };
 
 /** The state of a wanted playback from a stop at `stop.at`. It ends at the end of the
  * video. It waits for a click while the browser holds the clock. It starts when `BUFFER` seconds are ready. Else it
  * waits. */
-const settle = (stop: Stopped, facts: Facts): State => {
+const settle = (stop: Stopped, facts: Facts): Chosen => {
   const { at, asked, seen } = stop;
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, seen };
@@ -190,11 +195,10 @@ const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
   ...(state.kind === "waiting" ? { since: state.since } : {}),
 });
 
-/** The new place of the paint worker when the position moved into another chapter, or `FOLLOW` seconds
+/** The new place of the paint worker when the position `at` of `state` moved into another chapter, or `FOLLOW` seconds
  * or more from the place that the worker got last. */
-const follow = (state: State, facts: Facts): State => {
-  if (state.kind === "idle" || facts.chapters.length === 0) return state;
-  const at = positionOf(state, facts.played);
+const follow = (state: Chosen, at: number, facts: Facts): State => {
+  if (facts.chapters.length === 0) return state;
   const chapter = chapterAt(facts.chapters, at);
   if (chapter === state.asked.chapter && Math.abs(at - state.asked.at) < FOLLOW) return state;
   return { ...state, asked: { at, chapter } };
@@ -255,10 +259,6 @@ function step(state: State, event: Event): State {
     case "speed":
       if (!wants(state)) return state;
       return settle(stopAt(state, positionOf(state, played), state.asked), facts);
-    case "changed":
-      // The sound plays on: the output takes the new sound, and it stalls if the ready part ends.
-      if (state.kind === "playing") return state;
-      return wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state;
     case "stalled":
       // Late sound: it stalled at the end of the ready part, and the picture holds. It
       // starts again by the rule of a start. When the ready part already goes on past the stall,
@@ -266,16 +266,16 @@ function step(state: State, event: Event): State {
       // itself, and a stop here would make a gap.
       if (state.kind !== "playing" || event.facts.ready(event.at) > event.at) return state;
       return settle(stopAt(state, event.at, state.asked), facts);
-    case "frame":
+    case "changed":
+    case "moved":
       break;
   }
-  // An animation frame. Playback holds at the position when fewer than `BUFFER` seconds after it
-  // are ready, and it waits there for them.
-  if (state.kind === "playing") {
-    if (!enough(played, facts)) return settle(stopAt(state, played, state.asked), facts);
-    return follow(state, facts);
-  }
-  return follow(wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state, facts);
+  const at = positionOf(state, played);
+  // The sound plays on, and the output takes the new sound. Playback holds at the position when fewer than `BUFFER`
+  // seconds after it are ready, and it waits there for them.
+  if (!wants(state) || (state.kind === "playing" && enough(at, facts))) return follow(state, at, facts);
+  // A start plays from `at`: `played` is still the position of the sound before it.
+  return follow(settle(stopAt(state, at, state.asked), facts), at, facts);
 }
 
 /** What the page shows of the player at one animation frame. */

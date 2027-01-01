@@ -357,6 +357,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   capabilities.document.addEventListener("keydown", (event) => {
     getSlidesMemoized(capabilities).key(event);
   });
+  // An animation frame only draws: a hidden tab has none, and its sound plays on (player.ts).
   const tick = (time: number): void => {
     if (state.kind !== "open") return;
     capabilities.page.frame(tick);

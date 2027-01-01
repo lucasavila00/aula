@@ -60,6 +60,8 @@ export type FromOutput =
   /** From audio time `time`, the place of generation `generation` is `at`, and it moves or it stops. `id` is the last
    * command that the output took. */
   | { kind: "segment"; id: number; generation: number; time: number; at: number; moving: boolean }
+  /** The sound plays, and the element told its time: about four times a second, also in a hidden tab. */
+  | { kind: "moved"; id: number }
   /** The sound came to its limit, at place `at`, while the page wants sound. */
   | { kind: "stalled"; id: number; generation: number; at: number }
   /** The browser or the system stopped the sound: a media key, a call, headphones that a person took off. */
@@ -91,7 +93,8 @@ export interface SoundOutput {
   close(): void;
   /** Calls `listener` when the browser lets the page play. */
   changed(listener: () => void): void;
-  /** Reads where the element plays. The page calls it at each animation frame. */
+  /** Reads where the element plays, for a more exact clock than the events of the element give. A page that draws calls it at
+   * each animation frame. The sound does not need it. */
   check(): void;
   /** The clock, in seconds. */
   now(): number;
@@ -575,7 +578,11 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   };
   // The step after these reads the element.
   for (const name of ["play", "pause"] as const) on(name, () => undefined);
-  on("timeupdate", look);
+  on("timeupdate", () => {
+    look();
+    // At the end of the sound, the element goes on into the silence: `look` set the goal there, and `step` tells the end.
+    if (segment.moving && goal == null) tell({ kind: "moved", id });
+  });
   on("error", () => {
     throw new Error(`The browser cannot play the sound: ${element.error?.message ?? ""}. Reload the page.`);
   });
