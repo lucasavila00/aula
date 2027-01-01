@@ -34,8 +34,9 @@ sentence after `3.`. It needs no model.
 ## What it refuses
 
 - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-  probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
-  have one meaning.
+  probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A rule of the table gives
+  all the readings of its form. One function, `decide`, takes those of all the rules that match, and no rule comes before
+  another one: one reading is the words, and two are an error.
 - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
@@ -69,7 +70,8 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 
 ## What it reads
 
-At each written word, the longest form wins. `all` is the three languages.
+At each written word, the longest form wins. `all` is the three languages. A form with two readings is an error with the words of
+each one.
 
 | Form | Languages | Written | Words |
 | --- | --- | --- | --- |
@@ -85,6 +87,7 @@ At each written word, the longest form wins. `all` is the three languages.
 | fraction | all | `2½` | two and a half |
 | fraction | all | `1 1/2` | one and a half |
 | times | all | `12×` | twelve times |
+| product or size | all | `3 x 4` | three times four; or three by four |
 | range | all | `10–20` | ten to twenty |
 | money | all | `$3.50` | three dollars and fifty cents |
 | money | pt es | `20,50 €` | veinte euros con cincuenta céntimos |
@@ -98,6 +101,7 @@ At each written word, the longest form wins. `all` is the three languages.
 | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 | date | all | `2020-05-02` | the second of May twenty twenty |
+| date | en | `2/5/2020` | the second of May twenty twenty; or the fifth of February twenty twenty |
 | range of years | all | `1914-1918` | nineteen fourteen to nineteen eighteen |
 | year with a prefix | all | `mid-1990` | mid nineteen ninety |
 | decade | en | `1990s` | nineteen nineties |
@@ -114,6 +118,8 @@ At each written word, the longest form wins. `all` is the three languages.
 | name with a dot | all | `package.json` | package dot json |
 | and | all | `R&D` | R and D |
 | abbreviation | all | `Mr Smith` | Mister Smith |
+| abbreviation | en | `St` | Saint; or Street |
+| abbreviation | en | `Dr` | Doctor; or Drive |
 | number sign | pt es | `nº` | número |
 | label | all | `§ 5–7` | section five to seven |
 | Roman number | all | `século XIX` | século dezenove |
@@ -134,19 +140,15 @@ These readings can be a surprise:
 | Written | Languages | Why it is refused |
 | --- | --- | --- |
 | `10-20` | all | a hyphen between numbers has more than one meaning: a range, a score, a difference or a code |
-| `2/5/2020` | en | it is the day or the month first |
 | `1/3` | all | `/` between two numbers is a fraction or a date |
 | `24/7` | all | `/` has more than one meaning: a fraction, a date or a choice |
 | `5m` | all | letters that touch a number have more than one meaning: a unit, a name or a short word |
 | `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
 | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 | `50000` | all | a number of five digits or more with no groups is a number or a code |
-| `1024 bytes` | en | it is a year or a quantity |
 | `10 000` | en pt | a space can be inside one number or between two |
-| `St.` | all | `St` is Saint or Street |
-| `Dr.` | en | `Dr` is Doctor or Drive |
+| `St.` | pt es | `St` is Saint or Street |
 | `No 5` | en | it is the word "no" or "number" |
-| `3 x 4` | all | a cross between two numbers is "times" or "by" |
 | `2020 $20` | all | the sign can belong to each of the two numbers |
 | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
 | `$ 20` | pt es | `$` is the sign of more than one currency |

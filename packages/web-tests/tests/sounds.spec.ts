@@ -47,7 +47,7 @@ test("the page of aula speak plays each sentence, and the end of a sound stops i
     )
     .replace("say, show", "pronounce, say, show");
   writeFileSync(chapter, text);
-  aula("speak", out, "1:10", "--video", "offline-site", "--project", project);
+  aula("speak", out, "1:10", "1:11", "1:12", "--video", "offline-site", "--project", project);
   await page.goto(pathToFileURL(join(out, "index.html")).href);
   await expect(page.getByRole("heading", { name: "offline-site" })).toBeVisible();
   await expect(page.getByRole("listitem").first()).toContainText("A bank </script> owes deposits");

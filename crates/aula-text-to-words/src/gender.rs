@@ -9,7 +9,6 @@ use crate::forms::{Found, Number};
 use crate::marks::{ends, plain};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::cardinal;
-use crate::unclear::{No, one_of};
 use crate::units;
 
 /// The gender of a noun, or `None` when it is not known or has two ("o caixa" and "a caixa").
@@ -69,15 +68,15 @@ enum After {
     End,
 }
 
-/// The words of the form `found`, which `say` gives for the gender of its number `number`.
+/// The readings of the form `found`. `say` gives its words for the gender of its number `number`.
 pub(crate) fn said(
     number: &Number,
     found: &Found<'_>,
     say: impl Fn(Gender) -> String,
-) -> Result<String, No> {
+) -> Vec<String> {
     match of(number, found) {
-        Ok(gender) => Ok(say(gender)),
-        Err(both) => one_of(both.map(say).to_vec()),
+        Ok(gender) => vec![say(gender)],
+        Err(both) => both.map(say).to_vec(),
     }
 }
 

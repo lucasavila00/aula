@@ -30,8 +30,9 @@
 //! # What it refuses
 //!
 //! - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-//!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
-//!   have one meaning.
+//!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A rule of the table gives
+//!   all the readings of its form. One function, `decide`, takes those of all the rules that match, and no rule comes before
+//!   another one: one reading is the words, and two are an error.
 //! - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
 //!   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
 //!   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
@@ -65,7 +66,8 @@
 //!
 //! # What it reads
 //!
-//! At each written word, the longest form wins. `all` is the three languages.
+//! At each written word, the longest form wins. `all` is the three languages. A form with two readings is an error with the words of
+//! each one.
 //!
 //! | Form | Languages | Written | Words |
 //! | --- | --- | --- | --- |
@@ -81,6 +83,7 @@
 //! | fraction | all | `2½` | two and a half |
 //! | fraction | all | `1 1/2` | one and a half |
 //! | times | all | `12×` | twelve times |
+//! | product or size | all | `3 x 4` | three times four; or three by four |
 //! | range | all | `10–20` | ten to twenty |
 //! | money | all | `$3.50` | three dollars and fifty cents |
 //! | money | pt es | `20,50 €` | veinte euros con cincuenta céntimos |
@@ -94,6 +97,7 @@
 //! | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 //! | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 //! | date | all | `2020-05-02` | the second of May twenty twenty |
+//! | date | en | `2/5/2020` | the second of May twenty twenty; or the fifth of February twenty twenty |
 //! | range of years | all | `1914-1918` | nineteen fourteen to nineteen eighteen |
 //! | year with a prefix | all | `mid-1990` | mid nineteen ninety |
 //! | decade | en | `1990s` | nineteen nineties |
@@ -110,6 +114,8 @@
 //! | name with a dot | all | `package.json` | package dot json |
 //! | and | all | `R&D` | R and D |
 //! | abbreviation | all | `Mr Smith` | Mister Smith |
+//! | abbreviation | en | `St` | Saint; or Street |
+//! | abbreviation | en | `Dr` | Doctor; or Drive |
 //! | number sign | pt es | `nº` | número |
 //! | label | all | `§ 5–7` | section five to seven |
 //! | Roman number | all | `século XIX` | século dezenove |
@@ -130,19 +136,15 @@
 //! | Written | Languages | Why it is refused |
 //! | --- | --- | --- |
 //! | `10-20` | all | a hyphen between numbers has more than one meaning: a range, a score, a difference or a code |
-//! | `2/5/2020` | en | it is the day or the month first |
 //! | `1/3` | all | `/` between two numbers is a fraction or a date |
 //! | `24/7` | all | `/` has more than one meaning: a fraction, a date or a choice |
 //! | `5m` | all | letters that touch a number have more than one meaning: a unit, a name or a short word |
 //! | `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `50000` | all | a number of five digits or more with no groups is a number or a code |
-//! | `1024 bytes` | en | it is a year or a quantity |
 //! | `10 000` | en pt | a space can be inside one number or between two |
-//! | `St.` | all | `St` is Saint or Street |
-//! | `Dr.` | en | `Dr` is Doctor or Drive |
+//! | `St.` | pt es | `St` is Saint or Street |
 //! | `No 5` | en | it is the word "no" or "number" |
-//! | `3 x 4` | all | a cross between two numbers is "times" or "by" |
 //! | `2020 $20` | all | the sign can belong to each of the two numbers |
 //! | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
 //! | `$ 20` | pt es | `$` is the sign of more than one currency |
@@ -191,13 +193,14 @@ mod tests;
 mod unclear;
 mod units;
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
 
-use forms::{Found, Rule, Table, WORDS};
+use forms::{Found, Row, Rule, Table};
 pub use unclear::Why;
-use unclear::{INCHES, NO_FORM, No, one_of};
+use unclear::{INCHES, NO_FORM, No};
 
 /// The language of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -266,7 +269,7 @@ pub fn text_to_words(
     while at < words.len() {
         let mut count = 1;
         if !is_given(at) {
-            let answer = longest(table, &line[start..], &words, at, is_given);
+            let answer = decide(table, &line[start..], &words, at, is_given);
             count = answer.count;
             let place = places[at].start..places[at + count - 1].end;
             match answer.words {
@@ -308,11 +311,8 @@ pub fn text_to_words(
     if unclear.is_empty() { Ok(spoken) } else { Err(unclear) }
 }
 
-/// What a row of the table gives for the text at a written word.
+/// What the table says for the text at a written word.
 struct Answer {
-    name: &'static str,
-    /// The bytes to the end of its form, with no marks after it.
-    length: usize,
     /// The number of its written words.
     count: usize,
     /// Its form ends with a point.
@@ -320,73 +320,99 @@ struct Answer {
     words: Result<String, Why>,
 }
 
-/// The answer of each row that has the text from the word `first`, which starts at the start of `line`.
-fn answers(table: &Table, line: &str, words: &[&str], first: usize) -> Vec<Answer> {
-    let language = table.facts.language;
-    let answer = |row: &forms::Row| {
+/// A row of the table whose form is the text at a written word.
+struct Match<'a> {
+    found: Found<'a>,
+    said: Said,
+}
+
+/// What a row says for its form.
+enum Said {
+    /// All the readings that the rule of the row knows.
+    Readings(Vec<String>),
+    /// The form has a reading that its rule cannot write.
+    Refused(Why),
+    /// The row has only a message, for a text that no rule reads.
+    Message(Why),
+}
+
+/// Each row whose form starts at the word `first`. `line` is the text from this word.
+fn matches<'a>(
+    table: &'static Table,
+    line: &'a str,
+    words: &'a [&'a str],
+    first: usize,
+) -> Vec<Match<'a>> {
+    let facts = table.facts;
+    let of_row = |row: &'static Row| {
         let parts = row.pattern.captures(line)?;
         let part = |name| parts.name(name).map_or("", |part| part.as_str());
         let (lead, text, trail) = (part("lead"), part("form"), part("trail"));
         let count = line[..lead.len() + text.len() + trail.len()].split(' ').count();
-        let found = Found {
-            facts: table.facts,
-            name: row.name,
-            lead,
-            text,
-            trail,
-            all: words,
-            first,
-            count,
-            parts,
-        };
-        let said = match &row.words {
+        let name = if let Rule::Read(form) = row.rule { form.name } else { "" };
+        let found = Found { facts, name, lead, text, trail, all: words, first, count, parts };
+        let said = match row.rule {
             _ if text.is_empty() => return None,
-            Rule::Read(read) => read(&found),
-            Rule::Refuse(form) => match one_of((form.readings)(&found)) {
-                Ok(one) => Err(No::Unclear(Why::Unread {
-                    reason: form.refusal.reason.to_string(),
-                    fix: format!("write {one:?}"),
-                })),
-                Err(No::Unclear(readings)) => Err(No::Unclear(readings)),
-                Err(No::OtherForm) => form.refusal.refuse(language),
+            Rule::Read(form) => match (form.words)(&found) {
+                Ok(_) if is_open_quote(words, first, &found) => {
+                    Said::Refused(INCHES.why(facts.language))
+                }
+                Ok(readings) => Said::Readings(readings),
+                Err(No::Refused(refusal)) => Said::Refused(refusal.why(facts.language)),
+                Err(No::OtherForm) => return None,
             },
+            Rule::Refuse(form) => Said::Message(match (form.write)(&found) {
+                Some(words) => Why::Unread {
+                    reason: form.refusal.reason.to_string(),
+                    fix: format!("write {words:?}"),
+                },
+                None => form.refusal.why(facts.language),
+            }),
         };
-        let words = match said {
-            Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.why(language)),
-            Ok(said) => Ok(format!("{lead}{said}{trail}")),
-            Err(No::Unclear(why)) => Err(why),
-            Err(No::OtherForm) => return None,
-        };
-        let (length, has_point) = (lead.len() + text.len(), text.ends_with('.'));
-        Some(Answer { name: row.name, length, count, has_point, words })
+        Some(Match { found, said })
     };
-    table.rows.iter().filter_map(answer).collect()
+    table.rows.iter().filter_map(of_row).collect()
 }
 
-/// The longest form at a written word. At the same length, a form that is read comes before one that is refused, and
-/// "words" is the last one that is read.
-fn longest(
-    table: &Table,
+/// The one function that decides. It takes the longest form at the word `first`, with the readings of all the rules that match it:
+/// no rule comes before another one. One reading gives the words. With more, the author picks.
+fn decide(
+    table: &'static Table,
     line: &str,
     words: &[&str],
     first: usize,
     is_given: impl Fn(usize) -> bool,
 ) -> Answer {
-    let answers = answers(table, line, words, first).into_iter();
-    let free = answers.filter(|one| !(first..first + one.count).any(&is_given));
-    let rank = |one: &Answer| (one.length, one.words.is_ok(), one.name != WORDS);
-    let only_marks =
-        |word: &str| word.chars().all(|c| is_end_mark(c) || OPENING.contains(c) || c == '—');
-    // Two refusals can be at one place: the message is that of the first row.
-    free.rev().max_by_key(rank).unwrap_or_else(|| {
+    let mut matches = matches(table, line, words, first);
+    matches.retain(|one| !(first..first + one.found.count).any(&is_given));
+    let length = |one: &Match<'_>| one.found.lead.len() + one.found.text.len();
+    let longest = matches.iter().map(length).max().unwrap_or(0);
+    matches.retain(|one| length(one) == longest);
+    let Some(Match { found, .. }) = matches.first() else {
         let word = words[first];
-        let words = if only_marks(word) {
-            Ok(word.to_string())
-        } else {
-            Err(NO_FORM.why(table.facts.language))
-        };
-        Answer { name: "", length: 0, count: 1, has_point: false, words }
-    })
+        let only_marks = word.chars().all(|c| is_end_mark(c) || OPENING.contains(c) || c == '—');
+        let words =
+            if only_marks { Ok(word.to_string()) } else { Err(NO_FORM.why(table.facts.language)) };
+        return Answer { count: 1, has_point: false, words };
+    };
+    let mut readings: Vec<(&str, &String)> = vec![];
+    let (mut refused, mut message) = (None, None);
+    for one in &matches {
+        match &one.said {
+            Said::Readings(all) => readings.extend(all.iter().map(|words| (one.found.lead, words))),
+            Said::Refused(why) => refused = refused.or(Some(why)),
+            Said::Message(why) => message = message.or(Some(why)),
+        }
+    }
+    let mut seen = HashSet::new();
+    readings.retain(|one| seen.insert(*one));
+    let words = match (refused, &readings[..]) {
+        (Some(why), _) => Err(why.clone()),
+        (None, [(lead, words)]) => Ok(format!("{lead}{words}{}", found.trail)),
+        (None, []) => Err(message.cloned().unwrap_or_else(|| NO_FORM.why(table.facts.language))),
+        (None, all) => Err(Why::Readings(all.iter().map(|(_, words)| (*words).clone()).collect())),
+    };
+    Answer { count: found.count, has_point: found.text.ends_with('.'), words }
 }
 
 /// True for `12"`: a quotation mark after a digit that closes nothing.
