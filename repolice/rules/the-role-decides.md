@@ -25,6 +25,8 @@ These do not break the rule:
 - An export that the code of its own package uses, or that is in the type of another export.
 - A README that is out of date, has an error or does not name an export. This rule finds wrong code, not wrong texts.
 - A thing that is at the place that `## What it refuses` gives for it, or that an ADR of the repository puts there.
+- A thing that a sentence of `## What it refuses` seems to name, when `## What it exports` names the same thing and says why it is here. The same person wrote the two.
+- The parser, the check and the text form of a type, in the package that has the type.
 - A `pub use` or an `export … from`. It gives a definition of another package again, and is no second definition.
 - A TypeScript export that only tests use, and a type that has the same name in two packages. A lint finds them.
 - A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.

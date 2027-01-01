@@ -10,7 +10,7 @@ Check one rule against one package. The message that sends you here names the ru
 4. Now try to show that each place is wrong. Do these checks with commands, and not from memory:
    1. Read the whole function, and the code that calls it. Does another check stop the input before or after this line? Then drop the place.
    2. Read "These do not break the rule" again, line by line. Does one line fit the place? Then drop it.
-   3. Search the docs of the package and of the repository for the name of the thing. Do they describe this behaviour? Then drop the place.
+   3. Search the docs that a user reads, such as the reference of the API and the comment of a public function, and the decisions (ADR). Do they say that this happens? Then drop the place. Another comment in the code and the README of a package only say what the code does: they are no reason to drop it.
    4. Is there something in your fact that you did not see in a file? Look at it now, or drop the place.
 
    When you cannot decide, drop the place. No other agent sorts your places.

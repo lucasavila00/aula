@@ -28,6 +28,7 @@ These do not break the rule:
 - A difference that no person can see or hear, such as a size that is rounded to a whole pixel.
 - An input that no author gives: a value that other code of aula makes, a case that exists only in a comment or in a test, or a file that somebody must write byte by byte.
 - A value that another part of aula refuses before or after this code, with an error that is clear.
+- An error that names the wrong value, when only the scene of the author has the right one, such as the name of a vertex of their graph.
 
 **Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."
 
