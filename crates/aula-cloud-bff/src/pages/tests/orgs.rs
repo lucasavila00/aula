@@ -393,6 +393,12 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             "project/visibility",
             json!({ "address": "finance", "visibility": "public-listed", "back": back }),
         ),
+        (
+            "copy/make",
+            json!({ "address": "finance", "host": "gitlab", "repository": "acme/finance", "back": back }),
+        ),
+        ("copy/now", json!({ "address": "finance", "host": "gitlab", "back": back })),
+        ("copy/remove", json!({ "address": "finance", "host": "gitlab", "back": back })),
         ("draft/rename", of_draft(json!({ "name": "A" }))),
         ("draft/publish", of_draft(json!({ "commit": draft }))),
         ("draft/close", of_draft(json!({ "commit": draft }))),

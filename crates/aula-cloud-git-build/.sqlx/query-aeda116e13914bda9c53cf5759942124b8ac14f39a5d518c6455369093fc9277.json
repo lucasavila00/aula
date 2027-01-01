@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT project AS \"project: ProjectId\", host AS \"host: CopyHostColumn\", repository, public_key, change AS \"change!\"\n               FROM copies WHERE change > tried ORDER BY project, host",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "copies",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "host: CopyHostColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "copies",
+            "name": "host"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "repository",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "copies",
+            "name": "repository"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "public_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "copies",
+            "name": "public_key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "change!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "copies",
+            "name": "change"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "aeda116e13914bda9c53cf5759942124b8ac14f39a5d518c6455369093fc9277"
+}

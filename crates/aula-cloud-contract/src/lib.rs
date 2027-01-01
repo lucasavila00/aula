@@ -71,8 +71,8 @@ use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
-    Action, AgentSetup, DoneBy, DraftState, FileOf, FileOptions, InstallAction, InstallSetting,
-    Platform, Right, Role, RunState, SpeechResult, Visibility,
+    Action, AgentSetup, CopyHost, DoneBy, DraftState, FileOf, FileOptions, InstallAction,
+    InstallSetting, Platform, Right, Role, RunState, SpeechResult, Visibility,
 };
 use aula_contract::{
     Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
@@ -269,6 +269,26 @@ pub struct ArchiveProject {
 pub struct SetVisibility {
     pub address: String,
     pub visibility: Visibility,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Makes the key of a new copy of the repository of a project on GitHub or GitLab. Only an organization admin can.
+#[derive(Deserialize, TS)]
+pub struct MakeCopy {
+    pub address: String,
+    pub host: CopyHost,
+    /// The name of the repository on the host: `acme/finance`.
+    pub repository: String,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Pushes the repository of a project to its copy on a host again, or removes the copy.
+#[derive(Deserialize, TS)]
+pub struct CopyAction {
+    pub address: String,
+    pub host: CopyHost,
     /// The page to show again.
     pub back: String,
 }
@@ -1845,6 +1865,8 @@ data! {
         /// The ways to connect an agent that the page shows, in this order. It has one or more.
         pub agent_setups: Vec<AgentSetup>,
         pub playlists: Vec<Playlist>,
+        /// The hosts whose copy of the repository is not up to date, because the last push to it failed.
+        pub failed_copies: Vec<CopyHost>,
     }
     /// The Issues tab of a project: the issues of all its videos. `project` has the number of the open ones.
     pub struct IssuesProps {
@@ -2011,6 +2033,38 @@ data! {
         pub project: ProjectHead,
         /// The URL of the organization, for the address of the project.
         pub app: String,
+        /// The copies of the repository on GitHub and GitLab, at most one on each. Null: the person cannot change them.
+        pub copies: Option<Vec<ProjectCopy>>,
+    }
+    /// A copy of the repository of a project on GitHub or GitLab.
+    pub struct ProjectCopy {
+        pub host: CopyHost,
+        /// The name of the repository on the host: `acme/finance`.
+        pub repository: String,
+        /// The page of the repository on the host.
+        pub page: String,
+        /// The page of the host where a person adds `public_key`.
+        pub key_page: String,
+        pub public_key: String,
+        pub state: CopyState,
+        /// Whether the host got all one time or more. Until then, the page shows the steps.
+        pub has_passed: bool,
+    }
+    /// What a copy has.
+    #[serde(tag = "kind", rename_all_fields = "camelCase")]
+    pub enum CopyState {
+        /// Nobody pressed **Copy now** yet.
+        New,
+        /// A change is not there yet.
+        Waits,
+        /// The host has all since `time`.
+        Copied { time: String },
+        /// The last push failed.
+        Failed {
+            time: String,
+            /// What git wrote.
+            output: String,
+        },
     }
     /// The page of one version, and what it changed from the version before it.
     pub struct VersionProps {

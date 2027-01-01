@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                 FROM activity WHERE org = $1 AND ($2 OR action ->> 'kind' NOT IN ('narrationUrlMade', 'narrationUrlExpired'))\n                   AND ($3 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')\n                     OR action ->> 'kind' = 'taskRetried' AND action #>> '{makes,kind}' = 'build'))\n                   AND ($4::TEXT IS NULL OR person = $4)\n                   AND has_words($5, (SELECT email FROM people WHERE people.id = person),\n                     action ->> 'name', action ->> 'projectName', action ->> 'draftName', action ->> 'videoTitle',\n                     action ->> 'was', action ->> 'became', action ->> 'email', action ->> 'closedText',\n                     action ->> 'host', action ->> 'repository',\n                     -- The names of a run in the languages of the web app.\n                     'run execução ejecución ' || (action ->> 'run'),\n                     action #>> '{makes,title}', action #>> '{makes,version}', action #>> '{makes,options,voice}',\n                     (action #>> '{makes,options,height}') || 'p', (action #>> '{makes,options,fps}') || ' fps',\n                     CASE WHEN $3 THEN concat_ws(' ', action ->> 'task', action #>> '{makes,kind}', action #>> '{makes,commit}') END)\n                   AND id >= $6), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions) SELECT id FROM pairs WHERE id > $6 AND same IS DISTINCT FROM before ORDER BY id LIMIT 1 OFFSET $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Bool",
+        "Text",
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ffcbe97b2fa2a95cbf2a6f12acc93680283337af1cee901682a3152bfe0f2242"
+}

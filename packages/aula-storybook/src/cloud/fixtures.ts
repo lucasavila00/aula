@@ -433,11 +433,13 @@ export const videosManyProjects: VideosProps = {
 export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  failedCopies: [],
   playlists: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
+  failedCopies: [],
   playlists: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", videos: typicalVideos.slice(2) },
@@ -459,6 +461,7 @@ export const projectPublic: ProjectProps = {
 export const projectLongNames: ProjectProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
+  failedCopies: [],
   playlists: [
     {
       title: LONG_PLAYLIST,
@@ -467,7 +470,11 @@ export const projectLongNames: ProjectProps = {
   ],
 };
 /** The settings of a private project, of an unlisted one, of one with a long name, and for a person with the role Writer. */
-export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: `${APP}/acme` };
+export const settingsPrivate: ProjectSettingsProps = {
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
+  app: `${APP}/acme`,
+  copies: [],
+};
 export const settingsUnlisted: ProjectSettingsProps = {
   ...settingsPrivate,
   project: {
@@ -479,19 +486,23 @@ export const settingsUnlisted: ProjectSettingsProps = {
 export const settingsOfWriter: ProjectSettingsProps = {
   ...settingsUnlisted,
   bar: { ...settingsUnlisted.bar, ...barOf("writer") },
+  copies: null,
 };
 export const settingsLongName: ProjectSettingsProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   app: `${APP}/acme`,
+  copies: [],
 };
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  failedCopies: [],
   playlists: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  failedCopies: [],
   playlists: [],
 };
 
@@ -1074,6 +1085,7 @@ export const versionTypicalWriter = versionWith(demoChanges["of-version"], {
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
+  failedCopies: [],
   playlists: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", videos: typicalVideos.slice(2) },

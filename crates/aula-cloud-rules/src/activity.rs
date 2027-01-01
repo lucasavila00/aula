@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::git::CommitId;
-use crate::{AgentSetup, DownloadCaptions, InstallSetting, Role, Visibility};
+use crate::{AgentSetup, CopyHost, DownloadCaptions, InstallSetting, Role, Visibility};
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
 /// action. The column `project` of `activity` is its field `project`. An action with no such field is of the
@@ -61,6 +61,10 @@ pub enum Action {
         /// The new value.
         visibility: Visibility,
     },
+    /// A new copy of the repository of a project on GitHub or GitLab.
+    CopyMade(OnCopy),
+    /// A copy that a person removed. The repository on the host stays.
+    CopyRemoved(OnCopy),
     /// The first push of a draft.
     DraftCreated(Draft),
     /// A later push of a draft.
@@ -152,6 +156,20 @@ pub enum Action {
     NarrationUrlMade(OnNarrationUrl),
     /// A narration URL that an organization admin expired.
     NarrationUrlExpired(OnNarrationUrl),
+}
+
+/// The copy of an action. Its fields are fields of the variant, with the same rule.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OnCopy {
+    /// The id of the project.
+    pub project: String,
+    /// The name of the project.
+    pub project_name: String,
+    /// Where the copy is.
+    pub host: CopyHost,
+    /// The name of the repository there: `acme/finance`.
+    pub repository: String,
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.

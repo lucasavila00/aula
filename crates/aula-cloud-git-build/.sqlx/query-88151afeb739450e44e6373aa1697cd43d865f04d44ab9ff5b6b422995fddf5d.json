@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE copies SET change = change + 1 WHERE project = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88151afeb739450e44e6373aa1697cd43d865f04d44ab9ff5b6b422995fddf5d"
+}

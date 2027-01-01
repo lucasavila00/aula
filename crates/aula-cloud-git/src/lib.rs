@@ -27,10 +27,11 @@
 //! | `Repository`, `Refs`, `Version` | The reads: the drafts, the versions, the commits, the files and the changes. `Version` is what the message of a commit of `main` says. The types of the other answers are in `aula_cloud_rules::git` | `Repository` of `gix` |
 //! | `GitHttp`, `GitUser` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
 //! | `GitHost`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
+//! | `CopyUrls`, `CopyPush` | The copies of a repository on GitHub and on GitLab: where each host is, and the push of all the refs. `Repositories` makes and removes the key of each copy | `git push --mirror` |
 //! | `pre_receive` | The check of a push. Git runs it as a program | The hook `pre-receive` |
 //!
 //! `Repositories::command` gives git to the caller: a build writes the files of a commit with it, and stops it with its other
-//! programs.
+//! programs. The caller also runs a `CopyPush`, and a stop of the server ends it.
 //!
 //! # What it does not do
 //!
@@ -67,6 +68,8 @@
 //! It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine or the user. It never
 //! searches `PATH`. A repository is one bare repository in the folder of `Repositories`.
 //!
+//! It also runs `/usr/bin/ssh-keygen`, for the key of a copy, and git starts `/usr/bin/ssh` for its push.
+//!
 //! Most reads use the library `gix`, not the program git: one page reads the commits of many repositories.
 //!
 //! # How a publish is refused
@@ -99,6 +102,7 @@
 //! file of the request, and the server puts it in the answer, next to the name of the ref.
 
 mod changes;
+mod copies;
 mod git;
 mod hook;
 mod http;
@@ -107,6 +111,7 @@ mod publish;
 mod read;
 mod repositories;
 
+pub use copies::{CopyPush, CopyUrls};
 pub use hook::pre_receive;
 pub use http::{FileLimit, GitHost, GitHttp, GitUser, Push};
 pub use publish::{Merged, MergedSide, NewVersion};

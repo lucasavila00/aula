@@ -4,6 +4,7 @@ use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use aula_cloud_git::CopyUrls;
 use aula_cloud_git_build::config::Config;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::Failure;
@@ -39,7 +40,7 @@ async fn start() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <config file>")?;
     let config =
         Config::read(&PathBuf::from(path), |name| env::var(name).ok(), machine::most_memory())?;
-    let server = GitBuild::open(config, PORT).await?;
+    let server = GitBuild::open(config, PORT, CopyUrls::of_hosts()).await?;
     // Before a push can come.
     let checked = server.follow_git(None).await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

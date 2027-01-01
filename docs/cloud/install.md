@@ -41,6 +41,8 @@ The servers must reach these addresses:
 | Each speech server | The git + build server | The list of its voices, and the audio of the videos. |
 | npm: `npmRegistryUrl` of the config | The git + build server | The packages of a project, and the program of each version of aula. |
 | aula's CDN: `cdnUrl` of the config | The frontend server | The voice files and the music. |
+| `ssh.github.com:443` | The git + build server | Only for [the copies on GitHub](#the-copies-on-github-and-gitlab). |
+| `altssh.gitlab.com:443` | The git + build server | Only for [the copies on GitLab](#the-copies-on-github-and-gitlab). |
 
 ## Install it
 
@@ -194,7 +196,7 @@ A member of an organization has one role. It is for all the projects of the orga
 | --- | --- |
 | **Reader** | Watch all the videos and all the drafts, and write issues, comments and answers |
 | **Writer** | Make projects, push, publish, close, start and stop runs, ask for MP4 files, and make [narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url) |
-| **Admin** | Archive a project and read an archived one, make a project public, see the people of the organization, change a role, add and remove people, and choose if [everyone who signs in joins](#the-organizations) |
+| **Admin** | Archive a project and read an archived one, make a project public, [copy a project to GitHub and GitLab](#the-copies-on-github-and-gitlab), see the people of the organization, change a role, add and remove people, and choose if [everyone who signs in joins](#the-organizations) |
 | **Owner** | Rename the organization, and transfer it to another member |
 
 A role is for one organization: an admin of one organization is not an admin of another one. An organization admin changes a role on the page **People**. The change works at the next request of the person: they do not sign in again.
@@ -230,6 +232,32 @@ An install admin has **Install Admin Panel** in the menu of their profile. It op
 To change the owner of an organization, choose another person in the column **Owner**. The person can be no member yet: they join. The old owner becomes an admin.
 
 The right opens only this panel. It is not a role in an organization: an organization admin cannot open the panel, and an install admin sees no private project of an organization where they are not a member.
+
+## The copies on GitHub and GitLab
+
+aula-cloud can push the git repository of a project to github.com and to gitlab.com after each change. The copy has `main`, each draft and the archive of each draft. It is a backup, and a place to read the source. Nobody works in it.
+
+An organization admin makes a copy on the page **Settings** of the project, in **Copies**:
+
+1. Make an empty private repository on the host. Each person who can read it can read all the drafts.
+2. Press **Copy to GitHub** or **Copy to GitLab**, write the name of the repository, for example `acme/finance`, and press **Make the key**. The project must have a version.
+3. Add the key on the host:
+
+   | Host | Where | What to select |
+   | --- | --- | --- |
+   | GitHub | **Settings**, **Deploy keys**, **Add deploy key** | **Allow write access** |
+   | GitLab | **Settings**, **Repository**, **Deploy keys**, **Add new key** | **Grant write permissions to this key**, and no expiration date |
+
+4. On GitLab, let the key push to `main`: **Settings**, **Repository**, **Branch rules**, `main`, **Allowed to push and merge**. GitLab protects `main` of each new project.
+5. Press **Copy now**.
+
+| Problem | What to do |
+| --- | --- |
+| The organization on GitHub does not permit deploy keys | Its owner permits them in **Settings**, **Member privileges**, **Deploy keys**. |
+| A rule on GitHub protects `main` | Add **Deploy keys** to the bypass list of the rule. |
+| The host refused a copy | The section **Copies** has the text of the host. Repair the cause, and press **Copy now**. aula-cloud does not push again by itself before the next change of the project. |
+| A person pushed to the copy | The host refuses the next copy, and aula-cloud never deletes the commits of that person. Keep them in another place, put the branch back, and press **Copy now**. |
+| A backup of `data` is stolen | It has the key of each copy. Delete the key on the host, remove the copy, and make it again. |
 
 ## The settings
 
@@ -531,7 +559,7 @@ After a start of the git + build server, there is no last list. The tool `voices
 | Volume | What it has | Backup |
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
-| `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
+| `data` | The git repositories of the projects, and the keys of [their copies](#the-copies-on-github-and-gitlab). Nobody can make them again. | Each day, for example. |
 | The bucket | All that the builds make, and the files of the web app. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
 | `builds` | The sounds of the speech server, the speech, the npm packages of the projects, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 

@@ -6,8 +6,10 @@
 use std::io;
 
 use aula_cloud_git::{
-    Merged, NewVersion, Refs, Repositories, Repository, RepositoryError, Version,
+    CopyPush, CopyUrls, Merged, NewVersion, Refs, Repositories, Repository, RepositoryError,
+    Version,
 };
+use aula_cloud_rules::CopyHost;
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, FolderEntry, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::s2s::NewestCommits;
@@ -174,6 +176,35 @@ impl ProjectGit {
     ) -> Result<bool, Failure> {
         let repository = project.repository();
         Ok(reading(|| self.0.add_version(repository, branch, head, newest, tree))?)
+    }
+
+    /// Makes the key of the copy on `host`: the public key.
+    pub(crate) fn make_copy_key(
+        &self,
+        project: &ProjectId,
+        host: CopyHost,
+    ) -> Result<String, Failure> {
+        Ok(reading(|| self.0.make_copy_key(project.repository(), host))?)
+    }
+
+    /// Removes the key of the copy on `host`.
+    pub(crate) fn remove_copy_key(
+        &self,
+        project: &ProjectId,
+        host: CopyHost,
+    ) -> Result<(), Failure> {
+        Ok(reading(|| self.0.remove_copy_key(project.repository(), host))?)
+    }
+
+    /// The push of all the refs to the repository `to` of `host`, or `None` when the project has no repository here.
+    pub(crate) fn copy_push(
+        &self,
+        project: &ProjectId,
+        host: CopyHost,
+        urls: &CopyUrls,
+        to: &str,
+    ) -> Result<Option<CopyPush>, Failure> {
+        Ok(reading(|| self.0.copy_push(project.repository(), host, urls, to))?)
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. A draft that is closed already keeps its time.

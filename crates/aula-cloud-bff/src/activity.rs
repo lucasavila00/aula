@@ -1,7 +1,7 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
 use aula_cloud_contract::{ActivityRow, ActivityView, DownloadOutcome, PageAfter};
-use aula_cloud_rules::{Action, Draft, Right};
+use aula_cloud_rules::{Action, Draft, OnCopy, Right};
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -42,7 +42,9 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::ProjectRenamed { project, .. }
         | Action::ProjectAddressChanged { project, .. }
         | Action::ProjectArchived { project, .. }
-        | Action::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
+        | Action::ProjectVisibilityChanged { project, .. }
+        | Action::CopyMade(OnCopy { project, .. })
+        | Action::CopyRemoved(OnCopy { project, .. }) => (project, Target::Project),
         Action::TaskRetried(on)
         | Action::DownloadRequested(on)
         | Action::FileDownloaded { on, .. } => (&on.project, Target::Task(TaskId::of(on.task))),
@@ -94,6 +96,7 @@ macro_rules! actions {
                    AND has_words($5, (SELECT email FROM people WHERE people.id = person),
                      action ->> 'name', action ->> 'projectName', action ->> 'draftName', action ->> 'videoTitle',
                      action ->> 'was', action ->> 'became', action ->> 'email', action ->> 'closedText',
+                     action ->> 'host', action ->> 'repository',
                      -- The names of a run in the languages of the web app.
                      'run execução ejecución ' || (action ->> 'run'),
                      action #>> '{makes,title}', action #>> '{makes,version}', action #>> '{makes,options,voice}',

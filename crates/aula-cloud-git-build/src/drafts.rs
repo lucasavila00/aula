@@ -4,13 +4,13 @@ use aula_cloud_rules::Action;
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON, first_build, is_draft};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::publish::DraftRefusal;
-use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{BuildInput, Task, TaskInput, ask};
+use aula_cloud_store::{Failure, iso};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::GitBuild;
@@ -61,6 +61,8 @@ impl GitBuild {
     /// A new draft gets as its name the subject of its first new commit. A new head is a new revision, also when a push had
     /// many commits, or when the push lost its row. A push gives its person and its time, and each other call finds them in
     /// the commit.
+    ///
+    /// A change of a ref is also a change for the copies of the project ([`GitBuild::count_change`]).
     pub(crate) async fn copy_from_git(
         &self,
         change: &mut PgConnection,
@@ -153,6 +155,14 @@ impl GitBuild {
             )
             .execute(&mut *change)
             .await?;
+        }
+        // Each minute also comes here for a draft that waits for its person, and then nothing changed.
+        let has = row
+            .as_ref()
+            .map(|row| (&row.newest.commit, row.closed.as_ref().map(|closed| &*closed.time)));
+        let closed = head.closed.map(iso);
+        if has != Some((&head.commit, closed.as_deref())) {
+            self.count_change(&mut *change, project).await?;
         }
         if let Some(person) = closer {
             let draft = draft_of(&mut *change, project, branch).await?;

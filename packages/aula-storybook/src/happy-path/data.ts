@@ -326,12 +326,28 @@ export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0, 0),
   ...install,
   playlists: [],
+  failedCopies: [],
 };
-export const settings: ProjectSettingsProps = { ...projectTab, app: `${APP}/acme` };
+export const settings: ProjectSettingsProps = {
+  ...projectTab,
+  app: `${APP}/acme`,
+  copies: [
+    {
+      host: "github",
+      repository: "acme/finance",
+      page: "https://github.com/acme/finance",
+      keyPage: "https://github.com/acme/finance/settings/keys",
+      publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFexampleexampleexampleexampleexampleexamp aula-cloud",
+      state: { kind: "copied", time: "2026-12-18T14:05:00.000Z" },
+      hasPassed: true,
+    },
+  ],
+};
 export const project: ProjectProps = {
   ...projectTab,
   ...install,
   playlists: row.playlists,
+  failedCopies: [],
 };
 
 /** The words that the draft adds to the script. */

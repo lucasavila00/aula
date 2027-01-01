@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE copies SET change = COALESCE(change, 0) + 1 WHERE project = $1 AND host = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5916ff992eb81e9647b55bb26fe5c16f58d2ee33948dc72acd40d24150535d7"
+}

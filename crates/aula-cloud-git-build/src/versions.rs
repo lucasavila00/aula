@@ -101,13 +101,20 @@ impl GitBuild {
         let newest = records::latest(&mut *change, project).await?;
         let known = usize::try_from(newest.map_or(0, |version| version.number))?;
         let mut wrote = false;
+        let mut waits = None;
         for version in self.git.versions(project).await?.iter().rev().skip(known) {
             match self.write_version(change, project, version, &mut drafts).await? {
                 Ok(written) => wrote |= written,
-                Err(why) => return Ok(Err(why)),
+                Err(why) => {
+                    waits = Some(why);
+                    break;
+                }
             }
         }
-        Ok(Ok(wrote))
+        if wrote {
+            self.count_change(change, project).await?;
+        }
+        Ok(waits.map_or(Ok(wrote), Err))
     }
 
     /// Writes the row of `version`. Its commit of `main` has the files of the head of the draft, so it has the build of that head

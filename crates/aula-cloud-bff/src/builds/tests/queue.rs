@@ -23,7 +23,7 @@ use url::Url;
 use super::support::{BUILT, SOON, processes, until, video_theme};
 use aula_cloud_store::settings::Settings;
 
-use super::{ANA, Install, build_of, git_build, git_config, git_limits, limits};
+use super::{ANA, Install, build_of, copy_urls, git_build, git_config, git_limits, limits};
 use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
@@ -42,7 +42,7 @@ wait
 ";
 
 /// A second process on the volumes of an install: its git + build server.
-struct Other(Child);
+pub struct Other(Child);
 
 impl Other {
     /// `SIGTERM`, two times, and the end of the process.
@@ -67,7 +67,7 @@ impl Drop for Other {
 
 impl Install {
     /// Another git + build server. The one of the test gives it the lock of `data`, and then its queue must not run.
-    fn other_server(&self) -> Other {
+    pub fn other_server(&self) -> Other {
         self.other_server_with(&env::var_os("PATH").unwrap())
     }
 
@@ -84,7 +84,7 @@ impl Install {
     }
 
     /// Ends a server with `SIGTERM`: how long it takes. The server of the test gets the lock of `data` again.
-    async fn terminate(&self, mut other: Other) -> Duration {
+    pub async fn terminate(&self, mut other: Other) -> Duration {
         let start = Instant::now();
         other.terminate().await;
         let time = start.elapsed();
@@ -158,7 +158,9 @@ async fn a_server_to_stop() {
     // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let config = git_config(&folder, &fakes, git_limits(), "052", database);
-    let server = GitBuild::open(config, listener.local_addr().unwrap().port()).await.unwrap();
+    let server = GitBuild::open(config, listener.local_addr().unwrap().port(), copy_urls(&folder))
+        .await
+        .unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
 }
@@ -168,10 +170,10 @@ async fn a_server_to_stop() {
 async fn a_second_server_on_the_same_data_does_not_start() {
     let install = Install::new(4).await;
     let config = &install.server.config;
-    let (folder, fakes) = (install.fakes.at(""), &install.fakes.app);
-    let second = git_config(&folder, fakes, git_limits(), "052", config.database_url.clone());
+    let (folder, fakes) = (&install.fakes.at(""), &install.fakes.app);
+    let second = git_config(folder, fakes, git_limits(), "052", config.database_url.clone());
     let data = second.data_folder.display().to_string();
-    let error = GitBuild::open(second, 0).await.err().unwrap().to_string();
+    let error = GitBuild::open(second, 0, copy_urls(folder)).await.err().unwrap().to_string();
     let says = format!("another server of aula-cloud uses the folder {data}: stop it first");
     assert!(error.starts_with(&says), "{error}");
     let health = config.git_build_url.join("/health").unwrap();

@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_contract::Refusal;
+use aula_cloud_git::CopyUrls;
 use aula_cloud_git::Push;
 use aula_cloud_git_build::cleaning::CloudLimits;
 use aula_cloud_git_build::config as git_build;
@@ -52,6 +53,8 @@ use crate::pages::tests::ana;
 use crate::server::{Server, router};
 use crate::web_app::WebApp;
 
+#[path = "tests/copies.rs"]
+mod of_copies;
 #[path = "tests/merging.rs"]
 mod of_merging;
 #[path = "tests/queue.rs"]
@@ -164,6 +167,12 @@ pub fn git_config(
     }
 }
 
+/// The folders of bare repositories in the place of GitHub and of GitLab, for an install in `folder`.
+pub fn copy_urls(folder: &Path) -> CopyUrls {
+    let of = |host: &str| folder.join("hosts").join(host).display().to_string();
+    CopyUrls { github: of("github"), gitlab: of("gitlab") }
+}
+
 /// The one speech server of an install, which is at `fakes`.
 fn at_fakes(fakes: &Url) -> BTreeMap<String, Url> {
     BTreeMap::from([("acme".to_owned(), fakes.clone())])
@@ -272,7 +281,7 @@ impl Install {
         }
         let mut git = git_config(&folder, app, limits_of_git, names, database);
         git.speech_servers = speech.clone();
-        let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
+        let git_build = GitBuild::open(git, of_git.port(), copy_urls(&folder)).await.unwrap();
         let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
         let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
         // The program of this checkout is in no release.

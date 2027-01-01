@@ -30,6 +30,7 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
+| `data` | `<repositoriesFolderName>/<project>.github-key`, `<repositoriesFolderName>/<project>.gitlab-key` | The private key of [the copy](#copies) of the project on GitHub and on GitLab: an Ed25519 key of OpenSSH, with the mode 0600. Only the git + build server reads it. | No. To make a new key, remove the copy and make it again. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
 | `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times, the check, the drawing and the final sound of each chapter, the parts of the MP4 files, the npm packages of the projects and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it or download it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
@@ -175,6 +176,26 @@ One row for each address of a project. A row is never deleted.
 The primary key is (`org`, `address`): in an organization, an address is of one project only.
 
 The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
+
+### `copies`
+
+One row for each copy of the repository of a project on GitHub or GitLab ([the refs that go there](git.md#the-copies)). An organization admin makes the row, with its key, and removes the two.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `host` | `TEXT` | No | `github` or `gitlab`. |
+| `repository` | `TEXT` | No | The name of the repository on the host, for example `acme/finance`. |
+| `public_key` | `TEXT` | No | The public key that the admin adds on the host: one line of OpenSSH. |
+| `change` | `BIGINT` | Yes | A number that goes up by 1 with each change of the project, and with each **Copy now**. It is null before the first **Copy now**. |
+| `tried` | `BIGINT` | No | The value of `change` at the start of the last push that ended. The copy waits for a push while `change` is higher. |
+| `copied_at` | `TIMESTAMPTZ` | Yes | The end of the last push that the host took. |
+| `failed_at` | `TIMESTAMPTZ` | Yes | The end of the last push, when it failed. A push that the host takes makes it null. |
+| `error` | `TEXT` | Yes | The output of git of that push. It is null when `failed_at` is null. |
+| `made_by` | `TEXT`, foreign key of `people` | No | The admin who made the copy. |
+| `made_at` | `TIMESTAMPTZ` | No | The time when the key was made. |
+
+The primary key is (`project`, `host`). The unique index `copies_repository` has `host` and `repository` in lowercase: a repository is the copy of one project only.
 
 ### `activity`
 

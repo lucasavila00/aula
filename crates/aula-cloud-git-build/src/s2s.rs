@@ -8,8 +8,8 @@ use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, CONTRACT, Call, ChangesOf, CloseDraftCall,
-    CommitsOf, EMAIL, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile,
-    SquashedBy, Tree, VersionCommits, answered,
+    CommitsOf, EMAIL, MakeCopyCall, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE,
+    ReadFile, RemoveCopyCall, SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -69,6 +69,8 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
             let CloseDraftCall { repository, draft, commit, person } = close;
             server.close_draft(&id(repository), &draft, &commit, &PersonId::of(person)).await
         }))
+        .merge(on(|server, make: MakeCopyCall| async move { server.make_copy(make).await }))
+        .merge(on(|server, remove: RemoveCopyCall| async move { server.remove_copy(remove).await }))
         .with_state(server.clone())
         .route("/git/{*path}", any(move |request| of_git(git, request)))
         .layer(middleware::from_fn_with_state(server.clone(), check));

@@ -79,6 +79,7 @@ rights! {
     ReadArchived: "read an archived project",
     ArchiveProject: "archive a project",
     ChangeVisibility: "change who watches a project",
+    ChangeCopies: "change the copies of a project on GitHub and GitLab",
     ReadAllNarration: "see the narration of each person",
     ChangeRoles: "see the people and change a role",
     AddMember: "add a person",
@@ -110,6 +111,7 @@ impl Right {
             Self::ReadArchived
             | Self::ArchiveProject
             | Self::ChangeVisibility
+            | Self::ChangeCopies
             | Self::ReadAllNarration
             | Self::ChangeRoles
             | Self::AddMember

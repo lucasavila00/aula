@@ -36,6 +36,14 @@ Only the following refs are allowed. Before the first publish, `main` can be abs
 
 Publish and Close keep the draft branch and archive its head. A published draft is finished: a push to it is refused. A push to a closed draft opens it again. No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
 
+### The copies
+
+A project can have a copy on GitHub and one on GitLab ([how to make one](../cloud/install.md#the-copies-on-github-and-gitlab)). After each change of a ref, aula-cloud pushes all the refs of the table to each copy, with the same names and the same commits:
+
+- **All or nothing** (`git push --atomic`), and never a force push. No ref of a copy is deleted.
+- When the repository there has a commit that the project does not have on one of these refs, the host refuses the push.
+- The copy can be later than the project. Nothing comes from a copy to aula-cloud.
+
 ## A push
 
 aula-cloud checks each push before it changes the repository. If one check fails, aula-cloud refuses the whole push and changes nothing.
