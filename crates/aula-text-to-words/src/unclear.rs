@@ -120,9 +120,9 @@ refusals! {
          r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
          r#"write a time as "9h30", "9:30 a.m." or "nueve y media", and another meaning in words, for example "tres a dos""#];
     UNIT_LETTER: "it is a unit, or a letter or a word",
-        [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bars""#,
-         r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bars""#,
-         r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bares""#];
+        [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bytes""#,
+         r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bytes""#,
+         r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bytes""#];
     DOLLAR: "`$` is the sign of more than one currency",
         [r#"write "US$ 20""#, r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
     TWICE: "the money is written twice, as a sign and as a word",
@@ -281,7 +281,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
-    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})*", &[English], YEAR_QUANTITY, "1024 bytes")
+    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})?", &[English], YEAR_QUANTITY, "1024 bytes")
         .with(forms::year_and_quantity),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
     refused(r"St\.?", ALL, SAINT, "St.").with(forms::saint_or_street),
@@ -294,7 +294,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
-    refused(r"{W}(?:-{W})*–{W}(?:[-–]{W})*", ALL, EN_DASH, "Monday–Friday"),
+    refused(r"{W}(?:–{W})+", ALL, EN_DASH, "Monday–Friday"),
     refused(r"--?|–|{N} (?:--?|–) {N}", ALL, DASH, "10 – 20"),
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),

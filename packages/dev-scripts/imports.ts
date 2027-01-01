@@ -34,12 +34,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-timing", "crates/aula-voice-tts"],
   },
   "crates/aula-caption": {
-    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, also when a quote closes after it, and aula-text-to-words has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
+    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-text-to-words has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, also when a quote closes after it, and the same crate has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
     imports: [
       "crates/aula-contract",
       "crates/aula-mobject",
       "crates/aula-scene",
-      "crates/aula-script",
       "crates/aula-text-to-words",
       "crates/aula-timing",
     ],
@@ -119,7 +118,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-engine": {
-    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption breaks the texts of the slides and the title of a chapter card into lines, as those of a caption. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
+    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-text-to-words says if a text ends its sentence. aula-script gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption breaks the texts of the slides and the title of a chapter card into lines, as those of a caption. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",
@@ -129,6 +128,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-scene",
       "crates/aula-script",
       "crates/aula-stage",
+      "crates/aula-text-to-words",
       "crates/aula-timing",
     ],
   },
@@ -209,7 +209,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-script": {
-    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each cue. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-text-to-words has the one list of the marks that end a sentence. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture. Only its tests make a chapter, whose text has a place (aula-diagnostic).",
+    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each cue. aula-timing has the text of a chapter and the form of these times. The silence between two sentences is part of these times, and aula-text-to-words finds where each sentence starts. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture. Only its tests make a chapter, whose text has a place (aula-diagnostic).",
     imports: ["crates/aula-contract", "crates/aula-text-to-words", "crates/aula-timing"],
     tests: ["crates/aula-diagnostic"],
   },

@@ -53,7 +53,7 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
 | `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
 | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
-| `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
+| `sentence_starts`, `ends_sentence` | Where a sentence of a text ends. The voice, its training and the captions use this one rule: a full stop after `e.g.`, or after the `No.` of `No. 5`, does not end a sentence | `sent_tokenize` of NLTK |
 
 ## What it does not do
 
@@ -61,7 +61,6 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | --- | --- |
 | Find the phonemes of a word | `aula-voice-g2p` |
 | Say the names that aula or a project knows (`C++`, `4K`) | `aula-narration` |
-| Cut a text into the sentences of a voice | `aula-script` |
 | Split the text of a chapter into words | `aula-timing` |
 
 ## What it reads
@@ -172,7 +171,7 @@ There are seven more cases:
   `1500 people` has the same words as a year and as a quantity, so it is read.
 - A Roman number after a name: `Napoleon III` is "three" or "the third".
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
-- A unit that is also a letter or a word: `5 A`, `5 bar`, `Ω` with no number.
+- A unit that is also a letter or a word: `5 A`, `25 bps`, `Ω` with no number.
 
 ## A point with two meanings
 

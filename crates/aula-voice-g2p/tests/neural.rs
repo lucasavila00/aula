@@ -89,6 +89,37 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }
 
+/// The captions and the speech of a video cut the written text. The words of a number start with a small letter.
+#[test]
+fn the_written_text_gives_the_sentences() {
+    for (language, text, want) in [
+        (
+            Language::English,
+            "Codes vary. 404 means the page is gone.",
+            &["Codes vary.", "four hundred and four means the page is gone."][..],
+        ),
+        (
+            Language::English,
+            "See vol. 2, p. 12. 3 remain.",
+            &["See volume two, page twelve.", "three remain."],
+        ),
+        (Language::English, "It ends. aula starts.", &["It ends.", "aula starts."]),
+        (Language::English, "1. open the file", &["one. open the file"]),
+        (
+            Language::Portuguese,
+            "Os códigos variam. 12 é o maior. Veja o art. 5.",
+            &["Os códigos variam.", "doze é o maior.", "Veja o artigo cinco."],
+        ),
+        (
+            Language::Spanish,
+            "Los códigos varían. 12 es el mayor. Mira la pág. 12.",
+            &["Los códigos varían.", "doce es el mayor.", "Mira la página doce."],
+        ),
+    ] {
+        assert_eq!(inputs(text, language), want);
+    }
+}
+
 /// The small model reads each letter as itself, so the words of the phonemes are those of the text.
 #[test]
 fn each_phoneme_has_its_word_of_the_text() {
@@ -118,9 +149,6 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("a [b](/x/)-c d", "a x-c d"),
         ("a b-[c](/x y/)-d", "a b-x y-d"),
         ("[a](/x/) [b](/y/) [c](/z/)", "x y z"),
-        // The sentences are read one by one.
-        ("a b. [c](/x/)? — d", "a b. x? — d"),
-        ("a b. [c](/x/) d", "a b. x d"),
         ("[Б](/x/) a", "x a"),
         // The model reads the letters of the word, and another word when it has none.
         ("a [__b__](/x/), c", "a x, c"),

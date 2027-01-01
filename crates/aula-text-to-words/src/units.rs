@@ -205,10 +205,19 @@ const JOINED: [(&str, [&str; 3]); 14] = [
     ("ml", ["millilitre", "mililitro", "mililitro"]),
 ];
 
-/// A unit that is also a letter or a word: `5 A`, `16 K`, `5 bar`.
+/// A unit that is also a letter, or the short form of a scale: `5 A`, `16 K`. In Spanish, "ha" is also a verb: "2020 ha".
 pub(crate) fn is_letter_or_word(symbol: &str, language: Language) -> bool {
-    matches!(symbol, "A" | "B" | "K" | "T" | "bar")
-        || symbol == "ha" && language == Language::Spanish
+    matches!(symbol, "A" | "B" | "K" | "T") || symbol == "ha" && language == Language::Spanish
+}
+
+/// The other thing that `symbol` is after a number: "25 bps" is a speed, or a part of an interest rate.
+pub(crate) fn also(symbol: &str, language: Language) -> Option<Unit> {
+    let (one, many) = match language {
+        Language::English => ("basis point", "basis points"),
+        Language::Portuguese => ("ponto-base", "pontos-base"),
+        Language::Spanish => ("punto básico", "puntos básicos"),
+    };
+    (symbol == "bps").then(|| Unit { one: one.into(), many: many.into(), gender: Masculine })
 }
 
 /// A unit that has one meaning with no number before it.

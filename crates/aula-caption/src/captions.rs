@@ -1,7 +1,7 @@
 //! The captions of a video, laid out once here.
 //!
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
-//! sentence (the sentence rule of `aula_script::sentences`: "e.g." does not end one, "…" does),
+//! sentence (the sentence rule of `aula_text_to_words`: "e.g." does not end one, "…" does),
 //! or before a word that would not fit on two lines. A block is one or two lines
 //! (`first_line`). The times are on the video timeline: a block from the start of its first
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
@@ -166,7 +166,7 @@ fn fit_two(spans: &[Span]) -> bool {
 /// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
 /// that would not fit on two lines (at the last soft break when there is one).
 fn group(words: &[&str], spans: &[Span]) -> Vec<std::ops::Range<usize>> {
-    let starts = aula_script::sentences::sentence_starts(words);
+    let starts = aula_text_to_words::sentence_starts(words);
     let mut blocks = Vec::new();
     let mut from = 0;
     for i in 0..words.len() {

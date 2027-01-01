@@ -392,9 +392,13 @@ impl Read {
     /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
     /// read has another error ([`Self::listen`]).
     fn has_sound(&self, reader: &mut Reader<'_>) -> bool {
-        reader
-            .phonemes(&self.said.spoken)
-            .map_or(true, |phonemes| phonemes.chars().any(tokens::is_sound))
+        let words = aula_timing::words(&self.said.spoken);
+        let starts = aula_text_to_words::sentence_starts(&words);
+        let ends = starts.iter().skip(1).copied().chain([words.len()]);
+        starts.iter().zip(ends).any(|(&start, end)| {
+            let phonemes = reader.phonemes(&words[start..end].join(" "));
+            phonemes.map_or(true, |phonemes| phonemes.chars().any(tokens::is_sound))
+        })
     }
 }
 

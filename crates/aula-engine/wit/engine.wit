@@ -1519,7 +1519,7 @@ interface engine {
   /// The frames of the text of a stack of V8, the innermost first,
   /// with `file:` URLs as paths.
   stack-frames: func(stack: string) -> list<call-frame>;
-  /// True when `text` ends a sentence (the rule of crates/aula-script): its last word ends with
+  /// True when `text` ends a sentence (the rule of crates/aula-text-to-words): its last word ends with
   /// `.`, `!`, `?` or `…`, with closing marks after it allowed.
   ends-sentence: func(text: string) -> bool;
   /// True when `path` matches the glob pattern `pattern`: `*` is any text in one name, `**` is any

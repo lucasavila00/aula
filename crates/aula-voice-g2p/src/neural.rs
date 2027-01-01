@@ -27,7 +27,7 @@ use aula_kernels::transformer::{
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
 use aula_text_to_words::{
-    FINAL, Language, OPENING, Unclear, is_end_mark, is_short_word, text_to_words,
+    Language, OPENING, SpokenForm, Unclear, is_end_mark, sentence_starts, text_to_words,
 };
 use fancy_regex::Regex;
 use serde_json::Value;
@@ -36,7 +36,7 @@ use crate::ipa::is_mark;
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
-/// The marks around a word with given phonemes, while the text is cleaned and cut.
+/// The marks around a word with given phonemes, while the text is cleaned.
 const OPEN: char = '\u{e000}';
 const CLOSE: char = '\u{e001}';
 /// The end of the name of the scales of an int8 weight: `x.weight.scale` (float32) has one value for each output channel of
@@ -50,9 +50,7 @@ const STAND_IN: &str = "total";
 const BREAKS: &str = " -;:,.!?—…\"()“”¿¡";
 
 /// The most slots of one sentence: the size of the work space of the model. A sentence in capitals has
-/// about 2,800 slots at the limit of `aula check` (250 phonemes). A paragraph that
-/// the G2P does not cut (for example, each sentence ends in a quote) can have more: this is about 250
-/// usual words.
+/// about 2,800 slots at the limit of `aula check` (250 phonemes). This is about 250 usual words.
 const MAX_SLOTS: usize = 4096;
 
 /// A sentence is too large for the work space of the model. It has more phonemes than a voice speaks in one call too.
@@ -125,29 +123,6 @@ fn titles(text: &str) -> String {
     regex(&TITLE, r"\b(Mr|Mrs|Ms)\.(?=\s)").replace_all(text, "$1").into_owned()
 }
 
-/// The sentences of `clean` text. A mark with a small letter after it does not end a sentence
-/// ("e.g. the"), and the "No." of a number does not.
-fn sentences(text: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let (mut start, mut before) = (0, ' ');
-    for (i, c) in text.char_indices() {
-        let next = text[i + c.len_utf8()..].chars().find(|&n| n != OPEN);
-        if c == ' '
-            && FINAL.contains(before)
-            && next.is_some_and(|n| !n.is_lowercase())
-            && !is_short_word(&text[start..i], &text[i + 1..])
-        {
-            out.push(&text[start..i]);
-            start = i + 1;
-        }
-        if c != CLOSE {
-            before = c;
-        }
-    }
-    out.push(&text[start..]);
-    out
-}
-
 /// The phonemes of a word that the caller knows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Given {
@@ -172,9 +147,9 @@ fn readable(word: &str) -> String {
     parts.collect::<Vec<_>>().join(" ")
 }
 
-/// The sentences of `text`, as the model reads them: the characters of each one, and its words with
-/// the phonemes of `given`, which is in the order of the text.
-fn cut(text: &str, given: &[Given], language: Language) -> Vec<(Vec<char>, Vec<Placed>)> {
+/// The sentence `text`, as the model reads it: its characters, and its words with the phonemes of `given`, which is in the
+/// order of the text.
+fn prepared(text: &str, given: &[Given], language: Language) -> (Vec<char>, Vec<Placed>) {
     // The given words between marks, which stay on their word when the text changes around it.
     let mut marked = String::with_capacity(text.len());
     let mut at = 0;
@@ -191,20 +166,17 @@ fn cut(text: &str, given: &[Given], language: Language) -> Vec<(Vec<char>, Vec<P
     if language == Language::English {
         text = titles(&text);
     }
-    let cut = sentences(&text).into_iter().map(|sentence| {
-        let mut chars = Vec::with_capacity(sentence.len());
-        let mut places = Vec::new();
-        let mut start = 0;
-        for c in sentence.chars() {
-            match c {
-                OPEN => start = chars.len(),
-                CLOSE => places.push((start, chars.len(), given.next().unwrap_or_default())),
-                c => chars.push(c),
-            }
+    let mut chars = Vec::with_capacity(text.len());
+    let mut places = Vec::new();
+    let mut start = 0;
+    for c in text.chars() {
+        match c {
+            OPEN => start = chars.len(),
+            CLOSE => places.push((start, chars.len(), given.next().unwrap_or_default())),
+            c => chars.push(c),
         }
-        (chars, places)
-    });
-    cut.filter(|(chars, _)| !chars.is_empty()).collect()
+    }
+    (chars, places)
 }
 
 /// True when `text` has a letter or a digit. The model does not read a text that has only marks: it can
@@ -223,19 +195,23 @@ fn marks(text: &str, language: Language) -> TextReading {
 }
 
 /// The texts that the model of `language` gets for `text`, with no lexicon: its words, with one way to write each mark,
-/// in sentences. The training of aula-voice reads its texts here, so it has the same texts as the narrator.
+/// one for each sentence. The training of aula-voice reads its texts here, so it has the same texts as the narrator: the
+/// written text gives the sentences, as it does for the speech and the captions of a video.
 ///
 /// # Errors
 ///
 /// The parts of the text that have no clear words.
 pub fn inputs(text: &str, language: Language) -> Result<Vec<String>, Vec<Unclear>> {
     let said = text_to_words(text, language, &[])?;
-    let said = said.into_iter().map(|one| one.words).collect::<Vec<_>>().join(" ");
-    if !has_words(&said) {
-        return Ok(Vec::new());
-    }
-    let cut = cut(&said, &[], language).into_iter();
-    Ok(cut.map(|(chars, _)| chars.into_iter().collect()).collect())
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let place = |word: usize| words[word].as_ptr() as usize - text.as_ptr() as usize;
+    let starts: Vec<usize> = sentence_starts(&words).into_iter().map(place).collect();
+    let of = |one: &SpokenForm| starts.partition_point(|&start| start <= one.written.start);
+    let sentences = said.chunk_by(|one, next| of(one) == of(next)).map(|sentence| {
+        sentence.iter().map(|one| one.words.as_str()).collect::<Vec<_>>().join(" ")
+    });
+    let sentences = sentences.filter(|sentence| has_words(sentence));
+    Ok(sentences.map(|one| prepared(&one, &[], language).0.into_iter().collect()).collect())
 }
 
 /// A word with a choice of phonemes: its characters, and the pronunciations that it can have.
@@ -537,36 +513,20 @@ impl NeuralG2p {
         &self.model.symbols
     }
 
-    /// The phonemes of `text`, and its words whose phonemes can be wrong. A word of `given`, which is in the order of the
+    /// The phonemes of the sentence `text`, and its words whose phonemes can be wrong. A word of `given`, which is in the order of the
     /// text, has the phonemes of it. A text with no letter, no digit and no given word has only its marks.
     pub fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge> {
         if !has_words(text) && given.is_empty() {
             return Ok(marks(text, self.model.language));
         }
-        let mut out = TextReading::default();
-        for key in cut(text, given, self.model.language) {
-            let kept = self.model.kept().get(&key).cloned();
-            let reading = if let Some(kept) = kept {
-                kept
-            } else {
-                let reading = self.sentence(&key.0, &key.1)?;
-                self.model.kept().insert(key, reading.clone());
-                reading
-            };
-            if !out.phonemes.is_empty() && !reading.phonemes.is_empty() {
-                out.phonemes.push(' ');
-                out.words.push(0);
-            }
-            out.phonemes.push_str(&reading.phonemes);
-            let before = out.text.split_whitespace().count() as u32;
-            out.words.extend(reading.words.iter().map(|&n| if n == 0 { 0 } else { before + n }));
-            if !out.text.is_empty() {
-                out.text.push(' ');
-            }
-            out.text.push_str(&reading.text);
-            out.guesses.extend(reading.guesses);
+        let key = prepared(text, given, self.model.language);
+        let kept = self.model.kept().get(&key).cloned();
+        if let Some(kept) = kept {
+            return Ok(kept);
         }
-        Ok(out)
+        let reading = self.sentence(&key.0, &key.1)?;
+        self.model.kept().insert(key, reading.clone());
+        Ok(reading)
     }
 
     /// The reading of the characters of one sentence, with the given phonemes of some of its
