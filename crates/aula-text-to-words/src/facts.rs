@@ -26,24 +26,18 @@ pub(crate) struct Facts {
     pub(crate) numbered: &'static str,
     /// The nouns after which one letter can also be a letter: "Class C".
     pub(crate) lettered: &'static str,
-    /// The signs between two terms, in the order of [`SIGNS`].
-    pub(crate) between: [&'static str; 13],
     /// The signs before a number, in the order of [`SIGNS_BEFORE`].
     pub(crate) before: [&'static str; 10],
-    /// The functions of mathematics.
-    pub(crate) functions: &'static [(&'static str, &'static str)],
     pub(crate) prefixes_of_year: &'static str,
     pub(crate) and: &'static str,
     pub(crate) to: &'static str,
     pub(crate) per: &'static str,
     pub(crate) of: &'static str,
-    pub(crate) over: &'static str,
     pub(crate) dot: &'static str,
     pub(crate) point: &'static str,
     pub(crate) version: &'static str,
-    pub(crate) root: &'static str,
-    /// "squared", "cubed" and "to the power of".
-    pub(crate) powers: [&'static str; 3],
+    /// "squared" and "cubed", of a second.
+    pub(crate) powers: [&'static str; 2],
     /// "square" and "cubic", of an area and a volume.
     pub(crate) areas: [&'static str; 2],
     pub(crate) times: [&'static str; 2],
@@ -88,14 +82,14 @@ pub(crate) struct Money {
     pub(crate) gender: Gender,
 }
 
-/// The signs between two terms.
+/// The signs of mathematics. Between two words, each one is refused.
 pub(crate) const SIGNS: [char; 13] =
     ['=', '≠', '<', '>', '≤', '≥', '≈', '+', '−', '×', '÷', '±', '·'];
 /// The signs before a number.
 pub(crate) const SIGNS_BEFORE: [char; 10] = ['<', '≤', '>', '≥', '≈', '~', '±', '+', '−', '-'];
 
-/// The Greek letters and infinity, in the order of [`Language`].
-pub(crate) const GREEK: [(&str, [&str; 3]); 25] = [
+/// The Greek letters, in the order of [`Language`]. `Ω` is not here: it is also the ohm.
+pub(crate) const GREEK: [(&str, [&str; 3]); 23] = [
     ("αΑ", ["alpha", "alfa", "alfa"]),
     ("βΒ", ["beta", "beta", "beta"]),
     ("γΓ", ["gamma", "gama", "gamma"]),
@@ -118,9 +112,7 @@ pub(crate) const GREEK: [(&str, [&str; 3]); 25] = [
     ("φΦ", ["phi", "fi", "fi"]),
     ("χΧ", ["chi", "qui", "ji"]),
     ("ψΨ", ["psi", "psi", "psi"]),
-    ("ωΩΩ", ["omega", "ômega", "omega"]),
-    ("∞", ["infinity", "infinito", "infinito"]),
-    ("∅", ["the empty set", "conjunto vazio", "conjunto vacío"]),
+    ("ω", ["omega", "ômega", "omega"]),
 ];
 
 /// The fraction signs, the same fraction with a slash, and its words.
@@ -159,11 +151,6 @@ impl Facts {
     /// The words of the abbreviation `text`.
     pub(crate) fn abbreviation(&self, text: &str) -> Option<&'static str> {
         find(self.abbreviations, text).or_else(|| find(self.last_abbreviations, text))
-    }
-
-    /// The words of the sign `sign` between two terms.
-    pub(crate) fn sign(&self, sign: char) -> &'static str {
-        SIGNS.iter().position(|one| *one == sign).map_or(self.between[8], |at| self.between[at])
     }
 
     /// The words of the sign `sign` before a number, with a space. Empty with no sign.

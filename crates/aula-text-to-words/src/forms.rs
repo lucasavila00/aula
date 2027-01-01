@@ -10,8 +10,9 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{ends, has_number, is_short_word, plain, starts_sentence};
-use crate::maths::{self, POWERS, power};
+use crate::marks::{
+    CLAUSE, CLOSING, FINAL, ends, has_number, is_short_word, plain, starts_sentence,
+};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
@@ -70,7 +71,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("money", r"(?P<sign>[<>≈~±+−-])?(?P<money>{MONEY}) ?(?P<a>{N})(?:[-–](?:{MONEY})?(?P<b>{N}))?(?: ?(?P<scale>{SCALE}))?(?P<per>/[{A}]+)?", ALL, money, (English, "$3.50", "three dollars and fifty cents")),
     form("money", r"(?P<a>{N})(?:–(?P<b>{N}))? ?(?P<money>{MONEY})(?P<per>/[{A}]+)?", PT_ES, money, (Spanish, "20,50 €", "veinte euros con cincuenta céntimos")),
     form("money", r"(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cents")),
-    form("quantity", r"(?P<sign>[<>≤≥≈~±+−-])?(?P<a>{N})(?P<power>[{SUP}]+)?(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metres per second squared")),
+    form("quantity", r"(?P<sign>[<>≤≥≈~±+−-])?(?P<a>{N})(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metres per second squared")),
     form("quantity", r"(?P<a>{N}) ?(?P<first>[%°a-zA-Z]{1,2})[-–](?P<b>{N})(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "10%–20%", "ten to twenty percent")),
     form("quantity", r"(?P<n>{I}) ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", EN, mixed_quantity, (English, "2½ km", "two and a half kilometres")),
     form("unit", r"{UNIT}", ALL, unit_alone, (English, "km/h", "kilometres per hour")),
@@ -88,7 +89,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
-    form(WORDS, r"{W}(?:(?:--|[-–—]){W})*-?", ALL, words, (English, "well-known", "well-known")),
+    form(WORDS, r"{W}(?:(?:--|[-—]){W})*-?", ALL, words, (English, "well-known", "well-known")),
     form("name with a number", r"[{A}]+(?:[0-9]{1,2}[A-Z]+)*[0-9]{1,2}[A-Z]*", ALL, name, (English, "B12", "B twelve")),
     form("name with a number", r"[{A}]{2,}(?:-[{A}]+)*-[0-9]{1,2}(?:-{W})*", ALL, name, (English, "COVID-19", "COVID nineteen")),
     form("compound", r"(?P<n>{N})(?:[-–](?P<n2>{N}))?-(?P<w>[{A}]{2,}(?:-[{A}]+)*)(?:-(?P<z>[0-9]{1,2}))?", EN, compound, (English, "20-year-old", "twenty year old")),
@@ -103,23 +104,13 @@ pub(crate) const FORMS: &[Form] = &[
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
     form("Roman number", r"World War (?P<r>I{1,3})", EN, |found| { Ok(format!("World War {}", cardinal(found.part("r").len() as u64, English, Itself))) }, (English, "World War II", "World War two")),
     form("law", r"(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°|núm\.) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
-    // Mathematics and chemistry
-    form("sign of mathematics", r"[{SIGN}]", ALL, maths::sign, (English, "x = 5", "x equals five")),
-    form("term", r"[-−+±]?√?(?:{N}|[{FR}])?[{SUP}]*(?:[A-Za-z{GREEK}][₀-₉]*[{SUP}]*){0,5}", ALL, maths::one_term, (English, "3x²", "three x squared")),
-    form("quotient", r"[A-Za-z0-9{GREEK}{SUP}.,√]+/[A-Za-z0-9{GREEK}{SUP}√]+", ALL, maths::quotient, (English, "v = d/t", "v equals d over t")),
-    form("terms and signs", r"{TERM}+(?:[{SIGN}]{TERM}*[A-Za-z0-9{GREEK}{SUP}₀-₉%)])+", ALL, maths::joined, (English, "y=3x+2", "y equals three x plus two")),
-    form("function", r"(?P<name>[A-Za-z]+)\((?P<x>[^() ]+(?: [^() ]+)?(?: [^() ]+)?)\)", ALL, maths::function, (English, "sin(30°)", "sine of thirty degrees")),
-    form("function", r"[a-z]{2,3}", ALL, maths::function_name, (English, "log n", "log n")),
-    form("Greek letter", r"(?P<letter>[{GREEK}])-(?P<word>{W})", ALL, maths::greek, (English, "β-lactam", "beta lactam")),
-    form("chemical formula", r"(?:[A-Z][a-z]?[₀-₉]*)+", ALL, maths::formula, (English, "H₂O", "H two O")),
-    form("dash", r"[-–]|--", ALL, maths::dash, (English, "a dog – not a cat –", "a dog — not a cat —")),
+    form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
 
 /// The patterns of one language, compiled once.
 pub(crate) struct Table {
     pub(crate) facts: &'static Facts,
     pub(crate) rows: Vec<Row>,
-    number: Regex,
 }
 
 pub(crate) struct Row {
@@ -165,8 +156,9 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         .collect();
     let greek: String = GREEK.iter().map(|(letters, _)| *letters).collect();
     let parts = [
+        // A part of a formula, with no mark of the sentence at its end.
+        ("{PART}", format!("[^ ]*[^ {FINAL}{CLAUSE}{CLOSING}—]")),
         // The parts that have other parts come first.
-        ("{TERM}", r"[A-Za-z0-9{GREEK}{SUP}₀-₉.,%()/√½¼¾−-]".to_string()),
         ("{UNIT}", r"[A-Za-zµμΩ°º%‰][A-Za-zµμΩ°º%‰·]*[²³]?(?:/[{A}Ωµμ]+[²³]?)*".to_string()),
         ("{N}", facts.number.to_string()),
         ("{I}", facts.whole.to_string()),
@@ -174,7 +166,6 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{A}", "A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ".to_string()),
         ("{Y}", r"(?:1[0-9]{3}|20[0-9]{2})".to_string()),
         ("{H}", r"(?:[01]?[0-9]|2[0-3])".to_string()),
-        ("{SUP}", POWERS.iter().collect()),
         ("{GREEK}", greek),
         ("{SIGN}", SIGNS.iter().collect()),
         ("{FR}", FRACTIONS.iter().map(|(sign, _, _)| *sign).collect()),
@@ -221,14 +212,12 @@ impl Table {
         let read = read.map(|form| row(form.name, form.pattern, Rule::Read(form.words)));
         let refused = REFUSED.iter().filter(|form| form.languages.contains(&facts.language));
         let refused = refused.map(|form| row("refused", form.pattern, Rule::Refuse(form.refusal)));
-        let number = Regex::new(&expand("^{N}$", facts)).unwrap_or_else(|error| panic!("{error}"));
-        Table { facts, rows: read.chain(refused).collect(), number }
+        Table { facts, rows: read.chain(refused).collect() }
     }
 }
 
 /// A form in a text, with the written words around it.
 pub(crate) struct Found<'a> {
-    pub(crate) table: &'a Table,
     pub(crate) facts: &'static Facts,
     /// The name of its row.
     pub(crate) name: &'static str,
@@ -274,11 +263,6 @@ impl<'a> Found<'a> {
 
     fn number(&self, name: &str) -> Result<Number, No> {
         Number::of(self.part(name), self.facts)
-    }
-
-    /// The number `text`, when all of it is one.
-    pub(crate) fn whole_number(&self, text: &str) -> Result<Option<Number>, No> {
-        self.table.number.is_match(text).then(|| Number::of(text, self.facts)).transpose()
     }
 }
 
@@ -391,22 +375,6 @@ fn spell(digits: &str, language: Language) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-pub(crate) fn is_word(text: &str) -> bool {
-    text.starts_with(char::is_alphabetic)
-        && text.ends_with(char::is_alphabetic)
-        && text.chars().all(|c| c.is_alphabetic() && !maths_letter(c) || "'’".contains(c))
-}
-
-/// A letter that Unicode has only for mathematics or Greek: no letter of the three languages.
-fn maths_letter(c: char) -> bool {
-    POWERS.contains(&c) || ('\u{370}'..='\u{3ff}').contains(&c) || "ªºµΩ".contains(c)
-}
-
-/// The words of `text`, which hyphens and en dashes join.
-pub(crate) fn letters(text: &str) -> impl Iterator<Item = &str> {
-    text.split(['-', '–'])
-}
-
 /// A Roman number that is no word: `XIX`, and not `CD` or `MD`.
 fn looks_roman(text: &str) -> bool {
     let least = if text.contains(['C', 'D', 'M']) {
@@ -435,14 +403,8 @@ fn words(found: &Found<'_>) -> Result<String, No> {
     let before = found.word_before();
     let name = before.starts_with(char::is_uppercase)
         && before.chars().nth(1).is_some_and(char::is_lowercase);
-    if letters(text).any(looks_roman) || text == "I" && facts.language != English && name {
+    if text.split('-').any(looks_roman) || text == "I" && facts.language != English && name {
         return unclear::ROMAN.refuse(facts.language);
-    }
-    if text.contains('–') {
-        return maths::dashed(found);
-    }
-    if maths::may_be_product(text, facts) && found.beside_sign() {
-        return Err(OtherForm);
     }
     Ok(text.trim_end_matches('-').replace("--", "—").replace('—', " — "))
 }
@@ -552,7 +514,7 @@ fn scaled(found: &Found<'_>) -> Result<String, No> {
 
 fn signed(found: &Found<'_>) -> Result<String, No> {
     let (sign, number) = (found.part("sign"), found.number("n")?);
-    // A plus or a minus is a number of mathematics.
+    // A number with a plus or a minus counts no noun.
     let gender = if "±+−-".contains(sign) { Itself } else { gender::of(&number, found)? };
     Ok(found.facts.sign_before(sign) + &number.words(found.facts, gender))
 }
@@ -734,7 +696,11 @@ pub(crate) fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(S
             let last = name(units.pop()?);
             let first: String = units.into_iter().map(|unit| unit.one + " ").collect();
             first + &last
-        } else if at > 0 && !raised && base.chars().count() > 2 && is_word(base) {
+        } else if at > 0
+            && !raised
+            && base.chars().count() > 2
+            && base.chars().all(char::is_alphabetic)
+        {
             base.to_string()
         } else {
             return None;
@@ -782,13 +748,9 @@ fn quantity(found: &Found<'_>) -> Result<String, No> {
     let number = second.as_ref().unwrap_or(&first);
     let article =
         facts.language == English && matches!(&*found.word_before().to_lowercase(), "a" | "an");
-    let raised = found.part("power");
-    let one = raised.is_empty() && (number.is_one(facts.language) || article);
+    let one = number.is_one(facts.language) || article;
     let (unit, gender) = quantity_unit(symbol, one, facts).ok_or(OtherForm)?;
     let mut out = found.facts.sign_before(found.part("sign")) + &first.words(facts, gender);
-    if !raised.is_empty() {
-        out = format!("{out} {}", power(raised, found)?);
-    }
     if let Some(second) = &second {
         out = format!("{out} {} {}", facts.to, second.words(facts, gender));
     }
@@ -805,12 +767,12 @@ fn unit_alone(found: &Found<'_>) -> Result<String, No> {
         || symbol.ends_with("°C")
         || symbol.ends_with("°F");
     let parts = || symbol.split('/').map(|part| part.trim_end_matches(['²', '³']));
-    // `B/C`, `m/f` and `d/t` are names or a quotient.
+    // `B/C`, `m/f` and `d/t` are also names or letters.
     let short = symbol.contains('/')
         && parts().all(|part| part.len() == 1 && part.starts_with(char::is_uppercase))
         || matches!(symbol, "d/t" | "m/f" | "h/d");
     let known = parts().all(|part| unit(part, facts.language).is_some());
-    if !clear || short || !known || found.beside_sign() {
+    if !clear || short || !known {
         return Err(OtherForm);
     }
     let one = match facts.language {
@@ -1144,6 +1106,12 @@ fn initials(found: &Found<'_>) -> Result<String, No> {
 
 fn and(found: &Found<'_>) -> Result<String, No> {
     Ok(found.text.replace('&', &format!(" {} ", found.facts.and)).trim().to_string())
+}
+
+/// `π`, `β-lactam`.
+fn greek(found: &Found<'_>) -> Result<String, No> {
+    let letter = found.part("letter").chars().next().and_then(|c| found.facts.greek(c));
+    Ok(format!("{} {}", letter.ok_or(OtherForm)?, found.part("word")).trim_end().to_string())
 }
 
 fn abbreviation(found: &Found<'_>) -> Result<String, No> {

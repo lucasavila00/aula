@@ -63,13 +63,9 @@ refusals! {
          r#"write "½ xícara", "meia xícara" or "um terço" for a fraction, or "5 de março" for a date"#,
          r#"write "½ taza", "media taza" or "un tercio" for a fraction, or "5 de marzo" for a date"#];
     HYPHEN: "a hyphen between numbers has more than one meaning: a range, a score, a difference or a code",
-        [r#"write "10–20" (an en dash) or "ten to twenty" for a range, or "ten minus twenty" for a difference"#,
-         r#"write "10–20" (an en dash) or "dez a vinte" for a range, or "dez menos vinte" for a difference"#,
-         r#"write "10–20" (an en dash) or "diez a veinte" for a range, or "diez menos veinte" for a difference"#];
-    SPACED_DASH: "a dash or a hyphen between two numbers or letters is a range, a minus or a pause",
-        [r#"write "10 − 3" (a minus sign), "3–10" (a range), or a comma for a pause"#,
-         r#"write "10 − 3" (a minus sign), "3–10" (a range), or a comma for a pause"#,
-         r#"write "10 − 3" (a minus sign), "3–10" (a range), or a comma for a pause"#];
+        [r#"write "10–20" (an en dash) or "ten to twenty" for a range, or the words, for example "ten minus twenty""#,
+         r#"write "10–20" (an en dash) or "dez a vinte" for a range, or the words, for example "dez menos vinte""#,
+         r#"write "10–20" (an en dash) or "diez a veinte" for a range, or the words, for example "diez menos veinte""#];
     DOWN: "the second number of a range must be larger than the first one: this can be a score or a vote",
         [r#"write the words, for example "four to nil""#, r#"write the words, for example "quatro a zero""#, r#"write the words, for example "cuatro a cero""#];
     TOUCHING: "letters that touch a number have more than one meaning: a unit, a name or a short word",
@@ -85,7 +81,7 @@ refusals! {
          r#"write its groups ("50.000"), or each digit as a word"#,
          r#"write its groups with a space ("50 000"), or each digit as a word"#];
     TOO_LARGE: "a number of more than fifteen digits has no usual words",
-        [r#"write "3 million", or a power such as "10²³""#, r#"write "3 milhões", or a power such as "10²³""#, r#"write "3 millones", or a power such as "10²³""#];
+        [r#"write "3 million", or the words"#, r#"write "3 milhões", or the words"#, r#"write "3 millones", or the words"#];
     SPACED_NUMBER: "a space can be inside one number or between two",
         [r#"write "10,000", or a comma or a word between two numbers"#, r#"write "10.000", or a comma or a word between two numbers"#,
          r#"write "10 000", or a comma or a word between two numbers"#];
@@ -97,14 +93,10 @@ refusals! {
     SAINT: "`St` is Saint or Street", [r#"write "Saint" or "Street""#, r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
     DOCTOR: "`Dr` is Doctor or Drive", [r#"write "Doctor" or "Drive""#, r#"write "doutor""#, r#"write "doctor""#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "No. 5" or "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
-    BY: "a cross between two numbers is \"times\" or \"by\"",
-        [r#"write "3 × 4 = 12" for a product, or "three by four" for a size"#,
-         r#"write "3 × 4 = 12" for a product, or "três por quatro" for a size"#,
-         r#"write "3 × 4 = 12" for a product, or "tres por cuatro" for a size"#];
-    LETTER_X: "the letter `x` between two numbers is \"times\" or \"by\"",
-        [r#"write "3 × 4 = 12" for a product, or "three by four" for a size"#,
-         r#"write "3 × 4 = 12" for a product, or "três por quatro" for a size"#,
-         r#"write "3 × 4 = 12" for a product, or "tres por cuatro" for a size"#];
+    CROSS: "a cross between two numbers is \"times\" or \"by\"",
+        [r#"write "three times four" for a product, or "three by four" for a size"#,
+         r#"write "três vezes quatro" for a product, or "três por quatro" for a size"#,
+         r#"write "tres por cuatro""#];
     MIDDLE_SIGN: "the sign can belong to each of the two numbers",
         [r#"write a comma or a word between them, for example "in 2020 it was $20""#,
          r#"write a comma or a word between them, for example "em 2020 custou US$ 20""#,
@@ -161,12 +153,14 @@ refusals! {
         [r#"write the words"#, r#"write the words, for example "meia xícara" or "meio quilo""#, r#"write the words, for example "media taza" or "medio kilo""#];
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 km""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
-    NOT_MATHS: "a sign of mathematics joins parts that are no terms",
-        [r#"write the words, or spaces around the sign, for example "x = 5""#, r#"write the words, or spaces around the sign, for example "x = 5""#, r#"write the words, or spaces around the sign, for example "x = 5""#];
-    BOND: "the sign between chemical symbols is a bond or a minus", [r#"write the words"#, r#"write the words"#, r#"write the words"#];
-    SIGN_WORDS: "a sign between words is a comparison, a step or a tag",
-        [r#"write the words, for example "less than""#, r#"write the words, for example "menor que""#, r#"write the words, for example "menor que""#];
-    UNSPOKEN_HYPHEN: "a hyphen between spaces is a pause or a minus", [r#"write "—" for a pause"#, r#"write "—" for a pause"#, r#"write "—" for a pause"#];
+    FORMULA: "it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it",
+        [r#"write the words, for example "x squared" or "Control C""#,
+         r#"write the words, for example "x ao quadrado" or "Control C""#,
+         r#"write the words, for example "x al cuadrado" or "Control C""#];
+    DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
+        [r#"write "—" for a pause, "10–20" for a range, or the words"#,
+         r#"write "—" for a pause, "10–20" for a range, or the words"#,
+         r#"write "—" for a pause, "10–20" for a range, or the words"#];
     YEAR_QUANTITY: "it is a year or a quantity",
         [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
 }
@@ -191,23 +185,6 @@ pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
         reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
-        ),
-    }
-}
-
-/// Letters beside a sign or with a power, such as `mc²`: a product, a name or a word. `form` has a space between two of
-/// them.
-pub(crate) fn letters_or_name(form: &str, facts: &Facts) -> Why {
-    let (name, word) = match facts.language {
-        English => ("speed", "tax"),
-        Portuguese => ("velocidade", "sol"),
-        Spanish => ("velocidad", "sol"),
-    };
-    let equals = facts.sign('=');
-    Why {
-        reason: "letters side by side in a formula are a product, a name or a word".to_string(),
-        fix: format!(
-            r#"write "{form}" to say each letter, or the full name, for example "x = {name}"; beside a word of two or three letters, write the sign as a word, for example "{word} {equals}""#
         ),
     }
 }
@@ -286,11 +263,16 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"St\.?", ALL, SAINT, "St."),
     refused(r"Dr\.?", &[English], DOCTOR, "Dr."),
     refused(r"(?:No|no\.) {N}", &[English], NO, "No 5"),
-    refused(r"{N} ?[xX] ?{N}(?: ?[xX] ?{N})*", ALL, LETTER_X, "3 x 4"),
+    refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
+    refused(r"{W}(?:-{W})*–{W}(?:[-–]{W})*", ALL, EN_DASH, "Monday–Friday"),
+    refused(r"--?|–|{N} (?:--?|–) {N}", ALL, DASH, "10 – 20"),
+    refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
+    refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
+    refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];

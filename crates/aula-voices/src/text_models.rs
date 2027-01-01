@@ -6,7 +6,7 @@ use aula_contract::NarrationLanguage;
 
 const EN: Pin = hosted("9738dbbf5da911f95a27006ac19117456fcd00f8173d20240b958bd8df6a0aeb");
 const PT: Pin = hosted("bbc39188429e8120ff17ae27880399ec151eb16e8aa6055b714615c259942bf3");
-const ES: Pin = hosted("0f2823065690b5a4dc7780468cd2215154a4ce4dc1ef393a3bee88029aee7516");
+const ES: Pin = hosted("d31f132ecffd1454155e83efdf3f562a4f963afd9fef9db8f794db9c755daa93");
 
 /// The file of the text model of `language`.
 pub fn text_model(language: NarrationLanguage) -> Pin {
