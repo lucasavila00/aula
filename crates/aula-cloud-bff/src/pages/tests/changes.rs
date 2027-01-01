@@ -189,7 +189,7 @@ impl Video {
         let chapters: Vec<_> = chapters.collect();
         let settings = [self.music, self.captions, self.thumbnail];
         let settings = settings.join("\n");
-        let head = hash(&[&self.title, self.description(), self.narrator, &settings]);
+        let head = hash(&[self.description(), self.narrator, &settings]);
         json!({ "id": self.id, "title": self.title, "head": head, "chapters": chapters })
     }
 }

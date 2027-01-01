@@ -2006,7 +2006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(groups).toHaveText(["test-pace two-columns1", "test-pace two-columns-short1"]);
     await groups.first().click();
     await expect(rows.last()).toHaveText(
-      "two-columns › chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
+      "two-columns › Chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
     );
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
     await page.goto(`${ORG}/projects/finance/commits/broken/${brokenCommit}`);

@@ -10241,7 +10241,7 @@
     },
     "changes": {
       "line": "3 videos changed.",
-      "many": true,
+      "many": false,
       "project": null,
       "videos": [
         {
@@ -10537,11 +10537,6 @@
           "linkId": "mxQFAfXY2z3WYA2z4rbWnA",
           "localId": "simple-interest",
           "parts": [
-            {
-              "after": "Interest with an easy sum",
-              "before": "Simple interest",
-              "part": "title"
-            },
             {
               "after": "aula/dora",
               "before": "aula/george",

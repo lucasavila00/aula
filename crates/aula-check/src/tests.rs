@@ -526,11 +526,6 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     let cases: Vec<Snapshot> = vec![
         {
             let mut v = base.clone();
-            v.of.checked.title = "Other".into();
-            v
-        },
-        {
-            let mut v = base.clone();
             v.of.description = None;
             v
         },
@@ -592,7 +587,7 @@ fn the_hashes_of_a_snapshot_stay() {
     video.of.look.music = Some(MusicPick { track: "major-125".into(), seed: "seed".into() });
     video.of.look.notice = Some("Confidential".into());
     video.clips[0][0].image = Some([11; 32]);
-    let head = "f2e4fbc8196a22f53ff3b426337bcb6b6db149c9eb62a83215dd459266e65b7f";
+    let head = "1b4b3acab5b5602332f92d9e28e30c35977c797ecddf9a33d5d8ef6bb6a3e6d3";
     let own_card = [
         head,
         "d67352133319d1c95f76920609c1353efbd02a0befbb9a1e881088e78b7963a8",

@@ -12,10 +12,12 @@ export const startOf = (
   return seconds == null ? null : clockOf(seconds);
 };
 
+/** The chapter `number`, for a person: "Chapter 2", or "Intro" for 0. */
+export const chapterName = (number: number): string => (number === 0 ? "Intro" : `Chapter ${String(number)}`);
+
 /** Where `paragraph` is, for a person: its time with the voice `narrator`, or its chapter when the page does not
  * know the time. */
 export const placeOf = (
   paragraph: Pick<VideoParagraph, "starts" | "chapterNumber">,
   narrator: string | null | undefined,
-): string =>
-  startOf(paragraph, narrator) ?? (paragraph.chapterNumber === 0 ? "Intro" : `Ch. ${String(paragraph.chapterNumber)}`);
+): string => startOf(paragraph, narrator) ?? chapterName(paragraph.chapterNumber);

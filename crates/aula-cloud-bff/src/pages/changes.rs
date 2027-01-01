@@ -138,7 +138,10 @@ impl Server {
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().filter(|video| video.state == ChangeState::Changed);
         let changed = changed.flat_map(|video| &video.chapters);
-        let many = changed.filter(|chapter| chapter.state != ChangeState::Same).count() > 10;
+        let many = changed
+            .filter(|chapter| chapter.number > 0 && chapter.state != ChangeState::Same)
+            .count()
+            > 10;
         let project = changes.project.as_ref().map(project_change);
         Ok(Some(Changes { many, line: changes.line(), videos, project }))
     }
@@ -239,7 +242,6 @@ fn parts_of(
     let settings = was.settings.as_ref().zip(is.settings.as_ref());
     // The parts of `head`, the hash of all that is not in a chapter.
     let of_head = [
-        (VideoPart::Title, was.title != is.title, texts(&was.title, &is.title)),
         (VideoPart::Description, was.description != is.description, NO_TEXT),
         (VideoPart::Narrator, was.narrator != is.narrator, texts(&was.narrator, &is.narrator)),
         (VideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),

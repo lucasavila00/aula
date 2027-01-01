@@ -15,7 +15,7 @@ export default AulaIntro({
     const sound = voice(5, 0.7, true).moveTo([0, -1.5]);
     const file = chapterFile(3.8).moveTo([-2, 0.5]);
     const agent = robot(2.2).moveTo([-5.3, 0.3]);
-    const way = m.Arrow([-3.2, 0.5], [1.9, 0.5], { buff: 0, tipLength: 0.3, strokeWidth: 6 }).setColor(GREY);
+    const way = m.Arrow([-3.05, 0.5], [1.55, 0.5], { buff: 0, tipLength: 0.3, strokeWidth: 6 }).setColor(GREY);
     return [
       paragraph`the movement and the words of a video are in one text file.`({ sources: [CH, METHOD, MOON] }),
       say`This Moon goes around the Earth while a voice speaks.`,
@@ -44,9 +44,9 @@ export default AulaIntro({
         (s) => {
           s.play(
             m.FadeOut(agent),
-            file.animate.moveTo([-5.1, 0.5]),
-            computer.animate.scale(0.85).moveTo([4.5, 0.8]),
-            sound.animate.scale(0.85).moveTo([4.5, -1]),
+            file.animate.moveTo([-4.8, 0.5]),
+            computer.animate.scale(0.85).moveTo([4.1, 0.8]),
+            sound.animate.scale(0.85).moveTo([4.1, -1]),
             { runTime: 1 },
           );
           s.play(m.GrowArrow(way), { runTime: 1.2 });

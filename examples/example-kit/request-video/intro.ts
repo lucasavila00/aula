@@ -7,7 +7,7 @@ export function intro() {
   const computer = laptop(6).moveTo([0, 0.6]);
   const asker = person(2.6).moveTo([-5.4, 0.3]);
   const request = bubble(moon(1.1)).moveTo([-3, 1.4]);
-  const way = m.Arrow([-4, 0.6], [2.4, 0.6], { buff: 0, tipLength: 0.3, strokeWidth: 6 }).setColor(GREY);
+  const way = m.Arrow([-4, 0.6], [1.95, 0.6], { buff: 0, tipLength: 0.3, strokeWidth: 6 }).setColor(GREY);
 
   return {
     theMoonGoesAround: (s: m.Scene) => {
@@ -19,7 +19,7 @@ export function intro() {
       s.play(comeOut(request, asker), { runTime: 0.8 });
     },
     fromTheWordsToTheScreen: (s: m.Scene) => {
-      s.play(m.FadeOut(asker), request.animate.moveTo([-5.3, 0.6]), computer.animate.scale(0.7).moveTo([4.6, 0.6]), {
+      s.play(m.FadeOut(asker), request.animate.moveTo([-5.3, 0.6]), computer.animate.scale(0.7).moveTo([4.3, 0.6]), {
         runTime: 1,
       });
       s.play(m.GrowArrow(way), { runTime: 1.2 });

@@ -50,5 +50,12 @@ test(
     const next = await timeline();
     expect(next.chapters[0]?.items[1]?.text).toBe("A bank can own more than it owes, and close in a day.");
     expect(next.length.intro).toBeLessThan(first.length.intro);
+
+    // The next check reads the new sentence too.
+    expect(check.stdout).not.toContain("intro.ts");
+    const long = `and close in a day${" after one more day".repeat(10)}.`;
+    await fs.writeFile(hook, text.replace("and still close in one day.", long));
+    const again = await run("check");
+    expect(again.stdout).toMatch(/intro\.ts\n +\d+:\d+ error\[sentence-too-long\]/);
   },
 );

@@ -20,7 +20,7 @@ describe("timeline", () => {
   });
 
   test("the sentence at a second, and the start of a sentence", () => {
-    // The title card, then chapters with a heading and paragraphs.
+    // The intro, then chapters with a heading and paragraphs.
     const chapters = [[0], [3, 4, 6], [9, 10]].map((starts) => ({
       cues: starts.map((seconds) => ({ start: { seconds } })),
     }));

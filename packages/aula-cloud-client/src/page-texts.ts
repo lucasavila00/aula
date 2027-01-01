@@ -5,6 +5,7 @@ import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
+import { chapterName } from "./clock.ts";
 import type {
   ChapterChange,
   ChapterPart,
@@ -87,10 +88,10 @@ export const dollars = (amount: number): string => {
 export const plural = (count: number, one: string, many: string): string =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
-/** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the project. */
+/** The video and the chapter of a finding: `card-payment › Chapter 2`. Null: it is of the project. */
 export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {
   if (video == null || chapterNumber == null) return video;
-  return `${video} › ${chapterNumber === 0 ? "intro" : `chapter ${String(chapterNumber)}`}`;
+  return `${video} › ${chapterName(chapterNumber)}`;
 };
 
 /** The file of a finding and its line: `card-payment/two-banks-talk.ts:15`. */
@@ -131,7 +132,6 @@ export const shortTime = (time: string): string => `${time.slice(0, 16).replace(
 
 /** The part of a video that is not the same. */
 export const VIDEO_PART: { readonly [Part in VideoPart]: string } = {
-  title: "Title",
   description: "Description",
   narrator: "Narrator",
   voices: "Voices",

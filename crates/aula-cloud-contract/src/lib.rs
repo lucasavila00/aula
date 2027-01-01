@@ -1250,15 +1250,14 @@ data! {
         pub href: Option<String>,
         pub chapters: Vec<ChapterChange>,
     }
-    /// A part of a video that is not the same. A title, a narrator, a playlist and a `localId` have the old and the new text.
+    /// A part of a video that is not the same. A narrator, a playlist and a `localId` have the old and the new text.
     pub struct PartChange {
         pub part: VideoPart,
         #[serde(flatten)]
         pub sides: BeforeAfter,
     }
-    /// A part of a video besides its chapters.
+    /// A part of a video besides its chapters. Its title is the heading of its intro.
     pub enum VideoPart {
-        Title,
         Description,
         Narrator,
         Voices,
@@ -1308,7 +1307,7 @@ data! {
     }
     /// What a version changes from its base. `line` says it in one line. `videos` has each video: the added ones, the
     /// removed ones, the changed ones, then the ones that are the same. With no base to compare with, it is empty. `many` is
-    /// true when the changed videos start closed: they have more than 10 chapters that are not the same.
+    /// true when the changed videos start closed: they have more than 10 chapters after the intro that are not the same.
     pub struct Changes {
         pub many: bool,
         pub line: String,

@@ -3852,14 +3852,24 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   const last = { chapter, number: 4 };
   const props: VideoProps = {
     ...videoTypical,
-    paragraphs: Array.from({ length: last.number }, (_, index) => ({
-      chapter,
-      chapterNumber: 2,
-      title: "A steady pace",
-      number: index + 1,
-      starts: { [PREBUILT]: 60 },
-      text: `Sentence ${String(index + 1)} of the chapter.`,
-    })),
+    paragraphs: [
+      {
+        chapter: "intro",
+        chapterNumber: 0,
+        title: videoTypical.title,
+        number: 1,
+        starts: { [PREBUILT]: 1 },
+        text: "The hook of the video.",
+      },
+      ...Array.from({ length: last.number }, (_, index) => ({
+        chapter,
+        chapterNumber: 2,
+        title: "A steady pace",
+        number: index + 1,
+        starts: { [PREBUILT]: 60 },
+        text: `Sentence ${String(index + 1)} of the chapter.`,
+      })),
+    ],
     issues: [
       {
         id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
@@ -3898,7 +3908,14 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   // The video has its exact length before its sound loads.
   expect({ position: await position(), length: await length() }).toEqual(before);
   await press(player.getByRole("button", { name: "New issue", exact: true }), player);
-  await expect(page.getByRole("dialog", { name: "New issue" })).toContainText("Sentence 4 of the chapter.");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await expect(dialog).toContainText("Sentence 4 of the chapter.");
+  await expect(dialog).toContainText("Chapter 2 · A steady pace");
+  // The first sentence of the video is that of its hook.
+  for (let sentence = 0; sentence < last.number; sentence += 1)
+    await dialog.getByRole("button", { name: "The sentence before" }).click();
+  await expect(dialog).toContainText("The hook of the video.");
+  await expect(dialog).toContainText(`Intro · ${videoTypical.title}`);
 });
 
 test("the menu of an issue and of a comment has each action in words, with the keyboard only", async ({ page }) => {
@@ -4105,7 +4122,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   const writing = page.getByRole("dialog", { name: "New issue" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["acme/zoey", timeWith("acme/zoey")],
-    ["acme/maeve", "Ch. 2"],
+    ["acme/maeve", "Chapter 2"],
     ["aula/george", timeWith("aula/george")],
   ] as const) {
     await says({ type: "aula-narrator", narrator });

@@ -1702,8 +1702,7 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     }
 }
 
-/// A comment on a sentence has the sentence and the revision that the person watched, and only the words of the person as its
-/// text. A later revision changes the sentence and then removes it: the pages and the tools say so, and the comment stays open.
+/// A comment can be on a sentence of the hook: its link and the address of the player have chapter 0.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_comment_on_the_hook_opens_at_its_sentence() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/hook";
@@ -1730,6 +1729,8 @@ async fn a_comment_on_the_hook_opens_at_its_sentence() {
     assert!(frame.as_str().unwrap().ends_with("?chapterNumber=0&paragraph=1"), "{frame}");
 }
 
+/// A comment on a sentence has the sentence and the revision that the person watched, and only the words of the person as its
+/// text. A later revision changes the sentence and then removes it: the pages and the tools say so, and the comment stays open.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/edit";

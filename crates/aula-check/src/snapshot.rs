@@ -148,12 +148,11 @@ fn chapter_fingerprint(chapter: &DrawnChapter, clips: &[ClipHash], card: Option<
     format!("{:x}", hash.finalize())
 }
 
-/// The head of a video: the SHA-256 of its manifest data (its title, description, narrator,
-/// language, notice, captions and music) and the scene of its thumbnail.
+/// The head of a video: the SHA-256 of its manifest data (its description, narrator,
+/// language, notice, captions and music) and the scene of its thumbnail. Its title is the heading of its intro.
 fn head_fingerprint(v: &CheckedSnapshot, thumbnail: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"head");
-    hash_str(&mut hash, &v.checked.title);
     hash_opt_str(&mut hash, v.description.as_deref());
     hash_str(&mut hash, &v.look.narrator);
     hash_str(&mut hash, v.language.tag());
