@@ -6,9 +6,11 @@
 //! | `aula_voice_g2p`: a word has sounds, and they can be wrong | The warning `sound-unclear` |
 //!
 //! Each of them has lines with sounds that the author can copy ([`to_copy`]).
+//!
+//! A page that speaks a text can ask for silence in place of the error ([`OnUnclear`]).
 
 use aula_diagnostic::{Diagnostic, plural};
-use aula_text_to_words::{self as words, Unclear};
+use aula_text_to_words::{self as words, CLAUSE, FINAL, Unclear, without_closing};
 use aula_timing::has_inline_form;
 use aula_voice_g2p::first_word::TwoReadings;
 use aula_voice_g2p::ipa;
@@ -16,7 +18,7 @@ use aula_voice_g2p::neural::{self, Guess, clean};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::lexicon::{self, FrontEnd};
+use crate::lexicon::{self, FrontEnd, unread_words};
 
 /// The code of the error.
 pub(crate) const CODE: &str = "say-unclear";
@@ -35,6 +37,96 @@ pub enum Source {
     Title,
     /// A request for speech: `ipa` has the sounds of its words.
     Request,
+}
+
+/// What the voice of a page does with a part of a text that has no clear words. A video cannot choose: the part is always an
+/// error.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum OnUnclear {
+    /// The text is an error, and the voice says nothing of it.
+    #[default]
+    Error,
+    /// A pause is in the place of the part, and the voice says all the other words.
+    Silence,
+}
+
+/// True when `word` is not only marks.
+pub(crate) fn has_letter(word: &str) -> bool {
+    word.contains(char::is_alphanumeric)
+}
+
+/// A mark of a pause inside a sentence.
+fn is_pause(c: char) -> bool {
+    CLAUSE.contains(c) || c == '—'
+}
+
+/// The written words `words` of a sentence, with a comma in the place of each part that has no clear words. The mark of a
+/// sentence that ends before the last word is a comma too.
+pub(crate) fn silenced(mut words: Vec<String>, front_end: FrontEnd) -> Vec<String> {
+    // The words beside a part decide how a number is read, so the rest is read again. Each turn takes a word or a mark away.
+    loop {
+        let read: Vec<&str> = words.iter().map(String::as_str).collect();
+        let parts = unread_words(&read, front_end);
+        if parts.is_empty() {
+            return words;
+        }
+        let why = |at: usize| parts.iter().find(|(words, _)| words.contains(&at));
+        words = with_pauses(&read, |at| why(at).map(|(_, part)| &part.why));
+    }
+}
+
+/// `words` with one pause in the place of the words that are not clear: `unclear` says why one is not. The marks beside them are
+/// in that pause, and the start and the end of the sentence have none.
+fn with_pauses<'a>(
+    words: &[&str],
+    unclear: impl Fn(usize) -> Option<&'a words::Why>,
+) -> Vec<String> {
+    let mut out = vec![];
+    // True after a part that is not clear, until the next word.
+    let mut is_due = false;
+    for (at, word) in words.iter().enumerate() {
+        let why = unclear(at);
+        let said = match why {
+            Some(words::Why::Readings(_) | words::Why::Unread { .. }) => String::new(),
+            Some(words::Why::InnerEnd) => without_end(word, |c| FINAL.contains(c)),
+            None if is_due && !has_letter(word) => String::new(),
+            None => (*word).to_owned(),
+        };
+        let is_said = !said.is_empty();
+        if is_said && is_due {
+            end_with(&mut out, ",");
+            out.push(said.trim_start_matches(is_pause).to_owned());
+        } else if is_said {
+            out.push(said);
+        }
+        is_due = why.is_some() || (is_due && !is_said);
+    }
+    if let Some(last) = words.last().filter(|_| is_due) {
+        let last = without_closing(last);
+        end_with(&mut out, &last[last.trim_end_matches(|c| FINAL.contains(c)).len()..]);
+    }
+    out
+}
+
+/// `word` with no mark `is_mark` at its end. The closing marks after it stay: `go."` is `go"`. It is empty when it was only marks.
+fn without_end(word: &str, is_mark: impl Fn(char) -> bool) -> String {
+    let core = without_closing(word);
+    match core.trim_end_matches(is_mark) {
+        "" => String::new(),
+        said => format!("{said}{}", &word[core.len()..]),
+    }
+}
+
+/// Puts `mark` after the last of `words`, in place of a pause.
+fn end_with(words: &mut Vec<String>, mark: &str) {
+    while let Some(last) = words.pop() {
+        let last = without_end(&last, is_pause);
+        if !last.is_empty() {
+            words.push(last + mark);
+            return;
+        }
+    }
 }
 
 /// True when the author can give the sounds of `text`: it is one word. The place of a word in `ipa` and a key of the lexicon

@@ -14,8 +14,8 @@ import { test, waitForPage } from "../test.ts";
 // `loadVoice` of @beff/aula-voice in a page with no bundler: the real files of the package and the real models. The host of aula is
 // the asset cache.
 
-/** The page loads the English voice, and a click speaks `text`. `said` is how each `speak` ended. The package comes from another
- * origin, as from a CDN: `localhost` is not `127.0.0.1`. */
+/** The page loads the English voice with the option `unclear` of its address, and a click speaks `text`. `said` is how each `speak`
+ * ended. The package comes from another origin, as from a CDN: `localhost` is not `127.0.0.1`. */
 const PAGE = `<!DOCTYPE html>
 <button disabled>Speak</button>
 <script type="module">
@@ -23,7 +23,8 @@ const PAGE = `<!DOCTYPE html>
 
   const button = document.querySelector("button");
   window.said = [];
-  window.voice = await loadVoice({ language: "en", lexicon: { nginx: { ipa: "ˈɛndʒɪn ˈɛks" } } });
+  window.voice = await loadVoice({ language: "en", lexicon: { nginx: { ipa: "ˈɛndʒɪn ˈɛks" } },
+    unclear: new URLSearchParams(location.search).get("unclear") });
   button.disabled = false;
   button.onclick = () =>
     window.voice.speak(window.text).then(
@@ -185,10 +186,15 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   });
   await expect.poll(() => page.workers().length).toBe(0);
 
-  // The second visit downloads nothing.
-  await page.reload();
+  // The second visit downloads nothing. Its voice says nothing in the place of a part that is not clear.
+  await page.goto(`${site.url}?unclear=silence`);
   await expect(button).toBeEnabled({ timeout: 10_000 });
   expect(asked).toHaveLength(URLS.length);
+  expect(await soundOf(page, "We meet on 3/4 at the bank.")).toBe(await soundOf(page, "We meet on, at the bank."));
+  const nothing = await page.evaluate(async () => [...(await window.voice.audio("3/4.")).getChannelData(0)]);
+  expect(nothing).toEqual(Array.from({ length: 0.65 * 48_000 }, () => 0));
+  await speak(page, "3/4.");
+  expect(await ended(page, 1)).toBe("ended");
 }
 
 test("a page speaks a text", async ({ page, context }) => {

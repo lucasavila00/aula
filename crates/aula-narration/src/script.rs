@@ -28,10 +28,10 @@ use crate::lexicon::{self, FrontEnd, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech::{self, Frames, ModelInput, SentenceTime};
 use crate::text::Reader;
-use crate::unclear::{self, UnclearWord, unclear};
+use crate::unclear::{self, UnclearWord, has_letter, silenced, unclear};
 
 pub use crate::lexicon::{Lexicon, LexiconEntry};
-pub use crate::unclear::Source;
+pub use crate::unclear::{OnUnclear, Source};
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -387,7 +387,7 @@ impl Read {
                     Err(problem) => unsaid.push((start, problem)),
                 }
             }
-            unread.extend(errors.into_iter().map(|(word, one)| (start + word, one)));
+            unread.extend(errors.into_iter().map(|(words, one)| (start + words.start, one)));
         }
         let mut error = |one| unclear::of_text(one, source, |words| reader.sounds(words));
         let unread: Vec<_> = unread.into_iter().map(|(word, one)| (word, error(one))).collect();
@@ -724,20 +724,68 @@ pub fn sentences_of(
     if sentences.is_empty() || sentences.iter().any(|one| one.trim().is_empty()) {
         return Err(Diagnostic::error("the text has no words"));
     }
-    let mut starts = vec![0];
-    for sentence in sentences {
-        starts.push(starts[starts.len() - 1] + sentence.split_whitespace().count());
+    let sentences = with_readings(sentences, ipa, lexicon, front_end)?;
+    for words in &sentences {
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        if let Some((_, unread)) = unread_words(&words, front_end).into_iter().next() {
+            return Err(unclear::of_text(unread, source, |_| None));
+        }
     }
+    of_words(&sentences, front_end)
+}
+
+/// The sentences that the voice of a page speaks: as [`sentences_of`] with [`Source::Request`], but the page says what becomes of
+/// a part with no clear words. With [`OnUnclear::Silence`], a sentence with no word to say is not in the answer.
+///
+/// # Errors
+///
+/// `ipa` is not correct. With [`OnUnclear::Error`], also those of [`sentences_of`].
+pub fn page_sentences(
+    sentences: &[&str],
+    ipa: &[WordSounds],
+    lexicon: &Lexicon,
+    language: NarrationLanguage,
+    on_unclear: OnUnclear,
+) -> Result<Vec<CueSentence>, Diagnostic> {
+    match on_unclear {
+        OnUnclear::Error => sentences_of(sentences, ipa, lexicon, language, Source::Request),
+        OnUnclear::Silence => {
+            let front_end = FrontEnd::of(language);
+            let sentences = with_readings(sentences, ipa, lexicon, front_end)?.into_iter();
+            let sentences = sentences.map(|words| silenced(words, front_end));
+            let has_word = |words: &Vec<String>| words.iter().any(|word| has_letter(word));
+            let sentences: Vec<_> = sentences.filter(has_word).collect();
+            if sentences.is_empty() { Ok(vec![]) } else { of_words(&sentences, front_end) }
+        }
+    }
+}
+
+/// The words of each of `sentences`. A word of `ipa` or of `lexicon` has its sounds in the inline form.
+fn with_readings(
+    sentences: &[&str],
+    ipa: &[WordSounds],
+    lexicon: &Lexicon,
+    front_end: FrontEnd,
+) -> Result<Vec<Vec<String>>, Diagnostic> {
     let words = lexicon::of_server(&sentences.join(" "), ipa, front_end)?;
     let words = words.iter().map(|word| lexicon.read(word)).collect::<Result<Vec<_>, _>>()?;
-    let written: Vec<&str> = words.iter().map(String::as_str).collect();
-    let mut unread =
-        starts.windows(2).flat_map(|one| unread_words(&written[one[0]..one[1]], front_end));
-    if let Some((_, unread)) = unread.next() {
-        return Err(unclear::of_text(unread, source, |_| None));
-    }
-    starts.pop();
-    let spoken = words.join(" ");
+    let mut words = words.into_iter();
+    let count = |sentence: &&str| sentence.split_whitespace().count();
+    Ok(sentences.iter().map(|one| words.by_ref().take(count(one)).collect()).collect())
+}
+
+/// The sentences with the words `sentences`, which are all clear, as a build speaks them in a paragraph.
+fn of_words(
+    sentences: &[Vec<String>],
+    front_end: FrontEnd,
+) -> Result<Vec<CueSentence>, Diagnostic> {
+    let mut words = 0;
+    let start = |sentence: &Vec<String>| {
+        words += sentence.len();
+        words - sentence.len()
+    };
+    let starts = sentences.iter().map(start).collect();
+    let spoken = sentences.concat().join(" ");
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said, sentences| Read { said, place: None, pause: None, says: vec![], sentences };
     let texts = [of(SayTexts::default(), vec![]), of(said, starts)];
