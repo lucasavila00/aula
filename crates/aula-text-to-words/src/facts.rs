@@ -40,32 +40,8 @@ pub(crate) struct Facts {
     /// "square" and "cubic", of an area and a volume.
     pub(crate) areas: [&'static str; 2],
     pub(crate) times: [&'static str; 2],
-    /// The words that are no noun: articles, prepositions, pronouns, short verbs and adverbs.
-    pub(crate) function_words: &'static str,
-    /// The plural nouns of English with no "-s".
-    pub(crate) plurals: &'static str,
-    pub(crate) gender: GenderFacts,
-}
-
-/// What decides the gender of a number. English has none.
-#[derive(Default)]
-pub(crate) struct GenderFacts {
-    /// The nouns that a number names: "página 21".
-    pub(crate) named: &'static str,
-    /// The words before a noun that have its gender: "as", "outras".
-    pub(crate) feminine: &'static str,
-    pub(crate) masculine: &'static str,
-    /// The adjectives that come before a noun.
-    pub(crate) adjectives: &'static str,
-    /// The words before a year.
-    pub(crate) before_year: &'static str,
-    /// The words before "de" that count: "um total de 1500" is no year.
-    pub(crate) counts: &'static str,
-    /// The feminine nouns with "un": "un aula".
-    pub(crate) stressed: &'static str,
-    /// The nouns that `tools/nouns.py` writes, and the genders of the endings.
-    pub(crate) nouns: &'static str,
-    pub(crate) endings: [(&'static str, Option<Gender>); 3],
+    /// `bps` of an interest rate.
+    pub(crate) basis_points: [&'static str; 2],
 }
 
 /// A currency.

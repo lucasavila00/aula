@@ -1,7 +1,7 @@
 //! The facts of Brazilian Portuguese.
 
 use crate::Language;
-use crate::facts::{Facts, GenderFacts, Money};
+use crate::facts::{Facts, Money};
 use crate::numbers::Gender::{Feminine, Masculine};
 
 pub(crate) const FACTS: Facts = Facts {
@@ -168,38 +168,5 @@ pub(crate) const FACTS: Facts = Facts {
     powers: ["ao quadrado", "ao cubo"],
     areas: ["quadrado", "cúbico"],
     times: ["vez", "vezes"],
-    function_words: "a ainda algumas alguns ali além amanhã antes ao aos apenas aproximadamente após aquela aquelas aquele \
-            aqueles aqui aquém as assim através atrás até aí cada cem cerca cien com como contra cujas cujos da das \
-            de demais depois desde deve devem dez do dois dos durante e ela elas ele eles em entre então era eram \
-            essa essas esse esses esta estar estas este estes está estão exatamente fica ficou foi foram ganha havia \
-            hoje houve há isso isto jamais já lá mais mas menos mesma mesmo meu meus mil minha minhas muitas muitos \
-            na nas nem no nos nossa nossas nosso nossos não nós o onde ontem os ou outras outros para pela pelas \
-            pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
-            sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
-            todos três têm vai vence vocês várias vários vão à às é",
-    plurals: "",
-    gender: GenderFacts {
-        named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \
-                cena classe cláusula copa dia equação estágio etapa exemplo exercício fase fator figura fórmula grau \
-                grupo gráfico inciso incisos item jogo linha livro lição modelo módulo nota nível número opção parte \
-                passo pergunta ponto porta posição problema página quadro quarto questão regra sala setor seção século \
-                séculos série tabela tema tipo tomo turma título tópico unidade versão volume voo zona",
-        feminine: "aquelas as das essas estas nas outras pelas à às",
-        masculine: "ao aos aqueles do dos esses estes nos o os outros pelos",
-        adjectives: "boa boas bom bons grande grandes importante importantes maior maiores maus melhor melhores menor menores \
-                más nova novas novo novos pior piores possíveis possível primeiras primeiros principais principal \
-                simples últimas últimos",
-        before_year: "em desde até ano anos de",
-        counts: "cerca mais menos total grupo média máximo mínimo conjunto lote meta número",
-        stressed: "",
-        nouns: include_str!("nouns-pt.txt"),
-        endings: [
-            (
-                "istas ores antes entes ais éis óis ões ismos ista ismo or ante ente al el ol ão os o",
-                Some(Masculine),
-            ),
-            ("ções sões stões dades tudes gens ção são stão dade tude gem as a", Some(Feminine)),
-            ("mos mas ma", None),
-        ],
-    },
+    basis_points: ["ponto-base", "pontos-base"],
 };

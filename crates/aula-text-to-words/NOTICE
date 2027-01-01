@@ -1,7 +1,0 @@
-aula-text-to-words has data from these projects. src/nouns-pt.txt and src/nouns-es.txt are made from it with
-tools/nouns.py:
-
-- Wikidata lexemes (https://www.wikidata.org/wiki/Wikidata:Lexicographical_data), CC0 1.0:
-  the nouns of Portuguese and Spanish with their gender, and the forms of the verbs.
-- Common Voice (https://github.com/common-voice/common-voice), CC0 1.0:
-  the sentences of the sentence collector in Portuguese and Spanish, to know which nouns are frequent.

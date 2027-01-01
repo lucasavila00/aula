@@ -22,17 +22,6 @@ pub fn is_end_mark(c: char) -> bool {
     [FINAL, CLAUSE, CLOSING].iter().any(|marks| marks.contains(c))
 }
 
-/// `word` with no marks around it.
-pub(crate) fn plain(word: &str) -> &str {
-    word.trim_start_matches(|c| OPENING.contains(c) || "—…’".contains(c))
-        .trim_end_matches(|c| is_end_mark(c) || c == '—')
-}
-
-/// True when a sentence, a clause or a bracket ends after `word`.
-pub(crate) fn ends(word: &str) -> bool {
-    word.ends_with(|c| FINAL.contains(c) || CLAUSE.contains(c) || ")—»”".contains(c))
-}
-
 /// True when `text` ends a sentence: its last word ends with `.`, `!`, `?` or `…`, with closing
 /// marks after it allowed (`It ends."`).
 pub fn ends_sentence(text: &str) -> bool {

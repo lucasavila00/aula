@@ -23,7 +23,7 @@ export default AulaChapter({
       }),
 
       paragraph(),
-      say`Em 2024, o coração da manhã guarda cada arquivo com carinho.`,
+      say`Em maio de 2024, o coração da manhã guarda cada arquivo com carinho.`,
       show`o rótulo 2024 aparece embaixo``25%`((s) => {
         s.play(m.FadeIn(year));
       }),

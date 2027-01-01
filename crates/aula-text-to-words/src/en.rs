@@ -1,7 +1,7 @@
 //! The facts of British English.
 
 use crate::Language;
-use crate::facts::{Facts, GenderFacts, Money};
+use crate::facts::{Facts, Money};
 use crate::numbers::Gender::Masculine;
 
 pub(crate) const FACTS: Facts = Facts {
@@ -163,18 +163,5 @@ pub(crate) const FACTS: Facts = Facts {
     powers: ["squared", "cubed"],
     areas: ["square", "cubic"],
     times: ["time", "times"],
-    function_words: "a am an and are as at be but by do for from go he if in is it me my no of on or so the to up us was we \
-            were with that which who when until before after",
-    plurals: "people children men women feet mice data bacteria",
-    gender: GenderFacts {
-        named: "",
-        feminine: "",
-        masculine: "",
-        adjectives: "",
-        before_year: "a A the The In Since since year",
-        counts: "",
-        stressed: "",
-        nouns: "",
-        endings: [("", None), ("", None), ("", None)],
-    },
+    basis_points: ["basis point", "basis points"],
 };
