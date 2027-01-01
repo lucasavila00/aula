@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LocalDay, LocalHour, LocalTime } from "aula-cloud-client/local-time";
 
 import { storyCapabilities } from "./inertia.tsx";
+import { STRINGS } from "./fixtures.ts";
 
 const TIMES = [
   { name: "Today", time: "2026-12-22T16:05:00.000Z" },
@@ -48,7 +49,7 @@ export const Forms: StoryObj<typeof meta> = {
                 <Table.Cell>{time.slice(0, 16)}</Table.Cell>
                 {FORMS.map(({ name: form, Form }) => (
                   <Table.Cell key={form}>
-                    <Form capabilities={storyCapabilities} time={time} />
+                    <Form capabilities={storyCapabilities} strings={STRINGS} time={time} />
                   </Table.Cell>
                 ))}
               </Table.Row>

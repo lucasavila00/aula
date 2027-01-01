@@ -25,11 +25,12 @@ import { issuePrompt } from "./prompts.ts";
 import { ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 import { matches } from "./search.ts";
 import type { BelowVideo } from "./way-back.tsx";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** The warning of a published video whose open issues lost their paragraphs. */
-export function LostIssues({ count }: { readonly count: number }) {
+export function LostIssues({ strings, count }: { readonly strings: CloudStrings; readonly count: number }) {
   if (count === 0) return null;
-  return <Badge variant="warning">{plural(count, "issue lost its sentence", "issues lost their sentences")}</Badge>;
+  return <Badge variant="warning">{counted(strings.project.lostIssues, count, strings)}</Badge>;
 }
 
 /** What each row has of an issue. */
@@ -41,6 +42,7 @@ export const feedbackOf = (
 /** The dialog that closes an issue on a published video, and the function that opens it. */
 export function useClosing(
   capabilities: Capabilities<CloudInertiaCapability | TextsCapability | CalendarCapability>,
+  strings: CloudStrings,
   { org }: Pick<VideoProps, "org">,
 ) {
   const { url } = usePage();
@@ -78,6 +80,7 @@ export function useClosing(
         <div className="max-h-48 overflow-y-auto">
           <FeedbackItem
             capabilities={capabilities}
+            strings={strings}
             codeMode={false}
             item={feedbackOf({ org, address: closing.address }, closing.issue)}
           />
@@ -91,6 +94,7 @@ export function useClosing(
  * lost their paragraph are first. A click on the time of a paragraph moves the video to it. */
 export function VideoIssues({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -100,6 +104,7 @@ export function VideoIssues({
   closed,
   video,
 }: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<
     CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
   >;
@@ -109,9 +114,9 @@ export function VideoIssues({
   readonly rights: readonly Right[];
   readonly video: BelowVideo;
 }) {
-  const list = useVideoIssues(capabilities, closed);
+  const list = useVideoIssues(capabilities, strings, closed);
   const { words } = list.search;
-  const { close, dialog } = useClosing(capabilities, { org });
+  const { close, dialog } = useClosing(capabilities, strings, { org });
   const prompt = usePromptDialog(capabilities);
   // A row has its paragraph only when the video does not say it any more.
   const open = issues.filter(({ text, person, paragraph, place }) =>
@@ -143,12 +148,13 @@ export function VideoIssues({
   return (
     <section aria-label="Issues">
       <div className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-        <ListHead heading="Issues" search={list.search} choice={list.choiceWith(open.length)}>
+        <ListHead strings={strings} heading="Issues" search={list.search} choice={list.choiceWith(open.length)}>
           {video.way.button}
         </ListHead>
         {list.closed != null ? (
           <ClosedList
             capabilities={capabilities}
+            strings={strings}
             codeMode={codeMode}
             org={org}
             address={address}
@@ -158,14 +164,15 @@ export function VideoIssues({
           />
         ) : open.length === 0 ? (
           <EmptyList
+            strings={strings}
             search={list.search}
-            what="open issue"
             title="No open issue"
             description={archived ? null : "To write one, press the speech balloon in the controls of the video."}
           />
         ) : (
           <FeedbackByChapter
             capabilities={capabilities}
+            strings={strings}
             codeMode={codeMode}
             words={words}
             video={video}
@@ -229,9 +236,11 @@ const inDraft = ({ says }: DraftIssue) => (says == null || says.kind === "gone" 
 /** The tab **Issues** of a draft: the issues that its publish closes. A row plays the draft at the sentence. */
 export function DraftIssues({
   capabilities,
+  strings,
   codeMode,
   draft: { org, address, state, issues },
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "state" | "issues">;
@@ -243,6 +252,7 @@ export function DraftIssues({
       ) : (
         <FeedbackList
           capabilities={capabilities}
+          strings={strings}
           codeMode={codeMode}
           items={issues.map((issue) => {
             const at = inDraft(issue);
@@ -263,12 +273,14 @@ export function DraftIssues({
 /** The issues that the publish of a draft closes, below one of its videos. */
 export function DraftVideoIssues({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
   issues,
   video,
 }: Pick<VideoProps, "org" | "address"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly issues: VideoProps["draftIssues"];
@@ -278,9 +290,10 @@ export function DraftVideoIssues({
   const heading = "Issues that the draft closes";
   return (
     <section aria-label={heading} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-      <ListHead heading={heading} />
+      <ListHead strings={strings} heading={heading} />
       <FeedbackInOrder
         capabilities={capabilities}
+        strings={strings}
         codeMode={codeMode}
         video={video}
         rows={issues.map((issue) => ({

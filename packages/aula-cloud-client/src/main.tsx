@@ -107,22 +107,30 @@ if (oldVideo()) {
 }
 /** The path of the page on the screen. */
 let shownPath = window.location.pathname;
-/** The code mode of the last page with a bar. */
-let codeMode: unknown;
-/** Whether the page of the step now is from before a change of the code mode: the server gives each mode other data. */
-const oldCodeMode = (): boolean => {
-  const old = inHistory("page", "props", "bar", "codeMode");
-  return old != null && codeMode != null && old !== codeMode;
-};
+/** The settings of the person that the server makes a page for: each one gives other data. */
+const SETTINGS = ["codeMode", "language"] as const;
+/** The settings of the last page with a bar. */
+const shownSettings = new Map<string, unknown>();
+/** Whether the page of the step now is from before a change of a setting. */
+const oldSettings = (): boolean =>
+  SETTINGS.some((name) => {
+    const old = inHistory("page", "props", "bar", name);
+    return old != null && shownSettings.has(name) && old !== shownSettings.get(name);
+  });
 const shows = (page: { url: string; props: unknown }): void => {
   shownPath = new URL(page.url, window.location.href).pathname;
-  codeMode = valueIn(page.props, "bar", "codeMode") ?? codeMode;
+  for (const name of SETTINGS) {
+    const value = valueIn(page.props, "bar", name);
+    if (value != null) shownSettings.set(name, value);
+  }
+  const language = valueIn(page.props, "bar", "language") ?? valueIn(page.props, "language");
+  if (language != null) document.documentElement.lang = String(language);
 };
-// Back or forward to a Video page, or to a page of the other code mode, before Inertia shows the old data. The page opens at
+// Back or forward to a Video page, or to a page of other settings, before Inertia shows the old data. The page opens at
 // the place where the person was.
 window.addEventListener("popstate", (event) => {
-  const ofOtherMode = oldCodeMode();
-  if (!oldVideo() && !ofOtherMode) return;
+  const ofOldSettings = oldSettings();
+  if (!oldVideo() && !ofOldSettings) return;
   event.stopImmediatePropagation();
   const { pathname, search } = window.location;
   // The page that the person leaves can still write its own place in this step.
@@ -139,7 +147,7 @@ window.addEventListener("popstate", (event) => {
     preserveScroll: true,
     onSuccess: atPlace,
     // Another query of the same video: only its closed issues are of the query. The page stays, and its video with it.
-    ...(pathname === shownPath && !ofOtherMode && { only: ["closed"], preserveState: true }),
+    ...(pathname === shownPath && !ofOldSettings && { only: ["closed"], preserveState: true }),
   });
 });
 // The sign-in ended: the server did not run the action, and the browser goes to the sign-in. Any other place says nothing

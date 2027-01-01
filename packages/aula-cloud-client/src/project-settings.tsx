@@ -15,7 +15,7 @@ import { Part } from "./part.tsx";
 import { projectStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { SaveSelect } from "./save-select.tsx";
-import { VISIBILITY, VISIBILITY_MEANS } from "./visibility.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
 const ASKS: Readonly<
@@ -31,9 +31,11 @@ type SectionProps = { readonly project: ProjectHead };
 /** The name and the address. After a change of the address, the server sends the page to its new address. */
 function General({
   capabilities,
+  strings,
   app,
   project: { org, address, name },
 }: SectionProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The URL of the organization: the start of the address. */
   readonly app: string;
@@ -42,6 +44,8 @@ function General({
   const { pending, submit } = useAction(capabilities, "/{org}/actions/project/rename", { org });
   return (
     <NameForm
+      strings={strings}
+      of="project"
       name={name}
       address={address}
       start={projectStart(app)}
@@ -54,8 +58,12 @@ function General({
 /** Who can watch. Before more people can, a dialog asks one time, with the name of the project. */
 function WhoCanWatch({
   capabilities,
+  strings,
   project: { org, address, name, visibility, visibilitySet },
-}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability> }) {
+}: SectionProps & {
+  readonly strings: CloudStrings;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+}) {
   const { url } = usePage();
   const change = useAction(capabilities, "/{org}/actions/project/visibility", { org });
   const [asks, setAsks] = useState(false);
@@ -74,7 +82,7 @@ function WhoCanWatch({
       <SaveSelect
         label="Visibility"
         describedBy={about}
-        items={VISIBILITY}
+        items={strings.badges.visibility}
         value={visibility}
         pending={change.pending}
         onSave={(next) => {
@@ -88,8 +96,10 @@ function WhoCanWatch({
         }}
       />
       <Text variant="secondary" id={about}>
-        {VISIBILITY_MEANS[visibility]}
-        {visibilitySet != null && <DoneByLine capabilities={capabilities} what="Set" by={visibilitySet} />}
+        {strings.visibilityMeans[visibility]}
+        {visibilitySet != null && (
+          <DoneByLine capabilities={capabilities} strings={strings} what="set" by={visibilitySet} />
+        )}
       </Text>
       {question != null && (
         <AskDialog
@@ -101,7 +111,7 @@ function WhoCanWatch({
           onOpenChange={setAsks}
           onConfirm={() => set(asked)}
         >
-          {VISIBILITY_MEANS[asked]} Its drafts, its issues and its comments stay private.
+          {strings.visibilityMeans[asked]} Its drafts, its issues and its comments stay private.
         </AskDialog>
       )}
     </Part>
@@ -137,18 +147,22 @@ function Archive({
 
 export function SettingsSections({
   capabilities,
+  strings,
   app,
   rights,
   project,
 }: SectionProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly app: string;
   readonly rights: readonly Right[];
 }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
-      <General capabilities={capabilities} app={app} project={project} />
-      {rights.includes("changeVisibility") && <WhoCanWatch capabilities={capabilities} project={project} />}
+      <General capabilities={capabilities} strings={strings} app={app} project={project} />
+      {rights.includes("changeVisibility") && (
+        <WhoCanWatch capabilities={capabilities} strings={strings} project={project} />
+      )}
       {rights.includes("archiveProject") && <Archive capabilities={capabilities} project={project} />}
     </div>
   );

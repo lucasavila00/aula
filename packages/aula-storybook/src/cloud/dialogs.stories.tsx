@@ -6,6 +6,7 @@ import { useRef } from "react";
 
 import { AskDialog } from "aula-cloud-client/ask-dialog";
 import { FormDialog } from "aula-cloud-client/form-dialog";
+import { STRINGS } from "./fixtures.ts";
 
 const LONG_NAME = "international-division-onboarding-and-compliance-training-videos-for-new-employees";
 const none = (): void => {};
@@ -15,6 +16,7 @@ function Form({ pending, error }: { readonly pending: boolean; readonly error: s
   const field = useRef<HTMLInputElement>(null);
   return (
     <FormDialog
+      strings={STRINGS}
       title="Rename Two bonds"
       action="Rename"
       pending={pending}

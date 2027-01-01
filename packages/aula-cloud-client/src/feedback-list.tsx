@@ -9,6 +9,7 @@ import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { GoTo } from "./feedback-place.tsx";
 import type { VideoParagraph } from "./generated/contract.ts";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The space between two rows is more than between the parts of one. */
 const LIST = "m-0 flex list-none flex-col gap-4 p-0";
@@ -24,9 +25,11 @@ interface ListProps {
 /** A list with the place of each row in the row. */
 export function FeedbackList({
   capabilities,
+  strings,
   items,
   ...row
 }: ListProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly items: readonly Feedback[];
 }) {
@@ -34,7 +37,7 @@ export function FeedbackList({
     <ul className={LIST}>
       {items.map((item) => (
         <LayerCard key={item.id} render={<li />} className={CARD}>
-          <FeedbackItem capabilities={capabilities} {...row} item={item} />
+          <FeedbackItem capabilities={capabilities} strings={strings} {...row} item={item} />
         </LayerCard>
       ))}
     </ul>
@@ -71,10 +74,12 @@ function inOrder({ paragraphs }: BelowVideo, rows: readonly FeedbackAt[]) {
  * and a click on it moves the video there. */
 function Sentences({
   capabilities,
+  strings,
   sentences,
   video,
   ...row
 }: ListProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly sentences: readonly OfSentence[];
   readonly video: BelowVideo;
@@ -95,7 +100,7 @@ function Sentences({
             <ul className="m-0 min-w-0 flex-1 list-none p-0">
               {items.map((item) => (
                 <li key={item.id} className="border-t border-kumo-line py-6 first:border-t-0 first:pt-0 last:pb-0">
-                  <FeedbackItem capabilities={capabilities} {...row} item={item} />
+                  <FeedbackItem capabilities={capabilities} strings={strings} {...row} item={item} />
                 </li>
               ))}
             </ul>
@@ -109,25 +114,37 @@ function Sentences({
 /** A list below a video, in the order of the video. The rows whose sentence is not in the video are first. */
 export function FeedbackInOrder({
   capabilities,
+  strings,
   rows,
   ...list
 }: ListProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly rows: readonly FeedbackAt[];
   readonly video: BelowVideo;
 }) {
   const { said, lost } = inOrder(list.video, rows);
-  return <Sentences capabilities={capabilities} {...list} sentences={[...lost, ...said]} underLost={false} />;
+  return (
+    <Sentences
+      capabilities={capabilities}
+      strings={strings}
+      {...list}
+      sentences={[...lost, ...said]}
+      underLost={false}
+    />
+  );
 }
 
 /** The lists below a video, one for each chapter. The rows whose sentence is not in the video are first, below the heading
  * `lost`. */
 export function FeedbackByChapter({
   capabilities,
+  strings,
   rows,
   lost: heading,
   ...list
 }: ListProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly rows: readonly FeedbackAt[];
   readonly video: BelowVideo;
@@ -142,7 +159,7 @@ export function FeedbackByChapter({
           <Text variant="secondary" size="sm" bold as="h3">
             <span className="text-kumo-warning">{heading}</span>
           </Text>
-          <Sentences capabilities={capabilities} {...list} sentences={lost} underLost />
+          <Sentences capabilities={capabilities} strings={strings} {...list} sentences={lost} underLost />
         </div>
       )}
       {chapters.map(([number, sentences]) => (
@@ -150,7 +167,7 @@ export function FeedbackByChapter({
           <Text variant="secondary" size="sm" bold as="h3">
             {`${chapterName(number)} · ${String(sentences[0]?.paragraph.title)}`}
           </Text>
-          <Sentences capabilities={capabilities} {...list} sentences={sentences} underLost={false} />
+          <Sentences capabilities={capabilities} strings={strings} {...list} sentences={sentences} underLost={false} />
         </div>
       ))}
     </>

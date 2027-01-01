@@ -203,6 +203,38 @@ const CLICKS = {
   },
 } as const;
 
+/** The files of the web app of aula-cloud with each text in the catalogs of the languages (#2589). */
+const TRANSLATED = {
+  files: [
+    "about-dialog",
+    "archived-badge",
+    "document-head",
+    "done-by",
+    "draft-badge",
+    "form-dialog",
+    "home",
+    "home-shell",
+    "list-head",
+    "listed",
+    "local-time",
+    "name-dialog",
+    "name-fields",
+    "orgs",
+    "page-controls",
+    "page-tabs",
+    "page-tag",
+    "person-settings",
+    "project",
+    "project-search",
+    "save-select",
+    "shell",
+    "top-bar",
+    "visibility",
+    "word-count",
+  ].map((name) => `packages/aula-cloud-client/src/${name}.tsx`),
+  rules: { "aula/no-own-text": "error" },
+} as const;
+
 /** A move to a page of the web app of aula-cloud is a link (ADR 37). */
 const PAGE_LINK_MESSAGE =
   "A move to a page is a link: a PageLink, an InertiaLink, a PageButton (packages/aula-cloud-client/src/page-button.tsx) or a RowLink (link-row.tsx), or the LinkButton of Kumo for an address that is no page of the app (ADR 37).";
@@ -402,6 +434,7 @@ export default defineConfig({
     // the manual memoization restriction too.
     REACT,
     CLICKS,
+    TRANSLATED,
     {
       files: [
         "packages/aula-player/src/**/*.ts",

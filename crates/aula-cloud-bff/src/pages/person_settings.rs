@@ -4,7 +4,7 @@ use aula_cloud_contract::{PERSON_SETTINGS, PersonSettingsProps, SetCodeMode, Set
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
-use super::view::{bar_of_no_member, page_head};
+use super::view::{bar_of_person, page_head};
 use crate::answer::Failure;
 use crate::sign_in::Person;
 
@@ -16,8 +16,8 @@ pub async fn page(
     (): (),
 ) -> Result<PersonSettingsProps, Reply> {
     Ok(PersonSettingsProps {
-        bar: bar_of_no_member(&app.server, Some(&person)),
-        head: page_head(&["Settings"]),
+        bar: bar_of_person(&app.server, &person),
+        head: page_head(&[]),
         language: person.language,
         code_mode: person.code_mode,
     })

@@ -84,7 +84,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/settings` | For the owner: the name and the address of the organization, and its transfer. For an admin and the owner: [the role of everyone who signs in](../adr/65-the-roles-in-an-organization.md#everyone-who-signs-in-joins), when the install permits it. For each member but the owner: to leave. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
-| `<app>/-/settings` | The settings of the person who is signed in: the language of the controls of the player, the appearance and code mode. Nobody else sees them |
+| `<app>/-/settings` | The settings of the person who is signed in: the language of the web app and of the controls of the player, the appearance and code mode. Nobody else sees them |
 | `<app>/-/install-admin-panel`, `<app>/-/install-admin-panel/organizations`, `<app>/-/install-admin-panel/people`, `<app>/-/install-admin-panel/activity` | The Install Admin Panel: the settings of the install, its organizations, its people, and what the install admins did. Only for an [install admin](../adr/65-the-roles-in-an-organization.md#an-install-admin): another person gets `403`. |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.

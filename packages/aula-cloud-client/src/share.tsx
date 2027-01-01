@@ -5,13 +5,16 @@ import { useState } from "react";
 
 import type { Share } from "./generated/contract.ts";
 import { BAR_BUTTON } from "./top-bar.tsx";
-import { VISIBILITY_MEANS, VisibilityBadge } from "./visibility.tsx";
+import { VisibilityBadge } from "./visibility.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function ShareButton({
+  strings,
   title,
   share,
   large,
 }: {
+  readonly strings: CloudStrings;
   /** The title of the page. */
   readonly title: string;
   readonly share: Share;
@@ -33,8 +36,8 @@ export function ShareButton({
           <LayerDialog.Title>Share {title}</LayerDialog.Title>
           <LayerDialog.Description>
             <span className="flex flex-wrap items-center gap-2">
-              <VisibilityBadge visibility={share.visibility} />
-              {VISIBILITY_MEANS[share.visibility]}
+              <VisibilityBadge strings={strings} visibility={share.visibility} />
+              {strings.visibilityMeans[share.visibility]}
             </span>
           </LayerDialog.Description>
           <LayerDialog.Body>

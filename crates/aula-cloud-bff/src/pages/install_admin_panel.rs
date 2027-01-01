@@ -8,7 +8,7 @@ use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::actions::page_of;
-use super::view::{bar_of_no_member, missing, page_head};
+use super::view::{bar_of_install_admin, missing, page_head};
 use crate::install_admin_panel::InstallAdmin;
 use crate::paging::at_url;
 use crate::search::words_of;
@@ -28,7 +28,7 @@ pub async fn orgs(
     let words = words_of(q.as_deref());
     let orgs = app.server.install_orgs(&admin, &words, cursor.as_deref()).await?;
     Ok(InstallOrgsProps {
-        bar: bar_of_no_member(&app.server, Some(&admin.person)),
+        bar: bar_of_install_admin(&app.server, &admin.person),
         head: head_of_install_admin_panel("Organizations"),
         orgs: at_url(&request, orgs, |page| page.previous_cursor.as_ref())?,
         people: app.server.choices_of_owner(&admin).await?,
@@ -59,7 +59,7 @@ pub async fn people(
     let words = words_of(q.as_deref());
     let people = app.server.install_people(&admin, &words, cursor.as_deref()).await?;
     Ok(InstallPeopleProps {
-        bar: bar_of_no_member(&app.server, Some(&admin.person)),
+        bar: bar_of_install_admin(&app.server, &admin.person),
         head: head_of_install_admin_panel("People"),
         people: at_url(&request, people, |page| page.previous_cursor.as_ref())?,
     })
@@ -74,7 +74,7 @@ pub async fn activity(
 ) -> Result<InstallActivityProps, Reply> {
     let activity = app.server.install_activity(&admin, query.cursor.as_deref()).await?;
     Ok(InstallActivityProps {
-        bar: bar_of_no_member(&app.server, Some(&admin.person)),
+        bar: bar_of_install_admin(&app.server, &admin.person),
         head: head_of_install_admin_panel("Activity"),
         activity: at_url(&request, activity, |page| page.previous_cursor.as_ref())?,
     })

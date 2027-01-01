@@ -14,7 +14,7 @@ use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{Build, ShownBuild, StoredVersion, published};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::{iso, time_of};
-use aula_contract::{SiteChapter, SiteVideo, chapter_count, chapter_number};
+use aula_contract::{NarrationLanguage, SiteChapter, SiteVideo, chapter_count, chapter_number};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
@@ -94,8 +94,22 @@ pub fn version_of(version: &StoredVersion) -> aula_cloud_contract::PublishedVers
     }
 }
 
-/// The top bar of a page of no organization, or of one where the person is not a member. `None`: no sign-in.
-pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData {
+/// The top bar of a page of no organization, for a person.
+pub fn bar_of_person(server: &Server, person: &Person) -> TopBarData {
+    bar_of_no_member(server, Some(person), person.language)
+}
+
+/// The top bar of a page of the Install Admin Panel, which is in English for each person.
+pub fn bar_of_install_admin(server: &Server, person: &Person) -> TopBarData {
+    bar_of_no_member(server, Some(person), NarrationLanguage::En)
+}
+
+/// The top bar of a page for who is not a member of its organization. `person`: who signed in, if someone did.
+pub fn bar_of_no_member(
+    server: &Server,
+    person: Option<&Person>,
+    language: NarrationLanguage,
+) -> TopBarData {
     let web_app = &server.web_app;
     TopBarData {
         up: None,
@@ -104,6 +118,7 @@ pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData 
         rights: Vec::new(),
         install_admin: person.is_some_and(|person| server.opens_install_admin_panel(person)),
         code_mode: person.is_some_and(|person| person.code_mode),
+        language,
         archived: false,
         about: TopBarAbout {
             name: "aula-cloud",
@@ -119,11 +134,7 @@ pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData 
 
 /// The top bar of a page of the organization of `member`, below `up`.
 fn bar_of(server: &Server, member: &Member, up: Option<TopBarUp>) -> TopBarData {
-    TopBarData {
-        up,
-        rights: member.role.rights(),
-        ..bar_of_no_member(server, Some(&member.person))
-    }
+    TopBarData { up, rights: member.role.rights(), ..bar_of_person(server, &member.person) }
 }
 
 /// The bar of a page of `project`.

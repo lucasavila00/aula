@@ -12,14 +12,17 @@ import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageLink } from "./page-link.tsx";
 import { dollars } from "./page-texts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 const PERIODS: Readonly<Record<PlanPeriod, string>> = { hour: "Last hour", day: "Last day", week: "Last week" };
 
 /** What the person used of each of their limits. A full bar has the time when there is room again. */
 export function Plan({
   capabilities,
+  strings,
   plan,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CalendarCapability>;
   readonly plan: NarrationProps["plan"];
 }) {
@@ -40,7 +43,7 @@ export function Plan({
             />
             {again != null && (
               <span className="text-xs text-(--color-kumo-danger)">
-                Room again: <LocalTime capabilities={capabilities} time={again} />
+                Room again: <LocalTime capabilities={capabilities} strings={strings} time={again} />
               </span>
             )}
           </div>
@@ -55,9 +58,11 @@ const Chart = lazy(async () => ({ default: (await import("./narration-chart.tsx"
 /** The cost of each of the last 30 days, and below it the total of each voice. */
 export function CostOfDays({
   capabilities,
+  strings,
   days,
   voices,
 }: Pick<NarrationProps, "days" | "voices"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<AppearanceCapability | CalendarCapability>;
 }) {
   const total = voices.reduce((sum, { cost }) => sum + cost, 0);
@@ -74,7 +79,7 @@ export function CostOfDays({
       <LayerCard>
         <div className="min-h-68 p-4">
           <Suspense fallback={<div aria-busy="true" />}>
-            <Chart capabilities={capabilities} days={days} />
+            <Chart capabilities={capabilities} strings={strings} days={days} />
           </Suspense>
         </div>
         <dl
@@ -126,10 +131,12 @@ function From({
 /** The sentences. On a phone, each one is one column with all its facts. */
 export function CallsTable({
   capabilities,
+  strings,
   calls,
   hasPerson,
   words,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly calls: readonly SpeechCall[];
   /** Whether a row has its person. */
@@ -163,7 +170,7 @@ export function CallsTable({
         </Table.Header>
         <Table.Body>
           {calls.map((call, at) => {
-            const time = <LocalTime capabilities={capabilities} time={call.time} />;
+            const time = <LocalTime capabilities={capabilities} strings={strings} time={call.time} />;
             const voice = <Marked text={call.voice} words={words} />;
             const from = <From capabilities={capabilities} from={call.from} />;
             const result = <Result result={call.result} />;

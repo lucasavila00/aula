@@ -14,6 +14,7 @@ import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { PageLink } from "./page-link.tsx";
 import { useServerList } from "./use-list-search.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -104,9 +105,11 @@ const NO_GROUP = "none";
 /** The warnings. The server gives those of one group, and an open group asks for them. */
 function Warnings({
   capabilities,
+  strings,
   run,
   warnings: { groups, page },
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
   readonly warnings: ShownWarnings;
@@ -158,7 +161,7 @@ function Warnings({
                   {list}
                   {page != null && page.total > page.size && (
                     <div className="border-t border-kumo-hairline px-4 py-2.5">
-                      <PageControls page={page} onCursor={onCursor} />
+                      <PageControls strings={strings} page={page} onCursor={onCursor} />
                     </div>
                   )}
                 </div>
@@ -236,12 +239,14 @@ export function DraftErrors({
 /** The part with the errors, then the warnings. With none of them, it is not on the page. */
 export function Annotations({
   capabilities,
+  strings,
   run,
   errors,
   warnings,
   lines,
   onLine,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
   readonly errors: readonly Finding[];
@@ -264,7 +269,7 @@ export function Annotations({
       )}
       {count > 0 && (
         <div className={ROW}>
-          <Warnings capabilities={capabilities} run={run} warnings={warnings} />
+          <Warnings capabilities={capabilities} strings={strings} run={run} warnings={warnings} />
         </div>
       )}
     </RowsPart>

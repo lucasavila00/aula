@@ -43,7 +43,7 @@ const inDialog =
     for (const button of then) await userEvent.click(dialog.getByRole("button", { name: button }));
   };
 /** The page whose action on a project refuses it with `errors`, as the server does. */
-const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"]> =>
+const refusedWith = (errors: NameErrors): NonNullable<Story["render"]> =>
   function Refused(args) {
     return (
       <PageStory
@@ -51,7 +51,7 @@ const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"
         name="Videos"
         props={args}
         post={async (_action, _params, _body, options) => {
-          options?.onError?.(errors);
+          options?.onError?.({ ...errors });
         }}
       />
     );
@@ -61,12 +61,12 @@ export const NewProject: Story = { args: home, play: inDialog("Customer training
 export const NewProjectEditAddress: Story = { args: home, play: inDialog("Customer training", "Edit the address") };
 export const NewProjectNoName: Story = {
   args: home,
-  render: refusedWith({ name: "Type a name." } satisfies NameErrors),
+  render: refusedWith({ name: { code: "empty" } }),
   play: inDialog("", "Create project"),
 };
 export const NewProjectAddressTaken: Story = {
   args: home,
-  render: refusedWith({ address: "Another project has this address. Change it." } satisfies NameErrors),
+  render: refusedWith({ address: { code: "taken" } }),
   play: inDialog("Product launch", "Create project"),
 };
 export const NewProjectPending: Story = {

@@ -21,7 +21,7 @@ import { plainClick } from "aula-ui/plain-click";
 import { useState } from "react";
 
 import type { Shell } from "../shell.ts";
-import { fill } from "../ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
 import { COUNTDOWN } from "../ui/state.ts";
 import { EMPTY, type Field, paintNextPicture } from "./next-picture.ts";
 

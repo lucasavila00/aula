@@ -29,7 +29,7 @@ pub struct Person {
     pub id: PersonId,
     /// In lower case.
     pub email: String,
-    /// The language of the controls of the player.
+    /// The language of the web app and of the controls of the player.
     pub language: NarrationLanguage,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
@@ -41,6 +41,16 @@ pub enum Renewed {
     Ended,
     /// The issuer is down: `Server::try_again` is the text for the person.
     Unavailable,
+}
+
+impl Renewed {
+    /// The person who signed in, if the server could read one.
+    pub const fn person(&self) -> Option<&Person> {
+        match self {
+            Self::Signed(person) => Some(person),
+            Self::Ended | Self::Unavailable => None,
+        }
+    }
 }
 
 /// A person who signed in at the issuer, before the row.

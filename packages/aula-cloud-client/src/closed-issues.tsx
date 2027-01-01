@@ -9,13 +9,18 @@ import { EmptyList, type ListChoice } from "./list-head.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { type ListSearch, useServerList } from "./use-list-search.ts";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The filter of each list of issues and of comments, the default first. */
 export const ISSUE_VIEWS = ["open", "closed"] as const satisfies readonly IssueView[];
 
 /** The issues below a video: the choice between the open and the closed ones, the search, the closed ones, and the controls of
  * their pages. The page has all the open ones, so its parent searches them. The server searches the closed ones. */
-export function useVideoIssues(capabilities: Capabilities<CloudInertiaCapability>, { count, page }: ClosedIssues) {
+export function useVideoIssues(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  strings: CloudStrings,
+  { count, page }: ClosedIssues,
+) {
   const { search, value, onChange, onCursor } = useServerList(capabilities, {
     name: "Search issues",
     views: ISSUE_VIEWS,
@@ -35,7 +40,7 @@ export function useVideoIssues(capabilities: Capabilities<CloudInertiaCapability
       ],
       onChange,
     }),
-    controls: page == null ? null : <PageControls page={page} onCursor={onCursor} />,
+    controls: page == null ? null : <PageControls strings={strings} page={page} onCursor={onCursor} />,
   };
 }
 
@@ -57,6 +62,7 @@ export function answerOf(
 /** The page of the closed issues of a video. */
 export function ClosedList({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -64,6 +70,7 @@ export function ClosedList({
   closed,
   video,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly org: string;
@@ -73,10 +80,11 @@ export function ClosedList({
   /** The video above the list. */
   readonly video: BelowVideo;
 }) {
-  if (closed.length === 0) return <EmptyList search={search} what="closed issue" title="No closed issue" />;
+  if (closed.length === 0) return <EmptyList strings={strings} search={search} title="No closed issue" />;
   return (
     <FeedbackList
       capabilities={capabilities}
+      strings={strings}
       codeMode={codeMode}
       words={search.words}
       items={closed.map(({ id, text, person, platform, time, paragraph, place, answer, closed: closedAt }) => ({

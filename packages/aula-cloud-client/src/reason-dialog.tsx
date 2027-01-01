@@ -22,7 +22,7 @@ const BESIDE_VIDEO =
 /** What the dialog does when the server took the text, when it refused it, and when no answer came. */
 export interface Sent {
   readonly onSuccess: () => void;
-  readonly onError: (refused: Record<string, string>) => void;
+  readonly onError: (refused: Record<string, unknown>) => void;
   readonly onHttpException: () => void;
   readonly onNetworkError: () => void;
   readonly onCancel: () => void;

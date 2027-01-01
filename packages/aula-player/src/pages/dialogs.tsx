@@ -16,7 +16,8 @@ import { type ReactNode, type Ref, useRef } from "react";
 import { factsOf } from "../build-facts.ts";
 import type { Offered } from "../page-start.ts";
 import type { Shell } from "../shell.ts";
-import { fill, type UiStrings } from "../ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { UiStrings } from "../ui-catalog/index.ts";
 import { shownName, type UiEvent, type UiState, voiceFacts } from "../ui/state.ts";
 
 /** The heading of each group of voices in the dialog of the voices, in order, by the locale of its voices

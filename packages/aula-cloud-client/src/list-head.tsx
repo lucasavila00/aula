@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 
 import type { ListSearch } from "./use-list-search.ts";
 import { WordCount } from "./word-count.tsx";
+import { fill } from "aula-ui/ui-catalog";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** One thing that the list can show. */
 interface ListOption<Id extends string> {
@@ -27,7 +29,13 @@ export interface ListChoice<Id extends string> {
   readonly onChange: (id: Id) => void;
 }
 
-function SearchField({ search: { name, text, field, onChange, onClear } }: { readonly search: ListSearch }) {
+function SearchField({
+  strings,
+  search: { name, text, field, onChange, onClear },
+}: {
+  readonly strings: CloudStrings;
+  readonly search: ListSearch;
+}) {
   return (
     <InputGroup className="w-80 upto640:w-full">
       <InputGroup.Addon>
@@ -50,7 +58,7 @@ function SearchField({ search: { name, text, field, onChange, onClear } }: { rea
             variant="ghost"
             shape="square"
             icon={<XIcon aria-hidden="true" />}
-            aria-label="Clear the search"
+            aria-label={strings.list.clear}
             onClick={onClear}
           />
         </InputGroup.Addon>
@@ -95,11 +103,13 @@ function Choice<Id extends string>({
 }
 
 export function ListHead<Id extends string>({
+  strings,
   heading,
   search,
   choice,
   children,
 }: {
+  readonly strings: CloudStrings;
   /** The heading of a list that is not alone on its page. */
   readonly heading?: string | null | undefined;
   /** Null: the list has no search, or its search is at another place. */
@@ -116,7 +126,7 @@ export function ListHead<Id extends string>({
         </Text>
       )}
       <div className="flex flex-wrap items-center gap-3 empty:hidden">
-        {search != null && <SearchField search={search} />}
+        {search != null && <SearchField strings={strings} search={search} />}
         {choice != null && <Choice choice={choice} />}
         {children != null && <div className="ml-auto flex items-center gap-3">{children}</div>}
       </div>
@@ -126,14 +136,13 @@ export function ListHead<Id extends string>({
 
 /** A list with no item to show. With a text in the search: that nothing matches it. */
 export function EmptyList({
+  strings,
   search,
-  what,
   title,
   description,
 }: {
+  readonly strings: CloudStrings;
   readonly search: ListSearch;
-  /** "open issue": what nothing matches. */
-  readonly what: string;
   /** With no text in the search. */
   readonly title: string;
   readonly description?: string | null | undefined;
@@ -145,10 +154,10 @@ export function EmptyList({
       ) : (
         <Empty
           className="text-center"
-          title={`No ${what} matches “${search.shown}”`}
+          title={fill(strings.list.noMatch, { text: search.shown })}
           contents={
             <Button variant="secondary" onClick={search.onClear}>
-              Clear the search
+              {strings.list.clear}
             </Button>
           }
         />

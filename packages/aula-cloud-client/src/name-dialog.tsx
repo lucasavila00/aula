@@ -9,8 +9,9 @@ import { useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { FormDialog } from "./form-dialog.tsx";
-import { nameErrorsParser } from "./generated/contract.ts";
+import { type NameErrors, nameErrorsParser } from "./generated/contract.ts";
 import { AddressField, NameField, orgStart, projectStart, typedAddress } from "./name-fields.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The address that a name gives. */
 const addressOf = (name: string): string => typedAddress(name).replace(/-$/, "");
@@ -23,6 +24,8 @@ type Open = { readonly open: boolean; readonly onOpenChange: (open: boolean) => 
 type Named = { readonly name: string; readonly address: string };
 
 function NameDialog({
+  strings,
+  of,
   title,
   button,
   start,
@@ -30,6 +33,9 @@ function NameDialog({
   open,
   onOpenChange,
 }: Open & {
+  readonly strings: CloudStrings;
+  /** What gets the name. */
+  readonly of: "project" | "org";
   readonly title: string;
   readonly button: string;
   /** What is before the address in the link. */
@@ -43,8 +49,8 @@ function NameDialog({
   const [name, setName] = useState("");
   /** The address that the person types, or null while it follows the name. */
   const [typed, setTyped] = useState<string | null | undefined>(null);
-  const [nameError, setNameError] = useState<string | null | undefined>(null);
-  const [addressError, setAddressError] = useState<string | null | undefined>(null);
+  const [nameError, setNameError] = useState<NameErrors["name"]>(null);
+  const [addressError, setAddressError] = useState<NameErrors["address"]>(null);
   const address = typed ?? addressOf(name);
 
   const close = (): void => {
@@ -79,6 +85,7 @@ function NameDialog({
   };
   return (
     <FormDialog
+      strings={strings}
       title={title}
       action={button}
       pending={action.pending}
@@ -90,6 +97,7 @@ function NameDialog({
       onSubmit={submit}
     >
       <NameField
+        strings={strings}
         ref={nameField}
         value={name}
         onChange={(value) => {
@@ -109,16 +117,18 @@ function NameDialog({
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Edit the address"
+              aria-label={strings.names.editAddress}
               disabled={action.pending}
               onClick={() => setTyped(address)}
             >
-              Edit
+              {strings.names.edit}
             </Button>
           )}
         </p>
       ) : (
         <AddressField
+          strings={strings}
+          of={of}
           ref={focus}
           start={start}
           value={address}
@@ -136,27 +146,39 @@ function NameDialog({
 
 export function NewProjectDialog({
   capabilities,
+  strings,
   org,
   app,
   ...dialog
 }: Open & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
   /** The URL of the organization. */
   readonly app: string;
 }) {
   const action = useAction(capabilities, "/{org}/actions/project/create", { org });
   return (
-    <NameDialog {...dialog} title="New project" button="Create project" start={projectStart(app)} action={action} />
+    <NameDialog
+      {...dialog}
+      strings={strings}
+      of="project"
+      title={strings.names.newProject}
+      button={strings.names.createProject}
+      start={projectStart(app)}
+      action={action}
+    />
   );
 }
 
 export function CreateOrgDialog({
   capabilities,
+  strings,
   app,
   ...dialog
 }: Open & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   /** The URL of the app. */
   readonly app: string;
 }) {
@@ -164,8 +186,10 @@ export function CreateOrgDialog({
   return (
     <NameDialog
       {...dialog}
-      title="Create organization"
-      button="Create organization"
+      strings={strings}
+      of="org"
+      title={strings.names.createOrg}
+      button={strings.names.createOrg}
       start={orgStart(app)}
       action={action}
     />

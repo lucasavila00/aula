@@ -34,7 +34,7 @@ export const AddressTaken: Story = {
       name="OrgSettings"
       props={args}
       post={async (_action, _params, _body, options) => {
-        options?.onError?.({ address: "Another organization has this address. Change it." } satisfies NameErrors);
+        options?.onError?.({ address: { code: "taken" } } satisfies NameErrors);
       }}
     />
   ),

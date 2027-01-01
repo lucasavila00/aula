@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { PageTabs, type TabItem } from "aula-cloud-client/page-tabs";
 import { storyCapabilities } from "./inertia.tsx";
+import { STRINGS } from "./fixtures.ts";
 
 const meta = {
   title: "Cloud/Page tabs",
@@ -43,7 +44,9 @@ const TABS: readonly TabItem<string>[] = [
 ];
 
 const row = (current: string, tabs: readonly TabItem<string>[]): Story => ({
-  render: () => <PageTabs capabilities={storyCapabilities} label="Home tabs" current={current} tabs={tabs} />,
+  render: () => (
+    <PageTabs capabilities={storyCapabilities} strings={STRINGS} label="Home tabs" current={current} tabs={tabs} />
+  ),
 });
 
 export const Few: Story = row("projects", TABS.slice(0, 2));

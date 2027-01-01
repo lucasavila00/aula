@@ -22,7 +22,8 @@ import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
-import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
+import { fill, plural } from "aula-ui/ui-catalog";
+import type { UiStrings } from "../ui-catalog/index.ts";
 
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";

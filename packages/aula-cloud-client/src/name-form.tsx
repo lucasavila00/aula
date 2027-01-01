@@ -4,17 +4,23 @@ import { Button, Text } from "@cloudflare/kumo";
 import type { useAction } from "aula-inertia/react";
 import { type FormEvent, useState } from "react";
 
-import { nameErrorsParser } from "./generated/contract.ts";
+import { type NameErrors, nameErrorsParser } from "./generated/contract.ts";
 import { AddressField, NameField, typedAddress } from "./name-fields.tsx";
 import { Part } from "./part.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function NameForm({
+  strings,
+  of,
   name,
   address,
   start,
   pending,
   onSave,
 }: {
+  readonly strings: CloudStrings;
+  /** What has the name. */
+  readonly of: "project" | "org";
   readonly name: string;
   readonly address: string;
   /** What is before the address in the link. */
@@ -28,8 +34,8 @@ export function NameForm({
   /** What the person typed, or null while a field has the saved value. */
   const [typedName, setTypedName] = useState<string | null | undefined>(null);
   const [typed, setTyped] = useState<string | null | undefined>(null);
-  const [nameError, setNameError] = useState<string | null | undefined>(null);
-  const [addressError, setAddressError] = useState<string | null | undefined>(null);
+  const [nameError, setNameError] = useState<NameErrors["name"]>(null);
+  const [addressError, setAddressError] = useState<NameErrors["address"]>(null);
   const [saved, setSaved] = useState(false);
   const newName = typedName ?? name;
   const newAddress = typed ?? address;
@@ -64,6 +70,7 @@ export function NameForm({
     <Part title="General">
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <NameField
+          strings={strings}
           value={newName}
           onChange={(value) => {
             setTypedName(value);
@@ -74,6 +81,8 @@ export function NameForm({
           readOnly={pending}
         />
         <AddressField
+          strings={strings}
+          of={of}
           start={start}
           note="Old links and clones continue to work."
           value={newAddress}

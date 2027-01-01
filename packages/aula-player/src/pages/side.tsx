@@ -24,7 +24,8 @@ import { type SiteListVideo, type ViewName, VIEWS } from "aula-engine";
 import { clockOf } from "aula-ui/clock";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
-import { fill, type UiStrings } from "../ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";

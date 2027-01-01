@@ -9,7 +9,7 @@ use aula_inertia::{Reply, Request};
 
 use super::Stranger;
 use super::video::watch_href;
-use super::view::{Passed, bar_of_no_member, home, open_still_url, path_of, video_of};
+use super::view::{Passed, home, open_still_url, path_of, video_of};
 use crate::answer::Failure;
 use crate::paging::{at_url, page};
 use crate::server::Server;
@@ -35,7 +35,7 @@ pub async fn home_page(
     let project =
         |(project, published): &(Project, Passed)| listed_project(project, Some(published));
     let projects = shown.map(|listed| listed.iter().map(project).collect());
-    let bar = bar_of_no_member(server, stranger.person.as_ref());
+    let bar = stranger.bar(server);
     Ok(ListedHomeProps { bar, head, projects })
 }
 
@@ -50,7 +50,7 @@ pub async fn project_page(
     let project = listed_project(project, published.as_ref());
     let head = PageHead { title: project.name.clone(), description };
     let up = TopBarUp { project: None, href: home(&stranger.org.address), level: None };
-    let bar = TopBarData { up: Some(up), ..bar_of_no_member(server, stranger.person.as_ref()) };
+    let bar = TopBarData { up: Some(up), ..stranger.bar(server) };
     Ok(ListedProjectProps { bar, head, project })
 }
 

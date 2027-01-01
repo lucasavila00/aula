@@ -23,6 +23,13 @@ import {
   type PropsOf,
 } from "./index.ts";
 
+declare module "@inertiajs/core" {
+  interface InertiaConfig {
+    /** An error of a form has the type that its action declares: a code with its values, or a text. */
+    errorValueType: unknown;
+  }
+}
+
 /** A link that a server gave as text. */
 interface ServerLink {
   readonly href: string;

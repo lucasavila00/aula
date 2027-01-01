@@ -17,11 +17,11 @@ function builtFile(source: string): string {
   return built.file;
 }
 
-/** The HTML document with `body`. The mode of the page is there before the first paint. `title` and `scripts` are in the
+/** The HTML document with `body`, which is in `language`. The mode of the page is there before the first paint. `title` and `scripts` are in the
  * head. */
-function htmlDocument(title: string, scripts: string, body: string): string {
+function htmlDocument(language: string, title: string, scripts: string, body: string): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,10 +38,11 @@ ${body}
 `;
 }
 
-/** The HTML of the first load of a page. The server puts the title and the description of the page at
+/** The HTML of the first load of a page. The server puts the language of the page at `<!--language-->`, the title and the description of the page at
  * `<!--head-->`, and its JSON at `<!--page-->`. */
 export const pageDocument = (): string =>
   htmlDocument(
+    "<!--language-->",
     "<!--head-->",
     `<script type="module" src="/app/${builtFile("src/main.tsx")}"></script>\n`,
     `<script data-page="app" type="application/json"><!--page--></script>\n<div id="app"></div>`,
@@ -50,6 +51,7 @@ export const pageDocument = (): string =>
 /** The HTML of a page with one message and no React. The server puts the text at `<!--message-->`. */
 export const messageDocument = (): string =>
   htmlDocument(
+    "en",
     "<title>aula-cloud</title>",
     "",
     `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`,

@@ -10,15 +10,18 @@ import type { RunDetail, ShownWarnings } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
 import { isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** It loads the page again while the run waits or runs. Give it the number of the run as its `key`. */
 export function RunReport({
   capabilities,
+  strings,
   run,
   commit,
   errors,
   warnings,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | FetchCapability>;
   readonly run: RunDetail;
   /** Its commit, for the links to the files. */
@@ -39,6 +42,7 @@ export function RunReport({
       {(isActive(run) || shown.behind) && <ReloadPage every="building" onReloaded={log.more} />}
       <Annotations
         capabilities={capabilities}
+        strings={strings}
         run={{ ...run, commit }}
         errors={errors}
         warnings={warnings}

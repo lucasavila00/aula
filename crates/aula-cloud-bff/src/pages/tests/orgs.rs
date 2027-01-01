@@ -599,14 +599,16 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     let answer = open.tool("list", json!({})).await;
     let text = answer["content"][0]["text"].as_str().unwrap();
     assert!(text.ends_with("http://app.test/"), "{text}");
-    for (address, why) in [("mcp", "uses the address mcp itself"), ("A b", "address")] {
+    for (address, why) in
+        [("mcp", r#"{"address":"mcp","code":"ofApp"}"#), ("A b", r#"{"code":"wrong"}"#)]
+    {
         let answer = asks(&open, "ana", "/actions/org/create", Some(create(address))).await;
         assert!(answer.body.contains(why), "{answer:?}");
     }
     let made = asks(&open, "ana", "/actions/org/create", Some(create("beta"))).await;
     assert_eq!(moves(&made).as_deref(), Some("/beta"), "{made:?}");
     let taken = asks(&open, "bruno", "/actions/org/create", Some(create("beta"))).await;
-    assert!(taken.body.contains("Another organization has this address."), "{taken:?}");
+    assert!(taken.body.contains(r#""address":{"code":"taken"}"#), "{taken:?}");
     let project = json!({ "address": "finance", "name": "Finance" });
     let made = asks(&open, "ana", "/beta/actions/project/create", Some(project)).await;
     assert_eq!(moves(&made).as_deref(), Some("/beta/projects/finance"), "{made:?}");

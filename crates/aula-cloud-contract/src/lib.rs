@@ -862,6 +862,9 @@ data! {
         pub install_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
+        /// The language of the texts of the page: that of the signed-in person, or that of the browser. The pages of the Install
+        /// Admin Panel are always in English.
+        pub language: NarrationLanguage,
         /// Whether the page is of an archived project: it has no New issue, no New comment, no Answer and no Settings.
         pub archived: bool,
         pub about: TopBarAbout,
@@ -1143,10 +1146,32 @@ data! {
     pub struct NameErrors {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
-        pub name: Option<&'static str>,
+        pub name: Option<NameRefusal>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
-        pub address: Option<String>,
+        pub address: Option<AddressRefusal>,
+    }
+    /// Why a text is no name.
+    #[serde(tag = "code")]
+    pub enum NameRefusal {
+        Empty,
+    }
+    /// Why an address is refused. The page has the text of each code.
+    #[serde(tag = "code")]
+    pub enum AddressRefusal {
+        /// It has a wrong character or a wrong length.
+        Wrong,
+        /// It has capital letters.
+        Capitals {
+            /// The same address in lower case, which is correct.
+            lower: String,
+        },
+        /// A path of the app has it.
+        OfApp { address: String },
+        /// Another project or another organization has it.
+        Taken,
+        /// An archived project has it.
+        TakenByArchived,
     }
     /// The answer of `KNOWN_EMAILS`, with `?q=<text>`: the emails that have the words of the text, in their order. The first ones
     /// only.
@@ -1746,6 +1771,8 @@ data! {
     pub struct WelcomeProps {
         /// The link of the button **Sign in**.
         pub sign_in: String,
+        /// The language of the browser.
+        pub language: NarrationLanguage,
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {
@@ -2231,7 +2258,7 @@ data! {
     pub struct PersonSettingsProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        /// The language of the controls of the player.
+        /// The language of the web app and of the controls of the player.
         pub language: NarrationLanguage,
         /// Whether the person sees the code of the videos.
         pub code_mode: bool,
@@ -2363,6 +2390,8 @@ data! {
         pub redirect_host: String,
         pub local: bool,
         pub handle: String,
+        /// The language of the person, or of the browser with no sign-in.
+        pub language: NarrationLanguage,
     }
     /// An error answer of the app: the HTTP status and the message. The page of an error that nobody expected is this one
     /// too: its message says that the log of the server has the error.

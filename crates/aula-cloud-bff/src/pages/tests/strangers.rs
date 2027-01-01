@@ -1005,7 +1005,11 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
         let answer = install.read(path).await;
         assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
         assert_eq!(answer.header("set-cookie"), None);
-        assert!(answer.body.starts_with("<html><title data-inertia=\"\">"), "{}", answer.body);
+        assert!(
+            answer.body.starts_with("<html lang=\"en\"><title data-inertia=\"\">"),
+            "{}",
+            answer.body
+        );
     }
     let html = install.read(project).await.body;
     assert!(html.contains("<title data-inertia=\"\">finance</title>"), "{html}");

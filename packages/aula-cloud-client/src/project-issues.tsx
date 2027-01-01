@@ -18,6 +18,7 @@ import { PageControls } from "./page-controls.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { useServerList } from "./use-list-search.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The video and the sentence of an issue. When the published version has the sentence, the video is a link. */
 function placeOf({ projectName, title, at, paragraph }: ListedIssue, ofProject: boolean): Feedback["place"] {
@@ -34,6 +35,7 @@ function placeOf({ projectName, title, at, paragraph }: ListedIssue, ofProject: 
 
 export function ProjectIssues({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -42,6 +44,7 @@ export function ProjectIssues({
   counts,
   issues,
 }: Pick<IssuesProps, "issues"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<
     CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
   >;
@@ -55,7 +58,7 @@ export function ProjectIssues({
   /** The numbers of the choice between the open and the closed ones. Null: the list has only the open ones. */
   readonly counts?: Pick<IssuesProps, "open" | "closed"> | null | undefined;
 }) {
-  const { close, dialog } = useClosing(capabilities, { org });
+  const { close, dialog } = useClosing(capabilities, strings, { org });
   const prompt = usePromptDialog(capabilities);
   const {
     search,
@@ -83,6 +86,7 @@ export function ProjectIssues({
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
+        strings={strings}
         search={search}
         choice={
           counts == null
@@ -99,8 +103,8 @@ export function ProjectIssues({
       />
       {issues.items.length === 0 ? (
         <EmptyList
+          strings={strings}
           search={search}
-          what={`${view} issue`}
           title={`No ${view} issue`}
           description={
             view === "closed" || archived
@@ -111,6 +115,7 @@ export function ProjectIssues({
       ) : (
         <FeedbackList
           capabilities={capabilities}
+          strings={strings}
           codeMode={codeMode}
           words={search.words}
           items={issues.items.map((issue) => ({
@@ -122,7 +127,7 @@ export function ProjectIssues({
           }))}
         />
       )}
-      <PageControls page={issues} onCursor={onCursor} />
+      <PageControls strings={strings} page={issues} onCursor={onCursor} />
       {prompt.dialog}
       {dialog}
     </section>

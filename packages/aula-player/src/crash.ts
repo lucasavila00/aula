@@ -14,7 +14,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
-import { fill, type UiStrings } from "./ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { UiStrings } from "./ui-catalog/index.ts";
 
 /** What the buttons of the error screen do. */
 export interface CrashActions {

@@ -10,6 +10,9 @@ import { CopyText } from "./copy-text.tsx";
 import type { AgentSetup } from "./generated/contract.ts";
 import { quoted } from "./prompts.ts";
 
+/** The box of the steps to connect an agent. */
+export const STEPS = "max-w-[720px] p-6 upto640:p-4";
+
 function Step({
   title,
   text,

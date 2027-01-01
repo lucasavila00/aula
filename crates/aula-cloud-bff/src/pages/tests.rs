@@ -127,7 +127,7 @@ fn web_app(folder: &Path, version: &str) -> WebApp {
         folder: folder.to_owned(),
         version: version.to_owned(),
         commit: "f".repeat(40),
-        document: "<html><!--head--><!--page--></html>".to_owned(),
+        document: r#"<html lang="<!--language-->"><!--head--><!--page--></html>"#.to_owned(),
         message: "<!--message-->\n".to_owned(),
         card: String::new(),
     }
@@ -2264,22 +2264,22 @@ async fn the_actions_of_a_project() {
     let create = "project/create";
     let (status, page) = install.act(create, json!({ "address": "a b", "name": " \n" })).await;
     let errors = json!({
-        "name": "Type a name.",
-        "address": "The address is not correct: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.",
+        "name": { "code": "empty" },
+        "address": { "code": "wrong" },
     });
     assert_eq!(
         (status, &page["url"], &page["props"]["errors"]),
         (StatusCode::OK, &json!("/acme"), &errors)
     );
     let (_, page) = install.act(create, json!({ "address": "Finance", "name": "Finance" })).await;
-    let refused = page["props"]["errors"]["address"].as_str().unwrap();
-    assert!(refused.starts_with("Use the address finance: "), "{refused}");
+    let refused = &page["props"]["errors"]["address"];
+    assert_eq!(refused, &json!({ "code": "capitals", "lower": "finance" }));
     let finance = json!({ "address": "finance", "name": " Finance\r\n  course " });
     let project = json!("/acme/projects/finance");
     assert_eq!(install.act(create, finance.clone()).await, (SEE, project));
     assert_eq!(install.page("/acme").await.1["projects"][0]["name"], "Finance course");
     let (_, page) = install.act(create, finance.clone()).await;
-    let errors = json!({ "address": "Another project has this address. Change it." });
+    let errors = json!({ "address": { "code": "taken" } });
     assert_eq!(page["props"]["errors"], errors);
 
     // The names.
@@ -2312,7 +2312,7 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.page(link).await.1["name"], "Two bonds");
     let (_, page) = install.act("draft/rename", draft(json!({ "name": "  ", "back": link }))).await;
     assert_eq!((&page["url"], &page["props"]["name"]), (&json!(link), &json!("Two bonds")));
-    assert_eq!(page["props"]["errors"], json!({ "name": "Type a name." }));
+    assert_eq!(page["props"]["errors"], json!({ "name": { "code": "empty" } }));
     let none = json!({ "address": "finance", "branch": "none", "name": "None" });
     assert_eq!(install.act("draft/rename", none).await.0, StatusCode::NOT_FOUND);
     let main = json!({ "address": "finance", "branch": "main", "name": "Main" });
@@ -2367,7 +2367,7 @@ async fn the_actions_of_a_project() {
     let archived = &install.page("/acme").await.1["projects"][0]["archived"];
     assert_eq!(archived["person"], "ana@example.com");
     let (_, page) = install.act(create, finance).await;
-    let errors = json!({ "address": "An archived project has this address. Change it." });
+    let errors = json!({ "address": { "code": "takenByArchived" } });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
     assert_eq!(renamed.0, SEE);
@@ -2402,14 +2402,18 @@ async fn the_addresses_of_a_project() {
         install.act("project/rename", body).await
     };
     // An address of another project, and a text that is no address: the page shows it again.
-    let used = "Another project has this address. Change it.";
-    let archived = "An archived project has this address. Change it.";
-    let rule = "The address is not correct: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.";
+    let used = json!({ "code": "taken" });
+    let archived = json!({ "code": "takenByArchived" });
+    let wrong = json!({ "code": "wrong" });
     let page = "/acme/projects/finance/drafts?a=b";
-    let capitals = "Use the address money: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.";
-    for (new, error) in
-        [("other", used), ("gone", archived), ("a b", rule), ("", rule), ("Money", capitals)]
-    {
+    let capitals = json!({ "code": "capitals", "lower": "money" });
+    for (new, error) in [
+        ("other", used.clone()),
+        ("gone", archived),
+        ("a b", wrong.clone()),
+        ("", wrong),
+        ("Money", capitals),
+    ] {
         let (status, shown) = rename("finance", new, page).await;
         assert_eq!((status, &shown["url"]), (StatusCode::OK, &json!(page)), "{new}");
         assert_eq!(shown["component"], "Branches");

@@ -4,7 +4,8 @@
 // on the default (English) strings; catalog parity across languages is checked by the
 // catalog's own suite (aula-video, ui-catalog/catalog.test.ts).
 
-import { fill, uiStrings } from "../src/ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { screenBox } from "../src/splash/markup.ts";

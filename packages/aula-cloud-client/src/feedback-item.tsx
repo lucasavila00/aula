@@ -16,6 +16,7 @@ import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { PageLink } from "./page-link.tsx";
 import { CodeId } from "./videos.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The words of a person or of their agent. */
 type FeedbackText = Pick<CommentAnswer, "text" | "person" | "platform" | "time">;
@@ -92,9 +93,9 @@ function Name({ said: { person, platform }, words }: Marking & { readonly said: 
   );
 }
 
-const Day = (props: Parameters<typeof LocalDay>[0]) => (
+const Day = ({ capabilities, strings, time }: Parameters<typeof LocalDay>[0]) => (
   <span className="flex-none text-kumo-subtle">
-    <LocalDay {...props} />
+    <LocalDay capabilities={capabilities} strings={strings} time={time} />
   </span>
 );
 
@@ -151,12 +152,14 @@ function EventStep({
 
 function Answer({
   capabilities,
+  strings,
   words,
   org,
   address,
   answer,
 }: Marking &
   Pick<Feedback, "org" | "address"> & {
+    readonly strings: CloudStrings;
     readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
     readonly answer: FeedbackAnswer;
   }) {
@@ -168,7 +171,7 @@ function Answer({
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex min-h-6 min-w-0 items-center gap-2">
               <Name said={answer} words={words} />
-              <Day capabilities={capabilities} time={time} />
+              <Day capabilities={capabilities} strings={strings} time={time} />
             </div>
             <p className="m-0 whitespace-pre-wrap text-kumo-default">
               <Marked text={text} words={words} />
@@ -194,7 +197,7 @@ function Answer({
         <Marked text={`Version ${String(version)}`} words={words} />
       </PageLink>
       {draft != null && <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />}
-      <Day capabilities={capabilities} time={time} />
+      <Day capabilities={capabilities} strings={strings} time={time} />
     </EventStep>
   );
 }
@@ -217,11 +220,13 @@ function Menu({ menu: { name, items } }: { readonly menu: NonNullable<Feedback["
 /** One issue or one comment. On a phone the day is below the name, and all that is below them has the full width. */
 export function FeedbackItem({
   capabilities,
+  strings,
   codeMode,
   underLost,
   words,
   item: { id, org, address, revision, place, drafts, answers, menu, ...said },
 }: Marking & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   /** The row has its id. */
   readonly codeMode: boolean;
@@ -238,7 +243,7 @@ export function FeedbackItem({
         <div className="flex min-w-0 flex-1 items-center gap-x-2 upto640:flex-col upto640:items-start upto640:gap-y-1">
           <Name said={said} words={words} />
           <span className="flex flex-none items-center gap-2">
-            <Day capabilities={capabilities} time={said.time} />
+            <Day capabilities={capabilities} strings={strings} time={said.time} />
             {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
             {codeMode && (
               <span className="text-kumo-subtle">
@@ -277,7 +282,15 @@ export function FeedbackItem({
         {answers != null && answers.length > 0 && (
           <ol className={steps}>
             {answers.map((answer, at) => (
-              <Answer key={at} capabilities={capabilities} words={words} org={org} address={address} answer={answer} />
+              <Answer
+                key={at}
+                capabilities={capabilities}
+                strings={strings}
+                words={words}
+                org={org}
+                address={address}
+                answer={answer}
+              />
             ))}
           </ol>
         )}

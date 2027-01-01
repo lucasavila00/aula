@@ -4,14 +4,17 @@ import { Text } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import { type PageKind, PageTag } from "./page-tag.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** On a phone, the buttons are below the title. */
 export function ItemHead({
+  strings,
   title,
   kind,
   actions,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly title: ReactNode;
   readonly kind: PageKind;
   readonly actions?: ReactNode | null | undefined;
@@ -24,7 +27,7 @@ export function ItemHead({
           <Text variant="heading" size="lg" as="h1">
             {title}
           </Text>
-          <PageTag kind={kind} place="title" />
+          <PageTag strings={strings} kind={kind} place="title" />
         </div>
         {actions != null && <span className="flex flex-none items-center gap-2">{actions}</span>}
       </div>

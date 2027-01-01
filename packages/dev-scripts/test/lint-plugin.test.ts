@@ -916,6 +916,20 @@ test("aula/heading-has-level: a Text that is a heading has `as`", async () => {
   expect((await problems("aula/heading-has-level", source)).map(({ line }) => line)).toEqual([2, 3]);
 });
 
+test("aula/no-own-text: a text in a component is reported", async () => {
+  const source = `type Name = "Settings";
+export const texts = (strings, name: Name) => [
+  <p>Saved</p>,
+  <p>{name}, saved</p>,
+  <p title="Saved">{strings.saved}</p>,
+  <p title={\`Rename \${name}\`}>{name} · {strings.saved}</p>,
+  <p className="flex" title={\`\${name}: \${strings.saved}\`} />,
+  name === "other" ? "Other people" : strings.other,
+];
+`;
+  expect((await problems("aula/no-own-text", source)).map(({ line }) => line)).toEqual([3, 4, 5, 6, 8]);
+});
+
 /** The start of a file that finds paths. */
 const PATHS = `import fs from "node:fs";
 import path from "node:path";

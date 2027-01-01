@@ -6,8 +6,9 @@ import { Tabs } from "@cloudflare/kumo";
 import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { InertiaLink, type Target } from "aula-inertia/react";
-import { kindOf, type PageKind, PageTag, tagWord } from "./page-tag.tsx";
+import { kindOf, type PageKind, PageTag } from "./page-tag.tsx";
 import { WordCount } from "./word-count.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** One tab: a link to a page, or to another query of the page on the screen. */
 export type TabItem<Id extends string> = {
@@ -25,20 +26,20 @@ const tagOf = ({ link, kind }: TabItem<string>): PageKind | null | undefined =>
   link.to == null ? kind : kindOf(link.to);
 
 /** What a screen reader reads for a tab with a number: the words of the number, and those of the tag. */
-const nameOfTab = (tab: TabItem<string>, counter: string): string => {
+const nameOfTab = (strings: CloudStrings, tab: TabItem<string>, counter: string): string => {
   const tag = tagOf(tab);
-  return tag == null ? counter : `${counter}, ${tagWord(tag)}`;
+  return tag == null ? counter : `${counter}, ${strings.badges[tag]}`;
 };
 
 /** The words of a tab, its number, and the icon of the tag of a page that not each person sees. */
-function TabLabel({ tab }: { readonly tab: TabItem<string> }) {
+function TabLabel({ strings, tab }: { readonly strings: CloudStrings; readonly tab: TabItem<string> }) {
   const { label, counter } = tab;
   const tag = tagOf(tab);
   const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
   if (tag == null) return words;
   return (
     <span className="flex items-center gap-1.5">
-      {words} <PageTag kind={tag} place="tab" />
+      {words} <PageTag strings={strings} kind={tag} place="tab" />
     </span>
   );
 }
@@ -60,12 +61,14 @@ const showCurrentTab = (row: HTMLElement | null | undefined): void => {
 /** `inPage`: the page on the screen has the data of each tab. */
 export function PageTabs<Id extends string>({
   capabilities,
+  strings,
   label,
   current,
   tabs,
   inPage,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly label: string;
   readonly current: Id;
   readonly tabs: readonly TabItem<Id>[];
@@ -82,14 +85,14 @@ export function PageTabs<Id extends string>({
         listClassName="h-9.5 px-0.5 pt-2 [--scroll-fade-width:24px]"
         tabs={tabs.map((tab) => ({
           value: tab.id,
-          label: <TabLabel tab={tab} />,
+          label: <TabLabel strings={strings} tab={tab} />,
           nativeButton: false,
           render: (
             <InertiaLink
               capabilities={capabilities}
               inPage={inPage}
               {...tab.link}
-              {...(tab.counter == null ? {} : { "aria-label": nameOfTab(tab, tab.counter.name) })}
+              {...(tab.counter == null ? {} : { "aria-label": nameOfTab(strings, tab, tab.counter.name) })}
             />
           ),
         }))}

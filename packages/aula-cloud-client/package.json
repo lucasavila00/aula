@@ -12,6 +12,7 @@
     "./test-data/demo-changes.json": "./src/generated/test-data/demo-changes.json",
     "./test-data/explainer-changes.json": "./src/generated/test-data/explainer-changes.json",
     "./test-data/explainers.json": "./src/generated/test-data/explainers.json",
+    "./ui-catalog": "./src/ui-catalog/index.ts",
     "./app": "./src/app.ts",
     "./app-crash-screen": "./src/app-crash-screen.tsx",
     "./capabilities": "./src/capabilities.ts",

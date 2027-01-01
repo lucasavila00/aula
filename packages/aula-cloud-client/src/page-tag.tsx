@@ -6,6 +6,7 @@ import { Badge, Tooltip } from "@cloudflare/kumo";
 import { CodeIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 
 import type { CloudDecl } from "./app.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export type PageKind = "admin" | "codeMode";
 
@@ -29,15 +30,21 @@ const KINDS: Kinds = PAGE_KIND;
 export const kindOf = (to: keyof CloudDecl["pages"]): PageKind | null | undefined => KINDS[to];
 
 const TAG = {
-  admin: { word: "Organization admin", variant: "info", Icon: ShieldCheckIcon, color: "text-kumo-info" },
-  codeMode: { word: "Code mode", variant: "outline", Icon: CodeIcon, color: "text-kumo-subtle" },
+  admin: { variant: "info", Icon: ShieldCheckIcon, color: "text-kumo-info" },
+  codeMode: { variant: "outline", Icon: CodeIcon, color: "text-kumo-subtle" },
 } as const;
 
-/** The words of the tag, for the name of a tab. */
-export const tagWord = (kind: PageKind): string => TAG[kind].word;
-
-export function PageTag({ kind, place }: { readonly kind: PageKind; readonly place: "title" | "tab" }) {
-  const { word, variant, Icon, color } = TAG[kind];
+export function PageTag({
+  strings,
+  kind,
+  place,
+}: {
+  readonly strings: CloudStrings;
+  readonly kind: PageKind;
+  readonly place: "title" | "tab";
+}) {
+  const word = strings.badges[kind];
+  const { variant, Icon, color } = TAG[kind];
   if (place === "tab")
     return (
       <Tooltip content={word} render={<span role="img" aria-label={word} className={`flex flex-none ${color}`} />}>

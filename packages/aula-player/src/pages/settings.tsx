@@ -40,7 +40,8 @@ import {
 } from "../ui/state.ts";
 import type { Shell } from "../shell.ts";
 import type { DialogsShell } from "./dialogs.tsx";
-import { fill, type UiStrings } from "../ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { UiStrings } from "../ui-catalog/index.ts";
 
 /** The classes of a row of the settings menu. */
 const MENU_BUTTON =

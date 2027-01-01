@@ -35,8 +35,7 @@ use super::changes::base_of;
 use super::drafts::{draft_href, level_of};
 use super::history::version_level;
 use super::view::{
-    Passed, View, bar_of_no_member, missing, open_still_url, page_head, path_of, project_href,
-    still_url,
+    Passed, View, missing, open_still_url, page_head, path_of, project_href, still_url,
 };
 use super::{Stranger, Visitor, WebApp};
 use crate::answer::Failure;
@@ -318,7 +317,7 @@ async fn page_of_stranger(
         });
     }
     Ok(WatchProps {
-        bar: TopBarData { up, ..bar_of_no_member(server, stranger.person.as_ref()) },
+        bar: TopBarData { up, ..stranger.bar(server) },
         head: PageHead { title: video.title, description: video.description },
         frame,
         playlist,

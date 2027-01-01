@@ -78,7 +78,7 @@ pub async fn embed(
 ) -> Result<Response, Failure> {
     let Some(org) = org else { return Ok(not_found()) };
     let (Parts { headers, .. }, _) = request.into_parts();
-    let language = language_of(&app.server.person(&headers).await?, &headers);
+    let language = language_of(app.server.person(&headers).await?.person(), &headers);
     Ok(embed::page(&app.server, &org, &link_id, language).await?.unwrap_or_else(not_found))
 }
 
@@ -99,13 +99,13 @@ pub async fn watch_file(
         Some(OpenedFile::Page(view, played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            let language = language_of(&app.server.person(&headers).await?, &headers);
+            let language = language_of(app.server.person(&headers).await?.person(), &headers);
             return player_page(&app.server, &folder, view, language, played).await;
         }
         Some(OpenedFile::Start(played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            let language = language_of(&app.server.person(&headers).await?, &headers);
+            let language = language_of(app.server.person(&headers).await?.person(), &headers);
             let start = start_of(&app.server, &folder, language, played.player);
             return Ok(Json(start).into_response());
         }
@@ -142,7 +142,7 @@ pub async fn site_file(
     let server = &app.server;
     let person = server.person(&headers).await?;
     let signed_in = matches!(person, Renewed::Signed(_));
-    let language = language_of(&person, &headers);
+    let language = language_of(person.person(), &headers);
     let access = grants::access(server, person, org.as_ref(), &site).await?;
     if signed_in && matches!(access, Access::Denied) {
         // As a site that does not exist.

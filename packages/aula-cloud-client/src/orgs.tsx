@@ -13,13 +13,17 @@ import { CreateOrgDialog } from "./name-dialog.tsx";
 import { PageButton } from "./page-button.tsx";
 import { ProjectRows } from "./project.tsx";
 import { Shell } from "./shell.tsx";
+import { fill } from "aula-ui/ui-catalog";
+import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** An organization: its name is the link of its page, and the name of a project is that of the page of the project. */
 function Org({
   capabilities,
+  strings,
   org: { address: org, name, projects, projectCount },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly org: OrgSection;
 }) {
   const page = { to: "/{org}", params: { org } } as const;
@@ -40,15 +44,15 @@ function Org({
         </div>
         {projectCount > projects.length && (
           <PageButton capabilities={capabilities} variant="secondary" {...page}>
-            All {projectCount} projects
+            {fill(strings.orgs.allProjects, { count: projectCount.toLocaleString(strings.language) })}
           </PageButton>
         )}
       </div>
       {projects.length === 0 ? (
-        <Empty size="sm" title="No project yet" />
+        <Empty size="sm" title={strings.orgs.noProject} />
       ) : (
         <LayerCard>
-          <ProjectRows capabilities={capabilities} org={org} projects={projects} />
+          <ProjectRows capabilities={capabilities} strings={strings} org={org} projects={projects} />
         </LayerCard>
       )}
     </section>
@@ -64,25 +68,32 @@ export function Orgs({
   orgs,
 }: OrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(false);
+  const strings = cloudStrings(bar.language);
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Your organizations" stacked>
+    <Shell capabilities={capabilities} bar={bar} head={head} title={strings.orgs.title}>
+      <PageHeader title={strings.orgs.title} stacked>
         {canCreate && (
           <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
-            Create organization
+            {strings.orgs.create}
           </Button>
         )}
       </PageHeader>
       {orgs.length === 0 ? (
-        <Empty title="No organization yet" />
+        <Empty title={strings.orgs.none} />
       ) : (
         <div className="flex flex-col gap-14 upto640:gap-10">
           {orgs.map((org) => (
-            <Org key={org.address} capabilities={capabilities} org={org} />
+            <Org key={org.address} capabilities={capabilities} strings={strings} org={org} />
           ))}
         </div>
       )}
-      <CreateOrgDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
+      <CreateOrgDialog
+        capabilities={capabilities}
+        strings={strings}
+        app={app}
+        open={creating}
+        onOpenChange={setCreating}
+      />
     </Shell>
   );
 }

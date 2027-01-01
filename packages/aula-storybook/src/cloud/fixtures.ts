@@ -4,6 +4,7 @@ import type { ListedVideo, VideoPlaylist } from "aula-contract";
 import demoChanges from "aula-cloud-client/test-data/demo-changes.json" with { type: "json" };
 import { draftWith, versionWith } from "./with-changes.ts";
 import { cloudApp } from "aula-cloud-client/app";
+import { cloudStrings } from "aula-cloud-client/ui-catalog";
 import { revisionOf } from "./revision.ts";
 import type {
   BranchProps,
@@ -45,6 +46,9 @@ import type {
 import { plain, plainDrafts } from "./plain.ts";
 import { codeAt, codeChangesOf, type Files } from "./repository.ts";
 import { barOf, NO_RIGHTS } from "../happy-path/roles.ts";
+
+/** The texts of a part of a page. */
+export const STRINGS = cloudStrings("en");
 
 /** A list with no closed issue. */
 export const NO_CLOSED: ClosedIssues = { count: 0, page: null };
@@ -211,6 +215,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     ...barOf(options?.role ?? "owner"),
     installAdmin: false,
     codeMode: options?.codeMode ?? true,
+    language: "en",
     archived: false,
     about: {
       name: "aula-cloud",
@@ -1149,7 +1154,7 @@ export const videoOfUnlisted: VideoProps = {
   },
 };
 /** The home page of a person with no sign-in. */
-export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme" };
+export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme", language: "en" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, ...NO_RIGHTS, codeMode: false },

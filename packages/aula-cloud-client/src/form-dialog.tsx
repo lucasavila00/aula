@@ -1,8 +1,10 @@
 // A dialog with a form. The place has the fields, and shows the errors of the server at them.
 import { LayerDialog } from "@cloudflare/kumo";
 import { type FormEvent, type ReactNode, type RefObject, useId } from "react";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function FormDialog({
+  strings,
   title,
   action,
   pending,
@@ -12,6 +14,7 @@ export function FormDialog({
   onSubmit,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly title: string;
   /** The text of the button that sends the form. */
   readonly action: string;
@@ -42,7 +45,7 @@ export function FormDialog({
             {children}
           </form>
         </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
+        <LayerDialog.Actions dismissLabel={strings.names.cancel}>
           <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
             {action}
           </LayerDialog.Action>

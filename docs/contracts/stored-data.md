@@ -92,7 +92,7 @@ One row for each account: what the person chose. Only the person sees and change
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `person` | `TEXT`, primary key, foreign key of `people` | No | The account. |
-| `language` | `TEXT` | No | `en`, `pt-BR` or `es`: the language of the controls of the player. At first it is the first language of the browser, or `en` when aula does not have that language. |
+| `language` | `TEXT` | No | `en`, `pt-BR` or `es`: the language of the web app and of the controls of the player. At first it is the first language of the browser, or `en` when aula does not have that language. |
 | `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
 
 ### `identities`

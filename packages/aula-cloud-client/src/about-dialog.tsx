@@ -4,8 +4,10 @@ import { LayerDialog, Link, Text } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import type { TopBarAbout } from "./generated/contract.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export interface AboutDialogProps {
+  readonly strings: CloudStrings;
   readonly about: TopBarAbout;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -13,7 +15,7 @@ export interface AboutDialogProps {
   readonly onCopy: (text: string) => Promise<void>;
 }
 
-export function AboutDialog({ about, open, onOpenChange, onCopy }: AboutDialogProps) {
+export function AboutDialog({ strings: { about: strings }, about, open, onOpenChange, onCopy }: AboutDialogProps) {
   const [copied, setCopied] = useState(false);
   const { name, version, commit } = about;
   const text = `${name} ${version}, commit ${commit.hash}`;
@@ -26,19 +28,19 @@ export function AboutDialog({ about, open, onOpenChange, onCopy }: AboutDialogPr
       }}
     >
       <LayerDialog.Content size="sm">
-        <LayerDialog.Title>About</LayerDialog.Title>
+        <LayerDialog.Title>{strings.title}</LayerDialog.Title>
         <LayerDialog.Body>
           <p className="m-0">
             {name} {version}
           </p>
           <Text variant="secondary">
-            commit{" "}
+            {strings.commit}{" "}
             <Link href={commit.href} target="_blank" rel="noreferrer" className="font-code">
               {commit.hash.slice(0, 7)}
             </Link>
           </Text>
         </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Close">
+        <LayerDialog.Actions dismissLabel={strings.close}>
           <LayerDialog.Action
             onClick={() => {
               void onCopy(text).then(() => {
@@ -46,7 +48,7 @@ export function AboutDialog({ about, open, onOpenChange, onCopy }: AboutDialogPr
               });
             }}
           >
-            {copied ? "Copied" : "Copy"}
+            {copied ? strings.copied : strings.copy}
           </LayerDialog.Action>
         </LayerDialog.Actions>
       </LayerDialog.Content>

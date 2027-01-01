@@ -5,16 +5,19 @@ import { useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { FormDialog } from "./form-dialog.tsx";
-import { type BranchProps, nameErrorsParser } from "./generated/contract.ts";
+import { type BranchProps, type NameErrors, nameErrorsParser } from "./generated/contract.ts";
 import { useAction } from "aula-inertia/react";
 import { NameField } from "./name-fields.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function RenameDialog({
   capabilities,
+  strings,
   draft: { org, address, branch, name },
   open,
   onOpenChange,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "name">;
   readonly open: boolean;
@@ -25,7 +28,7 @@ export function RenameDialog({
   const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
   /** The name that the person types, or null while it is the name of the draft. */
   const [typed, setTyped] = useState<string | null | undefined>(null);
-  const [error, setError] = useState<string | null | undefined>(null);
+  const [error, setError] = useState<NameErrors["name"]>(null);
   const change = (next: boolean): void => {
     setTyped(null);
     setError(null);
@@ -51,6 +54,7 @@ export function RenameDialog({
   };
   return (
     <FormDialog
+      strings={strings}
       title={`Rename ${name}`}
       action="Rename"
       pending={rename.pending}
@@ -60,6 +64,7 @@ export function RenameDialog({
       onSubmit={submit}
     >
       <NameField
+        strings={strings}
         ref={field}
         value={typed ?? name}
         onChange={(value) => {
