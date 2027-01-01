@@ -64,7 +64,8 @@ fn is_pause(c: char) -> bool {
 /// The written words `words` of a sentence, with a comma in the place of each part that has no clear words. The mark of a
 /// sentence that ends before the last word is a comma too.
 pub(crate) fn silenced(mut words: Vec<String>, front_end: FrontEnd) -> Vec<String> {
-    // The words beside a part decide how a number is read, so the rest is read again. Each turn takes a word or a mark away.
+    // A part can have the opening quotation mark of `"3/4 was 12"`. Without it, `12"` is not clear too, so the rest is read
+    // again. Each turn takes a word or a mark away.
     loop {
         let read: Vec<&str> = words.iter().map(String::as_str).collect();
         let parts = unread_words(&read, front_end);

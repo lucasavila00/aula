@@ -464,7 +464,7 @@ fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
             "Por que o backend demora 50 ms para responder?",
         ],
         &[
-            "Em 2024, o coração da manhã guarda cada arquivo com carinho.",
+            "Em maio de 2024, o coração da manhã guarda cada arquivo com carinho.",
             "O filho caminha pela terra e sonha com o ferro do carro.",
         ],
     ];

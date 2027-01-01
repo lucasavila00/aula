@@ -157,7 +157,7 @@ fn scales(
     (out, n)
 }
 
-fn english(n: u64) -> String {
+pub(crate) fn english(n: u64) -> String {
     const SCALES: [(u64, &str, &str); 4] = [
         (1_000_000_000_000, "trillion", "trillion"),
         (1_000_000_000, "billion", "billion"),
@@ -279,8 +279,8 @@ fn spanish(n: u64, gender: Gender) -> String {
     out.join(" ")
 }
 
-/// An English year, in pairs: "nineteen oh five". `n` has four digits.
-pub(crate) fn english_year(n: u64) -> String {
+/// A number of three or four digits as English says it in pairs: "nineteen oh five", "one ten".
+pub(crate) fn english_pairs(n: u64) -> String {
     let (century, year) = (n / 100, n % 100);
     match year {
         _ if century.is_multiple_of(10) && year < 10 => english(n),
