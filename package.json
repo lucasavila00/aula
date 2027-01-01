@@ -29,7 +29,6 @@
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
     "knip:product": "knip --production --include exports,types --no-tag-hints",
-    "repolice": "cargo install --quiet --locked --git https://github.com/lucasavila00/repolice --rev dff5debc89ec4464e6bcaf6a80ff4eda532d25af --root target/repolice repolice-cli && target/repolice/bin/repolice",
     "api-surface": "node packages/dev-scripts/api-surface.ts",
     "check:static": "node packages/dev-scripts/check-static.ts",
     "check:bundles": "node packages/dev-scripts/check-bundles.ts",

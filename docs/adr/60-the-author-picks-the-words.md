@@ -21,6 +21,7 @@ They are the same in English, Portuguese and Spanish.
 | --- | --- | --- |
 | A form of the table | The form has one meaning | `5%`, `$20`, `2020-05-02` |
 | **An error** | The form has two meanings, it is a formula, or the table does not have it | `3/4/2013`, `10-3`, `x²` |
+| **An error** | The first word of a sentence is a name or another word: its capital letter does not say which one | "Lee llegó tarde." in Spanish, "Nice won the match." |
 | Learned by the model | The sound is knowledge of the word, or comes from the sentence | "kubectl", "read" |
 | A note | aula speaks the word, but is not sure of its sound | a new name |
 

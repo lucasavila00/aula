@@ -1,6 +1,7 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
 use aula_diagnostic::{Diagnostic, plural};
+use aula_voice_g2p::first_word::TwoReadings;
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
@@ -15,11 +16,30 @@ pub(crate) trait G2p {
     ///
     /// A sentence is too long for the model.
     fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge>;
+
+    /// The first word of the sentence `text` when it has two readings. `given` is as in [`Self::read`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    fn first_word(
+        &mut self,
+        text: &str,
+        given: &[Given],
+    ) -> Result<Option<TwoReadings>, SentenceTooLarge>;
 }
 
 impl G2p for NeuralG2p {
     fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge> {
         NeuralG2p::read(self, text, given)
+    }
+
+    fn first_word(
+        &mut self,
+        text: &str,
+        given: &[Given],
+    ) -> Result<Option<TwoReadings>, SentenceTooLarge> {
+        NeuralG2p::first_word(self, text, given)
     }
 }
 
@@ -41,6 +61,21 @@ impl Reader<'_> {
         let written = text;
         let (text, given) = crate::lexicon::say(text, self.front_end)?;
         self.g2p.read(&text, &given).map_err(|SentenceTooLarge| sentence_too_long(written, &most()))
+    }
+
+    /// The reading of the sentence `text`, and its first word when it has two readings.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub(crate) fn check(
+        &mut self,
+        text: &str,
+    ) -> Result<(TextReading, Option<TwoReadings>), Diagnostic> {
+        let (words, given) = crate::lexicon::say(text, self.front_end)?;
+        let reading = self.g2p.read(&words, &given);
+        let checked = reading.and_then(|one| Ok((one, self.g2p.first_word(&words, &given)?)));
+        checked.map_err(|SentenceTooLarge| sentence_too_long(text, &most()))
     }
 
     /// The phonemes of each of `words`, the written words of a sentence, when the G2P reads it alone.

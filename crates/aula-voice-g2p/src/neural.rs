@@ -526,6 +526,11 @@ impl NeuralG2p {
         NeuralG2p { model: Arc::clone(&self.model), work }
     }
 
+    /// The language of the model.
+    pub(crate) fn language(&self) -> Language {
+        self.model.language
+    }
+
     /// The symbols that the G2P writes: a space, a mark, a consonant, a whole vowel with its
     /// stress, or, in English, the hyphen between two words that the text joins with one.
     pub fn symbols(&self) -> &[String] {
