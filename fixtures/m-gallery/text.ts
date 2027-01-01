@@ -45,10 +45,10 @@ export default AulaChapter({
     return [
       paragraph(),
       say`A line of markup has nested tags, a coloured span and a gradient.`,
-      say`Under it, two shapes each have a label in the middle.`,
-      show`a styled line and two labelled shapes fade in``25%`((s) => {
+      show`a styled line and two labelled shapes fade in``40%`((s) => {
         s.play(m.FadeIn(all));
       }),
+      say`Under it, two shapes each have a label in the middle.`,
     ];
   },
 });

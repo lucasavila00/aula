@@ -108,7 +108,7 @@ async function exporting() {
     /** The picture of the chapter that `aula preview` draws. */
     still: async (): Promise<string> => {
       const { files } = await run(["preview", out, "--video", SHORT, "--no-guides"]);
-      await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0030.png") ?? "");
+      await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0029.png") ?? "");
       return at("chapter.png");
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],

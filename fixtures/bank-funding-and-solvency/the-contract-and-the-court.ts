@@ -52,11 +52,11 @@ export default AulaChapter({
       ),
       say`The host's lesson was to`,
       say`read the prospectus before buying.`,
-      say`In his account, holders had accepted a contingency clause that could`,
-      show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``25%`((s) => {
+      show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``60%`((s) => {
         s.play(m.FadeIn(rung), m.FadeIn(at1));
         s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
       }),
+      say`In his account, holders had accepted a contingency clause that could`,
       say`send the bonds to zero, and had`,
       show`a line from the prospectus runs down into the erased rung``25%`((s) => {
         zeroLine = m.Line(doc.getBottom(), rung.getTop()).setStroke(kit.LOSS, { width: 3, opacity: 1 });
@@ -99,8 +99,7 @@ export default AulaChapter({
         sources: [NOTES],
       }),
       say`The clause was real, and FINMA invoked it.`,
-      say`But the host's claim about the court`,
-      show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
+      show`a violet FINMA arrow runs along the prospectus line into the erased rung``40%`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 28).moveTo([-2.55, 1]);
         s.play(m.FadeIn(finma));
         push = kit.houseArrow(
@@ -111,9 +110,9 @@ export default AulaChapter({
         );
         s.play(m.Create(push));
       }),
+      say`But the host's claim about the court`,
       say`was too categorical.`,
-      say`In May twenty twenty-three,`,
-      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the gate lifts away``25%`(
+      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the gate lifts away``45%`(
         (s) => {
           // The host's gate lifts away before any appeal passes beneath.
           s.play(
@@ -145,6 +144,7 @@ export default AulaChapter({
           );
         },
       ),
+      say`In May twenty twenty-three,`,
       say`a court recorded about two hundred and thirty appeals from investors.`,
       show`the tokens roll into the court track; a 230 count``25%`((s) => {
         const inside = [0, 1, 2].map((i) => m.add(lane.getLeft(), m.mul(m.RIGHT, 0.9 + 0.5 * i)));
@@ -160,13 +160,12 @@ export default AulaChapter({
       }),
       say`Those appeals showed only that`,
       say`the door was open.`,
-      say`They did not show`,
-      show`the court track's entrance stays clear, tokens inside``25%`((s) => {
+      show`the court track's entrance stays clear, tokens inside``40%`((s) => {
         s.play(m.FadeOut(finma), m.FadeOut(push), m.FadeOut(count), tokens.animate.shift(m.mul(m.RIGHT, 0.6)));
       }),
+      say`They did not show`,
       say`that the investors would win, or that the write-down was unlawful.`,
-      say`Accepting a loss clause`,
-      show`two outcome slots appear at the far end of the track (win, lose); the tokens stop mid-track; both slots stay empty``25%`(
+      show`two outcome slots appear at the far end of the track (win, lose); the tokens stop mid-track; both slots stay empty``30%`(
         (s) => {
           slots = m
             .VGroup(
@@ -189,6 +188,7 @@ export default AulaChapter({
           s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));
         },
       ),
+      say`Accepting a loss clause`,
       say`does not remove every way to contest how it was applied.`,
       show`side by side: the contract route ends at the erased rung, while the court track stays open with tokens inside``25%`(
         (s) => {
@@ -203,8 +203,7 @@ export default AulaChapter({
         { sources: [NOTES] },
       ),
       say`Cash, solvency and protection are separate questions.`,
-      say`Lost confidence can`,
-      show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it``25%`(
+      show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it``30%`(
         (s) => {
           const courtParts = [
             doc,
@@ -258,6 +257,7 @@ export default AulaChapter({
           s.play(slotFill.submobjects.map((part) => m.GrowFromEdge(part, m.DOWN)));
         },
       ),
+      say`Lost confidence can`,
       say`drain the cash while the cushion still looks thick.`,
       show`the cash slice drains to zero with an equal deposit slab while the cushion keeps its thickness``25%`((s) => {
         s.play(

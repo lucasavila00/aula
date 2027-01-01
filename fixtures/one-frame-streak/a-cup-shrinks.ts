@@ -26,13 +26,13 @@ export default AulaChapter({
   timeline: () => [
     paragraph(),
     say`A cup appears and waits.`,
-    say`Then it shrinks to the upper right.`,
-    show`the cup grows, waits, then shrinks into a wider small cup``25%`((s) => {
+    show`the cup grows, waits, then shrinks into a wider small cup``45%`((s) => {
       const big = cup(1.3).moveTo([-1, 0]);
       s.play(m.GrowFromCenter(big));
       s.wait();
       s.play(m.ReplacementTransform(big, cup(2.0).scale(0.25).moveTo([2, 1])));
       s.wait();
     }),
+    say`Then it shrinks to the upper right.`,
   ],
 });

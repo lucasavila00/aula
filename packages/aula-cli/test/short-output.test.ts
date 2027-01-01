@@ -54,8 +54,8 @@ A bank in two columns (12.7 s, starts at 2.0 s)  two-columns/a-bank-in-two-colum
     6    0.0s A bank in two columns (card, not spoken)
    22    3.5s paragraph
    23    3.7s   say  A bank owns loans.
-   24    X.Xs   say  On the other side,
-   25    3.7s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (40%)
+   28    6.0s   say  On the other side,
    29    7.1s   say  it owes deposits.
    30    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
    34   10.2s paragraph

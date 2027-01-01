@@ -65,8 +65,7 @@ export default AulaChapter({
     return [
       paragraph`what a bank owns stands on the left, what it owes on the right.`({ sources: [NOTES] }),
       say`Picture a bank as two columns.`,
-      say`The left column holds what the bank owns,`,
-      show`an empty floor line appears with two column outlines on it``25%`((s) => {
+      show`an empty floor line appears with two column outlines on it``45%`((s) => {
         // Opening hook: the whole balance sheet, the video's central object, rises at once;
         // its parts are then named as the narrator names them.
         const rise = sheet.to({
@@ -80,11 +79,12 @@ export default AulaChapter({
         s.add(sheet);
         s.play(floor.animate.setStroke({ opacity: 1 }), rise);
       }),
+      say`The left column holds what the bank owns,`,
       say`mostly loans, with a slice of cash on top.`,
-      say`The right column holds what the bank owes,`,
-      show`the left column fills: a tall loans block, then a thin cash slice settles on top``25%`((s) => {
+      show`the left column fills: a tall loans block, then a thin cash slice settles on top``45%`((s) => {
         s.play(reveal(sheet.block("loans").submobjects[2]), reveal(sheet.block("cash").submobjects[2]));
       }),
+      say`The right column holds what the bank owes,`,
       say`the deposits that it must repay to its customers.`,
       show`the right column fills with a deposits block, shorter than the left; thin lines run from it to three customer figures``25%`(
         (s) => {
@@ -107,19 +107,19 @@ export default AulaChapter({
 
       paragraph`equity is the difference between the columns, a cushion for losses.`({ sources: [NOTES] }),
       say`The gap at the top of the right-hand column is equity.`,
-      say`It equals`,
-      show`an outline traces the empty space between the top of deposits and the height of the left column``25%`(
+      show`an outline traces the empty space between the top of deposits and the height of the left column``30%`(
         (s) => {
           gap = kit.ruler(sheet.span("equity")[0], sheet.top("a"), right + w + 0.35, kit.INK, 0.14);
           s.play(m.Create(gap));
         },
       ),
+      say`It equals`,
       say`what the bank owns minus what it owes.`,
-      say`It is the cushion that absorbs losses.`,
-      show`the outlined gap fills gold as the equity cushion, exactly closing the difference``25%`((s) => {
+      show`the outlined gap fills gold as the equity cushion, exactly closing the difference``45%`((s) => {
         s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap));
         old = sheet.cushionRuler(0.35, kit.EQUITY);
       }),
+      say`It is the cushion that absorbs losses.`,
 
       paragraph`a deposit adds the same amount to cash and to what is owed, so equity does not move.`({
         sources: [NOTES],
@@ -152,8 +152,8 @@ export default AulaChapter({
         s.remove(twin);
       }),
       say`and so does what the bank owes.`,
+      show`a matching +15 slab joins the deposits block, lifting the cushion without resizing it``40%`(() => {}),
       say`Both columns rise together.`,
-      show`a matching +15 slab joins the deposits block, lifting the cushion without resizing it``25%`(() => {}),
       say`The cushion stays exactly the same.`,
       show`a ruler cut to the cushion's old height slides up beside it and matches it exactly``25%`((s) => {
         const nw = sheet.cushionRuler(0.35, kit.EQUITY);
@@ -222,8 +222,7 @@ export default AulaChapter({
         { sources: [NOTES] },
       ),
       say`The second is illiquidity.`,
-      say`Payments fall due, and`,
-      show`the funding pipe fades; a queue of four payment blocks slides in from the right above the columns``25%`(
+      show`the funding pipe fades; a queue of four payment blocks slides in from the right above the columns``40%`(
         (s) => {
           qY = sheet.top("l") + 0.6;
           queue = m
@@ -244,6 +243,7 @@ export default AulaChapter({
           );
         },
       ),
+      say`Payments fall due, and`,
       say`the cash slice runs out, even though`,
       show`the first two payments leave through the cash slice; with each one the cash slice and the deposits block shrink by the same amount; the cash slice reaches zero and the cushion rides down at the same thickness; the remaining payments turn red``25%`(
         (s) => {
@@ -329,8 +329,7 @@ export default AulaChapter({
         },
       ),
       say`New deposits can keep payments flowing for a while.`,
-      say`They pass through the cash slice and straight out.`,
-      show`a pipe from the right pours dots into the cash slice (a matching deposit slab joins the right column) while a pipe on the left carries payments out (an equal slab leaves)``25%`(
+      show`a pipe from the right pours dots into the cash slice (a matching deposit slab joins the right column) while a pipe on the left carries payments out (an equal slab leaves)``45%`(
         (s) => {
           const top = sheet.top("l") + 0.55;
           const inPath: m.Point[] = [
@@ -369,6 +368,7 @@ export default AulaChapter({
           s.add(outStream);
         },
       ),
+      say`They pass through the cash slice and straight out.`,
       say`The hole stays the same size.`,
       show`the flows keep running; a ruler beside the hole stays exactly the same length``25%`((s) => {
         const holeRuler = kit.ruler(sheet.top("a"), sheet.top("l"), left - w - 0.3, kit.LOSS, 0.14);

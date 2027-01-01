@@ -144,7 +144,7 @@ test(
       "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0021.wav  a-cup-shrinks.ts:21  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0028.wav  a-cup-shrinks.ts:28  0.7 s  Look.
-      <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.5 s  Go.
+      <out>/a-cup-shrinks/L0036.wav  a-cup-shrinks.ts:36  0.5 s  Go.
       <out>/index.html
       4 new sentences, $0.02
       "
@@ -152,7 +152,7 @@ test(
     expect(spoken.asked).toHaveLength(5);
     const wavs = [...files].filter(([file]) => file.endsWith(".wav"));
     expect(wavs.map(([file]) => file).toSorted()).toEqual(
-      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0029.wav", "intro/title.wav"].toSorted(),
+      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0036.wav", "intro/title.wav"].toSorted(),
     );
     for (const [, wav] of wavs) expect(wav.readUInt32LE(24)).toBe(48_000);
     // Each sentence is in the asset cache, by the name that a build and an export look for.
@@ -218,7 +218,7 @@ test(
     await changeChapter(chapter, 'import clip from "./no.mp4";\n', clip);
     const spoken = await made.speak(made.url, "1", "--video", SHORT);
     expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
-    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029.wav", "L0030.wav", "index.html"]);
+    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029.wav", "L0037.wav", "index.html"]);
     // A chapter whose text cannot be read, and one with a sentence that cannot be spoken, next to the good one.
     const source = await fs.readFile(chapter, "utf8");
     const other = (id: string, code: string) =>
@@ -237,7 +237,7 @@ test(
       "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0022.wav  a-cup-shrinks.ts:22  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.7 s  Look.
-      <out>/a-cup-shrinks/L0030.wav  a-cup-shrinks.ts:30  0.5 s  Go.
+      <out>/a-cup-shrinks/L0037.wav  a-cup-shrinks.ts:37  0.5 s  Go.
       <out>/index.html
       no-text.ts
         27:42 error[thrown]: no items

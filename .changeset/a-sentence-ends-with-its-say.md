@@ -24,7 +24,7 @@ say`for example loans, with a slice of cash on top.`,
 
 | Before | Now |
 | --- | --- |
-| `say` with two sentences | Two `say` items. The times of the moves do not change |
+| `say` with two sentences | Two `say` items. A move starts with the `say` above it: put the `show` below the `say` with its first word |
 | `e.g.`, `etc.`, `Mr. Lee`, `No. 5` | `for example`, `et cetera`, `Mister Lee`, `number 5` |
 | `U.S.`, `J. Smith` | `US`, `J Smith` |
 | `9:30 a.m.` | `9:30 am` |

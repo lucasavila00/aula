@@ -20,8 +20,8 @@ export default AulaChapter({
       }),
       paragraph(),
       say`GB is Great Britain.`,
+      show`the box and the word stay``85%`(() => {}),
       say`Pronounce comes first, and here the file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.`,
-      show`the box and the word stay``25%`(() => {}),
     ];
   },
 });

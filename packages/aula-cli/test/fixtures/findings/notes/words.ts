@@ -15,9 +15,9 @@ export default AulaChapter({
     }),
     paragraph({}, {}),
     say`Then Vrelkin's file is 4 GB, and the code in GB is short.`,
-    say`The engine is vello.`,
     show`the square stays``25%`((s) => {
       s.wait(1);
     }),
+    say`The engine is vello.`,
   ],
 });

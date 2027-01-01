@@ -10,10 +10,10 @@ export default AulaChapter({
     return [
       paragraph(),
       say`The kit puts its logo on each card.`,
-      say`The line stays on the screen while the viewer reads it.`,
-      show`a line of text in the kit's font fades in``25%`((s) => {
+      show`a line of text in the kit's font fades in``50%`((s) => {
         s.play(m.FadeIn(line));
       }),
+      say`The line stays on the screen while the viewer reads it.`,
     ];
   },
 });

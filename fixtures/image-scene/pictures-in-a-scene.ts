@@ -38,10 +38,10 @@ export default AulaChapter({
 
       paragraph(),
       say`A GIF shows its first frame.`,
-      say`A picture can also come from an SVG.`,
-      show`a GIF badge and an SVG diagram fade in on the right``50%`((s) => {
+      show`a GIF badge and an SVG diagram fade in on the right``90%`((s) => {
         s.play(m.FadeIn(badge), m.FadeIn(diagram));
       }),
+      say`A picture can also come from an SVG.`,
     ];
   },
 });
