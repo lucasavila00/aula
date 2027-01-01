@@ -12,6 +12,10 @@
     "openssl",
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
+    // The sound bench plays and records with the tools of PulseAudio.
+    "pacat",
+    "pactl",
+    "parec",
   ],
   "workspaces": {
     // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so

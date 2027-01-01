@@ -2,8 +2,8 @@
 // It needs a PulseAudio server whose default sink plays nothing, and it takes all the processors: run it in CI
 // (.github/workflows/sound-bench.yml), not on a computer where a person works.
 //
-//   node sound-bench/bench.ts <folder of the sounds> load   1 minute each: the page twice, a native player, and Web Audio
-//   node sound-bench/bench.ts <folder of the sounds> sync   the picture and the sound in each browser, and two references
+//   node sound-bench/bench.ts <file of the sounds> load   1 minute each: the page twice, a native player, and Web Audio
+//   node sound-bench/bench.ts <file of the sounds> sync   the picture and the sound in each browser, and two references
 //
 // The native player and the two references are the controls: a fault that they have too is of the sound server or of the
 // recorder.
@@ -19,8 +19,14 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { build } from "rolldown";
 
-const [folder = "", mode = ""] = process.argv.slice(2);
+const [file = "", mode = ""] = process.argv.slice(2);
 const RATE = 48_000;
+/** The sounds that the example `bench-sounds` of crates/aula-sound printed. */
+const [tone = "", marked = ""] = readFileSync(file, "utf8").split("\n");
+const SOUNDS = new Map([
+  ["/tone.mp4", Buffer.from(tone, "hex")],
+  ["/marks.mp4", Buffer.from(marked, "hex")],
+]);
 const SINK = execFileSync("pactl", ["get-default-sink"], { encoding: "utf8" }).trim();
 
 const { output: bundle } = await build({
@@ -37,7 +43,7 @@ const server = createServer((request, response) => {
   } else if (path === "/page.js") {
     response.setHeader("Content-Type", "text/javascript");
     response.end(bundle[0].code);
-  } else response.end(path.endsWith(".mp4") ? readFileSync(join(folder, path.slice(1))) : "");
+  } else response.end(SOUNDS.get(path));
 }).listen(0, "127.0.0.1");
 await once(server, "listening");
 const address = server.address();
@@ -161,7 +167,11 @@ const inFirefox = (query: string) => async () => {
 
 const native = () => {
   const format = ["--format=float32le", `--rate=${String(RATE)}`, "--channels=1", "--latency-msec=400"];
-  const player = spawn("pacat", ["--raw", "-d", SINK, ...format, join(folder, "tone.f32")], { stdio: "inherit" });
+  const player = spawn("pacat", ["--raw", "-d", SINK, ...format], { stdio: ["pipe", "inherit", "inherit"] });
+  const samples = Float32Array.from({ length: 120 * RATE }, (_, i) => 0.3 * Math.sin((2 * Math.PI * (i % 48)) / 48));
+  // It ends when the run stops the player.
+  player.stdin.on("error", () => undefined);
+  player.stdin.write(new Uint8Array(samples.buffer));
   return Promise.resolve(() => Promise.resolve(player.kill()));
 };
 
@@ -283,5 +293,5 @@ if (mode === "load") {
   await picture("Firefox", firefox);
   await picture("Chromium", chromium);
   await picture("WebKit", webkit);
-} else throw new Error("give the folder of the sounds, and load or sync");
+} else throw new Error("give the file of the sounds, and load or sync");
 server.close();

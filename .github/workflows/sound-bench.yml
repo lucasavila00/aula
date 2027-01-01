@@ -44,7 +44,7 @@ jobs:
       - uses: ./.github/actions/playwright
         with:
           browsers: ${{ matrix.mode == 'load' && 'firefox' || 'chromium firefox webkit' }}
-      - run: mkdir -p "$RUNNER_TEMP/sounds" && cargo run --release --locked -p aula-sound --example bench-sounds "$RUNNER_TEMP/sounds"
+      - run: cargo run --release --locked -p aula-sound --example bench-sounds > "$RUNNER_TEMP/sounds"
       # The sound server goes before the load, so a gap is of the page.
       - run: pactl info && ps -C pulseaudio -L -o tid= | xargs sudo renice -n -15 -p
       - run: node sound-bench/bench.ts "$RUNNER_TEMP/sounds" "$MODE"
