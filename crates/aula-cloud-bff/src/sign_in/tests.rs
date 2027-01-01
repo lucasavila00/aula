@@ -730,6 +730,8 @@ async fn the_first_sign_in_takes_the_language_of_the_browser() {
         assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
         server.person_of(newest(server).await).await.language
     };
+    // Ana has no account yet.
+    install.sql("TRUNCATE people CASCADE").await;
     let login = open(server, "/login", "").await;
     assert_eq!(comes_back(&login, "es-MX,es;q=0.9").await, NarrationLanguage::Es);
     let login = open(server, "/login", "").await;

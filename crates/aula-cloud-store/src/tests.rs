@@ -486,7 +486,7 @@ async fn the_migration_gives_each_person_their_settings() {
     let databases = Databases::new().await;
     let url = databases.url("062");
     let mut old = empty_database(&url).await;
-    sqlx::migrate!().run_to(17, &mut old).await.unwrap();
+    sqlx::migrate!().run_to(18, &mut old).await.unwrap();
     let rows = "
         INSERT INTO people (id, email, code_mode) VALUES
           ('ana', 'ana@example.com', TRUE), ('bruno', 'bruno@example.com', FALSE);

@@ -4,7 +4,6 @@
 use aula_cloud_contract::{PageOf, PersonRow};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, record_of_org};
-use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::done_by;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;

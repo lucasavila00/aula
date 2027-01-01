@@ -231,7 +231,7 @@ impl Install {
         config(self._databases.url("054"), &self._bucket, git_build_url)
     }
 
-    async fn sql(&self, text: &'static str) {
+    pub async fn sql(&self, text: &'static str) {
         sqlx::raw_sql(text).execute(&self.server.store.database).await.unwrap();
     }
 
