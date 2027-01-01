@@ -27,7 +27,7 @@ fn failed((status, page): (StatusCode, Value), url: &str, user: Option<&str>) {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{page}");
     assert_eq!((&page["component"], &page["url"]), (&json!("Error"), &json!(url)));
     let props = &page["props"];
-    assert_eq!((&props["status"], &props["message"]), (&json!(500), &json!(SAID)));
+    assert_eq!((&props["status"], &props["refusal"]), (&json!(500), &json!(Refusal::Failed)));
     assert_eq!(props["back"], "/acme/projects/finance/drafts?a=1");
     assert_eq!(props["bar"]["user"], json!(user));
 }
@@ -100,8 +100,8 @@ async fn a_change_that_another_one_overtakes_says_to_try_again() {
         .await;
     let money = json!({ "name": "Money", "address": "money" });
     let (status, page) = install.act("project/create", money.clone()).await;
-    let says = "another change came at the same time, and nothing of this one is kept: try again";
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::CONFLICT, &json!(says)));
+    let why = json!(Refusal::Overtaken);
+    assert_eq!((status, &page["props"]["refusal"]), (StatusCode::CONFLICT, &why));
     // Nothing of it is there: the person tries again.
     install.sql("DROP FUNCTION overtaken CASCADE").await;
     assert_eq!(install.act("project/create", money).await.0, StatusCode::SEE_OTHER);

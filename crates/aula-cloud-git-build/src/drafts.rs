@@ -2,6 +2,7 @@
 
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON, first_build, is_draft};
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
@@ -168,7 +169,7 @@ impl GitBuild {
         branch: &str,
         commit: &CommitId,
         person: &PersonId,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         let mut change = self.store.database.begin().await?;
         projects::lock(&mut change, project).await?;
         if let Err(why) = self.git.close(project, branch, commit).await? {

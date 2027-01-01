@@ -1,11 +1,12 @@
 //! The page of the people, only for an admin: each member of the organization, with their role. And its actions.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     AddMember, AddMemberErrors, KNOWN_EMAILS, KnownEmails, ListQuery, OrgPath, PEOPLE, PeopleProps,
-    PersonRow, RemoveMember, SetRole,
+    PersonRow, Refusal, RemoveMember, SetRole,
 };
 use aula_cloud_rules::{Right, Role};
-use aula_inertia::{Reply, Request, failure, page_again, redirect};
+use aula_inertia::{Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use axum::{Json, extract};
@@ -61,7 +62,7 @@ pub async fn set_role(
     app.server.set_role(&allowed, &person, role).await?;
     // The person can change their own role: this reads it again.
     let member = app.server.member(&view.member.org, &view.member.person).await?;
-    let member = member.ok_or_else(|| missing("not found"))?;
+    let member = member.ok_or_else(|| missing(Refusal::NotFound))?;
     if !member.role.has(Right::ChangeRoles) {
         return Ok(redirect(home(&member.org.address)));
     }
@@ -88,17 +89,14 @@ pub async fn add(
     AddMember { email, role, q }: AddMember,
 ) -> Result<Reply, Reply> {
     if role == Role::Owner {
-        return Err(failure(StatusCode::BAD_REQUEST, "an organization has one owner"));
+        return Err(failure(StatusCode::BAD_REQUEST, Refusal::WrongRequest));
     }
     // As the email of a sign-in.
     let email = email.trim().to_lowercase();
     let refused = match app.server.add_member(&allowed, &email, role).await? {
         Added::Joined => None,
-        Added::IsMember => Some(format!("{email} is a member. Change the role in the list.")),
-        Added::NoAccount => Some(
-            "Nobody with this email has signed in. Ask them to sign in first, then add them."
-                .to_owned(),
-        ),
+        Added::IsMember => Some(Refusal::IsMember { email: email.clone() }),
+        Added::NoAccount => Some(Refusal::NoAccount),
     };
     let page = page_with(&view, &allowed, q, |row| row.email == email).await?;
     Ok(match refused {

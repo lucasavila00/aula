@@ -1,7 +1,8 @@
 //! The page Settings of a person, from the profile menu. `crate::person_settings` has the rows.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{PERSON_SETTINGS, PersonSettingsProps, SetCodeMode, SetLanguage};
-use aula_inertia::{Reply, Request, redirect};
+use aula_inertia::{Request, redirect};
 
 use super::WebApp;
 use super::view::{bar_of_person, page_head};

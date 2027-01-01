@@ -484,7 +484,7 @@ test("when the server refuses the next video, the page is the error page, with n
   await expect(player.locator(".slides")).toBeVisible();
   await page.keyboard.press("End");
   await player.locator(".end-screen").getByRole("link", { name: next.title }).click();
-  await expect(page.getByText(errorNotFound.message)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Error 404" })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 

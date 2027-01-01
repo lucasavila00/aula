@@ -16,7 +16,7 @@ import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } 
 import { LostIssues } from "./issues.tsx";
 import { PageButton } from "./page-button.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
-import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
+import { playlistPrompts, promptProject, promptVideo, videoPrompts } from "./prompts.ts";
 import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
@@ -172,7 +172,7 @@ export function PlaylistRows({
   readonly headingLevel: 2 | 3;
 }) {
   const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.localId, video.lostIssues]));
-  const project = codeMode ? `${quoted(name)} (address: ${org}/${address})` : quoted(name);
+  const project = promptProject(strings, name, codeMode ? `${org}/${address}` : null);
   return (
     <Playlists
       playlists={(shown ?? playlists.map((playlist) => ({ playlist, videos: playlist.videos }))).map(
@@ -202,22 +202,21 @@ export function PlaylistRows({
       )}
       renderMenu={(one, video) => {
         if (!rights.includes("push")) return null;
-        const playlist = `the playlist ${quoted(one.title)}`;
         const all = playlists.find((_, at) => one.id === `${address}-${String(at)}`);
-        const last = quoted(all?.videos.at(-1)?.title ?? "");
+        const last = all?.videos.at(-1)?.title ?? "";
         return video == null ? (
           <PromptMenu
             capabilities={capabilities}
-            name={`the playlist ${one.title}`}
-            prompts={PLAYLIST_PROMPTS}
-            names={{ project, it: playlist, last }}
+            strings={strings}
+            label={fill(strings.prompts.playlist.more, { name: one.title })}
+            prompts={playlistPrompts(strings, { project, playlist: one.title, last })}
           />
         ) : (
           <PromptMenu
             capabilities={capabilities}
-            name={`the video ${video.title}`}
-            prompts={VIDEO_PROMPTS}
-            names={{ project, it: `the video ${quoted(video.title)} of ${playlist}`, last }}
+            strings={strings}
+            label={fill(strings.prompts.ofVideo.more, { name: video.title })}
+            prompts={videoPrompts(strings, { project, it: promptVideo(strings, video.title, { playlist: one.title }) })}
           />
         );
       }}

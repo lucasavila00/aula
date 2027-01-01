@@ -1,7 +1,8 @@
 //! The page of the activity: the actions of all the projects of the organization, and those of an admin in no project.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{ActivityProps, ActivityQuery, ActivityView, OrgPath};
-use aula_inertia::{Reply, Request};
+use aula_inertia::Request;
 
 use super::WebApp;
 use super::view::{View, page_head};

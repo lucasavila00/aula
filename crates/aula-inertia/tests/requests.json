@@ -694,6 +694,55 @@
     }
   },
   {
+    "name": "failure: the document of the error page for a browser that opens a page",
+    "method": "POST",
+    "path": "/actions/recipe/publish?reply=failure",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "Referer": "https://app.example/kitchens/r/recipes/soup/x",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Sec-Fetch-Dest": "document"
+    },
+    "body": {
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
+    },
+    "answer": {
+      "status": 422,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Error\",\"props\":{\"errors\":{},\"message\":\"no\",\"status\":422},\"url\":\"/kitchens/r/recipes/soup/x\",\"version\":\"1\"}</html>"
+    }
+  },
+  {
+    "name": "failure: text for a frame",
+    "method": "POST",
+    "path": "/actions/recipe/publish?reply=failure",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "Referer": "https://app.example/kitchens/r/recipes/soup/x",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Sec-Fetch-Dest": "iframe"
+    },
+    "body": {
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
+    },
+    "answer": {
+      "status": 422,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no"
+    }
+  },
+  {
     "name": "an error of Rust: the error page for a visit, at the page that sent the action",
     "method": "POST",
     "path": "/actions/recipe/publish?reply=fault",

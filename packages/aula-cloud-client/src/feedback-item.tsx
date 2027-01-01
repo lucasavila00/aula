@@ -214,7 +214,7 @@ function Menu({ menu: { name, items } }: { readonly menu: NonNullable<Feedback["
   const more = useRef<HTMLButtonElement>(null);
   return (
     <span className="-my-1 -mr-2 flex flex-none self-start">
-      <MoreMenu name={name} button={more}>
+      <MoreMenu label={`More about ${name}`} button={more}>
         {items.map((item) => (
           <DropdownMenu.Item key={item.name} onClick={() => item.onClick(more.current)}>
             {item.name}

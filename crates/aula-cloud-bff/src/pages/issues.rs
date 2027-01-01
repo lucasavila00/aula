@@ -1,9 +1,10 @@
 //! The Issues tab of a project: the issues on all its videos. And that of the home page: the open issues of all the projects.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     IssueView, IssuesProps, IssuesQuery, ListQuery, OrgIssuesProps, OrgPath, ProjectPath,
 };
-use aula_inertia::{Reply, Request};
+use aula_inertia::Request;
 
 use super::WebApp;
 use super::projects::head_of;

@@ -208,7 +208,7 @@ async fn renewed(server: &Arc<Server>, sign_in: i64) -> Result<(), OAuthError> {
         Renewed::Unavailable => Err(OAuthError::Refused {
             status: StatusCode::SERVICE_UNAVAILABLE,
             code: "temporarily_unavailable",
-            description: server.try_again().to_string(),
+            description: server.issuer_is_down().to_string(),
             challenge: None,
         }),
     }

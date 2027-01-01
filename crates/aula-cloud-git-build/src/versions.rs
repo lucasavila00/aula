@@ -3,8 +3,7 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_git::Version;
-use aula_cloud_rules::drafts::NO_DRAFT;
-use aula_cloud_rules::publish::{PublishFacts, not_publishable};
+use aula_cloud_rules::publish::{DraftRefusal, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
@@ -22,7 +21,10 @@ use crate::drafts::person_with;
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
     /// ([`not_publishable`], or a refusal of git).
-    pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
+    pub(crate) async fn publish(
+        &self,
+        asked: Publish,
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         let Publish { repository, draft, commit, email } = asked;
         let project = ProjectId::of(repository);
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
@@ -36,7 +38,7 @@ impl GitBuild {
         // publish waits until this version has its rows.
         projects::lock(&mut change, &project).await?;
         let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
-            return Ok(Err(NO_DRAFT.to_owned()));
+            return Ok(Err(DraftRefusal::NoDraft));
         };
         let facts = PublishFacts {
             version: row.version.as_ref().map(|(number, _)| *number),
@@ -47,7 +49,7 @@ impl GitBuild {
             open_comments: open_comments(&mut *change, &project, &draft).await?,
         };
         if let Some(why) = not_publishable(&facts) {
-            return Ok(Err(why.to_string()));
+            return Ok(Err(why));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
         // While a draft is closed, another publish can delete its link ids, and another project can take them. A push that opens
@@ -55,7 +57,7 @@ impl GitBuild {
         let taken = taken_link_ids(&mut change, &project, &site).await?;
         if !taken.is_empty() {
             let errors: Vec<_> = taken.iter().map(Finding::to_string).collect();
-            return Ok(Err(errors.join("\n")));
+            return Ok(Err(DraftRefusal::LinkIdTaken { errors: errors.join("\n") }));
         }
         // An error of the bucket comes before git changes.
         let drafts = self.link_ids_of_drafts(&mut change, &project).await?;

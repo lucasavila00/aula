@@ -10,6 +10,7 @@ import type {
   BranchProps,
   CodeChanges,
   Check,
+  DraftRefusal,
   CommitProps,
   Info,
   LogLine,
@@ -973,15 +974,10 @@ const commitPage = (at: Place): CommitProps => {
   return isPassed ? commitWith(changesOf(draft, "commit"), page) : page;
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-rules`). */
-const notPublishable = (check: Check | null | undefined): string | null | undefined => {
-  if (check == null || isActive(check)) {
-    return "the videos of the draft are not ready yet: publish the draft when they are";
-  }
+const notPublishable = (check: Check | null | undefined): DraftRefusal | null | undefined => {
+  if (check == null || isActive(check)) return { code: "notReady" };
   if (check.state === "passed") return null;
-  if (check.state === "stopped") {
-    return "the videos of the draft are not ready: press Retry, and publish the draft when they are";
-  }
-  return "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
+  return { code: check.state === "stopped" ? "notBuilt" : "failed" };
 };
 /** The page of a draft when `commit` was its newest commit. */
 const draftPage = (at: Place): BranchProps => {
@@ -1227,7 +1223,7 @@ export const draftClosedPlain: BranchProps = {
   ...draftStoppedPlain,
   state: "closed",
   closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
-  notPublishable: "the draft is closed: it opens again when your agent changes it",
+  notPublishable: { code: "closed" },
 };
 /** Seven revisions with code mode off: ready, failed and stopped ones, and one that is not ready. */
 export const draftManyRevisionsPlain = plainDraft(draftPage(passedLast));

@@ -80,7 +80,7 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
     };
     let access = match server.git_access(org.as_ref(), address, token).await {
         Ok(access) => access,
-        Err(failure) => return refuse(&failure.told().1),
+        Err(failure) => return refuse(&failure.told().1.to_string()),
     };
     let (project, member) = match access {
         Access::Granted(granted) => *granted,
@@ -89,27 +89,27 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
                 "the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address \"{named}\", then run: {set_token}"
             ));
         }
-        Access::Unknown => return refuse(&server.try_again().to_string()),
+        Access::Unknown => return refuse(&server.issuer_is_down().to_string()),
     };
     // Git asks for the refs before it sends the commits, so a refused push sends nothing.
     if exchange.service == Service::ReceivePack {
         // The role can change after the person got the token. A reader still clones with it.
         if let Err(why) = member.allow(Right::Push) {
-            return refuse(&why);
+            return refuse(&why.to_string());
         }
         if let Err(why) = takes_new_work(&project) {
-            return refuse(&why);
+            return refuse(&why.to_string());
         }
         match no_build(server, &server.store.settings.now(), &member.person).await {
             Ok(None) => {}
-            Ok(Some(why)) => return refuse(&why),
-            Err(failure) => return refuse(&failure.told().1),
+            Ok(Some(why)) => return refuse(&why.to_string()),
+            Err(failure) => return refuse(&failure.told().1.to_string()),
         }
     }
     let rest = uri.path().split_once(".git/").map_or("", |(_, rest)| rest);
     match server.git.git(&project.id, rest, &member.person, request).await {
         Ok(answer) => forwarded(answer),
-        Err(failure) => refuse(&failure.told().1),
+        Err(failure) => refuse(&failure.told().1.to_string()),
     }
 }
 

@@ -1,5 +1,6 @@
 //! The tools `list`, `project` and `draft`: the whole text of each. And an argument that a tool does not have.
 
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::SiteFile;
 use aula_contract::TEXTS;
 use axum::http::StatusCode;
@@ -243,8 +244,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     // The base of this draft is not the newest version.
     install.same_line("ana/rates", "1 video added, 1 removed, 1 changed, 1 unchanged.", 3).await;
     let (_, page) = install.page("/acme/projects/finance/drafts/ana/rates").await;
-    let why = page["notPublishable"].as_str().unwrap();
-    assert!(why.starts_with("version 2 is not in this draft: "), "{why}");
+    assert_eq!(page["notPublishable"], json!(DraftRefusal::Missing { version: 2 }));
     let says = install.says("draft", of("ana/theme")).await;
     assert!(says.starts_with(&format!("{of_theme}  published as version 2\n")), "{says}");
 

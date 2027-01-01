@@ -214,7 +214,7 @@ async fn with_access(
             }
         }
         Access::Denied => text(StatusCode::FORBIDDEN, denied),
-        Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
+        Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.issuer_is_down()),
     })
 }
 

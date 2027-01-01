@@ -16,9 +16,10 @@
 //! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     ClosedIssues, DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, PageHead, ProjectPath,
-    REVISION_VIDEO, RevisionVideoPath, RevisionVideoQuery, SITE_FILE, Share, SiteFilePath,
+    REVISION_VIDEO, Refusal, RevisionVideoPath, RevisionVideoQuery, SITE_FILE, Share, SiteFilePath,
     TopBarData, TopBarDraft, TopBarUp, VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath,
     VideoProps, VideoQuery, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
@@ -28,7 +29,7 @@ use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow, ShownBuild, StoredRevision, StoredVersion};
 use aula_contract::{ListedVideo, SiteVideo, SnapshotVideo, VideoPlaylist, chapter_number};
-use aula_inertia::{Reply, Request, page_here};
+use aula_inertia::{Request, page_here};
 use axum::http::HeaderMap;
 
 use super::changes::base_of;
@@ -63,7 +64,7 @@ pub async fn watch(
         }
         Visitor::Person(view) => {
             let asked = VideoAt::published(&view.server, &path, &view.member.reader()).await?;
-            video_page(&view, &request, &asked.map_err(no_video)?, &query).await
+            video_page(&view, &request, &asked.map_err(missing)?, &query).await
         }
     }
 }
@@ -78,7 +79,7 @@ pub async fn of_revision(
 ) -> Result<VideoProps, Reply> {
     let asked = VideoAt::of_revision(&view.server, &path, &view.member.reader()).await?;
     let query = VideoQuery { at: query.at, ..VideoQuery::default() };
-    video_page(&view, &request, &asked.map_err(no_video)?, &query).await
+    video_page(&view, &request, &asked.map_err(missing)?, &query).await
 }
 
 /// The video of a version.
@@ -90,7 +91,7 @@ pub async fn of_version(
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
     let asked = VideoAt::of_version(&view.server, &path, &view.member.reader()).await?;
-    video_page(&view, &request, &asked.map_err(no_video)?, &query).await
+    video_page(&view, &request, &asked.map_err(missing)?, &query).await
 }
 
 /// The video of a video link, in a project that the person can read.
@@ -131,9 +132,6 @@ impl VideoOf {
     }
 }
 
-/// Why a link names no video. `None`: its link id or its project does not exist for the reader.
-pub type NoVideo = Option<String>;
-
 /// The path of a video link.
 pub enum VideoLink {
     Published(WatchPath),
@@ -166,7 +164,7 @@ impl VideoAt {
         server: &Server,
         link: &VideoLink,
         reader: &Reader,
-    ) -> Result<Result<Self, NoVideo>, Failure> {
+    ) -> Result<Result<Self, Refusal>, Failure> {
         match link {
             VideoLink::Published(path) => Self::published(server, path, reader).await,
             VideoLink::Revision(path) => Self::of_revision(server, path, reader).await,
@@ -179,7 +177,7 @@ impl VideoAt {
         server: &Server,
         path: &WatchPath,
         reader: &Reader,
-    ) -> Result<Result<Self, NoVideo>, Failure> {
+    ) -> Result<Result<Self, Refusal>, Failure> {
         let row = sqlx::query!(
             r#"SELECT l.project AS "project: ProjectId", a.address AS "address: Address"
                FROM link_ids l
@@ -189,12 +187,14 @@ impl VideoAt {
             path.link_id,
         );
         let Some(row) = row.fetch_optional(&server.store.database).await? else {
-            return Ok(Err(None));
+            return Ok(Err(Refusal::NoVideo));
         };
         let published = server.video_of_link(&row.project, &path.link_id).await?;
-        let Some((Passed { build, .. }, video)) = published else { return Ok(Err(None)) };
+        let Some((Passed { build, .. }, video)) = published else {
+            return Ok(Err(Refusal::NoVideo));
+        };
         let project = server.readable(row.address.as_str(), reader).await?;
-        let Some(project) = project else { return Ok(Err(None)) };
+        let Some(project) = project else { return Ok(Err(Refusal::NoVideo)) };
         let href = watch_href(&project, &path.link_id);
         let commit = CommitId::parse(&build.commit).ok_or("a build has no commit")?;
         Ok(Ok(Self { project, of: VideoOf::Published(commit), local_id: video.id, href }))
@@ -205,16 +205,18 @@ impl VideoAt {
         server: &Server,
         path: &RevisionVideoPath,
         reader: &Reader,
-    ) -> Result<Result<Self, NoVideo>, Failure> {
+    ) -> Result<Result<Self, Refusal>, Failure> {
         let RevisionVideoPath { address, revision: number, local_id, branch, .. } = path;
-        let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
+        let Some(project) = server.readable(address, reader).await? else {
+            return Ok(Err(Refusal::NoVideo));
+        };
         let Some(draft) = records::draft(&server.store.database, &project.id, branch).await? else {
-            return Ok(Err(Some("no draft at this link".to_owned())));
+            return Ok(Err(Refusal::NoDraft));
         };
         let revisions = server.store.revisions(&project.id, branch).await?;
         let mut revisions = revisions.into_iter().map(|(revision, _)| revision);
         let Some(revision) = revisions.find(|revision| revision.number == *number) else {
-            return Ok(Err(Some(format!("No revision {number} in this draft."))));
+            return Ok(Err(Refusal::NoRevision { number: *number }));
         };
         let href = revision_href(&project, branch, *number, local_id);
         let of = VideoOf::Revision { draft: Box::new(draft), revision };
@@ -226,12 +228,14 @@ impl VideoAt {
         server: &Server,
         path: &VersionVideoPath,
         reader: &Reader,
-    ) -> Result<Result<Self, NoVideo>, Failure> {
+    ) -> Result<Result<Self, Refusal>, Failure> {
         let VersionVideoPath { address, version: number, local_id, .. } = path;
-        let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
+        let Some(project) = server.readable(address, reader).await? else {
+            return Ok(Err(Refusal::NoVideo));
+        };
         let versions = server.store.versions(&project.id).await?;
         let Some(version) = versions.into_iter().find(|version| version.number == *number) else {
-            return Ok(Err(Some(format!("{address} has no version {number}"))));
+            return Ok(Err(Refusal::NoVersion { address: address.clone(), number: *number }));
         };
         let href = version_href(&project, *number, local_id);
         Ok(Ok(Self { project, of: VideoOf::Version(version), local_id: local_id.clone(), href }))
@@ -280,11 +284,6 @@ fn version_href(project: &Project, version: i64, video: &str) -> String {
     let ProjectPath { org, address } = path_of(project);
     let path = VersionVideoPath { org, address, version, local_id: video.to_owned() };
     VERSION_VIDEO.href(&path, &VideoQuery::default())
-}
-
-/// The answer of a page whose link names no video.
-fn no_video(why: NoVideo) -> Reply {
-    missing(why.unwrap_or_else(|| "no video at this link".to_owned()))
 }
 
 /// The page of a stranger: the one video that the link id opens. Only for a listed project, it has the way up to the
@@ -336,7 +335,7 @@ async fn video_page(
     let VideoAt { project, of, local_id, .. } = asked;
     let ProjectPath { org, address } = path_of(project);
     let Passed { build, id: hash, site } = shown_build(view, project, of.commit()).await?;
-    let known = site.video(local_id).ok_or_else(|| no_video(None))?;
+    let known = site.video(local_id).ok_or_else(|| missing(Refusal::NoVideo))?;
     let said = server.said(known).await?;
     let bar = bar_of(view, project, of, known).await?;
     let player = |id: &str| {
@@ -427,22 +426,16 @@ async fn shown_build(view: &View, project: &Project, commit: &CommitId) -> Resul
     let build = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => build,
         ShownBuild::Active(_) => {
-            return Err(missing(
-                "the video is being prepared: open this link again in a few minutes",
-            ));
+            return Err(missing(Refusal::VideoIsPrepared));
         }
         ShownBuild::Ended(_) => {
-            return Err(missing(
-                "the video could not be prepared: the page of its draft says what to do",
-            ));
+            return Err(missing(Refusal::VideoFailed));
         }
         ShownBuild::None if view.server.will_build(project, commit).await? => {
-            return Err(missing(
-                "the video waits for its turn: open this link again in a few minutes",
-            ));
+            return Err(missing(Refusal::VideoWaits));
         }
         ShownBuild::None => {
-            return Err(missing("the video is not ready: ask your agent to look at its draft"));
+            return Err(missing(Refusal::VideoNotReady));
         }
     };
     let passed = view.server.passed(Some(build)).await?;

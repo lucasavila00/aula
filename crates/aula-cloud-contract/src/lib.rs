@@ -25,6 +25,7 @@
 //! | The props of each page, for example `ProjectProps`, with their parts | What the server sends and a page shows | The response schemas of an OpenAPI file |
 //! | `PageOf`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
 //! | The body of each action, for example `CreateOrg`, and the errors of the forms | What the web app sends, and what a form shows after a refusal | The request schemas of an OpenAPI file |
+//! | `Refusal` | Why the server did not do what a person or their agent asked, as a code with its values. The web app has the text of each code in each language, and the English text here is for an agent | The problem types of RFC 9457 |
 //! | `Shown`, `Watched` | What a card in a chat shows: it is a page in the frame of another program, and the tools `show` and `watch` give it its data | |
 //! | `code_key` | The name under which the browser keeps the changed files between two commits. The server reads it in a request, and then does not send them again | The key of a query of TanStack Query |
 //! | `typescript` | The text of the TypeScript file | `openapi-typescript` |
@@ -66,6 +67,7 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
@@ -80,11 +82,13 @@ use ts_rs::TS;
 
 mod access;
 mod paths;
+mod refusal;
 mod routes;
 mod typescript;
 
 pub use access::*;
 pub use paths::*;
+pub use refusal::Refusal;
 pub use routes::*;
 pub use typescript::typescript;
 
@@ -1180,13 +1184,13 @@ data! {
     }
     /// Why the server did not add a person.
     pub struct AddMemberErrors {
-        pub email: String,
+        pub email: Refusal,
     }
     /// Why the server refused the settings of the install: a text for each wrong field.
     pub struct InstallSettingsErrors(pub BTreeMap<InstallSetting, String>);
     /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
-        pub text: String,
+        pub text: Refusal,
     }
 
     // What a commit changes.
@@ -1903,11 +1907,21 @@ data! {
         /// All the comments on the draft, the oldest first. An open one stops Publish.
         pub comments: Vec<Comment>,
         /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
-        pub not_publishable: Option<String>,
-        /// Which action was refused, and why: "Publish refused: …", or null.
-        pub refused: Option<String>,
+        pub not_publishable: Option<DraftRefusal>,
+        /// The action that was refused, or null.
+        pub refused: Option<RefusedAction>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
+    }
+    /// An action on a draft that was refused, and why.
+    pub struct RefusedAction {
+        pub action: DraftAction,
+        pub why: DraftRefusal,
+    }
+    /// What a person does with a draft.
+    pub enum DraftAction {
+        Publish,
+        Close,
     }
     /// The commits of a branch of a project, newest first.
     pub struct CommitsProps {
@@ -2386,20 +2400,20 @@ data! {
     /// verified), the host that gets the tokens, whether that host is this computer, and the handle that
     /// the form sends back. The page has no path in the table.
     pub struct AuthorizeProps {
-        pub client: String,
+        /// The name that the client gave itself. Null: it gave none.
+        pub client: Option<String>,
         pub redirect_host: String,
         pub local: bool,
         pub handle: String,
         /// The language of the person, or of the browser with no sign-in.
         pub language: NarrationLanguage,
     }
-    /// An error answer of the app: the HTTP status and the message. The page of an error that nobody expected is this one
-    /// too: its message says that the log of the server has the error.
+    /// An error answer of the app: the HTTP status, and why. The page of an error that nobody expected is this one too.
     pub struct ErrorProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub status: u16,
-        pub message: String,
+        pub refusal: Refusal,
         /// The path of the page that the person came from. Null when it is the home page, or not known.
         pub back: Option<String>,
     }

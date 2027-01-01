@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps,
 };
@@ -10,7 +11,7 @@ use aula_cloud_rules::{AgentSetup, InstallSetting};
 use aula_cloud_store::install_activity::{InstallAction, record};
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
-use aula_inertia::{Reply, Request, page_again, redirect};
+use aula_inertia::{Request, page_again, redirect};
 
 use super::WebApp;
 use super::install_admin_panel::head_of_install_admin_panel;

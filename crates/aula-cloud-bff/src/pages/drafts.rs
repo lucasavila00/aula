@@ -1,16 +1,18 @@
 //! The drafts of a project and their commits: the list, the page of a draft, the diff of a video of
 //! it, the commits of a branch, and the page of a commit.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
     CursorQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
-    OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel, VideoDiffProps,
+    OrgPath, ProjectPath, Refusal, RefusedAction, Revision, RunRow, SearchQuery, TopBarLevel,
+    VideoDiffProps,
 };
 use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
-use aula_cloud_rules::publish::{NotPublishable, PublishFacts, not_publishable};
+use aula_cloud_rules::publish::{DraftRefusal, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::{
     Call, CommitsOf, NewestCommits, OneCommit, SquashedBy, VersionCommits,
 };
@@ -20,7 +22,7 @@ use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
     self, Build, DraftRow, ShownBuild, StoredVersion, current, newest,
 };
-use aula_inertia::{Reply, Request, redirect};
+use aula_inertia::{Request, redirect};
 
 use super::WebApp;
 use super::changes::{Before, base_of};
@@ -39,8 +41,6 @@ use crate::server::Server;
 
 /// The most commits of the page of a draft or of a version.
 pub const COMMITS: usize = 30;
-/// What a person reads on the page of the changes of a video whose build did not pass.
-pub const NO_CHANGES: &str = "the changes show when the videos are ready";
 /// The most commits that the page of the commits of a branch shows at a time.
 const ROWS_OF_PAGE: usize = 10;
 
@@ -160,7 +160,7 @@ pub struct DraftNow {
     pub issues: Vec<DraftIssue>,
     /// What `ready` says in the place of each sentence.
     pub comments: Vec<Comment>,
-    pub not_publishable: Option<NotPublishable>,
+    pub not_publishable: Option<DraftRefusal>,
     /// What the first build of the newest revision does.
     pub first_build: Option<FirstBuild>,
 }
@@ -251,7 +251,7 @@ pub async fn draft_page(
     view: &View,
     request: &Request,
     path: &BranchPath,
-    refused: Option<String>,
+    refused: Option<RefusedAction>,
 ) -> Result<BranchProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
@@ -260,7 +260,7 @@ pub async fn draft_page(
         return Err(redirect(project_href(&project)));
     }
     let draft = records::draft(&server.store.database, id, branch).await?;
-    let draft = draft.ok_or_else(|| missing("no draft at this link"))?;
+    let draft = draft.ok_or_else(|| missing(Refusal::NoDraft))?;
     let now = server.draft_now(&project, &draft).await?;
     let (newest, builds) = now.newest()?;
     let mut rows = Vec::new();
@@ -319,7 +319,7 @@ pub async fn draft_page(
         code_changes,
         issues: now.issues,
         comments: now.comments,
-        not_publishable: now.not_publishable.map(|why| why.to_string()),
+        not_publishable: now.not_publishable,
         refused,
         name: draft.name,
         branch: draft.branch,
@@ -341,19 +341,17 @@ pub async fn video(
     }
     let draft = records::draft(&app.server.store.database, &project.id, branch).await?;
     let DraftRow { newest: records::StoredRevision { number, commit: head, .. }, name, .. } =
-        draft.ok_or_else(|| missing("no draft at this link"))?;
+        draft.ok_or_else(|| missing(Refusal::NoDraft))?;
     let versions = app.server.store.versions(&project.id).await?;
     let href = |link_id: &str| Some(video_href(&project, branch, link_id));
     let base = base_of(&app.server, &project, &versions, branch, &head).await?;
     let site = app.server.site_of(&project.id, head.as_str()).await?;
     let link = |video: &str| Some(app.server.revision_link(&project, branch, number, video));
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
-    let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
+    let changes = changes.ok_or_else(|| missing(Refusal::ChangesNotReady))?;
     let videos = view.shown_changes(changes).videos;
     let video = videos.into_iter().find(|video| video.link_id == path.link_id);
-    let video = video.ok_or_else(|| {
-        missing(format!("this draft has no video with the linkId {}", path.link_id))
-    })?;
+    let video = video.ok_or_else(|| missing(Refusal::NoVideo))?;
     Ok(VideoDiffProps {
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_level(&project, level_of(&project, branch, &name)),
@@ -379,7 +377,7 @@ pub async fn commits(
             .await?
             .map(|draft| draft.name),
     };
-    let name = name.ok_or_else(|| missing("no draft at this link"))?;
+    let name = name.ok_or_else(|| missing(Refusal::NoDraft))?;
     let repository = project.id.repository().clone();
     let log = CommitsOf { repository, at: path.branch.clone() };
     let log = server.git.call(log).await?;
@@ -497,7 +495,7 @@ pub async fn commit(
     let repository = project.id.repository().clone();
     let commit = OneCommit { repository, branch: branch.clone(), commit: id.clone() };
     let commit = server.git.call(commit).await?;
-    let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
+    let commit = commit.ok_or_else(|| missing(Refusal::NoCommit))?;
     let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
     let build = match newest(&builds) {

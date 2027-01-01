@@ -2,17 +2,18 @@
 
 use std::collections::HashMap;
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     COMMIT, CommitPath, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps, QueuedRun,
-    RAW_RUN_LOG, RUN_LOG, RunDetail, RunPath, RunProps, RunQuery, RunQueue, RunRow, RunsProps,
-    ShownWarnings, TaskKind, TopBarLevel,
+    RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunPath, RunProps, RunQuery, RunQueue, RunRow,
+    RunsProps, ShownWarnings, TaskKind, TopBarLevel,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_contract::Finding;
-use aula_inertia::{Reply, Request};
+use aula_inertia::Request;
 use chrono::Utc;
 
 use super::WebApp;
@@ -151,7 +152,7 @@ fn milliseconds_of(run: &ListedRun) -> Option<i64> {
 pub async fn at(view: &View, path: &RunPath) -> Result<(Project, ListedRun), Reply> {
     let project = view.project(&path.address).await?;
     let run = view.server.listed_run(&project.id, RunId::of(path.run)).await?;
-    Ok((project, run.ok_or_else(|| missing("no run at this link"))?))
+    Ok((project, run.ok_or_else(|| missing(Refusal::NoRun { run: path.run }))?))
 }
 
 /// The most warnings that the page of a run shows at a time.

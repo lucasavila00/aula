@@ -16,6 +16,7 @@ import type {
   CommitRow,
   CommitsProps,
   DraftState,
+  DraftRefusal,
   ErrorProps,
   DownloadRow,
   DownloadsProps,
@@ -742,13 +743,12 @@ export const branchLongNames: BranchProps = {
   notPublishable: null,
   refused: null,
 };
-const NOT_IN_DRAFT =
-  "version 4 is not in this draft: ask your agent to update the draft, then review its changes again";
+const NOT_IN_DRAFT: DraftRefusal = { code: "missing", version: 4 };
 export const branchPublishRefused: BranchProps = {
   ...branchTypicalWriter,
   waits: null,
   notPublishable: NOT_IN_DRAFT,
-  refused: `Publish refused: ${NOT_IN_DRAFT}`,
+  refused: { action: "publish", why: NOT_IN_DRAFT },
 };
 
 export const branchChanges = draftWith(demoChanges["code-mode"], branchTypicalWriter);
@@ -763,7 +763,7 @@ export const branchOutOfDate: BranchProps = {
 export const branchOutOfDateBuilding: BranchProps = {
   ...branchOutOfDate,
   newest: { ...branchOutOfDate.newest, check: { state: "running", detail: null } },
-  notPublishable: "the videos of the draft are not ready yet: publish the draft when they are",
+  notPublishable: { code: "notReady" },
   changes: null,
 };
 export const branchClosed: BranchProps = {
@@ -772,7 +772,7 @@ export const branchClosed: BranchProps = {
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
   waits: null,
-  notPublishable: "the draft is closed: it opens again when your agent changes it",
+  notPublishable: { code: "closed" },
 };
 // The Commits page.
 const typicalCommits: CommitRow[] = [
@@ -1301,24 +1301,26 @@ export const videoLongNames: VideoProps = {
   takes: "issue",
 };
 
-// An error answer of the app: an Inertia visit gets the Error page with its status and message.
+// An error answer of the app: an Inertia visit gets the Error page with its status and why.
+/** The web app names an error page itself. */
+const errorPage = { ...page(PROJECTS), head: { title: "aula-cloud", description: null } };
 export const errorNotFound: ErrorProps = {
-  ...page(PROJECTS),
+  ...errorPage,
   status: 404,
-  message: "demo-videos has no version 3",
+  refusal: { code: "noVersion", address: "demo-videos", number: 3 },
   back: "/acme/projects/demo-videos/history",
 };
 export const errorConflict: ErrorProps = {
-  ...page(PROJECTS),
+  ...errorPage,
   status: 409,
-  message: "this build cannot run again now: load its page again",
+  refusal: { code: "nothingToRetry" },
   back: "/acme/projects/demo-videos/builds",
 };
 /** An error that nobody expected: the log of the server has it. */
 export const errorUnexpected: ErrorProps = {
-  ...page(PROJECTS),
+  ...errorPage,
   status: 500,
-  message: "aula-cloud failed: its log has the error",
+  refusal: { code: "failed" },
   back: "/acme/projects/demo-videos/drafts/ana-lending-chart-1217",
 };
 /** The same when the server cannot read the person, and does not know the page before. */

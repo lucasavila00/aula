@@ -140,7 +140,9 @@ async fn signed_in(
     };
     match renewed {
         Renewed::Signed(person) => Ok(Ok(person)),
-        Renewed::Unavailable => Ok(Err(text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()))),
+        Renewed::Unavailable => {
+            Ok(Err(text(StatusCode::SERVICE_UNAVAILABLE, server.issuer_is_down())))
+        }
         Renewed::Ended => Err(OAuthError::Refused {
             status: StatusCode::UNAUTHORIZED,
             code: "invalid_token",

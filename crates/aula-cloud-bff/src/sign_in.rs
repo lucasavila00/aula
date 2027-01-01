@@ -4,7 +4,7 @@
 //! The server believes a yes of the issuer for one hour. `Server::renew` is the only function that says if a
 //! key gives access, and that asks the issuer again.
 
-use std::fmt;
+use aula_cloud_contract::Refusal;
 use std::sync::Arc;
 
 use aula_cloud_store::people::PersonId;
@@ -39,7 +39,7 @@ pub struct Person {
 pub enum Renewed {
     Signed(Person),
     Ended,
-    /// The issuer is down: `Server::try_again` is the text for the person.
+    /// The issuer is down: `Server::issuer_is_down` is for the person.
     Unavailable,
 }
 
@@ -235,9 +235,9 @@ impl Server {
         end(&self.store.database, id).await
     }
 
-    /// What a person reads when the issuer is down.
-    pub fn try_again(&self) -> impl fmt::Display {
-        format!("{} is down: try again", self.config.oidc_issuer_url)
+    /// Why nothing works for a person whom the server cannot ask the issuer about.
+    pub fn issuer_is_down(&self) -> Refusal {
+        Refusal::SignInIsDown { issuer: self.config.oidc_issuer_url.clone() }
     }
 }
 

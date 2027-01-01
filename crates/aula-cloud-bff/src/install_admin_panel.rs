@@ -3,14 +3,16 @@
 //!
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice,
+    Refusal,
 };
 use aula_cloud_rules::Platform;
 use aula_cloud_store::install_activity::{InstallAction, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::orgs::{OrgAddress, OrgId};
-use aula_inertia::{Reply, failure};
+use aula_inertia::failure;
 use axum::http::StatusCode;
 use sqlx::types::Json;
 
@@ -35,8 +37,7 @@ impl InstallAdmin {
     /// `Err` is the answer 403.
     pub fn check(server: &Server, person: Person) -> Result<Self, Reply> {
         if !server.opens_install_admin_panel(&person) {
-            let why = "Only an install admin can open the Install Admin Panel.";
-            return Err(failure(StatusCode::FORBIDDEN, why));
+            return Err(failure(StatusCode::FORBIDDEN, Refusal::NotInstallAdmin));
         }
         Ok(Self { person, _checked: () })
     }

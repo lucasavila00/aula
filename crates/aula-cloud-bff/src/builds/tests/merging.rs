@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_store::records;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -96,8 +97,7 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     assert_eq!(install.newest("adds-four").await, pushed);
     assert_eq!(install.newest("notes").await, pushed);
     let page = install.props("/acme/projects/finance/drafts/adds-four").await;
-    let why = page["notPublishable"].as_str().unwrap();
-    assert!(why.starts_with("version 2 is not in this draft: "), "{why}");
+    assert_eq!(page["notPublishable"], json!(DraftRefusal::Missing { version: 2 }));
 
     install.start_queue();
     until(BUILT, "the merge after the build", async || {

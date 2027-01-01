@@ -64,7 +64,7 @@ export function RunMenu({
 }: ActiveRun & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const actions = useRunActions(capabilities, of);
   return (
-    <MoreMenu name={`run ${String(of.run.run)}`}>
+    <MoreMenu label={`More about run ${String(of.run.run)}`}>
       {actions.map(({ name, Icon, pending, act }) => (
         <DropdownMenu.Item
           key={name}

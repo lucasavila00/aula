@@ -39,7 +39,7 @@ use serde_json::{Map, Value, json};
 
 use crate::activity::duration_text;
 use crate::answer::Failure;
-use crate::comments::{CommentOn, NO_TEXT, Write};
+use crate::comments::{CommentOn, Write};
 use crate::downloads::size_text;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, SPEECH, download_url, narration_url};
@@ -435,7 +435,7 @@ impl ServerHandler for Tools {
             person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
         let failed = |failure: Failure| {
             eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
-            ErrorData::internal_error(failure.says().1, None)
+            ErrorData::internal_error(failure.says().1.to_string(), None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
         let settings = self.server.store.settings.now();
@@ -686,7 +686,7 @@ impl Tools {
     async fn run_of(&self, person: &Person, number: i64) -> Answer<ReadRun> {
         let members = self.server.memberships(person).await?;
         let readers: Vec<_> = members.iter().map(Member::reader).collect();
-        self.server.run(number, &readers).await
+        Ok(self.server.run(number, &readers).await?.map_err(|why| why.to_string()))
     }
 
     /// The run with the number `number` and the proof that the person has `right` in its organization, or why not.
@@ -703,7 +703,7 @@ impl Tools {
         let members = self.server.memberships(person).await?;
         let member = members.into_iter().find(|member| member.org.address == found.project.org);
         let member = member.ok_or("a member is gone")?;
-        Ok(member.allow(right).map(|allowed| (found, allowed)))
+        Ok(member.allow(right).map(|allowed| (found, allowed)).map_err(|why| why.to_string()))
     }
 
     /// The state of a run, and the end of its log.
@@ -762,7 +762,7 @@ impl Tools {
             && let Some(why) =
                 limits::no_build(server, &server.store.settings.now(), person).await?
         {
-            return refused(why);
+            return refused(why.to_string());
         }
         let next = match server.store.retry(project, task, by).await? {
             Ok(next) => next,
@@ -866,7 +866,7 @@ impl Tools {
             };
         let allowed = match member.allow(Right::Export) {
             Ok(allowed) => allowed,
-            Err(why) => return refused(why),
+            Err(why) => return refused(why.to_string()),
         };
         let builds = self.server.store.builds_of(&project.id, of.commit().as_str()).await?;
         let Some(passed) = self.server.passed(current(&builds)).await? else {
@@ -1055,7 +1055,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
-        let text = match WrittenText::parse(text, NO_TEXT) {
+        let text = match WrittenText::parse(text) {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("answer refused: {why}"))),
         };
@@ -1079,9 +1079,9 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
-        let text = match WrittenText::parse(text, NO_TEXT) {
+        let text = match WrittenText::parse(text) {
             Ok(text) => text,
-            Err(why) => return refused(why),
+            Err(why) => return refused(&why.to_string()),
         };
         let Some(draft) = records::draft(&self.server.store.database, &project.id, branch).await?
         else {
@@ -1116,7 +1116,7 @@ impl Tools {
         let by = Actor::agent(&person.id);
         let id = match self.server.write_comment(&project, branch, write, &text, by).await? {
             Ok(id) => id,
-            Err(why) => return refused(&why),
+            Err(why) => return refused(&why.to_string()),
         };
         let open = self.open_comments(&project, branch).await?;
         Ok(Ok(format!("Wrote the comment {id}.{said} {open}")))
@@ -1169,9 +1169,9 @@ impl Tools {
                 "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call write_comment"
             ));
         }
-        let text = match WrittenText::parse(text, "an issue needs a text") {
+        let text = match WrittenText::parse(text) {
             Ok(text) => text,
-            Err(why) => return refused(why),
+            Err(why) => return refused(&why.to_string()),
         };
         let narrator = narrator.as_deref();
         let found = self.sentence(&at, link, words.as_deref(), *seconds, narrator).await?;
@@ -1183,7 +1183,7 @@ impl Tools {
         let issue = NewIssue { commit, sentence, video_title: title, text: &text, by };
         let id = match self.server.write_issue(&at.project, issue).await? {
             Ok(id) => id,
-            Err(why) => return refused(&why),
+            Err(why) => return refused(&why.to_string()),
         };
         Ok(Ok(format!("Wrote the issue {id}. {said}")))
     }
@@ -1225,7 +1225,7 @@ impl Tools {
         };
         let allowed = match member.allow(right) {
             Ok(allowed) => allowed,
-            Err(why) => return Ok(Err(why)),
+            Err(why) => return Ok(Err(why.to_string())),
         };
         let project = self.server.readable(address, &member.reader()).await?;
         Ok(project.map(|project| (project, allowed)).ok_or_else(|| no_project(path)))

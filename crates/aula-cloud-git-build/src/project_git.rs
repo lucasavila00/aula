@@ -9,6 +9,7 @@ use aula_cloud_git::{
     Merged, NewVersion, Refs, Repositories, Repository, RepositoryError, Version,
 };
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, FolderEntry, Squashed};
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::s2s::NewestCommits;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
@@ -147,7 +148,7 @@ impl ProjectGit {
         &self,
         project: &ProjectId,
         publish: &NewVersion<'_>,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
@@ -181,7 +182,7 @@ impl ProjectGit {
         project: &ProjectId,
         branch: &str,
         commit: &CommitId,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         refused(reading(|| self.0.close(project.repository(), branch, commit)))
     }
 }
@@ -197,7 +198,7 @@ fn newest(git: &Repository, squashed: &[Squashed], most: usize) -> io::Result<Ne
 }
 
 /// Splits why git refuses a change from an error.
-fn refused<T>(done: Result<T, RepositoryError>) -> Result<Result<T, String>, Failure> {
+fn refused<T>(done: Result<T, RepositoryError>) -> Result<Result<T, DraftRefusal>, Failure> {
     match done {
         Ok(done) => Ok(Ok(done)),
         Err(RepositoryError::Refused(why)) => Ok(Err(why)),

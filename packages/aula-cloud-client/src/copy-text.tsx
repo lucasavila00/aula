@@ -5,18 +5,18 @@ import { Button } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
-/** A text to give to the agent, with its Copy button. The text wraps, so a person can read all of
+/** A prompt, with its Copy button. The text wraps, so a person can read all of
  * it on a phone. */
 export function CopyText({
   capabilities,
+  strings,
   text,
-  label,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly text: string;
-  /** What the button copies, for a screen reader. */
-  readonly label: string;
 }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -27,14 +27,14 @@ export function CopyText({
       <Button
         variant="secondary"
         className="self-start"
-        aria-label={copied ? "Copied" : label}
+        aria-label={copied ? strings.about.copied : strings.prompts.copy}
         onClick={() => {
           void capabilities.clipboard.writeText(text).then(() => {
             setCopied(true);
           });
         }}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied ? strings.about.copied : strings.about.copy}
       </Button>
     </div>
   );

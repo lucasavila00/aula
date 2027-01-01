@@ -466,5 +466,5 @@ async fn a_wrong_cursor_and_a_wrong_filter_in_the_url() {
         "text": " ", "back": format!("{link}?view=closed&cursor=50") });
     let (status, page) = install.act("issue/write", empty).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(format!("{link}?view=closed"))));
-    assert_eq!(page["props"]["errors"]["text"], "Write what must change.");
+    assert_eq!(page["props"]["errors"]["text"], json!(Refusal::NoText));
 }

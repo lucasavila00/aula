@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use aula_cloud_contract::{Base, ChangeState, DraftIssue, Issue, VideoChange};
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON};
-use aula_cloud_rules::publish::NotPublishable;
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::{DoneBy, RunState, Visibility};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
@@ -188,10 +188,10 @@ impl Tools {
         text += &issues_text(server, &project, &draft, &now).await?;
         // The state of the draft and that of its build are above.
         let why = match now.not_publishable {
-            Some(NotPublishable::Missing(version)) => Some(format!(
+            Some(DraftRefusal::Missing { version }) => Some(format!(
                 "version {version} is not in this draft: merge main into it, and push"
             )),
-            Some(NotPublishable::OpenComments(count)) => Some(format!(
+            Some(DraftRefusal::OpenComments { count }) => Some(format!(
                 "the draft has {}: call comments with this address and branch",
                 plural(count, "open comment", "open comments")
             )),

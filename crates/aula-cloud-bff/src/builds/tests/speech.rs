@@ -378,7 +378,7 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
     install.sign_in().await;
     let url = install.narration_url().await;
     let minute = async |minutes: i32| -> String {
-        let minute = "SELECT to_char((now() + make_interval(mins => $1 + 1)) AT TIME ZONE 'UTC', 'HH24:MI \"UTC on\" FMDD FMMonth')";
+        let minute = "SELECT to_char((now() + make_interval(mins => $1 + 1)) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"')";
         let minute = sqlx::query_scalar(minute).bind(minutes);
         minute.fetch_one(&install.server.store.database).await.unwrap()
     };
@@ -428,7 +428,7 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         )));
         assert_eq!(used, format!("${:.2}", dollars.as_f64().unwrap()));
         let time =
-            "SELECT to_char($1::TIMESTAMPTZ AT TIME ZONE 'UTC', 'HH24:MI \"UTC on\" FMDD FMMonth')";
+            "SELECT to_char($1::TIMESTAMPTZ AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"')";
         let time = sqlx::query_scalar(time).bind(full["again"].as_str().unwrap());
         let time: String = time.fetch_one(&install.server.store.database).await.unwrap();
         assert!(text.contains(&time) || time == minute(again).await, "{text}\n{time}");

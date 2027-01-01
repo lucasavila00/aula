@@ -1,10 +1,11 @@
 //! The pages Organizations, People and Activity of the Install Admin Panel. `install_settings.rs` has the page Settings.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     CursorQuery, InstallActivityProps, InstallOrgsProps, InstallPeopleProps, ListQuery, PageHead,
-    SetOwner,
+    Refusal, SetOwner,
 };
-use aula_inertia::{Reply, Request, redirect};
+use aula_inertia::{Request, redirect};
 
 use super::WebApp;
 use super::actions::page_of;
@@ -44,7 +45,7 @@ pub async fn set_owner(
 ) -> Result<Reply, Reply> {
     let back = page_of(&app, &back)?;
     if !app.server.set_owner(&admin, &org, &person).await? {
-        return Err(missing("there is no such organization or person"));
+        return Err(missing(Refusal::NoPerson));
     }
     Ok(redirect(back))
 }

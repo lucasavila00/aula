@@ -1,10 +1,13 @@
-//! When a person can publish a draft, and what they read when they cannot.
+//! When a person can publish a draft, and why they cannot.
 
 use std::fmt::{self, Display, Formatter};
 
 use aula_diagnostic::plural;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::RunState;
+use crate::drafts::NO_DRAFT;
 
 /// The facts of a draft that decide if a person can publish it.
 #[derive(Clone, Copy, Debug)]
@@ -22,11 +25,12 @@ pub struct PublishFacts {
     pub open_comments: usize,
 }
 
-/// Why nobody can publish a draft. Its text is for a person.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotPublishable {
+/// Why nobody can publish a draft, or close it. A page has its own text for each code.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase", tag = "code")]
+pub enum DraftRefusal {
     /// It is this version.
-    Published(i64),
+    Published { version: i64 },
     /// It is closed.
     Closed,
     /// Its build waits or runs, or the server starts it by itself.
@@ -36,38 +40,48 @@ pub enum NotPublishable {
     /// Its build failed.
     Failed,
     /// It does not have this version, the newest one.
-    Missing(i64),
+    Missing { version: i64 },
     /// It has this number of open comments.
-    OpenComments(usize),
+    OpenComments { count: usize },
+    /// The project has no such draft.
+    NoDraft,
+    /// A push came after the page of the person: its head is another commit.
+    Moved,
+    /// It has no commit after this version.
+    NoChange { version: i64 },
+    /// Another project has a link id of one of its videos. The errors are those of a build, in English.
+    LinkIdTaken { errors: String },
 }
 
 /// Why a draft cannot be published, or `None` when it can: it is open, its build passed, it has the newest version, and it
-/// has no open comment. The first reason in the order of [`NotPublishable`] is the answer. The build comes before the newest
+/// has no open comment. The first reason in the order of [`DraftRefusal`] is the answer. The build comes before the newest
 /// version: only after the build it is known that aula-cloud does not add the version.
 #[must_use]
-pub fn not_publishable(draft: &PublishFacts) -> Option<NotPublishable> {
+pub fn not_publishable(draft: &PublishFacts) -> Option<DraftRefusal> {
     let PublishFacts { version, is_closed, build, missing, open_comments } = *draft;
     if let Some(version) = version {
-        return Some(NotPublishable::Published(version));
+        return Some(DraftRefusal::Published { version });
     }
     if is_closed {
-        return Some(NotPublishable::Closed);
+        return Some(DraftRefusal::Closed);
     }
     match build {
-        None | Some(RunState::Queued | RunState::Running) => Some(NotPublishable::NotReady),
-        Some(RunState::Stopped) => Some(NotPublishable::NotBuilt),
-        Some(RunState::Failed) => Some(NotPublishable::Failed),
+        None | Some(RunState::Queued | RunState::Running) => Some(DraftRefusal::NotReady),
+        Some(RunState::Stopped) => Some(DraftRefusal::NotBuilt),
+        Some(RunState::Failed) => Some(DraftRefusal::Failed),
         Some(RunState::Passed) => match missing {
-            Some(version) => Some(NotPublishable::Missing(version)),
-            None => (open_comments > 0).then_some(NotPublishable::OpenComments(open_comments)),
+            Some(version) => Some(DraftRefusal::Missing { version }),
+            None => {
+                (open_comments > 0).then_some(DraftRefusal::OpenComments { count: open_comments })
+            }
         },
     }
 }
 
-impl Display for NotPublishable {
+impl Display for DraftRefusal {
     fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Published(version) => write!(text, "the draft is published as version {version}"),
+            Self::Published { version } => write!(text, "the draft is published as version {version}"),
             Self::Closed => {
                 text.write_str("the draft is closed: it opens again when your agent changes it")
             }
@@ -80,14 +94,21 @@ impl Display for NotPublishable {
             Self::Failed => text.write_str(
                 "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it",
             ),
-            Self::Missing(version) => write!(
+            Self::Missing { version } => write!(
                 text,
                 "version {version} is not in this draft: ask your agent to update the draft, then review its changes again"
             ),
-            Self::OpenComments(count) => {
+            Self::OpenComments { count } => {
                 let count = plural(*count, "open comment", "open comments");
                 write!(text, "the draft has {count}: close each one, then publish")
             }
+            Self::NoDraft => text.write_str(NO_DRAFT),
+            Self::Moved => text.write_str("the draft has a new revision: load its page again"),
+            Self::NoChange { version } => write!(
+                text,
+                "the draft has no change since version {version}: ask your agent to change it, then publish it"
+            ),
+            Self::LinkIdTaken { errors } => text.write_str(errors),
         }
     }
 }
@@ -106,23 +127,23 @@ mod tests {
             missing: Some(4),
             open_comments: 2,
         };
-        assert_eq!(not_publishable(&draft), Some(NotPublishable::Published(3)));
+        assert_eq!(not_publishable(&draft), Some(DraftRefusal::Published { version: 3 }));
         draft.version = None;
-        assert_eq!(not_publishable(&draft), Some(NotPublishable::Closed));
+        assert_eq!(not_publishable(&draft), Some(DraftRefusal::Closed));
         draft.is_closed = false;
         for (build, why) in [
-            (None, NotPublishable::NotReady),
-            (Some(RunState::Queued), NotPublishable::NotReady),
-            (Some(RunState::Running), NotPublishable::NotReady),
-            (Some(RunState::Stopped), NotPublishable::NotBuilt),
-            (Some(RunState::Failed), NotPublishable::Failed),
-            (Some(RunState::Passed), NotPublishable::Missing(4)),
+            (None, DraftRefusal::NotReady),
+            (Some(RunState::Queued), DraftRefusal::NotReady),
+            (Some(RunState::Running), DraftRefusal::NotReady),
+            (Some(RunState::Stopped), DraftRefusal::NotBuilt),
+            (Some(RunState::Failed), DraftRefusal::Failed),
+            (Some(RunState::Passed), DraftRefusal::Missing { version: 4 }),
         ] {
             draft.build = build;
             assert_eq!(not_publishable(&draft), Some(why));
         }
         draft.missing = None;
-        assert_eq!(not_publishable(&draft), Some(NotPublishable::OpenComments(2)));
+        assert_eq!(not_publishable(&draft), Some(DraftRefusal::OpenComments { count: 2 }));
         draft.open_comments = 0;
         assert_eq!(not_publishable(&draft), None);
     }

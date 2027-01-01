@@ -1,13 +1,14 @@
 //! The code of a project: the files at a ref, a file or a README, and the bytes of a file.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     Base, CodeBranch, CodeEntry, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree,
-    ProjectPath, RAW_CODE, code_key,
+    ProjectPath, RAW_CODE, Refusal, code_key,
 };
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, FolderEntry, text_of};
 use aula_cloud_rules::s2s::{ChangesOf, Paths, Tree};
 use aula_cloud_store::projects::Project;
-use aula_inertia::{Reply, Request};
+use aula_inertia::Request;
 use axum::extract;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
@@ -66,7 +67,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
     let branches = branches(view, &project).await?;
     let (at, path) = split(&branches, &place.path);
     if place.is_file && path.is_empty() {
-        return Err(missing("no file at this link"));
+        return Err(missing(Refusal::NoFile));
     }
     let mut props = CodeProps {
         bar: view.bar_of_project(&project),
@@ -175,7 +176,7 @@ async fn raw_of(view: &View, link: &CodePath) -> Result<Response, Reply> {
     let project = view.project(&link.address).await?;
     let branches = branches(view, &project).await?;
     let (at, path) = split(&branches, &link.path);
-    let none = || missing("no file at this link");
+    let none = || missing(Refusal::NoFile);
     let commit = commit_at(&branches, &at).ok_or_else(none)?;
     let files = Files { view, project: &project, commit: &commit };
     let Some(Found::File(id)) = files.find(&path).await? else { return Err(none()) };

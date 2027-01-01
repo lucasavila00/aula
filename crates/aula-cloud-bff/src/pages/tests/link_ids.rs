@@ -198,8 +198,9 @@ async fn a_publish_deletes_the_link_ids_that_the_project_does_not_use() {
     let with_loans = install.site_with("finance", &[bonds, loans]).await;
     let old = install.edits_site(&third, |site| *site = with_loans).await;
     let refused = install.publish_draft("ana/third", &third).await;
-    let refused = refused.as_str().unwrap();
-    assert!(refused.starts_with("Publish refused: loans [link-id-taken]: "), "{refused}");
+    assert_eq!(refused["why"]["code"], "linkIdTaken");
+    let errors = refused["why"]["errors"].as_str().unwrap();
+    assert!(errors.starts_with("loans [link-id-taken]: "), "{errors}");
     assert_eq!(install.site_of(&third).await, old);
     // When it is free, the publish takes it again.
     install

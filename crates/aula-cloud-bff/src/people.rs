@@ -1,11 +1,12 @@
 //! The people of an organization: the table `members`, and the page that lists them. `orgs.rs` writes a row when a person
 //! joins at the sign-in or leaves.
 
-use aula_cloud_contract::{PageOf, PersonRow};
+use crate::answer::Reply;
+use aula_cloud_contract::{PageOf, PersonRow, Refusal};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, record_of_org};
 use aula_cloud_store::projects::done_by;
-use aula_inertia::{Reply, failure};
+use aula_inertia::failure;
 use axum::http::StatusCode;
 use sqlx::Result;
 
@@ -31,12 +32,12 @@ pub enum Added {
 
 /// The answer to a change that only the owner and an install admin can do.
 fn of_owner() -> Reply {
-    failure(StatusCode::FORBIDDEN, "Only the owner and an install admin can change the owner.")
+    failure(StatusCode::FORBIDDEN, Refusal::OnlyOwner)
 }
 
 /// The answer when the organization has no such person.
 fn no_person() -> Reply {
-    failure(StatusCode::NOT_FOUND, "there is no such person")
+    failure(StatusCode::NOT_FOUND, Refusal::NoPerson)
 }
 
 impl Server {
@@ -169,8 +170,7 @@ impl Server {
     /// [`Server::leave`].
     pub async fn remove_member(&self, by: &Allowed, id: &str) -> Result<(), Reply> {
         if id == by.person.id.key() {
-            let why = "You cannot remove yourself: leave on the page Settings.";
-            return Err(failure(StatusCode::FORBIDDEN, why));
+            return Err(failure(StatusCode::FORBIDDEN, Refusal::RemovesThemselves));
         }
         let member = sqlx::query!(
             r#"SELECT email, role AS "role: RoleColumn" FROM members JOIN people ON people.id = person

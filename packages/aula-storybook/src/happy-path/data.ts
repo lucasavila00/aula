@@ -491,7 +491,7 @@ export const published: BranchProps = {
   state: "published",
   version: 3,
   waits: null,
-  notPublishable: "the draft is published as version 3",
+  notPublishable: { code: "published", version: 3 },
 };
 export const draftNoComment: BranchProps = { ...draft, issues: [], comments: [] };
 export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };
@@ -500,7 +500,7 @@ export const draftInReview: BranchProps = {
   ...draft,
   comments: review(draftLink(VIDEO)),
   waits: null,
-  notPublishable: "the draft has 2 open comments: close each one, then publish",
+  notPublishable: { code: "openComments", count: 2 },
 };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 

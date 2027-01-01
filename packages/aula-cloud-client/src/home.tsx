@@ -63,7 +63,12 @@ export function Videos({
         <>
           {button !== false && <div>{button}</div>}
           <LayerCard className={STEPS}>
-            <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
+            <ConnectSteps
+              capabilities={capabilities}
+              strings={strings}
+              connector={connector}
+              agentSetups={agentSetups}
+            />
           </LayerCard>
         </>
       ) : (
@@ -77,6 +82,7 @@ export function Videos({
           />
           <ConnectDialog
             capabilities={capabilities}
+            strings={strings}
             connector={connector}
             agentSetups={agentSetups}
             open={connecting}

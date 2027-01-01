@@ -3,8 +3,8 @@
 use std::error::Error;
 use std::fmt;
 
+use aula_cloud_contract::Refusal;
 use aula_diagnostic::causes;
-use aula_inertia::Reply;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
@@ -15,16 +15,19 @@ pub const SAME_ORIGIN: (HeaderName, HeaderValue) = (
     HeaderValue::from_static("same-origin"),
 );
 
-/// The issuer is down. The person reads `again`, and the log gets the causes.
+/// The answer of a handler of the web app that is not the props of its page.
+pub type Reply = aula_inertia::Reply<Refusal>;
+
+/// The issuer or the git + build server gives no answer. The person reads `refusal`, and the log gets the causes.
 #[derive(Debug)]
 pub struct Down {
-    pub again: String,
+    pub refusal: Refusal,
     pub causes: String,
 }
 
 impl fmt::Display for Down {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.again, self.causes)
+        write!(f, "{}: {}", self.refusal, self.causes)
     }
 }
 
@@ -48,25 +51,18 @@ impl From<Failure> for Reply {
 }
 
 impl Failure {
-    /// Writes the error to the log, and gives the status and what the person reads.
-    pub fn told(&self) -> (StatusCode, String) {
+    /// Writes the error to the log, and gives the status and the refusal.
+    pub fn told(&self) -> (StatusCode, Refusal) {
         eprintln!("aula-cloud error: {self}");
         self.says()
     }
 
-    /// The status and what the person or the agent reads.
-    pub fn says(&self) -> (StatusCode, String) {
+    /// The status, and what the person or the agent reads.
+    pub fn says(&self) -> (StatusCode, Refusal) {
         match self.0.downcast_ref::<Down>() {
-            Some(down) => (StatusCode::SERVICE_UNAVAILABLE, down.again.clone()),
-            None if self.is_overtaken() => (
-                StatusCode::CONFLICT,
-                "another change came at the same time, and nothing of this one is kept: try again"
-                    .to_owned(),
-            ),
-            None => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "aula-cloud failed: its log has the error".to_owned(),
-            ),
+            Some(down) => (StatusCode::SERVICE_UNAVAILABLE, down.refusal.clone()),
+            None if self.is_overtaken() => (StatusCode::CONFLICT, Refusal::Overtaken),
+            None => (StatusCode::INTERNAL_SERVER_ERROR, Refusal::Failed),
         }
     }
 

@@ -5,9 +5,11 @@
 //! calls or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
 //! the cause. No call runs again by itself.
 
+use aula_cloud_contract::Refusal;
 use std::time::Duration;
 
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraftCall, EMAIL, PERSON, Publish,
     READ_FILE, ReadFile, SpeechAnswer, SpeechRefusal,
@@ -24,8 +26,6 @@ use url::Url;
 use crate::answer::{Down, Failure};
 use crate::sign_in::Person;
 
-/// What a person, an agent and git read when the git + build server does not answer.
-pub const AGAIN: &str = "Try again after 30 seconds.";
 /// The longest time of a call. A clone and a push have no limit.
 const LONGEST: Duration = Duration::from_secs(30);
 
@@ -113,7 +113,7 @@ impl GitBuild {
         draft: &str,
         commit: CommitId,
         person: &Person,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         self.call(Publish {
             repository: project.repository().clone(),
             draft: draft.to_owned(),
@@ -130,7 +130,7 @@ impl GitBuild {
         draft: &str,
         commit: CommitId,
         person: &Person,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<(), DraftRefusal>, Failure> {
         self.call(CloseDraftCall {
             repository: project.repository().clone(),
             draft: draft.to_owned(),
@@ -181,5 +181,5 @@ pub fn forwarded(answer: Response) -> axum::response::Response {
 fn down(why: impl ToString) -> Failure {
     let causes =
         format!("the git + build server (`gitBuildUrl` of the config): {}", why.to_string());
-    Down { again: AGAIN.to_owned(), causes }.into()
+    Down { refusal: Refusal::GitIsDown, causes }.into()
 }

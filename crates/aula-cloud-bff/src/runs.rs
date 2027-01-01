@@ -1,7 +1,7 @@
 //! The runs: those of the lists, the one that a person or an agent names by its number, and their pages.
 //! `aula_cloud_store::runs` stops a run and moves it, and `aula_cloud_store::tasks` retries its build or its download.
 
-use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery};
+use aula_cloud_contract::{PageAfter, RUN, Refusal, RunPath, RunQuery};
 use aula_cloud_rules::RunState;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::downloads::{DownloadOptions, captions};
@@ -152,7 +152,7 @@ impl Server {
         &self,
         number: i64,
         readers: &[Reader],
-    ) -> Result<Result<ReadRun, String>, Failure> {
+    ) -> Result<Result<ReadRun, Refusal>, Failure> {
         if let Some(run) = self.store.run(RunId::of(number)).await? {
             for reader in readers {
                 let projects = self.readable_projects(reader).await?;
@@ -161,7 +161,7 @@ impl Server {
                 }
             }
         }
-        Ok(Err(format!("there is no run {number} in the projects that you can read")))
+        Ok(Err(Refusal::NoRun { run: number }))
     }
 
     /// Whether a page offers to retry the build or the download of the run `id`: the run is its newest one, and Retry

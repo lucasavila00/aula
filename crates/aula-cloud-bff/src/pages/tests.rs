@@ -1,6 +1,8 @@
 //! The pages and the actions of an install, with no build.
 
+use aula_cloud_contract::Refusal;
 use aula_cloud_rules::Right;
+use aula_cloud_rules::publish::DraftRefusal;
 use std::fs;
 use std::future::ready;
 use std::iter;
@@ -128,7 +130,6 @@ fn web_app(folder: &Path, version: &str) -> WebApp {
         version: version.to_owned(),
         commit: "f".repeat(40),
         document: r#"<html lang="<!--language-->"><!--head--><!--page--></html>"#.to_owned(),
-        message: "<!--message-->\n".to_owned(),
         card: String::new(),
     }
 }
@@ -1128,8 +1129,8 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(video)));
     assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
     let long = "é".repeat(10_001);
-    let too_long = "the text has more than 10,000 characters";
-    for (text, why) in [(" \n", "Write what must change."), (&*long, too_long)] {
+    let too_long = Refusal::TextTooLong { most: 10_000 };
+    for (text, why) in [(" \n", &Refusal::NoText), (&*long, &too_long)] {
         let (status, page) = write(&main, "two", 1, text).await;
         assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &json!({ "text": why })));
         assert_eq!(page["url"], video);
@@ -1321,7 +1322,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         let body = json!({ "address": "finance", "issue": bruno, "text": text, "back": video });
         install.act("issue/close", body).await
     };
-    for (text, why) in [(" \n", "Write why you close the issue."), (&*long, too_long)] {
+    for (text, why) in [(" \n", &Refusal::NoText), (&*long, &too_long)] {
         let (status, page) = close(text).await;
         assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &json!({ "text": why })));
     }
@@ -1456,32 +1457,32 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
         "time": time, "revision": 1, "place": null, "answers": [] });
     assert_eq!(shown[0], expected);
     let answer = publish("ana/homework", &head).await;
-    let why = "Publish refused: the draft has 2 open comments: close each one, then publish";
-    assert_eq!(refused(&answer), why);
+    let open = DraftRefusal::OpenComments { count: 2 };
+    assert_eq!(refused(&answer), json!({ "action": "publish", "why": open }));
     assert_eq!(answer.1["props"]["state"], "open");
     let reason =
         async |branch: &str| install.page(&draft_page(branch)).await.1["notPublishable"].clone();
-    let why = "the draft has 2 open comments: close each one, then publish";
-    assert_eq!(reason("ana/homework").await, why);
+    assert_eq!(reason("ana/homework").await, json!(open));
 
     // The texts.
     let long = "é".repeat(10_001);
-    for (text, why) in
-        [(" \n", "write a text"), (long.as_str(), "the text has more than 10,000 characters")]
-    {
+    for (text, why) in [
+        (" \n", json!(Refusal::NoText)),
+        (long.as_str(), json!(Refusal::TextTooLong { most: 10_000 })),
+    ] {
         for (status, page) in
             [start("ana/homework", &head, text).await, write(fast, text, json!("close")).await]
         {
-            assert_eq!((status, &page["props"]["errors"]["text"]), (StatusCode::OK, &json!(why)));
+            assert_eq!((status, &page["props"]["errors"]["text"]), (StatusCode::OK, &why));
         }
     }
     // The commit is that of a revision of the draft.
     let other = "a".repeat(40);
     let unknown = start("ana/homework", &other, "Hello").await;
-    assert_eq!(not_written(&unknown), format!("the draft has no revision @{other}"));
+    assert_eq!(unknown.0, StatusCode::BAD_REQUEST);
     let unknown = write(&json!("3f2a91c4"), "Hello", json!(null)).await;
-    let why = "the draft has no comment 3f2a91c4: give an id that comments gives";
-    assert_eq!(not_written(&unknown), why);
+    let why = Refusal::NoComment { comment: "3f2a91c4".to_owned() };
+    assert_eq!(not_written(&unknown), json!(why));
     assert_eq!(not_written(&start("ana/none", &head, "Hello").await), Value::Null);
 
     // An answer, a close, and what a closed comment refuses.
@@ -1489,13 +1490,13 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
     let id = fast.as_str().unwrap();
     for does in [json!(null), json!("close")] {
-        let why = "it is closed: a person opens it again on the page of the draft".to_owned();
-        assert_eq!(not_written(&write(fast, "Again", does).await), why);
+        let answer = write(fast, "Again", does).await;
+        assert_eq!(not_written(&answer), json!(Refusal::CommentIsClosed));
     }
     // A person opens it again.
     assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
-    let why = "it is open".to_owned();
-    assert_eq!(not_written(&write(fast, "Again", json!("open")).await), why);
+    let answer_of_open = write(fast, "Again", json!("open")).await;
+    assert_eq!(not_written(&answer_of_open), json!(Refusal::CommentIsOpen));
 
     // The agent reads the two comments.
     install.agent().await;
@@ -1505,17 +1506,16 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     let read = &read["structuredContent"]["comments"];
     assert_eq!((&read["total"], &read["items"]), (&json!(2), &comments().await));
     // The page and the tool give the same reason.
-    let stops = async |open: &str| {
+    let stops = async |count: usize, open: &str| {
         let (_, page) = install.page(&draft_page("ana/homework")).await;
-        let why = format!("the draft has {open}: close each one, then publish");
-        assert_eq!(page["notPublishable"], why);
+        assert_eq!(page["notPublishable"], json!(DraftRefusal::OpenComments { count }));
         let now = text(&install.tool("draft", draft.clone()).await);
         let why = format!(
             "\n  cannot be published: the draft has {open}: call comments with this address and branch\n  draft page: "
         );
         assert!(now.contains(&why), "{now}");
     };
-    stops("2 open comments").await;
+    stops(2, "2 open comments").await;
     let none =
         install.tool("comments", json!({ "address": "acme/finance", "branch": "main" })).await;
     assert_eq!(text(&none), "comments refused:\nthe project has no such draft");
@@ -1581,7 +1581,7 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     let why =
         "answer refused: it is closed: a person opens it again on the page of the draft".to_owned();
     assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
-    stops("1 open comment").await;
+    stops(1, "1 open comment").await;
     let closed = comments().await[0]["answers"].as_array().unwrap().last().unwrap().clone();
     assert_eq!(
         (&closed["person"], &closed["platform"], &closed["revision"], &closed["did"]),
@@ -1630,7 +1630,7 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     let (_, page) = from_video(" \n").await;
     assert_eq!(
         (&page["component"], &page["props"]["errors"]["text"]),
-        (&json!("Video"), &json!("write a text"))
+        (&json!("Video"), &json!(Refusal::NoText))
     );
     assert_eq!(from_video("Say who speaks.").await, (SEE, json!(video)));
     let third = comments().await[2]["id"].clone();
@@ -1645,15 +1645,13 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     // No comment is open: the publish works, and the comments stay as they are.
     assert_eq!(reason("ana/homework").await, json!(null));
     assert_eq!(publish("ana/homework", &head).await, done);
-    assert_eq!(reason("ana/homework").await, "the draft is published as version 1");
+    assert_eq!(reason("ana/homework").await, json!(DraftRefusal::Published { version: 1 }));
     for answer in
         [start("ana/homework", &head, "Late").await, write(music, "Late", json!("open")).await]
     {
-        let why = "the draft is published: nobody writes on it";
-        assert_eq!(not_written(&answer), why);
+        assert_eq!(not_written(&answer), json!(Refusal::DraftPublished));
     }
-    let why = "the draft is published: nobody writes on it";
-    assert_eq!(from_video("Late").await.1["props"]["errors"]["text"], why);
+    assert_eq!(not_written(&from_video("Late").await), json!(Refusal::DraftPublished));
     let why = "answer refused: the draft is published: nobody writes on it";
     assert_eq!(answer(id, "Late", None).await, (true, why.to_owned()));
     assert_eq!(comments().await, shown);
@@ -1666,15 +1664,12 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     install.passed("ana/old", &old, day, json!([chapter("one", "Hello.")])).await;
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
-    let why = "the draft is closed: nobody writes on it. A change opens the draft again";
-    assert_eq!(not_written(&start("ana/old", &old, "Late").await), why);
-    let why = "the draft is closed: it opens again when your agent changes it";
-    assert_eq!(reason("ana/old").await, why);
+    assert_eq!(not_written(&start("ana/old", &old, "Late").await), json!(Refusal::DraftClosed));
+    assert_eq!(reason("ana/old").await, json!(DraftRefusal::Closed));
     let answer = publish("ana/old", &old).await;
-    assert_eq!(refused(&answer), format!("Publish refused: {why}"));
+    assert_eq!(refused(&answer), json!({ "action": "publish", "why": DraftRefusal::Closed }));
     let new = install.commit("ana/old", "new").await;
-    let why = "the videos of the draft are not ready yet: publish the draft when they are";
-    assert_eq!(reason("ana/old").await, why);
+    assert_eq!(reason("ana/old").await, json!(DraftRefusal::NotReady));
     install.passed("ana/old", &new, day, json!([chapter("one", "Hello.")])).await;
     assert_eq!(reason("ana/old").await, json!(null));
     assert_eq!(publish("ana/old", &new).await, (SEE, json!(draft_page("ana/old"))));
@@ -1867,8 +1862,7 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
         place(json!({ "revision": 3, "kind": "gone" }))
     );
     let (_, page) = install.page(PAGE).await;
-    let why = "the draft has 4 open comments: close each one, then publish";
-    assert_eq!(page["notPublishable"], why);
+    assert_eq!(page["notPublishable"], json!(DraftRefusal::OpenComments { count: 4 }));
 
     // The agent closes it with revision 3.
     let done = json!({ "comment": comment["id"], "text": "I removed it.", "commit": third });
@@ -1970,8 +1964,9 @@ async fn an_agent_archives_only_the_comments_that_it_wrote() {
     let comment = &shown[0];
     assert_eq!((&comment["person"], &comment["platform"]), (&json!(ANA), &json!("mcp")));
     assert_eq!(comment["text"], text);
-    let why = "Publish refused: the draft has 1 open comment: close each one, then publish";
-    assert_eq!(publish().await.1["props"]["refused"], why);
+    let why = DraftRefusal::OpenComments { count: 1 };
+    let refused = json!({ "action": "publish", "why": why });
+    assert_eq!(publish().await.1["props"]["refused"], refused);
 
     // What it cannot archive: a comment of the agent of Ana for the agent of Bruno, a comment that Ana wrote on the page,
     // and a comment of the agent with an answer of Ana.
@@ -2012,7 +2007,7 @@ async fn an_agent_archives_only_the_comments_that_it_wrote() {
     for (action, does) in [("answer", None), ("change", Some("close")), ("change", Some("open"))] {
         let body = json!({ "comment": mistake, "does": does });
         let (_, page) = write(&format!("comment/{action}"), body).await;
-        assert_eq!(page["props"]["errors"]["text"], why);
+        assert_eq!(page["props"]["errors"]["text"], json!(Refusal::CommentTakenBack));
     }
     let more = json!({ "branch": "ana/homework", "comment": mistake, "text": "Hello" });
     assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
@@ -2072,7 +2067,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     for (more, why) in [
         (json!({}), one.clone()),
         (json!({ "sentence": "110", "seconds": 8 }), one),
-        (json!({ "sentence": "110", "text": " " }), no("an issue needs a text")),
+        (json!({ "sentence": "110", "text": " " }), no("write a text")),
         (
             json!({ "sentence": "110", "text": "é".repeat(10_001) }),
             no("the text has more than 10,000 characters"),
@@ -2288,15 +2283,15 @@ async fn the_actions_of_a_project() {
         json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
     assert_eq!(install.act("project/rename", named).await, (SEE, json!(back)));
     assert_eq!(install.page("/acme").await.1["projects"][0]["name"], "Money");
-    let message = json!("back is a path of the web app");
+    let wrong = json!(Refusal::WrongRequest);
     for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none/none"] {
         let rename =
             json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
         let stop = json!({ "run": 1, "back": back });
         for (action, body) in [("project/rename", rename), ("run/stop", stop)] {
             let (status, page) = install.act(action, body).await;
-            let refused = (status, &page["props"]["message"]);
-            assert_eq!(refused, (StatusCode::BAD_REQUEST, &message), "{action} {back}");
+            let refused = (status, &page["props"]["refusal"]);
+            assert_eq!(refused, (StatusCode::BAD_REQUEST, &wrong), "{action} {back}");
         }
     }
     install.clone_of("finance").await;
@@ -2346,10 +2341,7 @@ async fn the_actions_of_a_project() {
     let second = install.commit("ana/bonds", "second").await;
     let (status, page) = install.act("draft/close", draft(json!({ "commit": first }))).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(link)));
-    assert_eq!(
-        page["props"]["refused"],
-        "Close refused: the draft has a new revision: load its page again"
-    );
+    assert_eq!(page["props"]["refused"], json!({ "action": "close", "why": DraftRefusal::Moved }));
     let short = draft(json!({ "commit": &second[..7] }));
     assert_eq!(install.act("draft/close", short).await.0, StatusCode::BAD_REQUEST);
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;
@@ -2817,27 +2809,25 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
         json!({ "id": "ana", "email": ANA, "role": "owner", "roleSet": null, "removable": false });
     let bruno = |role: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "role": role, "roleSet": set, "removable": true });
     let set = |person: &str, role: &str| json!({ "person": person, "role": role });
-    let refused = |(status, page): (StatusCode, Value), why: &str| {
-        assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
+    let refused = |(status, page): (StatusCode, Value), why: &Refusal| {
+        assert_eq!((status, &page["props"]["refusal"]), (StatusCode::FORBIDDEN, &json!(why)));
     };
 
     // Only an admin sees the people.
     let (_, props) = install.page("/acme/people").await;
     assert_eq!(props["people"]["items"], json!([ana, bruno("writer", &json!(null))]));
-    let no_people = "The role Admin is necessary to see the people and change a role. An organization admin can give it.";
+    let no_people = Refusal::from(Right::ChangeRoles);
     let (component, props) = install.page_of("bruno", "/acme/people").await;
-    let said = (&*component, &props["status"], &props["message"]);
+    let said = (&*component, &props["status"], &props["refusal"]);
     assert_eq!(said, ("Error", &json!(403), &json!(no_people)));
-    refused(install.act_of("bruno", "people/role", set("bruno", "admin")).await, no_people);
-    let no_archive =
-        "The role Admin is necessary to archive a project. An organization admin can give it.";
+    refused(install.act_of("bruno", "people/role", set("bruno", "admin")).await, &no_people);
+    let no_archive = Refusal::from(Right::ArchiveProject);
     let finance = json!({ "address": "finance" });
-    refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
+    refused(install.act_of("bruno", "project/archive", finance.clone()).await, &no_archive);
 
     // Nobody changes the role of the owner, and nobody gives it.
-    let one = "Only the owner and an install admin can change the owner.";
     for (person, role) in [("ana", "writer"), ("ana", "owner"), ("bruno", "owner")] {
-        refused(install.act("people/role", set(person, role)).await, one);
+        refused(install.act("people/role", set(person, role)).await, &Refusal::OnlyOwner);
     }
     assert_eq!(install.act("people/role", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
 
@@ -2872,7 +2862,7 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     let row = &props["people"]["items"][1];
     assert_eq!((&row["role"], &row["roleSet"]["person"]), (&json!("writer"), &json!(BRUNO)));
     let money = json!({ "address": "money" });
-    refused(install.act_of("bruno", "project/archive", money).await, no_archive);
+    refused(install.act_of("bruno", "project/archive", money).await, &no_archive);
 
     // The answer goes to the page of the list with the person.
     for at in 0..9 {
@@ -2892,7 +2882,7 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     assert_eq!(page["url"], "/acme/people?cursor=10");
     let row = &page["props"]["people"]["items"][0];
     assert_eq!((&row["email"], &row["role"]), (&json!(member), &json!("admin")));
-    let why = format!("{member} is a member. Change the role in the list.");
+    let why = Refusal::IsMember { email: member.to_owned() };
     assert_eq!(page["props"]["errors"], json!({ "email": why }));
 }
 
@@ -3000,9 +2990,9 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
         let (_, props) = install.page(&video(number)).await;
         // The arrow of the page of the error goes to the draft too.
         assert_eq!(props["bar"]["up"]["level"]["href"], DRAFT);
-        props["message"].clone()
+        props["refusal"].clone()
     };
-    let turn = "the video waits for its turn: open this link again in a few minutes";
+    let turn = json!(Refusal::VideoWaits);
     assert_eq!(refusal(2).await, turn);
     let (_, list) = install.page("/acme/projects/finance/drafts").await;
     assert_eq!(list["branches"][0]["revision"], 2);
@@ -3045,16 +3035,16 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!((&props["state"], &props["newest"]["number"]), (&json!("open"), &json!(4)));
 
     // No build starts for the newest revision of a closed draft, or for an older revision.
-    let not_ready = "the video is not ready: ask your agent to look at its draft";
+    let not_ready = json!(Refusal::VideoNotReady);
     assert_eq!(refusal(4).await, turn);
     let close = json!({ "address": "finance", "branch": "ana/bonds", "commit": fourth });
     assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
-    assert_eq!((refusal(4).await, card_of(4).await.1), (json!(not_ready), json!("error")));
+    assert_eq!((refusal(4).await, card_of(4).await.1), (not_ready.clone(), json!("error")));
     install.commit("ana/bonds", "fifth").await;
-    assert_eq!((refusal(4).await, card_of(4).await.1), (json!(not_ready), json!("error")));
+    assert_eq!((refusal(4).await, card_of(4).await.1), (not_ready.clone(), json!("error")));
 
     // A revision that the draft does not have.
-    assert_eq!(refusal(9).await, "No revision 9 in this draft.");
+    assert_eq!(refusal(9).await, json!(Refusal::NoRevision { number: 9 }));
     let link = link(9);
     let none = install.tool("show", json!({ "links": [link] })).await;
     let why = format!(
@@ -3202,9 +3192,9 @@ async fn each_page_has_a_title() {
         let title = format!("<title data-inertia=\"\">{title}</title>");
         assert!(html.contains(&title), "{path}: {html}");
     }
-    // Only a visit gets the error page: another request gets text.
+    // The web app has the name of the error page, in the language of the person.
     let (_, props) = install.page("/acme/projects/finance/history/7").await;
-    assert_eq!(props["head"]["title"], "Error 404 · aula-cloud");
+    assert_eq!(props["head"]["title"], "aula-cloud");
 
     // A run knows the subject of the commit of its build.
     let (_, props) = install.page(&format!("/acme/projects/finance/runs/{run}")).await;

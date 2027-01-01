@@ -21,7 +21,7 @@ export function InfoMenu({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <MoreMenu name={name}>
+      <MoreMenu label={`More about ${name}`}>
         {children}
         {info != null && <DropdownMenu.Item onClick={() => setOpen(true)}>Info</DropdownMenu.Item>}
       </MoreMenu>

@@ -47,12 +47,3 @@ export const pageDocument = (): string =>
     `<script type="module" src="/app/${builtFile("src/main.tsx")}"></script>\n`,
     `<script data-page="app" type="application/json"><!--page--></script>\n<div id="app"></div>`,
   );
-
-/** The HTML of a page with one message and no React. The server puts the text at `<!--message-->`. */
-export const messageDocument = (): string =>
-  htmlDocument(
-    "en",
-    "<title>aula-cloud</title>",
-    "",
-    `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`,
-  );
