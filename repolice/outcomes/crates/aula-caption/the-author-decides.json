@@ -1,0 +1,12 @@
+[
+  {
+    "file": "src/captions.rs",
+    "code": "        let soft = (from..i).rev().find(|&k| spans[k].soft);",
+    "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+    "status": {
+      "closed": {
+        "why": "A soft mark is a comma, semicolon or colon that the author wrote. Ending a block after the last one before the word that does not fit on two lines follows that explicit mark; it does not choose between meanings and never changes a word, a time or the voice."
+      }
+    }
+  }
+]
