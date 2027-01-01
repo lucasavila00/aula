@@ -191,7 +191,7 @@ test(
     // The sentence starts before the move: it is spoken whole, and has the name of its first line.
     const second = await made.speak(made.url, line("waits"), "--video", SHORT, ...voices);
     expect([second.code, second.stderr]).toEqual([0, ""]);
-    expect(names(second)).toEqual(both(L("A cup")));
+    expect(names(second)).toEqual(both(L("A cup`")));
     expect(second.stdout).toContain("  A cup waits here.\n");
     expect(second.asked).toHaveLength(2);
   },

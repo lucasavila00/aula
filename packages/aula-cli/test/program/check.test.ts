@@ -1141,10 +1141,10 @@ test(
         12:5 error[say-unclear]: "[Dr" is not clear: it is not a form that aula reads aloud
              fix: write the words that a person says
         12:5 error[say-unclear]: "Lee]" is not clear: it is not a form that aula reads aloud
-        13:5 error[say-unclear]: "U.S." is not clear: its last point belongs to the initials, or it also ends the sentence
-             fix: write "US" ("US." when the sentence ends there), or "U S" when the voice must say each letter
-        14:5 error[say-unclear]: "F." is not clear: the point after one letter belongs to a name, or it ends the sentence
-             fix: for a name, write "F Kennedy" or the full name; when the sentence ends at "F", put a word after the letter, or start the next sentence with a word such as "The"
+        13:5 error[say-unclear]: "U.S." is not clear: its point belongs to the short word, or it also ends the sentence
+             fix: write "US"; or keep it in the captions with pronounce("U.S.", { ipa: "…" })
+        14:5 error[say-unclear]: "F." is not clear: a sentence ends there, or its mark belongs to a short word
+             fix: end the \`say\` there, and write the rest in the next one; or write the full word
       one: 5 errors, 0 warnings, 0 notes
       project: 1 video, 5 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
@@ -1165,15 +1165,15 @@ test(
     await using written = await writtenProject({
       "aula.json": aulaJson({ one: { title: long, ...videoIn(".", "chapter.ts") } }, {}),
       "theme.ts": 'export default { narration: { narrator: "acme/zoey" } };\n',
-      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long} ${capitals}`),
+      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square.\`,\n    say\`${long}\`,\n    say\`${capitals}`),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
         1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
               fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
+        10:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
+        11:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
       one: 3 errors, 0 warnings, 0 notes
       project: 1 video, 3 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
