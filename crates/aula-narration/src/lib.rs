@@ -48,7 +48,6 @@
 
 mod align;
 pub mod cue;
-mod first_word;
 mod lexicon;
 pub mod models;
 mod say;

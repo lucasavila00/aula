@@ -405,6 +405,7 @@ fn warped(
 mod tests {
     use super::*;
 
+    use aula_voice_g2p::first_word::TwoReadings;
     use aula_voice_g2p::neural::{Given, SentenceTooLarge};
 
     use crate::lexicon::FrontEnd;
@@ -422,6 +423,14 @@ mod tests {
                 words,
                 guesses: vec![],
             })
+        }
+
+        fn first_word(
+            &mut self,
+            _: &str,
+            _: &[Given],
+        ) -> Result<Option<TwoReadings>, SentenceTooLarge> {
+            Ok(None)
         }
     }
 

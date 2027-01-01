@@ -374,7 +374,7 @@ fn joined(parts: impl Iterator<Item = Said>, joint: &str) -> Said {
 
 /// The marks before `word`, the word, and the marks after it. A closing bracket with its opening one in the word stays:
 /// `f(x)`.
-pub(crate) fn marks(word: &str) -> (&str, &str, &str) {
+fn marks(word: &str) -> (&str, &str, &str) {
     let core = word.trim_start_matches(|c| OPENING.contains(c));
     let lead = &word[..word.len() - core.len()];
     let mut end = core.len();

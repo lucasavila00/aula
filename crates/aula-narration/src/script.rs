@@ -14,13 +14,13 @@ use aula_script::narration::{self, Kind, Line, Options, Text, Texts};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
-use aula_voice_g2p::neural::Guess;
+use aula_voice_g2p::first_word::TwoReadings;
+use aula_voice_g2p::neural::{Guess, clean};
 use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
-use crate::first_word::two_readings;
 use crate::lexicon::{self, FrontEnd, ServerText, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
@@ -356,8 +356,8 @@ impl Read {
             if unread.iter().any(|(word, _)| (start..end).contains(word)) {
                 continue;
             }
-            let sentence = &line.words[start..end];
-            let problem = hear(sentence, &mut guesses, reader).err();
+            let text = line.words[start..end].join(" ");
+            let problem = hear(&text, &mut guesses, reader).err();
             unsaid.extend(problem.map(|problem| (start, problem)));
         }
         let problems = unread.into_iter().chain(unsaid);
@@ -374,23 +374,32 @@ impl Read {
     }
 }
 
-/// Reads `sentence`, its written words, and adds its guesses to `guesses`.
+/// The error of a first word with two readings. The author can copy each of them into `ipa`.
+fn two_readings(TwoReadings { word, first, name }: &TwoReadings) -> Diagnostic {
+    Diagnostic::error(format!(
+        "{word:?} has two readings at the start of a sentence: \"{first}\" or \"{name}\""
+    ))
+    .code("say-two-readings")
+    .hint(format!(
+        "choose one with pronounce({word:?}, {{ ipa: \"…\" }}) or in the video lexicon, or write the sentence so that it does not start with {word:?}"
+    ))
+}
+
+/// Reads the sentence `text` and adds its guesses to `guesses`.
 ///
 /// # Errors
 ///
 /// The sentence is too long for one call of the voice, or its first word has two readings.
-fn hear(
-    sentence: &[String],
-    guesses: &mut Vec<Guess>,
-    reader: &mut Reader<'_>,
-) -> Result<(), Diagnostic> {
-    let text = sentence.join(" ");
-    let (said, reading) = reader.say_and_read(&text)?;
-    let long = speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes);
-    let two = if long.is_none() { two_readings(sentence, &said, &reading, reader)? } else { None };
-    let first = |guess: &Guess| two.as_ref().is_some_and(|two| two.has(&guess.word));
-    guesses.extend(reading.guesses.into_iter().skip_while(first));
-    long.or_else(|| two.map(|two| two.error())).map_or(Ok(()), Err)
+fn hear(text: &str, guesses: &mut Vec<Guess>, reader: &mut Reader<'_>) -> Result<(), Diagnostic> {
+    let (reading, first) = reader.check(text)?;
+    // The author writes the sounds of a written word. The words that aula says for a number are others.
+    let first = first.filter(|one| text.contains(&one.word));
+    let has = |guess: &Guess| {
+        first.as_ref().is_some_and(|one| clean(&one.word).split('-').any(|word| word == guess.word))
+    };
+    guesses.extend(reading.guesses.into_iter().skip_while(has));
+    let long = speech::over_limit(text, &Tokens::of(&reading.phonemes).phonemes);
+    long.or_else(|| first.map(|one| two_readings(&one))).map_or(Ok(()), Err)
 }
 
 impl SpokenParagraph {
