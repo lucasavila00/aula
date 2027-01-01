@@ -338,7 +338,7 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.5 s)  chapter.ts
+      Two dots (9.4 s)  chapter.ts
           8    2.2s paragraph
                     note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
                     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
@@ -403,7 +403,7 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.5 s)  dots.ts
+      Two dots (9.4 s)  dots.ts
                     4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
