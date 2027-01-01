@@ -132,7 +132,7 @@ test("the built-in rate functions are functions, with Manim's values", async () 
 
 test("rateFunc takes any function: a built-in one, or (t) => number", async () => {
   await using _run = await videoRun(await pageEngine());
-  let dot: m.Mobject | null = null;
+  let dot: m.Mobject | null | undefined = null;
   const { seen, errors } = await played(
     (s) => {
       dot = m.Dot([0, 0]);
