@@ -9,7 +9,7 @@ import {
   type Diagnostic,
   type Lexicon,
   AulaError,
-  DEFAULT_PAUSES,
+  DEFAULT_NARRATION,
   DEFAULT_TRACK,
   DEFAULT_VOICES,
   fault,
@@ -112,6 +112,11 @@ export interface Theme {
     /** The prebuilt voices: aula-cloud, or `aula build --prebuilt`, makes their speech before playback.
      * Defaults to the initial narrator. */
     prebuiltVoices?: readonly string[] | null | undefined;
+    /** Whether the narrator speaks the title of the video, on its card. With `false`, the card shows the title in silence. */
+    speakTitle: boolean;
+    /** Whether the narrator speaks the heading of each chapter, on its card. With `false`, the card shows the heading in
+     * silence, the music rises under it, and the first sound of the chapter is 2.5 seconds after its start. */
+    speakHeadings: boolean;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0.35 or more. The pause is longer only when the narration waits for a move. A
      * paragraph can have its own `paragraphPauseSeconds` in place of this one. */
@@ -186,7 +191,7 @@ export const theme: Theme = {
   },
   narration: {
     narrator: DEFAULT_VOICES.en,
-    ...DEFAULT_PAUSES,
+    ...DEFAULT_NARRATION,
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
@@ -326,6 +331,8 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
         fault(`${at} must be a list of voice ids`, 'narration: { prebuiltVoices: ["aula/george"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
+    speakTitle: oneOf([true, false]),
+    speakHeadings: oneOf([true, false]),
     paragraphPauseSeconds: checkPause,
     sentencePauseSeconds: checkPause,
     lexicon,

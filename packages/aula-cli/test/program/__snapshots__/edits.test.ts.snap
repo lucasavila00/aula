@@ -12,6 +12,7 @@ exit 1
 
 [draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -114,6 +115,7 @@ exit 1
 
 [draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -404,8 +406,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+         0.0s Draft (card)
 
-Length: 1.9 s (title card 1.9 s)
+Length: 1.7 s (title card 1.7 s)
 draft: 0 errors, 0 warnings, 0 open moves, 0 notes
 exit 0
 
@@ -1029,6 +1032,7 @@ exit 1
 
 [draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1125,6 +1129,7 @@ exit 1
 
 [draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1235,6 +1240,7 @@ exit 1
 
 [draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1335,6 +1341,7 @@ exit 0
 exports[`kit/side.ts has a syntax error 1`] = `
 "[draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1406,6 +1413,7 @@ exports[`kit/side.ts is empty 1`] = `
 draft/two.ts
   1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1481,6 +1489,7 @@ exit 1
 exports[`kit/side.ts is not there 1`] = `
 "[draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square
@@ -1554,6 +1563,7 @@ exit 1
 exports[`kit/side.ts throws 1`] = `
 "[draft: timeline]
 # Draft
+            - Draft (card)
 
 ## one
 Metaphor: a square

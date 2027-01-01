@@ -148,7 +148,7 @@ impl Video {
 mod tests {
     use aula_sound::library::DEFAULT_TRACK;
     use aula_sound::mix::{Part, gain, join};
-    use aula_sound::music::Chapter;
+    use aula_sound::music::{Chapter, Place};
     use aula_timing::SAMPLE_RATE;
     use serde_json::{Value, json};
 
@@ -196,7 +196,13 @@ mod tests {
         }
         // The sound of the export: each chapter has its own times.
         let mix = |(index, clip, light)| {
-            let chapter = Chapter::new(SAMPLES, (index, 2), [], clip, light);
+            let chapter = Chapter::new(
+                SAMPLES,
+                Place { index, count: 2, silent_next: false },
+                [],
+                clip,
+                light,
+            );
             let music = bed.part(&chapter, 0..Bed::samples(&chapter));
             music.iter().map(|sample| sample * gain()).collect::<Vec<_>>()
         };

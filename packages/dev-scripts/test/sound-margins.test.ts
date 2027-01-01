@@ -147,6 +147,7 @@ function cueOf(sentences: readonly string[]): Cue {
     sentencePause: 1,
     says: [],
     kind: "paragraph",
+    spoken: true,
     pause: 0,
   };
 }

@@ -2464,14 +2464,18 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         title: String,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
+        speak_title: bool,
+        speak_headings: bool,
         paragraph_pause: f64,
         sentence_pause: f64,
     ) -> Vec<bindings::exports::aula::engine::engine::Narration> {
-        let pauses = aula_script::narration::Pauses {
-            paragraphs: paragraph_pause,
-            sentences: sentence_pause,
+        let options = aula_script::narration::Options {
+            speak_title,
+            speak_headings,
+            paragraph_pause,
+            sentence_pause,
         };
-        text::estimate_narration(&title, texts, pauses, language.into())
+        text::estimate_narration(&title, texts, options, language.into())
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,

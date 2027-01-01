@@ -128,6 +128,8 @@ fn video(title: &str, lexicon: &[(&str, &str)], heading: &str, says: &[&str]) ->
     json!({
         "title": say(1, title),
         "lexicon": { "place": place(2), "entries": entries },
+        "speakTitle": true,
+        "speakHeadings": true,
         "paragraphPauseSeconds": 1.0,
         "sentencePauseSeconds": 0.5,
         "chapters": [{
@@ -555,6 +557,39 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
     let message = "the title \"...\" has no spoken words";
     assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
+}
+
+#[test]
+fn a_card_that_is_not_spoken_has_its_text_and_no_words_and_no_problem() {
+    let en = Model::of(EN);
+    for bad in ["...", "The |lead pipes=ˈlɛd ˈpaɪps| Vrelkin"] {
+        let mut text = video(bad, &[], bad, &["Yes."]);
+        text["speakTitle"] = json!(false);
+        text["speakHeadings"] = json!(false);
+        let script = en.script(text);
+        assert_eq!(script.unclear.concat().concat(), []);
+        let [title, heading, paragraph] = cues(script);
+        for card in [title, heading] {
+            assert_eq!(card.text, bad.replace("=ˈlɛd ˈpaɪps", "").replace('|', ""));
+            assert!(!card.spoken && card.words.is_empty() && card.sentences.is_empty());
+            assert!(card.spoken_sentences().unwrap().is_empty());
+        }
+        assert!(paragraph.spoken);
+    }
+}
+
+#[test]
+fn a_change_of_an_option_changes_the_key_of_the_parts_that_it_decides() {
+    let keys = |title: bool, headings: bool| {
+        let mut text = video("Pipes", &[], "Pipes", &["Yes."]);
+        text["speakTitle"] = json!(title);
+        text["speakHeadings"] = json!(headings);
+        let text: VideoText = serde_json::from_value(text).unwrap();
+        [0, 1].map(|part| serde_json::to_string(&text.part_key(part)).unwrap())
+    };
+    let ([title, chapter], silent) = (keys(true, true), keys(false, false));
+    assert!(title != silent[0] && chapter != silent[1]);
+    assert_eq!(keys(false, true), [silent[0].clone(), chapter]);
 }
 
 #[test]

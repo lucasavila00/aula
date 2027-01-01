@@ -106,6 +106,7 @@ fn model() -> CheckedVideo {
     CheckedVideo {
         local_id: "v".into(),
         title: "Squares".into(),
+        title_card: Some(CheckedCard { line: None, spoken: true }),
         findings: vec![],
         notes: vec![WordNote {
             word: "Manim".into(),
@@ -118,7 +119,7 @@ fn model() -> CheckedVideo {
             name: "01-a".into(),
             heading: "Double the side".into(),
             file: "a.ts".into(),
-            card_line: Some(4),
+            card: Some(CheckedCard { line: Some(4), spoken: false }),
             metaphor: "a square".into(),
             ambient_motion: "off".into(),
             start: Some(4.9),
@@ -146,12 +147,13 @@ fn the_text_of_a_timeline() {
         "# Squares
               note[unsure]: \"Manim\": aula is not sure how it sounds here
               fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
+         0.0s Squares (card)
 
 ## 01-a
 Metaphor: a square
 Ambient motion: off
 Double the side (75.2 s, starts at 4.9 s)  a.ts
-    4    0.0s Double the side (card)
+    4    0.0s Double the side (card, not spoken)
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
@@ -334,6 +336,7 @@ fn snapshot() -> Snapshot {
     video.chapters[0].items[0].kind = ItemKind::Say;
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
     let cue = Cue {
+        spoken: true,
         text: "Interest is the price of money.".into(),
         words: vec![
             "Interest".into(),

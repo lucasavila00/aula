@@ -43,14 +43,18 @@ aula makes all the silence.
 | Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
 | After each paragraph | `theme.narration.paragraphPauseSeconds` (2.0) |
 | After one paragraph, in place of the value of the theme | `paragraphPauseSeconds` of the paragraph |
-| After the last paragraph of a chapter | The pause of the paragraph, and at least 2 seconds |
+| After the last paragraph of a chapter, and after the title | 1 second. A `paragraphPauseSeconds` of that paragraph itself wins |
+| A card that nobody speaks, from its start to the first word | 2.5 seconds |
+| After a heading that the narrator speaks | 1.5 seconds |
 | After the last paragraph of a video | None: the video ends |
 
 The smallest pause between two sentences or two paragraphs is 0.35 seconds: each sentence keeps a short silence before and after its sound. A smaller value is the error `pause-invalid`.
 
 In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
-A pause is longer only when the narration waits for a move.
+So about 3.5 seconds pass from the last word of a chapter to the first word of the next one.
+
+A pause is longer only when the narration waits for a move, or for a card of the project that is longer than `m.card`.
 
 To give the viewer more time after one difficult paragraph, give that paragraph its own pause. Its last picture stays still in the pause.
 
@@ -58,9 +62,26 @@ To give the viewer more time after one difficult paragraph, give that paragraph 
 paragraph`the bank owes more than it holds.`({ sources: [REPORT], paragraphPauseSeconds: 5 }),
 ```
 
+## The cards
+
+Two options of the theme decide which cards the narrator speaks:
+
+| Option of `theme.narration` | Card | `m.theme` | `method` |
+| --- | --- | --- | --- |
+| `speakTitle` | The title card of the video | `true` | `true` |
+| `speakHeadings` | The card of each chapter, with its heading | `true` | `false` |
+
+With `false`, the card shows its text in silence: the text has no word times and no captions, and aula does not check its words. The music rises under the card.
+
+The theme of a project or of a video can change each option, as each other field of the theme:
+
+```ts
+export default m.mergeTheme(method, { narration: { speakHeadings: true } });
+```
+
 ## The script
 
-The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
+The narration speaks the title, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
@@ -254,6 +275,6 @@ To remove a note, give the word its reading in the video lexicon or with `pronou
 - aula measures the loudness of the narration and puts the music 28 LU under it, for each voice. In a long pause, the music is about 18 LU under it.
 - The balance of the music also fits the voice. When the mids or the highs of the music are less than 15 dB under the voice of a chapter, they go down, by 10 dB at most.
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
-- The music ducks under speech and rises in pauses of 4 s or more.
+- The music ducks under speech and rises in pauses of 4 s or more. It also rises under a [card that nobody speaks](#the-cards), to 6 dB under its full level, and it is low again at the first word.
 - While the camera has a light or a focus ([The camera](./chapters.md#the-camera)), the music is 6 dB lower. It goes down in 4 s and comes back in 4 s.
 - A bed is 4 stems, about 6 to 8 MB. They download into the asset cache ([The model file](./site.md#the-model-file)).

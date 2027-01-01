@@ -76,7 +76,7 @@ pub struct Cue {
 }
 
 impl Cue {
-    /// Whether the narrator speaks it. A cue with no speech has a time and a text, and no caption: the card shows it.
+    /// Whether the narrator speaks it. A cue with no speech has a time and a text, and no caption.
     #[must_use]
     pub fn has_speech(&self) -> bool {
         self.spoken != Some(0)

@@ -1,7 +1,7 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
-use aula_script::narration::Pauses;
+use aula_script::narration::Options;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::{Levels, joined_levels};
 use aula_timing::narration::Spoken;
@@ -15,7 +15,7 @@ impl Cue {
     /// no samples: [`narration`](crate::script::narration) gives it its seconds.
     #[must_use]
     pub fn time(&self, times: Vec<SentenceTime>) -> Option<CueTime> {
-        if self.kind.silence().is_some() {
+        if !self.spoken {
             return Some(CueTime { samples: 0, words: vec![], sentences: vec![], spoken: Some(0) });
         }
         time(times, self.sentence_pause)
@@ -80,7 +80,7 @@ fn gap(pause: f64) -> u32 {
 /// The samples of silence between two sentences of a text that has no theme: those of the default theme.
 #[must_use]
 pub fn default_gap() -> u32 {
-    gap(Pauses::DEFAULT.sentences)
+    gap(Options::DEFAULT.sentence_pause)
 }
 
 /// The places of the speeches of the sentences of a cue, one after the other.

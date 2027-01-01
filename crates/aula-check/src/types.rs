@@ -102,6 +102,8 @@ pub struct CheckedVideo {
     pub local_id: String,
     /// Its title.
     pub title: String,
+    /// Its title card. None with chapters as targets, and when an error stopped the check.
+    pub title_card: Option<CheckedCard>,
     /// The findings of the video.
     pub findings: Vec<Diagnostic>,
     /// The notes of the video.
@@ -121,6 +123,7 @@ impl CheckedVideo {
         Self {
             local_id,
             title: String::new(),
+            title_card: None,
             findings,
             notes: vec![],
             chapters: vec![],
@@ -140,6 +143,15 @@ pub struct VideoLength {
     pub title_card: f64,
 }
 
+/// The card of a video or of a chapter: the first row of its timeline.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckedCard {
+    /// The line of the heading. The title is in `aula.json`, and has no line here.
+    pub line: Option<u32>,
+    /// Whether the narrator speaks it ([`Cue::spoken`](aula_narration::script::Cue::spoken)).
+    pub spoken: bool,
+}
+
 /// A chapter of the model, with the findings and the notes that no item owns.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,9 +165,9 @@ pub struct ChapterCheck {
     pub heading: String,
     /// Its file.
     pub file: String,
-    /// The line of its card: that of the chapter.
+    /// Its card. None for a chapter that did not load.
     #[serde(skip)]
-    pub card_line: Option<u32>,
+    pub card: Option<CheckedCard>,
     /// Its metaphor.
     pub metaphor: String,
     /// Its ambient motion.

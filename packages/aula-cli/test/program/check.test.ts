@@ -68,11 +68,13 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     said(await written.run(["timeline", "--video", "one", "--words", ...args]));
   // An open move and a warning of a move do not change the words.
   expect(await words()).toMatchInlineSnapshot(`
-    "1. One
+    "--- 0. The video one (card) ---
+
+    --- 1. One (card) ---
 
     Vello draws a square.
 
-    2. The price of bread
+    --- 2. The price of bread (card) ---
 
     Bread has two prices. The POS can use only one.
 
@@ -81,7 +83,7 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     "
   `);
   expect(await words("2")).toMatchInlineSnapshot(`
-    "2. The price of bread
+    "--- 2. The price of bread (card) ---
 
     Bread has two prices. The POS can use only one.
 
@@ -187,6 +189,7 @@ test(
         1:27 warning[import-outside]: "../size.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
       # The video one
+                  - The video one (card)
 
       ## 1
                     kit/box.ts
@@ -458,6 +461,7 @@ test(
       "# The video one
                     kit/box.ts
                       1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
+                  - The video one (card)
 
       ## 1
 

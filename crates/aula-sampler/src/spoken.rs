@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, Chapter};
+use aula_sound::music::{Bed, Chapter, Place};
 use aula_sound::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
@@ -43,6 +43,13 @@ pub struct Script {
     pub clips: Vec<(u32, u32)>,
     /// The first sample of each span in which the light or the focus of the camera is on, and the sample after its last one.
     pub lights: Vec<(u32, u32)>,
+}
+
+impl Script {
+    /// Whether nobody speaks its card, the first cue.
+    fn has_silent_card(&self) -> bool {
+        self.cues.first().is_some_and(|cue| cue.pieces.is_empty())
+    }
 }
 
 /// A sentence: the indexes of its chapter, of its cue and of itself in the cue.
@@ -249,7 +256,11 @@ impl Spoken {
         let chapter = &self.chapters[index];
         Chapter::new(
             chapter.samples as u32,
-            (index as u32, self.chapters.len() as u32),
+            Place {
+                index: index as u32,
+                count: self.chapters.len() as u32,
+                silent_next: self.chapters.get(index + 1).is_some_and(Script::has_silent_card),
+            },
             chapter.cues.iter().map(|cue| (&*cue.pieces, cue.levels)),
             chapter.clips.iter().copied(),
             chapter.lights.iter().copied(),
@@ -298,7 +309,7 @@ mod tests {
         out
     }
 
-    /// Three chapters with a heading, a paragraph of three sentences with a wait in the second one, a clip, and a
+    /// Three chapters with a heading (nobody speaks that of the last one), a paragraph of three sentences with a wait in the second one, a clip, and a
     /// paragraph of one sentence.
     fn script() -> Vec<Script> {
         let cue = |pieces: &[(i64, i64, i64)], sentences: &[usize]| Cue {
@@ -321,6 +332,9 @@ mod tests {
                 clips: vec![(400_000, 460_000)],
                 lights: vec![(300_000, 660_000)],
             };
+            if index == 2 {
+                own.cues[0] = cue(&[], &[]);
+            }
             for (number, cue) in own.cues.iter_mut().enumerate() {
                 let speeches = cue.sentences.iter().enumerate().map(|(place, &samples)| {
                     speech(Sentence { chapter: index, cue: number, index: place }, samples)
@@ -367,8 +381,9 @@ mod tests {
         };
         let speeches = cues.iter().enumerate().map(speech).collect();
         let place = |cue: Cue| {
-            let (at, last) = (cue.pieces[0].at, cue.pieces[cue.pieces.len() - 1]);
-            CuePlace { at, samples: last.at + last.samples - at, pieces: cue.pieces }
+            let at = cue.pieces.first().map_or(0, |piece| piece.at);
+            let end = cue.pieces.last().map_or(0, |piece| piece.at + piece.samples);
+            CuePlace { at, samples: end - at, pieces: cue.pieces }
         };
         let clip = |(start, end): (u32, u32)| Clip {
             path: String::new(),
@@ -398,7 +413,8 @@ mod tests {
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
         let mixes = (0..3).map(|index| {
             let (timeline, speeches) = drawn(index);
-            let sound = chapter_sound(bed, &timeline, &speeches, (index as u32, 3)).unwrap();
+            let place = Place { index: index as u32, count: 3, silent_next: index == 1 };
+            let sound = chapter_sound(bed, &timeline, &speeches, place).unwrap();
             (sound, timeline.samples as u32)
         });
         let mixes: Vec<_> = mixes.collect();
@@ -428,7 +444,7 @@ mod tests {
             }
             let asked = play(&mut video, &mut out);
             // The voice speaks 60 seconds from the position. The video is 70 seconds.
-            assert!(asked.is_sorted() && asked.len() == 14);
+            assert!(asked.is_sorted() && asked.len() == 13);
             video.place(30.0);
             assert_eq!(play(&mut video, &mut out).len(), 1);
             near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(bed.as_ref(), rate));

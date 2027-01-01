@@ -47,10 +47,10 @@ pub struct PaceParagraph {
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pace {
-    /// The length in seconds: the speech, the pauses and the waits. The card of a chapter is not in it when nobody speaks it:
+    /// The length in seconds: the speech, the pauses and the waits. A card that nobody speaks is not in it:
     /// it has no words, and its silence is no pause of the narration.
     pub seconds: f64,
-    /// The words that the narrator spoke: those of the paragraphs.
+    /// The words that the narrator spoke: those of the heading, when it is spoken, and of the paragraphs.
     pub words: usize,
     /// The words a minute over this length, pauses and waits included ([`words_a_minute`]).
     pub words_a_minute: f64,

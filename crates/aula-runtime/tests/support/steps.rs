@@ -19,7 +19,7 @@ const STEPS: &str = r#"
     });
     const loaded = {
         title: '', names: ['0', '1'], ambientMotions: ['off', 'off'], chapters: [], findings: [],
-        text: { title: { place, parts: [] }, lexicon: { place, entries: [] }, paragraphPauseSeconds: 2, sentencePauseSeconds: 1, chapters: [] },
+        text: { title: { place, parts: [] }, lexicon: { place, entries: [] }, speakTitle: true, speakHeadings: true, paragraphPauseSeconds: 2, sentencePauseSeconds: 1, chapters: [] },
         look: { narrator: 'aula/george', captions: { on: false, size: 'medium', colors: 'white-on-dark' } },
         background: '#000000',
     };

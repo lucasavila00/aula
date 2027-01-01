@@ -2,7 +2,8 @@
 // default pauses, each speech at its place in the engine's narration of the chapter (no music, no waits). The
 // silences are measured in the audio: a 10 ms frame is sound when its RMS level is above -50 dBFS: the quiet
 // end of a word is speech too, and the engine ends a sentence at that level. Between the paragraphs the pause
-// is 2.0 s, and between the sentences of a paragraph 1.0 s. The engine starts a sentence at -40 dBFS, and a
+// is 2.0 s, and between the sentences of a paragraph 1.0 s. A chapter with a silent card starts with
+// 2.5 s of silence, and a chapter ends with 1.0 s. The engine starts a sentence at -40 dBFS, and a
 // soft first sound is a little above -50 dBFS before that, so a pause can be some frames of the scan shorter
 // (the test hears 1.00, 1.99 and 0.98 s).
 
@@ -44,32 +45,45 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
   return out;
 }
 
+const host = {
+  frames: (made: Error) => stackFrames(tested, made),
+  name: (name: string) => path.basename(name),
+  exists: () => true,
+};
+
+/** The cues of the chapters of a video with silent headings, each with the paragraphs of `timelines`. */
+async function cuesOf(timelines: AulaChapter["timeline"][]) {
+  const chapters = timelines.map((timeline, i) =>
+    AulaChapter({ id: `banks-${String(i)}`, heading: say`Banks`, metaphor: "a vault", ambientMotion: "off", timeline }),
+  );
+  const project = await resolvedVideo({ title: "Banks", theme: { narration: { speakHeadings: false } }, chapters });
+  const read = chapters.map((_, i) => {
+    const { value } = readChapter(project, i + 1, { host });
+    if (value == null) throw new Error("the chapter did not read");
+    return value;
+  });
+  return narrationScript("en", videoText(project, read, host)).slice(1);
+}
+
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
-  const host = {
-    frames: (made: Error) => stackFrames(tested, made),
-    name: (name: string) => path.basename(name),
-    exists: () => true,
-  };
-  const chapter = AulaChapter({
-    id: "banks",
-    heading: say`Banks`,
-    metaphor: "a vault",
-    ambientMotion: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`The bank keeps a part of the money. It lends the rest to other people.`,
-      paragraph({}, {}),
-      say`A loan becomes a new deposit. So the money supply grows.`,
-    ],
-  });
-  const project = await resolvedVideo({ title: "Banks", chapters: [chapter] });
-  const read = readChapter(project, 1, { host });
-  if (read.value == null) throw new Error("the chapter did not read");
-  // The two paragraph cues, without the heading: the pause after the first is the pause between
-  // paragraphs.
-  return (narrationScript("en", videoText(project, [read.value], host))[1] ?? []).slice(1);
+  const timeline = () => [
+    paragraph({}, {}),
+    say`The bank keeps a part of the money. It lends the rest to other people.`,
+    paragraph({}, {}),
+    say`A loan becomes a new deposit. So the money supply grows.`,
+  ];
+  // Without the heading: the pause after the first is the pause between paragraphs.
+  const [cues = []] = await cuesOf([timeline]);
+  return cues.slice(1);
 }
+
+/** The cues of two chapters with one sentence each. */
+const twoChapters = () =>
+  cuesOf([
+    () => [paragraph({}, {}), say`The bank keeps the money safe.`],
+    () => [paragraph({}, {}), say`A loan becomes a new deposit.`],
+  ]);
 
 test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
@@ -90,3 +104,26 @@ test("the pauses that the viewer hears are the set pauses", { tags: ["program"],
   expect(heard).toHaveLength(3);
   for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
 });
+
+test(
+  "the card of a chapter is silent for 2.5 s, 1 s after the chapter before",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using _run = await videoRun(await pageEngine());
+    await using _lazies = Lazy.scope();
+    const chapters = await twoChapters();
+    const speak = await programSpeech("en", chapters.flat());
+    const sounds: Float32Array[] = [];
+    for (const cues of chapters) {
+      const made = narratedChapter(cues, await Promise.all(cues.map((cue) => cueSpeech(cue, speak))));
+      expect(made.narration.cues.map((cue) => cue.words.length)).toEqual([0, 6]);
+      sounds.push(spokenSamples(made));
+    }
+    // A short sound before the first chapter: `silences` starts at a sound.
+    const all = [new Float32Array(480).fill(0.5), ...sounds].flatMap((samples) => [...samples]);
+    const heard = silences(Float32Array.from(all), 48_000, 0.6);
+    console.log(`cards: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
+    expect(heard).toHaveLength(2);
+    for (const [i, set] of [2.5, 3.5].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
+  },
+);

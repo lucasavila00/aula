@@ -11,6 +11,7 @@ fn cue(place: Option<Location>) -> Cue {
     Cue {
         text: "— !".into(),
         words: vec![],
+        spoken: true,
         kind: Kind::Paragraph,
         place,
         pause: 0.0,

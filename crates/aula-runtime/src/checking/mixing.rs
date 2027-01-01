@@ -8,7 +8,7 @@ use aula_check::types::MusicPick;
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::Cue;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Ducks, Mix, Take};
+use aula_sound::music::{Bed, Ducks, Mix, Place, Take};
 use aula_timing::timeline::ChapterTimeline;
 use serde::Serialize;
 
@@ -70,8 +70,8 @@ struct MixKey<'a> {
     timeline: &'a ChapterTimeline,
     /// The track, and the SHA-256 of each stem.
     music: Option<(&'a str, Vec<&'a str>)>,
-    /// The number of the chapter, and how many the video has: the music starts and ends with the video.
-    place: (usize, usize),
+    /// The music starts and ends with the video, and rises before a card that nobody speaks.
+    place: Place,
 }
 
 /// A drawn chapter, with all that its final sound needs.
@@ -92,23 +92,32 @@ impl ChapterToMix {
         self.timeline.samples as u32
     }
 
+    /// Its place in the video.
+    fn place(&self) -> Place {
+        let next = self.cues.get(self.index + 1).and_then(|cues| cues.first());
+        Place {
+            index: self.index as u32,
+            count: self.count as u32,
+            silent_next: next.is_some_and(|card| !card.spoken),
+        }
+    }
+
     /// What the name of its file in the asset cache is made from.
     pub fn key<'a>(&'a self, build: Build<'a>) -> impl Serialize + use<'a> {
-        let Self { speech, timeline, music, index, count, .. } = self;
+        let Self { speech, timeline, music, .. } = self;
         let music = music.as_ref().map(|music| {
             let stems = music.stems.iter().map(|(file, _)| file.sha256);
             (&*music.track, stems.collect())
         });
-        MixKey { build, speech: *speech, timeline, music, place: (*index, *count) }
+        MixKey { build, speech: *speech, timeline, music, place: self.place() }
     }
 
     /// Makes the final sound.
     pub fn mix(&self) -> Result<FinalSound, Failed> {
-        let Self { voice, timeline, music, cues, index, count, .. } = self;
+        let Self { voice, timeline, music, cues, index, .. } = self;
         let speech = voice.speech(&cues[*index])?;
         let bed = music.as_ref().map(|music| music.bed()).transpose()?;
-        let place = (*index as u32, *count as u32);
-        let sound = chapter_sound(bed, timeline, &speech, place).map_err(no_music)?;
+        let sound = chapter_sound(bed, timeline, &speech, self.place()).map_err(no_music)?;
         let bytes = aula_sound::opus::encode(&sound).map_err(no_music)?;
         Ok(FinalSound { tail: sound.len() as u32 - self.samples(), bytes })
     }

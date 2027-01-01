@@ -7,11 +7,11 @@ use std::f64::consts::PI;
 use std::slice;
 
 use aula_contract::NarrationLanguage;
-use aula_script::narration::{Pauses, Text, Texts, narration as placed, script};
+use aula_script::narration::{Options, Text, Texts, narration as placed, script};
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::levels;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Chapter, Ducks, Mix, SILENT_CARD, Take};
+use aula_sound::music::{Bed, Chapter, Ducks, Mix, Place, SILENT_CARD, Take};
 use aula_sound::resample::resampled;
 use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
@@ -24,12 +24,18 @@ use crate::script::{Cue, narration};
 use crate::speech::MeasuredSentence;
 use crate::stored;
 
-use super::{EN, ES, Model, PT, cached, place, say};
+use super::{EN, ES, Model, PT, cached, parts, place, say};
 
 /// The samples of a second of the measures of the bands.
 const BAND_RATE: f64 = 24_000.0;
 /// The seed of the takes.
 const SEED: &str = "warm-field";
+
+/// The root mean square of `samples`.
+fn rms(samples: &[f32]) -> f64 {
+    let sum: f64 = samples.iter().map(|&x| f64::from(x).powi(2)).sum();
+    (sum / samples.len() as f64).sqrt()
+}
 
 /// `samples` through a filter: its `b`, and its `a` after the 1.
 fn filtered(samples: &[f64], b: [f64; 3], a: [f64; 2]) -> Vec<f64> {
@@ -103,11 +109,13 @@ fn cues(model: &Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
     let script = model.script(json!({
         "title": say(1, "Yes"),
         "lexicon": { "place": place(2), "entries": [] },
+        "speakTitle": true,
+        "speakHeadings": true,
         "paragraphPauseSeconds": 2.0,
         "sentencePauseSeconds": 1.0,
         "chapters": [{
             "place": place(3),
-            "heading": heading,
+            "headingParts": parts(heading),
             "paragraphs": paragraphs.iter().map(paragraph).collect::<Vec<_>>(),
         }],
     }));
@@ -140,8 +148,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     let narration = narration(&cues, &spoken, SAMPLE_RATE).unwrap();
     let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start, cue.end - cue.speech_start);
-        let piece = cue.has_speech().then_some(Piece { from: 0, at, samples });
-        CuePlace { at, samples, pieces: piece.into_iter().collect() }
+        CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
     };
     ChapterTimeline {
         clock: Clock { rate: SAMPLE_RATE, fps: FPS },
@@ -174,13 +181,16 @@ struct Levels {
     under: f64,
     /// The LU of the bed under the narration with no duck.
     full: f64,
+    /// The duck in the pause after the heading over the middle one of the ducks between two paragraphs, in dB.
+    swell: f64,
 }
 
-/// The music knows the usual pauses at the silent card of a chapter.
+/// The music knows the usual pauses at a silent card.
 #[test]
 fn the_times_of_a_silent_card_are_those_of_a_narration() {
     let text = || Texts { heading: Text::written("A"), paragraphs: vec![Text::written("Yes.")] };
-    let chapters = script(Text::written("A"), vec![text(), text()], Pauses::DEFAULT);
+    let options = Options { speak_headings: false, ..Options::DEFAULT };
+    let chapters = script(Text::written("A"), vec![text(), text()], options);
     let words = Some(vec![7_200]);
     let speech = Spoken { samples: 48_000, spoken: Some(1), words, sentences: Some(vec![0]) };
     let made = placed(&chapters[1], &[speech.clone(), speech], SAMPLE_RATE).unwrap();
@@ -286,28 +296,37 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
         let speeches: Vec<Vec<f32>> =
             speeches.iter().map(|one| one.samples.iter().map(|x| x * factor).collect()).collect();
         let mut narration = vec![0.0; drawn.samples as usize];
-        // The heading has no speech.
-        for (span, speech) in spans.iter().zip(&speeches).skip(1) {
+        for (span, speech) in spans.iter().zip(&speeches) {
             narration[span.clone()].copy_from_slice(speech);
         }
         let voice = loudness(&said(&narration));
         for (track, bed, full) in &beds {
             let levels = [1, 2, 4].map(|index| {
+                let place = Place { index, count: 8, silent_next: false };
                 let cues = drawn.cues.iter().zip(&speeches);
                 let cues = cues.map(|(cue, speech)| (&*cue.pieces, levels(speech)));
-                let chapter = Chapter::new(drawn.samples as u32, (index, 8), cues, [], []);
+                let chapter = Chapter::new(drawn.samples as u32, place, cues, [], []);
                 let music = |bed: &Bed| bed.part(&chapter, 0..Bed::samples(&chapter));
                 let (ducked, full) = (music(bed), music(full));
+                let mut ducks = spans.windows(2).map(|pair| {
+                    let pause = pair[0].end..pair[1].start;
+                    20.0 * (rms(&ducked[pause.clone()]) / rms(&full[pause])).log10()
+                });
+                let heading = ducks.next().unwrap();
+                let mut between: Vec<f64> = ducks.collect();
+                between.sort_by(f64::total_cmp);
                 Levels {
                     under: voice - loudness(&said(&ducked)),
                     // The first 2 seconds are the crossfade.
                     full: voice - loudness(&full[2 * SAMPLE_RATE as usize..narration.len()]),
+                    swell: heading - between[between.len() / 2],
                 }
             });
             println!("{track}, a voice of {voice:.1} LUFS: {levels:.1?}");
             for one in &levels {
                 assert!((one.under - Mix::DEFAULT.under_voice).abs() <= 1.5, "{track}: {one:?}");
                 assert!(one.full < one.under, "{track}: {one:?}");
+                assert!(one.swell.abs() <= 1.5, "{track}: {one:?}");
             }
             // A chapter with more instruments has a louder bed.
             for pair in levels.windows(2) {
@@ -401,9 +420,11 @@ fn no_band_of_the_music_is_near_the_voice() {
             let music = |speech: &[f32]| {
                 let length = 40 * SAMPLE_RATE as u32;
                 let pieces = [Piece { from: 0, at: 0, samples: speech.len() as i64 }];
-                // The first cue is the heading: it has no speech. A clip keeps the duck to the end.
+                let place = Place { index: 4, count: 8, silent_next: false };
+                // The first cue is the heading: here it has no sound, and the level of the voice, so the level of the music
+                // does not move. A clip keeps the duck to the end.
                 let cues = [&[][..], &pieces[..]].map(|pieces| (pieces, levels(speech)));
-                let chapter = Chapter::new(length, (4, 8), cues, [(0, length)], []);
+                let chapter = Chapter::new(length, place, cues, [(0, length)], []);
                 // The first 2 seconds are the crossfade.
                 bed.part(&chapter, 2 * SAMPLE_RATE as usize..Bed::samples(&chapter))
             };
@@ -449,7 +470,8 @@ fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
     let speeches = spoken(&model, &cues);
     let drawn = timeline(cues, &speeches);
     let speeches: Vec<_> = speeches.into_iter().map(|one| one.samples).collect();
-    let mix = chapter_sound(Some(&bed("major-125")), &drawn, &speeches, (0, 1)).unwrap();
+    let place = Place { index: 0, count: 1, silent_next: false };
+    let mix = chapter_sound(Some(&bed("major-125")), &drawn, &speeches, place).unwrap();
     let peak = true_peak(&mix);
     println!("{:.1} s, {:.1} LUFS, {peak:.2} dBTP", mix.len() as f64 / SAMPLE_RATE, loudness(&mix));
     assert!(mix.len() as f64 > 15.0 * SAMPLE_RATE);

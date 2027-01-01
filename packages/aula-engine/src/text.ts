@@ -22,6 +22,8 @@ export interface NarratedVideo {
   readonly theme: {
     readonly narration: {
       readonly lexicon: Lexicon;
+      readonly speakTitle: boolean;
+      readonly speakHeadings: boolean;
       readonly paragraphPauseSeconds: number;
       readonly sentencePauseSeconds: number;
     };
@@ -31,11 +33,13 @@ export interface NarratedVideo {
 /** The written text of `video`, whose chapters have the texts `chapters`: what the narrator makes the narration
  * script from. */
 export function videoText(video: NarratedVideo, chapters: readonly ChapterText[], host: Host): VideoText {
-  const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = video.theme.narration;
+  const { lexicon, speakTitle, speakHeadings, paragraphPauseSeconds, sentencePauseSeconds } = video.theme.narration;
   const place = placeOf(video.place, host);
   return {
     title: { place, parts: [{ text: video.title }] },
     lexicon: { place, entries: lexiconEntries(lexicon) },
+    speakTitle,
+    speakHeadings,
     paragraphPauseSeconds,
     sentencePauseSeconds,
     chapters: [...chapters],
@@ -49,18 +53,20 @@ export function estimateNarration(
   project: {
     readonly title: string;
     readonly theme: {
-      readonly narration: { readonly paragraphPauseSeconds: number; readonly sentencePauseSeconds: number };
+      readonly narration: Omit<NarratedVideo["theme"]["narration"], "lexicon">;
     };
     readonly language: NarrationLanguage;
   },
   texts: readonly ChapterText[],
   chapter: number,
 ): Narration {
-  const { paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
+  const { speakTitle, speakHeadings, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   const all = getEngine(capabilities).engine.estimateNarration(
     project.language,
     project.title,
     [...texts],
+    speakTitle,
+    speakHeadings,
     paragraphPauseSeconds,
     sentencePauseSeconds,
   );

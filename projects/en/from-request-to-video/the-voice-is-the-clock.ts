@@ -14,7 +14,7 @@ export default AulaChapter({
     const moves = theVoiceIsTheClock();
     return [
       paragraph`each picture starts to move with its words.`({ sources: [CHAPTERS, CLOCKS] }),
-      say`The voice sets the time of every picture.`,
+      say`The voice that speaks these words sets the time of every picture.`,
       show`the speaker appears at the left, and two groups of green bars, one for each sentence, come out of it to the right; a finished panel fades in above them``60%`(
         moves.showVoice,
       ),

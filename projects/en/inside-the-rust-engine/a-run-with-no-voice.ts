@@ -59,7 +59,7 @@ export default AulaChapter({
 
     return [
       paragraph`the engine can run the code of a chapter with no voice and no clock.`({ sources: [CHAPTER] }),
-      say`First, the engine runs the code of a chapter as a test, to find mistakes.`,
+      say`Before the engine makes these pictures, it runs the code of a chapter as a test, to find mistakes.`,
       show`the chapter file fades in at the left, and the panel comes out of it to the right``50%`((s) => {
         s.play(m.FadeIn(file), { runTime: 0.8 });
         s.play(comeOut(shown, file), { runTime: 1 });

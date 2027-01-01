@@ -19,6 +19,8 @@ fn video(text: &str, count: usize, apart: bool) -> VideoText {
     let text = json!({
         "title": { "place": place, "parts": parts("Long") },
         "lexicon": { "place": place, "entries": [] },
+        "speakTitle": true,
+        "speakHeadings": true,
         "paragraphPauseSeconds": 1.0,
         "sentencePauseSeconds": 1.0,
         "chapters": [chapter, chapter, empty],

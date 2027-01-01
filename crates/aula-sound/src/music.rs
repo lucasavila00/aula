@@ -84,13 +84,14 @@
 //! [`Mix`] of the bed, which the caller gives (the player's settings can change them, #1115);
 //! `Mix::DEFAULT` has the values below (`UNDER_VOICE`, `HOLD`, `DUCK_LEAD`, `RELEASE_DELAY`,
 //! `DUCK_RELEASE` and `CARD_DUCK`):
-//! - under the speech of a paragraph, and while a clip plays, the duck of the
+//! - under the speech of a paragraph or of a heading, and while a clip plays, the duck of the
 //!   stem's instrument (`Stem::duck_db`): the instruments in the voice band go down more than
 //!   the bass;
 //! - a pause shorter than `HOLD` seconds between two spans keeps the duck. This joins the
-//!   sentences and the paragraphs;
-//! - the title card has `CARD_DUCK` while it is spoken;
-//! - under the silent card of a chapter, the music rises to `CARD_DUCK` (see below);
+//!   sentences and the paragraphs, and it joins a card (a heading) with the speech after it, so
+//!   the music does not go up after a heading;
+//! - a card with no speech near it (the title card) has `CARD_DUCK` while it is spoken;
+//! - under a silent card, the music rises to `CARD_DUCK` (see below);
 //! - the duck starts `DUCK_LEAD` seconds before the speech and is full at its first word. It
 //!   stays full for `RELEASE_DELAY` seconds after the speech, then ends over `DUCK_RELEASE`
 //!   seconds. Both ramps follow the curve 3t² − 2t³ in decibels (`smooth`): they start and end
@@ -99,13 +100,13 @@
 //!
 //! # The silent card
 //!
-//! Nobody speaks the card of a chapter, so the music rises there, and a viewer hears that a new part starts
+//! When nobody speaks the card of a chapter, the music rises there, and a viewer hears that a new part starts
 //! (`SilentCards`). `HOLD` does not join the words on its two sides:
 //! - after the last word of a chapter, the level goes from the duck to `CARD_DUCK` in `CARD_RISE` seconds. It is there at
 //!   the end of the chapter. When the pause at the end is longer, the rise is still at its end;
 //! - the level stays at `CARD_DUCK` under the card, also when the card of a project is longer;
 //! - `DUCK_LEAD` seconds before the first word, it goes down to the duck, and it is there at the first word;
-//! - the title card has `CARD_DUCK` already, so the level stays there from the title to the card of chapter 1;
+//! - the title card has `CARD_DUCK` already, spoken or silent, so the level stays there from the title to the card of chapter 1;
 //! - two chapters are made apart, and their levels are the same where they meet. So each chapter takes the usual pauses for
 //!   its side of the other one (`CARD_RISE` and `CARD_TO_WORD`);
 //! - the tail of a chapter follows the card of the next one, and goes down before its first word;
@@ -147,6 +148,7 @@ use crate::loudness::{Levels, bands, loudness, mean_decibels};
 use crate::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
+use serde::Serialize;
 
 /// Samples per second of the files of the stem library.
 pub(crate) const STEM_RATE: u32 = 24_000;
@@ -419,7 +421,7 @@ pub(crate) struct Stem {
 /// What a span of the timeline is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SpanKind {
-    /// The speech of a card: the title.
+    /// The speech of the title or of a heading.
     Card,
     /// The speech of a paragraph, or a clip that plays.
     Speech,
@@ -466,19 +468,32 @@ pub struct Chapter {
     lights: Vec<Span>,
     /// Each cue with speech, in the order of their starts.
     voices: Vec<Voice>,
-    /// True when nobody speaks its card. The chapters of a video are all the same in this.
+    /// True when nobody speaks its card.
     silent_card: bool,
+    /// True when nobody speaks the card of the next chapter. False for the last chapter.
+    silent_next: bool,
     /// The samples of `CARD_RISE` and of `CARD_TO_WORD` on the timeline of the chapter.
     card_times: [u32; 2],
 }
 
+/// The place of a chapter in its video.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+pub struct Place {
+    /// Its index: 0 is the title card.
+    pub index: u32,
+    /// The number of chapters of the video, with the title card.
+    pub count: u32,
+    /// Whether nobody speaks the card of the next chapter. False for the last chapter.
+    pub silent_next: bool,
+}
+
 impl Chapter {
-    /// Chapter `index` of `count` of a video, with `length` samples. Each of `cues` has the pieces of its speech and the levels
+    /// The chapter at `place` of a video, with `length` samples. Each of `cues` has the pieces of its speech and the levels
     /// of that speech ([`crate::loudness::levels`]), or no piece when nobody speaks it; the first one is the title or the heading. Each of `clips` and of `lights`
     /// has its first sample and the sample after its last one.
     pub fn new<'a>(
         length: u32,
-        (index, count): (u32, u32),
+        Place { index, count, silent_next }: Place,
         cues: impl IntoIterator<Item = (&'a [Piece], Levels)>,
         clips: impl IntoIterator<Item = (u32, u32)>,
         lights: impl IntoIterator<Item = (u32, u32)>,
@@ -514,6 +529,7 @@ impl Chapter {
             lights,
             voices,
             silent_card,
+            silent_next,
             card_times: card_times(),
         }
     }
@@ -541,6 +557,7 @@ impl Chapter {
             lights: scaled(&self.lights),
             voices: self.voices.iter().map(|v| Voice { at: scale(v.at), ..*v }).collect(),
             silent_card: self.silent_card,
+            silent_next: self.silent_next,
             card_times: self.card_times.map(scale),
         }
     }
@@ -579,19 +596,15 @@ impl SilentCards {
         let quiet = quiet.min(ramps[0]);
         let first = chapter.spans.iter().map(|span| i64::from(span.start)).min();
         let last = chapter.spans.iter().max_by_key(|span| span.end);
-        let own = if chapter.silent_card { 0..first.unwrap_or(total) } else { 0..0 };
+        // A card with no speech after it goes to the card of the next chapter, or to the end.
+        let rest = if chapter.silent_next { length } else { total };
+        let own = if chapter.silent_card { 0..first.unwrap_or(rest) } else { 0..0 };
         // The title card is before chapter 1, and the music has the level of a card under it.
         let before = (chapter.index > 1).then_some(-quiet);
-        let (next, after) = match last {
-            Some(span)
-                if !chapter.last() && (chapter.silent_card || span.kind == SpanKind::Card) =>
-            {
-                let end = i64::from(span.end);
-                let rise = (span.kind == SpanKind::Speech).then_some(end.max(length - quiet));
-                (end..total, rise)
-            }
-            _ => (0..0, None),
-        };
+        let end = last.map_or(length, |span| i64::from(span.end));
+        let next = if chapter.silent_next { end..total } else { 0..0 };
+        let after =
+            last.filter(|span| span.kind == SpanKind::Speech).map(|_| end.max(length - quiet));
         SilentCards {
             own,
             next,
@@ -1106,7 +1119,7 @@ mod tests {
     /// The chapter `index` of `count` of a video: 0 is the first (it fades in) and `count - 1`
     /// the last (it fades out, and has no tail).
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        let (silent_card, card_times) = (false, card_times());
+        let (silent_card, silent_next, card_times) = (false, false, card_times());
         Chapter {
             length,
             index,
@@ -1115,6 +1128,7 @@ mod tests {
             lights: vec![],
             voices: vec![],
             silent_card,
+            silent_next,
             card_times,
         }
     }
@@ -1308,9 +1322,10 @@ mod tests {
     fn video() -> [Chapter; 4] {
         let silent = |index, length, end| Chapter {
             silent_card: true,
+            silent_next: index < 3,
             ..chapter(at(length), index, 4, vec![speech(CARD_TO_WORD, end)])
         };
-        let title = chapter(at(2.8), 0, 4, vec![card(0.0, 2.0)]);
+        let title = Chapter { silent_next: true, ..chapter(at(2.8), 0, 4, vec![card(0.0, 2.0)]) };
         // The last paragraph of chapter 2 has a pause of its own.
         [title, silent(1, 12.8, 12.0), silent(2, 20.0, 12.0), silent(3, 12.8, 12.0)]
     }
@@ -1364,7 +1379,13 @@ mod tests {
         let levels = crate::loudness::levels(&[0.1; 24_000]);
         let speech = [Piece { from: 0, at: i64::from(at(5.0)), samples: i64::from(at(1.0)) }];
         let cues = |card| [card, &speech[..]].map(|pieces: &[Piece]| (pieces, levels));
-        let silent = Chapter::new(at(16.0), (1, 3), cues(&[]), [], []);
+        let silent = Chapter::new(
+            at(16.0),
+            Place { index: 1, count: 3, silent_next: true },
+            cues(&[]),
+            [],
+            [],
+        );
         let [span] = &silent.spans[..] else { panic!("{} spans", silent.spans.len()) };
         assert_eq!((span.start, span.end, span.kind), (at(5.0), at(6.0), SpanKind::Speech));
         assert_eq!((silent.voices.len(), silent.silent_card), (1, true));

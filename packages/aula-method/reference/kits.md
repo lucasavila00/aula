@@ -225,6 +225,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 `m.card` draws the title card and the chapter cards. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
 
 - The objects of the card are ordinary objects: the card must fade them out. For an object that stays, such as a logo, call `s.addFixedInFrameMobjects(logo)`.
+- When nobody speaks the card, `heading.end` is 1.4 seconds after the start of the chapter, and the first word comes 1.1 seconds later.
 - The card must end before the first word of the first paragraph. A later end makes the narration wait.
 - `m.chapterCard` is the picture of the default card.
 
