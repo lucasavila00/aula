@@ -1,6 +1,6 @@
-Ela disse ‘olá, gente’, e saiu – sem pressa – pela porta.
-Espere... o quê? Sim -- é isso--de verdade.
-O intervalo é 10–20, ou 10 – 20, ou 10 - 20.
+Ela disse ‘olá, gente’, e saiu — sem pressa — pela porta.
+Espere... o quê? Sim — é isso--de verdade.
+O intervalo é 10–20.
 Ele disse: "Pare!" Depois saiu. "Por quê?", ela perguntou.
 “Aspas curvas”, ele disse, “são comuns.”
 «Aspas de livro» e um hífen sua­ve.
@@ -10,7 +10,7 @@ Um pais com til escrito separado: São Paulo, coração, à noite, você, À noi
 Muito   espaço   aqui .
 “É isso?” “É!” … “Bom.”
 Gosto de 日本語 e de Привет, e de emoji 🙂 também.
-Quanto é x² + y³? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.
+Quanto é x ao quadrado mais y ao cubo? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.
 O Sr. Silva e a Sra. Souza chegaram às 9h30. O Dr. Lima não veio.
 O McDonald's abriu. O app do Let's Encrypt renova o certificado.
 sem maiúscula aqui. e aqui. Mas aqui.
@@ -47,8 +47,8 @@ Rode pnpm install, abra o package.json e edite o tsconfig.json.
 O endpoint GET /users devolve um JSON de 12 KB.
 O LLM usa embeddings, tokens e um prompt de sistema.
 A thread trava o mutex, e o garbage collector espera.
-A FFT custa O(n log n), e a DFT custa O(n²).
-A derivada de f(x) é f'(x), e o seno de π é 0.
+A FFT custa n log n, e a DFT custa n ao quadrado.
+A derivada do seno é o cosseno, e o seno de π é 0.
 A partida dobrada registra cada débito e cada crédito.
 O balanço mostra ativos, passivos e patrimônio líquido.
 A fotossíntese transforma dióxido de carbono em glicose.

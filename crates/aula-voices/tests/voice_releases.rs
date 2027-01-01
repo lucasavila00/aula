@@ -84,7 +84,7 @@ const RELEASES: [Release; 3] = [
     },
     Release {
         language: NarrationLanguage::Es,
-        tag: "v0.0.3-jorge",
+        tag: "v0.0.4-jorge",
         model: "a523709a4fdcea372b82f1c7e455337bb15dd9234c2a62f682a0ae4b7a59ea6f",
         config: "90bf75a8afa8b2940b9f0363201596c5d2fb29e0d50a12c63eb9697d988c1813",
         float32: "bd2e54e3006df7f108219c8121738ef9e64cb3695353aaa2cf4948ab0d05c141",
