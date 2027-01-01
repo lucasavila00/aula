@@ -1,3 +1,9 @@
+{
+	# At the first start, the cleaning deletes the folder of a certificate that Caddy makes at the same moment. Caddy then has
+	# no certificate for one minute.
+	storage_clean_interval off
+}
+
 {$HOST_NAME} {
 	reverse_proxy aula-cloud-bff:8787
 }
