@@ -45,9 +45,9 @@ jobs:
         with:
           browsers: ${{ matrix.mode == 'load' && 'firefox' || 'chromium firefox webkit' }}
       - run: cargo run --release --locked -p aula-sound --example bench-sounds > "$RUNNER_TEMP/sounds"
-      # The sound server goes before the load, so a gap is of the page.
-      - run: pactl info && ps -C pulseaudio -L -o tid= | xargs sudo renice -n -15 -p
-      - run: node sound-bench/bench.ts "$RUNNER_TEMP/sounds" "$MODE"
+      # The sound server of a Linux desktop, in place of PulseAudio.
+      - run: pulseaudio --kill || true; sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-x11
+      - run: sound-bench/server.sh node sound-bench/bench.ts "$RUNNER_TEMP/sounds" "$MODE" 4
         working-directory: packages/web-tests
         env:
           MODE: ${{ matrix.mode }}

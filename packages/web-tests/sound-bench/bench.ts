@@ -1,12 +1,13 @@
 // The sound bench: does the sound of the page have gaps on a full processor, and is the picture at the place of the sound?
-// It needs a PulseAudio server whose default sink plays nothing, and it takes all the processors: run it in CI
+// It needs a sound server whose default output plays nothing (server.sh), and `load` takes all the processors: run it in CI
 // (.github/workflows/sound-bench.yml), not on a computer where a person works.
 //
-//   node sound-bench/bench.ts <file of the sounds> load   1 minute each: the page twice, a native player, and Web Audio
-//   node sound-bench/bench.ts <file of the sounds> sync   the picture and the sound in each browser, and two references
+//   node sound-bench/bench.ts <file of the sounds> load <loops>   1 minute each: an audio worklet, the page twice, a native player.
+//                                                                `loops` is the busy loops for each processor
+//   node sound-bench/bench.ts <file of the sounds> sync           the picture and the sound in each browser, and two references
 //
-// The native player and the two references are the controls: a fault that they have too is of the sound server or of the
-// recorder.
+// The controls: an audio worklet, the old way, must have gaps, or the load is too small to prove a thing and the run fails. A gap of
+// the native player, or a distance between the two references, is of the sound server or of the recorder.
 
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -19,7 +20,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { build } from "rolldown";
 
-const [file = "", mode = ""] = process.argv.slice(2);
+const [file = "", mode = "", loops = ""] = process.argv.slice(2);
 const RATE = 48_000;
 /** The sounds that the example `bench-sounds` of crates/aula-sound printed. */
 const [tone = "", marked = ""] = readFileSync(file, "utf8").split("\n");
@@ -63,8 +64,8 @@ function recorder(): { stop: () => Promise<Float32Array> } {
   const { child, bytes } = collected(
     spawn("parec", ["--raw", "-d", `${SINK}.monitor`, ...format], { stdio: ["ignore", "pipe", "inherit"] }),
   );
-  // The recorder goes before the load: it must lose nothing.
-  spawnSync("sudo", ["-n", "renice", "-n", "-15", "-p", String(child.pid)]);
+  // The recorder goes before all other programs: it must lose nothing.
+  spawnSync("sudo", ["-n", "chrt", "--all-tasks", "--fifo", "--pid", "20", String(child.pid)], { stdio: "inherit" });
   return {
     stop: async () => {
       child.kill("SIGINT");
@@ -124,18 +125,18 @@ function breaks(sound: Float32Array, from: number): number[] {
 
 /** Plays the sound of `start` on a full processor and counts the breaks. Two recorders: a break in only one is of the recorder.
  * A mark of 3 kHz at the start says which second of one is which second of the other. */
-async function underLoad(name: string, start: () => Promise<() => Promise<unknown>>): Promise<void> {
+async function underLoad(name: string, start: () => Promise<() => Promise<unknown>>): Promise<number> {
   const stop = await start();
   await wait(5_000);
   const recorders = [recorder(), recorder()];
   await wait(1_000);
-  await reference(0.5, 3000, RATE).bytes;
+  await reference(3.5, 3000, RATE).bytes;
   await wait(1_000);
-  const load = Array.from({ length: 2 * availableParallelism() }, () =>
-    spawn(process.execPath, ["-e", "for (;;);"], { stdio: "ignore" }),
-  );
-  await wait(60_000);
-  for (const one of load) one.kill();
+  // The load is another application for the system, as on a desktop: it has its own share of the processors.
+  const loop = `for ((i = 0; i < ${String(Number(loops) * availableParallelism())}; i++)); do while :; do :; done & done; wait`;
+  const scope = ["systemd-run", "--scope", "--quiet", "--property=RuntimeMaxSec=60"];
+  const load = spawn("sudo", ["-n", ...scope, "bash", "-c", loop], { stdio: ["ignore", "ignore", "inherit"] });
+  await once(load, "close");
   const sounds = await Promise.all(recorders.map((one) => one.stop()));
   await stop();
   const [first, second] = sounds.map((sound) => {
@@ -149,7 +150,8 @@ async function underLoad(name: string, start: () => Promise<() => Promise<unknow
   const both = first.at.filter((at) => second.at.some((other) => Math.abs(at - other) < 0.06));
   const said = [first, second].map(({ seconds, at }) => `${String(at.length)} in ${seconds} s`).join(", ");
   console.log(`${name}: ${String(both.length)} breaks in both recorders (${said})`);
-  console.log(`  at ${both.map((at) => at.toFixed(2)).join(", ")}`);
+  if (both.length > 0) console.log(`  at ${both.map((at) => at.toFixed(2)).join(", ")}`);
+  return both.length;
 }
 
 /** Opens the page in Firefox, and clicks. */
@@ -183,7 +185,8 @@ function clock(heard: readonly number[], starts: readonly [number, number][], ev
       (best, mark, i) => (Math.abs(mark - at) < Math.abs((heard[best] ?? 0) - at) ? i : best),
       0,
     );
-    const second = near * every + at - (heard[near] ?? NaN);
+    // The first mark comes at second 3.
+    const second = 3 + near * every + at - (heard[near] ?? NaN);
     const told = starts.filter(([one]) => Math.abs(one - second - 0.1) < 0.25).map(([, start]) => start);
     return (told.toSorted((a, b) => a - b)[told.length >> 1] ?? NaN) + second;
   };
@@ -283,11 +286,12 @@ async function picture(name: string, type: typeof chromium): Promise<void> {
 }
 
 if (mode === "load") {
-  console.log(`${String(availableParallelism())} processors, 2 busy loops for each`);
+  console.log(`${String(availableParallelism())} processors, ${loops} busy loops for each`);
+  const control = await underLoad("an audio worklet in Firefox", inFirefox(""));
   await underLoad("the page in Firefox", inFirefox("?sound=tone"));
   await underLoad("the page in Firefox", inFirefox("?sound=tone"));
   await underLoad("a native player", native);
-  await underLoad("Web Audio in Firefox", inFirefox(""));
+  if (control === 0) throw new Error("the audio worklet has no gap: this load proves nothing");
 } else if (mode === "sync") {
   await references();
   await picture("Firefox", firefox);

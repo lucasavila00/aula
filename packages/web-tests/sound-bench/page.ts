@@ -1,5 +1,5 @@
 // The page of the sound bench (bench.ts): it plays a file of pieces on the sound output of @beff/aula-voice, or 1 kHz on
-// Web Audio, and keeps where the picture is at each animation frame.
+// an audio worklet, and keeps where the picture is at each animation frame.
 
 import { type FromOutput, placeOfSound, SOUND_RATE, soundOutput, type SoundPiece } from "@beff/aula-voice/prepared";
 
@@ -85,20 +85,25 @@ async function element(name: string): Promise<void> {
   });
 }
 
-/** 1 kHz on Web Audio: what the player did before. */
-function webAudio(): void {
+/** 1 kHz from an audio worklet: what the player did before. With a worklet, Firefox makes the sound on a thread with no
+ * real-time priority; an oscillator alone does not show it. */
+async function worklet(): Promise<void> {
+  const TONE = `registerProcessor("tone", class extends AudioWorkletProcessor {
+      process(inputs, [[channel]]) {
+        for (let i = 0; i < channel.length; i++)
+          channel[i] = 0.3 * Math.sin((2 * Math.PI * ((currentFrame + i) % 48)) / 48);
+        return true;
+      }
+    });`;
+  const context = new AudioContext({ latencyHint: "playback", sampleRate: SOUND_RATE });
+  await context.audioWorklet.addModule(URL.createObjectURL(new Blob([TONE], { type: "text/javascript" })));
+  new AudioWorkletNode(context, "tone").connect(context.destination);
   document.querySelector("button")?.addEventListener("click", () => {
-    const context = new AudioContext({ latencyHint: "playback" });
-    const tone = context.createOscillator();
-    const level = context.createGain();
-    tone.frequency.value = 1000;
-    level.gain.value = 0.3;
-    tone.connect(level).connect(context.destination);
-    tone.start();
+    void context.resume();
   });
 }
 
 const sound = query.get("sound");
-if (sound == null) webAudio();
+if (sound == null) await worklet();
 else await element(sound);
 document.body.dataset["ready"] = "true";
