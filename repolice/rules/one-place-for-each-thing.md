@@ -28,6 +28,7 @@ These do not break the rule:
 
 - Two answers to two different questions, such as the time limit of a build and the time limit of a sign-in, also when the two have the same value today. Say the question of each one: with the same question, it is one thing.
 - A type that a program generates from another one, and two definitions that the compiler compares: one is made from all the fields of the other, or a `match` names each of its values.
+- A small thing that is written two times, when a test fails if the two are different, and when one place for it costs much more than the thing: a new step of the build, or a megabyte of WebAssembly in the web app to ask Rust for one value. Name the test, and what the one place needs. A test alone is not enough, because it does not guarantee that the two stay the same: when one place is cheap, such as an import, the copy breaks the rule. It breaks the rule also when the thing is large or grows, such as a list that gets new lines: then a program makes one from the other, such as a macro or a `build.rs`.
 - A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.
 - A call, an import, a `pub use` or an `export … from` of the one place.
 

@@ -36,7 +36,7 @@ export function PageHeader({
         </div>
         {below}
       </div>
-      {children != null && children !== false && <div className="flex h-10 flex-none items-center">{children}</div>}
+      {children != null && children !== false && <div className="flex min-h-10 flex-none items-center">{children}</div>}
     </header>
   );
   if (type == null) return header;

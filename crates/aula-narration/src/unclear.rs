@@ -221,7 +221,7 @@ pub struct UnclearWord {
 impl UnclearWord {
     fn new(word: &str, message: String) -> Self {
         let warning = Diagnostic::warning(message).code(SOUND_CODE).hint(
-            "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
+            "aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time",
         );
         Self { word: word.to_owned(), warning }
     }

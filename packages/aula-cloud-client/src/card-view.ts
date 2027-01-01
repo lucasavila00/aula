@@ -8,7 +8,7 @@ import { iconHtml } from "aula-ui/icon-html";
 
 import { placeOf, startOf } from "./clock.ts";
 import type { ChatCard, VideoParagraph } from "./generated/contract.ts";
-import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
+import { NOT_STARTED, START_MS } from "./not-started.ts";
 import type { Timer } from "./timer.ts";
 import { cloudStrings } from "./ui-catalog/index.ts";
 
@@ -189,7 +189,7 @@ function playerBox(card: ChatCard, actions: CardActions, write: (heard: Heard) =
       frame.srcdoc = answer.html;
       const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
         answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
-      const late = element("p", NOT_STARTED, notStarted("Open the full player."));
+      const late = element("p", NOT_STARTED, "The video did not start. Open the full player.");
       late.role = "alert";
       const started = actions.after(START_MS, () => {
         box.append(late);

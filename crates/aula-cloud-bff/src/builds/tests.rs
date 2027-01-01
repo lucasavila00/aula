@@ -1923,7 +1923,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
     let changes = install.props("/acme/projects/finance/drafts/second").await["changes"].clone();
-    assert_eq!(changes["line"], "1 video changed.");
+    assert_eq!(changes["videos"].as_array().unwrap().len(), 1);
     let part = json!({ "part": "localId", "before": "one", "after": "two" });
     assert_eq!(changes["videos"][0]["parts"], json!([part]));
     assert_eq!(publish(&install, second).await, (true, json!(null)));
@@ -1935,7 +1935,8 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let main = install.main().await;
     let third = drafts(&install, "finance", "third", Some(&main)).await;
     let page = install.props("/acme/projects/finance/drafts/third").await;
-    assert_eq!(page["changes"]["line"], "1 video added, 1 removed.");
+    let states = page["changes"]["videos"].as_array().unwrap().iter().map(|one| &one["state"]);
+    assert_eq!(states.collect::<Vec<_>>(), ["added", "removed"]);
     assert_eq!(publish(&install, third).await, (true, json!(null)));
     assert_eq!(install.props(&format!("/acme/v/{new}")).await["localId"], "two");
     let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;

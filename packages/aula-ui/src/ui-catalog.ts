@@ -16,12 +16,12 @@ export interface Plural {
   other: string;
 }
 
-/** The shape of a catalog: the English one with every leaf widened to a string (a plural leaf to `Plural`), so a catalog
- * that lacks a text does not typecheck. */
+/** The shape of a catalog: the English one with every leaf widened to a string, so a catalog that lacks a text or a form
+ * of a plural does not typecheck. A plural can have more forms than in English. */
 export type CatalogStrings<T> = T extends string
   ? string
   : T extends { other: string }
-    ? Plural
+    ? Plural & { [K in keyof T]: string }
     : { [K in keyof T]: CatalogStrings<T[K]> };
 
 /** The catalog of `catalogs` for `language`, with the registered tag that it resolved to: the exact tag, then its base subtag, then

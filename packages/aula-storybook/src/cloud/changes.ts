@@ -35,7 +35,11 @@ const DRAFT_HREF = "/acme/projects/demo-videos/drafts/feature/add-docs";
 /** The top bar of a page below the draft. */
 const below = ({ bar, name }: BranchProps): BranchProps["bar"] => ({
   ...bar,
-  up: { project: "Demo videos", href: "/acme/projects/demo-videos", level: { title: name, href: DRAFT_HREF } },
+  up: {
+    project: "Demo videos",
+    href: "/acme/projects/demo-videos",
+    level: { of: { kind: "draft", name }, href: DRAFT_HREF },
+  },
 });
 
 const draftAt = (page: BranchProps, file: object): ChangesPage => ({
@@ -60,7 +64,7 @@ const commit = (file: object): ChangesPage => {
 /** The page of the changes of one video of the draft. */
 const oneVideo = (file: object): ChangesPage => {
   const { head, name } = DRAFT;
-  const from = { kind: "draft", name, href: DRAFT_HREF };
+  const from = { of: { kind: "draft", name }, href: DRAFT_HREF };
   return { component: "VideoDiff", props: VideoDiff.parse({ bar: below(DRAFT), head, from, ...file }) };
 };
 

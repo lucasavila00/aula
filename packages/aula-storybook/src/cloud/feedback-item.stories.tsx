@@ -45,7 +45,7 @@ const row = (id: string, text: string, more?: Partial<Feedback> | null | undefin
   ...more,
 });
 const menuOf = (what: string, names: readonly string[]): Feedback["menu"] => ({
-  name: `the ${what} of ${CLARA}`,
+  label: `More about the ${what} of ${CLARA}`,
   items: names.map((name) => ({ name, onClick: () => {} })),
 });
 const issueMenu = menuOf("issue", ["Ask agent", "Close"]);
@@ -204,7 +204,7 @@ const rows = [
 ];
 
 function BelowTheVideo({ chapters }: { readonly chapters: boolean }) {
-  const way = useWayBack();
+  const way = useWayBack(STRINGS);
   const list = {
     codeMode: false,
     rows,

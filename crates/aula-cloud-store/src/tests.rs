@@ -14,6 +14,7 @@ use crate::start::Refused;
 use crate::stored::SITES;
 use crate::{Failure, LONGEST, Store, open_database};
 use aula_cloud_rules::AgentSetup;
+use aula_cloud_rules::sites::ChangeCounts;
 use serde_json::json;
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
@@ -170,6 +171,40 @@ async fn each_old_comment_keeps_its_texts_and_gets_its_revision() {
     let on: Vec<_> = actions.iter().map(|action| on(&action.0)).collect();
     let comment = "Fix the thread closed";
     assert_eq!(on, [comment, comment, comment, comment, "another"]);
+}
+
+/// Versions with what each one changed as a text.
+const OLD_VERSIONS: &str = "
+    INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+    INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+    INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance');
+    INSERT INTO drafts (project, branch, name) SELECT 'p', 'd' || number, 'Bonds' FROM generate_series(1, 4) AS number;
+    INSERT INTO versions (project, number, commit, draft, source, title, published_by, published_at, summary)
+      SELECT 'p', number, 'm' || number, 'd' || number, 'b' || number, 'Bonds', 'ana', '2026-12-02', summary
+      FROM (VALUES (1, 'The first version.'), (2, '3 videos: 1 new, 2 unchanged.'),
+        (3, '1 video added, 2 removed, 3 changed, 14 unchanged. The project changed.'), (4, 'No video changed.'))
+        AS new (number, summary);
+";
+
+#[tokio::test]
+async fn an_old_version_keeps_what_it_changed() {
+    let databases = Databases::new().await;
+    let (url, password) = (databases.url("055"), password());
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(19, &mut old).await.unwrap();
+    sqlx::raw_sql(OLD_VERSIONS).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password).await.unwrap();
+    let changes: Vec<Option<Json<ChangeCounts>>> =
+        sqlx::query_scalar("SELECT changes FROM versions ORDER BY number")
+            .fetch_all(&database)
+            .await
+            .unwrap();
+    let changes: Vec<_> = changes.into_iter().map(|one| one.map(|Json(counts)| counts)).collect();
+    let second = ChangeCounts { added: 1, same: 2, ..ChangeCounts::default() };
+    let third = ChangeCounts { added: 1, removed: 2, changed: 3, same: 14, project: true };
+    assert_eq!(changes, [None, Some(second), Some(third), Some(ChangeCounts::default())]);
 }
 
 /// Issues with the id of their video, on the commit of `main` of version 1, or on a commit with another build.

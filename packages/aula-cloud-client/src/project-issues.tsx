@@ -18,6 +18,7 @@ import { PageControls } from "./page-controls.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { useServerList } from "./use-list-search.ts";
+import { fill } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The video and the sentence of an issue. When the published version has the sentence, the video is a link. */
@@ -66,25 +67,25 @@ export function ProjectIssues({
     onCursor,
     ...choice
   } = useServerList(capabilities, {
-    name: "Search issues",
+    name: strings.issues.search,
     views: ISSUE_VIEWS,
     only: ["issues", "open", "closed", "project", "openItems"],
   });
   const menuOf = (issue: ListedIssue): Feedback["menu"] => {
     const said = issue.at.kind === "sentence" ? "inVideo" : "gone";
     const ask = {
-      name: "Ask agent",
+      name: strings.prompts.askAgent,
       onClick: () => prompt.ask(issuePrompt(strings, { org, address: issue.address }, issue, said)),
     };
-    const closeIt = { name: "Close", onClick: () => close(issue.address, issue) };
+    const closeIt = { name: strings.feedback.close, onClick: () => close(issue.address, issue) };
     return {
-      name: `the issue of ${issue.person}`,
+      label: fill(strings.issues.more, { person: issue.person }),
       // The agent can do nothing for an issue whose video is deleted.
       items: issue.at.kind === "noVideo" ? [closeIt] : [ask, closeIt],
     };
   };
   return (
-    <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
+    <section aria-label={strings.issues.issues} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
         strings={strings}
         search={search}
@@ -93,10 +94,10 @@ export function ProjectIssues({
             ? null
             : {
                 ...choice,
-                name: "Which issues",
+                name: strings.issues.which,
                 options: [
-                  { id: "open", word: "Open", count: counts.open },
-                  { id: "closed", word: "Closed", count: counts.closed },
+                  { id: "open", word: strings.issues.views.open, count: counts.open },
+                  { id: "closed", word: strings.issues.views.closed, count: counts.closed },
                 ],
               }
         }
@@ -105,12 +106,8 @@ export function ProjectIssues({
         <EmptyList
           strings={strings}
           search={search}
-          title={`No ${view} issue`}
-          description={
-            view === "closed" || archived
-              ? null
-              : "To write one, open a video and press the speech balloon in its controls."
-          }
+          title={strings.issues.none[view]}
+          description={view === "closed" || archived ? null : strings.issues.writeInVideo}
         />
       ) : (
         <FeedbackList

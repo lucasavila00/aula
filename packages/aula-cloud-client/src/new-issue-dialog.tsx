@@ -42,9 +42,8 @@ export function NewIssueDialog({
       capabilities={capabilities}
       strings={strings}
       textKey={{ kind: "issue", org, address, linkId }}
-      title="New issue"
-      label="What must change?"
-      action="Save"
+      {...strings.issues.new}
+      action={strings.feedback.save}
       pending={write.pending}
       besideVideo={field}
       open={open}

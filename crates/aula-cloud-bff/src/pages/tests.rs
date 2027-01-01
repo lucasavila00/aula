@@ -339,8 +339,8 @@ impl Install {
         let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
         let main = self.git(&["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]);
         sqlx::query(
-            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
-               SELECT $1, (SELECT COUNT(*) + 1 FROM versions WHERE project = $1), $2, $3, $4, $5, id, now(), 'The first version.'
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
+               SELECT $1, (SELECT COUNT(*) + 1 FROM versions WHERE project = $1), $2, $3, $4, $5, id, now()
                FROM people WHERE email = $6"#,
         )
         .bind(project.key())
@@ -764,16 +764,19 @@ async fn a_project_with_a_version_and_a_draft() {
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
     assert_eq!(hashes(&props["video"]), no_hash);
-    let level = |title: &str, href: &str| {
-        let level = json!({ "title": title, "href": href });
+    let level = |of: Value, href: &str| {
+        let level = json!({ "of": of, "href": href });
         json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": level })
     };
-    let of_draft = level("More bonds", "/acme/projects/finance/drafts/ana/more-bonds");
+    let of_draft = level(
+        json!({ "kind": "draft", "name": "More bonds" }),
+        "/acme/projects/finance/drafts/ana/more-bonds",
+    );
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&of_draft, &json!(null)));
 
     // The versions.
     let (_, props) = install.page("/acme/projects/finance/history").await;
-    assert_eq!(props["versions"][0]["summary"], "The first version.");
+    assert_eq!(props["versions"][0]["changes"], json!(null));
     assert_eq!(props["versions"][0]["draftName"], "Two bonds");
     let (_, props) = install.page("/acme/projects/finance/history/1").await;
     let version = props["version"].as_object().unwrap();
@@ -789,7 +792,8 @@ async fn a_project_with_a_version_and_a_draft() {
         install.page("/acme/projects/finance/history/1/changes/Ym9uZHMtYm9uZHMtYm9uZA").await;
     let first_version = json!({ "kind": "first" });
     assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("added")));
-    let of_version = level("Version 1", "/acme/projects/finance/history/1");
+    let of_version =
+        level(json!({ "kind": "version", "number": 1 }), "/acme/projects/finance/history/1");
     assert_eq!(props["bar"]["up"], of_version);
     let link_of_version = "/acme/projects/finance/history/1/videos/bonds";
     assert_eq!(props["video"]["link"], format!("http://app.test{link_of_version}"));
@@ -911,9 +915,12 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The way up of a commit and of a run. `third` has no build here.
     let third = install.commit("ana/more-bonds", "third").await;
-    let of_published = level("Two bonds", "/acme/projects/finance/drafts/ana/bonds");
-    let history = level("History", "/acme/projects/finance/history");
-    let runs = level("Runs", "/acme/projects/finance/runs");
+    let of_published = level(
+        json!({ "kind": "draft", "name": "Two bonds" }),
+        "/acme/projects/finance/drafts/ana/bonds",
+    );
+    let history = level(json!({ "kind": "history" }), "/acme/projects/finance/history");
+    let runs = level(json!({ "kind": "runs" }), "/acme/projects/finance/runs");
     let commit = |branch: &str, id: &str| format!("/acme/projects/finance/commits/{branch}/{id}");
     let run = async |id: &str| {
         format!("/acme/projects/finance/runs/{}", install.run("finance", id).await)

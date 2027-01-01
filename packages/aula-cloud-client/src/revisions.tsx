@@ -212,7 +212,7 @@ export function ShownRevisionLine({
         <span className="font-medium">{fill(strings.draft.thisIs, { number, newest })}</span>{" "}
         {now === "passed"
           ? fill(strings.draft.revisionReady, { number: newest })
-          : `${fill(strings.notReady[now], { of: fill(strings.notReady.revision, { number: newest }) })}.`}
+          : `${fill(strings.notReady[now], { of: fill(strings.draft.revision, { number: newest }) })}.`}
       </StateBanner>
       {reload}
     </>

@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    COMMIT, CommitPath, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps, QueuedRun,
-    RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunPath, RunProps, RunQuery, RunQueue, RunRow,
-    RunsProps, ShownWarnings, TaskKind, TopBarLevel,
+    COMMIT, CommitPath, LevelOf, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps,
+    QueuedRun, RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunPath, RunProps, RunQuery, RunQueue,
+    RunRow, RunsProps, ShownWarnings, TaskKind, TopBarLevel,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::iso;
@@ -189,7 +189,7 @@ pub async fn run(
         shown.page.as_ref()?.previous_cursor.as_ref()
     })?;
     let level = TopBarLevel {
-        title: "Runs".to_owned(),
+        of: LevelOf::Runs,
         href: PROJECT_RUNS.href(&path_of(&project), &ListQuery::default()),
     };
     Ok(RunProps {
