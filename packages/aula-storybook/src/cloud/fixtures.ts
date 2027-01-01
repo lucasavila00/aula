@@ -35,6 +35,7 @@ import type {
   PublishedVersion,
   Revision,
   RunRow,
+  LevelOf,
   VersionRow,
   VideoProps,
   WatchProps,
@@ -250,15 +251,15 @@ const inHistory = (address: string): TopBarData["up"] => ({
 });
 
 /** The way up of a page below a level of a project. */
-const inLevel = (address: string, title: string, href: string): TopBarData["up"] => ({
+const inLevel = (address: string, of: LevelOf, href: string): TopBarData["up"] => ({
   project: projectName(address),
   href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address } }),
-  level: { title, href },
+  level: { of, href },
 });
 const inDraft = (address: string, name: string, branch: string): TopBarData["up"] =>
   inLevel(
     address,
-    name,
+    { kind: "draft", name },
     cloudApp.href({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org: "acme", address, branch } }),
   );
 
@@ -859,7 +860,7 @@ export const commitsFrom = (start: number): CommitsProps => ({
   ...page(
     inLevel(
       "demo-videos",
-      "History",
+      { kind: "history" },
       cloudApp.href({ to: "/{org}/projects/{address}/history", params: { org: "acme", address: "demo-videos" } }),
     ),
   ),
@@ -926,24 +927,24 @@ const version = (number: number, publishedBy: string, date: string): PublishedVe
   date,
   commit: DEMO_MAIN,
 });
-const versionRow = (one: PublishedVersion, draftName: string, summary: string): VersionRow => ({
+const versionRow = (one: PublishedVersion, draftName: string, changes: VersionRow["changes"]): VersionRow => ({
   ...one,
   draftName,
-  summary,
+  changes,
 });
 const typicalVersions: VersionRow[] = [
   versionRow(
     version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
     "Add the doubling example",
-    "1 video added, 1 removed, 1 changed, 2 unchanged.",
+    { added: 1, removed: 1, changed: 1, same: 2, project: false },
   ),
   versionRow(
     version(3, "ben@acme.test", "2026-12-17T10:00:00Z"),
     "Fix the voice of the formula",
-    "1 video added, 1 removed.",
+    { added: 1, removed: 1, changed: 0, same: 0, project: false },
   ),
-  versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", "1 video added, 1 unchanged."),
-  versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", "The first version."),
+  versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", { added: 1, removed: 0, changed: 0, same: 1, project: false }),
+  versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", null),
 ];
 export const historyEmpty: HistoryProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
@@ -1271,7 +1272,7 @@ export const videoOfVersion: VideoProps = {
   ...page(
     inLevel(
       "demo-videos",
-      "Version 2",
+      { kind: "version", number: 2 },
       cloudApp.href({
         to: "/{org}/projects/{address}/history/{version}",
         params: { org: "acme", address: "demo-videos", version: 2 },

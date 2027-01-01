@@ -2,13 +2,14 @@
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, Refusal, TopBarLevel, VersionChangesPath,
-    VersionPath, VersionProps, VersionQuery, VideoDiffProps,
+    HistoryProps, LevelOf, ProjectPath, Refusal, TopBarLevel, VersionChangesPath, VersionPath,
+    VersionProps, VersionQuery, VideoDiffProps,
 };
 use aula_cloud_rules::s2s::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{self, StoredVersion, current, newest};
 use aula_inertia::Request;
+use sqlx::types::Json;
 
 use super::WebApp;
 use super::changes::base_of_version;
@@ -34,7 +35,7 @@ fn version_href(project: &Project, version: &StoredVersion) -> String {
 /// The level above the pages of a video of a version: the version.
 pub fn version_level(project: &Project, version: &StoredVersion) -> TopBarLevel {
     TopBarLevel {
-        title: format!("Version {}", version.number),
+        of: LevelOf::Version { number: version.number },
         href: version_href(project, version),
     }
 }
@@ -55,7 +56,7 @@ fn find<'a>(
     version.ok_or_else(|| missing(Refusal::NoVersion { address: address.to_string(), number }))
 }
 
-/// Each version, newest first, with what it changed in one line.
+/// Each version, newest first, with what it changed.
 pub async fn history(
     app: WebApp,
     view: View,
@@ -73,7 +74,7 @@ pub async fn history(
         rows.push(aula_cloud_contract::VersionRow {
             version: version_of(version),
             draft_name,
-            summary: version.summary.clone(),
+            changes: version.changes.as_ref().map(|Json(changes)| *changes),
         });
     }
     Ok(HistoryProps {
@@ -157,11 +158,7 @@ pub async fn video(
         bar: view.bar_in_level(&project, version_level(&project, version)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
-        from: DiffFrom {
-            kind: DiffFromKind::Version,
-            name: format!("version {}", version.number),
-            href: version_href(&project, version),
-        },
+        from: version_level(&project, version),
         base,
     })
 }

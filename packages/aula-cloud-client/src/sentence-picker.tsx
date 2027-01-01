@@ -34,12 +34,12 @@ export function SentencePicker({
     goTo(event.currentTarget.ownerDocument, { chapterNumber: to.chapterNumber, number: to.number });
   };
   return (
-    <div role="group" aria-label="Sentence" className="flex flex-col gap-2">
+    <div role="group" aria-label={strings.video.sentence} className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <Button
           shape="square"
           variant="secondary"
-          aria-label="The sentence before"
+          aria-label={strings.video.sentenceBefore}
           disabled={at === 0}
           onClick={move(at - 1)}
           icon={<CaretLeftIcon aria-hidden="true" size={16} />}
@@ -48,7 +48,7 @@ export function SentencePicker({
         <Button
           shape="square"
           variant="secondary"
-          aria-label="The next sentence"
+          aria-label={strings.video.sentenceAfter}
           disabled={at === paragraphs.length - 1}
           onClick={move(at + 1)}
           icon={<CaretRightIcon aria-hidden="true" size={16} />}

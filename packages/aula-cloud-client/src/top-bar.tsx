@@ -10,6 +10,7 @@
 // (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Settings
 // of the person (person-settings.tsx), the Install Admin Panel for the install admins, About (about-dialog.tsx) and sign out.
 
+import { levelName } from "./page-texts.ts";
 import { Button, DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
@@ -102,7 +103,7 @@ function LevelUp({
   up,
   draft,
   archived,
-  level: { title, href },
+  level,
 }: Pick<TopBarData, "draft" | "archived"> & {
   readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -110,12 +111,13 @@ function LevelUp({
   readonly level: TopBarLevel;
 }) {
   // The state of a draft needs space: the project goes away before it.
+  const title = levelName(strings, level);
   const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
       <InertiaLink
         capabilities={capabilities}
-        href={href}
+        href={level.href}
         aria-label={fill(strings.bar.upTo, { title })}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
@@ -141,7 +143,7 @@ function LevelUp({
       </span>
       <InertiaLink
         capabilities={capabilities}
-        href={href}
+        href={level.href}
         title={title}
         className={`${LEVEL} font-semibold ${draft == null ? "" : "upto640:hidden"}`}
       >
@@ -155,18 +157,20 @@ function LevelUp({
  * takes more lines. */
 export function DraftName({
   capabilities,
-  level: { title, href },
+  strings,
+  level,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly level: TopBarLevel;
 }) {
   return (
     <InertiaLink
       capabilities={capabilities}
-      href={href}
+      href={level.href}
       className="hidden min-w-0 rounded-md font-semibold wrap-anywhere text-kumo-default no-underline upto640:block"
     >
-      {title}
+      {levelName(strings, level)}
     </InertiaLink>
   );
 }

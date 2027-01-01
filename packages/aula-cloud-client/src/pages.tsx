@@ -66,8 +66,19 @@ import type {
   ListedProjectProps,
   OrgSettingsProps,
   Right,
+  VersionRow,
 } from "./generated/contract.ts";
-import { actorOf, buildState, codeLink, dayName, isActive, plural, videoRowLine } from "./page-texts.ts";
+import {
+  actorOf,
+  buildState,
+  codeLink,
+  dayName,
+  isActive,
+  levelName,
+  plural,
+  versionLine,
+  videoRowLine,
+} from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
@@ -128,7 +139,7 @@ import { textOfDraftRefusal } from "./refusals.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
+import { NOT_STARTED, START_MS } from "./not-started.ts";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendPlaylist, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
 import { PersonSettings } from "./person-settings.tsx";
@@ -269,7 +280,7 @@ function ProjectShell({
  * that loaded gets it again. A frame that loaded also gets `takes` and `playlist`, and gets those of another `video` when the
  * page changes to it. When the player does not start, an error covers the frame until it does. */
 function VideoFrame({
-  capabilities,
+  capabilities, strings,
   title,
   src,
   video,
@@ -279,7 +290,7 @@ function VideoFrame({
   onNarrator,
   onView,
   onVideo,
-}: Omit<PlayerHeard, "onStarted"> & {
+}: Omit<PlayerHeard, "onStarted"> & { readonly strings: CloudStrings;
   capabilities: Capabilities<AppearanceCapability | TimerCapability>;
   title: string;
   src: string;
@@ -324,7 +335,7 @@ function VideoFrame({
       />
       {start === "late" && (
         <p role="alert" className={`${NOT_STARTED} text-[16px] leading-6`}>
-          {notStarted("Load the page again.")}
+          {strings.video.notStarted}
         </p>
       )}
     </div>
@@ -688,7 +699,7 @@ function NotReadyBanner({
   const { notReady } = strings;
   const tone = NOT_READY_TONE[state];
   const more = needsPerson ? notReady.needsPerson : state === "stopped" ? notReady.whyStopped : null;
-  const name = fill(of.kind === "draft" ? notReady.revision : notReady.version, { number: of.number });
+  const name = fill(of.kind === "draft" ? strings.draft.revision : strings.versions.version, { number: of.number });
   const action =
     ended || isActive({ state }) ? null : state === "failed" ? (
       rights.includes("push") && (
@@ -2132,7 +2143,7 @@ function ListedProject({
         }
       />
       {playlists.length === 0 ? (
-        <Empty title="No video yet" />
+        <Empty title={strings.projectTabs.noVideo} />
       ) : (
         <LayerCard>
           <ListedRows capabilities={capabilities} strings={strings} project={project} headingLevel={2} />
@@ -2171,6 +2182,7 @@ function PlayerPage({
   /** The dialogs. */
   readonly children?: ReactNode | null | undefined;
 }) {
+  const strings = cloudStrings(bar.language);
   /** The URL that the frame loaded, and the videos that its player showed since then, the one of now last: each by the URL of
    * its own frame. */
   const [loaded, setLoaded] = useState({ src: frame.src, videos: [frame.src] });
@@ -2200,7 +2212,7 @@ function PlayerPage({
         <main className="grid min-h-0 flex-1">
           <VideoFrame
             key={src}
-            capabilities={capabilities}
+            capabilities={capabilities} strings={strings}
             {...frame}
             src={src}
             video={same ? frame.src : null}
@@ -2235,7 +2247,7 @@ function DraftLine({
     <div
       className={`px-4 py-2 medium:px-aula-6 wide:px-aula-3 upto640:flex upto640:flex-wrap upto640:items-center upto640:gap-x-3 upto640:gap-y-1 ${FOCUS}`}
     >
-      {up?.level != null && <DraftName capabilities={capabilities} level={up.level} />}
+      {up?.level != null && <DraftName capabilities={capabilities} strings={strings} level={up.level} />}
       <ShownRevisionLine
         capabilities={capabilities}
         strings={strings}
@@ -2275,7 +2287,7 @@ function Video({
   const [at, setAt] = useState(0);
   /** The text box of a new issue or of a new comment. */
   const field = useField();
-  const way = useWayBack();
+  const way = useWayBack(strings);
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const above = { paragraphs, narrator, way };
@@ -2426,10 +2438,13 @@ function History({
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { org, address } = project;
-  const { search } = usePageList(capabilities, { name: "Search versions", views: ONE_VIEW });
+  const { search } = usePageList(capabilities, { name: strings.versions.search, views: ONE_VIEW });
   const { words } = search;
-  const shown = versions.filter(({ number, publishedBy, draftName, summary }) =>
-    matches(words, [`Version ${String(number)}`, publishedBy, draftName, summary]),
+  const nameOf = ({ number }: VersionRow) => fill(strings.versions.version, { number });
+  const changesOf = ({ changes }: VersionRow) =>
+    changes == null ? strings.versions.first : versionLine(strings, changes);
+  const shown = versions.filter((version) =>
+    matches(words, [nameOf(version), version.publishedBy, version.draftName, changesOf(version)]),
   );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
@@ -2438,11 +2453,11 @@ function History({
         <EmptyList
           strings={strings}
           search={search}
-          title="No version yet"
-          description="Publish a draft to make the first version."
+          title={strings.versions.none}
+          description={strings.versions.publishFirst}
         />
       ) : (
-        <LayerCard render={<ol aria-label="Versions" />}>
+        <LayerCard render={<ol aria-label={strings.versions.versions} />}>
           {shown.map((version) => (
             <LinkRow key={version.commit} as="li" className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -2451,17 +2466,24 @@ function History({
                   to="/{org}/projects/{address}/history/{version}"
                   params={{ org, address, version: version.number }}
                 >
-                  <Marked text={`Version ${String(version.number)}`} words={words} />
+                  <Marked text={nameOf(version)} words={words} />
                 </RowLink>
                 <span className="text-kumo-subtle">
-                  <Marked text={version.publishedBy} words={words} /> published it ·{" "}
-                  <LocalTime capabilities={capabilities} strings={strings} time={version.date} /> · from the draft{" "}
-                  <span className="text-kumo-default">
-                    <Marked text={version.draftName} words={words} />
-                  </span>
+                  <Filled
+                    text={strings.versions.row}
+                    parts={{
+                      person: <Marked text={version.publishedBy} words={words} />,
+                      time: <LocalTime capabilities={capabilities} strings={strings} time={version.date} />,
+                      draft: (
+                        <span className="text-kumo-default">
+                          <Marked text={version.draftName} words={words} />
+                        </span>
+                      ),
+                    }}
+                  />
                 </span>
                 <span>
-                  <Marked text={version.summary} words={words} />
+                  <Marked text={changesOf(version)} words={words} />
                 </span>
               </span>
               {bar.codeMode && (
@@ -2559,7 +2581,7 @@ function Version({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {(isActive({ state: build }) || runs.some(isActive)) && <ReloadPage every="building" />}
       <PageHeader
-        title={`Version ${String(version.number)}`}
+        title={fill(strings.versions.version, { number: version.number })}
         below={
           <FactsLine
             facts={[
@@ -2581,7 +2603,7 @@ function Version({
                     ...gitFacts(capabilities, { org, address, commit: version.commit, branch: "main" }),
                   ]
                 : []),
-              { id: "author", fact: `${version.publishedBy} published it` },
+              { id: "author", fact: fill(strings.versions.publishedBy, { person: version.publishedBy }) },
               {
                 id: "time",
                 fact: <LocalTime capabilities={capabilities} strings={strings} time={version.date} />,
@@ -2589,30 +2611,34 @@ function Version({
               {
                 id: "draft",
                 fact: (
-                  <>
-                    from the draft{" "}
-                    <DraftLink
-                      capabilities={capabilities}
-                      org={org}
-                      address={address}
-                      branch={version.draft}
-                      name={draftName}
-                    />
-                  </>
+                  <Filled
+                    text={strings.versions.fromDraft}
+                    parts={{
+                      draft: (
+                        <DraftLink
+                          capabilities={capabilities}
+                          org={org}
+                          address={address}
+                          branch={version.draft}
+                          name={draftName}
+                        />
+                      ),
+                    }}
+                  />
                 ),
               },
             ]}
           />
         }
       >
-        {info != null && <InfoMenu strings={strings} name={`version ${String(version.number)}`} info={info} />}
+        {info != null && <InfoMenu strings={strings} name={fill(strings.draft.version, { number: version.number })} info={info} />}
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
           <PageTabs
             capabilities={capabilities}
             strings={strings}
-            label="Version views"
+            label={strings.versions.views}
             inPage
             current={view}
             tabs={tabs}
@@ -2640,7 +2666,7 @@ function Version({
         </div>
         {bar.codeMode && (
           <dl className={FACTS}>
-            <dt className="text-kumo-subtle">Reviewed commit</dt>
+            <dt className="text-kumo-subtle">{strings.versions.reviewedCommit}</dt>
             <dd>
               <CommitRef
                 capabilities={capabilities}
@@ -2712,29 +2738,38 @@ function VideoDiff({
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const strings = cloudStrings(bar.language);
   const { link } = video;
+  const linkTo = (name: string) => (
+    <PageLink capabilities={capabilities} href={from.href}>
+      {name}
+    </PageLink>
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
-        type="Changes of a video"
+        type={strings.versions.changesOfVideo}
         title={video.title}
         tag={<ChangeBadge strings={strings} state={video.state} />}
         stacked
         below={
           <p className="m-0 text-kumo-subtle">
-            {from.kind === "draft" ? "from the draft" : "in"}{" "}
-            <PageLink capabilities={capabilities} href={from.href}>
-              {from.name}
-            </PageLink>
+            {from.of.kind === "version" ? (
+              <Filled
+                text={strings.versions.inVersion}
+                parts={{ version: linkTo(fill(strings.draft.version, { number: from.of.number })) }}
+              />
+            ) : (
+              <Filled text={strings.versions.fromDraft} parts={{ draft: linkTo(levelName(strings, from)) }} />
+            )}
           </p>
         }
       >
         {link != null && (
           <PageButton capabilities={capabilities} variant="secondary" size="lg" href={link}>
-            Watch
+            {strings.changes.watch}
           </PageButton>
         )}
       </PageHeader>
-      <section aria-label="Changes" className="flex flex-col gap-4">
+      <section aria-label={strings.changes.changes} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <Text variant="heading" as="h2">
             {changesHeading(strings, base)}

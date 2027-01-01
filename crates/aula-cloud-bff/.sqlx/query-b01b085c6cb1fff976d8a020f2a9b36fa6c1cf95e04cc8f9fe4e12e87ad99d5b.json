@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT number, \"commit\" AS \"commit: CommitColumn\", subject, pushed_at,\n                 pushed_by AS \"person: PersonId\", (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by\n               FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commit: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "pushed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "pushed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "person: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "pushed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "pushed_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "b01b085c6cb1fff976d8a020f2a9b36fa6c1cf95e04cc8f9fe4e12e87ad99d5b"
+}

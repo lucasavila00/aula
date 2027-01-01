@@ -349,7 +349,7 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 | `title` | `TEXT` | No | The title of the version. |
 | `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
 | `published_at` | `TIMESTAMPTZ` | No | The time of the commit of `main`. |
-| `summary` | `TEXT` | No | What the version changes from the version before it, in one line: `1 video added, 2 unchanged.` It is a copy, from the site files of the two versions, because the tab History shows it for each version. |
+| `changes` | `JSONB` | Yes | What the version changes from the version before it: the numbers of the videos that it adds (`added`), removes (`removed`), changes (`changed`) and keeps (`same`), and whether it changes the project (`project`). `NULL`: it is the first version. It is a copy, from the site files of the two versions, because the tab History shows it for each version. |
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.
 

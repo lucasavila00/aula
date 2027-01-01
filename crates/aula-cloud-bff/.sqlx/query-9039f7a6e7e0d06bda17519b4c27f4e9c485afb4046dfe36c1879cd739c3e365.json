@@ -1,0 +1,163 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT drafts.project AS \"project: ProjectId\", drafts.branch, name, closed_at, newest.number AS \"revision!\",\n                 newest.\"commit\" AS \"head!: CommitColumn\", subject AS \"subject!\",\n                 pushed_at AS \"pushed_at!\", pushed_by AS \"person: PersonId\",\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,\n                 versions.number AS \"number?\", versions.\"commit\" AS \"commit?: CommitColumn\"\n               FROM drafts JOIN newest_revisions AS newest\n                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions\n                 ON versions.project = drafts.project AND versions.draft = drafts.branch WHERE drafts.project = $1 AND newest.\"commit\" = $2 ORDER BY pushed_at, drafts.branch",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "branch",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "closed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "closed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "revision!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "head!: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "subject!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "pushed_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "pushed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "person: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "pushed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "pushed_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "closed_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "number?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "commit?: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "commit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "9039f7a6e7e0d06bda17519b4c27f4e9c485afb4046dfe36c1879cd739c3e365"
+}

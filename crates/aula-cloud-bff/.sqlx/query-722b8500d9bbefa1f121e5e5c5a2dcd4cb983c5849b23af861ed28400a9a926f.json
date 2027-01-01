@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM issues_with_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "722b8500d9bbefa1f121e5e5c5a2dcd4cb983c5849b23af861ed28400a9a926f"
+}

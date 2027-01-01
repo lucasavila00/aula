@@ -52,9 +52,8 @@ export function NewCommentDialog({
       capabilities={capabilities}
       strings={strings}
       textKey={{ kind: "comment", org, address, branch, linkId: on?.video.linkId }}
-      title="Comment on the draft"
-      label="Comment"
-      action="Save"
+      {...strings.comments.new}
+      action={strings.feedback.save}
       pending={write.pending}
       besideVideo={on?.field}
       open={open}

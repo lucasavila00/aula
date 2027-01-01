@@ -2,6 +2,7 @@
 // draft has those on the video below it, in the order of the video. What a person writes on a published video is an issue:
 // issues.tsx.
 import type { Capabilities } from "@beff/diy";
+import { fill } from "aula-ui/ui-catalog";
 import { Button } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
@@ -20,7 +21,6 @@ import type { FeedbackSentence } from "./feedback-place.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace, Right } from "./generated/contract.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
-import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
@@ -28,7 +28,7 @@ import { matches } from "./search.ts";
 import { usePageList } from "./use-list-search.ts";
 import { PageLink } from "./page-link.tsx";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
-import type { CloudStrings } from "./ui-catalog/index.ts";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** The names of the list in the query (ADR 48). */
 const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
@@ -36,21 +36,11 @@ const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
 /** What a person writes about a comment. */
 type Writing = "answer" | CommentChange;
 
-const DIALOGS = {
-  answer: { kind: "answer", title: "Answer this comment", label: "Answer", action: "Answer" },
-  close: {
-    kind: "closeComment",
-    title: "Close this comment",
-    label: "Why do you close it?",
-    action: "Close comment",
-  },
-  open: {
-    kind: "openComment",
-    title: "Open this comment again",
-    label: "Why do you open it again?",
-    action: "Open again",
-  },
-} as const satisfies Record<Writing, object>;
+/** What names the text of each dialog in the storage of the browser. */
+const KINDS = { answer: "answer", close: "closeComment", open: "openComment" } as const satisfies Record<
+  Writing,
+  string
+>;
 
 /** The dialog that answers a comment, closes it or opens it again, and the function that opens it. */
 function useWriting(
@@ -67,7 +57,7 @@ function useWriting(
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly comment: Comment } | null | undefined>(null);
   const button = useRef<HTMLButtonElement | null | undefined>(null);
-  const { kind, ...words } = DIALOGS[about?.writing ?? "answer"];
+  const writing = about?.writing ?? "answer";
   const last = about?.comment.answers.at(-1) ?? about?.comment;
   return {
     ask: (next: Writing, comment: Comment, more: HTMLButtonElement | null | undefined): void => {
@@ -77,16 +67,15 @@ function useWriting(
     },
     dialog: about != null && (
       <ReasonDialog
-        {...words}
+        {...strings.comments[writing]}
         capabilities={capabilities}
         strings={strings}
-        textKey={{ kind, org, address, branch, comment: about.comment.id }}
+        textKey={{ kind: KINDS[writing], org, address, branch, comment: about.comment.id }}
         pending={answer.pending || change.pending}
         open={open}
         onOpenChange={setOpen}
         finalFocus={() => (button.current?.isConnected === true ? button.current : instead())}
         onSend={(text, sent) => {
-          const { writing } = about;
           const body = { address, branch, comment: about.comment.id, text, back: url };
           const options = { ...ONLY_COMMENTS, ...sent };
           void (writing === "answer"
@@ -123,16 +112,17 @@ const textOf = ({
 });
 
 /** What the video says at the place of a comment of the revision `watched`. */
-function sentenceOf({ paragraph, says }: CommentPlace, watched: number): FeedbackSentence {
+function sentenceOf(strings: CloudStrings, { paragraph, says }: CommentPlace, watched: number): FeedbackSentence {
+  const name = (number: number) => fill(strings.draft.revision, { number });
   if (says?.kind === "changed") {
     return {
       kind: "changed",
-      before: { name: `Revision ${String(watched)}`, spans: says.before },
-      after: { name: `Revision ${String(says.revision)}`, spans: says.after },
+      before: { name: name(watched), spans: says.before },
+      after: { name: name(says.revision), spans: says.after },
     };
   }
   return says?.kind === "gone"
-    ? { kind: "gone", text: paragraph, by: `Revision ${String(says.revision)}` }
+    ? { kind: "gone", text: paragraph, by: name(says.revision) }
     : { kind: "says", text: paragraph };
 }
 
@@ -140,13 +130,13 @@ function sentenceOf({ paragraph, says }: CommentPlace, watched: number): Feedbac
 const inRevision = ({ place }: Comment) => (place?.says == null || place.says.kind === "gone" ? null : place.says);
 
 /** The video and the sentence of a comment. Its link plays the revision of `says` at the sentence. */
-function placeOf(comment: Comment): Feedback["place"] {
+function placeOf(strings: CloudStrings, comment: Comment): Feedback["place"] {
   const { place, revision } = comment;
   if (place == null) return "whole draft";
   const at = inRevision(comment);
   return {
     video: { title: place.title, seconds: at?.seconds, href: at?.link },
-    sentence: sentenceOf(place, revision),
+    sentence: sentenceOf(strings, place, revision),
   };
 }
 
@@ -156,17 +146,17 @@ function placeBelow(strings: CloudStrings, comment: Comment, byChapter: boolean,
   const { place, revision } = comment;
   if (place == null || (byChapter && place.says?.kind === "same")) return null;
   return {
-    sentence: sentenceOf(place, revision),
+    sentence: sentenceOf(strings, place, revision),
     goTo: byChapter ? null : goToOf(strings, inRevision(comment), video),
   };
 }
 
 /** The link to the comments that are not on the video of the page. */
 function OtherComments({
-  capabilities,
+  capabilities, strings,
   count,
   draft: { org, address, branch },
-}: {
+}: { readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The number of the open ones. */
   readonly count: number;
@@ -181,7 +171,7 @@ function OtherComments({
         params={{ org, address, branch }}
         search={{ tab: "comments" }}
       >
-        {plural(count, "open comment on another part of the draft", "open comments on other parts of the draft")}
+        {counted(strings.comments.others, count, strings)}
       </PageLink>
     </p>
   );
@@ -225,7 +215,7 @@ export function DraftComments({
     search,
     value: view,
     onChange,
-  } = usePageList(capabilities, { name: "Search comments", views: ISSUE_VIEWS, names: COMMENTS });
+  } = usePageList(capabilities, { name: strings.comments.search, views: ISSUE_VIEWS, names: COMMENTS });
   const start = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
   const { ask, dialog } = useWriting(
@@ -238,7 +228,7 @@ export function DraftComments({
   const prompt = usePromptDialog(capabilities, strings);
   const { words } = search;
   const placeIn = (comment: Comment): Feedback["place"] =>
-    below == null ? placeOf(comment) : placeBelow(strings, comment, comment.open, below.video);
+    below == null ? placeOf(strings, comment) : placeBelow(strings, comment, comment.open, below.video);
   const found = comments
     .filter((comment) => {
       const said = [comment, ...comment.answers].flatMap(({ text, person }) => [text, person]);
@@ -265,20 +255,20 @@ export function DraftComments({
       },
     });
     const askAgent = {
-      name: "Ask agent",
+      name: strings.prompts.askAgent,
       onClick: () => prompt.ask(commentPrompt(strings, { org, address, branch }, comment)),
     };
     const changes = rights.includes("closeComment");
     const items = comment.open
       ? [
-          ...(archived ? [] : [item("Answer", "answer")]),
+          ...(archived ? [] : [item(strings.feedback.answer, "answer")]),
           ...(rights.includes("push") ? [askAgent] : []),
-          ...(changes ? [item("Close", "close")] : []),
+          ...(changes ? [item(strings.feedback.close, "close")] : []),
         ]
       : changes
-        ? [item("Open again", "open")]
+        ? [item(strings.feedback.openAgain, "open")]
         : [];
-    return items.length === 0 ? null : { name: `the comment of ${comment.person}`, items };
+    return items.length === 0 ? null : { label: fill(strings.comments.more, { person: comment.person }), items };
   };
   const itemOf = (comment: Comment): Feedback => ({
     ...textOf(comment),
@@ -291,11 +281,9 @@ export function DraftComments({
     menu: state === "open" ? menuOf(comment) : null,
   });
   const takesComment = state === "open" && !archived;
-  const how = below == null ? "press New comment" : "press the speech balloon in the controls of the video";
-  const heading = below == null ? null : "Comments on the draft";
-  const what = published ? "comment" : `${view} comment`;
+  const heading = below == null ? null : strings.comments.onDraft;
   return (
-    <section ref={list} aria-label={heading ?? "Comments"} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
+    <section ref={list} aria-label={heading ?? strings.comments.comments} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
         strings={strings}
         heading={heading}
@@ -304,11 +292,11 @@ export function DraftComments({
           published
             ? null
             : {
-                name: "Which comments",
+                name: strings.comments.which,
                 value: view,
                 options: [
-                  { id: "open", word: "Open", count: open.length },
-                  { id: "closed", word: "Closed", count: closed.length },
+                  { id: "open", word: strings.comments.views.open, count: open.length },
+                  { id: "closed", word: strings.comments.views.closed, count: closed.length },
                 ],
                 onChange,
               }
@@ -324,19 +312,25 @@ export function DraftComments({
               setStarting(true);
             }}
           >
-            New comment
+            {strings.comments.newComment}
           </Button>
         )}
       </ListHead>
       {below != null && (
-        <OtherComments capabilities={capabilities} count={below.otherOpen} draft={{ org, address, branch }} />
+        <OtherComments capabilities={capabilities} strings={strings} count={below.otherOpen} draft={{ org, address, branch }} />
       )}
       {shown.length === 0 ? (
         <EmptyList
           strings={strings}
           search={search}
-          title={`No ${what}`}
-          description={takesComment && view === "open" ? `To write one, ${how}.` : null}
+          title={strings.comments.none[published ? "all" : view]}
+          description={
+            takesComment && view === "open"
+              ? below == null
+                ? strings.comments.writeHere
+                : strings.comments.writeBelow
+              : null
+          }
         />
       ) : below != null && !published && view === "open" ? (
         <FeedbackByChapter
@@ -348,7 +342,7 @@ export function DraftComments({
           // The oldest first, as the issues of one sentence.
           rows={shown.toReversed().map((comment) => ({ item: itemOf(comment), at: inRevision(comment) }))}
           // All of them are compared with the revision of the page.
-          lost={`Not in revision ${String(shown[0]?.place?.says?.revision)}`}
+          lost={fill(strings.comments.notInRevision, { number: shown[0]?.place?.says?.revision ?? 0 })}
         />
       ) : (
         <FeedbackList

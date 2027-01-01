@@ -8,6 +8,7 @@ import type { Calendar } from "./calendar.ts";
 import { chapterName } from "./clock.ts";
 import type {
   Base,
+  ChangeCounts,
   ChangeState,
   ChapterChange,
   Changes,
@@ -16,6 +17,7 @@ import type {
   Platform,
   PlaylistChange,
   RunState,
+  TopBarLevel,
   VideoChange,
 } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
@@ -150,17 +152,16 @@ const withState = ({ changes, language }: CloudStrings, state: ChangeState, coun
   fill(formOf(changes.counts[state], count, language), { what });
 
 /** Counts of videos or of chapters in one line: "1 video added, 2 changed". Only the first one names what it counts. */
-const countsLine = <Item extends { readonly state: ChangeState }>(
+const countsLine = (
   strings: CloudStrings,
   states: readonly ChangeState[],
-  items: readonly Item[],
-  first: (state: ChangeState, items: readonly Item[]) => string,
+  countOf: (state: ChangeState) => number,
+  first: (state: ChangeState) => string,
 ): string =>
   states
-    .map((state) => ({ state, of: items.filter((item) => item.state === state) }))
-    .filter(({ of }) => of.length > 0)
-    .map(({ state, of }, at) =>
-      at === 0 ? first(state, of) : withState(strings, state, of.length, of.length.toLocaleString(strings.language)),
+    .filter((state) => countOf(state) > 0)
+    .map((state, at) =>
+      at === 0 ? first(state) : withState(strings, state, countOf(state), countOf(state).toLocaleString(strings.language)),
     )
     .join(", ");
 
@@ -182,22 +183,42 @@ export function chaptersAre(
 }
 
 /** What a version changes, in one line: "1 video added, 7 unchanged. The project changed." */
-export function changesLine(strings: CloudStrings, base: Base, { videos, project }: Changes): string {
+export function versionLine(strings: CloudStrings, counts: ChangeCounts): string {
   const { changes } = strings;
-  if (base.kind === "none") return changes.noBase;
-  const line = videos.every(({ state }) => state === "same")
-    ? changes.noVideo
-    : `${countsLine(strings, ["added", "removed", "changed", "same"], videos, (state, { length }) =>
-        withState(strings, state, length, counted(strings.project.videos, length, strings)),
-      )}.`;
-  return project == null ? line : `${line} ${changes.theProject}`;
+  const line =
+    counts.added + counts.removed + counts.changed === 0
+      ? changes.noVideo
+      : `${countsLine(
+          strings,
+          ["added", "removed", "changed", "same"],
+          (state) => counts[state],
+          (state) => withState(strings, state, counts[state], counted(strings.project.videos, counts[state], strings)),
+        )}.`;
+  return counts.project ? `${line} ${changes.theProject}` : line;
+}
+
+/** The same, of a draft or of a version whose videos show below it. */
+export function changesLine(strings: CloudStrings, base: Base, { videos, project }: Changes): string {
+  if (base.kind === "none") return strings.changes.noBase;
+  const count = (state: ChangeState) => videos.filter((video) => video.state === state).length;
+  return versionLine(strings, {
+    added: count("added"),
+    removed: count("removed"),
+    changed: count("changed"),
+    same: count("same"),
+    project: project != null,
+  });
 }
 
 /** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
 export function videoRowLine(strings: CloudStrings, video: VideoChange): string {
   if (video.state !== "changed") return `${chapterCount(strings, video.chapters)} · ${clockOf(video.seconds)}`;
-  const counts = countsLine(strings, ["changed", "added", "removed"], video.chapters, (state, chapters) =>
-    chaptersAre(strings, state, chapters),
+  const chapters = (state: ChangeState) => video.chapters.filter((chapter) => chapter.state === state);
+  const counts = countsLine(
+    strings,
+    ["changed", "added", "removed"],
+    (state) => chapters(state).length,
+    (state) => chaptersAre(strings, state, chapters(state)),
   );
   const parts = partsLine(video.parts.map(({ part }) => strings.changes.videoParts[part]));
   return [counts, parts].filter((text) => text !== "").join(" · ");
@@ -206,3 +227,17 @@ export function videoRowLine(strings: CloudStrings, video: VideoChange): string 
 /** Who did something: the person on a page, or the agent of the person with a tool. */
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
   platform === "mcp" ? `${person}'s agent` : person;
+
+/** The name of a level between a project and a page. */
+export function levelName({ projectTabs, versions }: CloudStrings, { of }: TopBarLevel): string {
+  switch (of.kind) {
+    case "draft":
+      return of.name;
+    case "version":
+      return fill(versions.version, { number: of.number });
+    case "history":
+      return projectTabs.history;
+    case "runs":
+      return projectTabs.runs;
+  }
+}

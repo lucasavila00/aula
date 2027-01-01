@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT build AS \"build: TaskId\", local_id, title, narrator, height, fps, captions,\n                         (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS \"of!\"\n                       FROM downloads WHERE task = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "build: TaskId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "build"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "local_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "local_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "narrator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "narrator"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "height",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "fps",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "fps"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "captions",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "captions"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "of!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "488dc610cb7486f01d6706a17ee95a3ad124e1ce17cf1e0f69f853110791e882"
+}

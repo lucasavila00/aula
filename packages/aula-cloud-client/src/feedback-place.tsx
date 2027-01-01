@@ -12,6 +12,7 @@ import type { ChangeSpan } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { PageButton } from "./page-button.tsx";
 import { cutSentence, type CutSentence, type Sides, textOfSpans } from "./sentence-cut.ts";
+import { fill } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The video of the row. */
@@ -66,14 +67,20 @@ interface Marking {
   readonly words?: readonly string[] | null | undefined;
 }
 
-export function GoTo({ to: { time, place, onClick } }: { readonly to: GoToSentence }) {
+export function GoTo({
+  strings,
+  to: { time, place, onClick },
+}: {
+  readonly strings: CloudStrings;
+  readonly to: GoToSentence;
+}) {
   return (
     <Button
       variant="secondary"
       size="sm"
       icon={<PlayIcon weight="fill" aria-hidden="true" className="text-accent" />}
       className="flex-none tabular-nums pointer-coarse:h-10"
-      aria-label={`Go to ${place}`}
+      aria-label={fill(strings.feedback.goTo, { place })}
       onClick={onClick}
     >
       {time ?? place}
@@ -82,10 +89,10 @@ export function GoTo({ to: { time, place, onClick } }: { readonly to: GoToSenten
 }
 
 function VideoName({
-  capabilities,
+  capabilities, strings,
   words,
   video: { title, seconds, href },
-}: Marking & {
+}: Marking & { readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly video: FeedbackVideo;
 }) {
@@ -111,7 +118,7 @@ function VideoName({
       icon={<PlayIcon weight="fill" aria-hidden="true" className="flex-none text-accent" />}
       className="h-auto min-h-7 w-auto max-w-full py-1 text-left text-[14px] leading-5 whitespace-normal pointer-coarse:min-h-10"
     >
-      <span className="sr-only">Play </span>
+      <span className="sr-only">{strings.feedback.play} </span>
       {seconds != null && <span className="mr-1 flex-none tabular-nums">{clockOf(seconds)}</span>}
       {name}
     </PageButton>
@@ -204,7 +211,7 @@ function Sentence({
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? "Show less" : "Show all"}
+          {all ? strings.feedback.showLess : strings.feedback.showAll}
         </Button>
       )}
     </div>
@@ -214,11 +221,11 @@ function Sentence({
 const BOX = "rounded-lg border border-kumo-hairline bg-kumo-elevated";
 
 /** The place of a comment that is not on a sentence. */
-export function WholeDraft() {
+export function WholeDraft({ strings }: { readonly strings: CloudStrings }) {
   return (
     <span className={`flex items-center gap-2 self-start px-3 py-2 font-medium text-kumo-default ${BOX}`}>
       <GitBranchIcon size={16} aria-hidden="true" />
-      Whole draft
+      {strings.feedback.wholeDraft}
     </span>
   );
 }
@@ -244,8 +251,8 @@ export function PlaceBox({
     <div className={`flex flex-col gap-3 p-4 upto640:p-3 ${BOX}`}>
       {(left || state != null || isOld) && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {goTo != null && <GoTo to={goTo} />}
-          {video != null && <VideoName capabilities={capabilities} video={video} words={words} />}
+          {goTo != null && <GoTo strings={strings} to={goTo} />}
+          {video != null && <VideoName capabilities={capabilities} strings={strings} video={video} words={words} />}
           {video?.project != null && (
             <span className="min-w-0 wrap-anywhere text-kumo-subtle">
               <Marked text={video.project} words={words} />
@@ -253,7 +260,7 @@ export function PlaceBox({
           )}
           {video?.deleted === true && (
             <Badge variant="error" icon={<TrashIcon aria-hidden="true" />} className="flex-none">
-              Video deleted
+              {strings.feedback.videoDeleted}
             </Badge>
           )}
           {state != null && (
@@ -264,7 +271,7 @@ export function PlaceBox({
           )}
           {isOld && (
             <Badge variant="outline" className={left ? "ml-auto flex-none upto640:ml-0" : "flex-none"}>
-              Old sentence
+              {strings.feedback.oldSentence}
             </Badge>
           )}
         </div>

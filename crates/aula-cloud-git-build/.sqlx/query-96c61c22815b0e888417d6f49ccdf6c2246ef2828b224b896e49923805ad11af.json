@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT number, \"commit\" AS \"commit: CommitColumn\", draft, source AS \"source: CommitColumn\", title,\n                 (SELECT email FROM people WHERE people.id = published_by) AS \"published_by!\",\n                 published_at, summary\n               FROM versions WHERE project = $1 ORDER BY number DESC LIMIT 1",
+  "query": "SELECT number, \"commit\" AS \"commit: CommitColumn\", draft, source AS \"source: CommitColumn\", title,\n                 (SELECT email FROM people WHERE people.id = published_by) AS \"published_by!\",\n                 published_at, changes AS \"changes: Json<ChangeCounts>\"\n               FROM versions WHERE project = $1 ORDER BY number DESC",
   "describe": {
     "columns": [
       {
@@ -77,12 +77,12 @@
       },
       {
         "ordinal": 7,
-        "name": "summary",
-        "type_info": "Text",
+        "name": "changes: Json<ChangeCounts>",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "versions",
-            "name": "summary"
+            "name": "changes"
           }
         }
       }
@@ -100,8 +100,8 @@
       false,
       null,
       false,
-      false
+      true
     ]
   },
-  "hash": "e2996011ae2e15aee5fec6d9d249494ea65609a1c88e1af30c0d5f90739d426a"
+  "hash": "96c61c22815b0e888417d6f49ccdf6c2246ef2828b224b896e49923805ad11af"
 }

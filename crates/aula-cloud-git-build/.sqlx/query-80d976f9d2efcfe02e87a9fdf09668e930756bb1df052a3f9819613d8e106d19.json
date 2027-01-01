@@ -1,0 +1,158 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT builds_per_person_per_hour, git_tokens_per_person_per_hour, mcp_tool_calls_per_person_per_hour,\n                 speech_calls_per_person_per_hour, speech_microdollars_per_person_per_hour,\n                 speech_microdollars_per_person_per_day, speech_microdollars_per_person_per_week, max_file_megabytes,\n                 max_project_media_megabytes, can_create_orgs, can_auto_join, agent_setups\n               FROM settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "builds_per_person_per_hour",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "builds_per_person_per_hour"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "git_tokens_per_person_per_hour",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "git_tokens_per_person_per_hour"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "mcp_tool_calls_per_person_per_hour",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "mcp_tool_calls_per_person_per_hour"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "speech_calls_per_person_per_hour",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "speech_calls_per_person_per_hour"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "speech_microdollars_per_person_per_hour",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "speech_microdollars_per_person_per_hour"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "speech_microdollars_per_person_per_day",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "speech_microdollars_per_person_per_day"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "speech_microdollars_per_person_per_week",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "speech_microdollars_per_person_per_week"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "max_file_megabytes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "max_file_megabytes"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "max_project_media_megabytes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "max_project_media_megabytes"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "can_create_orgs",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "can_create_orgs"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "can_auto_join",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "can_auto_join"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "agent_setups",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "agent_setups"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "80d976f9d2efcfe02e87a9fdf09668e930756bb1df052a3f9819613d8e106d19"
+}

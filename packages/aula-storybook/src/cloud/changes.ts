@@ -35,7 +35,7 @@ const DRAFT_HREF = "/acme/projects/demo-videos/drafts/feature/add-docs";
 /** The top bar of a page below the draft. */
 const below = ({ bar, name }: BranchProps): BranchProps["bar"] => ({
   ...bar,
-  up: { project: "Demo videos", href: "/acme/projects/demo-videos", level: { title: name, href: DRAFT_HREF } },
+  up: { project: "Demo videos", href: "/acme/projects/demo-videos", level: { of: { kind: "draft", name }, href: DRAFT_HREF } },
 });
 
 const draftAt = (page: BranchProps, file: object): ChangesPage => ({
