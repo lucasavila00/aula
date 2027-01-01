@@ -32,6 +32,8 @@ declare global {
     appends: number;
     /** True when the browser plays only in a click from now on. */
     refuses: boolean;
+    /** True when a pause comes late from now on ("a browser that pauses late"). */
+    pausesLate?: boolean | null | undefined;
     /** The URLs that the page made and did not free. */
     urls: number;
   }
@@ -229,7 +231,7 @@ outputTest("seeks, and a pause, go while a play waits for its sound", async ({ p
   await expect.poll(() => stalls(page, 1), WAIT).toBe(2 * open);
   const end = (await place(page)).element;
   await pause(page, 2);
-  // No sound is there: the play of the element waits.
+  // No sound is there: the play waits for the next piece.
   await play(page, 3, end);
   await page.waitForTimeout(200);
   await play(page, 4, 0.5 * 48_000);
@@ -428,6 +430,53 @@ outputTest("after a refusal, one click is enough, also with no sound at the plac
   await expect.poll(running, WAIT).toBe(true);
   await page.evaluate(() => window.give(1, 30, 32, {}));
   await plays(page, 4, 30.5 * open);
+});
+
+// When a play comes soon after a pause, WebKit sometimes does its pause late, after the play. This browser always does.
+outputTest.describe("a browser that pauses late", () => {
+  outputTest.use({
+    first: `
+      const { pause, play } = window.Audio.prototype;
+      let paused = -Infinity;
+      window.Audio.prototype.pause = function () {
+        if (!this.paused) paused = performance.now();
+        pause.call(this);
+      };
+      window.Audio.prototype.play = function () {
+        const isSoon = window.pausesLate && performance.now() - paused < 100;
+        const answer = play.call(this);
+        if (isSoon) answer.then(() => pause.call(this), () => undefined);
+        return answer;
+      };`,
+  });
+  outputTest("plays from a new place: the output does not pause for it", async ({ page, open }) => {
+    await page.evaluate(() => window.give(1, 0, 1, {}));
+    await page.getByRole("button").click();
+    await play(page, 1, 0);
+    await plays(page, 1, 0);
+    await pause(page, 2);
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      window.pausesLate = true;
+    });
+    // Near the end, where more sound must come first.
+    await play(page, 3, open - 0.05 * 48_000);
+    await page.waitForTimeout(200);
+    await play(page, 4, 0.25 * 48_000);
+    await plays(page, 4, 0.25 * 48_000);
+    // While the element starts.
+    await pause(page, 5);
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const again = () => {
+        window.output.send({ kind: "play", id: 7, at: 0.25 * 48_000 });
+      };
+      window.audio.addEventListener("play", again, { once: true });
+      window.output.send({ kind: "play", id: 6, at: 0 });
+    });
+    await plays(page, 7, 0.25 * 48_000);
+    expect(await page.evaluate(() => window.told.filter(({ kind }) => kind === "stopped"))).toEqual([]);
+  });
 });
 
 for (const [name, first] of [
