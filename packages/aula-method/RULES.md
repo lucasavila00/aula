@@ -24,7 +24,7 @@ A project can add rules in its own guide. When a project rule replaces a rule of
 4. **Open questions stay open.** A doubt, a forecast, a proposal or a plan is not a fact. The script, the picture and the recap keep it open. Do not give a size that no source gives.
 5. **Spoken.** Write for the ear: short, active, concrete sentences in plain words. The listener hears each sentence one time, and cannot read it again.
    - One idea in each sentence. Each sentence fits in one breath. [core: sentence-too-long]
-   - Each sentence ends at the end of a `say`, and no short word has a point: "for example", not "e.g.". Refer to [A sentence](reference/narration.md#a-sentence). [core: say-unclear]
+   - Each sentence ends at the end of a `say`, and each short form is written in full: "for example", not "e.g." or "eg". Refer to [A sentence](reference/narration.md#a-sentence). [core: say-unclear]
    - Active: the subject does the action ("The pump pushes the water", not "The water is pushed").
    - The main word first: start with the thing on the screen, not with a frame ("It is important to note that", "In this case", "What happens is that").
    - No filler words ("actually", "basically", "simply", "of course"). Verbs, not nouns: "The tank fills", not "The filling of the tank happens".

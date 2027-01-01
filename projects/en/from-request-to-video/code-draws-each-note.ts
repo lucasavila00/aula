@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { codeDrawsEachNote } from "example-kit/request-video";
 
@@ -48,7 +48,7 @@ export default AulaChapter({
       ),
       say`In the note, the Moon goes around the Earth.`,
       show`in the sketch, the Moon moves a part of its way around the Earth``90%`(moves.playNote),
-      say`In this picture, it goes around the Sun.`,
+      say`In this picture, it goes around the ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`in the finished panel, the Moon leaves its orbit and swings around the right side of the Sun, its lit half always to the Sun; a red cross comes up on it``90%`(
         moves.playMistake,
       ),

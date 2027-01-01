@@ -12,6 +12,10 @@ pub const CLAUSE: &str = ",;:";
 /// The closing marks that can come after the mark of a sentence or a clause.
 pub(crate) const CLOSING: &str = "\"”’')»";
 
+/// The point that aula puts after a heading or a title with no final mark. The character before it has no width: it says that the
+/// author did not write this point, so it is not the point of a short form ("Modern art").
+pub const CARD_END: &str = "\u{2060}.";
+
 /// `word` with no closing marks at its end: its last character is then the mark of a sentence or a clause, or a letter.
 pub fn without_closing(word: &str) -> &str {
     word.trim_end_matches(|c| CLOSING.contains(c))

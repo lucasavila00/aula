@@ -36,8 +36,11 @@
 //! - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
 //!   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
 //!   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
-//! - **A short word with its point.** `Inc.` and `U.S.` are errors in each place, with the words to write: `Incorporated`, `US`.
-//!   So are `etc` and `Dr` with no point, because a voice says them wrong. Each other word is said as it is written: `ie`, `Prof`.
+//! - **A short form.** `Mr`, `etc`, `ie` and `Gen` are errors in each place, with and without the point. The error has each full
+//!   word, and the letters themselves when people also say them: "General", or "Gen" as in "Gen Z". A short form that is also a word
+//!   of a dictionary is an error only with the point: `art.` is "article", or "art" at the end of a sentence. `src/short.rs` has the two
+//!   lists. Each other word is said as it is written.
+//! - **Initials with their points.** `U.S.` is an error in each place, with the word to write: `US`.
 //! - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
 //!   also with a sign (`~40`, `-5`), a fraction (`½`) or a percent sign (`5%`), and so is the name of a Greek letter (`π`).
 //! - **A form that no row has.** The table is all that the step reads. Code, an address and a telephone number are errors.
@@ -115,9 +118,8 @@
 //! | version | all | `v1.4` | version one point four |
 //! | name with a dot | all | `package.json` | package dot json |
 //! | and | all | `R&D` | R and D |
+//! | Latin words | all | `et al` | et al |
 //! | and, or | all | `and/or` | and or |
-//! | abbreviation | en | `St` | Saint; or Street |
-//! | abbreviation | en | `Dr` | Doctor; or Drive |
 //! | number sign | pt es | `nº` | número |
 //! | label | all | `§ 5–7` | section five to seven |
 //! | Roman number | all | `século XIX` | século dezenove |
@@ -143,7 +145,6 @@
 //! | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `50000` | all | a number of five digits or more with no groups is a number or a code |
 //! | `10 000` | en pt | a space can be inside one number or between two |
-//! | `St.` | pt es | `St` is Saint or Street |
 //! | `No 5` | en | it is the word "no" or "number" |
 //! | `2020 $20` | all | the sign can belong to each of the two numbers |
 //! | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
@@ -155,10 +156,7 @@
 //! | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
-//! | `etc.` | all | its point belongs to the short word, or it also ends the sentence |
-//! | `etc` | all | it is a short form, and a voice can say it wrong |
 //! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
-//! | `Fri.` | en | the short form of a day is also a word |
 //!
 //! There are eleven more cases:
 //!
@@ -184,6 +182,7 @@ mod forms;
 mod marks;
 mod numbers;
 mod pt;
+mod short;
 #[cfg(test)]
 mod tests;
 mod unclear;
@@ -192,8 +191,9 @@ mod units;
 use std::collections::HashSet;
 use std::ops::Range;
 
-pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
+pub use marks::{CARD_END, CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
 
+use facts::Full;
 use forms::{Found, Reading, Row, Rule, Table};
 pub use unclear::Why;
 use unclear::{NO_FORM, No};
@@ -307,6 +307,16 @@ pub fn text_to_words(
     if unclear.is_empty() { Ok(spoken) } else { Err(unclear) }
 }
 
+/// Each short form of `language`, and true when it is an error only with its point.
+#[cfg(feature = "test-support")]
+pub fn short_forms(language: Language) -> impl Iterator<Item = (&'static str, bool)> {
+    let facts = facts::Facts::of(language);
+    let of = |list: &'static [short::Short], is_pointed| {
+        list.iter().flat_map(move |(ways, _)| ways.split(',').map(move |way| (way, is_pointed)))
+    };
+    of(facts.short, false).chain(of(facts.pointed, true))
+}
+
 /// What the table says for the text at a written word.
 struct Answer {
     /// The number of its written words.
@@ -333,6 +343,8 @@ enum Said {
     Readings(Vec<Reading>),
     /// The row has only a message, for a text that no rule reads.
     Message(Why),
+    /// It is a short form, which no rule reads.
+    Short(Why),
 }
 
 impl Match<'_> {
@@ -364,6 +376,10 @@ fn matches<'a>(
                 };
                 readings.extend(unclear::of_marks(&words[..first], lead, text, trail).map(Err));
                 Said::Readings(readings)
+            }
+            Rule::Short => {
+                let Full { words: full, word } = row.facts.full(text)?;
+                Said::Short(Why::Short { full, word, has_rest: first + count < words.len() })
             }
             Rule::Refuse(form) => Said::Message(match (form.write)(text, row.facts) {
                 Some(words) => Why::Unread {
@@ -398,12 +414,20 @@ fn decide(
         let words = if only_marks { Ok(word.to_string()) } else { Err(NO_FORM.why(language)) };
         return Answer { count: 1, has_point: false, words };
     };
+    let short = matches.iter().find_map(|one| match &one.said {
+        Said::Short(why) => Some(why.clone()),
+        _ => None,
+    });
+    if let Some(why) = short {
+        return Answer { count, has_point: text.ends_with('.'), words: Err(why) };
+    }
     let mut readings: Vec<(&str, &String)> = vec![];
     // A reading with no words, and the message of a row that reads nothing.
     let (mut unwritten, mut message) = (None, None);
     for one in &matches {
         match &one.said {
             Said::Message(why) => message = message.or(Some(why)),
+            Said::Short(_) => {}
             Said::Readings(all) => {
                 for reading in all {
                     match reading {

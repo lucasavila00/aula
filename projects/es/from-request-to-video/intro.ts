@@ -1,4 +1,4 @@
-import { AulaIntro, say, show } from "@beff/aula";
+import { AulaIntro, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { intro } from "example-kit/request-video";
 
@@ -15,7 +15,7 @@ export default AulaIntro({
       paragraph`una persona recibe un video a partir de palabras sencillas, sin código.`({
         sources: [README, METHOD, MOON],
       }),
-      say`En esta pantalla, la Luna gira alrededor de la Tierra, con la mitad clara siempre hacia el Sol.`,
+      say`En esta pantalla, la Luna gira alrededor de la Tierra, con la mitad clara siempre hacia el ${pronounce("Sol", { ipa: "ˈsol" })}.`,
       show`una laptop aparece en el centro; en la pantalla, la Luna da más de media vuelta alrededor de la Tierra, con el lado claro siempre hacia el Sol``20%`(
         moves.theMoonGoesAround,
       ),

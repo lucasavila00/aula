@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The lists of the short forms, for the tests of another crate.
+test-support = []
+
 [dependencies]
 regex-lite = "0.1"
 unicode-normalization = "0.1"

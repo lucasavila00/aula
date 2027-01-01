@@ -79,8 +79,8 @@ fn the_model_gets_the_words_of_a_sentence() {
         ),
         (
             Language::English,
-            "Mr Smith has 12% of 1 GB.",
-            "Mr Smith has twelve percent of one gigabyte.",
+            "Mister Smith has 12% of 1 GB.",
+            "Mister Smith has twelve percent of one gigabyte.",
         ),
         (Language::English, "in Lisbon (Portugal)", "in Lisbon (Portugal)"),
         (Language::Portuguese, "São R$ 20.", "São vinte reais."),

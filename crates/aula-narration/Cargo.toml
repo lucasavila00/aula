@@ -28,6 +28,7 @@ cached-dag.workspace = true
 
 [dev-dependencies]
 aula-sound = { path = "../aula-sound", features = ["test-support"] }
+aula-text-to-words = { workspace = true, features = ["test-support"] }
 aula-voice-g2p = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["rt", "time"] }
 

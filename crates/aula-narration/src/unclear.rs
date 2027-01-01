@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, unread_words};
+use crate::text::Reader;
 
 /// The code of the error.
 pub(crate) const CODE: &str = "say-unclear";
@@ -89,7 +90,9 @@ fn with_pauses<'a>(
     for (at, word) in words.iter().enumerate() {
         let why = unclear(at);
         let said = match why {
-            Some(words::Why::Readings(_) | words::Why::Unread { .. }) => String::new(),
+            Some(
+                words::Why::Readings(_) | words::Why::Unread { .. } | words::Why::Short { .. },
+            ) => String::new(),
             Some(words::Why::InnerEnd) => without_end(word, |c| FINAL.contains(c)),
             None if is_due && !has_letter(word) => String::new(),
             None => (*word).to_owned(),
@@ -152,11 +155,39 @@ pub fn to_copy(source: Source, word: &str, ipa: &str) -> String {
     }
 }
 
-/// The error of `unclear`. `sounds` gives the standard IPA of the words of a reading.
+/// What the author does when the letters `word` of a short form are a word or a name, with the sounds `ipa`. `has_point`: the
+/// text has a point after them, which then ends the sentence. `has_rest`: more text comes after it.
+fn letters_to_copy(
+    source: Source,
+    word: &str,
+    ipa: &str,
+    has_point: bool,
+    has_rest: bool,
+) -> String {
+    let copy = match source {
+        Source::Say | Source::Heading => to_copy(source, word, ipa),
+        Source::Title => format!("{} in theme.narration.lexicon", to_copy(source, word, ipa)),
+        Source::Request => {
+            format!("give the sounds of {word:?} in `ipa`, with the number of the word")
+        }
+    };
+    let (point, rest) = match source {
+        _ if !has_point => (" ", ""),
+        _ if !has_rest => (" and then the point, ", ""),
+        Source::Say => {
+            (" and then the point, ", ": end the `say` there, and write the rest in the next one")
+        }
+        Source::Heading | Source::Title => (" and no point, ", ""),
+        Source::Request => (" and then the point, ", ": give the rest as a text of its own"),
+    };
+    format!("{copy}{point}for {word:?}{rest}")
+}
+
+/// The error of `unclear`. `reader` gives the sounds of the words of a reading.
 pub(crate) fn of_text(
     Unclear { text, why, .. }: Unclear,
     source: Source,
-    mut sounds: impl FnMut(&str) -> Option<String>,
+    mut reader: Option<&mut Reader<'_>>,
 ) -> Diagnostic {
     match why {
         words::Why::Readings(readings) => {
@@ -167,7 +198,11 @@ pub(crate) fn of_text(
                 _ => "",
             };
             let line = |(at, words): (usize, &String)| {
-                let line = match sounds(words).filter(|_| has_sounds) {
+                let line = match reader
+                    .as_mut()
+                    .and_then(|one| one.sounds(words))
+                    .filter(|_| has_sounds)
+                {
                     Some(ipa) => format!("{} for {words:?}", to_copy(source, &text, &ipa)),
                     None => format!("write {words:?}"),
                 };
@@ -193,6 +228,32 @@ pub(crate) fn of_text(
             Diagnostic::error(format!("{text:?} is not clear: {reason}"))
                 .code(CODE)
                 .hint(format!("{fix}{sounds}"))
+        }
+        words::Why::Short { full, word, has_rest } => {
+            let lines = full.iter().map(|full| format!("write {full:?}"));
+            let word_line = word.as_deref().map(|word| {
+                let ipa = reader.as_mut().and_then(|one| one.letters(word));
+                let ipa = ipa.unwrap_or_else(|| "…".to_owned());
+                letters_to_copy(source, word, &ipa, text.ends_with('.'), has_rest)
+            });
+            let lines: Vec<String> = lines.chain(word_line).collect();
+            let what = match &word {
+                Some(word) if text.ends_with('.') => {
+                    format!("is a short form, or the word {word:?} and the end of the sentence")
+                }
+                Some(word) => format!("is a short form, or the word {word:?}"),
+                None if full.len() > 1 => "is a short form of more than one word".to_owned(),
+                None => "is a short form".to_owned(),
+            };
+            let message = if let [_] = &lines[..] {
+                format!("{text:?} {what}. Write {:?}", full[0])
+            } else {
+                let lines = lines.iter().enumerate();
+                let lines: String =
+                    lines.map(|(at, line)| format!("\n  {}. {line}", at + 1)).collect();
+                format!("{text:?} {what}. Pick one:{lines}")
+            };
+            Diagnostic::error(message).code(CODE)
         }
         words::Why::InnerEnd => {
             let end = match source {

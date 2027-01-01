@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { objectsBeforeWords } from "example-kit/request-video";
 
@@ -45,7 +45,7 @@ export default AulaChapter({
       show`the magnifier leaves; the Sun and the Earth become a little smaller, and the Moon grows between them, so that its dark half faces the Sun; a red cross comes up on it``60%`(
         moves.findMistake,
       ),
-      say`The agent draws the Moon again, with its bright half facing the Sun.`,
+      say`The agent draws the Moon again, with its bright half facing the ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`the Moon with its left half lit takes the place of the wrong one; the cross becomes a white tick``40%`(
         moves.drawAgain,
       ),

@@ -95,6 +95,14 @@ impl Reader<'_> {
         Some(ipa::standard(self.front_end.language(), &phonemes))
     }
 
+    /// The standard IPA of `word`, which is also a short form: the letters as a word. `None`: it is too long for the model.
+    pub(crate) fn letters(&mut self, word: &str) -> Option<String> {
+        crate::lexicon::known(word, self.front_end).or_else(|| {
+            let reading = self.g2p.read(word, &[]).ok()?;
+            Some(ipa::standard(self.front_end.language(), &reading.phonemes))
+        })
+    }
+
     /// The phonemes of `text`.
     pub(crate) fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
         Ok(self.read(text)?.phonemes)

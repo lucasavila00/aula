@@ -1,4 +1,4 @@
-import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "the-logo-of-a-kit",
@@ -9,7 +9,7 @@ export default AulaChapter({
     const line = m.Text("The kit gives the logo and the font.", { fontSize: 30 });
     return [
       paragraph(),
-      say`The kit puts its logo on each card.`,
+      say`The kit puts its logo on each ${pronounce("card", { ipa: "ˈkɑːd" })}.`,
       show`a line of text in the kit's font fades in``50%`((s) => {
         s.play(m.FadeIn(line));
       }),

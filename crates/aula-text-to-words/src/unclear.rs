@@ -18,6 +18,15 @@ pub enum Why {
         /// What to write in its place.
         fix: String,
     },
+    /// It is a short form: `Mr`, `Gen.`.
+    Short {
+        /// Each full word that it can have.
+        full: Vec<String>,
+        /// Its letters, when they can also be a word or a name: "Gen". A point after them is then the end of the sentence.
+        word: Option<String>,
+        /// More text comes after it.
+        has_rest: bool,
+    },
     /// Its last mark can end a sentence, and more text comes after it. A text is one sentence.
     InnerEnd,
 }
@@ -100,8 +109,6 @@ refusals! {
         ["", "", r#"write "3000" for a thousand, or "3,14" for a decimal"#];
     ONE_THOUSAND: "a person says only the word of the thousand",
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
-    // English has the two readings.
-    SAINT: "`St` is Saint or Street", ["", r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
     // Only Spanish refuses it. The other languages have the two readings.
     CROSS: "a cross between two numbers is \"times\" or \"by\"", ["", "", r#"write "tres por cuatro""#];
@@ -127,8 +134,6 @@ refusals! {
          r#"write each digit as a word, or a comma between two numbers"#];
     SHORT_MONTH: "the short form of a month is read in more than one way",
         [r#"write the full word, for example "November 5th""#, r#"write the full word, for example "5 de novembro""#, r#"write the full word, for example "5 de noviembre""#];
-    SHORT_DAY: "the short form of a day is also a word",
-        [r#"write the full word, for example "Friday""#, r#"write "sexta-feira""#, r#"write "viernes""#];
     FACTORIAL: "`!` is a factorial or a loud end",
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
     INCHES: "the mark after the number is inches, minutes or a quotation mark",
@@ -170,8 +175,6 @@ refusals! {
     PAIR: "a comma between two digits in brackets is a decimal or a pair",
         [r#"write the words"#, r#"write "dois e dois" for a pair, or the words of the decimal"#, r#"write "dos y dos" for a pair, or the words of the decimal"#];
     SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
-        ["write the full word", "write the full word", "write the full word"];
-    NO_POINT: "it is a short form, and a voice can say it wrong",
         ["write the full word", "write the full word", "write the full word"];
 }
 
@@ -220,7 +223,6 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
-    refused(r"St\.?", &[Portuguese, Spanish], SAINT, "St."),
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
@@ -233,10 +235,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
-    refused(r"{SHORT_WORD}", ALL, SHORT_WORD, "etc.").write(forms::short_word),
-    refused(r"{NO_POINT}", ALL, NO_POINT, "etc").write(forms::no_point),
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
-    refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];
 
 /// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`. `before` has the written words before it.

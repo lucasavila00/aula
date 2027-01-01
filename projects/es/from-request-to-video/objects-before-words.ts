@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { objectsBeforeWords } from "example-kit/request-video";
 
@@ -46,7 +46,7 @@ export default AulaChapter({
       show`la lupa sale; el Sol y la Tierra se hacen un poco más pequeños, y la Luna crece entre ellos, con la mitad oscura hacia el Sol; una cruz roja aparece en ella``60%`(
         moves.findMistake,
       ),
-      say`El agente dibuja la Luna otra vez, con el lado claro hacia el Sol.`,
+      say`El agente dibuja la Luna otra vez, con el lado claro hacia el ${pronounce("Sol", { ipa: "ˈsol" })}.`,
       show`la Luna con la mitad izquierda clara toma el lugar de la equivocada; la cruz se convierte en una marca blanca``40%`(
         moves.drawAgain,
       ),
