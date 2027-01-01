@@ -8,7 +8,7 @@ use crate::forms::{self, Found};
 
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Doubt {
+pub enum Why {
     /// It has these readings, each with the words of the whole text. They are all that it can be.
     Readings(Vec<String>),
     /// It has no reading that the step can write.
@@ -24,14 +24,14 @@ pub enum Doubt {
 pub(crate) enum No {
     /// The text is not the form of this row.
     OtherForm,
-    Unclear(Doubt),
+    Unclear(Why),
 }
 
 /// The words of a form that can have each of `readings`: an error when two of them are different.
 pub(crate) fn one_of(mut readings: Vec<String>) -> Result<String, No> {
     readings.dedup();
     if let [_, _, ..] = readings[..] {
-        return Err(No::Unclear(Doubt::Readings(readings)));
+        return Err(No::Unclear(Why::Readings(readings)));
     }
     readings.pop().ok_or(No::OtherForm)
 }
@@ -44,15 +44,15 @@ pub(crate) struct Refusal {
 }
 
 impl Refusal {
-    pub(crate) fn doubt(&self, language: Language) -> Doubt {
-        Doubt::Unread {
+    pub(crate) fn why(&self, language: Language) -> Why {
+        Why::Unread {
             reason: self.reason.to_string(),
             fix: self.fix[language as usize].to_string(),
         }
     }
 
     pub(crate) fn refuse<T>(&self, language: Language) -> Result<T, No> {
-        Err(No::Unclear(self.doubt(language)))
+        Err(No::Unclear(self.why(language)))
     }
 }
 
@@ -184,17 +184,17 @@ fn starter(facts: &Facts) -> &'static str {
 }
 
 /// A label of English before `I`, which is a number or the word "I": `vol. I`.
-pub(crate) fn label_before_i(noun: &str) -> Doubt {
-    Doubt::Unread {
+pub(crate) fn label_before_i(noun: &str) -> Why {
+    Why::Unread {
         reason: "`I` is the Roman number, or the word \"I\" of a new sentence".to_string(),
         fix: format!(r#"write "{noun} 1", or "{noun}." when the sentence ends there"#),
     }
 }
 
 /// The point of an abbreviation whose words are `said`.
-pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Doubt {
+pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
     let starter = starter(facts);
-    Doubt::Unread {
+    Why::Unread {
         reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
@@ -203,9 +203,9 @@ pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Doubt {
 }
 
 /// The points of initials: `U.S.`
-pub(crate) fn point_of_initials(letters: &[&str]) -> Doubt {
+pub(crate) fn point_of_initials(letters: &[&str]) -> Why {
     let (one, each) = (letters.concat(), letters.join(" "));
-    Doubt::Unread {
+    Why::Unread {
         reason: "its last point belongs to the initials, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{one}" ("{one}." when the sentence ends there), or "{each}" when the voice must say each letter"#
@@ -214,7 +214,7 @@ pub(crate) fn point_of_initials(letters: &[&str]) -> Doubt {
 }
 
 /// The point of one letter, or of the letters of a name, before the word `name`.
-pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Doubt {
+pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Why {
     // With no point, these are read as a word: "A Smith".
     let word = match facts.language {
         English => "A",
@@ -234,7 +234,7 @@ pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Fac
     } else {
         format!(r#"for a name, write "{plain}" or the full name; {end}"#)
     };
-    Doubt::Unread {
+    Why::Unread {
         reason: "the point after one letter belongs to a name, or it ends the sentence".to_string(),
         fix,
     }

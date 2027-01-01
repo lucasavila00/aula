@@ -6,7 +6,7 @@ use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
 use crate::unclear::{REFUSALS, REFUSED};
-use crate::{Doubt, Unclear, text_to_words, units};
+use crate::{Unclear, Why, text_to_words, units};
 
 const LANGUAGES: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -19,9 +19,9 @@ fn read(text: &str, language: Language) -> Result<String, Vec<Unclear>> {
 
 /// The readings of `one`, or its reason and its fix with a line between them.
 fn told(one: &Unclear) -> String {
-    match &one.doubt {
-        Doubt::Readings(readings) => readings.join(" | "),
-        Doubt::Unread { reason, fix } => format!("{reason}\n{fix}"),
+    match &one.why {
+        Why::Readings(readings) => readings.join(" | "),
+        Why::Unread { reason, fix } => format!("{reason}\n{fix}"),
     }
 }
 
@@ -231,7 +231,7 @@ fn each_error_proposes_a_form_that_is_read() {
     for refused in REFUSED.iter().filter(|refused| !refused.example.is_empty()) {
         for language in refused.languages {
             let unclear = read(refused.example, *language).unwrap_err();
-            if let Doubt::Unread { reason, .. } = &unclear[0].doubt {
+            if let Why::Unread { reason, .. } = &unclear[0].why {
                 assert_eq!(reason, refused.refusal.reason, "{}", refused.example);
             }
         }
@@ -642,7 +642,7 @@ fn a_point_with_two_meanings_is_refused() {
         let unclear = read(text, language).unwrap_err();
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert_eq!(one.text, part, "{text}");
-        let Doubt::Unread { fix, .. } = &one.doubt else { panic!("{text}: {one:?}") };
+        let Why::Unread { fix, .. } = &one.why else { panic!("{text}: {one:?}") };
         assert!(fix.contains(form), "{text}: {fix}");
         for proposed in fix.split('"').skip(1).step_by(2) {
             says(proposed, language);

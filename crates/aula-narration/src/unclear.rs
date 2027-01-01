@@ -1,7 +1,7 @@
 //! The doubts about the text of a video: what the author must choose, or look at.
 //!
 //! `aula_text_to_words` and `aula_voice_g2p` find a doubt and give it as data. This module makes each text of it: the error
-//! `say-unclear` ([`of_text`], [`of_word`]), and the line with a reading that the author can copy ([`to_copy`]), which a note has too.
+//! `say-unclear`, and the line with a reading that the author can copy ([`to_copy`]), which a note has too.
 
 use aula_diagnostic::{Diagnostic, plural};
 use aula_text_to_words::{self as words, Unclear};
@@ -59,16 +59,16 @@ pub fn to_copy(source: Source, word: &str, ipa: &str) -> String {
 
 /// The error of `unclear`. `sounds` gives the standard IPA of the words of a reading.
 pub(crate) fn of_text(
-    Unclear { text, doubt, .. }: Unclear,
+    Unclear { text, why, .. }: Unclear,
     source: Source,
     mut sounds: impl FnMut(&str) -> Option<String>,
 ) -> Diagnostic {
-    match doubt {
-        words::Doubt::Readings(readings) => {
+    match why {
+        words::Why::Readings(readings) => {
             let reading = |words: String| Reading { ipa: sounds(&words), words: Some(words) };
             choose(source, &text, readings.into_iter().map(reading))
         }
-        words::Doubt::Unread { reason, fix } => {
+        words::Why::Unread { reason, fix } => {
             let sounds = match source {
                 _ if !can_have_sounds(source, &text) => String::new(),
                 Source::Say => {

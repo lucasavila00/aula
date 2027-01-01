@@ -5,7 +5,7 @@ use std::ops::Range;
 use crate::Language;
 use crate::facts::{Facts, has};
 use crate::numbers::roman;
-use crate::unclear::{self, Doubt};
+use crate::unclear::{self, Why};
 
 /// The marks that can come before a word.
 pub const OPENING: &str = "(\"“‘'«¿¡";
@@ -122,7 +122,7 @@ fn opened(word: &str) -> &str {
 }
 
 /// The parts of `words` whose point can end the sentence or belong to the part, each with its places in `words`.
-pub(crate) fn two_meanings(words: &[&str], facts: &'static Facts) -> Vec<(Range<usize>, Doubt)> {
+pub(crate) fn two_meanings(words: &[&str], facts: &'static Facts) -> Vec<(Range<usize>, Why)> {
     let mut out = vec![];
     let mut at = 0;
     while at < words.len() {

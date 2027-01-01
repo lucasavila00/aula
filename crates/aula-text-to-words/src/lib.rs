@@ -47,7 +47,7 @@
 //! | --- | --- | --- |
 //! | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
 //! | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
-//! | `Unclear`, `Doubt` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
+//! | `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
 //! | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 //! | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 //!
@@ -216,7 +216,7 @@ pub use marks::{
 };
 
 use forms::{Found, Rule, Table, WORDS};
-pub use unclear::Doubt;
+pub use unclear::Why;
 use unclear::{INCHES, NO_FORM, No, one_of};
 
 /// The language of a text.
@@ -247,7 +247,7 @@ pub struct Unclear {
     /// The part as it is written, with no marks around it. It ends with a point only when the point is what is not clear.
     pub text: String,
     /// Why the step does not read it.
-    pub doubt: Doubt,
+    pub why: Why,
 }
 
 /// The words that a person says for each written word of `text`. `given` has the places of the words whose sound the
@@ -290,7 +290,7 @@ pub fn text_to_words(
             let place = places[at].start..places[at + count - 1].end;
             match answer.words {
                 Ok(words) => spoken.push(SpokenForm { written: place, words }),
-                Err(doubt) => {
+                Err(why) => {
                     let from = place.start + text[place.clone()].len()
                         - text[place.clone()].trim_start_matches(|c| OPENING.contains(c)).len();
                     let mut part = text[from..place.end].trim_end_matches(is_end_mark);
@@ -302,7 +302,7 @@ pub fn text_to_words(
                         part = &text[from..=from + part.len()];
                     }
                     let part = if part.is_empty() { &text[place.clone()] } else { part };
-                    unclear.push(Unclear { written: place, text: part.to_string(), doubt });
+                    unclear.push(Unclear { written: place, text: part.to_string(), why });
                 }
             }
         }
@@ -310,7 +310,7 @@ pub fn text_to_words(
         at += count;
     }
     // A given word too: the caller has its sound, and its point has two meanings.
-    for (part, doubt) in marks::two_meanings(&words, table.facts) {
+    for (part, why) in marks::two_meanings(&words, table.facts) {
         let place = places[part.start].start..places[part.end - 1].end;
         if unclear
             .iter()
@@ -318,7 +318,7 @@ pub fn text_to_words(
         {
             let text = text[place.clone()].trim_start_matches(|c| OPENING.contains(c));
             let text = without_closing(text).to_string();
-            unclear.push(Unclear { written: place, text, doubt });
+            unclear.push(Unclear { written: place, text, why });
         }
     }
     unclear.sort_by_key(|one| one.written.start);
@@ -332,7 +332,7 @@ struct Answer {
     length: usize,
     /// The number of its written words.
     count: usize,
-    words: Result<String, Doubt>,
+    words: Result<String, Why>,
 }
 
 /// The answer of each row that has the text from the word `first`, which starts at the start of `line`.
@@ -363,12 +363,12 @@ fn answers(table: &Table, line: &str, words: &[&str], first: usize) -> Vec<Answe
             },
         };
         let words = match said {
-            Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.doubt(language)),
+            Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.why(language)),
             Ok(said) => {
                 let point = if found.ends_sentence() && !said.ends_with('.') { "." } else { "" };
                 Ok(format!("{lead}{said}{point}{trail}"))
             }
-            Err(No::Unclear(doubt)) => Err(doubt),
+            Err(No::Unclear(why)) => Err(why),
             Err(No::OtherForm) => return None,
         };
         Some(Answer { name: row.name, length: lead.len() + text.len(), count, words })
@@ -396,7 +396,7 @@ fn longest(
         let words = if only_marks(word) {
             Ok(word.to_string())
         } else {
-            Err(NO_FORM.doubt(table.facts.language))
+            Err(NO_FORM.why(table.facts.language))
         };
         Answer { name: "", length: 0, count: 1, words }
     })
