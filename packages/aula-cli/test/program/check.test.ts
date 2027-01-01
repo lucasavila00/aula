@@ -297,7 +297,7 @@ test(
         15:5 error[show-open-move]: show: the move "it stays" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
         9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+            fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
       one: 2 errors, 1 warning
       project: 1 video, 2 errors, 1 warning
       next: fix the first error of each file, then run aula check --video one
@@ -318,7 +318,7 @@ test(
           8       - paragraph
           9       -   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+                    fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
          10       -   show a dot comes in (25%)
 
       one: 1 error, 1 warning, 0 open moves
@@ -332,7 +332,7 @@ test(
       "chapter.ts
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
         9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+            fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
       one: 1 error, 1 warning, 0 open moves
       exit 1
       "
@@ -350,7 +350,7 @@ test(
           8    2.2s paragraph
           9    2.4s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+                    fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
 
@@ -364,7 +364,7 @@ test(
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+            fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
         10:42 warning[first]: the first dot
       <out>/two-dots-L9: stills/sheet-00.png, motion/sheet-00.png
       one: 0 errors, 2 warnings, 0 open moves
@@ -418,7 +418,7 @@ test(
           8    2.2s paragraph
           9    2.4s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+                    fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
          11    6.0s paragraph
@@ -1102,7 +1102,7 @@ test(
     expect(said(await project.run(["check"]))).toMatchInlineSnapshot(`
       "guessed/chapter.ts
         9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɾɛwkĩ" })
-            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+            fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
         9:5 warning[sound-unclear]: "nginx": aula is not sure how it sounds here: pronounce("nginx", { ipa: "ndʒĩˈɛks" })
       guessed: 0 errors, 2 warnings
       project: 2 videos, 0 errors, 2 warnings
@@ -1196,7 +1196,7 @@ test(
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         9:5 error[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+            fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
         11:9 error[test-warning]: a warning of a move
       one: 2 errors, 0 warnings
       project: 1 video, 2 errors, 0 warnings

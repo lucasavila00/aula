@@ -13,7 +13,7 @@ errors/bad-heading.ts
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
   5:12 warning[sound-unclear]: "lead": aula is not sure how it sounds here: pronounce("lead", { ipa: "ˈlɛd" })
-       fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+       fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
   5:12 warning[sound-unclear]: "GB": aula does not know it, and guesses how it sounds: pronounce("GB", { ipa: "ˌdʒiːˈbiː" })
 errors/picture-as-clip.ts
   10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound

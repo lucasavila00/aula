@@ -296,6 +296,10 @@ The voice always has sounds for a word, and they can be wrong. `aula check` give
 | aula does not know the word, and guesses. About half of these guesses are wrong. | `Vrelkin` |
 | aula knows the word, and is not sure how it sounds in this sentence | `bondholders` |
 
+The warning comes from aula. `aula check` always gives it, whatever the narrator of the video is, and it does not ask that voice.
+
+It is usually a good idea to give the sounds of the word. A word that is hard for aula is usually hard for other voices too. With its sounds in the text, each voice is likely to say it right the first time.
+
 The warning has the sounds that the voice of aula gives the word:
 
 ```text
