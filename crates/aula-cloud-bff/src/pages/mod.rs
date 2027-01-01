@@ -30,10 +30,11 @@ pub mod view;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, TopBarData, WelcomeProps};
+use crate::answer::Reply;
+use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, Refusal, TopBarData, WelcomeProps};
 use aula_cloud_store::orgs::Org;
 use aula_contract::NarrationLanguage;
-use aula_inertia::{App, Fault, Params, Reply, away, failure, page_here};
+use aula_inertia::{App, Fault, Params, away, failure, page_here};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -87,8 +88,7 @@ impl WebApp {
             Renewed::Signed(person) => Ok(Some(person)),
             Renewed::Ended => Ok(None),
             Renewed::Unavailable => {
-                let why = self.server.try_again().to_string();
-                Err(failure(StatusCode::SERVICE_UNAVAILABLE, why))
+                Err(failure(StatusCode::SERVICE_UNAVAILABLE, self.server.issuer_is_down()))
             }
         }
     }
@@ -134,7 +134,7 @@ impl WebApp {
 /// browser signs in and comes back.
 pub fn closed(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
     match person {
-        Some(_) => view::missing("not found"),
+        Some(_) => view::missing(Refusal::NotFound),
         None => away(sign_in_href(request), HeaderMap::new()),
     }
 }
@@ -142,7 +142,7 @@ pub fn closed(person: Option<&Person>, request: &aula_inertia::Request) -> Reply
 /// The home page of an organization that shows nothing to a stranger: the same when there is no such organization.
 pub fn closed_home(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
     match person {
-        Some(_) => view::missing("not found"),
+        Some(_) => view::missing(Refusal::NotFound),
         None => welcome(request),
     }
 }
@@ -162,6 +162,7 @@ pub fn welcome(request: &aula_inertia::Request) -> Reply {
 }
 
 impl App for WebApp {
+    type Refusal = Refusal;
     type Error = ErrorProps;
 
     fn version(&self) -> &str {
@@ -197,7 +198,7 @@ impl App for WebApp {
         document.replace("<!--head-->", &html_head(head)).replace("<!--page-->", page)
     }
 
-    fn fault(&self, fault: Fault) -> (StatusCode, String) {
+    fn fault(&self, fault: Fault) -> (StatusCode, Refusal) {
         Failure(fault).told()
     }
 
@@ -205,7 +206,7 @@ impl App for WebApp {
         &self,
         request: &aula_inertia::Request,
         status: StatusCode,
-        message: String,
+        refusal: Refusal,
     ) -> ErrorProps {
         // The page of an error is also for a stranger, and for a person whom the server cannot read.
         let person = self.person(request).await.ok().flatten();
@@ -229,8 +230,7 @@ impl App for WebApp {
         };
         // The page has a link to `/` too.
         let back = request.sender().filter(|page| *page != root());
-        let head = page_head(&[&format!("Error {}", status.as_u16())]);
-        ErrorProps { bar, head, status: status.as_u16(), message, back }
+        ErrorProps { bar, head: page_head(&[]), status: status.as_u16(), refusal, back }
     }
 }
 

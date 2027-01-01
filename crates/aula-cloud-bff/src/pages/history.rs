@@ -1,17 +1,18 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
-    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionChangesPath,
+    DiffFrom, DiffFromKind, HistoryProps, ProjectPath, Refusal, TopBarLevel, VersionChangesPath,
     VersionPath, VersionProps, VersionQuery, VideoDiffProps,
 };
 use aula_cloud_rules::s2s::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{self, StoredVersion, current, newest};
-use aula_inertia::{Reply, Request};
+use aula_inertia::Request;
 
 use super::WebApp;
 use super::changes::base_of_version;
-use super::drafts::{COMMITS, NO_CHANGES};
+use super::drafts::COMMITS;
 use super::runs::rows_of;
 use super::view::{View, info, missing, page_head, path_of, tab_videos, version_of};
 
@@ -51,7 +52,7 @@ fn find<'a>(
     number: i64,
 ) -> Result<&'a StoredVersion, Reply> {
     let version = versions.iter().find(|version| version.number == number);
-    version.ok_or_else(|| missing(format!("{address} has no version {number}")))
+    version.ok_or_else(|| missing(Refusal::NoVersion { address: address.to_string(), number }))
 }
 
 /// Each version, newest first, with what it changed in one line.
@@ -148,12 +149,10 @@ pub async fn video(
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
-    let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
+    let changes = changes.ok_or_else(|| missing(Refusal::ChangesNotReady))?;
     let videos = view.shown_changes(changes).videos;
     let video = videos.into_iter().find(|video| video.link_id == path.link_id);
-    let video = video.ok_or_else(|| {
-        missing(format!("this version has no video with the linkId {}", path.link_id))
-    })?;
+    let video = video.ok_or_else(|| missing(Refusal::NoVideo))?;
     Ok(VideoDiffProps {
         bar: view.bar_in_level(&project, version_level(&project, version)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),

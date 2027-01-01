@@ -25,7 +25,6 @@ import type {
   ActivityProps,
   ActivityRow,
   ActivityView,
-  AuthorizeProps,
   BranchProps,
   BranchesProps,
   BranchRow,
@@ -35,7 +34,6 @@ import type {
   CommitsProps,
   DownloadsProps,
   DraftState,
-  ErrorProps,
   HistoryProps,
   InstallActivityProps,
   InstallOrgsProps,
@@ -85,6 +83,7 @@ import type {
   FetchCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
+import { Authorize } from "./authorize.tsx";
 import { FirstVideo, STEPS } from "./agent-steps.tsx";
 import { ChangeBadge, changesHeading, VideoBody, VideoChanges } from "./changes.tsx";
 import { DraftIssues, DraftIssuesLine, DraftVideoIssues, VideoIssues } from "./issues.tsx";
@@ -109,6 +108,7 @@ import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadg
 import { CommitsTable } from "./commits-table.tsx";
 import { OrgsTable, PeopleTable } from "./install-lists.tsx";
 import { InstallSettingsForm } from "./install-settings.tsx";
+import { ErrorPage } from "./error-page.tsx";
 import { HomeShell } from "./home-shell.tsx";
 import { ListedHome, Videos, Welcome } from "./home.tsx";
 import { ItemHead } from "./item-head.tsx";
@@ -121,7 +121,8 @@ import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
 import { LinkRow, ListRow, RowLink, RowPart } from "./link-row.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
-import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
+import { notReadyPrompt, type NotReadyOf, promptProject, promptVideo, runPrompt } from "./prompts.ts";
+import { textOfDraftRefusal } from "./refusals.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -326,7 +327,13 @@ function Project({
         <Empty title="No video" />
       ) : playlists.length === 0 ? (
         <LayerCard className={STEPS}>
-          <FirstVideo capabilities={capabilities} name={name} connector={connector} agentSetups={agentSetups} />
+          <FirstVideo
+            capabilities={capabilities}
+            strings={strings}
+            name={name}
+            connector={connector}
+            agentSetups={agentSetups}
+          />
         </LayerCard>
       ) : (
         <LayerCard>
@@ -632,6 +639,7 @@ function NewerCommit({
  * can do. It is the same with code mode on. */
 function NotReadyBanner({
   capabilities,
+  strings,
   org,
   address,
   rights,
@@ -643,10 +651,11 @@ function NotReadyBanner({
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
   readonly address: string;
   readonly rights: readonly Right[];
-  readonly of: Parameters<typeof notReadyPrompt>[1];
+  readonly of: NotReadyOf;
   readonly state: RunState | "none";
   readonly retry: BranchProps["retry"];
   readonly waits?: string | null | undefined;
@@ -658,14 +667,18 @@ function NotReadyBanner({
   if (state === "passed") return null;
   const { tone, title, why } = NOT_READY[state];
   const more = waits ?? why;
-  const params = { org, address };
   const action =
     ended || isActive({ state }) ? null : state === "failed" ? (
       rights.includes("push") && (
-        <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of)} place="state" />
+        <AskAgent
+          capabilities={capabilities}
+          strings={strings}
+          prompt={notReadyPrompt(strings, { org, address }, of)}
+          place="state"
+        />
       )
     ) : retry == null || !rights.includes("retryRun") ? null : (
-      <RetryButton capabilities={capabilities} org={org} run={retry} back={url} />
+      <RetryButton capabilities={capabilities} strings={strings} org={org} run={retry} back={url} />
     );
   return (
     <StateBanner tone={tone} building={isActive({ state })} action={action}>
@@ -1059,7 +1072,7 @@ function Branch({
             {state !== "published" && (
               <>
                 {notPublishable != null && (state === "closed" || check?.state === "passed") && (
-                  <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
+                  <p className="m-0 text-[14px] text-kumo-subtle">{textOfDraftRefusal(strings, notPublishable)}</p>
                 )}
                 <DraftIssuesLine
                   capabilities={capabilities}
@@ -1082,7 +1095,13 @@ function Branch({
         />
       </PageHeader>
       <div className={REVIEW}>
-        {refused != null && <Banner variant="error" description={refused} />}
+        {refused != null && (
+          <Banner
+            variant="error"
+            title={strings.draftRefused.actions[refused.action]}
+            description={textOfDraftRefusal(strings, refused.why)}
+          />
+        )}
         {isActive({ state: build }) || runs.some(isActive) ? (
           <ReloadPage key="building" every="building" />
         ) : (
@@ -1099,6 +1118,7 @@ function Branch({
           />
           <NotReadyBanner
             capabilities={capabilities}
+            strings={strings}
             org={org}
             address={address}
             of={{ kind: "draft", branch, number: newest.number }}
@@ -1374,6 +1394,7 @@ function Commit({
             {build.retryable && bar.rights.includes("retryRun") && (
               <RetryButton
                 capabilities={capabilities}
+                strings={strings}
                 org={org}
                 run={newestRun.run}
                 name={`build ${String(build.id)}`}
@@ -1564,7 +1585,9 @@ function Narration({
       tab="narration"
       title="Narration"
       actions={
-        page.bar.rights.includes("useNarrationUrl") && <AskAboutSounds capabilities={capabilities} org={page.org} />
+        page.bar.rights.includes("useNarrationUrl") && (
+          <AskAboutSounds capabilities={capabilities} strings={strings} org={page.org} />
+        )
       }
     >
       <Plan capabilities={capabilities} strings={strings} plan={plan} />
@@ -1922,7 +1945,12 @@ function Run({
         actions={
           <>
             {bar.rights.includes("push") && state === "failed" && (
-              <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="page" />
+              <AskAgent
+                capabilities={capabilities}
+                strings={strings}
+                prompt={runPrompt(strings, run, errors)}
+                place="page"
+              />
             )}
             {bar.rights.includes("stopRun") && isActive(run) && (
               <RunButtons capabilities={capabilities} run={run} back={url} />
@@ -1930,6 +1958,7 @@ function Run({
             {retryable && bar.rights.includes("retryRun") && (
               <RetryButton
                 capabilities={capabilities}
+                strings={strings}
                 org={org}
                 run={run.run}
                 name={`${run.kind} ${String(run.id)}`}
@@ -2170,11 +2199,10 @@ function Video({
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const above = { paragraphs, narrator, way };
-  const project = quoted(bar.up?.project ?? address);
   // The link to share is that of the published video. A video of a draft or of a version is at a commit.
   const names = {
-    project: bar.codeMode ? `${project} (address: ${org}/${address})` : project,
-    it: `the video ${quoted(title)}${share == null ? ` at the commit ${video.commit}` : ""}`,
+    project: promptProject(strings, bar.up?.project ?? address, bar.codeMode ? `${org}/${address}` : null),
+    it: promptVideo(strings, title, share == null ? { commit: video.commit } : null),
   };
   return (
     <PlayerPage
@@ -2196,7 +2224,9 @@ function Video({
             onSignOut={signOut(capabilities, bar)}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           >
-            {bar.rights.includes("export") && <DownloadButton capabilities={capabilities} names={names} />}
+            {bar.rights.includes("export") && (
+              <DownloadButton capabilities={capabilities} strings={strings} names={names} />
+            )}
             {share != null && (
               <>
                 <span className="flex-none upto640:hidden">
@@ -2282,6 +2312,7 @@ function Video({
       {draft == null ? (
         <NewIssueDialog
           capabilities={capabilities}
+          strings={strings}
           video={video}
           narrator={narrator}
           at={at}
@@ -2294,6 +2325,7 @@ function Video({
         // The URL has the revision: its commit is always the same.
         <NewCommentDialog
           capabilities={capabilities}
+          strings={strings}
           draft={{ org, address, branch: draft, commit: video.commit }}
           on={{ video, narrator, at, onAt: setAt, field }}
           open={writing}
@@ -2506,6 +2538,7 @@ function Version({
           />
           <NotReadyBanner
             capabilities={capabilities}
+            strings={strings}
             org={org}
             address={address}
             of={{ kind: "version", number: version.number }}
@@ -2539,69 +2572,6 @@ function Version({
         )}
       </div>
     </Shell>
-  );
-}
-
-/** An error answer of the web app: the shell, the top bar, the HTTP status, the message, and the ways to go on: the
- * page that the person came from, and `/`. */
-function Error({
-  capabilities,
-  bar,
-  head,
-  status,
-  message,
-  back,
-}: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <Text variant="heading" size="lg" as="h1">
-        Error {String(status)}
-      </Text>
-      <p className="text-lg leading-6 text-kumo-subtle">{message}</p>
-      <div className="flex gap-2">
-        {back != null && (
-          <PageButton capabilities={capabilities} variant="primary" href={back}>
-            Go back
-          </PageButton>
-        )}
-        <PageButton capabilities={capabilities} variant={back == null ? "primary" : "secondary"} to="/">
-          Home
-        </PageButton>
-      </div>
-    </Shell>
-  );
-}
-
-/** The consent page of a sign-in of an MCP client: Allow sends the browser to sign in at the
- * issuer, then back to the client. The form is a plain post, not an Inertia visit: the answer is
- * a redirect out of the app. */
-function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
-  return (
-    <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
-      <Text variant="heading" size="lg" as="h1">
-        Allow {client} to use aula-cloud?
-      </Text>
-      <Text variant="secondary">
-        The app registered this name itself: aula-cloud did not check it. Your access goes to{" "}
-        <strong>{redirectHost}</strong>.
-      </Text>
-      {local && (
-        <Banner
-          variant="alert"
-          title="An app on your computer"
-          description="Allow it only if you started this sign-in from that app just now."
-        />
-      )}
-      <form method="post" action="/authorize" className="flex gap-2">
-        <input type="hidden" name="handle" value={handle} />
-        <Button type="submit" variant="primary" name="decision" value="allow">
-          Allow
-        </Button>
-        <Button type="submit" variant="secondary" name="decision" value="deny">
-          Deny
-        </Button>
-      </form>
-    </main>
   );
 }
 
@@ -2732,5 +2702,5 @@ export const pages = {
   Watch,
   ListedProject,
   VideoDiff,
-  Error,
+  Error: ErrorPage,
 };

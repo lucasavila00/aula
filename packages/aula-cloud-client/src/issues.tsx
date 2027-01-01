@@ -59,6 +59,7 @@ export function useClosing(
     dialog: closing != null && (
       <ReasonDialog
         capabilities={capabilities}
+        strings={strings}
         textKey={{ kind: "closeIssue", org, address: closing.address, issue: closing.issue.id }}
         title="Close this issue"
         label="Why do you close it?"
@@ -117,7 +118,7 @@ export function VideoIssues({
   const list = useVideoIssues(capabilities, strings, closed);
   const { words } = list.search;
   const { close, dialog } = useClosing(capabilities, strings, { org });
-  const prompt = usePromptDialog(capabilities);
+  const prompt = usePromptDialog(capabilities, strings);
   // A row has its paragraph only when the video does not say it any more.
   const open = issues.filter(({ text, person, paragraph, place }) =>
     matches(words, place == null ? [text, person, paragraph] : [text, person]),
@@ -133,7 +134,7 @@ export function VideoIssues({
             {
               name: "Ask agent",
               onClick: () =>
-                prompt.ask(issuePrompt({ org, address }, issue, issue.place == null ? "gone" : "in the video")),
+                prompt.ask(issuePrompt(strings, { org, address }, issue, issue.place == null ? "gone" : "inVideo")),
             },
             {
               name: "Close",

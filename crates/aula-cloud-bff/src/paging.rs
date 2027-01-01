@@ -3,8 +3,9 @@
 use std::ops::Range;
 use std::str::FromStr;
 
-use aula_cloud_contract::{PageAfter, PageOf};
-use aula_inertia::{Reply, Request, failure, redirect};
+use crate::answer::Reply;
+use aula_cloud_contract::{PageAfter, PageOf, Refusal};
+use aula_inertia::{Request, failure, redirect};
 use axum::http::StatusCode;
 use url::{Position, form_urlencoded};
 
@@ -58,7 +59,7 @@ pub fn at_url<T>(
     previous: impl FnOnce(&T) -> Option<&String>,
 ) -> Result<T, Reply> {
     if !request.url.query_pairs().any(|(name, _)| name == CURSOR) {
-        return page.map_err(|why| failure(StatusCode::BAD_REQUEST, why));
+        return page.map_err(|_| failure(StatusCode::BAD_REQUEST, Refusal::WrongRequest));
     }
     page.ok().filter(|page| previous(page).is_some()).ok_or_else(|| {
         let others = request.url.query_pairs().filter(|(name, _)| name != CURSOR);

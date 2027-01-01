@@ -5,12 +5,12 @@ import { DotsThreeIcon } from "@phosphor-icons/react";
 import type { ReactNode, Ref } from "react";
 
 export function MoreMenu({
-  name,
+  label,
   button,
   children,
 }: {
-  /** What the menu is about, for a screen reader: "the comment of ana@example.com". */
-  readonly name: string;
+  /** The name of the button, for a screen reader: "More about the comment of ana@example.com". */
+  readonly label: string;
   /** The "…" button. */
   readonly button?: Ref<HTMLButtonElement> | null | undefined;
   readonly children: ReactNode;
@@ -24,7 +24,7 @@ export function MoreMenu({
             variant="ghost"
             shape="square"
             icon={<DotsThreeIcon aria-hidden="true" size={20} />}
-            aria-label={`More about ${name}`}
+            aria-label={label}
           />
         }
       />

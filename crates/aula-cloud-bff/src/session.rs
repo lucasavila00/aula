@@ -8,9 +8,10 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_contract::{CALLBACK, SignOut};
+use crate::answer::Reply;
+use aula_cloud_contract::{CALLBACK, Refusal, SignOut};
 use aula_cloud_store::random;
-use aula_inertia::{Reply, Request, away};
+use aula_inertia::{Request, away, failure, fault};
 use axum::extract;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -68,47 +69,58 @@ pub async fn login(
 /// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. When the browser has no
 /// cookie of this state, or the cookie is late, the state can be of the sign-in of an MCP client.
 pub async fn callback(
-    WebApp { server, .. }: WebApp,
+    app: WebApp,
     (): (),
     request: extract::Request,
     (): (),
 ) -> Result<Response, Failure> {
-    let (Parts { uri, headers, .. }, _) = request.into_parts();
+    let (parts, _) = request.into_parts();
+    app.answer_of(&parts, signed_in(&app.server, &parts).await).await
+}
+
+async fn signed_in(
+    server: &Arc<Server>,
+    Parts { uri, headers, .. }: &Parts,
+) -> Result<Response, Reply> {
     let query = uri.query();
+    let refused = |cause| failure(StatusCode::FORBIDDEN, sign_in_failed(server, cause));
     let state = parameter(query, "state").unwrap_or_default();
     let secret = &server.config.token_signing_secret;
     let name = login_name(&state);
-    let login: Option<Login> = cookie(&headers, &name)
+    let login: Option<Login> = cookie(headers, &name)
         .and_then(|login| sealed::open_value(secret, Use::Login, &state, login));
     let opened = now()?;
     let Some(login) = login.filter(|login| login.expires_at > opened) else {
-        return oauth::callback(&server, &headers, query).await;
+        return oauth::callback(server, headers, query).await;
     };
     if let Some(error) = parameter(query, "error") {
-        let issuer = &server.config.oidc_issuer_url;
-        let reason = format!("the sign-in at {issuer} failed: {error}");
-        return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason));
+        return Err(refused(error));
     }
     let Some(code) = parameter(query, "code") else {
-        return Ok(server.web_app.say(StatusCode::BAD_REQUEST, "the issuer gave no code"));
+        return Err(refused("the answer has no code".to_owned()));
     };
     let started = match server.start(code, login.pending).await? {
         Ok(started) => started,
-        Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
+        Err(Refused(cause)) => return Err(refused(cause)),
     };
-    let session = random()?;
+    let session = random().map_err(fault)?;
     let mut change = server.store.database.begin().await?;
     // The new sign-in of a browser ends the one before it.
-    if let Some(old) = cookie(&headers, SESSION).map(id_of) {
+    if let Some(old) = cookie(headers, SESSION).map(id_of) {
         sqlx::query!("DELETE FROM sign_ins WHERE cookie = $1", old).execute(&mut *change).await?;
     }
-    let language = language_of_browser(&headers);
-    started.write(&server, &mut change, Some(&id_of(&session)), language).await?;
+    let language = language_of_browser(headers);
+    started.write(server, &mut change, Some(&id_of(&session)), language).await?;
     change.commit().await?;
     let mut answer = found(&login.next)?;
-    set_cookie(&server, answer.headers_mut(), SESSION, &session, &root(), SESSION_SECONDS)?;
-    set_cookie(&server, answer.headers_mut(), &name, "", &CALLBACK.href(&()), 0)?;
+    set_cookie(server, answer.headers_mut(), SESSION, &session, &root(), SESSION_SECONDS)?;
+    set_cookie(server, answer.headers_mut(), &name, "", &CALLBACK.href(&()), 0)?;
     Ok(answer)
+}
+
+/// The issuer did not let a person in.
+pub fn sign_in_failed(server: &Server, cause: String) -> Refusal {
+    Refusal::SignInFailed { issuer: server.config.oidc_issuer_url.clone(), cause }
 }
 
 /// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the

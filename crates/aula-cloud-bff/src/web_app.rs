@@ -9,10 +9,8 @@ use std::path::{Path, PathBuf};
 use aula_cloud_contract::FilePath;
 use aula_cloud_store::bucket::Bucket;
 use axum::extract::Request;
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse as _, Response};
+use axum::response::Response;
 use futures_util::{TryStreamExt as _, stream};
-use html_escape::encode_double_quoted_attribute;
 use serde::Deserialize;
 use tokio::fs;
 
@@ -37,8 +35,6 @@ pub struct WebApp {
     /// The HTML document of a page, with `<!--head-->` at the place of its title and `<!--page-->` at the place of its
     /// data.
     pub document: String,
-    /// The HTML document of a page that has only a message, with `<!--message-->` at its place.
-    pub message: String,
     /// The HTML of the cards of the tool `show`.
     pub card: String,
 }
@@ -74,12 +70,6 @@ impl WebApp {
         })
         .await?;
         Ok(new.len())
-    }
-
-    /// The page of a message to a person, for an answer that is not a page of the web app.
-    pub fn say(&self, status: StatusCode, message: &str) -> Response {
-        let page = self.message.replace("<!--message-->", &encode_double_quoted_attribute(message));
-        (status, Html(page)).into_response()
     }
 }
 

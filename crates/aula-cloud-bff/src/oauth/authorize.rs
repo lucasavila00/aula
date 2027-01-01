@@ -13,9 +13,9 @@
 
 use std::collections::HashSet;
 
-use aula_cloud_contract::{AUTHORIZE, AuthorizeProps};
+use aula_cloud_contract::{AUTHORIZE, AuthorizeProps, Refusal};
 use aula_cloud_store::random;
-use aula_inertia::{answer, page_here};
+use aula_inertia::{answer, away, failure, page_here};
 use axum::body::to_bytes;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -24,14 +24,14 @@ use serde::{Deserialize, Serialize};
 use url::{Url, form_urlencoded};
 
 use super::client::is_loopback;
-use crate::answer::{Failure, found};
+use crate::answer::{Failure, Reply, found};
 use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
 use crate::person_settings::language_of;
 use crate::person_settings::language_of_browser;
 use crate::sealed::{self, Use};
 use crate::server::Server;
-use crate::session::{cookie, id_of, now, parameter};
+use crate::session::{cookie, id_of, now, parameter, sign_in_failed};
 use aula_contract::NarrationLanguage;
 
 /// How long the person has for the consent page, then for the issuer, and the client for its code.
@@ -44,16 +44,24 @@ const MOST_ASKED: usize = 2700;
 enum Stopped {
     /// The client gets the error: the browser goes to this URL.
     Client(String),
-    /// The person gets the text: there is no redirect URI that the app knows.
-    Person(&'static str),
-    /// `/callback` with no cookie of a sign-in that runs. It can be of a client or of the web app.
-    Late,
+    /// The person gets it: the client cannot.
+    Refused(StatusCode, Refusal),
     Failed(Failure),
 }
 
 impl<E: Into<Failure>> From<E> for Stopped {
     fn from(error: E) -> Self {
         Self::Failed(error.into())
+    }
+}
+
+impl From<Stopped> for Reply {
+    fn from(stopped: Stopped) -> Self {
+        match stopped {
+            Stopped::Client(url) => away(url, HeaderMap::new()),
+            Stopped::Refused(status, why) => failure(status, why),
+            Stopped::Failed(error) => error.into(),
+        }
     }
 }
 
@@ -119,13 +127,11 @@ pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<
         let request = aula_inertia::Request::new(&app, &parts);
         let person = server.person(&parts.headers).await?;
         let language = language_of(person.person(), &parts.headers);
-        return match consent(server, parts.uri.query(), language) {
-            Ok((props, headers)) => {
-                let page = page_here(&request, &props, headers);
-                Ok(answer(&app, &request, page).await?)
-            }
-            Err(stopped) => stop(server, stopped),
+        let page = match consent(server, parts.uri.query(), language) {
+            Ok((props, headers)) => page_here(&request, &props, headers),
+            Err(stopped) => stopped.into(),
         };
+        return Ok(answer(&app, &request, page).await?);
     }
     let Ok(body) = to_bytes(body, AUTHORIZE.most()).await else {
         return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
@@ -133,7 +139,8 @@ pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<
     let form = str::from_utf8(&body).ok();
     let handle = parameter(form, "handle").unwrap_or_default();
     let allowed = parameter(form, "decision").as_deref() == Some("allow");
-    decide(server, &parts.headers, &handle, allowed).await.or_else(|stopped| stop(server, stopped))
+    let decided = decide(server, &parts.headers, &handle, allowed).await;
+    app.answer_of(&parts, decided.map_err(Reply::from)).await
 }
 
 /// Starts the sign-in that a client asks for: the consent page, and the cookie of the browser.
@@ -154,7 +161,6 @@ fn consent(
     let mut headers = HeaderMap::from_iter(CONSENT);
     headers.append(header::SET_COOKIE, step_cookie(&id_of(&handle), &browser, STEP_SECONDS)?);
     let client = name.filter(|name| !name.is_empty());
-    let client = client.unwrap_or_else(|| "an app with no name".to_owned());
     Ok((AuthorizeProps { client, redirect_host, local, handle, language }, headers))
 }
 
@@ -169,12 +175,12 @@ fn asked(server: &Server, query: Option<&str>) -> Result<(Option<String>, Asked)
     let value = |name| parameter(query, name).filter(|value| !value.is_empty());
     let again = repeated(query);
     if matches!(again.as_deref(), Some("client_id" | "redirect_uri")) {
-        return Err(Stopped::Person("client_id and redirect_uri must not be repeated"));
+        return Err(wrong("client_id and redirect_uri must not be repeated"));
     }
-    let id = value("client_id").ok_or(Stopped::Person("client_id is required"))?;
-    let client = server.client(&id).ok_or(Stopped::Person("Invalid client_id"))?;
+    let id = value("client_id").ok_or(wrong("client_id is required"))?;
+    let client = server.client(&id).ok_or(wrong("Invalid client_id"))?;
     let redirect_uri = value("redirect_uri").and_then(|uri| client.redirect(&uri));
-    let redirect_uri = redirect_uri.ok_or(Stopped::Person("Invalid redirect URI"))?;
+    let redirect_uri = redirect_uri.ok_or(wrong("Invalid redirect URI"))?;
     let method = value("code_challenge_method");
     let asked = Asked {
         client: client.key,
@@ -237,11 +243,9 @@ async fn decide(
     allowed: bool,
 ) -> Result<Response, Stopped> {
     if handle.is_empty() {
-        return Err(Stopped::Person("Missing transaction handle"));
+        return Err(wrong("Missing transaction handle"));
     }
-    let (key, browser) = step(headers, handle).ok_or(Stopped::Person(
-        "This authorization was not started in this browser; start again",
-    ))?;
+    let (key, browser) = step(headers, handle).ok_or(LATE)?;
     let secret = &server.config.token_signing_secret;
     let consent: Option<Consent> = sealed::open_value(secret, Use::Consent, browser, handle);
     let now = now()?;
@@ -263,8 +267,8 @@ pub async fn callback(
     server: &Server,
     headers: &HeaderMap,
     query: Option<&str>,
-) -> Result<Response, Failure> {
-    signed_in(server, headers, query).await.or_else(|stopped| stop(server, stopped))
+) -> Result<Response, Reply> {
+    Ok(signed_in(server, headers, query).await?)
 }
 
 async fn signed_in(
@@ -273,13 +277,13 @@ async fn signed_in(
     query: Option<&str>,
 ) -> Result<Response, Stopped> {
     let state = parameter(query, "state").filter(|state| !state.is_empty());
-    let state = state.ok_or(Stopped::Person("Missing state parameter"))?;
-    let (key, sign_in) = step(headers, &state).ok_or(Stopped::Late)?;
+    let state = state.ok_or(wrong("Missing state parameter"))?;
+    let (key, sign_in) = step(headers, &state).ok_or(LATE)?;
     let config = &server.config;
     let secret = &config.token_signing_secret;
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
     let opened = now()?;
-    let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
+    let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(LATE)?;
     let SignIn { asked, consent, pending, .. } = sign_in;
     // The issuer can end the tokens of a code that comes again.
     let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = $1", consent)
@@ -296,7 +300,9 @@ async fn signed_in(
     };
     let started = match server.start(code, pending).await? {
         Ok(started) => started,
-        Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
+        Err(Refused(cause)) => {
+            return Err(Stopped::Refused(StatusCode::FORBIDDEN, sign_in_failed(server, cause)));
+        }
     };
     let code = random()?;
     let kept_code = id_of(&code);
@@ -352,8 +358,14 @@ fn goes<const N: usize>(url: &str, cookies: [HeaderValue; N]) -> Result<Response
     Ok(answer)
 }
 
-const USED: Stopped =
-    Stopped::Person("This authorization expired or was already used; start again");
+const USED: Stopped = Stopped::Refused(StatusCode::BAD_REQUEST, Refusal::SignInUsed);
+/// No cookie of a sign-in that runs. At `/callback`, it can be of a client or of the web app.
+const LATE: Stopped = Stopped::Refused(StatusCode::BAD_REQUEST, Refusal::SignInLate);
+
+/// A client that sends a wrong request. There is no redirect URI that the app knows.
+fn wrong(cause: &str) -> Stopped {
+    Stopped::Refused(StatusCode::BAD_REQUEST, Refusal::WrongClient { cause: cause.to_owned() })
+}
 
 /// The key of the step with this handle or `state`, and the cookie of the browser that started it: `None` in
 /// another browser, and after the end of the cookie.
@@ -372,21 +384,6 @@ fn step_cookie(key: &str, value: &str, seconds: i64) -> Result<HeaderValue, Fail
     let name = step_name(key);
     let text = format!("{name}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={seconds}");
     Ok(HeaderValue::try_from(text)?)
-}
-
-fn stop(server: &Server, stopped: Stopped) -> Result<Response, Failure> {
-    match stopped {
-        Stopped::Client(url) => found(&url),
-        Stopped::Person(reason) => {
-            let again = format!("{reason}: start the sign-in again in the MCP client");
-            Ok(server.web_app.say(StatusCode::BAD_REQUEST, &again))
-        }
-        Stopped::Late => Ok(server.web_app.say(
-            StatusCode::BAD_REQUEST,
-            "The sign-in took more than 10 minutes, or it started in another browser. Start it again.",
-        )),
-        Stopped::Failed(failure) => Err(failure),
-    }
 }
 
 #[cfg(test)]

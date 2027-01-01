@@ -161,11 +161,7 @@ impl Unread {
     /// The error of a request that cannot go on: a person can try again only when the issuer is down.
     fn failure(self, server: &Server) -> Failure {
         let Self { down, causes } = self;
-        if down {
-            Down { again: server.try_again().to_string(), causes }.into()
-        } else {
-            causes.into()
-        }
+        if down { Down { refusal: server.issuer_is_down(), causes }.into() } else { causes.into() }
     }
 }
 

@@ -6,8 +6,10 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::{Comment, CommentAnswer, CommentChange, CommentPlace, RevisionSays};
-use aula_cloud_rules::drafts::NO_DRAFT;
+use aula_cloud_contract::{
+    Comment, CommentAnswer, CommentChange, CommentPlace, Refusal, RevisionSays,
+};
+
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_rules::{DraftState, Platform};
@@ -17,6 +19,7 @@ use aula_cloud_store::projects::{Project, lock};
 use aula_cloud_store::records::draft;
 use aula_contract::SiteVideo;
 use sqlx::{PgConnection, Result};
+use std::fmt;
 use uuid::Uuid;
 
 use crate::answer::Failure;
@@ -24,8 +27,22 @@ use crate::issues::{InRevision, Sentence, WrittenText};
 use crate::projects::takes_new_work;
 use crate::server::Server;
 
-/// Why a comment or an answer with no text is refused.
-pub const NO_TEXT: &str = "write a text";
+/// Why the server does not write on a draft.
+pub enum NotWritten {
+    Refused(Refusal),
+    /// The commit that an agent gave is not one of the draft, or does not do what the comment asks. Only the agent reads the
+    /// text: a page sends the commits that the server gave it.
+    WrongCommit(String),
+}
+
+impl fmt::Display for NotWritten {
+    fn fmt(&self, text: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Refused(why) => why.fmt(text),
+            Self::WrongCommit(why) => text.write_str(why),
+        }
+    }
+}
 
 /// What a comment is on.
 pub struct CommentOn<'a> {
@@ -162,13 +179,13 @@ impl Server {
         write: Write<'_>,
         text: &WrittenText,
         by: Actor<'_>,
-    ) -> Result<Result<String, String>, Failure> {
-        let refused = |why: String| Ok(Err(why));
+    ) -> Result<Result<String, NotWritten>, Failure> {
+        let refused = |why| Ok(Err(NotWritten::Refused(why)));
         let mut change = self.store.database.begin().await?;
         // A publish has the same lock. The draft is read after the lock: it can be published now.
         let project = &lock(&mut change, &project.id).await?;
         let Some(draft) = draft(&mut *change, &project.id, branch).await? else {
-            return refused(NO_DRAFT.to_owned());
+            return refused(Refusal::NoDraft);
         };
         let head = &draft.newest.commit;
         if matches!(write, Write::Start(_) | Write::Answer(_))
@@ -179,19 +196,19 @@ impl Server {
         match draft.state() {
             DraftState::Open => {}
             DraftState::Published => {
-                return refused("the draft is published: nobody writes on it".to_owned());
+                return refused(Refusal::DraftPublished);
             }
             DraftState::Closed => {
-                return refused(
-                    "the draft is closed: nobody writes on it. A change opens the draft again"
-                        .to_owned(),
-                );
+                return refused(Refusal::DraftClosed);
             }
         }
         let comment = match write {
             Write::Start(on) => {
                 if !is_revision(&mut change, project, branch, on.commit).await? {
-                    return refused(format!("the draft has no revision @{}", on.commit));
+                    return Ok(Err(NotWritten::WrongCommit(format!(
+                        "the draft has no revision @{}",
+                        on.commit
+                    ))));
                 }
                 Uuid::new_v4().to_string()
             }
@@ -208,22 +225,17 @@ impl Server {
                 );
                 let found = found.fetch_optional(&mut *change).await?;
                 if found.as_ref().is_some_and(|found| found.archived_at.is_some()) {
-                    return refused("its agent took it back: nobody writes in it".to_owned());
+                    return refused(Refusal::CommentTakenBack);
                 }
                 match (found.map(|found| found.open), write) {
                     (None, _) => {
-                        return refused(format!(
-                            "the draft has no comment {comment}: give an id that comments gives"
-                        ));
+                        return refused(Refusal::NoComment { comment: comment.to_owned() });
                     }
                     (Some(true), Write::Reopen(_)) => {
-                        return refused("it is open".to_owned());
+                        return refused(Refusal::CommentIsOpen);
                     }
                     (Some(false), Write::Answer(_) | Write::Close(_) | Write::CloseWith { .. }) => {
-                        return refused(
-                            "it is closed: a person opens it again on the page of the draft"
-                                .to_owned(),
-                        );
+                        return refused(Refusal::CommentIsClosed);
                     }
                     _ => comment.to_owned(),
                 }
@@ -232,7 +244,7 @@ impl Server {
         if let Write::CloseWith { comment, commit } = write
             && let Some(why) = not_done(&mut change, comment, commit, head).await?
         {
-            return refused(why);
+            return Ok(Err(NotWritten::WrongCommit(why)));
         }
         let draft = Draft::of(&mut *change, &project.id, branch).await?;
         let on = OnDraft { draft, comment: comment.clone() };

@@ -8,9 +8,11 @@ import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts"
 import type { VideoProps } from "./generated/contract.ts";
 import { type Field, ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 import { SentencePicker } from "./sentence-picker.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function NewIssueDialog({
   capabilities,
+  strings,
   video: { org, address, commit, localId, linkId, paragraphs },
   narrator,
   at,
@@ -20,6 +22,7 @@ export function NewIssueDialog({
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
+  readonly strings: CloudStrings;
   readonly video: Pick<VideoProps, "org" | "address" | "commit" | "localId" | "linkId" | "paragraphs">;
   /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
   readonly narrator: string | null | undefined;
@@ -37,6 +40,7 @@ export function NewIssueDialog({
   return (
     <ReasonDialog
       capabilities={capabilities}
+      strings={strings}
       textKey={{ kind: "issue", org, address, linkId }}
       title="New issue"
       label="What must change?"

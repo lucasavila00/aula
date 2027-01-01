@@ -10,7 +10,7 @@ use std::fmt;
 
 use aula_cloud_contract::{
     ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, Issue, IssueAnswer, IssueAt,
-    IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, PageOf, VideoParagraph,
+    IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, PageOf, Refusal, VideoParagraph,
 };
 use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::NO_DRAFT;
@@ -280,14 +280,17 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Option<Writing> {
 pub struct WrittenText(String);
 
 impl WrittenText {
-    /// The text of `text` with no space around it, or why it is wrong. `empty` says that there is no text.
-    pub fn parse(text: &str, empty: &'static str) -> std::result::Result<Self, &'static str> {
+    /// The most characters of a text.
+    const MOST: usize = 10_000;
+
+    /// The text of `text` with no space around it, or why it is wrong.
+    pub fn parse(text: &str) -> std::result::Result<Self, Refusal> {
         let text = text.trim();
         if text.is_empty() {
-            return Err(empty);
+            return Err(Refusal::NoText);
         }
-        if text.chars().count() > 10_000 {
-            return Err("the text has more than 10,000 characters");
+        if text.chars().count() > Self::MOST {
+            return Err(Refusal::TextTooLong { most: Self::MOST });
         }
         Ok(Self(text.to_owned()))
     }
@@ -850,7 +853,7 @@ impl Server {
         &self,
         project: &Project,
         issue: NewIssue<'_>,
-    ) -> Result<Result<String, String>, Failure> {
+    ) -> Result<Result<String, Refusal>, Failure> {
         let NewIssue { commit, sentence, video_title, text, by } = issue;
         let commit = commit.as_str();
         let platform = by.column();

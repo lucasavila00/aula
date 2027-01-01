@@ -1,5 +1,6 @@
 //! A draft that does not have the newest version of its project.
 
+use aula_cloud_rules::publish::DraftRefusal;
 use serde_json::{Value, json};
 
 use super::{Install, chapter};
@@ -29,13 +30,8 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     install.finance().await;
     let chapters = || json!([chapter("one", "Hello.")]);
     let ready = json!(null);
-    let missing = |version: u32| {
-        json!(format!(
-            "version {version} is not in this draft: ask your agent to update the draft, then review its changes again"
-        ))
-    };
-    let refusal =
-        |version: u32| json!(format!("Publish refused: {}", missing(version).as_str().unwrap()));
+    let missing = |version: i64| json!(DraftRefusal::Missing { version });
+    let refusal = |version: i64| json!({ "action": "publish", "why": missing(version) });
 
     // Two drafts before the first version.
     let first = install.commit("ana/first", "first").await;
@@ -58,8 +54,7 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     let right = install.commit("ana/right", "right").await;
     assert_eq!(install.why("ana/left").await, ready);
     assert_eq!(install.refused("ana/left", &left).await, json!(null));
-    let not_ready = "the videos of the draft are not ready yet: publish the draft when they are";
-    assert_eq!(install.why("ana/right").await, not_ready);
+    assert_eq!(install.why("ana/right").await, json!(DraftRefusal::NotReady));
     install.passed("ana/right", &right, DAY, chapters()).await;
     assert_eq!(install.why("ana/right").await, missing(2));
     assert_eq!(install.refused("ana/right", &right).await, refusal(2));

@@ -1,8 +1,9 @@
 //! The Downloads tab of a project: the MP4 files that people asked for, and the download of a file.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     DOWNLOAD, DOWNLOADS, DownloadLinkPath, DownloadPath, DownloadRow, DownloadsProps,
-    DownloadsQuery, ProjectPath,
+    DownloadsQuery, ProjectPath, Refusal,
 };
 use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::downloads as files;
@@ -10,7 +11,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::StoredVersion;
 use aula_cloud_store::tasks::TaskId;
-use aula_inertia::{Reply, Request};
+use aula_inertia::{Request, failure};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -18,7 +19,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::WebApp;
 use super::view::{View, missing, page_head, path_of};
-use crate::answer::{Failure, text};
+use crate::answer::Failure;
 use crate::downloads::Download;
 use crate::grants::{self, Opens};
 use crate::media::{put, ranged};
@@ -28,10 +29,6 @@ use aula_cloud_store::orgs::Org;
 
 /// How many files the page looks for at the same time.
 const AT_ONCE: usize = 16;
-/// What a person reads when the link of an agent worked before.
-const ENDED: &str = "This link is no longer valid. Ask for a new one in the chat.";
-/// What a person reads when a part of the link of an agent is not there.
-const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat.";
 
 /// The link of an MP4 file.
 pub fn file_href(project: &Project, id: TaskId) -> String {
@@ -120,14 +117,13 @@ async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Resul
     let project = view.project(&path.address).await?;
     let download = view.server.download(TaskId::of(path.download)).await?;
     let download = download.filter(|download| download.project == project.id);
-    let download = download.ok_or_else(|| missing("the project has no such file"))?;
+    let download = download.ok_or_else(|| missing(Refusal::NoDownload))?;
     if download.made.is_none() {
-        return Err(missing("this file is not ready"));
+        return Err(missing(Refusal::DownloadNotReady));
     }
     let server = &view.server;
-    let (answer, size) = film(server, headers, &download)
-        .await?
-        .ok_or_else(|| missing("this file is expired: ask your agent to export the video again"))?;
+    let (answer, size) =
+        film(server, headers, &download).await?.ok_or_else(|| missing(Refusal::DownloadExpired))?;
     // The other parts of a download, and a file that the browser has, are not one more download.
     if answer.status() == StatusCode::OK {
         server.record_download(download.id, size, Actor::web(&view.member.person.id)).await?;
@@ -143,22 +139,32 @@ pub async fn file_of_link(
     DownloadLinkPath { token, .. }: DownloadLinkPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
-    let server = &app.server;
-    let Some(org) = org else { return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)) };
-    let download = match grants::download(server, &token)? {
+    app.answer_of(&parts, file_of_token(&app.server, org, &parts.headers, &token).await).await
+}
+
+async fn file_of_token(
+    server: &Server,
+    org: Option<Org>,
+    headers: &HeaderMap,
+    token: &str,
+) -> Result<Response, Reply> {
+    let wrong = || missing(Refusal::DownloadLinkWrong);
+    let org = org.ok_or_else(wrong)?;
+    let download = match grants::download(server, token)? {
         Opens::File(id) => match server.download(id).await? {
             Some(download) if server.is_in(&download.project, &org.id).await? => Some(download),
-            Some(_) => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
+            Some(_) => return Err(wrong()),
             None => None,
         },
         Opens::Ended => None,
-        Opens::Unknown => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
+        Opens::Unknown => return Err(wrong()),
     };
     let film = match download {
-        Some(download) => film(server, &parts.headers, &download).await?,
+        Some(download) => film(server, headers, &download).await?,
         None => None,
     };
-    Ok(film.map_or_else(|| text(StatusCode::GONE, ENDED), |(answer, _)| answer))
+    let film = film.ok_or_else(|| failure(StatusCode::GONE, Refusal::DownloadLinkEnded))?;
+    Ok(film.0)
 }
 
 /// The answer with the file of `download`, or with the part of it that the request asks for, and the size of the file. `None`: the

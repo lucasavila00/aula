@@ -29,7 +29,7 @@ pub const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
 
 /// What `/callback` says when the browser has no sign-in.
 pub const LATE: &str =
-    "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n";
+    "The sign-in took more than 10 minutes, or it started in another browser. Start it again.";
 
 /// An issuer. Its code is `<any text>.<the code challenge of the sign-in>.<its nonce>`, and works one time. Its
 /// access tokens are no JWT.

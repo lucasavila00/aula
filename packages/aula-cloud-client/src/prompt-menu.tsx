@@ -7,20 +7,19 @@ import { RobotIcon } from "@phosphor-icons/react";
 import type { ClipboardCapability } from "./capabilities.ts";
 import { MoreMenu } from "./more-menu.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
-import { type Prompt, type PromptOf, type PromptText, SOUND_PROMPTS } from "./prompts.ts";
+import { type Prompt, type PromptText, soundPrompts } from "./prompts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The items of `prompts`. */
-function PromptItems<Names>({
+function PromptItems({
   prompts,
-  names,
   onAsk,
 }: {
-  readonly prompts: readonly Prompt<Names>[];
-  readonly names: Names;
+  readonly prompts: readonly Prompt[];
   readonly onAsk: (prompt: PromptText) => void;
 }) {
   return prompts.map((one) => (
-    <DropdownMenu.Item key={one.item} onClick={() => onAsk({ ...one, text: one.text(names) })}>
+    <DropdownMenu.Item key={one.item} onClick={() => onAsk(one)}>
       {one.item}
     </DropdownMenu.Item>
   ));
@@ -28,21 +27,21 @@ function PromptItems<Names>({
 
 export function PromptMenu({
   capabilities,
-  name,
+  strings,
+  label,
   prompts,
-  names,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
-  /** What the menu is about, for a screen reader: "the playlist Bonds". */
-  readonly name: string;
+  readonly strings: CloudStrings;
+  /** The name of the button, for a screen reader: "More about the playlist Bonds". */
+  readonly label: string;
   readonly prompts: readonly Prompt[];
-  readonly names: PromptOf;
 }) {
-  const { ask, dialog } = usePromptDialog(capabilities);
+  const { ask, dialog } = usePromptDialog(capabilities, strings);
   return (
     <>
-      <MoreMenu name={name}>
-        <PromptItems prompts={prompts} names={names} onAsk={ask} />
+      <MoreMenu label={label}>
+        <PromptItems prompts={prompts} onAsk={ask} />
       </MoreMenu>
       {dialog}
     </>
@@ -52,24 +51,26 @@ export function PromptMenu({
 /** The button "Ask your agent" of the page Narration of the organization `org`. */
 export function AskAboutSounds({
   capabilities,
+  strings,
   org,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
 }) {
-  const { ask, dialog } = usePromptDialog(capabilities);
+  const { ask, dialog } = usePromptDialog(capabilities, strings);
   return (
     <>
       <DropdownMenu>
         <DropdownMenu.Trigger
           render={
             <Button variant="primary" icon={<RobotIcon size={16} aria-hidden="true" />}>
-              Ask your agent
+              {strings.prompts.askYourAgent}
             </Button>
           }
         />
         <DropdownMenu.Content align="end" sideOffset={6}>
-          <PromptItems prompts={SOUND_PROMPTS} names={{ org }} onAsk={ask} />
+          <PromptItems prompts={soundPrompts(strings, org)} onAsk={ask} />
         </DropdownMenu.Content>
       </DropdownMenu>
       {dialog}

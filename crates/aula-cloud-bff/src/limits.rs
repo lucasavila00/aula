@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{PlanPeriod, PlanUse};
+use aula_cloud_contract::{PlanPeriod, PlanUse, Refusal};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
@@ -110,7 +110,7 @@ pub async fn no_speech(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Option<String>, Failure> {
+) -> Result<Option<Refusal>, Failure> {
     let uses = speech_use(server, settings, &person.id).await?;
     // When more than one is reached, the last one to end is the one that counts.
     let reached = uses.into_iter().filter_map(|of| Some((of.again?, of)));
@@ -118,19 +118,19 @@ pub async fn no_speech(
     else {
         return Ok(None);
     };
-    let (period, setting) = match limit.period {
-        PlanPeriod::Hour => ("one hour", InstallSetting::SpeechDollarsPerPersonPerHour),
-        PlanPeriod::Day => ("one day", InstallSetting::SpeechDollarsPerPersonPerDay),
-        PlanPeriod::Week => ("one week", InstallSetting::SpeechDollarsPerPersonPerWeek),
+    let setting = match limit.period {
+        PlanPeriod::Hour => InstallSetting::SpeechDollarsPerPersonPerHour,
+        PlanPeriod::Day => InstallSetting::SpeechDollarsPerPersonPerDay,
+        PlanPeriod::Week => InstallSetting::SpeechDollarsPerPersonPerWeek,
     };
-    Ok(Some(format!(
-        "Speech limit reached: {} in {period}. {} used {}. Try again after {}. {}",
-        limit.most.for_person(),
-        person.email,
-        used.for_person(),
-        minute(again),
-        setting.place(),
-    )))
+    Ok(Some(Refusal::SpeechLimit {
+        most: limit.most,
+        used,
+        period: limit.period,
+        email: person.email.clone(),
+        again: iso(next_minute(again)),
+        setting,
+    }))
 }
 
 /// The minute after `time`: a person reads no seconds, and must not try too early.
@@ -149,7 +149,7 @@ pub async fn no_build(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Option<String>, Failure> {
+) -> Result<Option<Refusal>, Failure> {
     let builds = settings.builds_per_person_per_hour;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
@@ -162,13 +162,12 @@ pub async fn no_build(
     let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(builds.get())) else {
         return no_speech(server, settings, person).await;
     };
-    let after = (oldest + TimeDelta::hours(1)).format("%H:%M");
-    let name = if builds.get() == 1 { "build" } else { "builds" };
-    Ok(Some(format!(
-        "Build limit reached: {builds} {name} in one hour for {}. Try again after {after} UTC. {}",
-        person.email,
-        InstallSetting::BuildsPerPersonPerHour.place()
-    )))
+    Ok(Some(Refusal::BuildLimit {
+        most: builds.get(),
+        email: person.email.clone(),
+        again: iso(next_minute(oldest + TimeDelta::hours(1))),
+        setting: InstallSetting::BuildsPerPersonPerHour,
+    }))
 }
 
 /// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.

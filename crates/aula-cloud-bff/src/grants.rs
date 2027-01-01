@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
+use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath, Refusal};
 use aula_cloud_rules::Right;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
@@ -53,7 +53,7 @@ enum Claims {
 pub enum Speaker {
     Member(Member),
     /// The role of the person no longer has the right: why.
-    Refused(String),
+    Refused(Refusal),
     /// The hour is over, or the person signed out or left the organization.
     Ended,
     /// This server did not sign it for this organization.

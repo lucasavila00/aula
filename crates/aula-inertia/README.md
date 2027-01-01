@@ -92,6 +92,8 @@ const COOK: PageAction<(), Cook, Person> = PageAction::new("/actions/recipe/cook
 struct Server { url: Url }
 
 impl App for Server {
+    // Why the app refuses a request: here a text, and in an app with more than one language an enum.
+    type Refusal = String;
     type Error = ErrorProps;
     fn version(&self) -> &str { "1.0.0" }
     fn url(&self) -> &Url { &self.url }

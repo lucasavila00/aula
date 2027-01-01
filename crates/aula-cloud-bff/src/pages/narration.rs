@@ -1,7 +1,8 @@
 //! The page Narration: what a person used of their plan, the cost of each day and of each voice, and the sentences.
 
-use aula_cloud_contract::{NarrationProps, NarrationQuery, OrgPath, Speakers};
-use aula_inertia::{Reply, Request, failure};
+use crate::answer::Reply;
+use aula_cloud_contract::{NarrationProps, NarrationQuery, OrgPath, Refusal, Speakers};
+use aula_inertia::{Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
@@ -24,7 +25,7 @@ pub async fn narration(
         && asked != me
         && !others.iter().any(|other| other.id == *asked)
     {
-        return Err(failure(StatusCode::BAD_REQUEST, "nobody with this id asked for a sentence"));
+        return Err(failure(StatusCode::BAD_REQUEST, Refusal::NoPerson));
     }
     let seen = Seen::by(&view.member, person.as_deref());
     let calls = server.speech_calls(&seen, &words_of(q.as_deref()), cursor.as_deref()).await?;

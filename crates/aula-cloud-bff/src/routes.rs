@@ -7,12 +7,13 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{Credential, Handlers, cache, who};
+use crate::answer::Reply;
+use aula_cloud_contract::{Credential, Handlers, Refusal, cache, who};
 use aula_cloud_rules::Visibility;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use aula_inertia::{
-    Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
+    Cache, Inertia, Let, Lets, Params, Request, action_handler, endpoint_handler, failure,
     page_handler,
 };
 use axum::extract;
@@ -157,7 +158,7 @@ impl Routes {
         if let Some(answer) = self.table.fetch(&self.web_app, request).await? {
             return Ok(answer);
         }
-        let reply = failure(StatusCode::NOT_FOUND, "not found");
+        let reply = failure(StatusCode::NOT_FOUND, Refusal::NotFound);
         Ok(aula_inertia::answer(&self.web_app, &asked, reply).await?)
     }
 }

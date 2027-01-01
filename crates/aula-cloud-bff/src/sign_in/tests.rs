@@ -282,12 +282,13 @@ async fn each_key_gets_each_answer_of_the_issuer() {
         let keys = Keys::new(server).await;
         let other = Keys::new(server).await;
         let id = keys.id_of(key);
-        for (says, status, text) in [
-            (Says::This(429, ""), StatusCode::SERVICE_UNAVAILABLE, &*down),
+        for (says, status, text, code) in [
+            (Says::This(429, ""), StatusCode::SERVICE_UNAVAILABLE, &*down, "signInIsDown"),
             (
                 Says::This(401, r#"{"error":"invalid_client"}"#),
                 StatusCode::INTERNAL_SERVER_ERROR,
                 log,
+                "failed",
             ),
         ] {
             pass(server, 3600).await;
@@ -301,7 +302,8 @@ async fn each_key_gets_each_answer_of_the_issuer() {
                 _ => status,
             };
             assert_eq!(got.status, status, "{key}: {}", got.body);
-            assert!(got.body.contains(text), "{key}: {}", got.body);
+            let text = if key == "visit" { format!(r#""code":"{code}""#) } else { text.to_owned() };
+            assert!(got.body.contains(&text), "{key}: {}", got.body);
             if key == "git" {
                 assert!(got.body.contains(&format!("ERR {text}")), "{}", got.body);
             }

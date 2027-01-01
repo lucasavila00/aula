@@ -59,7 +59,7 @@ export function ProjectIssues({
   readonly counts?: Pick<IssuesProps, "open" | "closed"> | null | undefined;
 }) {
   const { close, dialog } = useClosing(capabilities, strings, { org });
-  const prompt = usePromptDialog(capabilities);
+  const prompt = usePromptDialog(capabilities, strings);
   const {
     search,
     shown: view,
@@ -71,10 +71,10 @@ export function ProjectIssues({
     only: ["issues", "open", "closed", "project", "openItems"],
   });
   const menuOf = (issue: ListedIssue): Feedback["menu"] => {
-    const said = issue.at.kind === "sentence" ? "in the video" : "gone";
+    const said = issue.at.kind === "sentence" ? "inVideo" : "gone";
     const ask = {
       name: "Ask agent",
-      onClick: () => prompt.ask(issuePrompt({ org, address: issue.address }, issue, said)),
+      onClick: () => prompt.ask(issuePrompt(strings, { org, address: issue.address }, issue, said)),
     };
     const closeIt = { name: "Close", onClick: () => close(issue.address, issue) };
     return {

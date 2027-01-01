@@ -8,6 +8,7 @@
 //!
 //! A read takes a [`Reader`]: only a [`Member`] makes one, so the read of a project cannot forget who asks, and in which organization.
 
+use aula_cloud_contract::Refusal;
 use aula_cloud_rules::{Right, Role};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::orgs::{Org, OrgId};
@@ -73,9 +74,9 @@ impl Member {
     }
 
     /// The proof that the person has the right, or why not.
-    pub fn allow(&self, right: Right) -> Result<Allowed, String> {
+    pub fn allow(&self, right: Right) -> Result<Allowed, Refusal> {
         if !self.role.has(right) {
-            return Err(right.refusal());
+            return Err(right.into());
         }
         Ok(Allowed { person: self.person.clone(), org: self.org.clone(), _checked: () })
     }

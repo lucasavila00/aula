@@ -201,7 +201,7 @@ async fn only_the_people_of_the_config_file_open_the_admin_panel() {
         for path in [SETTINGS, ORGS, PEOPLE, ACTIVITY] {
             let (component, props) = install.page_of(person, path).await;
             assert_eq!(component, "Error", "{person} {path}");
-            assert_eq!(props["message"], "Only an install admin can open the Install Admin Panel.");
+            assert_eq!(props["refusal"], json!(Refusal::NotInstallAdmin));
         }
         let (status, _) = install.save(person, &form).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{person}");

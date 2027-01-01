@@ -2,7 +2,7 @@
 // `aula-cloud-git-build` (the `Dockerfile` in the folder of each crate). `pnpm build:cloud-servers` builds the static
 // servers first (in CI, the job `cloud-servers` does). Then this file builds the web app, puts what each image has in
 // target/cloud-images/<image>/, and builds each image from its folder. app.json has what the frontend server says of the
-// web app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
+// web app: its version, its commit, the HTML document of its pages, and the HTML of the cards
 // (crates/aula-cloud-bff/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { findPackageJSON } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { messageDocument, pageDocument } from "aula-cloud-client/documents";
+import { pageDocument } from "aula-cloud-client/documents";
 
 import { SERVER_TARGET } from "./program-target.ts";
 
@@ -55,7 +55,6 @@ const about = {
   version,
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
   document: pageDocument(),
-  message: messageDocument(),
   card: readFileSync(path.join(client, "card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));

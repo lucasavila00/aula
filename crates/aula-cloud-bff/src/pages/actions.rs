@@ -3,19 +3,20 @@
 //!
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     AddressRefusal, AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft,
-    CloseIssue, CommentChange, CreateProject, NameErrors, NameRefusal, PROJECT, ProjectPath,
-    PublishDraft, RenameDraft, RenameProject, Retry, RunAction, SentenceOf, SetVisibility,
-    TextErrors, WriteComment, WriteIssue, is_page,
+    CloseIssue, CommentChange, CreateProject, DraftAction, NameErrors, NameRefusal, PROJECT,
+    ProjectPath, PublishDraft, Refusal, RefusedAction, RenameDraft, RenameProject, Retry,
+    RunAction, SentenceOf, SetVisibility, TextErrors, WriteComment, WriteIssue, is_page,
 };
-use aula_cloud_rules::drafts::{NO_DRAFT, is_draft};
+use aula_cloud_rules::drafts::is_draft;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::one_line;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskInput;
-use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
+use aula_inertia::{Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
 use super::WebApp;
@@ -23,15 +24,16 @@ use super::changes::version_at;
 use super::drafts::draft_page;
 use super::view::{View, drafts_href, home, missing};
 use crate::answer::Failure;
-use crate::comments::{CommentOn, NO_TEXT, Write};
+use crate::comments::{CommentOn, NotWritten, Write};
 use crate::issues::{NewIssue, Sentence, WrittenText};
 use crate::limits::no_build;
 use crate::projects::refusal_of;
 use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
 
-fn bad(message: &str) -> Reply {
-    failure(StatusCode::BAD_REQUEST, message)
+/// The answer to a request that no page sends.
+fn wrong() -> Reply {
+    failure(StatusCode::BAD_REQUEST, Refusal::WrongRequest)
 }
 
 /// The errors of the name `name`, and of `address` for the project `of` (`None` for a new one).
@@ -56,7 +58,7 @@ async fn project_errors(
 }
 
 /// The page `back` again, with why the server refused the text.
-fn text_refused(back: String, text: String) -> Reply {
+fn text_refused(back: String, text: Refusal) -> Reply {
     page_again(back, &TextErrors { text })
 }
 
@@ -66,17 +68,14 @@ pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
     // A path of no page can be `//other.test/`, which a browser reads as another site.
     let page = page.filter(|page| is_page(page.path()));
-    let page = page.ok_or_else(|| bad("back is a path of the web app"))?;
+    let page = page.ok_or_else(wrong)?;
     let query = page.query().map(|query| format!("?{query}")).unwrap_or_default();
     Ok(format!("{}{query}", page.path()))
 }
 
-/// What a person reads when a retry has no use.
-const NO_RETRY: &str = "there is nothing to retry: load the page again to see what is ready";
-
 /// `main` has the published versions, and it is no draft.
 fn check_draft(branch: &str) -> Result<(), Reply> {
-    if is_draft(branch) { Ok(()) } else { Err(bad("main is not a draft: publish a draft")) }
+    if is_draft(branch) { Ok(()) } else { Err(wrong()) }
 }
 
 /// Makes a project. The home page shows why it cannot.
@@ -163,7 +162,7 @@ pub async fn rename_draft(
         return Ok(page_again(back, &NameErrors { name: Some(NameRefusal::Empty), address: None }));
     }
     if !app.server.rename_draft(&project, branch, &name, &allowed).await? {
-        return Err(missing(NO_DRAFT));
+        return Err(missing(Refusal::NoDraft));
     }
     Ok(redirect(back))
 }
@@ -179,13 +178,12 @@ pub async fn publish(
     let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
     check_draft(&branch)?;
-    let commit =
-        CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
+    let commit = CommitId::parse(&commit).ok_or_else(wrong)?;
     match app.server.git.publish(&project.id, &branch, commit, &allowed.person).await? {
         Ok(()) => Ok(redirect(back)),
         Err(why) => {
-            refused(&view, &request, &project, branch, &back, format!("Publish refused: {why}"))
-                .await
+            let refusal = RefusedAction { action: DraftAction::Publish, why };
+            refused(&view, &request, &project, branch, &back, refusal).await
         }
     }
 }
@@ -200,19 +198,18 @@ pub async fn write_issue(
     let WriteIssue { address, commit, local_id, chapter, number, text, back } = body;
     let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
-    let text = match WrittenText::parse(&text, "Write what must change.") {
+    let text = match WrittenText::parse(&text) {
         Ok(text) => text,
-        Err(why) => return Ok(text_refused(back, why.to_owned())),
+        Err(why) => return Ok(text_refused(back, why)),
     };
     let versions = app.server.store.versions(&project.id).await?;
     let commit =
         CommitId::parse(&commit).filter(|commit| version_at(&versions, "main", commit).is_some());
-    let commit = commit.ok_or_else(|| bad("an issue is on a published version"))?;
+    let commit = commit.ok_or_else(wrong)?;
     let by = Actor::web(&view.member.person.id);
     let place = SentenceOf { local_id, chapter, number };
     let found = sentence_of(&app, &project, &commit, &place).await?;
-    let (video_title, sentence) =
-        found.ok_or_else(|| missing("the version has no such paragraph"))?;
+    let (video_title, sentence) = found.ok_or_else(|| missing(Refusal::NoSentence))?;
     let issue = NewIssue { commit: &commit, sentence, video_title, text: &text, by };
     match app.server.write_issue(&project, issue).await? {
         Ok(_) => Ok(redirect(back)),
@@ -243,9 +240,9 @@ pub async fn close_issue(
 ) -> Result<Reply, Reply> {
     let project = view.project(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    let text = match WrittenText::parse(&body.text, "Write why you close the issue.") {
+    let text = match WrittenText::parse(&body.text) {
         Ok(text) => text,
-        Err(why) => return Ok(text_refused(back, why.to_owned())),
+        Err(why) => return Ok(text_refused(back, why)),
     };
     app.server.close_issue(&project, &body.issue, &text, &allowed).await?;
     Ok(redirect(back))
@@ -261,13 +258,12 @@ pub async fn write_comment(
     let WriteComment { address, branch, commit, place, text, back } = body;
     let project = view.project(&address).await?;
     let commit = CommitId::parse(&commit);
-    let commit = commit.ok_or_else(|| bad("a comment needs the whole commit id"))?;
+    let commit = commit.ok_or_else(wrong)?;
     let sentence = match place {
         None => None,
         Some(place) => {
             let found = sentence_of(&app, &project, &commit, &place).await?;
-            let (_, sentence) =
-                found.ok_or_else(|| missing("the revision has no such sentence"))?;
+            let (_, sentence) = found.ok_or_else(|| missing(Refusal::NoSentence))?;
             Some(sentence)
         }
     };
@@ -316,14 +312,15 @@ async fn write_on_draft(
 ) -> Result<Reply, Reply> {
     check_draft(branch)?;
     let back = page_of(app, back)?;
-    let text = match WrittenText::parse(text, NO_TEXT) {
+    let text = match WrittenText::parse(text) {
         Ok(text) => text,
-        Err(why) => return Ok(text_refused(back, why.to_owned())),
+        Err(why) => return Ok(text_refused(back, why)),
     };
     let by = Actor::web(&view.member.person.id);
     match app.server.write_comment(project, branch, write, &text, by).await? {
         Ok(_) => Ok(redirect(back)),
-        Err(why) => Ok(text_refused(back, why)),
+        Err(NotWritten::Refused(why)) => Ok(text_refused(back, why)),
+        Err(NotWritten::WrongCommit(_)) => Err(wrong()),
     }
 }
 
@@ -378,7 +375,7 @@ pub async fn retry(
     match next.map_err(Failure::from)? {
         Ok(next) => Ok(redirect(back.unwrap_or_else(|| run_href(project, next)))),
         // Another person was faster, or the page is old.
-        Err(_) => Err(failure(StatusCode::CONFLICT, NO_RETRY)),
+        Err(_) => Err(failure(StatusCode::CONFLICT, Refusal::NothingToRetry)),
     }
 }
 
@@ -393,11 +390,12 @@ pub async fn close(
     let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
     check_draft(&branch)?;
-    let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
+    let commit = CommitId::parse(&commit).ok_or_else(wrong)?;
     match app.server.git.close(&project.id, &branch, commit, &allowed.person).await? {
         Ok(()) => Ok(redirect(drafts_href(&project))),
         Err(why) => {
-            refused(&view, &request, &project, branch, &back, format!("Close refused: {why}")).await
+            let refusal = RefusedAction { action: DraftAction::Close, why };
+            refused(&view, &request, &project, branch, &back, refusal).await
         }
     }
 }
@@ -409,11 +407,11 @@ async fn refused(
     project: &Project,
     branch: String,
     back: &str,
-    why: String,
+    refusal: RefusedAction,
 ) -> Result<Reply, Reply> {
     let url = view.server.config.app_url.root.join(back).map_err(Failure::from)?;
     let path =
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
-    let page = draft_page(view, request, &path, Some(why)).await?;
+    let page = draft_page(view, request, &path, Some(refusal)).await?;
     Ok(page_here(&Request { url, ..request.clone() }, &page, HeaderMap::new()))
 }

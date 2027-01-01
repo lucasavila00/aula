@@ -5745,7 +5745,10 @@
       "project": null,
       "videos": []
     },
-    "notPublishable": "version 1 is not in this draft: ask your agent to update the draft, then review its changes again"
+    "notPublishable": {
+      "code": "missing",
+      "version": 1
+    }
   },
   "no-change": {
     "base": {
@@ -5959,7 +5962,9 @@
       "number": 1
     },
     "changes": null,
-    "notPublishable": "the videos of the draft are not ready yet: publish the draft when they are"
+    "notPublishable": {
+      "code": "notReady"
+    }
   },
   "of-commit": {
     "base": {

@@ -197,10 +197,10 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
 
     refused(&asks(&install.server, REFS, &[&token]).await, AGAIN);
     let (component, props) = install.page("/acme/projects/finance/commits/ana/bonds").await;
-    assert_eq!((&*component, &props["message"]), ("Error", &json!(AGAIN)));
+    assert_eq!((&*component, &props["refusal"]), ("Error", &json!(Refusal::GitIsDown)));
     let publish = json!({ "address": "finance", "branch": "ana/bonds", "commit": commit });
     let (status, page) = install.act("draft/publish", publish).await;
-    assert_eq!((status.as_u16(), &page["props"]["message"]), (503, &json!(AGAIN)));
+    assert_eq!((status.as_u16(), &page["props"]["refusal"]), (503, &json!(Refusal::GitIsDown)));
     let made = install.answer_of("ana", "remote", json!({ "address": "acme/new" })).await;
     assert_eq!(made["error"]["message"], AGAIN);
 

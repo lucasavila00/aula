@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OpenItems, OrgPath,
-    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    PageHead, ProjectHead, ProjectPath, Refusal, SITE_FILE, SiteFilePath, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgAddress;
@@ -15,13 +16,13 @@ use aula_cloud_store::records::{Build, ShownBuild, StoredVersion, published};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::{iso, time_of};
 use aula_contract::{NarrationLanguage, SiteChapter, SiteVideo, chapter_count, chapter_number};
-use aula_inertia::{Reply, failure};
+use aula_inertia::failure;
 use axum::http::StatusCode;
 
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
-use crate::projects::{no_project, takes_new_work};
+use crate::projects::takes_new_work;
 use crate::roles::Member;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -41,8 +42,8 @@ pub fn page_head(parts: &[&str]) -> PageHead {
 }
 
 /// The answer of a page that does not exist.
-pub fn missing(message: impl Into<String>) -> Reply {
-    failure(StatusCode::NOT_FOUND, message)
+pub fn missing(refusal: Refusal) -> Reply {
+    failure(StatusCode::NOT_FOUND, refusal)
 }
 
 /// The path of the pages of a project, at its main address.
@@ -157,7 +158,7 @@ impl View {
     /// The project that `address` opens, for a page or an action, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
         let found = self.server.readable(address, &self.member.reader()).await?;
-        found.ok_or_else(|| missing(no_project(address)))
+        found.ok_or_else(|| missing(Refusal::NoProject { address: address.to_owned() }))
     }
 
     /// The project that `address` opens, for the page of its settings and each action of that page. An archived one takes no change of

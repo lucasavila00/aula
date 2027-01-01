@@ -27,8 +27,10 @@ import type {
   PeopleProps,
   PersonSettingsProps,
   Role,
+  TextErrors,
   TopBarData,
   ProjectProps,
+  Refusal,
   ProjectRunsProps,
   ProjectSettingsProps,
   RunLog,
@@ -335,7 +337,7 @@ test("a draft that does not have the newest version cannot be published, until i
   );
   await page.goto(new URL(path, server.url).href);
   const publish = page.getByRole("button", { name: /^Publish revision/ });
-  const why = page.getByText("version 4 is not in this draft: ask your agent to update the draft");
+  const why = page.getByText("Version 4 is not in this draft. Ask your agent to update the draft");
   await expect(publish).toBeDisabled();
   // The app can still add the version after the build.
   await expect(why).toHaveCount(0);
@@ -421,7 +423,7 @@ test("a reload in the background that fails changes nothing on the page, and the
         return;
       }
       const { bar, head } = branchChanges;
-      const props = { errors: {}, bar, head, status: 500, message: "failed", back: path };
+      const props = { errors: {}, bar, head, status: 500, refusal: { code: "failed" }, back: path };
       await route.fulfill({
         status: 500,
         headers: { "Content-Type": "application/json", "X-Inertia": "true" },
@@ -2977,7 +2979,7 @@ test("an organization admin adds a person and removes a member, and a member lea
       },
       "/acme/actions/people/add": action((body) => {
         const email = String(Reflect.get(body, "email"));
-        if (email === WRONG) return { email: NO_ACCOUNT };
+        if (email === WRONG) return { email: { code: "noAccount" } satisfies Refusal };
         rows = [owner, ben, { ...ben, id: "zoe", email, role: "reader" }];
         return {};
       }),
@@ -3304,7 +3306,15 @@ test("a person stops a run on its page, and Retry shows its error until the next
   page,
 }) => {
   const newPath = "/acme/projects/demo-videos/runs/458";
-  const LIMIT = "You started too many builds in this hour.";
+  const limit: TextErrors = {
+    text: {
+      code: "buildLimit",
+      most: 30,
+      email: "ana@acme.test",
+      again: "2026-12-21T18:04:00.000Z",
+      setting: "buildsPerPersonPerHour",
+    },
+  };
   const [stop, retry] = ["/acme/actions/run/stop", "/acme/actions/run/retry"];
   const waits: RunProps = { ...RUNNING, run: FILE_RUN };
   const stopped: RunProps = {
@@ -3315,7 +3325,7 @@ test("a person stops a run on its page, and Retry shows its error until the next
   const pages: Record<string, Shown> = {
     [FILE_PAGE]: { component: "Run", props: () => waits },
     [stop]: { component: "Run", props: () => stopped, url: FILE_PAGE },
-    [retry]: { component: "Run", props: () => ({ ...stopped, errors: { text: LIMIT } }), url: FILE_PAGE },
+    [retry]: { component: "Run", props: () => ({ ...stopped, errors: limit }), url: FILE_PAGE },
   };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -3335,7 +3345,9 @@ test("a person stops a run on its page, and Retry shows its error until the next
   expect(await bodyOf(stop, "Stop")).toEqual({ run: 457, back: FILE_PAGE });
   await expect(page.getByText("ana@acme.test stopped this run")).toBeVisible();
   expect(await bodyOf(retry, "Retry download 123")).toEqual({ run: 457, back: null });
-  await expect(page.getByRole("alert")).toHaveText(LIMIT);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Build limit reached: 30 builds in one hour for ana@acme.test. Try again after 2026-12-21 18:04 UTC. The page Settings of the Install Admin Panel has this limit: Builds per hour.",
+  );
   pages[retry] = { component: "Run", props: () => ({ ...waits, run: { ...FILE_RUN, run: 458 } }), url: newPath };
   const answer = await holdAction(page, retry);
   await bodyOf(retry, "Retry download 123");
@@ -3989,6 +4001,98 @@ test("the home page of a person with no sign-in is in the language of the browse
   await expect(page.getByText("Videos narrados para tu equipo.")).toBeVisible();
 });
 
+/** What a person reads in each language: an error page with its title, the consent page, the steps to connect an agent, and a
+ * prompt. */
+const TEXTS_OF_A_PERSON = {
+  "pt-BR": {
+    error: [
+      "Erro 403",
+      "Para arquivar um projeto, é preciso ter o papel Admin. Um admin da organização pode dar esse papel.",
+    ],
+    consent: ["Permitir que Claude use o aula-cloud?", "Seu acesso vai para claude.ai.", "Permitir", "Negar"],
+    steps: [
+      "1. Conecte o Claude",
+      "Execute este comando. Depois digite /mcp, selecione aula-cloud, Authenticate e Permitir.",
+    ],
+    menu: [
+      "Mais sobre a playlist",
+      "Renomear",
+      "Copiar o prompt",
+      "No projeto “Demo videos” do aula-cloud, renomeie a playlist",
+    ],
+  },
+  es: {
+    error: [
+      "Error 403",
+      "Para archivar un proyecto, se necesita el rol Admin. Un admin de la organización puede darlo.",
+    ],
+    consent: ["¿Permitir que Claude use aula-cloud?", "Tu acceso va a claude.ai.", "Permitir", "Denegar"],
+    steps: [
+      "1. Conecta Claude",
+      "Ejecuta este comando. Después escribe /mcp, selecciona aula-cloud, Authenticate y Permitir.",
+    ],
+    menu: [
+      "Más sobre la lista",
+      "Renombrar",
+      "Copiar el prompt",
+      "En el proyecto “Demo videos” de aula-cloud, renombra la lista",
+    ],
+  },
+} as const;
+
+for (const language of ["pt-BR", "es"] as const)
+  test(`a refusal, the consent page and the prompts are in the language of the person: ${language}`, async ({
+    page,
+  }) => {
+    const { error, consent, steps, menu } = TEXTS_OF_A_PERSON[language];
+    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+      ...props,
+      bar: { ...props.bar, language },
+    });
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/refused": {
+          component: "Error",
+          props: () => ({
+            ...inLanguage(errorNotFound),
+            status: 403,
+            refusal: { code: "noRight", right: "archiveProject", role: "admin" },
+          }),
+          status: 403,
+        },
+        "/authorize": {
+          component: "Authorize",
+          props: () => ({ client: "Claude", redirectHost: "claude.ai", local: false, handle: "a", language }),
+        },
+        "/empty": { component: "Project", props: () => ({ ...inLanguage(projectCodeModeOff), playlists: [] }) },
+        "/project": { component: "Project", props: () => inLanguage(projectCodeModeOff) },
+      },
+      () => true,
+    );
+    const main = page.getByRole("main");
+    await page.goto(new URL("/refused", server.url).href);
+    await expect(page).toHaveTitle(`${error[0]} · aula-cloud`);
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(error[0]);
+    await expect(main).toContainText(error[1]);
+
+    await page.goto(new URL("/authorize", server.url).href);
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(consent[0]);
+    await expect(main).toContainText(consent[1]);
+    await expect(main.getByRole("button")).toHaveText([consent[2], consent[3]]);
+
+    await page.goto(new URL("/empty", server.url).href);
+    await expect(main.getByRole("heading", { level: 2, name: steps[0] })).toBeVisible();
+    await expect(main).toContainText(steps[1]);
+
+    await page.goto(new URL("/project", server.url).href);
+    await main.getByRole("button", { name: menu[0] }).first().click();
+    await page.getByRole("menuitem", { name: menu[1] }).click();
+    await expect(page.getByRole("dialog")).toContainText(menu[3]);
+    await expect(page.getByRole("dialog").getByRole("button", { name: menu[2] })).toBeVisible();
+  });
+
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
  * the frame. */
 function inPlayer(media: string, props: VideoProps, place: string): VideoProps {
@@ -4300,7 +4404,7 @@ test("the player has the write button for the published video and an open draft,
 /** The answer to a post: the page, with an error for an empty text. */
 const answer = (props: (query: URLSearchParams) => VideoProps) => (query: URLSearchParams, body: unknown) => {
   const sent = String(Reflect.get(Object(body), "text"));
-  return { ...props(query), ...(sent.trim() === "" ? { errors: { text: "Write a text." } } : {}) };
+  return { ...props(query), ...(sent.trim() === "" ? { errors: { text: { code: "noText" } } } : {}) };
 };
 
 test("no action on the page of a video loads the player again", async ({ page }) => {
@@ -4742,7 +4846,7 @@ for (const [name, dialogOf] of Object.entries(TEXT_DIALOGS))
         "/another": { component, props: props(media.url, true) },
         [action]: {
           component,
-          props: (query) => ({ ...shown(query), ...(refuses ? { errors: { text: "Not now." } } : {}) }),
+          props: (query) => ({ ...shown(query), ...(refuses ? { errors: { text: { code: "draftPublished" } } } : {}) }),
           url: path,
         },
       },
@@ -4777,7 +4881,7 @@ for (const [name, dialogOf] of Object.entries(TEXT_DIALOGS))
     // The send of a text that the person did not change.
     await has(one);
     await dialog.getByRole("button", { name: button }).click();
-    await expect(dialog).toContainText("Not now.");
+    await expect(dialog).toContainText("The draft is published. Nobody writes on it.");
     await expect(box).toHaveValue(one);
     await escape();
     await has(one);
@@ -4836,7 +4940,7 @@ test("a text that the server did not take stays: the network fails, an error pag
 
   // The first answer that the tab gets after a deploy: the page loads in full. The page of a refusal is the answer of
   // the action. After an action that the server ran, the browser asks for the page, and gets a 409 with its URL.
-  const refusal = { ...fourComments, errors: { text: "Not now." } };
+  const refusal = { ...fourComments, errors: { text: { code: "draftPublished" } } };
   for (const [version, result, text] of [
     ["1.0.1", { component, props: () => refusal, url: path, status: 200 }, "Say it slowly."],
     ["1.0.2", { ...draft, sends: { status: 303, url: path } }, ""],

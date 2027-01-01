@@ -1302,10 +1302,8 @@ async fn only_an_admin_makes_a_project_public() {
     let body = |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": "/acme/projects/finance" });
     let (status, page) =
         install.act_of("bruno", "project/visibility", body("public-unlisted")).await;
-    let why = json!(
-        "The role Admin is necessary to change who watches a project. An organization admin can give it."
-    );
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
+    let why = json!(Refusal::from(Right::ChangeVisibility));
+    assert_eq!((status, &page["props"]["refusal"]), (StatusCode::FORBIDDEN, &why));
     assert_eq!(
         install.page("/acme/projects/finance").await.1["project"]["visibilitySet"],
         json!(null)

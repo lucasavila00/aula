@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fmt, fs, io};
 
 use aula_cloud_rules::git::RepositoryId;
+use aula_cloud_rules::publish::DraftRefusal;
 use url::Url;
 
 use crate::git::{command, command_in, failure};
@@ -13,8 +14,8 @@ use crate::git::{command, command_in, failure};
 /// Why a repository did not change.
 #[derive(Debug)]
 pub enum RepositoryError {
-    /// The request does not hold. The text is for the person who asked.
-    Refused(String),
+    /// The request does not hold.
+    Refused(DraftRefusal),
     /// Git or the disk failed.
     Failed(io::Error),
 }
@@ -28,7 +29,7 @@ impl From<io::Error> for RepositoryError {
 impl fmt::Display for RepositoryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Refused(reason) => f.write_str(reason),
+            Self::Refused(why) => why.fmt(f),
             Self::Failed(error) => error.fmt(f),
         }
     }

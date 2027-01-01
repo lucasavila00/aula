@@ -1,11 +1,14 @@
 //! The protocol: from a request to the answer of its page or its action.
 
+use std::fmt::Display;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{self, FromRequest};
-use axum::http::header::{ALLOW, CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, REFERER, VARY};
+use axum::http::header::{
+    ACCEPT, ALLOW, CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, REFERER, VARY,
+};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -26,6 +29,9 @@ const TEXT: HeaderValue = HeaderValue::from_static("text/plain; charset=utf-8");
 
 /// The state of a server that has a web app. Each handler gets a clone of it.
 pub trait App: Clone + Send + Sync + 'static {
+    /// Why the app refuses a request. Its text is the answer to a request that shows no page.
+    type Refusal: Display + Send + 'static;
+
     /// The props of the error page.
     type Error: Props;
 
@@ -38,17 +44,16 @@ pub trait App: Clone + Send + Sync + 'static {
     /// The HTML of a first load. `page` is the JSON of the page, for a `<script>`: it has no `<`.
     fn document(&self, page: &str) -> String;
 
-    /// The status and the message for an error of Rust that no handler handles. The message is for the person: the app
-    /// writes the error to its log here.
-    fn fault(&self, fault: Fault) -> (StatusCode, String);
+    /// The status and the refusal for an error of Rust that no handler handles. The app writes the error to its log here.
+    fn fault(&self, fault: Fault) -> (StatusCode, Self::Refusal);
 
-    /// The error page that a visit gets for a [`failure`](crate::failure) and for an error of Rust. It cannot fail: data
-    /// that it cannot read is not on the page.
+    /// The page for a [`failure`](crate::failure) and for an error of Rust. It cannot fail: data that it cannot read is not on
+    /// the page.
     fn error(
         &self,
         request: &Request,
         status: StatusCode,
-        message: String,
+        refusal: Self::Refusal,
     ) -> impl Future<Output = Self::Error> + Send;
 }
 
@@ -63,7 +68,7 @@ pub trait Lets<W>: App {
         who: &W,
         request: &Request,
         params: &Params,
-    ) -> impl Future<Output = Result<Let<Self::Asker>, Reply>> + Send;
+    ) -> impl Future<Output = Result<Let<Self::Asker>, Reply<Self::Refusal>>> + Send;
 }
 
 /// A request that can go on.
@@ -142,6 +147,13 @@ impl Request {
         keys.is_some_and(|keys| keys.split(',').any(|one| one == key))
     }
 
+    /// Whether a browser asks for a page of its tab, and not for a frame, an image or the answer of a `fetch`.
+    fn opens_page(&self) -> bool {
+        let takes_html =
+            self.header(ACCEPT.as_str()).is_some_and(|kinds| kinds.contains("text/html"));
+        takes_html && self.header("sec-fetch-dest").is_none_or(|place| place == "document")
+    }
+
     fn is_visit(&self) -> bool {
         self.header("x-inertia") == Some("true")
     }
@@ -152,14 +164,16 @@ impl Request {
     }
 }
 
+/// A reply of the app `A`.
+type ReplyOf<A> = Reply<<A as App>::Refusal>;
 type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// The guard and the handler of a page whose path matches. `Asks::Again` is for the page of a refused action.
-type RunPage<A> = Box<dyn FnOnce(A, Request, Asks) -> Later<Reply> + Send>;
+type RunPage<A> = Box<dyn FnOnce(A, Request, Asks) -> Later<ReplyOf<A>> + Send>;
 /// The same for an action. `Err` is the answer to a request that is not one of a page of the app.
-type RunAction<A> = Box<dyn FnOnce(A, Request, Body) -> Later<Result<Reply, Response>> + Send>;
+type RunAction<A> = Box<dyn FnOnce(A, Request, Body) -> Later<Result<ReplyOf<A>, Response>> + Send>;
 /// The same for an endpoint. `Err` is the answer of the guard.
 type RunEndpoint<A> =
-    Box<dyn FnOnce(A, Request, extract::Request) -> Later<Result<Response, Reply>> + Send>;
+    Box<dyn FnOnce(A, Request, extract::Request) -> Later<Result<Response, ReplyOf<A>>> + Send>;
 /// Gives what runs for a path that matches.
 type Find<R> = Box<dyn Fn(&str) -> Option<R> + Send + Sync>;
 
@@ -172,7 +186,7 @@ enum Asks {
     Again,
 }
 
-enum Row<A> {
+enum Row<A: App> {
     Page(Find<RunPage<A>>),
     Action(Find<RunAction<A>>),
     Endpoint(&'static [Method], Find<RunEndpoint<A>>),
@@ -180,11 +194,11 @@ enum Row<A> {
 
 /// The handler of a page for the asker `K`: [`page_handler`] makes it.
 pub type PageHandler<A, K, P, S, T> =
-    Arc<dyn Fn(A, K, Request, P, S) -> Later<Result<T, Reply>> + Send + Sync>;
+    Arc<dyn Fn(A, K, Request, P, S) -> Later<Result<T, ReplyOf<A>>> + Send + Sync>;
 
 /// The handler of an action for the asker `K`: [`action_handler`] makes it.
 pub type ActionHandler<A, K, B> =
-    Arc<dyn Fn(A, K, Request, B) -> Later<Result<Reply, Reply>> + Send + Sync>;
+    Arc<dyn Fn(A, K, Request, B) -> Later<Result<ReplyOf<A>, ReplyOf<A>>> + Send + Sync>;
 
 /// The handler of an endpoint for the asker `K`: [`endpoint_handler`] makes it.
 pub type EndpointHandler<A, K, P> =
@@ -193,8 +207,9 @@ pub type EndpointHandler<A, K, P> =
 /// The handler of a page. It gets the app, who asks, the request, and the parameters of the path and of the query.
 pub fn page_handler<A, K, P, S, T, F, R>(handler: F) -> PageHandler<A, K, P, S, T>
 where
+    A: App,
     F: Fn(A, K, Request, P, S) -> R + Send + Sync + 'static,
-    R: Future<Output = Result<T, Reply>> + Send + 'static,
+    R: Future<Output = Result<T, ReplyOf<A>>> + Send + 'static,
 {
     Arc::new(move |app, asker, request, params, search| {
         Box::pin(handler(app, asker, request, params, search))
@@ -205,8 +220,9 @@ where
 /// the guard, which gives what they name.
 pub fn action_handler<A, K, B, F, R>(handler: F) -> ActionHandler<A, K, B>
 where
+    A: App,
     F: Fn(A, K, Request, B) -> R + Send + Sync + 'static,
-    R: Future<Output = Result<Reply, Reply>> + Send + 'static,
+    R: Future<Output = Result<ReplyOf<A>, ReplyOf<A>>> + Send + 'static,
 {
     Arc::new(move |app, asker, request, body| Box::pin(handler(app, asker, request, body)))
 }
@@ -225,7 +241,7 @@ where
 
 /// The pages, the actions and the endpoints of one origin, with their handlers. When a path matches two of them, the
 /// first one counts.
-pub struct Inertia<A> {
+pub struct Inertia<A: App> {
     rows: Vec<Row<A>>,
 }
 
@@ -287,7 +303,7 @@ impl<A: App> Inertia<A> {
                     }
                     let search = match read_texts(request.url.query_pairs()) {
                         Ok(search) => search,
-                        Err(message) => return Kind::Refused(message).reply().with(headers),
+                        Err(message) => return Kind::Wrong(message).reply().with(headers),
                     };
                     let url = request.path();
                     let props = handler(app, asker, request, read, search).await;
@@ -341,7 +357,7 @@ impl<A: App> Inertia<A> {
                         Ok(body) => {
                             handler(app, asker, request, body).await.unwrap_or_else(|reply| reply)
                         }
-                        Err(error) => Kind::Refused(error.to_string()).reply(),
+                        Err(error) => Kind::Wrong(error.to_string()).reply(),
                     };
                     Ok(reply.with(headers))
                 })
@@ -444,7 +460,7 @@ impl<A: App> Inertia<A> {
 
     /// The page at `href` with `errors`, for the visit `request` of an action. When this page redirects, it is the page where the
     /// redirect goes: the client then still gets the errors.
-    async fn again(&self, app: &A, request: &Request, href: &str, errors: Value) -> Reply {
+    async fn again(&self, app: &A, request: &Request, href: &str, errors: Value) -> ReplyOf<A> {
         let mut reply = self.page_of(app, request, href).await;
         if let Kind::Redirect(href) = &reply.kind {
             reply = self.page_of(app, request, href).await;
@@ -456,7 +472,7 @@ impl<A: App> Inertia<A> {
     }
 
     /// The page at `href`, for the visit `request` of an action.
-    async fn page_of(&self, app: &A, request: &Request, href: &str) -> Reply {
+    async fn page_of(&self, app: &A, request: &Request, href: &str) -> ReplyOf<A> {
         let url = match app.url().join(href) {
             Ok(url) => url,
             Err(error) => return error.into(),
@@ -466,7 +482,7 @@ impl<A: App> Inertia<A> {
             Row::Action(..) | Row::Endpoint(..) => None,
         });
         let Some(run) = run else {
-            return Kind::Refused(format!("{href} is no page")).reply();
+            return Kind::Wrong(format!("{href} is no page")).reply();
         };
         let request = Request { method: Method::GET, url, headers: request.headers.clone() };
         run(app.clone(), request, Asks::Again).await
@@ -485,7 +501,11 @@ fn not_allowed(methods: &[Method]) -> Result<Response, Fault> {
 /// # Errors
 ///
 /// An answer that cannot be written: a header or the JSON of a page.
-pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<Response, Fault> {
+pub async fn answer<A: App>(
+    app: &A,
+    request: &Request,
+    reply: Reply<A::Refusal>,
+) -> Result<Response, Fault> {
     let Reply { kind, headers } = reply;
     let mut answer = match kind {
         Kind::Redirect(href) => {
@@ -499,12 +519,12 @@ pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<
             };
             (status, [(name, HeaderValue::from_str(&url)?)]).into_response()
         }
-        Kind::Failure { status, message } => failed(app, request, status, message).await?,
+        Kind::Failure { status, refusal } => failed(app, request, status, refusal).await?,
         Kind::Fault(fault) => {
-            let (status, message) = app.fault(fault);
-            failed(app, request, status, message).await?
+            let (status, refusal) = app.fault(fault);
+            failed(app, request, status, refusal).await?
         }
-        Kind::Refused(message) => {
+        Kind::Wrong(message) => {
             (StatusCode::BAD_REQUEST, [(CONTENT_TYPE, TEXT)], message).into_response()
         }
         // Only an action gives it, and `fetch` makes its page.
@@ -517,17 +537,17 @@ pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<
     Ok(answer)
 }
 
-/// The error page for a visit, and text for another request.
+/// The error page for a visit and for a browser that opens a page, and text for another request.
 async fn failed<A: App>(
     app: &A,
     request: &Request,
     status: StatusCode,
-    message: String,
+    refusal: A::Refusal,
 ) -> Result<Response, Fault> {
-    if !request.is_visit() {
-        return Ok((status, [(CONTENT_TYPE, TEXT)], message).into_response());
+    if !request.is_visit() && !request.opens_page() {
+        return Ok((status, [(CONTENT_TYPE, TEXT)], refusal.to_string()).into_response());
     }
-    let props = fields(&app.error(request, status, message).await)?;
+    let props = fields(&app.error(request, status, refusal).await)?;
     show(app, request, status, A::Error::COMPONENT, (props, None), &request.page())
 }
 

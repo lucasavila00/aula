@@ -90,7 +90,8 @@ rights! {
 
 impl Right {
     /// The first role that has the right. Only this says what a role can do.
-    const fn role(self) -> Role {
+    #[must_use]
+    pub const fn role(self) -> Role {
         match self {
             Self::MakeProject
             | Self::RenameProject

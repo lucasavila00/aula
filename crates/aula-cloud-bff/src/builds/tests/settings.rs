@@ -71,6 +71,6 @@ async fn the_two_servers_use_a_change_with_no_restart() {
     // The frontend server: it was the second build of the hour.
     let back = "/acme/projects/finance/drafts/draft";
     let (_, page) = install.act("run/retry", json!({ "run": run, "back": back })).await;
-    let refused = page["props"]["errors"]["text"].as_str().unwrap();
-    assert!(refused.starts_with("Build limit reached: 2 builds in one hour"), "{refused}");
+    let refused = &page["props"]["errors"]["text"];
+    assert_eq!((&refused["code"], &refused["most"]), (&json!("buildLimit"), &json!(2)));
 }

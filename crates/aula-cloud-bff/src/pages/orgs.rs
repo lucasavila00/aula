@@ -1,14 +1,15 @@
 //! The page `/`: the organizations of the person. The page Settings of an organization, and the actions that make
 //! and change one.
 
+use crate::answer::Reply;
 use aula_cloud_contract::{
     AddressRefusal, AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, NameRefusal,
     ORG_SETTINGS, OrgPath, OrgSection, OrgSectionProject, OrgSettingsProps, OrgsProps, PEOPLE,
-    RenameOrg, SetAutoJoin, TransferOrg,
+    Refusal, RenameOrg, SetAutoJoin, TransferOrg,
 };
 use aula_cloud_rules::{Right, Role, one_line};
 use aula_cloud_store::orgs::OrgAddress;
-use aula_inertia::{Reply, Request, failure, page_again, redirect};
+use aula_inertia::{Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::actions::page_of;
@@ -84,7 +85,7 @@ pub async fn create(
 ) -> Result<Reply, Reply> {
     let server = &app.server;
     if !server.store.settings.now().can_create_orgs {
-        return Err(failure(StatusCode::FORBIDDEN, "Nobody can make an organization here."));
+        return Err(failure(StatusCode::FORBIDDEN, Refusal::NoNewOrg));
     }
     let (name, address) = (one_line(&body.name), new_address(&body.address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
@@ -137,12 +138,10 @@ pub async fn set_auto_join(
     SetAutoJoin { role }: SetAutoJoin,
 ) -> Result<Reply, Reply> {
     if !view.settings.can_auto_join {
-        let why =
-            "The settings of this install do not let an organization add everyone who signs in.";
-        return Err(failure(StatusCode::FORBIDDEN, why));
+        return Err(failure(StatusCode::FORBIDDEN, Refusal::NoAutoJoin));
     }
     if role == Some(Role::Owner) {
-        return Err(failure(StatusCode::BAD_REQUEST, "an organization has one owner"));
+        return Err(failure(StatusCode::BAD_REQUEST, Refusal::WrongRequest));
     }
     app.server.set_auto_join(&allowed, role).await.map_err(Failure::from)?;
     Ok(redirect(ORG_SETTINGS.href(&view.org(), &())))
@@ -156,7 +155,7 @@ pub async fn transfer(
     TransferOrg { person }: TransferOrg,
 ) -> Result<Reply, Reply> {
     if !app.server.transfer_org(&allowed, &person).await.map_err(Failure::from)? {
-        return Err(missing("there is no such person"));
+        return Err(missing(Refusal::NoPerson));
     }
     Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q: None, cursor: None })))
 }
@@ -164,8 +163,7 @@ pub async fn transfer(
 /// Takes the person out of the organization. They then see their other organizations.
 pub async fn leave(app: WebApp, view: View, _: Request, _: LeaveOrg) -> Result<Reply, Reply> {
     if !app.server.leave(&view.member).await? {
-        let why = "The owner cannot leave. Transfer the organization first.";
-        return Err(failure(StatusCode::FORBIDDEN, why));
+        return Err(failure(StatusCode::FORBIDDEN, Refusal::OwnerCannotLeave));
     }
     Ok(redirect(root()))
 }

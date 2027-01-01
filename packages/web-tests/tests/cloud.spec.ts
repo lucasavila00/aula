@@ -168,14 +168,14 @@ const MORE_ABOUT_COMMENT = /^More about the comment of /;
 async function publishAs(
   session: string,
   draft: { address: string; branch: string; commit: string },
-): Promise<string | null | undefined> {
+): Promise<unknown> {
   const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", {
     ...draft,
     back: `/acme/projects/${draft.address}/drafts/${draft.branch}`,
   });
   if (answer.status === 303) return null;
   expect(answer.status).toBe(200);
-  return String(Reflect.get(Object(pageData(await answer.text()).props), "refused"));
+  return Reflect.get(Object(pageData(await answer.text()).props), "refused");
 }
 
 /** The answer of the picture of a video at `path`, with the header `Cookie: <cookie>`. */
@@ -1606,18 +1606,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await actionAs(session, "/acme/actions/draft/publish", "POST", noProject)).status).toBe(404);
     const signedOut = await actionAs(null, "/acme/actions/draft/publish", "POST", draft);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
-    expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
-      "the draft has a new revision: review it, then publish it",
-    );
+    expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toEqual({
+      action: "publish",
+      why: { code: "moved" },
+    });
     expect(main()).toBe("");
     // A project owns a link from the first build that passed, before a publish.
     expect(await local.rows("SELECT link_id FROM link_ids")).toContainEqual({
       link_id: linkIdOf("finance", "two-columns"),
     });
 
-    expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toContain(
-      "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it",
-    );
+    expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toEqual({
+      action: "publish",
+      why: { code: "failed" },
+    });
 
     // A project with a draft and nothing published keeps the steps to its first video.
     await page.goto(`${ORG}/projects/onboarding`);
@@ -1640,7 +1642,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: PUBLISH }).click();
     const failed = page.getByRole("main");
     await expect(failed.getByRole("heading", { level: 1, name: "Error 500", exact: true })).toBeVisible();
-    await expect(failed).toContainText("aula-cloud failed: its log has the error");
+    await expect(failed).toContainText("aula-cloud failed. Its log has the error.");
     await expect(failed).not.toContainText("broken");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(page.url()).toBe(draftPage);
@@ -1649,7 +1651,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
     await page.getByRole("button", { name: PUBLISH }).click();
-    await expect(page.getByText("Publish refused: the draft is published as version 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("The draft is published as version 1.", { exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
@@ -2231,7 +2233,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
       expect(refOf(work, "refs/archive/maria/two-columns-2/published-2")).toBe(newer);
       // A second publish of the draft is refused.
-      expect(await publishAs(session, newerDraft)).toContain("the draft is published as version 2");
+      expect(await publishAs(session, newerDraft)).toEqual({
+        action: "publish",
+        why: { code: "published", version: 2 },
+      });
     },
   );
 
@@ -2707,7 +2712,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const text = written.getByRole("textbox", { name: "What must change?" });
     await text.fill(" ");
     await written.getByRole("button", { name: "Save" }).click();
-    await expect(written).toContainText("Write what must change.");
+    await expect(written).toContainText("Write a text.");
     await text.fill("Say what equity is.");
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
@@ -3125,7 +3130,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/acme");
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.getByRole("main").getByRole("heading", { name: "Error 404" })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("there is no project safety");
+    await expect(page.getByRole("main")).toContainText("There is no project safety.");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(loads).toBe(loaded);
     // A request that is not an Inertia visit keeps the plain text answer.
@@ -3316,13 +3321,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
       await expect(page.getByLabel("Title of the version")).toHaveCount(0);
       // The draft has version 1 only. Version 2 is published.
-      const moved = "version 2 is not in this draft: ask your agent to update the draft, then review its changes again";
+      const moved =
+        "Version 2 is not in this draft. Ask your agent to update the draft, then review its changes again.";
       await expect(page.getByText(moved)).toBeVisible();
       await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
-      expect(await publishAs(session, { address: "finance", branch: "bob/columns", commit: original })).toContain(
-        moved,
-      );
+      expect(await publishAs(session, { address: "finance", branch: "bob/columns", commit: original })).toEqual({
+        action: "publish",
+        why: { code: "missing", version: 2 },
+      });
       expect(main()).toBe(previous);
       gitOk(work, "switch", "bob/columns");
       gitOk(work, "merge", "-m", "Merge main", previous);
@@ -3556,9 +3563,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       branch: "carol/columns",
       commit: commits["carol/columns"] ?? "",
     });
-    expect(refused).toMatch(
-      /version \d+ is not in this draft: ask your agent to update the draft, then review its changes again/,
-    );
+    expect(refused).toEqual({ action: "publish", why: { code: "missing", version: expect.any(Number) } });
     expect(main()).toBe(merge);
   });
 
@@ -4079,7 +4084,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
       const reached = new RegExp(
-        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Settings of the Install Admin Panel has this limit: Builds per hour\\.`,
+        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\. The page Settings of the Install Admin Panel has this limit: Builds per hour\\.`,
       );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.

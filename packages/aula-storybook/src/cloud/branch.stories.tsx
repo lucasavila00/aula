@@ -237,7 +237,13 @@ export const PlainRetryOverLimit: Story = {
       props={args}
       post={async (_action, _params, _body, options) => {
         options?.onError?.({
-          text: "Build limit reached: 30 builds in one hour (buildsPerPersonPerHour) for ana@acme.com. Try again after 18:04 UTC.",
+          text: {
+            code: "buildLimit",
+            most: 30,
+            email: "ana@acme.com",
+            again: "2026-12-21T18:04:00.000Z",
+            setting: "buildsPerPersonPerHour",
+          },
         } satisfies TextErrors);
       }}
     />

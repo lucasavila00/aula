@@ -3,12 +3,16 @@
 import type { Capabilities } from "@beff/diy";
 import { ClipboardText, LayerDialog, LinkButton, Tabs, Text } from "@cloudflare/kumo";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { fill } from "aula-ui/ui-catalog";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
 import type { AgentSetup } from "./generated/contract.ts";
+import { Filled } from "./filled.tsx";
 import { quoted } from "./prompts.ts";
+import { CLAUDE } from "./ui-catalog/claude.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The box of the steps to connect an agent. */
 export const STEPS = "max-w-[720px] p-6 upto640:p-4";
@@ -58,6 +62,7 @@ function Client({
 }
 
 interface AgentProps {
+  readonly strings: CloudStrings;
   /** The URL of the MCP server of the app. */
   readonly connector: string;
   /** The ways to connect an agent that the install shows, in this order. */
@@ -65,24 +70,31 @@ interface AgentProps {
 }
 
 /** Each person adds the connector to their Claude. */
-function ConnectClaude({ connector }: Pick<AgentProps, "connector">) {
+function ConnectClaude({ strings: { connect, authorize }, connector }: Pick<AgentProps, "strings" | "connector">) {
   return (
-    <Step title="1. Connect Claude" text="You do this one time for all projects.">
-      <Client name="Claude on the web and on the desktop" text="Add a custom connector with this address.">
-        <ClipboardText className="contain-inline-size" text={connector} labels={{ copyAction: "Copy the address" }} />
+    <Step title={connect.connectClaude} text={connect.once}>
+      <Client name={connect.web} text={connect.addConnector}>
+        <ClipboardText className="contain-inline-size" text={connector} labels={{ copyAction: connect.copyAddress }} />
       </Client>
       <Client
-        name="Claude Code"
+        name={CLAUDE.code}
         text={
-          <>
-            Run this command. Then type <b>/mcp</b>, select <b>aula-cloud</b>, <b>Authenticate</b>, and <b>Allow</b>.
-          </>
+          // Allow is the button of the page of aula-cloud that Claude Code opens.
+          <Filled
+            text={connect.runCommand}
+            parts={{
+              command: <b>{CLAUDE.command}</b>,
+              name: <b>{CLAUDE.connector}</b>,
+              authenticate: <b>{CLAUDE.authenticate}</b>,
+              allow: <b>{authorize.allow}</b>,
+            }}
+          />
         }
       >
         <ClipboardText
           className="contain-inline-size"
-          text={`claude mcp add --transport http --scope user aula-cloud ${connector}`}
-          labels={{ copyAction: "Copy the command" }}
+          text={`claude mcp add --transport http --scope user ${CLAUDE.connector} ${connector}`}
+          labels={{ copyAction: connect.copyCommand }}
         />
       </Client>
     </Step>
@@ -91,9 +103,9 @@ function ConnectClaude({ connector }: Pick<AgentProps, "connector">) {
 
 /** The owner of the team added the connector, with the name aula-cloud (docs/cloud/install.md). Claude has no link that
  * opens one connector. */
-function ConnectClaudeTeam() {
+function ConnectClaudeTeam({ strings: { connect } }: Pick<AgentProps, "strings">) {
   return (
-    <Step title="1. Connect Claude">
+    <Step title={connect.connectClaude}>
       <LinkButton
         variant="secondary"
         className="self-start"
@@ -101,27 +113,34 @@ function ConnectClaudeTeam() {
         external
         icon={<ArrowSquareOutIcon size={16} aria-hidden="true" />}
       >
-        Open your connectors
+        {connect.openConnectors}
       </LinkButton>
       <Text variant="secondary">
-        Find <b>aula-cloud</b> and press <b>Connect</b>. You do this one time.
+        <Filled
+          text={connect.findConnector}
+          parts={{ name: <b>{CLAUDE.connector}</b>, connect: <b>{connect.connectButton}</b> }}
+        />
       </Text>
-      <Text variant="secondary">Sign in to Claude Code with your account of the team, not with an API key.</Text>
+      <Text variant="secondary">{connect.teamAccount}</Text>
     </Step>
   );
 }
 
 /** The name of the tab and the step 1 of each way to connect. */
 export const SETUPS: Readonly<
-  Record<AgentSetup, { readonly name: string; readonly Connect: (props: Pick<AgentProps, "connector">) => ReactNode }>
+  Record<
+    AgentSetup,
+    { readonly name: string; readonly Connect: (props: Pick<AgentProps, "strings" | "connector">) => ReactNode }
+  >
 > = {
-  claude: { name: "Claude", Connect: ConnectClaude },
-  claudeTeam: { name: "Claude Team", Connect: ConnectClaudeTeam },
+  claude: { name: CLAUDE.claude, Connect: ConnectClaude },
+  claudeTeam: { name: CLAUDE.team, Connect: ConnectClaudeTeam },
 };
 
 /** Step 1 connects the agent, with a tab for each way to connect. Step 2, `ask`, is the first prompt. */
 function AgentSteps({
   capabilities,
+  strings,
   connector,
   agentSetups,
   ask,
@@ -137,7 +156,7 @@ function AgentSteps({
       {agentSetups.length > 1 && (
         <Tabs
           variant="segmented"
-          aria-label="Your Claude"
+          aria-label={strings.connect.ways}
           className="self-start"
           value={shown}
           onValueChange={(next) => setShown(agentSetups.find((setup) => setup === next))}
@@ -145,9 +164,9 @@ function AgentSteps({
         />
       )}
       <ol className="m-0 list-none p-0">
-        <Connect connector={connector} />
-        <Step title={`2. ${ask.title}`} text={ask.text}>
-          <CopyText capabilities={capabilities} text={ask.prompt} label="Copy the prompt" />
+        <Connect strings={strings} connector={connector} />
+        <Step title={ask.title} text={ask.text}>
+          <CopyText capabilities={capabilities} strings={strings} text={ask.prompt} />
         </Step>
       </ol>
     </div>
@@ -157,15 +176,17 @@ function AgentSteps({
 /** The steps of the home page. */
 export function ConnectSteps({
   capabilities,
+  strings,
   connector,
   agentSetups,
 }: AgentProps & { readonly capabilities: Capabilities<ClipboardCapability> }) {
   return (
     <AgentSteps
       capabilities={capabilities}
+      strings={strings}
       connector={connector}
       agentSetups={agentSetups}
-      ask={{ title: "Ask your agent", prompt: "List my projects in aula-cloud." }}
+      ask={{ title: strings.connect.ask, prompt: strings.connect.askPrompt }}
     />
   );
 }
@@ -173,6 +194,7 @@ export function ConnectSteps({
 /** The steps of the home page in a dialog, when the page shows the projects. */
 export function ConnectDialog({
   capabilities,
+  strings,
   connector,
   agentSetups,
   open,
@@ -185,9 +207,9 @@ export function ConnectDialog({
   return (
     <LayerDialog open={open} onOpenChange={onOpenChange}>
       <LayerDialog.Content>
-        <LayerDialog.Title>Connect your agent</LayerDialog.Title>
+        <LayerDialog.Title>{strings.connect.title}</LayerDialog.Title>
         <LayerDialog.Body>
-          <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
+          <ConnectSteps capabilities={capabilities} strings={strings} connector={connector} agentSetups={agentSetups} />
         </LayerDialog.Body>
       </LayerDialog.Content>
     </LayerDialog>
@@ -197,6 +219,7 @@ export function ConnectDialog({
 /** The steps to the first video of the project `name`. */
 export function FirstVideo({
   capabilities,
+  strings,
   connector,
   agentSetups,
   name,
@@ -204,12 +227,13 @@ export function FirstVideo({
   return (
     <AgentSteps
       capabilities={capabilities}
+      strings={strings}
       connector={connector}
       agentSetups={agentSetups}
       ask={{
-        title: "Ask for a video",
-        text: "Change the subject to yours. The new video goes to Drafts.",
-        prompt: `Make a video about strong passwords in the project ${quoted(name)}.`,
+        title: strings.connect.askForVideo,
+        text: strings.connect.changeSubject,
+        prompt: fill(strings.connect.videoPrompt, { project: quoted(name) }),
       }}
     />
   );

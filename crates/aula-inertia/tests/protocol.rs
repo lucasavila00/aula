@@ -184,6 +184,7 @@ struct Server {
 }
 
 impl App for Server {
+    type Refusal = String;
     type Error = ErrorProps;
 
     fn version(&self) -> &'static str {

@@ -7,16 +7,20 @@ import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { textErrorsParser } from "./generated/contract.ts";
+import { textOfRefusal } from "./refusals.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** Retry of the build or of the download of `run`. It shows `back` again, or the page of the new run. `run` does not change. */
 export function RetryButton({
   capabilities,
+  strings,
   org,
   run,
   name,
   label,
   back,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   /** The number of the run. */
@@ -38,7 +42,10 @@ export function RetryButton({
         icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
         onClick={() => {
           setError(null);
-          void retry.submit({ run, back }, { onError: (refused) => setError(textErrorsParser.parse(refused).text) });
+          void retry.submit(
+            { run, back },
+            { onError: (refused) => setError(textOfRefusal(strings, textErrorsParser.parse(refused).text)) },
+          );
         }}
         loading={retry.pending}
         {...(label == null ? {} : { "aria-label": label })}

@@ -46,7 +46,7 @@ async fn member(
             StatusCode::NOT_FOUND,
             "aula-cloud does not know this narration URL. Make a new one with make_narration_url.",
         ),
-        Speaker::Unavailable => later(&app.server.try_again().to_string()),
+        Speaker::Unavailable => later(&app.server.issuer_is_down().to_string()),
     };
     Ok(Err(refused))
 }

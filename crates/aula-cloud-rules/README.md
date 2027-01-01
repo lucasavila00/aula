@@ -26,7 +26,7 @@ Its API has no table, no transaction, no page and no path of the web app. A sent
 | --- | --- | --- |
 | `Role`, `Right` | Which role has which right: one table | The policies of Cedar |
 | `drafts`: `DraftState`, `is_draft`, `is_behind`, `first_build`, with the sentences for the agent that pushed, and `NO_DRAFT` | What a draft is, when it needs the newest version, and when its first build starts. Also what a person reads when the project has no such draft. The git + build server acts on it, and the frontend server says it to a person or an agent | The state of a pull request of GitHub, "behind" too |
-| `publish`: `not_publishable`, `NotPublishable` | When a person can publish a draft, and each reason why not, with its text. The page of the draft and the tool `draft` show it, the git + build server asks again at the publish, and git uses the same texts | The merge box of a pull request of GitHub |
+| `publish`: `not_publishable`, `DraftRefusal` | When a person can publish a draft, and each reason why not. The page of the draft and the tool `draft` show it, the git + build server asks again at the publish, and git gives the same reasons | The merge box of a pull request of GitHub |
 | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
 | `RunState`, `Visibility`, `DownloadCaptions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows, which a page or a tool has too | The enums of a schema |
 | `one_line` | A name is one line. The frontend server makes the name of an organization, a project or a draft so, and the git server each value in the message of a version | |

@@ -5,16 +5,14 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_rules::drafts::{DraftState, NO_DRAFT};
+use aula_cloud_rules::drafts::DraftState;
 use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed};
 use aula_cloud_rules::one_line;
-use aula_cloud_rules::publish::NotPublishable;
+use aula_cloud_rules::publish::DraftRefusal;
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository, Version};
 use crate::repositories::{Repositories, RepositoryError};
-
-const DRAFT_MOVED: &str = "the draft has a new revision: review it, then publish it";
 
 /// A publish that a person asks for.
 pub struct NewVersion<'a> {
@@ -59,28 +57,25 @@ impl Repositories {
         publish: &NewVersion<'_>,
     ) -> Result<(), RepositoryError> {
         let NewVersion { draft, commit, .. } = *publish;
-        let refused = |reason: &str| Err(RepositoryError::Refused(reason.to_owned()));
+        let refused = |why| Err(RepositoryError::Refused(why));
         let _turn = self.turn();
         let repository = self.existing(repository)?;
         let git = Git::In(&repository.folder);
         let refs = repository.refs()?;
         if head(&refs, draft)? != commit {
-            return refused(DRAFT_MOVED);
+            return refused(DraftRefusal::Moved);
         }
         if refs.closed(draft, commit).is_some() {
-            return refused(&NotPublishable::Closed.to_string());
+            return refused(DraftRefusal::Closed);
         }
         let versions = repository.versions_in(&refs)?;
         if let Some(newest) = repository.version_to_add_in(commit, &versions)? {
-            return refused(&NotPublishable::Missing(number(newest.number)?).to_string());
+            return refused(DraftRefusal::Missing { version: number(newest.number)? });
         }
         let squashed = repository.squashed_since(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.
         if squashed.is_empty() {
-            return Err(RepositoryError::Refused(format!(
-                "the draft has no change since version {}: ask your agent to change it, then publish it",
-                versions.len()
-            )));
+            return refused(DraftRefusal::NoChange { version: number(versions.len())? });
         }
         let version = versions.len() + 1;
         let tree = git.run(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], "")?;
@@ -101,7 +96,7 @@ impl Repositories {
         if let Err(error) = moved {
             // A push of the draft came between: say so.
             if head(&repository.refs()?, draft)? != commit {
-                return refused(DRAFT_MOVED);
+                return refused(DraftRefusal::Moved);
             }
             return Err(error.into());
         }
@@ -188,14 +183,13 @@ impl Repositories {
         draft: &str,
         commit: &CommitId,
     ) -> Result<(), RepositoryError> {
-        const MOVED: &str = "the draft has a new revision: load its page again";
-        let refused = |reason: &str| Err(RepositoryError::Refused(reason.to_owned()));
+        let refused = |why| Err(RepositoryError::Refused(why));
         let _turn = self.turn();
         let repository = self.existing(repository)?;
         let git = Git::In(&repository.folder);
         let refs = repository.refs()?;
         if head(&refs, draft)? != commit {
-            return refused(MOVED);
+            return refused(DraftRefusal::Moved);
         }
         if refs.closed(draft, commit).is_some() {
             return Ok(());
@@ -214,7 +208,7 @@ impl Repositories {
         );
         if let Err(error) = moved {
             if head(&repository.refs()?, draft)? != commit {
-                return refused(MOVED);
+                return refused(DraftRefusal::Moved);
             }
             return Err(error.into());
         }
@@ -222,9 +216,8 @@ impl Repositories {
     }
 
     fn existing(&self, repository: &RepositoryId) -> Result<Repository, RepositoryError> {
-        self.read(repository)?.ok_or_else(|| {
-            RepositoryError::Refused("the repository of this project is missing".to_owned())
-        })
+        self.read(repository)?
+            .ok_or_else(|| io::Error::other("the repository of this project is missing").into())
     }
 
     /// The bytes of the commit of `main` of a publish.
@@ -268,11 +261,11 @@ fn write_commit(git: &Git<'_>, object: &str) -> io::Result<CommitId> {
 /// The head of a draft that is not published.
 fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, RepositoryError> {
     if let Some((version, _)) = refs.published(draft) {
-        return Err(RepositoryError::Refused(
-            NotPublishable::Published(number(version)?).to_string(),
-        ));
+        return Err(RepositoryError::Refused(DraftRefusal::Published {
+            version: number(version)?,
+        }));
     }
-    refs.draft(draft).ok_or_else(|| RepositoryError::Refused(NO_DRAFT.to_owned()))
+    refs.draft(draft).ok_or_else(|| RepositoryError::Refused(DraftRefusal::NoDraft))
 }
 
 /// The number of a version, as the rules have it.

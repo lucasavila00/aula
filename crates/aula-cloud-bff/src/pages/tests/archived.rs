@@ -419,18 +419,23 @@ async fn an_archived_project_refuses_only_new_work() {
     assert_eq!(known, all);
     let answer = async |person: &str, action: &str, body: &Value| {
         let (status, page) = install.act_of(person, action, body.clone()).await;
-        let said = page["props"]["message"].as_str().unwrap_or_default();
-        (status, json!(said.replace("acme/finance", "finance")))
+        let said = page["props"]["refusal"].to_string();
+        (status, said.replace("acme/finance", "finance"))
     };
-    let no_project = (StatusCode::NOT_FOUND, json!(NO_PROJECT));
+    let no_project = Refusal::NoProject { address: "finance".to_owned() };
+    let no_project = (StatusCode::NOT_FOUND, json!(no_project).to_string());
     // The answer for a project or a run that does not exist.
     let none = |body: &Value| match &body["run"] {
         Value::Null => no_project.clone(),
-        run => (StatusCode::NOT_FOUND, json!(format!("there is no run {run}{NO_RUN}"))),
+        run => {
+            let why = Refusal::NoRun { run: run.as_i64().unwrap() };
+            (StatusCode::NOT_FOUND, json!(why).to_string())
+        }
     };
+    let archived = json!(Refusal::Archived { project: "acme/finance".to_owned() }).to_string();
     for (action, body, is_new_work) in &writes {
         let (status, page) = install.act(action, body.clone()).await;
-        assert_eq!(page.to_string().contains(ARCHIVED), *is_new_work, "{action}: {page}");
+        assert_eq!(page.to_string().contains(&archived), *is_new_work, "{action}: {page}");
         if !is_new_work && *action != "run/retry" && *action != "draft/close" {
             assert_eq!(status, StatusCode::SEE_OTHER, "{action}: {page}");
         }
@@ -445,8 +450,7 @@ async fn an_archived_project_refuses_only_new_work() {
             continue;
         }
         let (status, why) = answer("bruno", action, &no_address(body)).await;
-        let why = why.as_str().unwrap().replace("missing", "finance");
-        assert_eq!((status, json!(why)), no_project, "{action}");
+        assert_eq!((status, why.replace("missing", "finance")), no_project, "{action}");
     }
     // The run ended, so the two change nothing.
     let ended = json!({ "run": build, "back": "/" });

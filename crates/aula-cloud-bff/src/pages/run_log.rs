@@ -3,8 +3,9 @@
 //! Who can open the page of the run can read it, and no one else. The code of a video can write a line: each answer
 //! has a type that is not HTML, and tells the browser to keep it.
 
-use aula_cloud_contract::{RunLog, RunPath};
-use aula_inertia::{Reply, failure, fault};
+use crate::answer::Reply;
+use aula_cloud_contract::{Refusal, RunLog, RunPath};
+use aula_inertia::{failure, fault};
 use axum::Json;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -33,7 +34,7 @@ pub async fn lines(
 
 async fn lines_of(view: &View, path: &RunPath, query: Option<&str>) -> Result<Response, Reply> {
     let after = parameter(query, "after").unwrap_or_else(|| "0".to_owned());
-    let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
+    let wrong = |_| failure(StatusCode::BAD_REQUEST, Refusal::WrongRequest);
     let after = after.parse().map_err(wrong)?;
     // The run is read before its log: with an end, the log has each line.
     let (_, run) = runs::at(view, path).await?;

@@ -6,7 +6,7 @@
 //! are in `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    CardDraft, ChatCard, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
+    CardDraft, ChatCard, PLAYER_FILE, PlayerPath, Refusal, Shown, VideoParagraph, Watched,
 };
 use aula_cloud_store::records::ShownBuild;
 use aula_contract::{Start, Writing};
@@ -191,8 +191,8 @@ pub async fn linked(
     let Some(member) = server.member(&org, person).await? else { return no_video() };
     Ok(match VideoAt::read(server, &of, &member.reader()).await? {
         Ok(at) => Ok((member, at)),
-        Err(None) => return no_video(),
-        Err(Some(why)) => Err(format!("{link} is not a link of a video of this app: {why}")),
+        Err(Refusal::NoVideo) => return no_video(),
+        Err(why) => Err(format!("{link} is not a link of a video of this app: {why}")),
     })
 }
 

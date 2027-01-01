@@ -80,6 +80,7 @@ function DownloadStateCell({
       {!isWaiting(row) && state.kind !== "ready" && rights.includes("export") && (
         <span className="flex flex-wrap items-center gap-2">
           <RetryButton
+            strings={strings}
             capabilities={capabilities}
             org={org}
             run={run}
@@ -87,7 +88,12 @@ function DownloadStateCell({
             back={url}
           />
           {state.kind === "run" && state.state === "failed" && (
-            <AskAgent capabilities={capabilities} prompt={downloadPrompt({ org, address }, row)} place="state" />
+            <AskAgent
+              capabilities={capabilities}
+              strings={strings}
+              prompt={downloadPrompt(strings, { org, address }, row)}
+              place="state"
+            />
           )}
         </span>
       )}

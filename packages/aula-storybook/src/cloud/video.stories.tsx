@@ -130,7 +130,7 @@ export const NewIssueNoText = withVideo(video, {
       of={video}
       mode={modeOf(globals)}
       post={async (_action, _params, _body, options) => {
-        options?.onError?.({ text: "Write what must change." } satisfies TextErrors);
+        options?.onError?.({ text: { code: "noText" } } satisfies TextErrors);
       }}
     />
   ),

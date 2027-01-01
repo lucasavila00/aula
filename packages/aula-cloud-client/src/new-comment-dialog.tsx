@@ -8,6 +8,7 @@ import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts"
 import type { SentenceOf, VideoProps } from "./generated/contract.ts";
 import { type Field, ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import { SentencePicker } from "./sentence-picker.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The sentence of a new comment, on the page of its video. */
 interface OnSentence extends Omit<Parameters<typeof SentencePicker>[0], "paragraphs"> {
@@ -24,12 +25,14 @@ function selected({ video: { localId, paragraphs }, at }: OnSentence): SentenceO
 
 export function NewCommentDialog({
   capabilities,
+  strings,
   draft: { org, address, branch, commit },
   on,
   open,
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
+  readonly strings: CloudStrings;
   readonly draft: {
     readonly org: string;
     readonly address: string;
@@ -47,6 +50,7 @@ export function NewCommentDialog({
   return (
     <ReasonDialog
       capabilities={capabilities}
+      strings={strings}
       textKey={{ kind: "comment", org, address, branch, linkId: on?.video.linkId }}
       title="Comment on the draft"
       label="Comment"

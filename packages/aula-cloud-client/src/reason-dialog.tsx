@@ -8,7 +8,9 @@ import { type ComponentProps, type FormEvent, type ReactNode, useId, useRef, use
 
 import type { TextsCapability } from "./capabilities.ts";
 import { textErrorsParser, type TopBarData } from "./generated/contract.ts";
+import { textOfRefusal } from "./refusals.ts";
 import { keyOf, subjectOf, type TextBox } from "./texts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The text box of a dialog. */
 export const useField = () => useRef<HTMLTextAreaElement>(null);
@@ -40,6 +42,7 @@ export const ONLY_COMMENTS = { ...ONLY_ISSUES, only: ["comments", "otherOpenComm
  * project while the person writes. */
 function TextForm({
   capabilities,
+  strings,
   textKey,
   id,
   label,
@@ -47,7 +50,7 @@ function TextForm({
   pending,
   onSend,
   onTaken,
-}: Pick<ComponentProps<typeof ReasonDialog>, "textKey" | "label" | "pending" | "onSend"> & {
+}: Pick<ComponentProps<typeof ReasonDialog>, "strings" | "textKey" | "label" | "pending" | "onSend"> & {
   readonly capabilities: Capabilities<TextsCapability>;
   readonly id: string;
   readonly field: Field;
@@ -76,7 +79,7 @@ function TextForm({
       onCancel: notTaken,
       onError: (refused) => {
         notTaken();
-        setError(textErrorsParser.parse(refused).text);
+        setError(textOfRefusal(strings, textErrorsParser.parse(refused).text));
         field.current?.focus();
       },
     });
@@ -103,6 +106,7 @@ function TextForm({
 
 export function ReasonDialog({
   capabilities,
+  strings,
   textKey,
   title,
   label,
@@ -116,6 +120,7 @@ export function ReasonDialog({
   children,
 }: {
   readonly capabilities: Capabilities<TextsCapability>;
+  readonly strings: CloudStrings;
   /** What the text is about: the box has the text that the person wrote there and did not send. */
   readonly textKey: TextBox;
   readonly title: string;
@@ -162,6 +167,7 @@ export function ReasonDialog({
               <TextForm
                 key={subjectOf(textKey)}
                 capabilities={capabilities}
+                strings={strings}
                 textKey={textKey}
                 id={form}
                 label={label}
@@ -172,7 +178,7 @@ export function ReasonDialog({
               />
             </div>
           </LayerDialog.Body>
-          <LayerDialog.Actions dismissLabel="Cancel">
+          <LayerDialog.Actions dismissLabel={strings.names.cancel}>
             <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
               {action}
             </LayerDialog.Action>

@@ -1,20 +1,14 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about the voices and the music, about an issue, about a comment on a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about the voices and the music, about an issue, about a comment on a draft, and about a
+// draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
+// The catalogs have the texts (ui-catalog/en-prompts.ts).
+import { fill } from "aula-ui/ui-catalog";
+import type { Finding } from "aula-contract";
 
 import type { BranchProps, Comment, DownloadRow, ProjectPath, RunRow } from "./generated/contract.ts";
-import type { Finding } from "aula-contract";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 import { textOfSpans } from "./sentence-cut.ts";
-
-/** What a prompt names. */
-export interface PromptOf {
-  /** The project, in quotes, with its id in code mode. */
-  readonly project: string;
-  /** The playlist or the video, in quotes. A video has its playlist too. */
-  readonly it: string;
-  /** The last video of the playlist, in quotes. */
-  readonly last: string;
-}
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** Two ways to do one thing, and what is true of each. */
 export interface Ways {
@@ -25,8 +19,6 @@ export interface Ways {
 /** The dialog of a prompt. */
 export interface PromptText {
   readonly title: string;
-  /** What the person must know before they give the prompt to the agent. */
-  readonly description?: string | null | undefined;
   /** What the person changes in the prompt, when a part of it is an example. */
   readonly example?: string | null | undefined;
   /** The two ways in which the agent can do it: a table with a column for each. */
@@ -36,272 +28,159 @@ export interface PromptText {
   readonly text: string;
 }
 
-/** An item of a menu, and its dialog. `Names` is what its text names. */
-export interface Prompt<Names = PromptOf> extends Omit<PromptText, "text"> {
+/** An item of a menu, and its dialog. */
+export interface Prompt extends PromptText {
   readonly item: string;
-  readonly text: (names: Names) => string;
 }
 
 /** A name in a prompt. A name that has a curly quote or a line break is a JSON string, so its end is
  * clear. */
 export const quoted = (name: string): string => (/[“”\p{Cc}]/u.test(name) ? JSON.stringify(name) : `“${name}”`);
 
-export const PLAYLIST_PROMPTS: readonly Prompt[] = [
-  {
-    item: "Rename",
-    title: "Rename a playlist",
-    example: "Change “New name” to the name that you want.",
-    text: ({ project, it }) => `In the aula-cloud project ${project}, rename ${it} to “New name”. Show me the draft.`,
-  },
-  {
-    item: "Change the order of the videos",
-    title: "Change the order of the videos",
-    example: "Change this to the order that you want.",
-    text: ({ project, it, last }) =>
-      `In the aula-cloud project ${project}, make ${last} the first video of ${it}. Show me the draft.`,
-  },
-  {
-    item: "Add a video",
-    title: "Add a video",
-    example: "Change “strong passwords” to your subject.",
-    text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, add a video about strong passwords to ${it}. Show me the draft.`,
-  },
-  {
-    item: "Remove the playlist",
-    title: "Remove a playlist",
-    text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, remove ${it} and all its videos. Show me the draft.`,
-  },
-];
+/** The project in a prompt, with its address in code mode. */
+export const promptProject = ({ prompts }: CloudStrings, name: string, address: string | null | undefined): string =>
+  address == null ? quoted(name) : fill(prompts.projectAt, { project: quoted(name), address });
+
+/** The video in a prompt: with its playlist, or with the commit of its build. */
+export function promptVideo(
+  { prompts }: CloudStrings,
+  title: string,
+  of?: { readonly playlist: string } | { readonly commit: string } | null | undefined,
+): string {
+  const video = quoted(title);
+  if (of == null) return fill(prompts.video, { video });
+  return "playlist" in of
+    ? fill(prompts.videoOfPlaylist, { video, playlist: quoted(of.playlist) })
+    : fill(prompts.videoAtCommit, { video, commit: of.commit });
+}
+
+/** `prompts` with the names in their texts. */
+const withNames = (prompts: readonly Prompt[], names: Readonly<Record<string, string>>): readonly Prompt[] =>
+  prompts.map((prompt) => ({ ...prompt, text: fill(prompt.text, names) }));
+
+/** The items of the menu of a playlist. `last` is the title of its last video. */
+export function playlistPrompts(
+  { prompts: { playlist: of } }: CloudStrings,
+  { project, playlist, last }: { readonly project: string; readonly playlist: string; readonly last: string },
+): readonly Prompt[] {
+  return withNames([of.rename, of.order, of.add, of.remove], {
+    project,
+    playlist: quoted(playlist),
+    last: quoted(last),
+  });
+}
+
+/** What the prompts about one video name: `promptProject` and `promptVideo`. */
+export interface VideoNames {
+  readonly project: string;
+  readonly it: string;
+}
 
 /** The prompt that makes the MP4 file of a video. The agent chooses where: METHOD.md of aula-method, "Share", has the same rule
  * and its reasons. */
-export const DOWNLOAD_VIDEO = {
-  item: "Download video",
-  title: "Download video",
-  ways: {
-    names: ["On the agent's computer", "On aula-cloud"],
-    facts: [
-      { name: "Size", values: ["Up to 4K", "Up to 1080p, 60 frames a second"] },
-      {
-        name: "Needs",
-        values: ["ffmpeg and the source of the project. For 4K, 8 GB of memory or more", "Nothing"],
-      },
-      {
-        name: "Voices",
-        values: ["Each voice of the video", "Each voice of the video"],
-      },
-    ],
-  },
-  options: [
-    "Burned-in subtitles: always in the picture, for social media",
-    "No subtitles",
-    "4K: only on the agent's computer",
-    "A smaller file: 720p, or 30 frames a second",
-    "Another voice of the video",
-  ],
-  text: ({ project, it }: Pick<PromptOf, "project" | "it">) =>
-    [
-      `In the aula-cloud project ${project}, make the MP4 file of ${it}. Choose where to make it:`,
-      "1. Look at your computer: its memory, and if ffmpeg is there.",
-      "2. With 8 GB of memory or more, and ffmpeg: clone the project and run aula export. For a voice of the server, make a narration URL with the tool make_narration_url, and run aula export with it.",
-      "3. With less memory, or no ffmpeg: use the tool export of aula-cloud.",
-      "4. Only your computer can make 4K, with --resolution 2160. In ~/.config/aula/config.jsonc, set limits.maxMemoryGigabytes to 8 or more, from the memory that your computer has: with no setting, aula uses 4. When your computer cannot make 4K, tell me why, and ask me before you make a smaller file.",
-      "5. Tell me which of the two you used, and give me the file or its link.",
-    ].join("\n"),
-} satisfies Prompt;
+export function downloadVideo({ prompts: { download } }: CloudStrings, { project, it }: VideoNames): Prompt {
+  const { item, title, onComputer, onCloud, size, needs, voices, options, text } = download;
+  const fact = (of: typeof size): Ways["facts"][number] => ({ name: of.name, values: [of.onComputer, of.onCloud] });
+  const ways: Ways = { names: [onComputer, onCloud], facts: [fact(size), fact(needs), fact(voices)] };
+  return { item, title, ways, options, text: fill(text, { project, it }) };
+}
 
-export const VIDEO_PROMPTS: readonly Prompt[] = [
-  {
-    item: "Rename",
-    title: "Rename a video",
-    example: "Change “New name” to the name that you want.",
-    text: ({ project, it }) => `In the aula-cloud project ${project}, rename ${it} to “New name”. Show me the draft.`,
-  },
-  {
-    item: "Change something in the video",
-    title: "Change something in a video",
-    example: "Change “make its first chapter shorter” to what you want.",
-    text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, change ${it}: make its first chapter shorter. Show me the draft.`,
-  },
-  {
-    item: "Change the narrator",
-    title: "Change the narrator of a video",
-    example: "Change “George” to the voice that you want. Your agent can list the voices.",
-    text: ({ project, it }) =>
-      `In the aula-cloud project ${project}, change the narrator of ${it} to “George”. Show me the draft.`,
-  },
-  DOWNLOAD_VIDEO,
-  {
-    item: "Remove the video",
-    title: "Remove a video",
-    text: ({ project, it }) => `In the aula-cloud project ${project}, remove ${it}. Show me the draft.`,
-  },
-];
+/** The items of the menu of a video. */
+export function videoPrompts(strings: CloudStrings, { project, it }: VideoNames): readonly Prompt[] {
+  const { ofVideo } = strings.prompts;
+  const names = { project, it };
+  return [
+    ...withNames([ofVideo.rename, ofVideo.change, ofVideo.narrator], names),
+    downloadVideo(strings, names),
+    ...withNames([ofVideo.remove], names),
+  ];
+}
 
-/** The step that lets the person hear the files of a command. */
-const OPEN_SOUNDS =
-  "Open the index.html of that folder for me: it plays the sounds. If you cannot open a page on my computer, give me the sound files.";
-
-/** What the person changes in a prompt about one video. */
-const YOUR_VIDEO = "Change “My video” to the name of your video.";
-
-/** The prompts of the page Narration: to hear the voices, the narration and the music. The agent makes the sounds on its
- * computer. */
-export const SOUND_PROMPTS: readonly Prompt<{ readonly org: string }>[] = [
-  {
-    item: "Hear all the voices",
-    title: "Hear all the voices",
-    text: ({ org }) =>
-      [
-        "Let me hear all the voices of aula-cloud.",
-        "1. Get the voices and their prices with the tool voices of aula-cloud.",
-        `2. Make a narration URL of the organization ${org} with the tool make_narration_url.`,
-        "3. For each language of the voices, say one phrase in this language: npx -y @beff/aula-cli@latest speak <out> --text <phrase> --speech-server <url>, with --narrator <voice> for each voice of the language. <out> is a new folder for each language.",
-        `4. Do this for each language. ${OPEN_SOUNDS}`,
-        "5. Tell me the price of one minute of each voice.",
-      ].join("\n"),
-  },
-  {
-    item: "Choose a voice for a video",
-    title: "Choose a voice for a video",
-    example: YOUR_VIDEO,
-    text: ({ org }) =>
-      [
-        `In the aula-cloud organization ${org}, help me to choose the voice of the video “My video”.`,
-        "1. Clone its project and read its script.",
-        "2. Get the voices with the tool voices of aula-cloud, and choose the ones that fit the video.",
-        "3. Make a narration URL with the tool make_narration_url.",
-        "4. Say some sentences of the video in these voices: aula speak <out> --video <id> <chapter>:<line> --speech-server <url>, with --narrator <voice> for each voice. <out> is a new folder outside the project.",
-        `5. ${OPEN_SOUNDS}`,
-        "6. Tell me which voice you prefer and why, and the price of each one.",
-        "7. When I choose a voice, make it the narrator of the video in a draft, and show me the draft.",
-      ].join("\n"),
-  },
-  {
-    item: "Hear the narration of a video",
-    title: "Hear the narration of a video",
-    example: YOUR_VIDEO,
-    text: ({ org }) =>
-      [
-        `In the aula-cloud organization ${org}, let me hear each sentence of the video “My video” by itself.`,
-        "1. Clone its project. For a voice of the server, make a narration URL with the tool make_narration_url.",
-        "2. Speak the sentences: aula speak <out> --video <id>, with --speech-server <url> for a voice of the server. <out> is a new folder outside the project.",
-        `3. ${OPEN_SOUNDS}`,
-        "4. I tell you which words sound wrong. Give each one its exact sounds, as reference/narration.md of the method says, and speak its sentence again with <chapter>:<line>.",
-        "5. When all the words sound correct, show me the draft.",
-      ].join("\n"),
-  },
-  {
-    item: "Choose the music",
-    title: "Choose the music of a video",
-    example: YOUR_VIDEO,
-    text: ({ org }) =>
-      [
-        `In the aula-cloud organization ${org}, help me to choose the music of the video “My video”.`,
-        "1. Clone its project and read its script. Read what each music track is good for: aula music.",
-        "2. Make a sound file of each track: aula music <out> --seed <the seed of the video>. <out> is a new folder outside the project.",
-        `3. ${OPEN_SOUNDS}`,
-        "4. Tell me which track you prefer and why. If I want another mix of a track, make some with other seeds.",
-        "5. When I choose one, write its track and its seed into the video in a draft, and show me the draft.",
-      ].join("\n"),
-  },
-];
+/** The prompts of the page Narration of the organization `org`: to hear the voices, the narration and the music. The agent makes
+ * the sounds on its computer. */
+export const soundPrompts = ({ prompts: { sounds } }: CloudStrings, org: string): readonly Prompt[] =>
+  withNames([sounds.voices, sounds.choose, sounds.narration, sounds.music], { org });
 
 /** The prompt about an open issue. */
-export const issuePrompt = (
+export function issuePrompt(
+  { prompts: { issue } }: CloudStrings,
   { org, address }: ProjectPath,
   { id, text, paragraph }: Issue,
   /** Whether the video still has the paragraph of the issue. */
-  said: "in the video" | "gone",
-): PromptText => {
-  const where = `on the sentence ${quoted(paragraph)}${said === "gone" ? ", which the video does not have any more" : ""}`;
+  said: "inVideo" | "gone",
+): PromptText {
+  const where = fill(issue[said], { sentence: quoted(paragraph) });
   return {
-    title: "Ask your agent about this issue",
-    text: [
-      `In the aula-cloud project with the address ${org}/${address}, do what the issue ${id} asks.`,
-      `The issue is ${quoted(text)}, ${where}.`,
-      "Make the change in a draft. Then add the issue to the list of the draft with the tool fixes.",
-      "Keep the issues that the list already has. Show me the draft.",
-    ].join(" "),
+    title: issue.title,
+    text: fill(issue.text, { address: `${org}/${address}`, id, text: quoted(text), where }),
   };
-};
+}
 
 /** What the comment of the prompt is on. */
-function onWhat(place: Comment["place"]): string {
-  if (place == null) return "on the whole draft";
-  const sentence = `on the sentence ${quoted(place.paragraph)} of the video ${quoted(place.title)}`;
-  if (place.says == null || place.says.kind === "same") return sentence;
-  const now = place.says.kind === "gone" ? "does not say any more" : `says as ${quoted(textOfSpans(place.says.after))}`;
-  return `${sentence}, which revision ${String(place.says.revision)} ${now}`;
+function onWhat({ prompts: { comment } }: CloudStrings, place: Comment["place"]): string {
+  if (place == null) return comment.onDraft;
+  const at = { sentence: quoted(place.paragraph), video: quoted(place.title) };
+  if (place.says == null || place.says.kind === "same") return fill(comment.onSentence, at);
+  const { revision } = place.says;
+  return place.says.kind === "gone"
+    ? fill(comment.gone, { ...at, revision })
+    : fill(comment.changed, { ...at, revision, now: quoted(textOfSpans(place.says.after)) });
 }
 
 /** The prompt about an open comment on a draft. */
-export const commentPrompt = (
+export function commentPrompt(
+  strings: CloudStrings,
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   { id, text, place }: Comment,
-): PromptText => ({
-  title: "Ask your agent about this comment",
-  text: [
-    `In the aula-cloud project with the address ${org}/${address}, do what the comment ${id} on the draft ${branch} asks.`,
-    `The comment is ${quoted(text)}, ${onWhat(place)}.`,
-    "Read its answers with the tool comments. Correct the draft and push.",
-    "Then close the comment with the tool answer, with the commit that you pushed.",
-    "If you cannot do it, answer the comment and tell me.",
-  ].join(" "),
-});
+): PromptText {
+  const { comment } = strings.prompts;
+  const names = { address: `${org}/${address}`, id, branch, text: quoted(text), where: onWhat(strings, place) };
+  return { title: comment.title, text: fill(comment.text, names) };
+}
+
+/** What `notReadyPrompt` is about. */
+export type NotReadyOf =
+  | { readonly kind: "draft"; readonly branch: string; readonly number: number }
+  | { readonly kind: "version"; readonly number: number };
 
 /** The prompt about a draft or a version whose videos could not be prepared. The errors are for the agent, so it reads
  * them with a tool. */
-export const notReadyPrompt = (
+export function notReadyPrompt(
+  { prompts: { notReady } }: CloudStrings,
   { org, address }: Pick<ProjectPath, "org" | "address">,
-  of:
-    | { readonly kind: "draft"; readonly branch: string; readonly number: number }
-    | { readonly kind: "version"; readonly number: number },
-): PromptText => {
-  const it =
-    of.kind === "draft"
-      ? `the revision ${String(of.number)} of the draft ${of.branch}`
-      : `version ${String(of.number)}`;
-  const where = of.kind === "draft" ? "in the draft" : "in a new draft";
-  return {
-    title: `Ask your agent about this ${of.kind}`,
-    text: [
-      `In the aula-cloud project with the address ${org}/${address}, the build of ${it} failed.`,
-      `Read its errors with the tool ${of.kind === "draft" ? "draft" : "project"}. Correct them ${where} and push it.`,
-      "Then show me the draft.",
-    ].join(" "),
-  };
-};
+  of: NotReadyOf,
+): PromptText {
+  const { title, text } = notReady[of.kind];
+  return { title, text: fill(text, { ...of, address: `${org}/${address}` }) };
+}
 
 /** The prompt about a download whose file could not be made. */
-export const downloadPrompt = (
+export function downloadPrompt(
+  { prompts: { ofDownload } }: CloudStrings,
   { org, address }: Pick<ProjectPath, "org" | "address">,
   { id, run, title }: Pick<DownloadRow, "id" | "run" | "title">,
-): PromptText => ({
-  title: "Ask your agent about this download",
-  text: [
-    `In the aula-cloud project with the address ${org}/${address}, the run ${String(run)} of the download ${String(id)} failed. It makes the MP4 file of the video ${quoted(title)}.`,
-    "Read its errors with the tool errors, and tell me the cause.",
-    "If the video is the cause, correct it in a draft and show me the draft. If not, make the file again with the tool retry.",
-  ].join(" "),
-});
+): PromptText {
+  const names = { address: `${org}/${address}`, run, id, video: quoted(title) };
+  return { title: ofDownload.title, text: fill(ofDownload.text, names) };
+}
 
-/** The prompt about a run that failed. */
-export const runPrompt = (
+/** The prompt about a run that failed. The errors are those of the build, in English. */
+export function runPrompt(
+  { prompts: { run: of } }: CloudStrings,
   { org, address, run, step }: Pick<RunRow, "org" | "address" | "run" | "step">,
   errors: readonly Finding[],
-): PromptText => ({
-  title: "Ask your agent about this run",
-  text: [
-    `In the aula-cloud project with the address ${org}/${address}, run ${String(run)} failed${step == null ? "" : ` at ${step}`}.`,
-    "Correct these errors in its draft, or in a new draft when it is published, and push it. Then show me the draft.",
-    ...errors.map((error) => {
-      const file = findingFile(error);
-      const place = [findingPlace(error), file == null ? null : `(${file})`].filter((part) => part != null).join(" ");
-      return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
-    }),
-  ].join("\n"),
-});
+): PromptText {
+  const names = { address: `${org}/${address}`, run };
+  return {
+    title: of.title,
+    text: [
+      step == null ? fill(of.failed, names) : fill(of.failedAt, { ...names, step }),
+      of.text,
+      ...errors.map((error) => {
+        const file = findingFile(error);
+        const place = [findingPlace(error), file == null ? null : `(${file})`].filter((part) => part != null).join(" ");
+        return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
+      }),
+    ].join("\n"),
+  };
+}

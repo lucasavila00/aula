@@ -930,7 +930,7 @@ fn publish_refusals() {
     let none = "the project has no such draft";
     refused("three", &first, none);
     refused("--all", &first, none);
-    let moved = "the draft has a new revision: review it, then publish it";
+    let moved = "the draft has a new revision: load its page again";
     refused("two", &first, moved);
     assert_eq!(site.state(), before);
 
@@ -1268,7 +1268,7 @@ fn two_publishes_at_the_same_time() {
             };
             assert_eq!(site.at(archive), Some(reviewed.clone()));
         } else {
-            let moved = "the draft has a new revision: review it, then publish it";
+            let moved = "the draft has a new revision: load its page again";
             assert_eq!(results[0], Err(moved.to_owned()));
             assert!(site.archives(&draft, "published").is_empty());
             assert_eq!(results[1], Ok(()));

@@ -40,7 +40,7 @@ const branch = (
 );
 const menu = (title: string) => (
   <RowPart>
-    <MoreMenu name={title}>
+    <MoreMenu label={`More about ${title}`}>
       <DropdownMenu.Item>Retry</DropdownMenu.Item>
     </MoreMenu>
   </RowPart>

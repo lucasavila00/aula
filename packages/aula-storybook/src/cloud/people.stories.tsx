@@ -64,7 +64,7 @@ export const AddsWithNoAccount: Story = {
       props={args}
       post={async (_action, _params, _body, options) => {
         options?.onError?.({
-          email: "Nobody with this email has signed in. Ask them to sign in first, then add them.",
+          email: { code: "noAccount" },
         } satisfies AddMemberErrors);
       }}
     />

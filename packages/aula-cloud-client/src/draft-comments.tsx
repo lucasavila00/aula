@@ -79,6 +79,7 @@ function useWriting(
       <ReasonDialog
         {...words}
         capabilities={capabilities}
+        strings={strings}
         textKey={{ kind, org, address, branch, comment: about.comment.id }}
         pending={answer.pending || change.pending}
         open={open}
@@ -234,7 +235,7 @@ export function DraftComments({
     // The comment went to the other option.
     () => list.current?.querySelector<HTMLElement>("[aria-selected=true]"),
   );
-  const prompt = usePromptDialog(capabilities);
+  const prompt = usePromptDialog(capabilities, strings);
   const { words } = search;
   const placeIn = (comment: Comment): Feedback["place"] =>
     below == null ? placeOf(comment) : placeBelow(comment, comment.open, below.video);
@@ -265,7 +266,7 @@ export function DraftComments({
     });
     const askAgent = {
       name: "Ask agent",
-      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment)),
+      onClick: () => prompt.ask(commentPrompt(strings, { org, address, branch }, comment)),
     };
     const changes = rights.includes("closeComment");
     const items = comment.open
@@ -362,6 +363,7 @@ export function DraftComments({
       {dialog}
       <NewCommentDialog
         capabilities={capabilities}
+        strings={strings}
         draft={{ org, address, branch, commit: watched }}
         open={starting}
         onOpenChange={setStarting}

@@ -14,6 +14,7 @@ import { addMemberErrorsParser, knownEmailsParser, type PersonRow, type Role } f
 import { jsonAt } from "./json-answer.ts";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
+import { textOfRefusal } from "./refusals.ts";
 import { SaveSelect } from "./save-select.tsx";
 import { type ListSearch, withQuery } from "./use-list-search.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
@@ -79,7 +80,7 @@ export function AddPerson({
       {
         onSuccess: () => change(false),
         onError: (refused) => {
-          setError(addMemberErrorsParser.parse(refused).email);
+          setError(textOfRefusal(strings, addMemberErrorsParser.parse(refused).email));
           field.current?.focus();
         },
       },
@@ -224,7 +225,7 @@ function PersonItem({
         )}
         {removable && (
           <span className="ml-auto flex-none">
-            <MoreMenu name={email}>
+            <MoreMenu label={`More about ${email}`}>
               <DropdownMenu.Item variant="danger" onClick={() => setAsks(true)}>
                 Remove
               </DropdownMenu.Item>

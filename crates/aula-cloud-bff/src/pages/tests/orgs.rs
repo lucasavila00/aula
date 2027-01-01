@@ -808,8 +808,8 @@ async fn a_transfer_makes_another_member_the_owner() {
     let after = [row("ana", "admin", Some("ana")), row("bruno", "owner", Some("ana"))];
     assert_eq!(roles().await, after);
     let (status, page) = give("ana", "ana").await;
-    let why = "The role Owner is necessary to transfer the organization. The owner of the organization can transfer it.";
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
+    let why = Refusal::from(Right::TransferOrg);
+    assert_eq!((status, &page["props"]["refusal"]), (StatusCode::FORBIDDEN, &json!(why)));
 
     // The database has one owner of an organization, whatever the code does.
     let two = sqlx::raw_sql("UPDATE members SET role = 'owner' WHERE person = 'ana'");
@@ -941,7 +941,7 @@ async fn an_admin_adds_a_person_who_signed_in() {
     };
     let refused = async |email: &str| {
         let (_, page) = add(email, "reader").await;
-        page["props"]["errors"]["email"].as_str().unwrap_or_default().to_owned()
+        page["props"]["errors"]["email"].clone()
     };
 
     // An email has no upper case. The person is a member at once.
@@ -952,13 +952,12 @@ async fn an_admin_adds_a_person_who_signed_in() {
         (&row["email"], &row["role"], &row["roleSet"]["person"]),
         (&json!("carl@example.com"), &json!("admin"), &json!(ANA))
     );
-    let member = "carl@example.com is a member. Change the role in the list.";
+    let member = json!(Refusal::IsMember { email: "carl@example.com".to_owned() });
     assert_eq!(refused("CARL@example.com").await, member);
     assert_eq!(add("carl@example.com", "owner").await.0, StatusCode::BAD_REQUEST);
 
     // Dora signs in first.
-    let unknown = "Nobody with this email has signed in. Ask them to sign in first, then add them.";
-    assert_eq!(refused("dora@example.com").await, unknown);
+    assert_eq!(refused("dora@example.com").await, json!(Refusal::NoAccount));
     install.sign_in("dora").await;
     assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin"]);
     assert_eq!(add("dora@example.com", "writer").await, there);

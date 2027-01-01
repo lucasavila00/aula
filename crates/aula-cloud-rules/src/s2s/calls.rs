@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::publish::DraftRefusal;
 use crate::s2s::contract::Contract;
 
 /// A call: a `POST` with the JSON of this type. The answer is the JSON of `Answer`.
@@ -40,8 +41,8 @@ calls! {
     Tree: "/tree" => Option<Vec<FolderEntry>>,
     Paths: "/paths" => Option<Vec<String>>,
     ChangesOf: "/changes" => CodeChanges,
-    Publish: "/publish" => Result<(), String>,
-    CloseDraftCall: "/close-draft" => Result<(), String>,
+    Publish: "/publish" => Result<(), DraftRefusal>,
+    CloseDraftCall: "/close-draft" => Result<(), DraftRefusal>,
 }
 
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.

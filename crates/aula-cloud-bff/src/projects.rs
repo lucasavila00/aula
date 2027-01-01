@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use aula_cloud_contract::AddressRefusal;
+use aula_cloud_contract::{AddressRefusal, Refusal};
 use aula_cloud_rules::Visibility;
 use aula_cloud_rules::s2s::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
@@ -22,17 +22,17 @@ use crate::answer::Failure;
 use crate::roles::{Allowed, Member, Reader};
 use crate::server::Server;
 
-/// The text for a person or an agent that asked for `address`, when they can read no project there.
+/// Why an agent cannot read a project at `address`.
 pub fn no_project(address: &str) -> String {
-    format!("there is no project {address}")
+    Refusal::NoProject { address: address.to_owned() }.to_string()
 }
 
 /// Why an archived project takes no new work: a push, an issue, a comment or a change of its settings (ADR 83). Only these four
 /// ask it.
-pub fn takes_new_work(project: &Project) -> Result<(), String> {
+pub fn takes_new_work(project: &Project) -> Result<(), Refusal> {
     match project.archived {
         None => Ok(()),
-        Some(_) => Err(format!("the project {} is archived", project.path())),
+        Some(_) => Err(Refusal::Archived { project: project.path() }),
     }
 }
 
