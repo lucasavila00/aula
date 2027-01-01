@@ -1,5 +1,7 @@
 # Prove and correct
 
+repolice is a linter for patterns in the code that a program cannot find. As with each linter, a real finding is corrected, also when no person sees the result.
+
 A cheap agent suspects places of one package. You prove each place and correct it, or you close it. You work in your own branch and worktree. The message that sends you here names the package (a folder), its pairs with the numbers of the places to do, and the branch that has the suspicions.
 
 A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rules/<name of the rule>.md`, and the suspicions are in `repolice/suspicions/<pair>.json`. The first place has the number 1.
@@ -27,7 +29,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 
    **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then close the place. Close it too when the correction copies code.
 
-4. With no proof, close the place. A place with a proof is corrected, also when no person sees the result: repolice corrects the code. `why` says what the code does:
+4. With no proof, close the place. `why` says what the code does:
 
    ```sh
    repolice close <pair> <place> '<why>'
