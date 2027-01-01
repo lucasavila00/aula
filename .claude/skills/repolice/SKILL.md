@@ -1,6 +1,6 @@
 ---
 name: repolice
-description: Does one role of repolice, the linter for patterns in the code that no program can find (the rules of repolice/rules). Use it when a person asks for repolice, for example "/repolice suspect" or "/repolice review".
+description: Does one role of repolice, the linter whose rules are free-form text (repolice/rules). Use it when a person asks for repolice, for example "/repolice suspect" or "/repolice review".
 argument-hint: "suspect|review [model, max agents, packages]"
 ---
 

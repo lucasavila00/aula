@@ -1,11 +1,11 @@
 # How to start repolice
 
-repolice is a linter for patterns in the code that no program can find, such as code in the wrong package. Only agents use it: they compare the code with the rules in `repolice/rules/`. You send an agent a message that starts a run, and you see only pull requests and GitHub issues.
+repolice is a linter. Its rules are free-form text, so a model does the matching. The rules are in `repolice/rules/`, for example "the role of a package decides what is in it". It checks the packages that changed. You send the message that starts a run, and you get pull requests and GitHub issues.
 
 It must show only real work:
 
 - **A real problem** is corrected in a pull request. When that is much work, you get an issue: a report, which can wait.
-- **A wrong result** is a defect of repolice. The run stops, and you get a pull request that corrects the rule or the prompt.
+- **A wrong result** is a defect of the linter. The run stops, and you get a pull request that corrects the rule or the prompt.
 
 ## 1. Start the search
 

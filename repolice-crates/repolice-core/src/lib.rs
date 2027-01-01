@@ -1,8 +1,8 @@
 //! # What it is
 //!
-//! The decisions of a code review by agents, as plain functions: a first agent suspects places of a package, and a second
-//! one checks each place, and says if it is wrong or reported. It knows the words of a review: rule, package, pair, place,
-//! suspicion, outcome.
+//! The state of a linter whose rules are free-form text, as plain functions: a first agent gives places of a package that can
+//! break a rule, and a second one checks each place, and says if it is wrong or reported. It knows the words of a review:
+//! rule, package, pair, place, suspicion, outcome.
 //!
 //! # What it refuses
 //!

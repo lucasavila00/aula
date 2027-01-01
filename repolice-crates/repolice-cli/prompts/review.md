@@ -1,6 +1,6 @@
 # Review
 
-repolice is a linter for patterns in the code that no program can find. A cheap agent suspected places of one package. You check each place, and do what the table says:
+repolice is a linter. Its rules are free-form text, so a model does the matching. A cheap model gave places of one package that can break a rule. You check each place, and do what the table says:
 
 | What you find | What you do |
 | --- | --- |
@@ -14,7 +14,7 @@ The message that sends you here names the package (a folder), its pairs with the
 
 A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rules/<name of the rule>.md`, and the suspicions are in `repolice/suspicions/<pair>.json`. The first place has the number 1.
 
-**Each step costs the same as all your steps before it.** So read only what you need: not the code of `repolice`, not the outcomes of other packages, no history of git. Put searches that do not depend on each other in one command. Run the tests of the packages that you change one time, when the correction is ready. The push and CI do the full checks.
+**Each step costs the same as all your steps before it.** So read only what you need: not the code of `repolice`, not the outcomes of other packages, no history of git. Put searches that do not depend on each other in one command. Run the tests of the packages that you change one time, when the correction is ready. Do not run the full checks yourself, such as `pnpm check:static`: the push runs them.
 
 1. Take the suspicions into your worktree. Do not commit this copy: the other role commits it.
 

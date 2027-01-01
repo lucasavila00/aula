@@ -4,8 +4,11 @@
 
 ## What it is
 
-The program `repolice`: a linter for patterns in the code that no program can find. An example is code in the wrong
-package: the README of a package says what it refuses, and only a reader sees that the code does it.
+The program `repolice`: a linter. Its rules are free-form text, so a model does the matching, one rule and one package at a
+time. It checks the packages that changed, and the result is a pull request or an issue. An example of a rule: the
+README of a package says what it refuses, and the code must not do it.
+
+The program knows the words of a repository: git, a workspace, a rule, a package.
 
 **The goal is that it shows only real work:** places where somebody must correct the code. So the work on repolice goes
 into the rules and into [`suspect.md`](prompts/suspect.md), and never into a list of results to ignore:
@@ -15,12 +18,9 @@ into the rules and into [`suspect.md`](prompts/suspect.md), and never into a lis
 - A wrong place is a defect of repolice. The run stops, and the rule or the prompt is corrected. A rule that needs one
   exception after the other is made narrower or deleted.
 
-Agents of AI read the code, one rule and one package at a time. The program knows the words of a repository: git, a
-workspace, a rule, a package.
-
 ## What it refuses
 
-- **An agent.** To start the agents here looks right, but the program has no AI. The AI that starts the run reads
+- **A model.** To start the agents here looks right, but the program calls no model. The agent that starts the run reads
   [`prompts/run.md`](prompts/run.md), and starts one agent for each line of `repolice todo`.
 - **A setting for a rule.** A rule says in its own text what it is about.
 - **A copy of what git, cargo and pnpm know.** A package is a workspace member, and the hashes are those of git.
@@ -30,8 +30,8 @@ workspace, a rule, a package.
 It is a program, so it exports no Rust. Only agents, and their scripts, use its commands and read its files. A person sees
 only a pull request or an issue of GitHub.
 
-An agent can be wrong each time. So a suspicion only says where to look, and the second agent checks it before code
-changes. The work has two roles. Two AIs can do them at the same time, each one in its own checkout, because each role
+A model can be wrong each time. So a suspicion only says where to look, and the second agent checks it before code
+changes. The work has two roles. Two runs can do them at the same time, each one in its own checkout, because each role
 writes only its own folder:
 
 | Role | Who | Prompt | Claude | GLM | It writes |
@@ -76,7 +76,7 @@ are the pair `crates/list/errors`. Its files are `repolice/suspicions/crates/lis
 `repolice/outcomes/crates/list/errors.json`, and only the program adds to them. All commands read the rules and the
 packages of the last commit. The role "suspect" refuses changes with no commit.
 
-The message `/repolice suspect` or `/repolice review` in Claude Code or OpenCode tells an agent to start a run. Free text
+The message `/repolice suspect` or `/repolice review` in Claude Code or OpenCode starts a run. Free text
 after it is an instruction for the run, such as the model or the number of agents. The agent then reads
 [`prompts/run.md`](prompts/run.md).
 It needs no script of a tool: each AI that can start an agent with a prompt and a model can run repolice. A tool that has

@@ -1,6 +1,6 @@
 # Suspect
 
-repolice is a linter for patterns in the code that no program can find. It must show only real work: code that somebody must correct. You check one rule against one package. The message that sends you here names the rule (a file), the package (a folder) and their pair.
+repolice is a linter. Its rules are free-form text, so a model does the matching. It must show only real work: code that somebody must correct. You match one rule against one package. The message that sends you here names the rule (a file), the package (a folder) and their pair.
 
 **You must be right, and not complete.** Another agent corrects each place that you give. A wrong place stops the full run, until somebody corrects repolice. An empty list is a good answer.
 
