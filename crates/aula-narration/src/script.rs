@@ -149,10 +149,10 @@ pub struct ScriptCue {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct CueSay {
     /// Its first word in the cue.
-    pub word: u32,
+    word: u32,
     /// Its place in the chapter.
     #[ts(type = "Location")]
-    pub place: Location,
+    place: Location,
 }
 
 /// The text of one sentence, for each voice.

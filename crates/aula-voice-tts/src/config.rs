@@ -58,7 +58,7 @@ impl Setting {
 /// The keys of config.json's `student_config` that the engine has as constants, with the engine's
 /// value. `vocab_size` and `head_blocks` are not here: the engine takes them from the tensors, and
 /// [`check`] checks them against the weight file's header.
-pub(crate) const SETTINGS: &[(&str, Setting)] = &[
+const SETTINGS: &[(&str, Setting)] = &[
     ("channels", Setting::Number(CHANNELS as f64)),
     ("heads", Setting::Number(HEADS as f64)),
     ("feedforward", Setting::Number(FEEDFORWARD as f64)),
@@ -176,7 +176,7 @@ const G2PS: [G2p; 3] = [G2p::AulaEn, G2p::AulaPt, G2p::AulaEs];
 
 impl G2p {
     /// Its name: the value of `g2p` in the settings of a model.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             G2p::AulaEn => "aula-en",
             G2p::AulaPt => "aula-pt",
@@ -187,7 +187,7 @@ impl G2p {
 
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
-pub(crate) const NOT_USED: &[&str] = &[
+const NOT_USED: &[&str] = &[
     "aperiodic_bias",
     "dropout",
     "duration_labels",

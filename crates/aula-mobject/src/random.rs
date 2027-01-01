@@ -9,7 +9,7 @@ pub fn next(state: u32) -> (u32, f64) {
     (a, f64::from(t ^ (t >> 14)) / 4_294_967_296.0)
 }
 
-/// A generator from a seed: each call of [`Random::next`] gives the next number.
+/// A generator from a seed: each call of `Random::next` gives the next number.
 pub struct Random(u32);
 
 impl Random {
@@ -31,7 +31,7 @@ impl Random {
     }
     /// The next number, from 0 to 1 (below 1).
     #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> f64 {
+    pub(crate) fn next(&mut self) -> f64 {
         let (state, x) = next(self.0);
         self.0 = state;
         x

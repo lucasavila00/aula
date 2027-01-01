@@ -18,7 +18,7 @@ fn longer(best: Option<PaceStretch>, next: PaceStretch) -> Option<PaceStretch> {
 impl Chapter {
     /// The render pass: for each paragraph that the narrator counted, the words that it spoke,
     /// the seconds of its speech and its `paragraph` item.
-    pub(crate) fn paragraph_words(&self) -> Vec<(usize, f64, Option<Location>)> {
+    fn paragraph_words(&self) -> Vec<(usize, f64, Option<Location>)> {
         self.written
             .paragraphs
             .iter()

@@ -649,7 +649,7 @@ pub struct NarrationPath {
 #[ts(optional_fields = nullable)]
 pub struct SearchQuery {
     /// The text of the search. The browser searches: it has all the items.
-    pub q: Option<String>,
+    q: Option<String>,
 }
 
 /// The query of a list in pages.
@@ -675,9 +675,9 @@ pub struct CursorQuery {
 #[ts(optional_fields = nullable)]
 pub struct ProjectsQuery {
     /// The text of the search. The browser searches: it has all the items.
-    pub q: Option<String>,
+    q: Option<String>,
     /// Absent: `active`. Only an organization admin can see the archived ones: each other person gets the active ones.
-    pub view: Option<ProjectView>,
+    view: Option<ProjectView>,
     /// Only for a person with no sign-in. The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the
     /// first page.
     pub cursor: Option<String>,
@@ -696,9 +696,9 @@ pub enum ProjectView {
 #[ts(optional_fields = nullable)]
 pub struct DraftsQuery {
     /// The text of the search. The browser searches: it has all the items.
-    pub q: Option<String>,
+    q: Option<String>,
     /// The state of the drafts. Absent: `open`.
-    pub view: Option<DraftState>,
+    view: Option<DraftState>,
 }
 
 /// The query of the page of a draft.
@@ -707,11 +707,11 @@ pub struct DraftsQuery {
 #[ts(optional_fields = nullable)]
 pub struct DraftQuery {
     /// Absent: `changes`.
-    pub tab: Option<PageTab>,
+    tab: Option<PageTab>,
     /// The text of the search of the comments. The browser searches: it has all of them.
-    pub comments_q: Option<String>,
+    comments_q: Option<String>,
     /// Which comments. Absent: `open`.
-    pub comments_view: Option<IssueView>,
+    comments_view: Option<IssueView>,
 }
 
 /// The query of the page of a version.
@@ -719,7 +719,7 @@ pub struct DraftQuery {
 #[ts(optional_fields = nullable)]
 pub struct VersionQuery {
     /// Absent: `changes`.
-    pub tab: Option<PageTab>,
+    tab: Option<PageTab>,
 }
 
 /// A tab of the page of a draft or of a version. The page shows **Changes** for a tab that it does not have.
@@ -770,9 +770,9 @@ pub struct RevisionVideoQuery {
     /// Where the video starts, as in [`VideoQuery`].
     pub at: Option<String>,
     /// The text of the search of the comments. The browser searches: it has all of them.
-    pub comments_q: Option<String>,
+    comments_q: Option<String>,
     /// Which comments. Absent: `open`.
-    pub comments_view: Option<IssueView>,
+    comments_view: Option<IssueView>,
 }
 
 /// The query of the page of the activity.

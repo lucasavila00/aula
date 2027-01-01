@@ -300,9 +300,9 @@ pub struct PictureLayer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoopLayer {
     /// The clock of the loop, in [`Scene::clocks`]; its rate is `RATE_LOOP`.
-    pub clock: u32,
+    pub(crate) clock: u32,
     /// The segments of the three points, in time order: no `partial` and no `border-fill`.
-    pub segments: Vec<Segment>,
+    segments: Vec<Segment>,
 }
 
 /// An area of the light or of the focus of the camera ([`aula_mobject::camera_effect`]): the sampler
@@ -311,9 +311,9 @@ pub struct LoopLayer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AreaLayer {
     /// The effect.
-    pub effect: CameraEffect,
+    pub(crate) effect: CameraEffect,
     /// The segments of the area, in time order.
-    pub segments: Vec<Segment>,
+    segments: Vec<Segment>,
 }
 
 /// What a layer draws.
@@ -331,7 +331,7 @@ pub enum Content {
 
 impl Content {
     /// The segments of the layer, in time order.
-    pub fn segments(&self) -> &[Segment] {
+    pub(crate) fn segments(&self) -> &[Segment] {
         match self {
             Content::Shape(shape) => &shape.segments,
             Content::Picture(picture) => &picture.segments,
@@ -389,7 +389,7 @@ pub struct Layer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Picture {
     /// The SHA-256 of the bytes of `file`.
-    pub hash: [u8; 32],
+    pub(crate) hash: [u8; 32],
     /// The file, with its size in pixels (of an SVG: its own size).
     pub file: Rc<ImageFile>,
 }
@@ -412,13 +412,13 @@ impl Picture {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AmbientMotionKey {
     /// The time.
-    pub at: f64,
+    pub(crate) at: f64,
     /// Where the centre of the frame goes, in pixels.
-    pub position: [f64; 2],
+    pub(crate) position: [f64; 2],
     /// The scale of the content.
-    pub scale: f64,
+    pub(crate) scale: f64,
     /// The ease to the next key: `x1`, `y1`, `x2`, `y2`.
-    pub ease: [f64; 4],
+    pub(crate) ease: [f64; 4],
 }
 
 /// A rectangle of the scene that the camera or the zoomed display shows, in the pixels of the full picture.
@@ -426,11 +426,11 @@ pub struct AmbientMotionKey {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     /// Its centre.
-    pub centre: [f32; 2],
+    pub(crate) centre: [f32; 2],
     /// Its width.
     pub width: f32,
     /// Its height.
-    pub height: f32,
+    pub(crate) height: f32,
 }
 
 impl View {
@@ -446,9 +446,9 @@ impl View {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewKey {
     /// The progress of the segment where the view is this one.
-    pub at: f64,
+    pub(crate) at: f64,
     /// The view.
-    pub view: View,
+    pub(crate) view: View,
 }
 
 /// How a view moves in a segment ([`ViewSegment`]). The centre, the width and the height go on a line.
@@ -478,7 +478,7 @@ pub enum ViewKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewSegment {
     /// The time.
-    pub from: f64,
+    pub(crate) from: f64,
     /// How the view moves.
     pub kind: ViewKind,
 }
@@ -537,9 +537,9 @@ pub struct Scene {
 #[derive(Clone, Default)]
 pub(crate) struct Outlines {
     /// The words of the outlines, one after another (the form of [`crate::binary`]).
-    pub(crate) words: Vec<u32>,
+    words: Vec<u32>,
     /// Where each outline starts in `words`, and the end of the last.
-    pub(crate) starts: Vec<u32>,
+    starts: Vec<u32>,
     /// The outlines of each hash of their words.
     index: HashMap<u64, Vec<u32>>,
     /// The words of the outline being made.

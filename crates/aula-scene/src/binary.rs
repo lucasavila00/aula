@@ -6,9 +6,9 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 32 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, the seconds of the fade at the end (`f64`, two words, 0 for no fade), then the offset of each section |
-//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, [`LIGHT`], [`FOCUS`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
+//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, `LIGHT`, `FOCUS`, [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in (`NO_LOOP` for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
-//! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
+//! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows (`PictureRef::reach`, 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
 //! | segments | the segments of the layers, then those of the camera frame, then those of the small frame of the zoomed camera. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent (`TIME` for the time), the rate (`RATE_LOOP` for the clock of a loop), `a` and `b` (`f64`) |
@@ -79,17 +79,17 @@ pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
 /// A layer flag: a member of the zoomed display ([`Space::ZoomedMember`]).
-pub(crate) const ZOOMED_MEMBER: u32 = 4;
+const ZOOMED_MEMBER: u32 = 4;
 /// A layer flag: the zoomed display ([`Space::ZoomedDisplay`]).
-pub(crate) const ZOOMED_DISPLAY: u32 = 8;
+const ZOOMED_DISPLAY: u32 = 8;
 /// A layer flag: an area of the light of the camera ([`crate::scene::AreaLayer`]).
-pub const LIGHT: u32 = 16;
+const LIGHT: u32 = 16;
 /// A layer flag: an area of the focus of the camera.
-pub const FOCUS: u32 = 64;
+const FOCUS: u32 = 64;
 /// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
 pub const LOOP: u32 = 32;
 /// The loop layer of a layer that is in no loop.
-pub const NO_LOOP: u32 = u32::MAX;
+pub(crate) const NO_LOOP: u32 = u32::MAX;
 /// The kinds of the segments.
 pub mod kind {
     /// One placed outline and one paint.
@@ -563,17 +563,17 @@ pub struct LayerRef {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// [`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, [`LIGHT`], [`FOCUS`] and [`LOOP`].
+    /// [`FIXED_IN_FRAME`], [`PICTURE`], `ZOOMED_MEMBER`, `ZOOMED_DISPLAY`, `LIGHT`, `FOCUS` and [`LOOP`].
     pub flags: u32,
     /// The cap and the join of a shape (`cap | join << 8`), the picture of a picture layer, or the
     /// clock of a loop layer.
-    pub extra: u32,
+    pub(crate) extra: u32,
     /// Its first segment.
     pub first: u32,
     /// Its number of segments.
     pub segments: u32,
     /// The loop layer that it is in, or [`NO_LOOP`].
-    pub parent: u32,
+    pub(crate) parent: u32,
 }
 
 impl LayerRef {
@@ -607,13 +607,13 @@ pub struct SegmentRef {
     /// The word where its data starts.
     pub data: u32,
     /// The clock of an animation.
-    pub clock: u32,
+    pub(crate) clock: u32,
     /// The rate of an animation.
-    pub rate: u32,
+    pub(crate) rate: u32,
     /// The factor of the clock.
-    pub a: f64,
+    pub(crate) a: f64,
     /// The offset of the clock.
-    pub b: f64,
+    pub(crate) b: f64,
 }
 
 /// A clock, read in place.
@@ -640,7 +640,7 @@ pub struct PictureRef<'a> {
     pub hash: &'a [u8; 32],
     /// The largest scale across and down at which the picture shows in the scene, with the ambient motion: it is never shown larger
     /// than `width × reach[0]` by `height × reach[1]` pixels of the frame. Zeros for a picture that never shows.
-    pub reach: [f64; 2],
+    pub(crate) reach: [f64; 2],
 }
 
 impl PictureRef<'_> {
@@ -777,12 +777,12 @@ impl<'a> SceneView<'a> {
     }
 
     /// The number of words.
-    pub fn words(&self) -> usize {
+    pub(crate) fn words(&self) -> usize {
         self.head[11] as usize
     }
 
     /// The number of outlines.
-    pub fn outlines(&self) -> u32 {
+    pub(crate) fn outlines(&self) -> u32 {
         self.head[14]
     }
 
@@ -822,7 +822,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The segments of the camera frame: the first one, and their number.
-    pub fn camera_frame(&self) -> (u32, u32) {
+    pub(crate) fn camera_frame(&self) -> (u32, u32) {
         (self.head[17], self.head[18])
     }
 
@@ -832,7 +832,7 @@ impl<'a> SceneView<'a> {
     }
 
     /// The segments of the small frame of the zoomed camera: the first one, and their number.
-    pub fn zoomed_frame(&self) -> (u32, u32) {
+    pub(crate) fn zoomed_frame(&self) -> (u32, u32) {
         (self.head[19], self.head[20])
     }
 

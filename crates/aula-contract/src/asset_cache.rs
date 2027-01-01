@@ -38,9 +38,9 @@ const LEAST_DAYS: u32 = 3;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CacheLimit {
     /// The size of the folder on the disk, in 10^9 bytes. When it is larger, the files that nobody used for the longest time go.
-    pub max_gigabytes: f64,
+    max_gigabytes: f64,
     /// A file that nobody used for this number of days goes.
-    pub unused_days: u32,
+    unused_days: u32,
 }
 
 impl CacheLimit {

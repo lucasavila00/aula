@@ -68,7 +68,7 @@ pub(crate) struct AmbientMotion {
 /// moves the edges most. Each half of a period is one slow move of 24 s or more, so it turns back at most once in 24 s, with no speed at the turn. The periods
 /// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`aula_mobject::SAFE_AREA`]).
-pub(crate) const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
+const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
     // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
     // second: 1.25 px a second at the left and right edges of a 1080p frame.
     AmbientMotion {
@@ -98,11 +98,11 @@ pub const EASE: [f64; 4] = [0.37, 0.0, 0.63, 1.0];
 
 /// The ease of a quarter of a sine from rest to one side: full speed at rest, no speed at the
 /// side.
-pub(crate) const EASE_OUT: [f64; 4] = [0.61, 1.0, 0.88, 1.0];
+const EASE_OUT: [f64; 4] = [0.61, 1.0, 0.88, 1.0];
 
 /// The ease of a quarter of a sine from one side back to rest: no speed at the side, full speed
 /// at rest.
-pub(crate) const EASE_IN: [f64; 4] = [0.12, 0.0, 0.39, 0.0];
+const EASE_IN: [f64; 4] = [0.12, 0.0, 0.39, 0.0];
 
 impl AmbientMotion {
     /// The ambient motion of `name`, if there is one.
@@ -123,7 +123,7 @@ impl AmbientMotion {
     /// The time, in seconds, that a sway takes from rest to its first side: a half cosine with
     /// no speed at rest. Its speed and its acceleration at the side are those of the sway that
     /// follows. 0 for the other shapes, which start at rest by themselves.
-    pub(crate) fn start(&self) -> f64 {
+    fn start(&self) -> f64 {
         if self.shape == Shape::Sway { self.period / (2.0 * 2.0_f64.sqrt()) } else { 0.0 }
     }
 

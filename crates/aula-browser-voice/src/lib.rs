@@ -95,7 +95,7 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
 
 /// The address of `len` bytes for the next call.
 #[unsafe(no_mangle)]
-pub extern "C" fn stage(len: u32) -> u32 {
+extern "C" fn stage(len: u32) -> u32 {
     with(|s| {
         s.staged = vec![0; len as usize];
         s.staged.as_ptr() as usize as u32
@@ -104,7 +104,7 @@ pub extern "C" fn stage(len: u32) -> u32 {
 
 /// Takes the staged weight file.
 #[unsafe(no_mangle)]
-pub extern "C" fn load() -> i32 {
+extern "C" fn load() -> i32 {
     with(|s| {
         let file = std::mem::take(&mut s.staged);
         let loaded = Engine::new(&file).map(|voice| s.voice = Some(voice));
@@ -114,7 +114,7 @@ pub extern "C" fn load() -> i32 {
 
 /// Speaks the staged sentence: the number of its samples.
 #[unsafe(no_mangle)]
-pub extern "C" fn speak() -> i32 {
+extern "C" fn speak() -> i32 {
     with(|s| {
         let bytes = std::mem::take(&mut s.staged);
         let list: Vec<u32> = bytes.as_chunks().0.iter().map(|n| u32::from_le_bytes(*n)).collect();
@@ -129,19 +129,19 @@ pub extern "C" fn speak() -> i32 {
 
 /// The address of the samples of the last [`speak`].
 #[unsafe(no_mangle)]
-pub extern "C" fn samples_ptr() -> u32 {
+extern "C" fn samples_ptr() -> u32 {
     with(|s| s.samples.as_ptr() as usize as u32)
 }
 
 /// The address of the message of the last error.
 #[unsafe(no_mangle)]
-pub extern "C" fn error_ptr() -> u32 {
+extern "C" fn error_ptr() -> u32 {
     with(|s| s.error.as_ptr() as usize as u32)
 }
 
 /// The length in bytes of the message of the last error.
 #[unsafe(no_mangle)]
-pub extern "C" fn error_len() -> u32 {
+extern "C" fn error_len() -> u32 {
     with(|s| s.error.len() as u32)
 }
 

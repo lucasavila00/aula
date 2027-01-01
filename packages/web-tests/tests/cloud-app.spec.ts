@@ -5960,7 +5960,7 @@ test("Info has the facts of the selected voice in a card and on the page of a vi
   const lite = card.frameLocator("iframe");
   await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   const facts = await infoOf(lite);
-  const george = "Narrator George Voice aula/george Voice version 0.0.24-george Provider aula Language en-GB";
+  const george = "Narrator George Voice aula/george Voice version 0.0.25-george Provider aula Language en-GB";
   const ofPage = facts.replace(george, "");
   expect(facts).toBe(`${george}${ofPage}`);
   expect(ofPage).toMatch(/^ aula \d+\.\d+\.\d+ Commit [\da-f]{9}$/);

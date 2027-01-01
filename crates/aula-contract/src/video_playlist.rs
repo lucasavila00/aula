@@ -67,11 +67,11 @@ impl<V> AfterVideo<V> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct VideoPlaylist<V> {
     /// Its title.
-    pub title: String,
+    pub(crate) title: String,
     /// Its videos, in order. The video of the player is one of them.
-    pub videos: Vec<V>,
+    pub(crate) videos: Vec<V>,
     /// What comes after the video of the player.
-    pub after: AfterVideo<V>,
+    pub(crate) after: AfterVideo<V>,
 }
 
 impl<V: Clone> VideoPlaylist<V> {

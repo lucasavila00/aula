@@ -368,11 +368,11 @@ impl Lets<who::CredentialHolder> for WebApp {
 
     async fn let_in(
         &self,
-        _: &who::CredentialHolder,
+        who: &who::CredentialHolder,
         _: &Request,
         _: &Params,
     ) -> Result<Let<()>, Reply> {
-        Ok(Let::new(()))
+        Ok(Let { headers: headers_of(who.0), ..Let::new(()) })
     }
 }
 
@@ -388,17 +388,21 @@ impl Lets<who::CredentialHolderInOrg> for WebApp {
         params: &Params,
     ) -> Result<Let<Option<Org>>, Reply> {
         let org = self.server.store.org(params.get("org").unwrap_or_default()).await?;
-        let headers = match who.0 {
-            Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
-            Credential::Session
-            | Credential::CardToken
-            | Credential::DownloadToken
-            | Credential::NarrationUrl
-            | Credential::Bearer
-            | Credential::ClientSecret
-            | Credential::GitToken => HeaderMap::new(),
-        };
-        Ok(Let { headers, ..Let::new(org) })
+        Ok(Let { headers: headers_of(who.0), ..Let::new(org) })
+    }
+}
+
+/// The headers of each answer to a holder of `credential`.
+fn headers_of(credential: Credential) -> HeaderMap {
+    match credential {
+        Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
+        Credential::Session
+        | Credential::CardToken
+        | Credential::DownloadToken
+        | Credential::NarrationUrl
+        | Credential::Bearer
+        | Credential::ClientSecret
+        | Credential::GitToken => HeaderMap::new(),
     }
 }
 

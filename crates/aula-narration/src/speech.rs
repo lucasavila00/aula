@@ -69,7 +69,7 @@ impl MeasuredSentence {
     /// The measures of `speech`, the same for a new speech and for its stored one. `None`: it does not have what the voice of
     /// the browser needs.
     #[must_use]
-    pub fn of(SentenceSpeech { samples, words, browser }: SentenceSpeech) -> Option<Self> {
+    pub(crate) fn of(SentenceSpeech { samples, words, browser }: SentenceSpeech) -> Option<Self> {
         let speech = browser?;
         Some(Self { words, powers: Powers::of(&stored::rounded(&samples)), speech })
     }
@@ -81,9 +81,9 @@ pub struct ModelInput {
     /// The tokens, with the pads.
     pub(crate) tokens: Vec<u32>,
     /// The words and the marks of the text, with a space between them (`TextReading::text`).
-    pub(crate) text: String,
+    text: String,
     /// For each token, the number of its word or mark in `text`, from 1, or 0 for none.
-    pub(crate) words: Vec<u32>,
+    words: Vec<u32>,
 }
 
 impl ModelInput {

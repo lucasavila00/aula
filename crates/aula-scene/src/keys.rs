@@ -24,7 +24,7 @@ use crate::scene::{Outlines, Paint, ShapeKey};
 pub(crate) const POINT_ERROR: f64 = 0.1 * std::f64::consts::FRAC_1_SQRT_2;
 /// The most that a colour channel or an opacity may be from that of the code (0 to 1): a quarter
 /// of one level of an 8-bit channel.
-pub(crate) const PAINT_ERROR: f64 = 0.001;
+const PAINT_ERROR: f64 = 0.001;
 
 /// The most that x or y of a corner of the camera frame, or of the view of the zoomed camera, may be from that
 /// of the code, in pixels: the screen shows this part larger, up to ten times in a close view, and the error with it.

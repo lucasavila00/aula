@@ -221,9 +221,9 @@ pub struct OnDraft {
 #[serde(rename_all = "camelCase")]
 pub struct OnNarrationUrl {
     /// The id of the URL.
-    pub narration_url: i64,
+    narration_url: i64,
     /// The name of the URL.
-    pub name: String,
+    name: String,
 }
 
 /// What a run makes, with its names of the time of the row.

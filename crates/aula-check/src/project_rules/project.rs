@@ -49,7 +49,7 @@ pub struct RunVideo {
     /// The place of its title in `aula.json`: that of an error of the video that no module has.
     pub place: FilePlace,
     /// The seed of its music. `None`: it has no music.
-    pub seed: Option<String>,
+    seed: Option<String>,
     /// Its own theme module.
     pub theme: Option<String>,
     /// The module of its thumbnail.
@@ -86,9 +86,9 @@ impl RunVideo {
 pub struct RunProject {
     /// The language of the narration.
     #[ts(type = "NarrationLanguage")]
-    pub language: NarrationLanguage,
+    language: NarrationLanguage,
     /// Whether each warning is an error.
-    pub warnings_are_errors: bool,
+    warnings_are_errors: bool,
     /// The path of the theme module.
     pub theme: String,
     /// The videos of the command, in the order of `aula.json`.

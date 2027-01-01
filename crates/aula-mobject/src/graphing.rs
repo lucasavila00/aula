@@ -115,7 +115,7 @@ pub fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
 
 /// The subpath through `points` with smooth handles (Manim `set_points_smoothly`: the
 /// handles of a cubic spline, open or closed).
-pub(crate) fn smooth_subpath(points: &[P]) -> Subpath {
+fn smooth_subpath(points: &[P]) -> Subpath {
     let a = points;
     let n = a.len().saturating_sub(1);
     let closed = anchors_closed(a);
@@ -260,7 +260,7 @@ pub struct NumberLineOpts {
 }
 
 /// Manim `NumberLine.get_tick_range`.
-pub(crate) fn tick_range(o: &NumberLineOpts) -> Result<Vec<f64>, String> {
+fn tick_range(o: &NumberLineOpts) -> Result<Vec<f64>, String> {
     let [x_min, mut x_max, step] = o.x_range;
     if !o.include_tip {
         x_max += 1e-6;
@@ -823,7 +823,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::color::WHITE;
 
-    pub(crate) fn opts() -> NumberLineOpts {
+    fn opts() -> NumberLineOpts {
         NumberLineOpts {
             x_range: [-7.0, 7.0, 1.0],
             length: None,

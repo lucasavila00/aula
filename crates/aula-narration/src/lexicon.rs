@@ -803,7 +803,7 @@ impl Lexicon {
     /// The parts of `text`: plain text (none), and each word of the lexicon with its sounds.
     /// The parts in order are `text`. A word in the inline form (a `pronounce` word) stays
     /// in the plain text.
-    pub(crate) fn split(&self, text: &str) -> Vec<(String, Option<String>)> {
+    fn split(&self, text: &str) -> Vec<(String, Option<String>)> {
         let mut out: Vec<(String, Option<String>)> = Vec::new();
         let mut plain = String::new();
         let mut at = 0;

@@ -26,11 +26,11 @@ pub struct SpeechKey {
     /// The samples a second of the speech: releases with another rate can use the same cache.
     rate: u32,
     /// The language of the project.
-    pub language: NarrationLanguage,
+    language: NarrationLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
     /// The version of the voice. Another text gives all the speech of the voice a new name, so it is made again.
-    pub version: String,
+    version: String,
     /// The id of the voice.
     pub voice: String,
 }

@@ -100,7 +100,7 @@ impl Display for Task {
 
 impl TaskInput {
     /// The column `kind`, and the word for a person.
-    pub const fn column(&self) -> &'static str {
+    const fn column(&self) -> &'static str {
         match self {
             Self::Build(_) => "build",
             Self::Download(_) => "download",

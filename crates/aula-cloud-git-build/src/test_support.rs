@@ -35,7 +35,7 @@ use crate::runner::{Install, client};
 #[derive(Default)]
 pub struct Shared {
     /// The files by their paths.
-    pub files: Mutex<BTreeMap<String, Vec<u8>>>,
+    pub(crate) files: Mutex<BTreeMap<String, Vec<u8>>>,
     /// The method, the path and the body of each request.
     pub requests: Mutex<Vec<String>>,
     /// The voices of the speech server. With none, it gives no list.
@@ -46,7 +46,7 @@ pub struct Shared {
     /// While it is true, the speech server does not say the cost of a sentence.
     pub hides_cost: AtomicBool,
     /// While it is true, the registry gives no tarball: the requests wait.
-    pub holds_tarballs: watch::Sender<bool>,
+    pub(crate) holds_tarballs: watch::Sender<bool>,
 }
 
 /// An install, its project and its servers.

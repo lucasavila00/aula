@@ -98,8 +98,7 @@ impl News {
 
 impl Log {
     /// The log of a new run.
-    #[expect(clippy::new_without_default, reason = "it is the log of one run")]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { news: News::default(), n: 0, size: 0, step: QUEUE.to_owned(), full: false }
     }
 

@@ -17,7 +17,7 @@ pub struct Actor<'a> {
     /// The person.
     pub person: &'a PersonId,
     /// Who did it: the person, or their agent.
-    pub platform: Platform,
+    platform: Platform,
 }
 
 impl<'a> Actor<'a> {

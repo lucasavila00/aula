@@ -21,7 +21,7 @@ use crate::units::{self, unit};
 pub(crate) struct Form {
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) name: &'static str,
-    pub(crate) pattern: &'static str,
+    pattern: &'static str,
     pub(crate) languages: &'static [Language],
     pub(crate) words: Words,
     /// The language, a written text, and its words. ` | ` is between two readings.
@@ -249,7 +249,7 @@ pub(crate) struct Found<'a> {
 
 impl<'a> Found<'a> {
     /// The part `name` of the pattern. Empty when the text does not have it.
-    pub(crate) fn part(&self, name: &str) -> &'a str {
+    fn part(&self, name: &str) -> &'a str {
         self.parts.name(name).map_or("", |part| part.as_str())
     }
 
@@ -259,13 +259,13 @@ impl<'a> Found<'a> {
 }
 
 /// A number as it is written.
-pub(crate) struct Number {
-    pub(crate) whole: u64,
-    pub(crate) decimals: Option<String>,
+struct Number {
+    whole: u64,
+    decimals: Option<String>,
     /// "point", "coma".
     mark: &'static str,
     /// It has no groups and no decimals.
-    pub(crate) plain: bool,
+    plain: bool,
 }
 
 impl Number {
@@ -306,7 +306,7 @@ impl Number {
         })
     }
 
-    pub(crate) fn words(&self, facts: &Facts, gender: Gender) -> String {
+    fn words(&self, facts: &Facts, gender: Gender) -> String {
         let Some(decimals) = &self.decimals else {
             return cardinal(self.whole, facts.language, gender);
         };
@@ -323,7 +323,7 @@ impl Number {
     }
 
     /// The noun after it is singular: "1 hour", "1,5 quilômetro".
-    pub(crate) fn is_one(&self, language: Language) -> bool {
+    fn is_one(&self, language: Language) -> bool {
         match language {
             Portuguese => self.whole < 2,
             _ => self.whole == 1 && self.decimals.is_none(),
@@ -716,7 +716,7 @@ fn range(found: &Found<'_>) -> Readings {
 }
 
 /// The words and the gender of a unit or a rate: `m/s²`, `mg/dose`.
-pub(crate) fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(String, Gender)> {
+fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(String, Gender)> {
     let language = facts.language;
     // The name of the unit is a word of the author, and no sign: "a 16 bit format".
     if let Some(unit) = unit(symbol, language)
