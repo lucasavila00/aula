@@ -422,6 +422,9 @@ fn a_number_with_no_known_noun_is_an_error() {
         ("São 2 as causas.", "2", "dois", "duas"),
         ("Foram 1.500 as vítimas.", "1.500", "mil e quinhentos", "mil e quinhentas"),
         ("A célula se divide em 2.", "2", "dois", "duas"),
+        // A noun with two genders: "o caixa" and "a caixa".
+        ("Há 200 caixas eletrônicos.", "200", "duzentos", "duzentas"),
+        ("Vieram 200 atletas.", "200", "duzentos", "duzentas"),
     ] {
         assert_eq!(
             unclear(text, Portuguese),
@@ -432,11 +435,35 @@ fn a_number_with_no_known_noun_is_an_error() {
         ("Entre las personas, 200 votaron.", "200", "doscientos", "doscientas"),
         ("Fueron 1500 las víctimas.", "1500", "mil quinientos", "mil quinientas"),
         ("El equipo 1 marca.", "1", "uno", "una"),
+        ("Hay 200 guardias.", "200", "doscientos", "doscientas"),
+        ("Los 21 guardias.", "21", "veintiún", "veintiuno"),
+        ("El 1.º llegó tarde.", "1.º", "primer", "primero"),
     ] {
         assert_eq!(
             unclear(text, Spanish),
             [(number.to_string(), format!("write \"{masculine}\" or \"{feminine}\" in words"))]
         );
+    }
+}
+
+/// The name of a law is a part of its number. With another word between them, the number is a fraction or a date too.
+#[test]
+fn a_law_has_its_name_beside_its_number() {
+    for (text, language, words) in [
+        (
+            "Lei Complementar nº 101/2000",
+            Portuguese,
+            "Lei Complementar número cento e um de dois mil",
+        ),
+        ("Decreto-Lei 200/67", Portuguese, "Decreto-Lei duzentos de sessenta e sete"),
+        ("Ley Orgánica 3/2018", Spanish, "Ley Orgánica tres de dos mil dieciocho"),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+    for (text, language) in
+        [("O decreto de ontem 200/1967.", Portuguese), ("La ley de ayer 200/1967.", Spanish)]
+    {
+        assert_eq!(read(text, language).unwrap_err()[0].text, "200/1967", "{text}");
     }
 }
 
@@ -462,6 +489,14 @@ fn the_text_gives_the_gender() {
         ),
         ("21 o 22 años, a la 1", Spanish, "veintiuno o veintidós años, a la una"),
         ("200 mil personas", Spanish, "doscientas mil personas"),
+        ("os 200 caixas eletrônicos", Portuguese, "os duzentos caixas eletrônicos"),
+        ("as 200 caixas de leite", Portuguese, "as duzentas caixas de leite"),
+        (
+            "los 200 guardias y las 200 guardias",
+            Spanish,
+            "los doscientos guardias y las doscientas guardias",
+        ),
+        ("el 1.º capítulo, el 1.º de mayo", Spanish, "el primer capítulo, el primero de mayo"),
     ] {
         assert_eq!(says(text, language), words);
     }

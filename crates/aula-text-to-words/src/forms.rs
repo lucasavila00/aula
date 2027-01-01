@@ -16,7 +16,7 @@ use crate::marks::{
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
-use crate::unclear::{self, REFUSED};
+use crate::unclear::{self, REFUSED, Why};
 use crate::units::{self, unit};
 
 /// One form of a written text.
@@ -85,7 +85,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("year with a prefix", r"(?P<w>{YEAR_PREFIX})-(?P<n>{Y})", ALL, prefixed_year, (English, "mid-1990", "mid nineteen ninety")),
     form("decade", r"(?:(?P<w>mid|early|late)-)?(?P<n>1[0-9]{2}0|20[0-9]0)s", EN, decade, (English, "1990s", "nineteen nineties")),
     form("decade", r"(?P<w>(?:mid|early|late)-|['’‘])(?P<n>[1-9]0)s", EN, decade, (English, "’90s", "nineties")),
-    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?P<mark> ?h)?", PT_ES, time, (Spanish, "9:30 h", "nueve y treinta")),
+    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?P<mark> ?h| ?[ap]\. ?m\.)?", PT_ES, time, (Spanish, "9:30 h", "nueve y treinta")),
     form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
@@ -103,7 +103,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "pp. 5–7", "pages five to seven")),
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
     form("Roman number", r"World War (?P<r>I{1,3})", EN, |found| { Ok(format!("World War {}", cardinal(found.part("r").len() as u64, English, Itself))) }, (English, "World War II", "World War two")),
-    form("law", r"(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°|núm\.) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
+    form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°|núm\.) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
     form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
 
@@ -181,6 +181,7 @@ fn expand(pattern: &str, facts: &Facts) -> String {
             first(&[facts.abbreviations, facts.last_abbreviations, facts.titles].concat()),
         ),
         ("{LABEL}", first(facts.labels)),
+        ("{LAW}", with_capitals(LAWS.split_whitespace().collect())),
         (
             "{NUMBERED}",
             with_capitals(facts.numbered.split(' ').chain(facts.lettered.split(' ')).collect()),
@@ -548,19 +549,34 @@ fn ordinals(found: &Found<'_>) -> Result<String, No> {
     let masculine = ordinal(number, language, false);
     let feminine = end == "ª" || end.ends_with('a');
     let short = matches!(number % 10, 1 | 3) && language == Spanish;
-    // "primer libro", and "el primero".
-    let noun = plain(found.next()).to_lowercase();
-    let before_noun = found.trail.is_empty()
-        && !has(found.facts.function_words, &noun)
-        && gender::of_noun(&noun, found.facts) == Some(Masculine);
     let last = masculine.rsplit(' ').next().unwrap_or("");
     let right =
         matches!(end, "º" | "ª") || end == "er" && short || last.ends_with(&end.replace('a', "o"));
     if !right {
         return unclear::ENDING.refuse(language);
     }
-    if end == "er" || end == "º" && short && before_noun {
-        return Ok(masculine.trim_end_matches('o').to_string());
+    let before_noun = masculine.trim_end_matches('o').to_string();
+    if end == "er" {
+        return Ok(before_noun);
+    }
+    // "primer libro", and "el primero".
+    let noun = plain(found.next()).to_lowercase();
+    if end == "º"
+        && short
+        && found.trail.is_empty()
+        && noun.starts_with(char::is_alphabetic)
+        && !has(found.facts.function_words, &noun)
+    {
+        return match gender::of_noun(&noun, found.facts) {
+            Some(Feminine) => Ok(masculine),
+            Some(_) => Ok(before_noun),
+            None => Err(No::Unclear(Why {
+                reason: format!(
+                    "the number is \"{before_noun}\" before a noun and \"{masculine}\" alone, and aula does not know the next word"
+                ),
+                fix: format!("write \"{before_noun}\" or \"{masculine}\" in words"),
+            })),
+        };
     }
     Ok(if feminine { ordinal(number, language, true) } else { masculine })
 }
@@ -986,13 +1002,11 @@ fn english_time(found: &Found<'_>) -> Result<String, No> {
 /// `9:30 h`, and `9:30 a.m.` in Spanish. `9:30` alone is also a ratio, a score or a verse.
 fn time(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
-    let next = found.next().to_string() + found.word(found.count as isize + 1);
-    let half = facts.language == Spanish
-        && found.trail.is_empty()
-        && ["a.m.", "p.m."].iter().any(|half| next.starts_with(half));
-    if found.part("mark").is_empty() && !half {
-        return Err(OtherForm);
-    }
+    let half = match found.part("mark").trim_start() {
+        "" => return Err(OtherForm),
+        "h" => String::new(),
+        half => format!(" {}", facts.abbreviation(half).ok_or(OtherForm)?),
+    };
     let one = |hour: &str, minutes: &str| {
         let (hour, minutes): (u64, u64) = (hour.parse().unwrap_or(0), minutes.parse().unwrap_or(0));
         let hours = cardinal(hour, facts.language, Feminine);
@@ -1005,9 +1019,9 @@ fn time(found: &Found<'_>) -> Result<String, No> {
     let first = one(found.part("h"), found.part("m"));
     let second = found.part("h2");
     Ok(if second.is_empty() {
-        first
+        first + &half
     } else {
-        format!("{first} {} {}", facts.to, one(second, found.part("m2")))
+        format!("{first} {} {}{half}", facts.to, one(second, found.part("m2")))
     })
 }
 
@@ -1210,16 +1224,16 @@ fn roman_numbers(found: &Found<'_>) -> Result<String, No> {
     Ok(out)
 }
 
+/// The names of a law, and the words between its name and its number.
+const LAWS: &str = "lei decreto decreto-lei Decreto-Lei portaria resolução emenda medida instrução súmula complementar provisória normativa \
+        federal estadual municipal constitucional ley real orden resolución directiva orgánica reglamento legislativo decreto-ley Decreto-Ley";
+
 fn law(found: &Found<'_>) -> Result<String, No> {
-    const LAWS: &str = "lei decreto decreto-lei portaria resolução emenda medida instrução súmula complementar provisória normativa \
-        federal estadual municipal constitucional ley real orden resolución directiva orgánica reglamento legislativo decreto-ley";
     let facts = found.facts;
-    if !(-3..0).any(|at| has(LAWS, &plain(found.word(at)).to_lowercase())) {
-        return Err(OtherForm);
-    }
     if found.part("y").len() == 2 && found.part("y") < "30" {
         return unclear::SHORT_YEAR.refuse(facts.language);
     }
     let label = if found.part("label").is_empty() { "" } else { "número " };
-    Ok(format!("{label}{} de {}", found.number("n")?.words(facts, Itself), year(found, "y")))
+    let number = found.number("n")?.words(facts, Itself);
+    Ok(format!("{}{label}{number} de {}", found.part("law"), year(found, "y")))
 }

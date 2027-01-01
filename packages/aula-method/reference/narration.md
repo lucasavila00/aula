@@ -121,6 +121,8 @@ The step is only for convenience: you write `$20`, and the caption shows `$20`. 
 
 In English, a number from `1000` to `2099` with no comma is a year: `in 1945`, `the 1945 elections`. Write a quantity with its comma: `1,024 files`.
 
+In Portuguese and Spanish, some numbers have a gender, which comes from the article before the number or from the noun after it: `200 casas` is "duzentas casas". A noun with two genders needs the article. `200 caixas` is an error: write `os 200 caixas`, `as 200 caixas`, or the number in words.
+
 A word of small letters is always itself. "log", "sin" and "tan" are words, and the words beside them do not change them. For a function of mathematics, write its full name: "the sine of x".
 
 A pause is `—`.

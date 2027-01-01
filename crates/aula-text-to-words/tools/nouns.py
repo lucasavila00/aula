@@ -15,7 +15,8 @@ The sources are both CC0, see NOTICE:
 - which nouns are common, and with which article: the sentences of Common Voice
 
 `OWN` is our own list: singular nouns that lessons count or measure, and the gender that people use when Wikidata has
-two ("a cor", not "o cor"). `src/gender.rs` refuses a noun that is in no list and has no clear ending.
+two ("a cor", not "o cor"). Its `?` has the nouns that people use with two genders ("o caixa" and "a caixa"), and the
+nouns of a person in "-a" ("o atleta"). `src/gender.rs` refuses a noun that is in no list and has no clear ending.
 """
 
 import collections
@@ -78,7 +79,7 @@ OWN = {
             disparate divisor doctor dolmen dosel dragón drama driver duque dátil día dólar eclipse eje
             electrón elote email embalse emblema empate enlace escalón escote español espejo espíritu
             esquema esquí estanque estrés estándar euro examen fan fantasma farol ferrocarril festín fiel
-            filete filme fin flan fotón francés frente frijol funeral fusil futbolista fósil gabán garaje
+            filete filme fin flan fotón francés frijol funeral fusil futbolista fósil gabán garaje
             gas gato gen germen gigabyte gol golf golpe gorrión grado grafeno grafo gramo guardabosques
             guion guión haz hermano hijo himen hogar holograma hombre hospital hotel hueso huevo huracán
             huésped idioma iglú imán informe ingeniero inglés inmueble interés ion ión jabalí jabón jamón
@@ -99,14 +100,14 @@ OWN = {
             tanque telegrama tema teorema terabyte textil ticket tigre timbre tobogán token tomate tonel
             tope tornillo tour traje tramo transporte tranvía traste tren tribunal trillón triángulo trote
             tráiler trámite tweet té técnico tío títere túnel uniforme valle varón vaso verbo verso viaje
-            video vidrio vientre viernes violín virgen virus volcán volumen váter vértice zapato álbum ángel
+            video vidrio vientre viernes violín virus volcán volumen váter vértice zapato álbum ángel
             ángulo árbol átomo éster ítem ómnibus órgano""",
         "F": """
             abadía abeja abogada abuela acción aceituna acera actriz aeronave aguja alarma alfombra alma
             almendra almohada alumna ambulancia ameba amiga antena apertura app araña ardilla arena arma
             arteria asamblea audiencia autopista ave avenida ayuda bacteria bailarina bala ballena banana
-            banda bandera barbilla barca base batalla batería bañera beca berenjena biblioteca bicicleta
-            billetera bisagra blusa boca boda bolsa bomba bota botella broma bufanda butaca cabeza cabra
+            banda bandera barbilla barca base batalla bañera beca berenjena biblioteca bicicleta
+            billetera bisagra blusa boca boda bolsa bomba bota botella broma bufanda butaca cabra
             cadena caja calabaza calle caloría cama camioneta camisa camiseta canasta cancha canción capa
             capilla cara caricia caries carne carrera carretera carta cartera casa catedral categoría
             catástrofe cebolla cebra ceja centésima ceremonia cereza chaqueta chica cicatriz científica
@@ -145,11 +146,16 @@ OWN = {
             tasa taza tecla tela temperatura tendencia teoría tesis tienda tierra tilde toalla tonelada
             torre torta tortilla tortuga trama tribu tuberculosis tuerca turbina táctica técnica tía unión
             uva uña vaca vacuna variable variante vecina vejez vela vena ventana vertiente vez victoria
-            villa visita vitamina viuda vivienda vocal voz vuelta vértebra víctima web yarda yema zanahoria
+            villa visita vitamina viuda vivienda vocal voz vuelta vértebra víctima yarda yema zanahoria
             zapatilla águila élite época índole ópera órbita""",
         "?": """
-            capital colega coma cometa corte cruce cólera editorial final guía margen mañana monarca moral
-            orden papa pendiente policía radio recluta""",
+            acróbata alienígena aristócrata artes atleta autócrata azteca batería belga burócrata cabeza
+            camarada capital celta centinela central cineasta colega coma cometa compatriota corte croata
+            cruce cura cólera demo demócrata editorial espía filial final frente gimnasta guardaespaldas
+            guardameta guardia guía hipócrita homicida inca indígena israelita jesuita margen mañana mecenas
+            mezzosoprano monarca moral moscovita orden papa patriota pediatra pendiente persa policía
+            psicópata psiquiatra radio recluta socialdemócrata soprano suicida tecnócrata terapeuta terminal
+            vietnamita vigía virgen web""",
     },
     "pt": {
         "M": """
@@ -188,7 +194,7 @@ OWN = {
             sanduíche sangue sapato satélite script segundo sertão servidor setor show sinal single sintoma
             sistema site slide smartphone sobrenome sofrimento software sofá sol solar som sorvete sotaque
             suporte sótão tabu tanque tapete tatu telefone telegrama telejornal tema teorema terabyte teste
-            thread tigre time tio token tom tomate toque trailer traje transporte trem tribunal tricô
+            tigre time tio token tom tomate toque trailer traje transporte trem tribunal tricô
             tridente trilhão triângulo troféu truque tubarão turbante tweet técnico tênis tíquete túnel
             uniforme urubu vagão vale varal verbo verniz verso verão videoclipe vidro vinagre violão viés
             volt volume vulcão vértice véu vídeo vírus watt xadrez xarope zíper álbum ápice ás átomo ângulo
@@ -198,7 +204,7 @@ OWN = {
             ambulância ameixa amiga amora amostra amêndoa antena análise aranha areia arma artéria atriz
             avelã avenida avó azeitona ação bactéria bagagem bailarina bala baleia banana banda bandeira
             barca barra base batalha batata bateria berinjela biblioteca bicicleta bissetriz blusa boca bola
-            bolsa bomba borboleta bota bênção cabeça cadeira cadela caixa caloria cama camada camisa
+            bolsa bomba borboleta bota bênção cabeça cadeira cadela caloria cama camada camisa
             camiseta candidata cantora capa capela carne carreira carta carteira casa catedral categoria
             catálise causa caverna cebola cena cenoura cerimônia cesta chama chamada chave chegada cicatriz
             cifra ciência classe clínica cobertura codorniz coisa colher colherada colina coluna comissão
@@ -226,7 +232,7 @@ OWN = {
             palavra palma palmeira parada parcela parede parte partida partícula parábola paróquia pastilha
             pata patente paz pedra pele pelve pensão penugem península pera perda perdiz pergunta perna
             pesquisa pessoa peça pilha pintora pintura pirâmide pista pitada planta plataforma pluma
-            polegada poltrona polícia política ponte porcentagem porta posse potência praia praça precisão
+            polegada poltrona política ponte porcentagem porta posse potência praia precisão
             pressão prima princesa prisão professora profissão proteína prova província prótese página
             quadra questão quinzena rainha raiz rata razão raça rebelião rede referência reflexão reforma
             região regra religião renda reserva residência resistência resposta reta reunião revista rima
@@ -239,8 +245,11 @@ OWN = {
             vertigem vez viagem vila visita visão vitamina vitória vizinha vogal volta voz vítima xícara
             zebra águia árvore época ópera órbita""",
         "?": """
-            cabra capital cara colega corte crescente editorial final grama guarda guia lateral lotação
-            moral papa recruta rádio segurança""",
+            aristocrata astronauta atleta belga burocrata cabra caixa capital cara celta cineasta colega
+            compatriota corte crescente croata cura democrata diplomata editorial espia final ginasta
+            grafite grama guarda guia hipócrita homicida idiota indígena internauta jesuíta lateral lotação
+            moral moscovita papa patriota pediatra personagem poliglota polícia praça recruta rádio
+            segurança soprano suicida tecnocrata terapeuta thread troglodita vietnamita""",
     },
 }
 
