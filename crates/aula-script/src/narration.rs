@@ -33,6 +33,8 @@ pub struct ScriptLine {
     /// Whether the narrator speaks it. The theme decides it for the cards ([`ScriptOptions`]), and a paragraph is always spoken. A cue
     /// that nobody speaks has a text and a time, and no words and no sentences. On its clock, [`NarrationCue::has_speech`] has the answer.
     pub spoken: bool,
+    /// The seconds that the voice needs to say a card that nobody speaks: a viewer reads it in this time. 0 for a cue that is spoken.
+    pub read_seconds: f64,
     /// Seconds of silence after it, from its last sound to the first sound of the next cue: 1 after the title and the
     /// last paragraph of a chapter, 1.5 after a heading, 1.1 after a card that nobody speaks, and the pause between paragraphs of [`ScriptOptions`] after each other one. A paragraph can have
     /// its own pause in place of these. The last cue of the video has none. The
@@ -47,11 +49,11 @@ pub struct ScriptLine {
     pub sentence_pause: f64,
 }
 
-/// Seconds of the cue of a card that nobody speaks: the card comes in and the viewer reads it.
-const SILENT_CARD: f64 = 1.4;
+/// Seconds in which a card comes in. The cue of a card that nobody speaks has these seconds, and then the time to read it
+/// ([`ScriptLine::read_seconds`]).
+const CARD_COMES_IN: f64 = 0.8;
 /// Seconds after a card that nobody speaks. The `m.card` of `@beff/aula` is gone 1.0 second after its cue ends (it holds
-/// 0.3 s, then fades out in 0.7 s), and 0.1 seconds are for the lead of the first move. So the first sound of a
-/// chapter with a silent card is 2.5 s after its start.
+/// 0.3 s, then fades out in 0.7 s), and 0.1 seconds are for the lead of the first move.
 const SILENT_CARD_PAUSE: f64 = 1.1;
 /// Seconds of silence after a heading: the card goes in 1.0 second, then 0.5 s before the first word. The first word must not
 /// come before the card is gone: if it does, the narration waits for the card.
@@ -86,7 +88,30 @@ impl ScriptLine {
     /// The cue with no pauses: [`pace`] sets them.
     fn new(text: String, words: Vec<String>, kind: CueKind) -> ScriptLine {
         let sentences = crate::sentences::sentence_starts(&aula_timing::words(&text));
-        ScriptLine { text, words, kind, spoken: true, pause: 0.0, sentences, sentence_pause: 0.0 }
+        ScriptLine {
+            text,
+            words,
+            kind,
+            spoken: true,
+            read_seconds: 0.0,
+            pause: 0.0,
+            sentences,
+            sentence_pause: 0.0,
+        }
+    }
+
+    /// The sample, at `rate` samples a second, where the speech after this card starts in its chapter. None for a cue that is spoken: its
+    /// speech has the answer.
+    #[must_use]
+    pub fn silent_card(&self, rate: f64) -> Option<i64> {
+        let clock = Clock { rate, fps: aula_timing::FPS };
+        let after = clock.samples(self.pause) - clock.samples(LEAD_MARGIN);
+        (!self.spoken).then(|| self.silence(&clock) + after)
+    }
+
+    /// The samples of the cue of this card, which nobody speaks.
+    fn silence(&self, clock: &Clock) -> i64 {
+        clock.samples(CARD_COMES_IN + self.read_seconds)
     }
 
     /// A cue that is spoken as it is written.
@@ -109,13 +134,15 @@ pub struct Text {
     pub words: Vec<String>,
     /// The pause of a paragraph that has one of its own ([`aula_timing::ParagraphText::pause`]).
     pub pause: Option<f64>,
+    /// That of a card that nobody speaks ([`ScriptLine::read_seconds`]).
+    pub read_seconds: f64,
 }
 
 impl Text {
     /// The text `text`, spoken as it is written.
     pub fn written(text: &str) -> Text {
         let words = aula_timing::words(text).into_iter().map(str::to_string).collect();
-        Text { text: text.to_string(), words, pause: None }
+        Text { text: text.to_string(), words, ..Text::default() }
     }
 
     /// The cue of a card (the title or a heading). When the narrator speaks it, it ends with a period when the written text
@@ -123,7 +150,9 @@ impl Text {
     fn card(mut self, kind: CueKind, spoken: bool) -> ScriptLine {
         self.text = self.text.trim().to_string();
         if !spoken {
-            return ScriptLine { spoken, words: vec![], sentences: vec![], ..self.line(kind) };
+            let read_seconds = self.read_seconds;
+            let (words, sentences) = (vec![], vec![]);
+            return ScriptLine { spoken, read_seconds, words, sentences, ..self.line(kind) };
         }
         if !self.text.is_empty() && !crate::sentences::ends_sentence(&self.text) {
             self.text.push('.');
@@ -238,7 +267,7 @@ pub fn narration(
     let mut before: Option<(i64, i64)> = None;
     let mut cues = Vec::new();
     for (line, speech) in lines.iter().zip(spoken) {
-        let silence = (!line.spoken).then(|| Spoken::silence(clock.samples(SILENT_CARD)));
+        let silence = (!line.spoken).then(|| Spoken::silence(line.silence(&clock)));
         let speech = silence.as_ref().unwrap_or(speech);
         let (lead, trail) = margins(speech);
         let speech_start = before.map_or(0, |(end, sound)| end.max(sound - lead));
@@ -328,16 +357,24 @@ fn chars_per_second(language: NarrationLanguage) -> f64 {
 }
 
 /// The narration of a chapter in `language` estimated from its script `lines`, without running the narrator:
-/// each cue that is spoken has the speed of the voice of the language, with its pause between two sentences, and no word times
+/// each cue has the speed of the voice of the language, a card that nobody speaks too, with its pause between two sentences, and no word times
 /// and no margins: so a chapter has the length of its narration. It is for [`estimate_seconds`] and for tests: a video has the
 /// times of a voice.
 pub fn estimate(lines: &[ScriptLine], language: NarrationLanguage) -> Narration {
     let chars_per_second = chars_per_second(language);
+    let said = |line: &ScriptLine| line.text.chars().count() as f64 / chars_per_second;
+    let lines: Vec<ScriptLine> = lines
+        .iter()
+        .map(|line| ScriptLine {
+            read_seconds: if line.spoken { 0.0 } else { said(line) },
+            ..line.clone()
+        })
+        .collect();
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
-            let seconds = line.text.chars().count() as f64 / chars_per_second + pauses;
+            let seconds = said(line) + pauses;
             Spoken {
                 samples: Clock { rate: ESTIMATE_RATE, fps: aula_timing::FPS }.samples(seconds),
                 words: None,
@@ -346,7 +383,7 @@ pub fn estimate(lines: &[ScriptLine], language: NarrationLanguage) -> Narration 
             }
         })
         .collect();
-    narration(lines, &spoken, ESTIMATE_RATE).expect("an estimate has no word starts")
+    narration(&lines, &spoken, ESTIMATE_RATE).expect("an estimate has no word starts")
 }
 
 /// The seconds of the narration of a video, from the script `chapters`: the [`estimate`] of each chapter, with 1 second or
@@ -563,10 +600,15 @@ mod tests {
 
     /// An intro with only the title, then a chapter with a heading and a paragraph, with these two options, at 1000 samples a second.
     fn cards(speak_title: bool, speak_headings: bool) -> [Narration; 2] {
-        let heading = Text::written("It runs. Then stops");
+        // A card that nobody speaks needs 1 second.
+        let silent = |text| Text { read_seconds: 1.0, ..Text::written(text) };
+        let heading = silent("It runs. Then stops");
         let chapter = Texts { heading, paragraphs: vec![Text::written("A line.")] };
         let options = ScriptOptions { speak_title, speak_headings, ..ScriptOptions::DEFAULT };
-        let chapters = script(vec![titled("A title"), chapter], options);
+        let chapters = script(
+            vec![Texts { heading: silent("A title"), paragraphs: vec![] }, chapter],
+            options,
+        );
         // A speech of 850 samples, with the margin of 150 samples before its first sound.
         let speech = |line: &ScriptLine| {
             let starts = |count: usize| Some((0..count as i64).map(|n| 150 + n).collect());
@@ -596,17 +638,17 @@ mod tests {
     }
 
     #[test]
-    fn a_card_that_is_not_spoken_has_a_time_and_no_words_and_the_first_sound_is_2_5_seconds_after_it_starts()
+    fn a_card_that_is_not_spoken_has_a_time_and_no_words_and_the_first_sound_is_1_1_seconds_after_it()
      {
         let [title, chapter] = cards(false, false);
         for card in [&title.cues[0], &chapter.cues[0]] {
-            assert_eq!((card.speech_start, card.end, card.has_speech()), (0, 1400, false));
+            assert_eq!((card.speech_start, card.end, card.has_speech()), (0, 1800, false));
             assert!(card.words.is_empty() && card.sentences.is_empty());
         }
-        assert_eq!((title.cues[0].text.as_str(), title.end), ("A title", 2500));
+        assert_eq!((title.cues[0].text.as_str(), title.end), ("A title", 2900));
         assert_eq!(chapter.cues[0].text, "It runs. Then stops");
         let first = &chapter.cues[1];
-        assert_eq!((first.words[0].start, first.has_speech()), (2500, true));
+        assert_eq!((first.words[0].start, first.has_speech()), (2900, true));
         // Each option is for its own card.
         let speech = |made: [Narration; 2]| made.map(|one| one.cues[0].has_speech());
         assert_eq!(speech(cards(true, false)), [true, false]);

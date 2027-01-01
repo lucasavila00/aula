@@ -75,7 +75,7 @@ The plan says what the video explains, and with which objects. Its two parts are
 
   | | |
   | --- | --- |
-  | The viewer | Reads it on the card while the narrator is silent: about 3.5 seconds from the last word of a chapter to the first word of the next one, with the card for 2.5 of them |
+  | The viewer | Reads it on the card while the narrator is silent: the card stays as long as the voice needs to say the heading ([the pauses](./reference/narration.md#pauses)) |
   | The story | Is complete without the headings. No sentence needs one, points to one or answers one (Scripts 9) |
   | A good heading | Says what the chapter is about in a few words, also alone in a list |
 

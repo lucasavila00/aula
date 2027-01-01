@@ -226,7 +226,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 `m.card` draws the card of the intro and those of the chapters. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
 
 - The objects of the card are ordinary objects: the card must fade them out. For an object that stays, such as a logo, call `s.addFixedInFrameMobjects(logo)`.
-- When nobody speaks the card, `heading.end` is 1.4 seconds after the start of the chapter, and the first word comes 1.1 seconds later.
+- When nobody speaks the card, `heading.end` is 0.8 seconds, in which the card comes in, plus [the time to read its text](./narration.md#the-cards). The first word comes 1.1 seconds later.
 - The card must end before the first word of the first paragraph. A later end makes the narration wait.
 - `m.chapterCard(title, kicker, theme, language)` is the picture of the default card. `kicker` is the small text above the title, or `""`. Take `theme` and `language` from `heading`.
 - On the default card, a title that is wider than two thirds of the frame is in two lines. aula chooses the break, with the rule of the captions. A title that is too long for two lines gets smaller.

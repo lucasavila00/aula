@@ -355,6 +355,52 @@ pub(crate) fn predict(
     })
 }
 
+/// The samples of the predicted speech of `words`, a sentence of a card that nobody speaks: those of [`predict`]. No text is an error
+/// here, because nobody hears it. A word that aula does not read counts as its letters and its numbers: `24/7` as `24 7`. A sentence
+/// that is too long for one call of the model is two halves. What has no sound has no samples.
+///
+/// # Errors
+///
+/// `model` has an error.
+pub(crate) fn length(
+    reader: &mut Reader<'_>,
+    words: &[String],
+    model: &mut dyn FnMut(&ModelInput) -> Result<Frames, Diagnostic>,
+) -> Result<u32, Diagnostic> {
+    let sentence = SpokenSentence { ipa: vec![], plain: String::new(), words: words.to_vec() };
+    if read(reader, &sentence).is_ok() {
+        return Ok(match predict(reader, &sentence, model)? {
+            SentenceTime::Spoken { samples, .. } => samples,
+            SentenceTime::NoPhonemes | SentenceTime::NoSpoken => 0,
+        });
+    }
+    let plain = words.iter().flat_map(|word| match reader.read(word) {
+        Ok(_) => vec![word.clone()],
+        Err(_) => letters_and_numbers(word),
+    });
+    let plain: Vec<String> = plain.collect();
+    if plain != words {
+        return length(reader, &plain, model);
+    }
+    if words.len() < 2 {
+        return Ok(0);
+    }
+    let (one, two) = words.split_at(words.len() / 2);
+    Ok(length(reader, one, model)? + length(reader, two, model)?)
+}
+
+/// The runs of letters and the runs of digits of `word`, with no sounds and no marks.
+fn letters_and_numbers(word: &str) -> Vec<String> {
+    let word = crate::lexicon::written_words(word);
+    let marks = |c: char| !c.is_alphabetic() && !c.is_ascii_digit();
+    let runs = word.split(marks).flat_map(|run| {
+        let same = |a: &char, b: &char| a.is_ascii_digit() == b.is_ascii_digit();
+        let chars: Vec<char> = run.chars().collect();
+        chars.chunk_by(same).map(String::from_iter).collect::<Vec<_>>()
+    });
+    runs.collect()
+}
+
 /// The samples of the WAV file `wav`, mono, at the rate of the video: resampled when the file has another rate.
 fn wav_samples(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
     let (rate, samples) = aula_media::speech_samples(wav).map_err(Diagnostic::error)?;

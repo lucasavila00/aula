@@ -198,7 +198,7 @@ mod tests {
         let mix = |(index, clip, light)| {
             let chapter = BedChapter::new(
                 SAMPLES,
-                ChapterPlace { index, count: 2, paragraph_before: false, silent_next: false },
+                ChapterPlace { index, count: 2, paragraph_before: false, silent_next: None },
                 [],
                 clip,
                 light,

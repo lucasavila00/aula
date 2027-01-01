@@ -3,7 +3,7 @@
 // silences are measured in the audio: a 10 ms frame is sound when its RMS level is above -50 dBFS: the quiet
 // end of a word is speech too, and the engine ends a sentence at that level. Between the paragraphs the pause
 // is 2.0 s, and between the sentences of a paragraph 1.0 s. A chapter with a silent card starts with
-// 2.5 s of silence, and a chapter ends with 1.0 s. The engine starts a sentence at -40 dBFS, and a
+// 1.9 s of silence and the time to read the card, and a chapter ends with 1.0 s. The engine starts a sentence at -40 dBFS, and a
 // soft first sound is a little above -50 dBFS before that, so a pause can be some frames of the scan shorter
 // (the test hears 1.00, 1.99 and 0.98 s).
 
@@ -106,7 +106,7 @@ test("the pauses that the viewer hears are the set pauses", { tags: ["program"],
 });
 
 test(
-  "the card of a chapter is silent for 2.5 s, 1 s after the chapter before",
+  "the card of a chapter is silent for 1.9 s and the time to read it, 1 s after the chapter before",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
@@ -124,6 +124,9 @@ test(
     const heard = silences(Float32Array.from(all), 48_000, 0.6);
     console.log(`cards: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
     expect(heard).toHaveLength(2);
-    for (const [i, set] of [2.5, 3.5].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
+    const [one = 0, two = 0] = chapters.map(([card]) => card?.readSeconds ?? 0);
+    expect(Math.min(one, two)).toBeGreaterThan(0.6);
+    for (const [i, set] of [1.9 + one, 2.9 + two].entries())
+      expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
   },
 );

@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { VideoTimes } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
@@ -43,10 +44,12 @@ async function speaking(voice: string) {
   };
   return {
     at: temp.at,
+    cwd,
     server,
     url: server.url + SECRET,
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
+    timeline: () => run(["timeline", "--video", SHORT, "--json"], null),
     check: () => run(["check", "--video", SHORT], null),
     export: (url: string | null | undefined, ...args: string[]) =>
       run(["export", path.join(out, "a.mp4"), "--video", SHORT, ...SIZE, ...args], url),
@@ -83,6 +86,52 @@ test(
     // A voice of aula needs no server.
     const own = await made.export(made.url, "--narrator", "aula/george");
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
+  },
+);
+
+/** What a test reads of `aula timeline --json`. */
+interface Timeline {
+  readonly chapters: readonly {
+    readonly items: readonly { readonly kind: string; readonly seconds: number }[];
+  }[];
+}
+
+test(
+  "a card that nobody speaks has the time of its text with each voice, and the server gets no text of it",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    const narration = `{ narrator: "${SERVER_VOICE}", speakHeadings: false }`;
+    await fs.writeFile(path.join(made.cwd, "theme.ts"), `export default { narration: ${narration} };\n`);
+    const chapter = path.join(made.cwd, "a-cup-shrinks.ts");
+    const text = await fs.readFile(chapter, "utf8");
+    /** The second of the first word of chapter 1 with the heading `heading`: of `aula timeline`, and of the site with the speech of the server. */
+    const firstWord = async (heading: string) => {
+      await fs.writeFile(chapter, text.replace("say`A cup shrinks`", `say\`${heading}\``));
+      const planned = await made.timeline();
+      expect([planned.code, planned.stderr, planned.asked]).toEqual([0, "", []]);
+      const { chapters }: Timeline = JSON.parse(planned.stdout);
+      const word = chapters[1]?.items.find(({ kind }) => kind === "say");
+      const built = await made.build(made.url);
+      expect([built.code, built.stderr]).toEqual([0, ""]);
+      expect(built.asked.filter((one) => one.includes(heading))).toEqual([]);
+      const files = [...built.files].filter(([file]) => file.startsWith("site/aula-mix/"));
+      const saved = files
+        .map(([, bytes]) => String(bytes))
+        .find((file) => file.startsWith("{") && file.includes('"cues"'));
+      const times: VideoTimes = JSON.parse(saved ?? "");
+      return [
+        word?.seconds ?? 0,
+        ((times.chapters[1]?.cues[1]?.start ?? 0) - (times.chapters[0]?.samples ?? 0)) / 48_000,
+      ];
+    };
+    const [short = 0, shortBuilt = 0] = await firstWord("Cups");
+    const [long = 0, longBuilt = 0] = await firstWord("A cup shrinks and then goes to its place");
+    expect(short).toBeGreaterThan(2.5);
+    expect(long).toBeGreaterThan(short + 1);
+    // The start of a cue has the silence before its first sound, and `aula timeline` has the frame of the word.
+    expect(Math.abs(short - shortBuilt)).toBeLessThan(0.2);
+    expect(Math.abs(long - longBuilt - (short - shortBuilt))).toBeLessThan(0.02);
   },
 );
 

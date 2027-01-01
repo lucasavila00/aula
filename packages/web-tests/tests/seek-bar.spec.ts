@@ -1,9 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Locator, Page } from "@playwright/test";
+import type { VideoTimes } from "aula-contract";
 
 import { BUFFER } from "@beff/aula-player/playback";
 import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeVoice } from "../fake-voice.ts";
+import { pageDataIn } from "../site-names.ts";
+import { FIXTURES_SITE } from "../sites.ts";
 
 // The seek bar shows the ready parts of the video and the part that the build makes now (#1025),
 // on the site of the fixtures, with a slow fake voice that the test controls: it holds each
@@ -134,26 +140,30 @@ const settled = async (): Promise<Awaited<ReturnType<typeof bar>>> => {
 const readyFrom = (parts: Span[], at: number): number =>
   parts.find((part) => part.start <= at + 1e-6 && at < part.end)?.end ?? at;
 
-/** Seconds from the start of a chapter to a place in its first word: its card is before it. */
-const CARD = 2.55;
+/** The second where each chapter of the video starts, and a second in its first word, from the times of the site. */
+const chapterTimes = (): { start: number; word: number }[] => {
+  const [mix] = Object.values(pageDataIn(join(FIXTURES_SITE, "bank-funding-and-solvency")).videos);
+  const [times = ""] = Object.values(mix?.times ?? {});
+  const { chapters }: VideoTimes = JSON.parse(readFileSync(join(FIXTURES_SITE, "aula-mix", times), "utf8"));
+  let end = 0;
+  return chapters.map(({ samples, cues }) => {
+    const start = end;
+    end += samples;
+    // A cue starts 0.15 s before its first sound.
+    return { start: start / 48_000, word: (cues[1]?.start ?? start) / 48_000 + 0.2 };
+  });
+};
 
 /** The first word of a chapter after the farthest place that was ever ready: the voice spoke none
  * of its sentences, so a seek there waits for the voice. The card before it is silent, so it is ready with no
  * voice. The last such chapter with `last`, else the first. */
 const fresh = async (last: boolean): Promise<number> => {
-  const { starts, farthest } = await page.evaluate(() => {
-    const seek = document.querySelector<HTMLInputElement>(".seek");
-    const duration = Number(seek?.max ?? 0);
-    const ticks = [...document.querySelectorAll<HTMLElement>(".ticks span")];
-    return {
-      starts: ticks.map((tick) => (Number.parseFloat(tick.style.left) / 100) * duration),
-      farthest: window.farthest,
-    };
-  });
-  const after = starts.filter((start) => start > farthest + 0.5);
+  const farthest = await page.evaluate(() => window.farthest);
+  const chapters = chapterTimes();
+  const after = chapters.filter(({ start }) => start > farthest + 0.5);
   const found = last ? after.at(-1) : after[0];
-  if (found == null) throw new Error(`no chapter after ${String(farthest)} s: ${JSON.stringify(starts)}`);
-  return found + CARD;
+  if (found == null) throw new Error(`no chapter after ${String(farthest)} s: ${JSON.stringify(chapters)}`);
+  return found.word;
 };
 
 /** Seeks to `seconds`, as the viewer does when they let go of the seek bar. */

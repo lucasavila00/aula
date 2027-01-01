@@ -115,7 +115,7 @@ export interface Theme {
     /** Whether the narrator speaks the title of the video, on its card. With `false`, the card shows the title in silence. */
     speakTitle: boolean;
     /** Whether the narrator speaks the heading of each chapter, on its card. With `false`, the card shows the heading in
-     * silence, the music rises under it, and the first sound of the chapter is 2.5 seconds after its start. */
+     * silence, the music rises under it, and the card stays as long as the voice of aula needs to say it. */
     speakHeadings: boolean;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0.35 or more. The pause is longer only when the narration waits for a move. A

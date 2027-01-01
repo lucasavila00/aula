@@ -12,6 +12,7 @@ fn cue(place: Option<Location>) -> ScriptCue {
         text: "— !".into(),
         words: vec![],
         spoken: true,
+        read_seconds: 0.0,
         kind: CueKind::Paragraph,
         place,
         pause: 0.0,

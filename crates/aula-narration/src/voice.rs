@@ -179,9 +179,9 @@ impl LiveVoice {
     ///
     /// # Errors
     ///
-    /// The G2P cannot be read. A problem of the text is in the part.
+    /// The G2P cannot be read, or the voice when nobody speaks the card of the part. A problem of the text is in the part.
     pub fn read(&self, text: &VideoText, part: usize) -> Result<ChapterScript, Diagnostic> {
-        self.reads(|model| Ok(text.read(part, &mut model.reader())))
+        self.reads(|model| text.read(part, &mut model.reader(), &mut |call| self.frames(call)))
     }
 
     /// Does `work` with the text model.
@@ -245,14 +245,16 @@ impl LiveVoice {
     ///
     /// As [`Self::speech`].
     pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let lengths = |call: &ModelInput| {
-            self.runs(|VoiceModel(engine)| {
-                let rate = engine.rate();
-                let frames = engine.durations(&call.tokens, &call.options());
-                let tokens = frames.map_err(|error| failed(&error))?.to_vec();
-                Ok(Frames { tokens, rate })
-            })
-        };
-        self.reads(|text| predict(&mut text.reader(), sentence, lengths))
+        self.reads(|text| predict(&mut text.reader(), sentence, |call| self.frames(call)))
+    }
+
+    /// The frames of the tokens of `call`, with no sound.
+    fn frames(&self, call: &ModelInput) -> Result<Frames, Diagnostic> {
+        self.runs(|VoiceModel(engine)| {
+            let rate = engine.rate();
+            let frames = engine.durations(&call.tokens, &call.options());
+            let tokens = frames.map_err(|error| failed(&error))?.to_vec();
+            Ok(Frames { tokens, rate })
+        })
     }
 }

@@ -187,7 +187,7 @@ mod tests {
             None,
             &drawn,
             &speeches,
-            ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: false },
+            ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: None },
         )
         .unwrap();
         let want = [0.0, 0.5, 0.25, 0.0, 0.0, -0.5, 0.0, 1.0, 1.0, 1.0].map(|x: f32| x * gain());
@@ -203,7 +203,7 @@ mod tests {
                 Some(&bed()),
                 drawn,
                 &speeches,
-                ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: false },
+                ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: None },
             )
         };
         assert!(sound(&drawn, &[3, 3]).is_ok());
@@ -222,7 +222,7 @@ mod tests {
         let piece = Piece { from: 0, at: 50, samples: 100 };
         let chapter = BedChapter::new(
             300,
-            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: None },
             [(&[piece][..], levels(&speech))],
             [],
             [],
@@ -233,7 +233,7 @@ mod tests {
             Some(&bed),
             &drawn,
             std::slice::from_ref(&speech),
-            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: None },
         )
         .unwrap();
         // The tail is 2 seconds.

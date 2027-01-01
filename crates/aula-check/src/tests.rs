@@ -363,6 +363,7 @@ fn snapshot() -> Snapshot {
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
     let cue = ScriptCue {
         spoken: true,
+        read_seconds: 0.0,
         text: "Interest is the price of money.".into(),
         words: vec![
             "Interest".into(),

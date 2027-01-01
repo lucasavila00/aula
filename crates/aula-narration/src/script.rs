@@ -11,9 +11,9 @@ use std::ops::Range;
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, CueKind, ScriptLine, ScriptOptions, Text, Texts};
-use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
+use aula_timing::{SAMPLE_RATE, SayPart};
 use aula_voice_g2p::first_word::TwoReadings;
 use aula_voice_g2p::neural::{Guess, clean};
 use aula_voice_tts::tokens::{self, Tokens};
@@ -21,9 +21,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
+use crate::cue::time;
 use crate::lexicon::{self, FrontEnd, ServerText, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
-use crate::speech;
+use crate::speech::{self, Frames, ModelInput, SentenceTime};
 use crate::text::Reader;
 use crate::unclear::{UnclearWord, unclear};
 
@@ -120,6 +121,9 @@ pub struct ScriptCue {
     pub kind: CueKind,
     /// Whether the narrator speaks it: `theme.narration` decides it for the title and the headings.
     pub spoken: bool,
+    /// The seconds that the live voice of the language needs to say a card that nobody speaks: a viewer reads it in this time. 0 when it is
+    /// `spoken`.
+    pub read_seconds: f64,
     /// The line of its heading or paragraph.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable, type = "Location | null")]
@@ -177,6 +181,12 @@ pub struct CueSentence {
 }
 
 impl ScriptCue {
+    /// The sample where the first speech after this card starts in its chapter, when nobody speaks the card.
+    #[must_use]
+    pub fn silent_card(&self) -> Option<u32> {
+        self.line().silent_card(SAMPLE_RATE).map(|sample| sample as u32)
+    }
+
     /// Its line, for the clock of its chapter.
     fn line(&self) -> ScriptLine {
         ScriptLine {
@@ -184,6 +194,7 @@ impl ScriptCue {
             words: self.words.clone(),
             kind: self.kind,
             spoken: self.spoken,
+            read_seconds: self.read_seconds,
             pause: self.pause,
             sentences: self.sentences.iter().map(|&word| word as usize).collect(),
             sentence_pause: self.sentence_pause,
@@ -308,6 +319,8 @@ pub struct ChapterScript {
     problems: Vec<Diagnostic>,
     /// The words of each text whose reading is not clear.
     unclear: Vec<Vec<UnclearWord>>,
+    /// [`ScriptCue::read_seconds`] of its card.
+    read_seconds: f64,
 }
 
 /// A text that is read.
@@ -339,6 +352,7 @@ impl Read {
             text: self.said.text.clone(),
             words: aula_timing::words(&self.said.spoken).into_iter().map(str::to_owned).collect(),
             pause: self.pause,
+            read_seconds: 0.0,
         }
     }
 
@@ -455,6 +469,30 @@ fn card(
     Read { said, place: place.cloned(), pause: None, says: vec![] }
 }
 
+/// The seconds that the voice needs to say the card with the parts `parts`, which nobody speaks: those of a card that is spoken, with
+/// `pause` seconds between two sentences. Its text gives no problem ([`speech::length`]).
+fn card_seconds(
+    parts: &[SayPart],
+    pause: f64,
+    project: &Lexicon,
+    reader: &mut Reader<'_>,
+    model: &mut dyn FnMut(&ModelInput) -> Result<Frames, Diagnostic>,
+) -> Result<f64, Diagnostic> {
+    let read = card((parts, None), true, project, reader.front_end, &mut vec![]);
+    let mut times = vec![];
+    for line in lines(&[read], true) {
+        let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
+        for (start, end) in line.sentences.iter().copied().zip(ends) {
+            let samples = speech::length(reader, &line.words[start..end], model)?;
+            if samples > 0 {
+                times.push(SentenceTime::Spoken { samples, words: vec![], spoken: None });
+            }
+        }
+    }
+    let samples = time(times, pause).map_or(0, |one| one.samples);
+    Ok(f64::from(samples) / SAMPLE_RATE)
+}
+
 impl VideoText {
     /// The place of the video.
     #[must_use]
@@ -465,6 +503,14 @@ impl VideoText {
     /// Whether the narrator speaks the card of the chapter `number`.
     fn speaks_card(&self, number: usize) -> bool {
         if number == 0 { self.speak_title } else { self.speak_headings }
+    }
+
+    /// Whether nobody speaks the card of a chapter that loaded: then [`LiveVoice::read`](crate::voice::LiveVoice::read) needs the
+    /// model of the voice.
+    #[must_use]
+    pub fn has_silent_card(&self) -> bool {
+        let mut chapters = self.chapters.iter().enumerate();
+        chapters.any(|(number, one)| !one.heading_parts.is_empty() && !self.speaks_card(number))
     }
 
     /// The written heading of each chapter: the title of the video, then those of the chapters.
@@ -492,11 +538,21 @@ impl VideoText {
     pub fn part_key(&self, part: usize) -> impl Serialize + '_ {
         let LexiconText { place, entries } = &self.lexicon;
         let intro = (part == 0).then_some(place);
-        (entries, intro, &self.chapters[part], self.speaks_card(part))
+        let silent = (!self.speaks_card(part)).then_some(self.sentence_pause_seconds);
+        (entries, intro, &self.chapters[part], silent)
     }
 
-    /// Reads the part `part`, the chapter of this number.
-    pub(crate) fn read(&self, part: usize, reader: &mut Reader<'_>) -> ChapterScript {
+    /// Reads the part `part`, the chapter of this number. `model` gives the frames of a sentence of a card that nobody speaks.
+    ///
+    /// # Errors
+    ///
+    /// `model` has an error.
+    pub(crate) fn read(
+        &self,
+        part: usize,
+        reader: &mut Reader<'_>,
+        model: &mut dyn FnMut(&ModelInput) -> Result<Frames, Diagnostic>,
+    ) -> Result<ChapterScript, Diagnostic> {
         let LexiconText { place, entries } = &self.lexicon;
         let (project, problems) = lexicon::project(entries, reader.front_end);
         let intro = part == 0;
@@ -522,7 +578,13 @@ impl VideoText {
         if let Some(card) = read.texts.first_mut().filter(|_| intro) {
             card.place = None;
         }
-        ChapterScript { lexicon, ..read }
+        let read_seconds = if self.speaks_card(part) {
+            0.0
+        } else {
+            let heading = &self.chapters[part].heading_parts;
+            card_seconds(heading, self.sentence_pause_seconds, &project, reader, model)?
+        };
+        Ok(ChapterScript { lexicon, read_seconds, ..read })
     }
 
     /// Checks that the narration of the chapters that loaded is not too long, by its estimate. It needs no voice and no G2P.
@@ -566,10 +628,11 @@ impl VideoText {
     #[must_use]
     pub fn script(&self, mut parts: Vec<ChapterScript>, language: NarrationLanguage) -> Script {
         let front_end = FrontEnd::of(language);
-        let texts = parts.iter().map(|part| part.texts.iter().map(Read::spoken));
-        let chapters = texts.map(|mut chapter| Texts {
-            heading: chapter.next().unwrap_or_default(),
-            paragraphs: chapter.collect(),
+        let chapters = parts.iter().map(|part| {
+            let mut texts = part.texts.iter().map(Read::spoken);
+            let heading = texts.next().unwrap_or_default();
+            let heading = Text { read_seconds: part.read_seconds, ..heading };
+            Texts { heading, paragraphs: texts.collect() }
         });
         let lines = narration::script(chapters.collect(), self.options());
         let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
@@ -592,6 +655,7 @@ fn cue(line: ScriptLine, read: &Read, front_end: FrontEnd) -> ScriptCue {
         words: line.words,
         kind: line.kind,
         spoken: line.spoken,
+        read_seconds: line.read_seconds,
         place: read.place.clone(),
         pause: line.pause,
         plain,
@@ -735,6 +799,6 @@ impl SpokenChapter {
             problems.extend(long);
             unclear.push(words);
         }
-        ChapterScript { lexicon: vec![], texts, problems, unclear }
+        ChapterScript { lexicon: vec![], texts, problems, unclear, read_seconds: 0.0 }
     }
 }
