@@ -68,11 +68,11 @@ test("the card fades out before the first word, and a logo in screen space stays
 test("a title that is too wide for one line is in two lines, broken as a caption, and a longer one shrinks", async () => {
   await using _run = await videoRun(await pageEngine());
   /** The number of letters and the width of each line of the title on the card of a chapter with the heading `heading`. */
-  const linesOf = async (heading: ReturnType<typeof say>) => {
+  const linesOf = async (written: ReturnType<typeof say>) => {
     let lines: { letters: number; width: number }[] = [];
     const chapter = AulaChapter({
       id: "one",
-      heading,
+      heading: written,
       metaphor: "a sheet",
       ambientMotion: "breathe",
       timeline: () => [paragraph({}, {}), say`Una hoja.`, show`a dot``50%`((s) => s.add(m.Dot()))],

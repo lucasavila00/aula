@@ -73,7 +73,7 @@ pub fn captioned(
 }
 
 /// The text `text` in one or two lines: on one line when it is at most `limit` ems wide in `face`, else
-/// in two lines, with the line break of the captions ([`first_line`]). `language` is the language of the text.
+/// in two lines, with the line break of the captions. `language` is the language of the text.
 ///
 /// A text that does not fit on two lines has the widest line that it needs for two: the caller makes
 /// its letters smaller.
