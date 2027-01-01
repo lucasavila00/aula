@@ -75,7 +75,7 @@ if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
 # The command starts the program, which has all the other files of the CLI.
 if tar -tzf "$out/aula-cli.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/proxy\.js)'; then exit 1; fi
 # A page loads each file of dist/ by its URL, and the name of a file has the hash of its content.
-voice_files='index\.js|index\.d\.ts|text-voice\.d\.ts|THIRD-PARTY-NOTICES\.txt|voice-(worker|worklet)-[0-9a-f]{8}\.js|voice(-threads)?-[0-9a-f]{8}\.wasm'
+voice_files='index\.js|index\.d\.ts|text-voice\.d\.ts|THIRD-PARTY-NOTICES\.txt|voice-worker-[0-9a-f]{8}\.js|voice(-threads)?-[0-9a-f]{8}\.wasm'
 if tar -tzf "$out/aula-voice.tgz" | grep -vxE "package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/($voice_files))"; then exit 1; fi
 voice=$(mktemp -d)
 tar -xzf "$out/aula-voice.tgz" -C "$voice"

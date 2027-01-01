@@ -280,7 +280,7 @@ const AULA: Readonly<Record<string, Separate>> = {
   "packages/aula-voice": {
     kind: "app",
     whySeparate:
-      "It is a package for any web page, and the player is one of its users: a page that speaks a text and has no video must not get the player. As a folder of @beff/aula-player, its code can use a chapter, the time of a video or the player, and no check stops this. In aula-engine, each user of the engine would also have the code of a browser page: workers, an audio worklet and an audio context.",
+      "It is a package for any web page, and the player is one of its users: a page that speaks a text and has no video must not get the player. As a folder of @beff/aula-player, its code can use a chapter, the time of a video or the player, and no check stops this. In aula-engine, each user of the engine would also have the code of a browser page: workers and an audio element.",
     whyThisBoundary:
       "It has the voice, its worker, the files that a page keeps, the step from a text to its speech, and the sound output. A place in a sound is a number of samples here. The chapters, the seek, the speed and the music are in @beff/aula-player, because a page with a voice and no video has none of them. The model is in the crate aula-voice-tts, because the native programs speak with it too.",
   },

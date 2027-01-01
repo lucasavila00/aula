@@ -61,7 +61,6 @@ export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "aula-npm/assets/serve.js": 2415,
   "aula-npm/assets/services.js": 40_472,
   "aula-npm/assets/shared.js": 28_845,
-  "aula-npm/assets/sound-worklet.js": 24_184,
   "aula-npm/assets/wasm.js": 315,
   "aula-npm/assets/worker-scope.js": 377,
   "site.json": 1126,

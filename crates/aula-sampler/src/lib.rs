@@ -95,8 +95,9 @@
 //!   `saved_words_ptr()`.
 //! - `saved_put(id) -> status`: takes the staged bytes of the answer of request `id`.
 //! - `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
-//! - `saved_make() -> n`: makes the next piece of the sound: its `n` samples (`f32`) are at `saved_piece_ptr()`, its index is
-//!   `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now. A negative number is an
+//! - `saved_make() -> n`: makes the next piece of the sound: its `n` bytes of FLAC (the module `flac` of `aula-sound`) are at
+//!   `saved_piece_ptr()`, its index is `saved_piece_index()`, its first sample is `saved_piece_start()` and the number of its
+//!   samples is `saved_piece_samples()`. 0 when no piece can be made now. A negative number is an
 //!   error: a file is not a sound.
 //!
 //! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
@@ -124,6 +125,7 @@ use aula_caption::Commands;
 use aula_contract::{CaptionColors, CaptionSize};
 use aula_scene::texture::{Plan, Source, Texture};
 use aula_scene::{Behind, Sampler};
+use aula_sound::flac;
 use aula_sound::music::{Ducks, Mix};
 use aula_timing::timeline::spans;
 
@@ -151,6 +153,7 @@ struct State {
     seconds: Vec<f64>,
     bytes: Vec<u8>,
     piece: Option<Piece>,
+    flac: Vec<u8>,
 }
 
 thread_local! {
@@ -674,13 +677,16 @@ pub extern "C" fn saved_bytes_ptr() -> u32 {
     with(|s| s.bytes.as_ptr() as usize as u32)
 }
 
-/// Makes the next piece of the sound: the number of its samples.
+/// Makes the next piece of the sound: the number of its bytes.
 #[unsafe(no_mangle)]
 pub extern "C" fn saved_make() -> i32 {
     with(|s| match saved(s, SavedVideo::make) {
         Ok(piece) => {
+            s.flac = piece
+                .as_ref()
+                .map_or(Vec::new(), |piece| flac::piece(&piece.samples, piece.start.into()));
             s.piece = piece;
-            s.piece.as_ref().map_or(0, |piece| piece.samples.len() as i32)
+            s.flac.len() as i32
         }
         Err(error) => status(s, Err(error)),
     })
@@ -698,10 +704,16 @@ pub extern "C" fn saved_piece_start() -> u32 {
     with(|s| s.piece.as_ref().map_or(0, |piece| piece.start))
 }
 
-/// Where the samples of the piece of the last [`saved_make`] are.
+/// The number of the samples of the piece of the last [`saved_make`].
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_piece_samples() -> u32 {
+    with(|s| s.piece.as_ref().map_or(0, |piece| piece.samples.len() as u32))
+}
+
+/// Where the bytes of the piece of the last [`saved_make`] are.
 #[unsafe(no_mangle)]
 pub extern "C" fn saved_piece_ptr() -> u32 {
-    with(|s| s.piece.as_ref().map_or(0, |piece| piece.samples.as_ptr() as usize as u32))
+    with(|s| s.flac.as_ptr() as usize as u32)
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 // the videos (src/saved/page-videos.ts), the stills and the slides (app.ts).
 // The start of the page (page-start.ts) comes with its files. `createApp` is the whole app.
 
-import { soundOutput } from "@beff/aula-voice/prepared";
+import { type AudioBrowser, soundOutput } from "@beff/aula-voice/prepared";
 import { Capabilities } from "@beff/diy";
 import { fault, memoryStorage } from "aula-engine";
 import { settled } from "aula-contract/either";
@@ -23,11 +23,9 @@ import type { SettingStore } from "./settings.ts";
 import type { LoadReact } from "./shell.ts";
 import { screenWake } from "./wake.ts";
 import { compileWasm } from "./workers/wasm.ts";
-// oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
-import soundWorklet from "./sound-worklet.ts?worker&url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
-export interface Platform {
+export interface Platform extends AudioBrowser {
   document: Document;
   /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. */
   navigator: {
@@ -39,12 +37,6 @@ export interface Platform {
     readonly clipboard?: { writeText(text: string): Promise<void> } | null | undefined;
   };
   requestAnimationFrame(callback: (time: number) => void): number;
-  AudioContext: new (options?: AudioContextOptions | null | undefined) => AudioContext;
-  AudioWorkletNode: new (
-    context: BaseAudioContext,
-    name: string,
-    options?: AudioWorkletNodeOptions | null | undefined,
-  ) => AudioWorkletNode;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
   /** The network. */
@@ -64,7 +56,7 @@ export interface Platform {
    * speaks (`voiceScript` of early.ts). */
   readonly aulaVoice?: (() => Promise<Response>) | null | undefined;
   /** The URLs of the pictures of the stills of an article (#1265). */
-  URL: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
+  URL: { createObjectURL(blob: Blob | MediaSource): string; revokeObjectURL(url: string): void };
 }
 
 declare global {
@@ -136,7 +128,7 @@ export function createApp(platform: Platform, entry: PageEntry): App {
     document: platform.document,
     files: entry.files,
     settings: entry.settings,
-    audio: soundOutput(platform, soundWorklet),
+    audio: soundOutput(platform),
     thread: {
       start: entry.startWorker,
       paint: entry.paintWorker,

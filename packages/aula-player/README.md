@@ -89,7 +89,7 @@ Only a prebuilt page of a video with two or more prebuilt voices has a choice of
 | The site list and titles | `src/library.ts`, `src/views.ts`: the order of a site and the title of each video, the view list and the labels of the views. |
 | The slides | `src/slides.ts`: the slides of a video, their text scene and the navigation of the slides view. |
 | The player state | One pure function, `next(state, event)` in `src/playback.ts`. The effects are in `src/player.ts`. |
-| The sound | The sound output of [`@beff/aula-voice`](../aula-voice/README.md) plays all the sound. The sound is the clock. `src/feed.ts` sends it the pieces, and changes its samples into video seconds. `src/sound-worklet.ts` is the script of the worklet. |
+| The sound | The sound output of [`@beff/aula-voice`](../aula-voice/README.md) plays all the sound. The sound is the clock. `src/feed.ts` sends it the pieces, and changes its samples into video seconds. |
 | The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, for example `aula.mode`. The sites of one origin share the keys. |
 | The next video | `counted` of `src/ui/state.ts` starts and stops the countdown at the end of a video. `choose` of `src/app.ts` is the one way to open a video: a click and the end of the countdown both use it. `load` of `src/app.ts` gets the next video before a person opens it. When that load fails, it gives an `Either`, and not an error of the page: the person still watches this video. |
 | The voice | `src/voice.ts` starts the voice of [`@beff/aula-voice`](../aula-voice/README.md) in a worker (`src/workers/voice-worker.ts`): one copy of the model speaks one sentence at a time. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |

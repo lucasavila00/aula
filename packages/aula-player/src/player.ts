@@ -35,32 +35,29 @@
 // The ready parts of the video (`readyParts` of ready.ts) have a prepared scene and their sound. A scene is prepared when it is
 // loaded and the paint worker has the bitmaps of its pictures. The player makes
 // the list once for each new state of the video, and every use reads it: the start rule, the hold,
-// the wait, the limit of the worklet and the seek bar (#1025). So the bar never shows a part as
+// the wait, the limit of the sound and the seek bar (#1025). So the bar never shows a part as
 // ready where a seek waits.
 // Playback starts, and starts again after a seek, when `BUFFER` (2) seconds after the position
 // are ready (or the rest of the video, when less is left). The voice can be slower than
 // playback (on a slow CPU), and a file can be late: while it plays, playback
 // holds at the position when fewer than `BUFFER` seconds after it are ready (#1022). The hold is
-// the state `waiting`, with the loading indicator and its reason, and the sound falls to 0 in a
-// few milliseconds before the ready part ends: it never plays up to a gap. It plays again by the
+// the state `waiting`, with the loading indicator and its reason, and the sound stops
+// before the ready part ends. It plays again by the
 // rule of a start.
 //
-// The sound is the clock of the video (#838, #851). The worklet plays the samples on the audio
-// thread, and the page only sends commands: play from a position, and pause. So a page thread that is busy for seconds
-// does not stop it. It never plays a sample at or after the end of the ready part (the limit that the page
-// sends): if the sound is late, it falls to 0 exactly there, and the worklet says that it stalled. At
+// The sound is the clock of the video (#838, #851). The browser plays the samples that its audio
+// element has, and the page only sends commands: play from a position, and pause. So a page thread that is busy for seconds
+// does not stop it. The element gets no piece after the end of the ready part (the limit that the page
+// sends): if the sound is late, it stops there, and the output says that it stalled. At
 // each change of the transport it sends a segment of its clock: from an audio time, the position
 // and whether it moves. The picture, the caption and the time read the position at the audio time
 // at the speaker when the picture is on the screen (`heard`, and `ahead` of `tick`), on each
 // animation frame: a late frame skips to the sound, and the sound never waits for a frame. While a play
-// command is on its way to the worklet, the position is the position of the command.
+// command waits for its sound, the position is the position of the command.
 //
 // The asked start of the video (`start` of `choose`, or `go`) is a paragraph: the position goes to it when the timeline
-// comes. When another voice moves the timeline, the position keeps its place in its chapter, and the worklet moves with it
+// comes. When another voice moves the timeline, the position keeps its place in its chapter, and the sound moves with it
 // (feed.ts).
-//
-// No sound starts or stops at full level: that is an audible click. The worklet's gain rises from
-// 0 at each start and falls to 0 at each stop, a seek and a pause.
 //
 // While the viewer wants playback and the sound waits for the ready part, the state is `waiting`: after `DELAY`, the page
 // shows a loading indicator, which names the first step that blocks the sound (`waitAt`).
@@ -75,7 +72,7 @@
 //
 // The speed (#1151): at speed `k` the video time goes `k` times faster than the real time. The
 // paint worker makes the sound at the speed (crates/aula-sound/src/stretch.rs: the voice keeps its pitch; the music plays at
-// 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
+// 1×, #1247), and the output plays it with a clock that moves `k` video seconds in each second.
 // The picture, the caption, the seek bar and the clip read the position on that clock, so they
 // follow it. The ambient motion reads the time divided by `k` (#1247): it keeps its 1× pace in real time.
 // A change of the speed is one wait at the position, as the pick of a voice:
@@ -83,19 +80,16 @@
 // new speed (`refresh`).
 //
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
-// plays with Web Audio and the picture on a canvas, so the system does not know that a video
+// plays its sound with an audio element and the picture on a canvas, so the system does not know that a video
 // plays, and it can dim or lock the screen.
 //
-// The browser can stop the audio clock (a page in the background, a call). When the clock stops
-// while playback is wanted, the player freezes at the position and asks the browser to start
-// again, and it plays when the clock runs (a return to the tab can continue with no click when
-// the browser allows it). Each play, and each click on the controls while it plays, also starts
-// the clock again. A clock that does not start is an error: it goes up to the page's error
-// handler.
+// The browser starts the sound only in a click. Until then the player is `held`, and each play and each click on the controls
+// asks the browser again. When the browser or the system stops the sound (a media key, a call), the player pauses, as after a
+// click on pause. A sound that does not start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
 
-import { keepRunning, placeOfSound } from "@beff/aula-voice/prepared";
+import { placeOfSound } from "@beff/aula-voice/prepared";
 import type { Paragraph } from "aula-contract";
 import { type Behind, type CaptionBlock, captionAt } from "aula-engine";
 
@@ -361,7 +355,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** The state of the player: only `dispatch` changes it. */
   let state: State = IDLE;
   const sound = feed(capabilities.audio);
-  /** The last command to the worklet, and the segments of its clock since that command. */
+  /** The last command to the output, and the segments of its clock since that command. */
   let command = 0;
   let segments: Segment[] = [];
   /** The speed of the player (`speed`). */
@@ -377,7 +371,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
-   * first segment of the last command (on its way to the worklet), the position of the state. */
+   * first segment of the last command (it waits for its sound), the position of the state. */
   const played = (time: number): number => {
     const at = state.kind === "idle" ? 0 : state.at;
     const segment = segments.findLast((s) => s.time <= time);
@@ -415,6 +409,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       current.speed ?? speed,
       from,
       readyAt(current, from),
+      readyAt(current, from) >= current.duration,
     );
   };
 
@@ -423,7 +418,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     command++;
     segments = [];
     sync(current);
-    sound.play({ id: command, at, limit: readyAt(current, at) });
+    sound.play({ id: command, at });
   };
 
   /** Stops the sound: its gain falls, then its position stops. */
@@ -435,11 +430,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
    * while an earlier start waits: a browser starts the clock only in a click, and keeps a start
-   * out of a click pending. A failure is not caught: it goes up to
-   * the page's error handler. */
+   * out of a click pending. */
   const wake = (): void => {
     if (capabilities.audio.running()) return;
-    void capabilities.audio.resume();
+    capabilities.audio.resume();
   };
 
   /** Sends `event` to the state, then runs the effects of the change. */
@@ -449,7 +443,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     // The asked start counts until the sound plays.
     if (state.kind === "playing") current.start = null;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
-    // each new start. A stall and a new state of the video do not start it again: the worklet
+    // each new start. A stall and a new state of the video do not start it again: the output
     // plays on when the ready part grows.
     const was = old.kind === "playing";
     if (state.kind === "playing") {
@@ -474,10 +468,19 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
   };
 
-  /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older
+  /** Takes a message of the output: a segment of its clock, or a stall. A message of an older
    * command is old news. */
   capabilities.audio.listen((message) => {
     if (message.id !== command) return;
+    // A media key, a call, or headphones that a person took off: the same as a click on pause.
+    if (message.kind === "stopped") {
+      click((known) => ({ type: "pause", facts: known }));
+      return;
+    }
+    if (message.kind === "asked") {
+      click((known) => ({ type: "play", facts: known }));
+      return;
+    }
     const heard = sound.heard(message);
     if (message.kind === "segment") {
       segments.push({ time: message.time, at: heard.at, moving: message.moving, speed: heard.speed });
@@ -488,21 +491,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (video && state.kind === "playing") dispatch(video, { type: "stalled", at: heard.at, facts: facts(video) });
   });
 
-  // The browser can stop the clock while it plays (Safari: tab in the background → interrupted or
-  // suspended). A hung out-of-gesture resume is cleared by the gate of the sound output, so a later click can
-  // unlock.
+  // The browser lets the page play: after the first click.
   capabilities.audio.changed(() => {
     if (video) dispatch(video, { type: "clock", facts: facts(video) });
   });
-  // Playback is `held` after that change: it plays when the clock runs (a return to the tab can continue with no click when
-  // the browser allows it). A clock that does not start is an error of the page.
-  keepRunning(
-    capabilities.audio,
-    () => state.kind === "held",
-    (error) => {
-      throw error;
-    },
-  );
 
   view.onPrepared((scene) => {
     prepared.add(scene);

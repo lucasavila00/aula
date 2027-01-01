@@ -31,6 +31,6 @@ test("the embed page plays its video in a page of another site", async ({ page }
   expect(await player.locator("html").evaluate(() => window.origin)).toBe("null");
   await player.locator(".center-play").click();
   await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 10_000 });
-  // The worklet says that the sound started after the player plays.
-  await expect.poll(() => player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
+  // The sound starts after the player plays.
+  await expect.poll(() => player.locator("main").evaluate(() => window.sounds.length)).toBe(1);
 });

@@ -74,7 +74,7 @@
     },
     "packages/aula-voice": {
       // scripts/bundle.ts bundles them by their paths.
-      "entry": ["src/{index,worker-file,worklet-file}.ts"],
+      "entry": ["src/{index,worker-file}.ts"],
     },
     "packages/aula-player": {
       // The head script's request for the weight

@@ -216,7 +216,7 @@ describe("the hold (#1022)", () => {
 });
 
 describe("the sound and the video", () => {
-  test("a new state of the video does not change playback: the worklet plays the new sound", () => {
+  test("a new state of the video does not change playback: the output plays the new sound", () => {
     const same = playing();
     expect(next(same, { type: "changed", facts: facts({ now: 1.1 }) })).toBe(same);
   });

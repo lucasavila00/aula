@@ -1,25 +1,26 @@
-// The recorder of the sound that a page plays, for the tests that look at the samples (clock.spec.ts,
-// speed.spec.ts).
+// The recorder of the sound that a page plays, for the tests that look at the samples (clock.spec.ts, speed.spec.ts,
+// voice.spec.ts).
 
 declare global {
   interface Window {
     /** The samples that the page played, in blocks, each with its audio time. */
     played: { time: number; samples: Float32Array }[];
-    /** The clock of the page's audio context, in seconds. */
+    /** The clock of the recorder, in seconds. */
     audioClock(): number;
-    /** The sample rate of the page's audio context. */
+    /** Where the element plays, in its seconds. */
+    elementTime(): number;
+    /** The sample rate of the recorder. */
     playedRate: number;
-    /** Each sound that the page scheduled: the length of its samples, and the audio times of its
-     * start and of its stop. */
-    voices: { length: number; start: number; stop: number }[];
+    /** Each piece that the page gave its audio element, in order: its place in the element, in samples. */
+    given: { start: number; end: number }[];
   }
 }
 
-/** The page side, before its scripts (`addInitScript`): records what the page plays, before the output of its audio
- * context. */
+/** The page side, before its scripts (`addInitScript`): the sound of the page's audio element goes through an audio context,
+ * which records it. */
 export function recordSound(): void {
   window.played = [];
-  window.voices = [];
+  window.given = [];
   // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
   // renders, with its frame, and posts them in batches.
   const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
@@ -38,53 +39,63 @@ export function recordSound(): void {
       }
     });`;
   const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
-  class Recorded extends AudioContext {
-    tap: GainNode;
-    constructor(options?: AudioContextOptions | null | undefined) {
-      super(options == null ? undefined : options);
-      window.playedRate = this.sampleRate;
-      window.audioClock = () => this.currentTime;
-      this.tap = this.createGain();
-      this.tap.connect(super.destination);
-      const rate = this.sampleRate;
-      void this.audioWorklet.addModule(module).then(() => {
-        const recorder = new AudioWorkletNode(this, "tap");
-        recorder.port.addEventListener("message", (event: MessageEvent<{ frame: number; samples: Float32Array }>) => {
-          window.played.push({ time: event.data.frame / rate, samples: event.data.samples });
+  window.audioClock = () => 0;
+  window.elementTime = () => 0;
+  class Recorded extends Audio {
+    constructor() {
+      super();
+      const context = new AudioContext({ sampleRate: 48_000 });
+      window.playedRate = context.sampleRate;
+      window.audioClock = () => context.currentTime;
+      window.elementTime = () => this.currentTime;
+      const source = context.createMediaElementSource(this);
+      source.connect(context.destination);
+      void context.audioWorklet.addModule(module).then(() => {
+        const tap = new AudioWorkletNode(context, "tap");
+        tap.port.addEventListener("message", (event: MessageEvent<{ frame: number; samples: Float32Array }>) => {
+          window.played.push({ time: event.data.frame / context.sampleRate, samples: event.data.samples });
         });
-        recorder.port.start();
-        this.tap.connect(recorder);
-        recorder.connect(super.destination);
+        tap.port.start();
+        source.connect(tap);
+        tap.connect(context.destination);
+      });
+      this.addEventListener("play", () => {
+        void context.resume();
+      });
+      // A test that needs the first sample of a sound clicks before it, and waits for the first block.
+      window.addEventListener("pointerdown", () => {
+        void context.resume();
       });
     }
-    override get destination(): AudioDestinationNode {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page only connects to it
-      return this.tap as unknown as AudioDestinationNode;
-    }
-    override createBufferSource(): AudioBufferSourceNode {
-      const source = super.createBufferSource();
-      const start = source.start.bind(source);
-      const stop = source.stop.bind(source);
-      const voice = { length: 0, start: 0, stop: Infinity };
-      source.start = (
-        when?: number | null | undefined,
-        offset?: number | null | undefined,
-        duration?: number | null | undefined,
-      ) => {
-        Object.assign(voice, { length: source.buffer?.length ?? 0, start: Math.max(when ?? 0, this.currentTime) });
-        window.voices.push(voice);
-        start(
-          when == null ? undefined : when,
-          offset == null ? undefined : offset,
-          duration == null ? undefined : duration,
-        );
-      };
-      source.stop = (when?: number | null | undefined) => {
-        voice.stop = Math.max(when ?? 0, this.currentTime);
-        stop(when == null ? undefined : when);
-      };
-      return source;
-    }
   }
-  Object.defineProperty(window, "AudioContext", { value: Recorded });
+  Object.defineProperty(window, "Audio", { value: Recorded });
+  // A piece is a `moof` box and the box of its frames. The boxes `tfdt` and `trun` of the first one give its first sample and the samples
+  // of each frame. A change of the element can have several pieces.
+  // oxlint-disable-next-line typescript/unbound-method -- it is called with its buffer below
+  const append = SourceBuffer.prototype.appendBuffer;
+  SourceBuffer.prototype.appendBuffer = function (data) {
+    const view = ArrayBuffer.isView(data)
+      ? new DataView(data.buffer, data.byteOffset, data.byteLength)
+      : new DataView(data);
+    /** The places of the boxes from `at` to `end`, by their names. */
+    const boxes = (at: number, end: number): [string, number][] => {
+      const found: [string, number][] = [];
+      for (let box = at; box < end; box += view.getUint32(box))
+        found.push([String.fromCharCode(...[4, 5, 6, 7].map((i) => view.getUint8(box + i))), box]);
+      return found;
+    };
+    const inside = (name: string, box: number): number =>
+      boxes(box + 8, box + view.getUint32(box)).find(([one]) => one === name)?.[1] ?? NaN;
+    for (const [name, moof] of boxes(0, view.byteLength)) {
+      if (name !== "moof") continue;
+      const traf = inside("traf", moof);
+      const start = this.timestampOffset * 48_000 + Number(view.getBigUint64(inside("tfdt", traf) + 12));
+      const trun = inside("trun", traf);
+      let end = start;
+      for (let i = 0; i < view.getUint32(trun + 12); i++) end += view.getUint32(trun + 20 + 8 * i);
+      // The silence of the start is no piece of the page.
+      if (start >= 48_000) window.given.push({ start, end });
+    }
+    append.call(this, data);
+  };
 }

@@ -145,11 +145,11 @@ export function videoLoader(
           more = false;
           break;
         }
-        const { index, start, samples } = piece;
-        const end = ((start + samples.length) * speed) / rate;
+        const { index, start, length, bytes } = piece;
+        const end = ((start + length) * speed) / rate;
         // The last piece ends the video: a rounded end before it would be a wait with no end.
         const part = { start: (start * speed) / rate, end: end > duration - 1e-6 ? duration : end };
-        pieces.set(index, { index, start, samples, part });
+        pieces.set(index, { index, start, length, bytes, part });
         news = true;
       }
       collect();

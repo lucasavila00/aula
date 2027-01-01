@@ -1,6 +1,6 @@
 // The screen wake lock (#931): the screen does not sleep while a video plays.
 //
-// The player draws on a canvas and plays its sound with Web Audio, not with a `<video>` element.
+// The player draws on a canvas and plays its sound with an `<audio>` element, not with a `<video>` element.
 // So the browser and the system do not know that a video plays: after the idle time of the system,
 // they dim the screen, lock it or start the screen saver. While the player wants the screen on
 // (`holdWake(true)`), this module holds a screen wake lock (the Screen Wake Lock API,

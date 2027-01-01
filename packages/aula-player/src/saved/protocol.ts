@@ -1,5 +1,5 @@
 // The messages between the page and the videos in its paint worker (host.ts), on the port that the task `open` gets.
-// The page has the DOM, the settings and Web Audio. Both sides are aula's code, in the same run: the messages are read as
+// The page has the DOM, the settings and the sound output. Both sides are aula's code, in the same run: the messages are read as
 // their types.
 
 import type { ParagraphTimes, SavedScene } from "aula-contract";

@@ -43,13 +43,6 @@ declare global {
 /** The files of the English voice on the host. */
 const URLS = Object.values(voiceFiles("en")).map(({ key }) => `${HOSTED_ORIGIN}/aula-cdn/${key}`);
 
-/** The seconds of sound that the page played, without the samples at 0. */
-const heard = (page: Page): Promise<number> =>
-  page.evaluate(
-    () =>
-      window.played.flatMap(({ samples }) => [...samples]).filter((sample) => sample !== 0).length / window.playedRate,
-  );
-
 /** Speaks `text` with a click. */
 async function speak(page: Page, text: string): Promise<void> {
   await page.evaluate((next) => {
@@ -72,13 +65,32 @@ const soundOf = (page: Page, text: string): Promise<string> =>
     return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   }, text);
 
+/** What of the speech `voiced` is not in the recording `played`, in samples: what the recording does not have at all, what is not
+ * the speech from its start and up to its end (a cut), and what is wrong between the two. */
+function differencesOf(voiced: Float32Array, played: readonly number[]) {
+  const isSame = (at: number, i: number): boolean => Math.abs((voiced[i] ?? NaN) - (played[at + i] ?? NaN)) < 0.0001;
+  // The place of the recording where the middle of the speech is.
+  const middle = Array.from({ length: 1_000 }, (_, i) => (voiced.length >> 1) + i);
+  const from = Array.from({ length: played.length + voiced.length }, (_, i) => i - voiced.length).find((at) =>
+    middle.every((i) => isSame(at, i)),
+  );
+  if (from == null) return { missing: voiced.length, atStart: 0, atEnd: 0, wrong: 0 };
+  const good = Array.from(voiced, (_, i) => isSame(from, i));
+  const [first, last] = [good.indexOf(true), good.lastIndexOf(true)];
+  return {
+    missing: Math.max(0, -from) + Math.max(0, from + voiced.length - played.length),
+    atStart: first,
+    atEnd: voiced.length - 1 - last,
+    wrong: good.slice(first, last).filter((one) => !one).length,
+  };
+}
+
 /** The headers that make a page cross-origin isolated: `loadVoice` then takes the voice with threads. */
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
 /** A page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text. */
 async function useVoice(page: Page, context: BrowserContext, headers: Readonly<Record<string, string>>): Promise<void> {
   const folder = dirname(fileURLToPath(import.meta.resolve("@beff/aula-voice")));
-  let brokenWorklet = true;
   await using site = await siteServer(folder, (path, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
     if (path === "/") {
@@ -92,11 +104,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
       response.end("<!DOCTYPE html>");
       return true;
     }
-    if (!brokenWorklet || !path.startsWith("/voice-worklet-")) return false;
-    brokenWorklet = false;
-    response.writeHead(503);
-    response.end();
-    return true;
+    return false;
   });
   const asked: string[] = [];
   await context.route(`${HOSTED_ORIGIN}/**`, async (route) => {
@@ -132,40 +140,42 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   const kept = await page.evaluate(async () => (await (await caches.open("aula-assets")).keys()).map(({ url }) => url));
   expect(kept.toSorted()).toEqual([...URLS, other].toSorted());
 
-  // The script of the output does not load the first time. The next click loads it.
+  // The recorder runs before the speech: it can start later than the sound of the same click.
+  await page.mouse.click(300, 300);
+  await waitForPage(page, () => window.played.length > 0, null, { timeout: 10_000 });
   await speak(page, "Hello to all.");
-  expect(await ended(page, 1)).toMatch(/voice-worklet-\w+\.js did not load$/);
-  await speak(page, "Hello to all.");
-  expect(await ended(page, 2)).toBe("ended");
-  const first = await heard(page);
-  expect(first).toBeGreaterThan(0.5);
+  expect(await ended(page, 1)).toBe("ended");
+  // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits. The last
+  // ones come to the recorder after the end of the element.
+  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))("Hello to all.", {});
+  const differences = async () =>
+    differencesOf(voiced, await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples])));
+  await expect.poll(differences, { timeout: 10_000 }).toEqual({ missing: 0, atStart: 0, atEnd: 0, wrong: 0 });
 
-  // A stop, a long time before the end.
+  // A stop, a long time before the end. In WebKit the recorder gets no sound after the first end, so this reads the element.
+  const time = (): Promise<number> => page.evaluate(() => window.elementTime());
+  const first = await time();
   await speak(page, "A bank keeps a part of each deposit. ".repeat(20));
-  await expect.poll(() => heard(page)).toBeGreaterThan(first + 0.5);
+  // Each text has its own part of the time of the element, far after the one before.
+  await expect.poll(time).toBeGreaterThan(first + 10);
+  const start = await time();
+  await expect.poll(time).toBeGreaterThan(start + 0.5);
   await page.evaluate(() => window.voice.stop());
-  expect(await ended(page, 3)).toBe("ended");
-  // The fall of the sound, and the samples that were on their way to the recorder.
+  expect(await ended(page, 2)).toBe("ended");
+  const stopped = await time();
   await page.waitForTimeout(500);
-  const stopped = await heard(page);
-  await page.waitForTimeout(500);
-  expect(await heard(page)).toBe(stopped);
+  expect(await time()).toBe(stopped);
 
   // Each build of the voice has the samples of the one without threads, in Node.
-  const samples = (await textVoice({ language: "en" }))("Hello to all.", {});
-  expect(await soundOf(page, "Hello to all.")).toBe(
-    createHash("sha256")
-      .update(samples[0] ?? "")
-      .digest("hex"),
-  );
+  expect(await soundOf(page, "Hello to all.")).toBe(createHash("sha256").update(voiced).digest("hex"));
 
   await speak(page, "Write to __init__ now.");
-  expect(await ended(page, 4)).toBe(
+  expect(await ended(page, 3)).toBe(
     'the text: "__init__" is not clear: it is not a form that aula reads aloud\n' +
       "fix: write the words that a person says; or give its sounds in `ipa`, with the number of the word",
   );
   await speak(page, " ");
-  expect(await ended(page, 5)).toBe("the text has no words");
+  expect(await ended(page, 4)).toBe("the text has no words");
   await page.evaluate(() => {
     window.voice.close();
     window.voice.close();
