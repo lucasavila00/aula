@@ -147,16 +147,16 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests: 3 jobs of about the same time, each with the groups that it runs in each browser. The
- * second job has the most tests and builds only 2 sites. Only the third job builds the site `golden`, which takes
- * the longest, and the sites of the group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
+/** The CI jobs of the web tests: 3 jobs of about the same time, each with the groups that it runs in each browser. Most of
+ * the first job is `cloud-app`. Only the third job builds the site `golden`, which takes the longest, and the sites of the
+ * group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["cloud-app", "player", "base"], firefox: ["cloud-app", "player"] },
-  { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages", "voice"] },
+  { chromium: ["cloud-app", "base"], firefox: ["cloud-app"] },
+  { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages"] },
   {
-    chromium: ["golden", "offline"],
-    firefox: ["offline"],
-    webkit: ["cloud-app", "player", "site", "golden", "offline"],
+    chromium: ["player", "golden", "offline"],
+    firefox: ["player", "offline"],
+    webkit: ["cloud-app", "player", "site", "golden", "offline", "voice"],
   },
 ];
 

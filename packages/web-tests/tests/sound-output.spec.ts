@@ -97,7 +97,7 @@ const made = test.extend<object, { sound: Awaited<ReturnType<typeof speechPiece>
   sound: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from its first argument
     async ({}, use) => {
-      await use(await speechPiece("A bank keeps a part of each deposit."));
+      await use(await speechPiece("A bank keeps."));
     },
     { scope: "worker" },
   ],
@@ -252,8 +252,8 @@ outputTest(
     await page.getByRole("button").click();
     await play(page, 1, 0);
     expect(await stalls(page, 1)).toBe(open);
-    await play(page, 2, 0.5 * 48_000);
-    await plays(page, 2, 0.5 * 48_000);
+    await play(page, 2, 0.25 * 48_000);
+    await plays(page, 2, 0.25 * 48_000);
     expect(await stalls(page, 2)).toBe(open);
 
     // The page wants sound, so the late piece plays with no new command.
