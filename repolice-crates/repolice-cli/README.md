@@ -30,7 +30,7 @@ folder:
 | Command of the role "suspect" | What it does |
 | --- | --- |
 | `repolice todo suspect` | It lists each pair whose rule or package changed after its last check: the pair, the file of the rule, and the folder of the package |
-| `repolice suspect <pair>` | It reads the answer of the agent from stdin, and saves its places. It keeps each old place whose code and sentence of the rule are still there. It prints the number of places |
+| `repolice suspect <pair>` | It reads the answer of the agent from stdin, and saves its places in place of those of the last check. It prints the number of places |
 
 | Command of the role "prove" | What it does |
 | --- | --- |

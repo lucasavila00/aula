@@ -26,7 +26,7 @@
 //! | Command of the role "suspect" | What it does |
 //! | --- | --- |
 //! | `repolice todo suspect` | It lists each pair whose rule or package changed after its last check: the pair, the file of the rule, and the folder of the package |
-//! | `repolice suspect <pair>` | It reads the answer of the agent from stdin, and saves its places. It keeps each old place whose code and sentence of the rule are still there. It prints the number of places |
+//! | `repolice suspect <pair>` | It reads the answer of the agent from stdin, and saves its places in place of those of the last check. It prints the number of places |
 //!
 //! | Command of the role "prove" | What it does |
 //! | --- | --- |
@@ -137,18 +137,14 @@ fn suspect(name: &str) -> Result<(), String> {
     repo.check_committed()?;
     let pair = find(&repo, name)?;
     let (rule, package) = hashes(&repo, &pair)?;
-    let old = match repo.read::<Suspicions>(SUSPICIONS, &pair)? {
-        Some(old) if !old.is_old(&rule, &package) => {
-            return Err(format!(
-                "{pair} is not to check: the rule and the package are as at the last check."
-            ));
-        }
-        Some(old) => old.places,
-        None => Vec::new(),
-    };
+    let last: Option<Suspicions> = repo.read(SUSPICIONS, &pair)?;
+    if last.is_some_and(|last| !last.is_old(&rule, &package)) {
+        return Err(format!(
+            "{pair} is not to check: the rule and the package are as at the last check."
+        ));
+    }
     let file_text = |file: &str| file_text(&repo, &pair, file);
-    let places =
-        repolice_core::suspect(&stdin()?, &repo.text(&rule_path(&pair))?, &file_text, old)?;
+    let places = repolice_core::suspect(&stdin()?, &repo.text(&rule_path(&pair))?, &file_text)?;
     let count = places.len();
     repo.save(SUSPICIONS, &pair, &Suspicions { rule, package, places })?;
     println!("{count} suspicions");

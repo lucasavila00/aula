@@ -4,7 +4,7 @@ A cheap agent suspects places of one package. You prove each place and correct i
 
 A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rules/<name of the rule>.md`, and the suspicions are in `repolice/suspicions/<pair>.json`. The first place has the number 1.
 
-**A suspicion says only where to look.** It can be wrong, and its reason too. Code changes only with a proof.
+**A suspicion says only where to look.** It can be wrong, and its fact too: check the fact first. Code changes only with a proof.
 
 1. Take the suspicions into your worktree. Do not commit this copy: the other role commits it.
 
