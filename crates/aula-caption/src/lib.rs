@@ -6,9 +6,11 @@
 //!
 //! It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 //!
-//! `grammar` has a list of small words of each language, such as "the" and "of". It decides only where a line breaks, so that
-//! "the" is not alone at the end of a line. A wrong choice is a line that looks less good: it never changes a word, a time or
-//! the voice.
+//! **A caption has proper subtitle breaks.** A person reads a line at once, so a line keeps the words that belong together:
+//! "es siempre ciento ochenta grados", and not "ciento" at the end of a line and "ochenta" at the start of the next one. A
+//! break by the width alone cannot do this. So `grammar` has a list of the small words of each language, such as "the" and
+//! "of". The lists decide only where a line breaks: they never change a word, a time or the voice, and they do not guess what
+//! the author means.
 //!
 //! # What it refuses
 //!

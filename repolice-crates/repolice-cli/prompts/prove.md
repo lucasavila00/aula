@@ -21,6 +21,10 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
    | What the program does | A test that fails before the correction. Run it, and see it fail for this reason | It stays in the pull request |
    | What a package has | The list of the callers, from a search | The text of the pull request |
 
+   A test is a proof only when what it expects is written down today: in a doc, in the reference of the API or in another test. A test that expects what you want to change proves nothing.
+
+   **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then close the place. Close it too when the correction copies code.
+
 4. With no proof, close the place. `why` says what the code does:
 
    ```sh

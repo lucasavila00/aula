@@ -20,6 +20,7 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
   | The packages or the rules | All lines of the list |
 
   An instruction wins over this text. A number can be a part of the name of a model: `DeepSeek V4.1 Flash 1214` is a model, and `max 12` is the number of agents.
+
 - Before you start the first agent, say in one line the model, the largest number of agents and the number of jobs.
 - When you cannot do what an instruction says, for example because your tool does not have the model, say so and stop. Never use another model in its place.
 
