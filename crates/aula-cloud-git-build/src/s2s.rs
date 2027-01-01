@@ -3,7 +3,7 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_cloud_git::{FileLimit, GitHttp, Host, Person, Push};
+use aula_cloud_git::{FileLimit, GitHost, GitHttp, Person, Push};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
@@ -180,7 +180,7 @@ async fn health(State(server): Server) -> Response {
 
 struct Git(Arc<GitBuild>);
 
-impl Host for Git {
+impl GitHost for Git {
     async fn pushed(&self, push: Push) -> Vec<String> {
         // Git has the commit: the push passed. The check of the server (`checks.rs`) does what this did not.
         self.0.pushed(&push).await.unwrap_or_else(|failure| {

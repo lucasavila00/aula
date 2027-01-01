@@ -110,13 +110,13 @@ impl<P: DeserializeOwned, S, T, W> Page<P, S, T, W> {
 }
 
 /// An action: its path, the types of its path parameters and of its body, and who can ask.
-pub struct Action<P, B, W> {
+pub struct PageAction<P, B, W> {
     pub(crate) path: Path<P>,
     pub(crate) who: W,
     body: PhantomData<fn() -> B>,
 }
 
-impl<P, B, W> Action<P, B, W> {
+impl<P, B, W> PageAction<P, B, W> {
     /// The action at `path` for `who`.
     #[must_use]
     pub const fn new(path: &'static str, who: W) -> Self {
@@ -124,7 +124,7 @@ impl<P, B, W> Action<P, B, W> {
     }
 }
 
-impl<P: Serialize, B, W> Action<P, B, W> {
+impl<P: Serialize, B, W> PageAction<P, B, W> {
     /// The link of the action.
     ///
     /// # Panics

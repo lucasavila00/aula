@@ -4,7 +4,7 @@ use std::pin::pin;
 use std::time::Duration;
 
 use crate::activity::Action;
-use crate::bucket::{Bucket, Key, Place};
+use crate::bucket::{Bucket, BucketKey, Place};
 use crate::config::Secrets;
 use crate::database::open;
 use crate::install_activity::InstallAction;
@@ -311,7 +311,7 @@ async fn a_bucket_that_does_not_open_says_why() {
     assert_eq!(not_yet(missing), "the bucket does not exist. Make it");
     let nobody = Place { endpoint_url: Url::parse("http://127.0.0.1:1").unwrap(), ..place("none") };
     assert!(not_yet(Bucket::open(&nobody, &key()).await).contains("refused"));
-    let key = Key { secret: "wrong".to_owned(), ..key() };
+    let key = BucketKey { secret: "wrong".to_owned(), ..key() };
     let error = wrong(Bucket::open(&place(&bucket.0), &key).await);
     assert!(error.contains("HTTP 403") && !error.contains("wrong"), "{error}");
 }

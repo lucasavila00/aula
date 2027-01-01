@@ -11,7 +11,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::Failure;
-use crate::bucket::Key;
+use crate::bucket::BucketKey;
 
 const PASSWORD: &str = "DATABASE_PASSWORD";
 const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
@@ -117,7 +117,7 @@ pub struct Secrets {
     /// The password of the database.
     pub password: String,
     /// The access key of the bucket.
-    pub key: Key,
+    pub key: BucketKey,
 }
 
 impl Secrets {
@@ -128,7 +128,8 @@ impl Secrets {
     /// One is missing.
     pub fn read(variable: &impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let password = necessary(variable, PASSWORD)?;
-        let key = Key { id: necessary(variable, S3_KEY)?, secret: necessary(variable, S3_SECRET)? };
+        let key =
+            BucketKey { id: necessary(variable, S3_KEY)?, secret: necessary(variable, S3_SECRET)? };
         Ok(Self { password, key })
     }
 }

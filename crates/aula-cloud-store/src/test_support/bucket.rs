@@ -3,7 +3,7 @@
 use std::env;
 use std::thread;
 
-use crate::bucket::{Key, Place, client};
+use crate::bucket::{BucketKey, Place, client};
 use tokio::runtime::Builder;
 use url::Url;
 use uuid::Uuid;
@@ -14,8 +14,8 @@ const S3: &str = "AULA_CLOUD_TEST_S3";
 const COMPOSE: &str = "http://127.0.0.1:7070";
 
 /// The access key of the S3 server of the tests.
-pub fn key() -> Key {
-    Key { id: "aula".to_owned(), secret: "the-password-of-the-tests".to_owned() }
+pub fn key() -> BucketKey {
+    BucketKey { id: "aula".to_owned(), secret: "the-password-of-the-tests".to_owned() }
 }
 
 /// The place of the bucket `bucket` of a test.

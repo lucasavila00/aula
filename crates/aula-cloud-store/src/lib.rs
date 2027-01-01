@@ -23,7 +23,7 @@
 //! | Concept | Why it is here | The same in |
 //! | --- | --- | --- |
 //! | `Store`, `open_database`, `database`, `LONGEST` | The connections of an install. A server opens them at its start, waits until they are ready, and the tables are then there | The pool and the migrations of `sqlx` |
-//! | `bucket`: `Bucket`, `Place`, `Key`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
+//! | `bucket`: `Bucket`, `Place`, `BucketKey`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
 //! | `orgs`, `people`, `projects`, `records` | The rows with their ids: an organization, a project, a draft, its revisions, a version, and a build with one run. The columns that repeat git are a copy | The entities of an ORM |
 //! | `projects::lock` | The one lock of a project. Each change that first looks at the project takes it, in the two servers | `SELECT … FOR UPDATE` |
 //! | `StateColumn` | The state of a run in a query that a server has itself | `sqlx::Type` |
@@ -108,9 +108,9 @@ pub mod test_support;
 mod tests;
 mod time;
 
-use crate::bucket::{Bucket, Key, Place};
+use crate::bucket::{Bucket, BucketKey, Place};
 pub use crate::secrets::{random, random_bytes};
-use crate::settings::Kept;
+use crate::settings::KeptSettings;
 pub use crate::start::LONGEST;
 use crate::start::wait;
 pub use crate::time::{iso, time_of};
@@ -126,7 +126,7 @@ pub struct Store {
     /// The files that never change: all that a build makes, and the files of the web app.
     pub bucket: Bucket,
     /// The settings that an install admin changes in the web app.
-    pub settings: Kept,
+    pub settings: KeptSettings,
 }
 
 /// Opens the database, with its tables. It waits for it, for 5 minutes at most.
@@ -148,14 +148,14 @@ impl Store {
     pub async fn open(
         database: PgPool,
         s3: &Place,
-        key: &Key,
+        key: &BucketKey,
         longest: Duration,
     ) -> Result<Self, Failure> {
         let server = s3.endpoint_url.as_str().trim_end_matches('/');
         let what = format!("the S3 bucket {} at {server}", s3.bucket_name);
         let bucket = wait(&what, longest, async || Bucket::open(s3, key).await).await?;
         issue_link_ids::write(&database, &bucket).await?;
-        let settings = Kept::open(&database).await?;
+        let settings = KeptSettings::open(&database).await?;
         Ok(Self { database, bucket, settings })
     }
 

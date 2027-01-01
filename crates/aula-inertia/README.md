@@ -23,7 +23,7 @@ the product, for a role or for a look.
 
 | Concept | Why a web framework has it | The same in |
 | --- | --- | --- |
-| `Page`, `Action`, `Endpoint`, `Params` | A path with the types of its parameters, and its links | The routes of Rails |
+| `Page`, `PageAction`, `Endpoint`, `Params` | A path with the types of its parameters, and its links | The routes of Rails |
 | `Props`, `Once` | The data of a page, and the component that draws it | `Inertia::render` and `Inertia::once` of Laravel |
 | `App`, `Lets`, `Let`, `Request` | What the app gives: its version, its HTML document, its error page and its guards | The middleware of Inertia for Laravel |
 | `page_handler`, `action_handler`, `endpoint_handler` and their types | The code that answers a path | The handlers of axum |
@@ -60,7 +60,7 @@ comes before the 409.
 
 ```rust
 use aula_inertia::{
-    Action, App, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request, action_handler, failure,
+    App, Fault, Inertia, Let, Lets, Page, PageAction, Params, Props, Reply, Request, action_handler, failure,
     page_handler, redirect,
 };
 use axum::http::StatusCode;
@@ -84,7 +84,7 @@ struct Person;
 
 const RECIPE: Page<RecipePath, RecipeQuery, RecipeProps, Person> =
     Page::new("/kitchens/{kitchen}/recipes/{...recipe}", Person);
-const COOK: Action<(), Cook, Person> = Action::new("/actions/recipe/cook", Person);
+const COOK: PageAction<(), Cook, Person> = PageAction::new("/actions/recipe/cook", Person);
 
 // The state of the server. Each handler gets a clone of it.
 #[derive(Clone)]
