@@ -85,13 +85,13 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
         {asMarkdown ? (
           <pre
             ref={settled}
-            lang={language ?? undefined}
+            lang={language == null ? undefined : language}
             className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap"
           >
             {markdown}
           </pre>
         ) : (
-          <div key={video} ref={paints} lang={language ?? undefined} className={ARTICLE_TEXT}>
+          <div key={video} ref={paints} lang={language == null ? undefined : language} className={ARTICLE_TEXT}>
             {notice == null ? null : (
               // A print has no backgrounds: there, a line shows the box.
               <Banner variant="secondary" size="sm" className="notice mb-6 print:border print:border-kumo-line">
