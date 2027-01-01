@@ -12,7 +12,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio element (sound-output), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -31,7 +31,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
   "sounds.spec.ts": ["chromium", "firefox", "webkit"],
   "voice.spec.ts": ["chromium", "firefox", "webkit"],
-  "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
+  "sound-output.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
   "video-page.spec.ts": ["chromium", "firefox", "webkit"],
@@ -118,7 +118,6 @@ export const GROUPS: readonly Group[] = [
       "picture-textures.spec.ts",
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
-      "audio-render.spec.ts",
       "speed.spec.ts",
       "view-moves.spec.ts",
       "downloads.spec.ts",
@@ -134,7 +133,7 @@ export const GROUPS: readonly Group[] = [
     packages: PLAYER,
     testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts", "sounds.spec.ts"],
   },
-  { name: "voice", packages: ["packages/aula-voice"], testMatch: ["voice.spec.ts"] },
+  { name: "voice", packages: ["packages/aula-voice"], testMatch: ["voice.spec.ts", "sound-output.spec.ts"] },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
@@ -148,16 +147,16 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests: 3 jobs of about the same time, each with the groups that it runs in each browser. The
- * second job has the most tests and builds only 2 sites. Only the third job builds the site `golden`, which takes
- * the longest, and the sites of the group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
+/** The CI jobs of the web tests: 3 jobs of about the same time, each with the groups that it runs in each browser. Most of
+ * the first job is `cloud-app`. Only the third job builds the site `golden`, which takes the longest, and the sites of the
+ * group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["cloud-app", "player", "base"], firefox: ["cloud-app", "player"] },
-  { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages", "voice"] },
+  { chromium: ["cloud-app", "base"], firefox: ["cloud-app"] },
+  { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages"] },
   {
-    chromium: ["golden", "offline"],
-    firefox: ["offline"],
-    webkit: ["cloud-app", "player", "site", "golden", "offline"],
+    chromium: ["player", "golden", "offline"],
+    firefox: ["player", "offline"],
+    webkit: ["cloud-app", "player", "site", "golden", "offline", "voice"],
   },
 ];
 

@@ -23,10 +23,10 @@ const CLOUD_APP_JOBS = [
 /** The player groups in the 3 browsers. */
 const PLAYER_JOBS = [
   {
-    browsers: "chromium firefox",
+    browsers: "chromium",
     shard: 1,
     shards: 3,
-    select: "--project=player-chromium --project=base-chromium --project=player-firefox --workers=2",
+    select: "--project=base-chromium --workers=2",
   },
   {
     browsers: "chromium firefox webkit",
@@ -40,7 +40,7 @@ const PLAYER_JOBS = [
     shard: 3,
     shards: 3,
     select:
-      "--project=golden-chromium --project=offline-chromium --project=offline-firefox --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
+      "--project=player-chromium --project=golden-chromium --project=offline-chromium --project=player-firefox --project=offline-firefox --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/" } as const;

@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 aula-cdn = { workspace = true, features = ["test-support"] }
 aula-contract.workspace = true
 aula-voices.workspace = true
+claxon = "0.4"
 
 [lints]
 workspace = true

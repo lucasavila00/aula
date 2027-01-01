@@ -198,9 +198,8 @@ function usedWasm(): Plugin {
 
 /** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
  * supported browser needs (`BROWSERS`, #1051), as Babel's `useBuiltIns: "entry"` does. It has no
- * module of the web APIs (`web.*`): they replace the browser's own (`structuredClone`), and they
- * stop the audio worklet. The first import of each realm's
- * entry (the page, each worker, the audio worklet) is this module, so the polyfills,
+ * module of the web APIs (`web.*`): they replace the browser's own (`structuredClone`). The first import of each realm's
+ * entry (the page, each worker) is this module, so the polyfills,
  * `Symbol.dispose` with them (#1047), are there before the app's code runs. */
 function polyfills(): Plugin {
   const ID = "virtual:polyfills";
@@ -391,7 +390,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     build: {
       outDir: options.outDir,
       emptyOutDir: true,
-      // The syntax of each bundle (the page, the workers, the worklet) is
+      // The syntax of each bundle (the page, the workers) is
       // lowered to the supported browsers (#1051).
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,

@@ -45,7 +45,7 @@ test.afterAll(async () => {
 
 // The player's clock: the seek bar's value, in video seconds.
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
+const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
 // The chapter on show: the canvas of the stage names it.
 const shownIndex = () => page.locator(".stage > canvas.frame:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");

@@ -49,8 +49,8 @@ export class TextVoice {
     return loaded._tag === "Left" ? loaded : { _tag: "Right", right: voice };
   }
 
-  /** The speech of the sentence `sentence` (from 0) of `text`, `rate` samples a second. Another `id` is another text. */
-  speak(id: number, text: SpokenText, sentence: number, rate: number): Either<string, SentenceSound> {
+  /** The speech of the sentence `sentence` (from 0) of `text`, 48,000 samples a second. Another `id` is another text. */
+  speak(id: number, text: SpokenText, sentence: number): Either<string, SentenceSound> {
     const e = this.#exports;
     if (this.#text?.id !== id) {
       this.#text = null;
@@ -59,10 +59,17 @@ export class TextVoice {
       if (sentences._tag === "Left") return sentences;
       this.#text = { id, sentences: sentences.right };
     }
-    const spoken = this.#answer(e.speak(sentence, rate));
+    const spoken = this.#answer(e.speak(sentence));
     if (spoken._tag === "Left") return spoken;
     const samples = new Float32Array(e.memory.buffer, e.samples_ptr(), spoken.right).slice();
     return { _tag: "Right", right: { samples, sentences: this.#text.sentences } };
+  }
+
+  /** The speech of the last `speak`, as a piece of a sound from its sample `start` (crates/aula-sound/src/flac.rs). */
+  pack(start: number): Uint8Array<ArrayBuffer> {
+    const e = this.#exports;
+    const size = e.pack(start);
+    return new Uint8Array(e.memory.buffer, e.packed_ptr(), size).slice();
   }
 
   #stageJson(value: SpokenText | VoiceOptions): void {

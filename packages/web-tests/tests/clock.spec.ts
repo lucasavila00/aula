@@ -5,29 +5,26 @@ import { fakeVoice, toneVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 import { recordSound } from "../sound-recorder.ts";
 
-// The sound is the clock of the video (#838). The audio never stops and never starves: the audio
-// thread plays the sound from the samples that it has (an audio worklet, #851), and the picture
-// follows the sound.
+// The sound is the clock of the video (#838). The browser plays the sound from the samples that its audio
+// element has (#4215), and the picture follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
 // The test plays a fixture video with music, with a fake voice that speaks smooth
-// tones. An audio worklet records what the page plays (before the output of the page's audio
-// context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
+// tones. An audio worklet records what the audio element of the page plays (sound-recorder.ts). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
 // samples larger than the steps of the tone and the music. A cue that is spoken while its chapter
 // plays never replaces the sound that plays. The time of the
 // page jumps by the 2 s after the block: the picture skipped the frames that it could not draw.
 //
-// The first test looks for clicks (#393): a click is a step in the waveform, a sound that starts
-// or stops at full level in the middle of its wave. It records the sound while the page plays,
-// pauses, plays again and jumps to other chapters, and the largest step between two samples
-// must be no larger than the steps of the tone and the music.
+// The first test looks for clicks (#393): a click is a step in the waveform. It records the sound while the page plays,
+// pauses, plays again and jumps to other chapters. Only a pause and a jump stop the sound in the middle of its wave, and
+// that step is not louder than the sound.
 //
 // The tests share one page, in order: the page opens and builds the video one time.
 //
 // The last test seeks while the video plays, and measures the time from the click to the first
-// sound of the new place, on the audio clock, from the recording: the sound of the old place falls
-// to an exact 0, and the first sample after it that is not 0 is the sound of the new place (the
+// sound of the new place, on the audio clock, from the recording: the sound of the old place stops
+// at an exact 0, and the first sample after it that is not 0 is the sound of the new place (the
 // music never is exact silence).
 
 /** The second fixture video of `fixtures/pages/`, with music and four chapters. */
@@ -139,7 +136,7 @@ test.afterAll(async () => {
   await page?.close();
 });
 
-test("the sound has no step when it starts, stops and jumps to another chapter", async () => {
+test("the sound has no step while it plays, and a pause and a jump to another chapter are not louder than it", async () => {
   test.setTimeout(4 * 60_000);
   /** Each case of the test, from the audio time of its start. */
   const cases: { name: string; at: number }[] = [];
@@ -158,7 +155,7 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await mark("pause");
   await press(button);
   await expect(main).toHaveAttribute("data-playback", "paused");
-  // The fall of the sound, in the recording.
+  // The end of the sound, in the recording.
   await hear(page, 0.1);
   await mark("play again");
   await press(button);
@@ -187,7 +184,20 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   test.info().annotations.push({ type: "clicks", description: summary });
   // The tone played: the test heard the sound.
   expect(found.loudest).toBeGreaterThan(LEVEL / 2);
-  expect(found.steps).toEqual([]);
+  // A pause and a jump cut the wave one time, and the new sound starts in the middle of its own.
+  const LATE = 1.5;
+  for (const { at, step } of found.steps) {
+    const from = cases.findLast((c) => c.at <= at)?.at ?? -Infinity;
+    expect(at - from, `a step of ${step.toFixed(3)} at ${at.toFixed(3)} s`).toBeLessThan(LATE);
+    expect(step).toBeLessThanOrEqual(found.loudest);
+  }
+  expect(found.steps.length).toBeLessThanOrEqual(2 * cases.length);
+  // The element got each sample one time and in order: in each region, a piece starts where one before it ended, or after a
+  // jump, and no two pieces have the same samples.
+  const given = await page.evaluate(() => window.given);
+  const inOrder = given.toSorted((a, b) => a.start - b.start);
+  expect(given.length).toBeGreaterThan(10);
+  for (const [i, piece] of inOrder.entries()) expect(piece.start).toBeGreaterThanOrEqual(inOrder[i - 1]?.end ?? 0);
 });
 
 test("the sound plays on while the page's thread is busy for 2 s, and the picture skips to it", async () => {
@@ -219,24 +229,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   await page.waitForTimeout(3_000);
   const to = await hear(page, 0);
   const found = await faults(page, start, to);
-  // A sound that starts while another audio of the same chapter (the same length) plays: a
-  // cross-fade over the sound that plays. The blocks of a chapter follow each other.
-  const replaced = await page.evaluate(
-    () =>
-      window.voices.filter(
-        (voice) =>
-          voice.length > 1 &&
-          voice.stop > voice.start &&
-          window.voices.some(
-            (other) =>
-              other !== voice &&
-              other.length === voice.length &&
-              other.start < voice.start - 1e-6 &&
-              other.stop > voice.start + 1e-6,
-          ),
-      ).length,
-  );
-  const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; ${String(replaced)} sounds replaced while they played; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
+  const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
   console.log(summary);
   test.info().annotations.push({ type: "busy page", description: summary });
   // The sound played: the tone of the voice.
@@ -245,7 +238,6 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   expect(busy).toBeGreaterThan(1.9);
   // The picture skipped to the sound: the time moved by the 2 s of the block.
   expect(after - before).toBeGreaterThan(1.8);
-  expect(replaced).toBe(0);
   expect(found.gaps).toEqual([]);
   expect(found.steps).toEqual([]);
 });

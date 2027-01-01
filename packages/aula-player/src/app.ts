@@ -16,6 +16,7 @@
 // loads the files of the videos, makes the sound (src/saved/) and paints the frames (src/render/). On a page whose browser
 // speaks, the voice worker speaks (src/voice.ts).
 
+import { SOUND_RATE } from "@beff/aula-voice/prepared";
 import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
@@ -137,11 +138,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     settings: readSettings(capabilities.settings, []),
   });
   const videos = getVideosMemoized(capabilities);
-  // The sound is at the rate of the audio context (#1110): the videos get the rate when the
-  // page makes the context, on its first use.
-  capabilities.audio.made((rate) => {
-    videos.rate(rate);
-  });
+  videos.rate(SOUND_RATE);
   // The first picture shows, or an error: the loading screen ends, and React loads. The loading screen leaves the
   // document when React has rendered.
   page.onSettled = () => {

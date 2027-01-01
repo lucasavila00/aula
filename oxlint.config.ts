@@ -642,7 +642,6 @@ export default defineConfig({
         // The files that a page loads as `@beff/aula-voice`: its entries.
         "packages/aula-voice/src/index.ts",
         "packages/aula-voice/src/worker-file.ts",
-        "packages/aula-voice/src/worklet-file.ts",
         "packages/aula-player/src/workers/paint-worker.ts",
         "packages/aula-player/src/workers/worker-scope.ts",
       ],

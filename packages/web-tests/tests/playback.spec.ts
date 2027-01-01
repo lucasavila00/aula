@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { chaptersTab, openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledVoice } from "../controlled-voice.ts";
+import { countStarts } from "../sound-starts.ts";
 import { fakeVoice } from "../fake-voice.ts";
 
 // The paths of the player that need the real paint worker and audio, as a viewer sees them (#773):
@@ -47,6 +48,7 @@ const open = async (target: Page): Promise<void> => {
     return failure;
   });
   await fakeVoice(target, controlledVoice, 0);
+  await target.addInitScript(countStarts);
 };
 
 test.beforeAll(async ({ browser }) => {

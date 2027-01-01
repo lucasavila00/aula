@@ -58,7 +58,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   // are loaded (ADR 06).
   const later = await visit(await profile.reopen(), true);
   await press(later.locator("main button.play"));
-  await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
+  await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   expect(asked).toEqual([weights]);
   expect(stems).toHaveLength(STEMS);
   await expect(later.getByRole("alert")).toHaveCount(0);

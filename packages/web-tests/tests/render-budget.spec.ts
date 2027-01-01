@@ -51,12 +51,12 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   await openPlaylist(page);
   await playlistItems(page).filter({ hasText: VIDEO }).click();
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   await expect(page.locator(".controls .captions")).toHaveAttribute("aria-pressed", "true");
   // Chapter 1, with its words: a caption shows.
   await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   await expect(page.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   // The sound around the position is made: the window counts steady playback.
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });

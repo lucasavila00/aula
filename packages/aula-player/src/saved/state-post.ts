@@ -11,7 +11,7 @@ export interface StatePost {
   send(watch: number, state: VideoState): void;
 }
 
-/** The states that go to the page through `post`. The samples of a new piece are copied and transferred, so the page
+/** The states that go to the page through `post`. The bytes of a new piece are copied and transferred, so the page
  * does not copy them on its thread. */
 export function statePost(post: (message: FromVideos, transfer: Transferable[]) => void): StatePost {
   /** The pieces of the sound that the page has. */
@@ -24,9 +24,9 @@ export function statePost(post: (message: FromVideos, transfer: Transferable[]) 
       const transfer: Transferable[] = [];
       const heard = pieces.map((piece) => {
         if (sent.has(piece)) return piece.index;
-        const samples = piece.samples.slice();
-        transfer.push(samples.buffer);
-        return { ...piece, samples };
+        const bytes = piece.bytes.slice();
+        transfer.push(bytes.buffer);
+        return { ...piece, bytes };
       });
       sent = new Set(pieces);
       post({ kind: "state", watch, state, pieces: heard }, transfer);

@@ -28,8 +28,10 @@
 //!   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 //! - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
 //! - `read_text() -> n`: takes the staged JSON, a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
-//! - `speak(sentence, rate) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, `rate` a
+//! - `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
 //!   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
+//! - `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are
+//!   at the sample `start` of the sound that the page plays.
 //!
 //! The program `text-voice-types` writes the types of the JSON as TypeScript.
 //!
@@ -57,8 +59,7 @@ use aula_diagnostic::report::{Entry, Printer, Under};
 use aula_narration::cue::default_gap;
 use aula_narration::models::{TextModel, VoiceModel, g2p_file, weight_file};
 use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, Source, sentences_of};
-use aula_sound::resample::resampled;
-use aula_timing::SAMPLE_RATE;
+use aula_sound::flac;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -117,6 +118,7 @@ struct State {
     staged: Vec<u8>,
     files: Vec<u8>,
     samples: Vec<f32>,
+    packed: Vec<u8>,
     error: String,
 }
 
@@ -225,9 +227,9 @@ pub extern "C" fn read_text() -> i32 {
     })
 }
 
-/// Speaks a sentence of the text at `rate` samples a second: the number of its samples.
+/// Speaks a sentence of the text: the number of its samples.
 #[unsafe(no_mangle)]
-pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
+pub extern "C" fn speak(sentence: u32) -> i32 {
     status(|s| {
         let at = sentence as usize;
         let last = at + 1 == s.sentences.len();
@@ -239,7 +241,7 @@ pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
         if !last {
             samples.resize(samples.len() + default_gap() as usize, 0.0);
         }
-        s.samples = resampled(samples, SAMPLE_RATE as u32, rate).map_err(Diagnostic::error)?;
+        s.samples = samples;
         Ok(s.samples.len())
     })
 }
@@ -248,6 +250,21 @@ pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn samples_ptr() -> u32 {
     with(|s| s.samples.as_ptr() as usize as u32)
+}
+
+/// Packs the samples of the last [`speak`] as a piece of a sound, from its sample `start`: the number of its bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn pack(start: u32) -> u32 {
+    with(|s| {
+        s.packed = flac::piece(&s.samples, start.into());
+        s.packed.len() as u32
+    })
+}
+
+/// The address of the bytes of the last [`pack`].
+#[unsafe(no_mangle)]
+pub extern "C" fn packed_ptr() -> u32 {
+    with(|s| s.packed.as_ptr() as usize as u32)
 }
 
 /// The address of the message of the last error.

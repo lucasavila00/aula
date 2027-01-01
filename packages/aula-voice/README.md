@@ -44,7 +44,7 @@ With a bundler, copy nothing, and import `loadVoice` from `"@beff/aula-voice"`.
 
 Call `speak` inside a click: a browser starts the sound of a page only there. The page must be on `https` or on `localhost`.
 
-A long text starts to play after its first sentence, and the page keeps only the part that plays next. After a call or another interruption, the sound goes on. The page gives no path, no version and no worker. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits.
+A long text starts to play after its first sentence, and the page keeps only the part that plays next. A call or a media key stops the sound, and `speak` then ends. The page gives no path, no version and no worker. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits.
 
 ## Threads
 

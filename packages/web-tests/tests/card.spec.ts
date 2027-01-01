@@ -25,13 +25,13 @@ test("the card opens with the player of its video, and one click plays it", asyn
   const { card, watches } = await openChat(page, media.url, () => watched(media.url));
   const player = card.frameLocator("iframe");
   // The thumbnail and the one play button of the player. The card has none.
-  await expect(player.locator(".stage > canvas.frame")).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
+  await expect(player.locator(".stage > canvas.frame")).toHaveAttribute("data-index", "thumbnail", { timeout: 15_000 });
   await expect(player.locator(".center-play")).toBeVisible();
   await expect(card.getByRole("button", { name: "Play" })).toHaveCount(0);
   await player.locator(".center-play").click();
-  await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The worklet says that the sound started after the player plays.
-  await expect.poll(() => player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
+  await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
+  // The sound starts after the player plays.
+  await expect.poll(() => player.locator("main").evaluate(() => window.sounds.length)).toBe(1);
   expect(sounds).toBeGreaterThan(0);
   expect(watches()).toBe(1);
 });
