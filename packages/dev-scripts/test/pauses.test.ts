@@ -40,7 +40,7 @@ const [END, START] = [10 ** (-50 / 20), 10 ** (-40 / 20)];
 function silences(samples: Float32Array): number[] {
   const out: number[] = [];
   // Where the last sound ends: null before the first one.
-  let end: number | null = null;
+  let end: number | null | undefined = null;
   for (let at = 0; at + WINDOW <= samples.length; at += STEP) {
     let power = 0;
     for (let i = at; i < at + WINDOW; i++) power += (samples[i] ?? 0) ** 2;
