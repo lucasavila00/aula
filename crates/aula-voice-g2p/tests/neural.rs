@@ -5,7 +5,7 @@ mod common;
 
 use aula_text_to_words::Language;
 use aula_voice_g2p::ipa::symbols;
-use aula_voice_g2p::neural::{Doubt, Given, NeuralG2p, Reading, TooLarge, clean};
+use aula_voice_g2p::neural::{Doubt, Given, NeuralG2p, SentenceTooLarge, TextReading, clean};
 
 /// A filter that knows every word.
 const ALL: [u8; 8] = [0xff; 8];
@@ -17,7 +17,7 @@ fn inputs(text: &str, language: Language) -> Vec<String> {
 }
 
 /// The reading of `text`, where `[word](/phonemes/)` is a word with its phonemes.
-fn read(g2p: &mut NeuralG2p, text: &str) -> Result<Reading, TooLarge> {
+fn read(g2p: &mut NeuralG2p, text: &str) -> Result<TextReading, SentenceTooLarge> {
     let (mut plain, mut given) = (String::new(), vec![]);
     let mut rest = text;
     while let Some((before, after)) = rest.split_once('[') {
@@ -62,7 +62,10 @@ fn a_text_with_only_marks_has_no_sound() {
     ] {
         let reading = read(&mut letters(language, "{}", &ALL), text).unwrap();
         let words = vec![0; marks.chars().count()];
-        assert_eq!(reading, Reading { phonemes: marks.into(), words, ..Reading::default() });
+        assert_eq!(
+            reading,
+            TextReading { phonemes: marks.into(), words, ..TextReading::default() }
+        );
     }
 }
 
