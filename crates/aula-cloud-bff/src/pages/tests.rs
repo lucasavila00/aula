@@ -1367,8 +1367,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The second time, the issue is closed: no row.
     for _ in 0..2 {
         assert_eq!(close(" The new part\nis slow enough. ").await, (SEE, json!(video)));
-        let closed =
-            "closed an issue on the video Bonds in finance: \"The new part\nis slow enough.\"";
+        let closed = "issueClosed: Bonds, finance, The new part\nis slow enough.";
         assert_eq!(activity().await, (3, closed.to_owned()));
     }
     assert_eq!((issues(video).await, lost().await), (json!([]), json!(0)));
