@@ -17,6 +17,8 @@ test("m.theme gives every field of every group", async () => {
   expect(m.theme.rules).toEqual({});
   expect(m.theme.narration).toEqual({
     narrator: "aula/george",
+    speakTitle: true,
+    speakHeadings: true,
     paragraphPauseSeconds: 2,
     sentencePauseSeconds: 1,
     lexicon: {},

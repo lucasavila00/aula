@@ -4089,9 +4089,10 @@ export interface Heading {
   readonly language: NarrationLanguage;
   /** The complete theme of the video. */
   readonly theme: Theme;
-  /** Seconds from the chapter start where the speech of the heading starts, on the frame grid. */
+  /** Seconds from the chapter start where the speech of the heading starts, on the frame grid: 0 when nobody speaks it. */
   readonly start: number;
-  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
+  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. 1.4 when nobody speaks it: the
+   * first sound of the chapter comes 1.1 seconds later, or when the card ends. */
   readonly end: number;
 }
 
@@ -4106,7 +4107,7 @@ export function noticeText(notice: Notice): string | undefined | null {
   return notice === false ? undefined : notice;
 }
 
-/** The chapter card: it plays while the heading is spoken, and its objects are ordinary objects. aula
+/** The chapter card: it plays before the first words of the chapter, while the heading is spoken or in silence, and its objects are ordinary objects. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a kit, a playlist or a video gives its own in
  * `theme.picture.card`. */

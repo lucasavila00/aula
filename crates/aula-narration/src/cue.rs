@@ -1,13 +1,26 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
-use aula_script::narration::Pauses;
+use aula_script::narration::Options;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::{Levels, joined_levels};
 use aula_timing::narration::Spoken;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 
+use crate::script::Cue;
 use crate::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
+
+impl Cue {
+    /// Its time from the time of each of its sentences. `None`: a sentence of it has nothing to say. A cue that nobody speaks has
+    /// no samples: [`narration`](crate::script::narration) gives it its seconds.
+    #[must_use]
+    pub fn time(&self, times: Vec<SentenceTime>) -> Option<CueTime> {
+        if !self.spoken {
+            return Some(CueTime { samples: 0, words: vec![], sentences: vec![], spoken: Some(0) });
+        }
+        time(times, self.sentence_pause)
+    }
+}
 
 /// The clock of a cue: that of its speech, or a predicted one, which is near it.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,7 +80,7 @@ fn gap(pause: f64) -> u32 {
 /// The samples of silence between two sentences of a text that has no theme: those of the default theme.
 #[must_use]
 pub fn default_gap() -> u32 {
-    gap(Pauses::DEFAULT.sentences)
+    gap(Options::DEFAULT.sentence_pause)
 }
 
 /// The places of the speeches of the sentences of a cue, one after the other.

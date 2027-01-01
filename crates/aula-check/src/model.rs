@@ -15,8 +15,8 @@ use aula_timing::{ChapterText, FPS, Move};
 use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
 use crate::types::{
-    ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo,
-    VideoLength, WordNote,
+    ChapterCheck, ChapterFindings, CheckOptions, CheckedCard, CheckedChapter, CheckedItem,
+    CheckedVideo, VideoLength, WordNote,
 };
 
 /// The findings of a video: `own`, those of its narrator, its fonts and its lexicon, and then those of `script`.
@@ -230,6 +230,11 @@ fn paragraphs_of(items: &[TimelineEntry]) -> Vec<u32> {
     items.iter().scan(0, next).collect()
 }
 
+/// Whether the narrator speaks the card of chapter `chapter` of `script`, its first cue: 0 is the title card.
+fn spoken_card(script: &[Vec<Cue>], chapter: u32) -> bool {
+    script.get(chapter as usize).and_then(|cues| cues.first()).is_none_or(|card| card.spoken)
+}
+
 /// The model of a check of `chapters` of the video `o`. A chapter with a `part` has the items of those paragraphs. Its errors
 /// are all there, because one of them can stop the time of the whole chapter. The warnings and the notes of its other
 /// paragraphs are not.
@@ -242,6 +247,11 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
     let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
         title: o.title.clone(),
+        // With chapters as targets, the timeline does not have the title card.
+        title_card: o
+            .scope
+            .is_none()
+            .then(|| CheckedCard { line: None, spoken: spoken_card(&o.script, 0) }),
         length: whole
             .as_ref()
             .map(|v| VideoLength { seconds: v.end.seconds, title_card: v.chapters[0].end.seconds }),
@@ -258,7 +268,10 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             name: c.name.clone(),
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
-            card_line: text.and_then(|t| t.place.as_ref()).map(|p| p.line),
+            card: text.and_then(|t| t.place.as_ref()).map(|p| CheckedCard {
+                line: Some(p.line),
+                spoken: spoken_card(&o.script, c.number),
+            }),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
             ambient_motion: c.ambient_motion.clone(),
             start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),

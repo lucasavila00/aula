@@ -276,18 +276,40 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   expect(broken?.location?.line).toBe(brokenLine);
 });
 
-test("method is the theme part of the rules of the method, and nothing else", async () => {
+test("method gives the rules of the method and which cards are spoken, and nothing else", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(method).toEqual({ rules });
-  expect(Object.keys(method)).toEqual(["rules"]);
-  const complete = m.mergeTheme(m.theme, method);
-  expect(complete).toEqual({ ...m.theme, rules });
+  expect(method).toEqual({ rules, narration: { speakTitle: true, speakHeadings: false } });
   // A project with `export default method` keeps the narrator, the pauses and the look of `m.theme`.
-  expect(complete.narration).toEqual(m.theme.narration);
-  expect(complete.narration.narrator).toBe("aula/george");
-  expect(complete.narration.paragraphPauseSeconds).toBe(2);
-  expect(complete.narration.sentencePauseSeconds).toBe(1);
-  expect(complete.picture).toEqual(m.theme.picture);
+  expect(m.mergeTheme(m.theme, method)).toEqual({
+    ...m.theme,
+    rules,
+    narration: { ...m.theme.narration, speakHeadings: false },
+  });
+  expect(m.theme.narration).toMatchObject({ narrator: "aula/george", speakTitle: true, speakHeadings: true });
+});
+
+test("with the method, the narrator speaks the title and not a heading, and a project can change it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const squares = AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    ambientMotion: "off",
+    timeline: () => [paragraph`a square doubles its area`({ sources: [] }), say`A square has an area.`],
+  });
+  const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
+  /** The title, the heading and the paragraph: the text, and the number of words that the narrator speaks. */
+  const cards = async (part: m.ThemePart) => {
+    const project = await resolvedVideo({ title: "A project", theme: part, chapters: [squares] });
+    const text = readChapter(project, 1, { host }).value;
+    if (text == null) throw new Error("the chapter did not read");
+    const cues = narrationScript("en", videoText(project, [text], host)).flat();
+    return cues.map((cue) => [cue.text, cue.words.length]);
+  };
+  const said = ["A square has an area.", 5];
+  expect(await cards(method)).toEqual([["A project.", 2], ["Two squares", 0], said]);
+  const changed = m.mergeTheme(method, { narration: { speakTitle: false, speakHeadings: true } });
+  expect(await cards(changed)).toEqual([["A project", 0], ["Two squares.", 2], said]);
 });
 
 /** A theme part typed as the editor sees it. */

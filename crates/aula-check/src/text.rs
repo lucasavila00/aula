@@ -7,7 +7,7 @@ use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::unclear::UnclearKind;
 use aula_timing::pace::{Pace, PaceStretch};
 
-use crate::types::{ChapterCheck, CheckedItem, CheckedVideo, VideoLength, WordNote};
+use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength, WordNote};
 
 /// The fix of a note.
 const NOTE_FIX: &str =
@@ -95,6 +95,17 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
+/// The card with the text `text`: the card of a chapter or of the video.
+fn card_text(text: &str, card: CheckedCard) -> String {
+    format!("{text} ({})", if card.spoken { "card" } else { "card, not spoken" })
+}
+
+/// The row of a card in a timeline, which has times when it is `timed`.
+fn card_row(text: &str, card: CheckedCard, timed: bool) -> String {
+    let line = card.line.map_or(String::new(), |line| line.to_string());
+    format!("{line:>5} {} {}", seconds_text(timed.then_some(0.0)), card_text(text, card))
+}
+
 /// The view of one chapter: `## name`, its metaphor, its ambient motion, the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, the row of its card, and each item with its findings and notes under it. A
@@ -114,9 +125,8 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     lines.extend(printer.lines(&entries(&c.findings, &c.notes), under, None));
     if loaded {
         // The targets of a line have only the items of their paragraphs.
-        if let Some(line) = c.card_line.filter(|_| c.line.is_none()) {
-            let seconds = seconds_text(c.seconds.map(|_| 0.0));
-            lines.push(format!("{line:>5} {seconds} {} (card)", c.heading));
+        if let Some(card) = c.card.filter(|_| c.line.is_none()) {
+            lines.push(card_row(&c.heading, card, c.seconds.is_some()));
         }
         for item in &c.items {
             lines.extend(item_lines(item));
@@ -171,15 +181,18 @@ fn pace_text(pace: Option<&Pace>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// `aula timeline --words`: the number and the heading of each chapter, then the text of each of its paragraphs, with an
-/// empty line between. None when the text of a chapter was not read.
+/// `aula timeline --words`: a line for the title card, and a line with the number and the heading of each chapter, then the
+/// text of each of its paragraphs, with an empty line between. None when the text of a chapter was not read.
 pub fn words_text(v: &CheckedVideo) -> Option<String> {
+    let line =
+        |number: u32, text: &str, card| format!("--- {number}. {} ---", card_text(text, card));
     let mut blocks = Vec::new();
+    blocks.extend(v.title_card.map(|card| line(0, &v.title, card)));
     for c in &v.chapters {
         if !loaded(c) {
             return None;
         }
-        blocks.push(format!("{}. {}", c.number, c.heading).trim_end().to_string());
+        blocks.extend(c.card.map(|card| line(c.number, &c.heading, card)));
         let mut says: Vec<&str> = Vec::new();
         // An empty item after the last one ends the last paragraph.
         for item in c.items.iter().map(Some).chain([None]) {
@@ -199,7 +212,7 @@ fn loaded(c: &ChapterCheck) -> bool {
     !c.file.is_empty() || !c.items.is_empty()
 }
 
-/// `aula timeline`: the title with the findings and notes of the video, then each
+/// `aula timeline`: the title with the findings and notes of the video and the row of its card, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
 /// when the video has more than one timed chapter, the length of the video, and `count_line`. With no timing or with
 /// only one paragraph, there is no pace. `types` are the findings of the types of the command: they are first.
@@ -209,6 +222,7 @@ pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: 
     head.push(format!("# {}", v.title));
     let under = Under { indent: UNDER, ..Under::default() };
     head.extend(printer.lines(&entries(&v.findings, &v.notes), under, None));
+    head.extend(v.title_card.map(|card| card_row(&v.title, card, v.length.is_some())));
     let mut out = format!("{}\n", head.join("\n"));
     let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none();
     for c in &v.chapters {

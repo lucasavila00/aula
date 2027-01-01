@@ -21,7 +21,7 @@ use aula_contract::{
 };
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
-use aula_narration::cue::{CueTime, MeasuredCue, joined, time};
+use aula_narration::cue::{CueTime, MeasuredCue, joined};
 use aula_narration::script::{Cue, SpokenSentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
@@ -86,7 +86,7 @@ impl StoredVoice {
                 hash.update(Sha256::digest(&file));
                 Ok::<_, Failed>(stored::time(&file)?)
             });
-            let time = time(times.collect::<Result<_, _>>()?, cue.sentence_pause);
+            let time = cue.time(times.collect::<Result<_, _>>()?);
             all.push(time.ok_or_else(|| cue.no_spoken(chapter as u32))?);
         }
         Ok((all, hash.finalize().into()))
@@ -222,7 +222,7 @@ fn caption_times(Block { start, end, lines, shape, words, .. }: Block) -> Captio
 /// When the parts of the chapters `chapters`, the title card first, start.
 fn starts(chapters: &[VideoChapter], end: Time) -> Starts {
     let chapters = chapters.get(1..).unwrap_or_default();
-    // The first cue of a chapter is its heading.
+    // Cue 0 of a chapter is its heading.
     let paragraphs = |chapter: &VideoChapter| {
         chapter.cues.iter().skip(1).map(|(start, _)| start.seconds).collect()
     };

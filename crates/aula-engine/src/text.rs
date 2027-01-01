@@ -15,11 +15,11 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_timing::ChapterText> {
 pub(crate) fn estimate_narration(
     title: &str,
     t: Vec<ChapterText>,
-    pauses: narration::Pauses,
+    options: narration::Options,
     language: NarrationLanguage,
 ) -> Vec<Narration> {
     let chapters = texts(t).iter().map(narration::Texts::written).collect();
-    narration::script(narration::Text::written(title), chapters, pauses)
+    narration::script(narration::Text::written(title), chapters, options)
         .iter()
         .map(|lines| narration_record(narration::estimate(lines, language)))
         .collect()

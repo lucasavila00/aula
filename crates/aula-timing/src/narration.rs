@@ -33,6 +33,14 @@ pub struct Spoken {
     pub spoken: Option<usize>,
 }
 
+impl Spoken {
+    /// The time of a cue that nobody speaks: `samples` of silence.
+    #[must_use]
+    pub const fn silence(samples: i64) -> Self {
+        Self { samples, words: None, sentences: None, spoken: Some(0) }
+    }
+}
+
 /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
 /// sample where the samples of the sentence start. A voice keeps some of its audio before the
 /// first sound of a sentence (a soft onset), so this is before the start of its first word.
@@ -49,22 +57,30 @@ pub struct Sentence {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cue {
-    /// The spoken text.
+    /// The text.
     pub text: String,
-    /// The audio sample where its speech starts.
+    /// The audio sample where it starts: that of its speech.
     pub speech_start: i64,
-    /// The audio sample where its speech ends.
+    /// The audio sample where it ends.
     pub end: i64,
     /// Word timings, from the token durations of the narrator (aula-voice): one for each word of
-    /// `text`, in order. None in an estimate.
+    /// `text`, in order. None in an estimate, and with no speech.
     pub words: Vec<Word>,
     /// The number of words that the narrator speaks, after its text normalization: a number is
-    /// its words ("1,024" is four), as the narrator reads it. None when the narrator did not
+    /// its words ("1,024" is four), as the narrator reads it. 0: nobody speaks it ([`Cue::has_speech`]). None when the narrator did not
     /// count them (an estimate): then the words of `text` count.
     pub spoken: Option<usize>,
     /// Where each sentence starts, in order. An estimate has its first sentence only, at the
-    /// start of its speech. None when it is not known: then a wait is at its word.
+    /// start of its speech. None with no speech, and when it is not known: then a wait is at its word.
     pub sentences: Vec<Sentence>,
+}
+
+impl Cue {
+    /// Whether the narrator speaks it. A cue with no speech has a time and a text, and no caption.
+    #[must_use]
+    pub fn has_speech(&self) -> bool {
+        self.spoken != Some(0)
+    }
 }
 
 /// The narration of one chapter (the title card or a chapter), or its estimate from the script:

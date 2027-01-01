@@ -33,7 +33,7 @@ export default AulaChapter({
 - [The runtime of a video](./runtime.md) gives what the code can use.
 - Make every object in `timeline`, not at the module top: the engine frees the objects of a pass when it ends.
 - An object that a move makes and a later move uses: `let x: T;` before `return [`.
-- aula draws the card of the chapter (`m.card`): the title, while the narrator says it. The card fades out before the first word of the first paragraph, and the stage is then empty.
+- aula draws the card of the chapter (`m.card`): the heading, in silence, for the first 2.5 seconds of the chapter. The card fades out before the first word of the first paragraph, and the stage is then empty. With [`speakHeadings`](./narration.md#the-cards), the narrator says the heading, and the card stays until the end of its words.
 - An object is in world space or in screen space. The ambient motion moves world space. An object in screen space, such as a logo, stays at its place on the screen: `s.addFixedInFrameMobjects(logo)`. `s.fadeAll`, `s.clear` and the fade at the end of the chapter leave it.
 
 ## The calls

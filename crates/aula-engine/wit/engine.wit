@@ -1226,7 +1226,8 @@ interface engine {
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its speech starts and ends, its words (none in an estimate), `spoken`, the number of words that the narrator
   /// spoke after its text normalization (none in an estimate), and where each sentence starts
-  /// (an estimate has its first sentence only).
+  /// (an estimate has its first sentence only). A title or a heading that nobody speaks has its time, a `spoken` of 0, no
+  /// words and no sentences.
   record narration-cue {
     text: string,
     speech-start: u32,
@@ -1494,7 +1495,7 @@ interface engine {
   // text rules (pure)
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
-  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
+  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, speak-title: bool, speak-headings: bool, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
   /// text in `message`). `frames` are its frames as the host maps and names them, the innermost first, with the frames that are not user code left out. `diagnostic` is
   /// the engine's own diagnostic (an engine rule, an `AulaError`), and `defined` the place of an

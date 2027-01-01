@@ -99,12 +99,12 @@ pub(crate) fn timeline(drawn: Option<&ChapterTimeline>, text: &ChapterText) -> V
 
 #[cfg(test)]
 mod tests {
-    use aula_script::narration::Pauses;
+    use aula_script::narration::Options;
     use aula_timing::{Clock, FPS};
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
     /// The defaults of the theme of the video.
-    const PAUSES: Pauses = Pauses::DEFAULT;
+    const PAUSES: Options = Options::DEFAULT;
 
     use super::*;
     use aula_timing::timeline::Clip;

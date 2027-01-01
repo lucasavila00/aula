@@ -17,7 +17,7 @@ use aula_timing::SAMPLE_RATE;
 use aula_timing::timeline::{ChapterTimeline, CuePlace};
 
 use crate::loudness::levels;
-use crate::music::{Bed, Chapter};
+use crate::music::{Bed, Chapter, Place};
 
 /// The gain of the mix, in decibels: the layer `Headroom`, on the sum of the two channels. The loud vowels of a voice of
 /// aula, with the music under them, have a true peak over 0 dBTP. At this gain, the true peak of a video is -1 dBTP or
@@ -29,14 +29,14 @@ pub fn gain() -> f32 {
     decibels(GAIN_DB) as f32
 }
 
-/// The sound of chapter `index` of `count` of a video: its music with its tail, and `speeches[i]` at the places of cue `i` of
+/// The sound of the chapter at `place` of a video: its music with its tail, and `speeches[i]` at the places of cue `i` of
 /// `timeline`. With no `bed`, the video has no music and the chapter no tail. An error when there is not one speech for each cue,
 /// when a speech does not have the samples of its places, or when the bed and the narration have different rates.
 pub fn chapter_sound(
     bed: Option<&Bed>,
     timeline: &ChapterTimeline,
     speeches: &[Vec<f32>],
-    (index, count): (u32, u32),
+    place: Place,
 ) -> Result<Vec<f32>, String> {
     if speeches.len() != timeline.cues.len() {
         return Err(format!(
@@ -58,7 +58,7 @@ pub fn chapter_sound(
             let clips = timeline.clips.iter();
             bed.chapter(&Chapter::new(
                 length as u32,
-                (index, count),
+                place,
                 cues.map(|(cue, speech)| (&*cue.pieces, levels(speech))),
                 clips.map(|clip| (clip.at as u32, (clip.at + clip.samples) as u32)),
                 timeline.lights.iter().map(|&(start, end)| (start as u32, end as u32)),
@@ -183,7 +183,13 @@ mod tests {
         // The first cue has a wait of 2 samples inside it.
         let drawn = timeline(10, &[&[(0, 1, 2), (2, 5, 1)], &[(0, 7, 3)]]);
         let speeches = [vec![0.5, 0.25, -0.5], vec![1.0; 3]];
-        let out = chapter_sound(None, &drawn, &speeches, (0, 1)).unwrap();
+        let out = chapter_sound(
+            None,
+            &drawn,
+            &speeches,
+            Place { index: 0, count: 1, silent_next: false },
+        )
+        .unwrap();
         let want = [0.0, 0.5, 0.25, 0.0, 0.0, -0.5, 0.0, 1.0, 1.0, 1.0].map(|x: f32| x * gain());
         assert_eq!(out, want);
     }
@@ -193,7 +199,12 @@ mod tests {
         let drawn = timeline(10, &[&[(0, 0, 3)], &[(0, 7, 3)]]);
         let sound = |drawn: &ChapterTimeline, speeches: &[usize]| {
             let speeches: Vec<_> = speeches.iter().map(|&samples| vec![0.5; samples]).collect();
-            chapter_sound(Some(&bed()), drawn, &speeches, (0, 1))
+            chapter_sound(
+                Some(&bed()),
+                drawn,
+                &speeches,
+                Place { index: 0, count: 1, silent_next: false },
+            )
         };
         assert!(sound(&drawn, &[3, 3]).is_ok());
         for wrong in [&[3][..], &[3, 3, 3], &[3, 2]] {
@@ -209,10 +220,22 @@ mod tests {
         let bed = bed();
         let speech: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
         let piece = Piece { from: 0, at: 50, samples: 100 };
-        let chapter = Chapter::new(300, (1, 3), [(&[piece][..], levels(&speech))], [], []);
+        let chapter = Chapter::new(
+            300,
+            Place { index: 1, count: 3, silent_next: false },
+            [(&[piece][..], levels(&speech))],
+            [],
+            [],
+        );
         let music = bed.chapter(&chapter);
         let drawn = timeline(300, &[&[(0, 50, 100)]]);
-        let out = chapter_sound(Some(&bed), &drawn, std::slice::from_ref(&speech), (1, 3)).unwrap();
+        let out = chapter_sound(
+            Some(&bed),
+            &drawn,
+            std::slice::from_ref(&speech),
+            Place { index: 1, count: 3, silent_next: false },
+        )
+        .unwrap();
         // The tail is 2 seconds.
         assert_eq!(out.len(), 300 + 2 * SAMPLE_RATE as usize);
         for (n, value) in out.iter().enumerate() {

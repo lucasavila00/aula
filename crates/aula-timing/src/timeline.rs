@@ -20,8 +20,8 @@ pub struct Piece {
     pub samples: i64,
 }
 
-/// The place of the speech of one cue in its chapter: from sample `at`, `samples` long (its
-/// speech with the waits inside it), in pieces.
+/// The place of one cue in its chapter: from sample `at`, `samples` long (its
+/// speech with the waits inside it), in pieces. A cue with no speech has no piece.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CuePlace {
     /// The sample of the chapter where the speech starts.

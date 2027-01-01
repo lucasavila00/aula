@@ -19,7 +19,7 @@ use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
 use aula_scene::Recording;
 use aula_sound::library::DEFAULT_TRACK;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Ducks, Mix, Take};
+use aula_sound::music::{Bed, Ducks, Mix, Place, Take};
 use aula_sound::opus::encode;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
@@ -116,7 +116,7 @@ fn sentence() -> u64 {
         let text = json!({
             "title": { "place": place, "parts": [{ "text": text }] },
             "lexicon": { "place": place, "entries": [] },
-            "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1, "chapters": [],
+            "speakTitle": true, "speakHeadings": true, "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1, "chapters": [],
         });
         let text: VideoText = serde_json::from_value(text).expect("a text");
         let part = voice.read(&text, 0).expect("the G2P is there");
@@ -149,7 +149,13 @@ fn mix(minutes: u32) -> u64 {
     };
     peak(|| {
         let speech: Vec<f32> = (0..samples).map(|i| (i % 997) as f32 / 997.0).collect();
-        let sound = chapter_sound(Some(&bed), &timeline, &[speech], (1, 3)).expect("a sound");
+        let sound = chapter_sound(
+            Some(&bed),
+            &timeline,
+            &[speech],
+            Place { index: 1, count: 3, silent_next: false },
+        )
+        .expect("a sound");
         encode(&sound).expect("a file")
     })
 }

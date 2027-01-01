@@ -216,11 +216,11 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
-- The first row of a chapter is its card: `4    0.0s Double the side (card)`.
+- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The title card is the first row of the video. A card that the narrator speaks has only `(card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card. A video of one chapter does not print the pace of the video.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card and no silent card. A video of one chapter does not print the pace of the video.
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
 - `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
@@ -229,7 +229,7 @@ finance/
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 - An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
-- `--words` prints only the spoken words, to read the script as a story: the number and the heading of each chapter, then each paragraph. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
+- `--words` prints only the spoken words, to read the script as a story: each paragraph of each chapter. A line before each chapter gives its number and its heading: `--- 2. Words become times (card, not spoken) ---`. A card that the narrator speaks has only `(card)`. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
 
 ## preview
 
