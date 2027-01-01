@@ -5,7 +5,7 @@
 //! | `aula_text_to_words`: the text has no clear words | The error `say-unclear` |
 //! | `aula_voice_g2p`: a word has sounds, and they can be wrong | The warning `sound-unclear` |
 //!
-//! Each of them has lines with sounds that the author can copy ([`to_copy`]).
+//! Each of them has lines with sounds that the author can copy.
 //!
 //! A page that speaks a text can ask for silence in place of the error ([`OnUnclear`]).
 

@@ -136,7 +136,7 @@ fn spaced(digits: &str) -> String {
     out
 }
 
-/// The error when an animation that holds `anims` is nested deeper than [`ANIMATION_DEPTH`].
+/// The error when an animation that holds `anims` is nested deeper than `ANIMATION_DEPTH`.
 pub fn animation_depth(anims: &[Anim]) -> Result<(), Breach> {
     let levels = 1 + anims.iter().map(Anim::depth).max().unwrap_or(0);
     if levels <= ANIMATION_DEPTH {

@@ -349,7 +349,7 @@ pub trait Animation {
     fn set_suspend_updating(&mut self, _suspend: bool) {}
     /// The levels of animations in this one: 1, or 1 more than the deepest animation that a
     /// group or a succession holds. A group keeps it from its construction, so no call
-    /// recurses ([`crate::limits::ANIMATION_DEPTH`]).
+    /// recurses (`limits::ANIMATION_DEPTH`).
     fn depth(&self) -> usize {
         1
     }

@@ -9,7 +9,7 @@ pub fn next(state: u32) -> (u32, f64) {
     (a, f64::from(t ^ (t >> 14)) / 4_294_967_296.0)
 }
 
-/// A generator from a seed: each call of [`Random::next`] gives the next number.
+/// A generator from a seed: each call of `Random::next` gives the next number.
 pub struct Random(u32);
 
 impl Random {

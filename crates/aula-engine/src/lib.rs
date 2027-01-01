@@ -349,7 +349,7 @@ pub(crate) fn take_all(
 }
 
 /// The animations of a group or a succession `label`, when the group is not nested deeper than
-/// the limit ([`aula_mobject::limits::ANIMATION_DEPTH`]).
+/// the limit ([`aula_mobject::limits::animation_depth`]).
 fn nested(label: &str, anims: &[AnimationHandleBorrow<'_>]) -> Result<Vec<Anim>, Diagnostic> {
     let anims = take_all(label, anims)?;
     aula_mobject::limits::animation_depth(&anims).map_err(crate::convert::breach)?;

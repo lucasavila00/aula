@@ -1,6 +1,6 @@
 //! The font resolver: the one place where a text gets its face. Every text that the engine
 //! shapes or measures (`m.Text` and the texts made of it, the text parts of `m.Tex`,
-//! `m.Code`, `m.DecimalNumber`, the cards) asks [`choose`] for its
+//! `m.Code`, `m.DecimalNumber`, the cards) asks `choose` for its
 //! face, in this order:
 //!
 //! 1. the family that the text names (`font`);
@@ -492,7 +492,7 @@ impl FontError {
 }
 
 /// The face of a text: its glyphs, the shear of a faux italic, and for a built-in face the
-/// face that draws the characters it lacks. [`choose`] and [`house_normal`] make one.
+/// face that draws the characters it lacks. `choose` and [`house_normal`] make one.
 #[derive(Clone, Copy)]
 pub struct Chosen {
     face: &'static Face<'static>,

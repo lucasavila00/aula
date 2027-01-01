@@ -64,7 +64,7 @@
 //! is an engine bug at the move.
 //!
 //! **A move has one clock.** The updaters run on the tape, after the animations of each step
-//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of
+//! (`STEPS` for each frame), and they get no time. [`Chapter::time`] in a move is the start of
 //! the move plus the Manim seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
@@ -167,7 +167,7 @@ pub trait FrameSink {
     /// move ends. A step is a frame, or a part of one ([`FrameSink::steps`]).
     fn frame(&mut self, mobjects: &[Mob], at: Option<f64>);
     /// The next `count` calls of [`FrameSink::frame`] are the steps of one play or one wait in
-    /// which code can change a shape: [`STEPS`] for each frame. `curve` is the speed curve of all
+    /// which code can change a shape: `STEPS` for each frame. `curve` is the speed curve of all
     /// the animations of the play, when they have the same one and the same length.
     /// [`FrameSink::played`] ends the steps.
     fn steps(&mut self, _count: usize, _curve: Option<Rate>) {}

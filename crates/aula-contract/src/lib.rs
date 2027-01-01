@@ -558,7 +558,7 @@ pub struct SiteVideo {
     pub voices: Vec<String>,
     /// The name of its picture in [`FILES`].
     pub picture: String,
-    /// Its chapters, in order. The first one is the intro ([`INTRO`]).
+    /// Its chapters, in order. The first one is the intro (`INTRO`).
     pub chapters: Vec<SiteChapter>,
     /// The name of what it says and shows, in [`TEXTS`]. When it is the same in two builds, the video did not change.
     pub text: String,
@@ -746,7 +746,7 @@ pub struct SnapshotVideo {
     pub title: String,
     /// The hash of what is not in a chapter: its thumbnail and its settings.
     pub head: String,
-    /// Each chapter. The first one is the intro ([`INTRO`]).
+    /// Each chapter. The first one is the intro (`INTRO`).
     pub chapters: Vec<SnapshotChapter>,
 }
 

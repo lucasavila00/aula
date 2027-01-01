@@ -111,7 +111,7 @@ impl Stage {
         Some((FRAME_WIDTH / frame.width(), frame.get_center()))
     }
 
-    /// The error of the shape of the camera frame ([`check`]).
+    /// The error of the shape of the camera frame (`check`).
     pub fn check_camera_frame(&self) -> Result<(), Breach> {
         self.camera_frame.as_ref().map_or(Ok(()), check)
     }
