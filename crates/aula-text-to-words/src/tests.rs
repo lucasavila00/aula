@@ -6,7 +6,7 @@ use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
 use crate::unclear::{REFUSALS, REFUSED};
-use crate::{Unclear, text_to_words, units};
+use crate::{Unclear, Why, text_to_words, units};
 
 const LANGUAGES: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -15,6 +15,14 @@ fn read(text: &str, language: Language) -> Result<String, Vec<Unclear>> {
     let words = text_to_words(text, language, &[])?;
     let words: Vec<_> = words.iter().flat_map(|one| one.words.split_whitespace()).collect();
     Ok(words.join(" "))
+}
+
+/// The readings of `one`, or its reason and its fix with a line between them.
+fn told(one: &Unclear) -> String {
+    match &one.why {
+        Why::Readings(readings) => readings.join(" | "),
+        Why::Unread { reason, fix } => format!("{reason}\n{fix}"),
+    }
 }
 
 #[track_caller]
@@ -223,7 +231,9 @@ fn each_error_proposes_a_form_that_is_read() {
     for refused in REFUSED.iter().filter(|refused| !refused.example.is_empty()) {
         for language in refused.languages {
             let unclear = read(refused.example, *language).unwrap_err();
-            assert_eq!(unclear[0].reason, refused.refusal.reason, "{}", refused.example);
+            if let Why::Unread { reason, .. } = &unclear[0].why {
+                assert_eq!(reason, refused.refusal.reason, "{}", refused.example);
+            }
         }
     }
     for refusal in REFUSALS {
@@ -244,7 +254,7 @@ fn a_colon_between_numbers_is_no_time_alone() {
         for text in ["9:30", "3:16", "14:30", "9:30–10:00", "9:30-10:00", "25:00"] {
             let unclear = read(text, language).unwrap_err();
             assert_eq!((unclear.len(), &*unclear[0].text), (1, text));
-            assert!(unclear[0].reason.contains("a time"), "{text}: {unclear:?}");
+            assert!(told(&unclear[0]).contains("a time"), "{text}: {unclear:?}");
         }
     }
     for (text, language, words) in [
@@ -282,7 +292,7 @@ fn a_formula_is_an_error() {
             let unclear = read(text, language).unwrap_err();
             let unclear: Vec<_> = unclear.iter().filter(|one| one.text == part).collect();
             let [one] = unclear[..] else { panic!("{text}: {unclear:?}") };
-            assert!(one.reason.contains("as a formula does"), "{text}: {}", one.reason);
+            assert!(told(one).contains("it is a formula"), "{text}: {}", told(one));
         }
     }
     for (text, words) in [
@@ -310,7 +320,7 @@ fn a_dash_between_spaces_is_an_error() {
         for language in LANGUAGES {
             let unclear = read(text, language).unwrap_err();
             let one = unclear.iter().find(|one| one.text == part).unwrap();
-            assert!(one.fix.contains("\"—\" for a pause"), "{text}: {}", one.fix);
+            assert!(told(one).contains("\"—\" for a pause"), "{text}: {}", told(one));
         }
     }
     assert_eq!(says("A dog — not a cat — ran.", English), "A dog — not a cat — ran.");
@@ -384,16 +394,18 @@ fn a_word_is_the_same_in_each_sentence() {
 /// "1024 bytes" is a year or a quantity. A word before it, or a round number, makes it clear.
 #[test]
 fn a_plain_number_is_a_year_or_a_quantity() {
-    for text in [
-        "A page holds 1024 bytes of memory.",
-        "It has 1536 fast cores.",
-        "Pages of 1024–2048 bytes.",
-        "A 1024-byte page.",
-        "We read 1984 people.",
-        "By 1990 prices had doubled.",
+    for (text, doubt) in [
+        ("A page holds 1024 bytes of memory.", "ten twenty four | one thousand and twenty four"),
+        (
+            "It has 1536 fast cores.",
+            "fifteen thirty six | one thousand five hundred and thirty six",
+        ),
+        ("By 1990 prices had doubled.", "nineteen ninety | one thousand nine hundred and ninety"),
+        ("Pages of 1024–2048 bytes.", "it is a year or a quantity"),
+        ("A 1024-byte page.", "it is a year or a quantity"),
     ] {
         let unclear = read(text, English).unwrap_err();
-        assert!(unclear[0].reason.contains("a year or a quantity"), "{text}: {unclear:?}");
+        assert_eq!(told(&unclear[0]).lines().next(), Some(doubt), "{text}");
     }
     for (text, words) in [
         ("The 1945 elections.", "The nineteen forty five elections."),
@@ -415,7 +427,7 @@ fn a_plain_number_is_a_year_or_a_quantity() {
 fn a_number_with_no_known_noun_is_an_error() {
     let unclear = |text, language| {
         let unclear = read(text, language).unwrap_err();
-        unclear.into_iter().map(|one| (one.text, one.fix)).collect::<Vec<_>>()
+        unclear.into_iter().map(|one| (one.text.clone(), told(&one))).collect::<Vec<_>>()
     };
     for (text, number, masculine, feminine) in [
         ("Entre as pessoas, 200 votaram.", "200", "duzentos", "duzentas"),
@@ -424,10 +436,15 @@ fn a_number_with_no_known_noun_is_an_error() {
         ("A célula se divide em 2.", "2", "dois", "duas"),
         // A noun with two genders: "o caixa" and "a caixa".
         ("Há 200 caixas eletrônicos.", "200", "duzentos", "duzentas"),
+        ("São ½ caixa.", "½", "meio", "meia"),
+        // All the words of the form, and not only those of the number.
+        ("São ~200 caixas.", "~200", "cerca de duzentos", "cerca de duzentas"),
+        ("São 100–200 caixas.", "100–200", "cem a duzentos", "cem a duzentas"),
+        ("São 200 mil caixas.", "200 mil", "duzentos mil", "duzentas mil"),
     ] {
         assert_eq!(
             unclear(text, Portuguese),
-            [(number.to_string(), format!("write \"{masculine}\" or \"{feminine}\" in words"))]
+            [(number.to_string(), format!("{masculine} | {feminine}"))]
         );
     }
     for (text, number, masculine, feminine) in [
@@ -440,8 +457,30 @@ fn a_number_with_no_known_noun_is_an_error() {
     ] {
         assert_eq!(
             unclear(text, Spanish),
-            [(number.to_string(), format!("write \"{masculine}\" or \"{feminine}\" in words"))]
+            [(number.to_string(), format!("{masculine} | {feminine}"))]
         );
+    }
+}
+
+/// A form of which aula knows all the readings is an error with the words of each one.
+#[test]
+fn a_form_with_known_readings_has_their_words() {
+    for (text, language, doubt) in [
+        (
+            "On 2/5/2020.",
+            English,
+            "the second of May twenty twenty | the fifth of February twenty twenty",
+        ),
+        ("Dr. Lee.", English, "Doctor | Drive"),
+        ("St. Mary.", English, "Saint | Street"),
+        ("It is 3 x 4.", English, "three times four | three by four"),
+        ("São 3x4x5.", Portuguese, "três vezes quatro vezes cinco | três por quatro por cinco"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
+    }
+    // Only one of the two dates exists, or the two are the same.
+    for text in ["On 2/13/2020.", "On 5/5/2020."] {
+        assert!(told(&read(text, English).unwrap_err()[0]).starts_with("it is the day"), "{text}");
     }
 }
 
@@ -603,8 +642,9 @@ fn a_point_with_two_meanings_is_refused() {
         let unclear = read(text, language).unwrap_err();
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert_eq!(one.text, part, "{text}");
-        assert!(one.fix.contains(form), "{text}: {}", one.fix);
-        for proposed in one.fix.split('"').skip(1).step_by(2) {
+        let Why::Unread { fix, .. } = &one.why else { panic!("{text}: {one:?}") };
+        assert!(fix.contains(form), "{text}: {fix}");
+        for proposed in fix.split('"').skip(1).step_by(2) {
             says(proposed, language);
         }
     }

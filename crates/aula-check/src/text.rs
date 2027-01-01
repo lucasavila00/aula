@@ -4,14 +4,13 @@ use crate::numbers::duration_text;
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::unclear::UnclearKind;
+use aula_narration::unclear::{Source, UnclearKind, to_copy};
 use aula_timing::pace::{Pace, PaceStretch};
 
 use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength, WordNote};
 
 /// The fix of a note.
-const NOTE_FIX: &str =
-    "give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon";
+const NOTE_FIX: &str = "correct the sounds, and give them with pronounce or in the video lexicon";
 
 /// The code of a note: its kind.
 fn note_kind_name(kind: UnclearKind) -> &'static str {
@@ -21,13 +20,16 @@ fn note_kind_name(kind: UnclearKind) -> &'static str {
     }
 }
 
-/// The message of a note: the word and why its reading is not clear.
+/// The message of a note: the word, why its reading is not clear, and the line with the sounds that the voice gives it. A
+/// word of the title has no place, and only the video lexicon gives it a reading.
 fn note_message(note: &WordNote) -> String {
     let why = match note.kind {
         UnclearKind::Unknown => "aula does not know it, and guesses how it sounds",
         UnclearKind::Unsure => "aula is not sure how it sounds here",
     };
-    format!("{:?}: {why}", note.word)
+    let source = if note.place.is_some() { Source::Say } else { Source::Title };
+    let line = note.ipa.as_ref().map(|ipa| format!(": {}", to_copy(source, &note.word, ipa)));
+    format!("{:?}: {why}{}", note.word, line.unwrap_or_default())
 }
 
 /// The line of a note as a finding of the severity `note`.

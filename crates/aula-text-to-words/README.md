@@ -34,7 +34,7 @@ a part of the word, and not the end of a sentence. It needs no model.
 ## What it refuses
 
 - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-  probable one: it gives an error, with the forms that it reads. A form gets a row of the table only when all its texts
+  probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
   have one meaning.
 - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
   also with a sign (`~40`, `-5`), a fraction (`½`) or a unit (`9.81 m/s²`), and so is the name of a Greek letter (`π`).
@@ -51,7 +51,7 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | --- | --- | --- |
 | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
 | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
-| `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
+| `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
 | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 
@@ -151,9 +151,9 @@ These readings can be a surprise:
 | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
 | `10 – 20` | all | a hyphen or an en dash between spaces is a pause, a range or a minus |
-| `x = 5` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
-| `x²` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
-| `f(x)` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
+| `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
+| `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
+| `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `Fri.` | en | the short form of a day is also a word |
 
 There are seven more cases:

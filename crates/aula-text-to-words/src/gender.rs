@@ -9,7 +9,7 @@ use crate::forms::{Found, Number};
 use crate::marks::{ends, plain};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::cardinal;
-use crate::unclear::{No, Why, YEAR_QUANTITY};
+use crate::unclear::{No, one_of};
 use crate::units;
 
 /// The gender of a noun, or `None` when it is not known or has two ("o caixa" and "a caixa").
@@ -69,8 +69,20 @@ enum After {
     End,
 }
 
-/// The gender of the number `number` of the form `found`.
-pub(crate) fn of(number: &Number, found: &Found<'_>) -> Result<Gender, No> {
+/// The words of the form `found`, which `say` gives for the gender of its number `number`.
+pub(crate) fn said(
+    number: &Number,
+    found: &Found<'_>,
+    say: impl Fn(Gender) -> String,
+) -> Result<String, No> {
+    match of(number, found) {
+        Ok(gender) => Ok(say(gender)),
+        Err(both) => one_of(both.map(say).to_vec()),
+    }
+}
+
+/// The gender of the number `number` of the form `found`, or the two that it can have.
+fn of(number: &Number, found: &Found<'_>) -> Result<Gender, [Gender; 2]> {
     let facts = found.facts;
     let words = |gender| cardinal(number.whole, facts.language, gender);
     if number.decimals.is_some() || words(Masculine) == words(Feminine) {
@@ -89,7 +101,8 @@ pub(crate) fn of(number: &Number, found: &Found<'_>) -> Result<Gender, No> {
         _ if year && !found.trail.is_empty() => Ok(Itself),
         _ if year => match after {
             After::Noun(gender) if words(gender) != words(Itself) => {
-                YEAR_QUANTITY.refuse(facts.language)
+                // A year or a quantity.
+                Err([Itself, gender])
             }
             _ => Ok(Itself),
         },
@@ -103,18 +116,8 @@ pub(crate) fn of(number: &Number, found: &Found<'_>) -> Result<Gender, No> {
             Ok(gender)
         }
         (None, After::End) if listed => Ok(Itself),
-        _ => {
-            let (one, other, unknown) = match article {
-                Some(_) => (words(Masculine), words(Itself), "the word after it"),
-                None => (words(Itself), words(Feminine), "the gender of its noun"),
-            };
-            Err(No::Unclear(Why {
-                reason: format!(
-                    "the number is \"{one}\" or \"{other}\", and aula does not know {unknown}"
-                ),
-                fix: format!("write \"{one}\" or \"{other}\" in words"),
-            }))
-        }
+        (Some(_), _) => Err([Masculine, Itself]),
+        (None, _) => Err([Itself, Feminine]),
     }
 }
 

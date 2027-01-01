@@ -31,6 +31,7 @@ Its API has no voice, no sample, no time and no file: the caller gives the bytes
 | `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
 | `ipa::symbols` | A standard IPA text as the symbols of the model: the stress mark goes before the vowel | |
+| `ipa::standard` | The other direction: the symbols of the model as standard IPA, for an author to read and to copy | |
 | `ipa::has_symbol` | Whether a symbol is one of the language. A model with another one is not for this table | |
 
 With the feature `test-support`, `parity` has the texts of the parity tests with the phonemes of the Python model, and

@@ -290,6 +290,61 @@ pub fn symbols(language: Language, sounds: &str) -> Result<String, String> {
     Ok(words.join(" "))
 }
 
+/// The standard IPA for `symbols`, which the G2P of `language` wrote: [`symbols`] gives them again. A mark of a sentence is
+/// left out.
+pub fn standard(language: Language, symbols: &str) -> String {
+    let marks = Table::of(language).marks;
+    let words = symbols.split(|c| marks.contains(c)).filter(|word| !word.is_empty());
+    words.map(standard_word).collect::<Vec<_>>().join(" ")
+}
+
+/// The standard IPA for the symbols of one word.
+fn standard_word(word: &str) -> String {
+    // Each letter with the marks on it.
+    let mut letters: Vec<String> = vec![];
+    for c in word.chars() {
+        match letters.last_mut().filter(|_| is_diacritic(c)) {
+            Some(letter) => letter.push(c),
+            None => letters.push(c.to_string()),
+        }
+    }
+    let mut out: Vec<&str> = vec![];
+    for letter in &letters {
+        match letter.as_str() {
+            "ʤ" => out.push("dʒ"),
+            "ʧ" => out.push("tʃ"),
+            mark if mark.starts_with(STRESS) => out.insert(syllable(&out), mark),
+            // The two sounds are not one.
+            "ʒ" if out.last() == Some(&"d") => out.extend([".", "ʒ"]),
+            "ʃ" if out.last() == Some(&"t") => out.extend([".", "ʃ"]),
+            sound => out.push(sound),
+        }
+    }
+    out.concat()
+}
+
+/// Where the syllable of the vowel after `sounds` starts: at the start of the word, or before the last consonant and the one
+/// that can be joined to it ("tɹ", "pl", "nj").
+fn syllable(sounds: &[&str]) -> usize {
+    // "j̃" is the end of the nasal vowel before it.
+    let is_consonant = |sound: &&str| {
+        !sound.contains(|c| VOWELS.contains(c) || STRESS.contains(&c) || c == '\u{303}')
+    };
+    let first = sounds.iter().rposition(|sound| !is_consonant(sound)).map_or(0, |at| at + 1);
+    if first == 0 {
+        return 0;
+    }
+    match sounds[first..] {
+        [] | [.., "ŋ"] => sounds.len(),
+        [.., "ŋ", _] => sounds.len() - 1,
+        [.., _, "j" | "w"] => sounds.len() - 2,
+        [.., "p" | "b" | "t" | "d" | "k" | "ɡ" | "f" | "v" | "θ", "l" | "ɹ" | "ɾ"] => {
+            sounds.len() - 2
+        }
+        _ => sounds.len() - 1,
+    }
+}
+
 /// True when `c` is a mark of a sentence that the G2P of `language` writes.
 pub(crate) fn is_mark(language: Language, c: char) -> bool {
     Table::of(language).marks.contains(c)

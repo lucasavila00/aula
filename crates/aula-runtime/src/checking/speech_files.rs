@@ -324,7 +324,7 @@ pub(super) fn of_phrase(
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
         };
         let language = language_of(&voices.all)?;
-        let sentences = sentences_of(&phrase, &[], &Lexicon::default(), language, Source::Video)
+        let sentences = sentences_of(&phrase, &[], &Lexicon::default(), language, Source::Say)
             .map_err(|mut problem| {
                 // The phrase is one of a video that a person writes. A word that no rule reads has the error of a `say`.
                 if problem.code.is_some() {

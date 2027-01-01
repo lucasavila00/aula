@@ -171,7 +171,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
 
   await speak(page, "Write to __init__ now.");
   expect(await ended(page, 3)).toBe(
-    'the text: "__init__" is not clear: it is not a form that aula reads aloud\n' +
+    '"__init__" is not clear: it is not a form that aula reads aloud\n' +
       "fix: write the words that a person says; or give its sounds in `ipa`, with the number of the word",
   );
   await speak(page, " ");

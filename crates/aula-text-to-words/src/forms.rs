@@ -16,7 +16,7 @@ use crate::marks::{
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
-use crate::unclear::{self, REFUSED, Why};
+use crate::unclear::{self, REFUSED, Refused, one_of};
 use crate::units::{self, unit};
 
 /// One form of a written text.
@@ -121,7 +121,7 @@ pub(crate) struct Row {
 
 pub(crate) enum Rule {
     Read(Words),
-    Refuse(unclear::Refusal),
+    Refuse(&'static Refused),
 }
 
 fn alternatives<'a>(words: impl Iterator<Item = &'a str>) -> String {
@@ -212,7 +212,7 @@ impl Table {
         let read = FORMS.iter().filter(|form| form.languages.contains(&facts.language));
         let read = read.map(|form| row(form.name, form.pattern, Rule::Read(form.words)));
         let refused = REFUSED.iter().filter(|form| form.languages.contains(&facts.language));
-        let refused = refused.map(|form| row("refused", form.pattern, Rule::Refuse(form.refusal)));
+        let refused = refused.map(|form| row("refused", form.pattern, Rule::Refuse(form)));
         Table { facts, rows: read.chain(refused).collect() }
     }
 }
@@ -421,7 +421,7 @@ fn integer(found: &Found<'_>) -> Result<String, No> {
     if found.facts.language == English {
         return year_or_quantity(&number, found);
     }
-    Ok(number.words(found.facts, gender::of(&number, found)?))
+    gender::said(&number, found, |gender| number.words(found.facts, gender))
 }
 
 /// The words of a plain number in English. "1945" is a year and "1,024" is a quantity. "1024 bytes" can be the two, so
@@ -430,6 +430,49 @@ fn year_or_quantity(number: &Number, found: &Found<'_>) -> Result<String, No> {
     let (year, quantity) = (number.year(found.facts, Itself), number.words(found.facts, Itself));
     let same = year == quantity || number.whole.is_multiple_of(100);
     if same || !counts_a_noun(found) { Ok(year) } else { Err(OtherForm) }
+}
+
+/// The words of `1024` as a year and as a quantity. A word that is joined to it (`1024-byte`) has other forms.
+pub(crate) fn year_and_quantity(found: &Found<'_>) -> Vec<String> {
+    let number = Number::of(found.text, found.facts).ok().filter(|number| number.plain);
+    let words =
+        |number: Number| vec![number.year(found.facts, Itself), number.words(found.facts, Itself)];
+    number.map(words).unwrap_or_default()
+}
+
+/// The words of `3 x 4` as a product and as a size. Spanish has one word for the two.
+pub(crate) fn times_or_by(found: &Found<'_>) -> Vec<String> {
+    let facts = found.facts;
+    let signs: &[&str] = match facts.language {
+        English => &["times", "by"],
+        Portuguese => &["vezes", "por"],
+        Spanish => &[],
+    };
+    let numbers = found.text.split(['x', 'X', '×']).map(|one| Number::of(one.trim(), facts));
+    let Ok(numbers) = numbers.collect::<Result<Vec<_>, _>>() else { return vec![] };
+    let words: Vec<_> = numbers.iter().map(|number| number.words(facts, Itself)).collect();
+    signs.iter().map(|sign| words.join(&format!(" {sign} "))).collect()
+}
+
+/// `St` is a part of a name in Portuguese and Spanish, where it has no words of its own.
+pub(crate) fn saint_or_street(found: &Found<'_>) -> Vec<String> {
+    match found.facts.language {
+        English => vec!["Saint".to_owned(), "Street".to_owned()],
+        Portuguese | Spanish => vec![],
+    }
+}
+
+/// The words of `2/5/2020` with the day first and with the month first, when the two dates exist.
+pub(crate) fn day_or_month_first(found: &Found<'_>) -> Vec<String> {
+    let parts: Vec<u64> = found.text.split('/').filter_map(|part| part.parse().ok()).collect();
+    let [one, two, year] = parts[..] else { return vec![] };
+    let date = |day: u64, month: u64| {
+        let name = found.facts.months.get((month as usize).checked_sub(1)?)?;
+        let exists = (1..=days_of(month as usize)).contains(&day);
+        let day = english_ordinal(day);
+        exists.then(|| format!("the {day} of {name} {}", english_year(year)))
+    };
+    [date(one, two), date(two, one)].into_iter().flatten().collect()
 }
 
 /// True when the number counts a plural noun, and no word before it shows a year: "holds 1024 bytes", and not "the 1945
@@ -504,20 +547,21 @@ fn scaled(found: &Found<'_>) -> Result<String, No> {
         return unclear::ONE_THOUSAND.refuse(facts.language);
     }
     // "veintiún mil", also before a feminine noun.
-    let gender = if number.whole < 100 && facts.language == Spanish {
-        Masculine
-    } else {
-        gender::of(&number, found)?
+    let words = |gender| {
+        let gender = if gender == Itself { Masculine } else { gender };
+        format!("{} mil", number.words(facts, gender))
     };
-    let gender = if gender == Itself { Masculine } else { gender };
-    Ok(format!("{} mil", number.words(facts, gender)))
+    if number.whole < 100 && facts.language == Spanish {
+        return Ok(words(Masculine));
+    }
+    gender::said(&number, found, words)
 }
 
 fn signed(found: &Found<'_>) -> Result<String, No> {
     let (sign, number) = (found.part("sign"), found.number("n")?);
     // A number with a plus or a minus counts no noun.
-    let gender = if "±+−-".contains(sign) { Itself } else { gender::of(&number, found)? };
-    Ok(found.facts.sign_before(sign) + &number.words(found.facts, gender))
+    let words = |gender| found.facts.sign_before(sign) + &number.words(found.facts, gender);
+    if "±+−-".contains(sign) { Ok(words(Itself)) } else { gender::said(&number, found, words) }
 }
 
 fn english_ordinals(found: &Found<'_>) -> Result<String, No> {
@@ -570,12 +614,7 @@ fn ordinals(found: &Found<'_>) -> Result<String, No> {
         return match gender::of_noun(&noun, found.facts) {
             Some(Feminine) => Ok(masculine),
             Some(_) => Ok(before_noun),
-            None => Err(No::Unclear(Why {
-                reason: format!(
-                    "the number is \"{before_noun}\" before a noun and \"{masculine}\" alone, and aula does not know the next word"
-                ),
-                fix: format!("write \"{before_noun}\" or \"{masculine}\" in words"),
-            })),
+            None => one_of(vec![before_noun, masculine]),
         };
     }
     Ok(if feminine { ordinal(number, language, true) } else { masculine })
@@ -594,11 +633,12 @@ fn fraction(found: &Found<'_>) -> Result<String, No> {
     }
     if found.part("n").is_empty() {
         if noun && matches!(words, "meio" | "medio") {
-            let Some(gender) = gender::half(next, facts.language) else {
-                return unclear::HALF.refuse(facts.language);
+            let feminine = format!("{}a", words.trim_end_matches('o'));
+            return match gender::half(next, facts.language) {
+                Some(Feminine) => Ok(feminine),
+                Some(_) => Ok(words.to_string()),
+                None => one_of(vec![words.to_string(), feminine]),
             };
-            let stem = words.trim_end_matches('o');
-            return Ok(if gender == Feminine { format!("{stem}a") } else { words.to_string() });
         }
         return Ok(words.to_string());
     }
@@ -666,11 +706,6 @@ fn range(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
     let (first, second) = two(found)?;
     let second = second.ok_or(OtherForm)?;
-    let gender = if first.plain && first.whole >= 1000 && found.part("b").len() == 2 {
-        Itself
-    } else {
-        gender::of(&second, found)?
-    };
     let zero = if found.part("b").len() == 2 && second.whole < 10 {
         if facts.language == English { "oh " } else { "" }
     } else {
@@ -681,12 +716,17 @@ fn range(found: &Found<'_>) -> Result<String, No> {
     } else {
         zero.to_string()
     };
-    let second = if facts.language == English {
-        year_or_quantity(&second, found)?
-    } else {
-        second.words(facts, gender)
+    if facts.language == English {
+        let second = year_or_quantity(&second, found)?;
+        return Ok(format!("{} {} {zero}{second}", first.year(facts, Itself), facts.to));
+    }
+    let words = |gender| {
+        format!("{} {} {zero}{}", first.year(facts, gender), facts.to, second.words(facts, gender))
     };
-    Ok(format!("{} {} {zero}{second}", first.year(facts, gender), facts.to))
+    if first.plain && first.whole >= 1000 && found.part("b").len() == 2 {
+        return Ok(words(Itself));
+    }
+    gender::said(&second, found, words)
 }
 
 /// The words and the gender of a unit or a rate: `m/s²`, `mg/dose`.
@@ -894,14 +934,19 @@ fn day(day: u64, language: Language) -> String {
     }
 }
 
-/// The days `d` and `e` of a month, when the month has them.
-fn days(found: &Found<'_>, month: usize) -> Result<String, No> {
-    let language = found.facts.language;
-    let last = match month {
+/// The days of the month `month`, in a leap year.
+fn days_of(month: usize) -> u64 {
+    match month {
         4 | 6 | 9 | 11 => 30,
         2 => 29,
         _ => 31,
-    };
+    }
+}
+
+/// The days `d` and `e` of a month, when the month has them.
+fn days(found: &Found<'_>, month: usize) -> Result<String, No> {
+    let language = found.facts.language;
+    let last = days_of(month);
     let (first, second) =
         (found.part("d").parse().unwrap_or(0), found.part("e").parse::<u64>().ok());
     if !(1..=12).contains(&month)

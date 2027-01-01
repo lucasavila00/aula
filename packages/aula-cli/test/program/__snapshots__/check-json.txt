@@ -130,15 +130,15 @@
     {
       "localId": "errors",
       "severity": "error",
-      "code": "say-unread",
-      "message": "say: \"Ca2+\" is not clear: it is not a form that aula reads aloud",
+      "code": "say-unclear",
+      "message": "\"Ca2+\" is not clear: it is not a form that aula reads aloud",
       "location": {
         "file": "errors/silent-paragraph.ts",
         "line": 8,
         "col": 68
       },
       "stack": [],
-      "hint": "write the words that a person says; or, to keep \"Ca2+\" in the captions, give its sounds: ${pronounce(\"Ca2+\", { ipa: \"…\" })}",
+      "hint": "write the words that a person says; or keep it in the captions with pronounce(\"Ca2+\", { ipa: \"…\" })",
       "related": []
     },
     {
@@ -477,6 +477,7 @@
       "localId": "errors",
       "word": "lead",
       "kind": "unsure",
+      "ipa": "ˈlɛd",
       "uses": 1,
       "place": {
         "file": "errors/bad-heading.ts",
@@ -488,6 +489,7 @@
       "localId": "errors",
       "word": "GB",
       "kind": "unknown",
+      "ipa": "ˌdʒiːˈbiː",
       "uses": 1,
       "place": {
         "file": "errors/bad-heading.ts",
@@ -499,6 +501,7 @@
       "localId": "notes",
       "word": "Vrelkin",
       "kind": "unknown",
+      "ipa": "ˈvɹɛlkɪn",
       "uses": 2,
       "place": {
         "file": "notes/words.ts",
@@ -510,6 +513,7 @@
       "localId": "notes",
       "word": "GB",
       "kind": "unknown",
+      "ipa": "ˌdʒiːˈbiː",
       "uses": 1,
       "place": {
         "file": "notes/words.ts",

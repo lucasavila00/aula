@@ -89,6 +89,12 @@ impl Reader<'_> {
         crate::lexicon::say_each(words, self.front_end)?.into_iter().map(read).collect()
     }
 
+    /// The standard IPA of the words `text`, which the G2P reads alone. `None`: they are not clear alone.
+    pub(crate) fn sounds(&mut self, text: &str) -> Option<String> {
+        let phonemes = self.phonemes(text).ok()?;
+        Some(ipa::standard(self.front_end.language(), &phonemes))
+    }
+
     /// The phonemes of `text`.
     pub(crate) fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
         Ok(self.read(text)?.phonemes)
