@@ -151,7 +151,7 @@ const historyHref = cloudApp.href({ to: "/{org}/projects/{address}/history", par
 
 /** The bar of a page below `up`. */
 const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: PageHead } => ({
-  head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
+  head: { title: up?.project == null ? "aula-cloud" : `${up.project} · aula-cloud`, description: null },
   bar: {
     up,
     draft: null,
@@ -293,7 +293,7 @@ const ofSchool = (address: string, name: string, from: number, to: number) =>
 /** The page `/` of a person in two organizations. */
 export const orgs: OrgsProps = {
   bar: { ...homePage.bar, ...NO_RIGHTS },
-  head: { title: "Your organizations · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   app: APP,
   canCreate: true,
   orgs: [
@@ -411,16 +411,15 @@ const run: RunRow = {
   run: 456,
   address: ADDRESS,
   projectName: PROJECT_NAME,
-  kind: "build",
+  makes: { kind: "build", subject: COMMITS.at(-1)?.subject ?? "" },
   id: 122,
-  detail: COMMITS.at(-1)?.subject ?? "",
   href: `/acme/projects/${ADDRESS}/commits/${BRANCH}/${HEAD}`,
   branch: BRANCH,
   state: "passed",
   place: null,
   percent: null,
   step: null,
-  error: null,
+  why: null,
   warningCount: 0,
   person: ANA,
   platform: "mcp",

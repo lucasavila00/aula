@@ -118,7 +118,10 @@ export const ActivityNoMatch = activityOf("mine", "mortgage");
 
 const runs = (q?: string | null | undefined): Story => ({
   render: () => {
-    const has = ({ detail, branch }: RunRow) => q == null || `${detail} ${branch}`.toLowerCase().includes(q);
+    const has = ({ makes, branch }: RunRow) => {
+      const name = makes.kind === "build" ? makes.subject : makes.title;
+      return q == null || `${name} ${branch}`.toLowerCase().includes(q);
+    };
     const shown = { ...allRuns, runs: { ...allRuns.runs, items: allRuns.runs.items.filter(has) } };
     return <PageStory component={pages.Runs} name="Runs" url={urlOf(q)} props={{ ...shown, ...bag }} />;
   },

@@ -926,9 +926,10 @@ export const texts = (strings, name: Name) => [
   <p className="flex" title={\`\${name}: \${strings.saved}\`} />,
   name === "other" ? "Other people" : strings.other,
   name === "Settings" ? strings.settings : strings.other,
+  "Created by " + name,
 ];
 `;
-  expect((await problems("aula/no-own-text", source)).map(({ line }) => line)).toEqual([3, 4, 5, 6, 8]);
+  expect((await problems("aula/no-own-text", source)).map(({ line }) => line)).toEqual([3, 4, 5, 6, 8, 10]);
 });
 
 /** The start of a file that finds paths. */

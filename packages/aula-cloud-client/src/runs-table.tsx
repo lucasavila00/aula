@@ -3,6 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
+import { fill } from "aula-ui/ui-catalog";
 import type { ReactNode } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -15,6 +16,7 @@ import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
+import { makesText, notPassedText } from "./run-texts.ts";
 import { RunMenu } from "./run-actions.tsx";
 import { matches } from "./search.ts";
 import { PageLink } from "./page-link.tsx";
@@ -23,16 +25,21 @@ import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
 
-/** The word for each kind, at the start of a line. */
-const KINDS = { build: "Build", download: "Download" } as const;
-
 /** How long a run took, or runs or waits until now. */
-export function RunTime({ run: { place, milliseconds } }: { readonly run: Pick<RunRow, "place" | "milliseconds"> }) {
+export function RunTime({
+  strings,
+  run: { place, milliseconds },
+}: {
+  readonly strings: CloudStrings;
+  readonly run: Pick<RunRow, "place" | "milliseconds">;
+}) {
   if (milliseconds == null) return null;
   return (
     <span className="flex items-center gap-1 tabular-nums">
       <ClockIcon size={14} aria-hidden="true" className="flex-none" />
-      <span className={place == null ? "sr-only" : ""}>{place == null ? "Duration" : "waits"}</span>
+      <span className={place == null ? "sr-only" : ""}>
+        {place == null ? strings.runs.duration : strings.runs.waits}
+      </span>
       {duration(milliseconds)}
     </span>
   );
@@ -41,11 +48,13 @@ export function RunTime({ run: { place, milliseconds } }: { readonly run: Pick<R
 /** What a run makes, with the link to it: `Build 122 · Say the price of an old bond`. */
 export function RunTask({
   capabilities,
-  run: { kind, id, detail, href },
+  strings,
+  run: { makes, id, href },
   words,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly run: Pick<RunRow, "kind" | "id" | "detail" | "href">;
+  readonly run: Pick<RunRow, "makes" | "id" | "href">;
   /** The words of the search of the list. */
   readonly words?: readonly string[] | null | undefined;
 }) {
@@ -53,11 +62,11 @@ export function RunTask({
     <span className="text-kumo-default">
       <RowPart inText>
         <PageLink capabilities={capabilities} href={href}>
-          <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
+          <Marked text={fill(strings.runs[makes.kind], { id })} words={words} />
         </PageLink>
       </RowPart>
       {" · "}
-      <Marked text={detail} words={words} />
+      <Marked text={makesText(strings, makes)} words={words} />
     </span>
   );
 }
@@ -102,7 +111,7 @@ function RunItem({
   readonly menu?: ReactNode | null | undefined;
 }) {
   const { org, address, warningCount } = run;
-  const note = run.state === "running" ? run.step : run.error;
+  const note = run.state === "running" ? run.step : run.why == null ? null : notPassedText(strings, run.why);
   const start = (
     <>
       <LocalTime capabilities={capabilities} strings={strings} time={run.createdAt} /> ·{" "}
@@ -111,7 +120,7 @@ function RunItem({
       </span>
     </>
   );
-  const time = <RunTime run={run} />;
+  const time = <RunTime strings={strings} run={run} />;
   const project = scope === "all" && (
     <RowPart inText>
       <PageLink capabilities={capabilities} to="/{org}/projects/{address}" params={{ org, address }}>
@@ -148,11 +157,11 @@ function RunItem({
               to="/{org}/projects/{address}/runs/{run}"
               params={{ org, address, run: run.run }}
             >
-              <Marked text={`Run ${String(run.run)}`} words={words} />
+              <Marked text={fill(strings.states.run, { run: run.run })} words={words} />
             </RowLink>
             {warningCount > 0 && <WarningBadge strings={strings} count={warningCount} />}
           </span>
-          {scope !== "build" && <RunTask capabilities={capabilities} run={run} words={words} />}
+          {scope !== "build" && <RunTask capabilities={capabilities} strings={strings} run={run} words={words} />}
           {note != null && note !== "" && <span>{note}</span>}
           <StateOnPhone strings={strings} run={run} />
           {(project !== false || branch !== false) && (
@@ -210,17 +219,17 @@ function HiddenItem({
       </Table.Cell>
       <Table.Cell>
         <div className="flex flex-col items-start gap-1">
-          <span>A run of a project that you cannot see</span>
+          <span>{strings.runs.hidden}</span>
           <StateOnPhone strings={strings} run={run} />
           <div className="hidden upto640:block">
-            <RunTime run={run} />
+            <RunTime strings={strings} run={run} />
           </div>
         </div>
       </Table.Cell>
       <Table.Cell className="upto640:hidden" />
       <Table.Cell className="upto640:hidden" />
       <Table.Cell className="upto640:hidden">
-        <RunTime run={run} />
+        <RunTime strings={strings} run={run} />
       </Table.Cell>
       <Table.Cell />
     </Table.Row>
@@ -229,10 +238,12 @@ function HiddenItem({
 
 /** The one table of runs. `menus`: the last column has the menus of the queue. */
 function RunsTable({
+  strings,
   scope,
   menus,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly scope: Scope;
   readonly menus?: boolean | null | undefined;
   readonly children: ReactNode;
@@ -251,14 +262,14 @@ function RunsTable({
         </colgroup>
         <Table.Header className="upto640:hidden">
           <Table.Row>
-            <Table.Head>State</Table.Head>
-            <Table.Head>Run</Table.Head>
-            {scope === "all" && <Table.Head>Project</Table.Head>}
-            {branch && <Table.Head>Branch</Table.Head>}
-            <Table.Head>Started</Table.Head>
+            <Table.Head>{strings.runs.state}</Table.Head>
+            <Table.Head>{strings.runs.run}</Table.Head>
+            {scope === "all" && <Table.Head>{strings.runs.project}</Table.Head>}
+            {branch && <Table.Head>{strings.runs.branch}</Table.Head>}
+            <Table.Head>{strings.runs.started}</Table.Head>
             {menus === true && (
               <Table.Head>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{strings.runs.actions}</span>
               </Table.Head>
             )}
           </Table.Row>
@@ -281,9 +292,9 @@ export function BranchRuns({
   readonly scope: "branch" | "build";
   readonly runs: readonly RunRow[];
 }) {
-  if (runs.length === 0) return <Empty title="No run yet" />;
+  if (runs.length === 0) return <Empty title={strings.runs.none} />;
   return (
-    <RunsTable scope={scope}>
+    <RunsTable strings={strings} scope={scope}>
       {runs.map((run) => (
         <RunItem key={run.run} capabilities={capabilities} strings={strings} run={run} scope={scope} />
       ))}
@@ -292,10 +303,10 @@ export function BranchRuns({
 }
 
 /** The texts of a row that the search reads: those of the server for a run that ended (`crates/aula-cloud-bff/src/runs.rs`). */
-const textsOf = (run: RunRow, scope: Scope): readonly string[] => [
-  `Run ${String(run.run)}`,
-  `${KINDS[run.kind]} ${String(run.id)}`,
-  run.detail,
+const textsOf = (strings: CloudStrings, run: RunRow, scope: Scope): readonly string[] => [
+  fill(strings.states.run, { run: run.run }),
+  fill(strings.runs[run.makes.kind], { id: run.id }),
+  makesText(strings, run.makes),
   run.branch,
   run.person,
   ...(scope === "all" ? [run.projectName] : []),
@@ -323,7 +334,7 @@ export function RunsList({
   const { url } = usePage();
   const { words } = search;
   const waiting = queue.runs.filter(
-    (queued) => words.length === 0 || (queued.kind === "shown" && matches(words, textsOf(queued.run, scope))),
+    (queued) => words.length === 0 || (queued.kind === "shown" && matches(words, textsOf(strings, queued.run, scope))),
   );
   const hasQueue = waiting.length > 0;
   const ended = (
@@ -342,16 +353,16 @@ export function RunsList({
       <ListHead strings={strings} search={search} />
       {queue.runs.length > 0 && <ReloadPage every="building" />}
       {hasQueue && (
-        <section aria-label="Queue" className="flex flex-col gap-2">
+        <section aria-label={strings.runs.queue} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <Text variant="heading" as="h2">
-              Queue
+              {strings.runs.queue}
             </Text>
             <Text variant="secondary" as="span">
-              {queue.running} running
+              {fill(strings.runs.running, { count: queue.running })}
             </Text>
           </div>
-          <RunsTable scope={scope} menus>
+          <RunsTable strings={strings} scope={scope} menus>
             {waiting.map((queued, at) =>
               queued.kind === "shown" ? (
                 <RunItem
@@ -363,7 +374,7 @@ export function RunsList({
                   words={words}
                   menu={
                     rights.includes("stopRun") ? (
-                      <RunMenu capabilities={capabilities} run={queued.run} back={url} />
+                      <RunMenu capabilities={capabilities} strings={strings} run={queued.run} back={url} />
                     ) : (
                       ""
                     )
@@ -377,9 +388,9 @@ export function RunsList({
         </section>
       )}
       {hasQueue ? (
-        <section aria-label="Ended" className="flex flex-col gap-2">
+        <section aria-label={strings.runs.ended} className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
-            Ended
+            {strings.runs.ended}
           </Text>
           {ended}
         </section>
@@ -411,11 +422,11 @@ function EndedRuns({
 }) {
   const { words } = search;
   if (runs.items.length === 0) {
-    return <EmptyList strings={strings} search={search} title="No run ended yet" />;
+    return <EmptyList strings={strings} search={search} title={strings.runs.noneEnded} />;
   }
   return (
     <>
-      <RunsTable scope={scope} menus={menus}>
+      <RunsTable strings={strings} scope={scope} menus={menus}>
         {runs.items.map((run) => (
           <RunItem
             key={run.run}

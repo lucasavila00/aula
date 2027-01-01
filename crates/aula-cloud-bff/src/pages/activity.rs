@@ -23,7 +23,7 @@ pub async fn activity(
     let activity = at_url(&request, activity, |page| page.previous_cursor.as_ref())?;
     Ok(ActivityProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Activity"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,

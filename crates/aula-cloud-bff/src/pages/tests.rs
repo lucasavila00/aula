@@ -2779,7 +2779,7 @@ async fn the_runs_are_in_pages() {
     add(2, 120).await;
     let subjects = |page: &Value| -> Vec<String> {
         let items = page["items"].as_array().unwrap();
-        items.iter().map(|item| item["detail"].as_str().unwrap().to_owned()).collect()
+        items.iter().map(|item| item["makes"]["subject"].as_str().unwrap().to_owned()).collect()
     };
     let rows = |from: i64, to: i64| -> Vec<String> {
         (to..=from).rev().map(|n| if n == 1 { "first".to_owned() } else { n.to_string() }).collect()
@@ -3188,29 +3188,23 @@ async fn each_page_has_a_title() {
     let run = install.run("finance", &commit).await;
     let titles = [
         ("/acme", "aula-cloud"),
-        ("/acme/activity", "Activity · aula-cloud"),
-        ("/acme/people", "People · aula-cloud"),
-        ("/acme/runs", "Runs · aula-cloud"),
+        ("/acme/activity", "aula-cloud"),
+        ("/acme/people", "aula-cloud"),
+        ("/acme/runs", "aula-cloud"),
         ("/acme/projects/finance", "Finance course · aula-cloud"),
-        ("/acme/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
-        ("/acme/projects/finance/history", "History · Finance course · aula-cloud"),
-        ("/acme/projects/finance/downloads", "Downloads · Finance course · aula-cloud"),
-        ("/acme/projects/finance/settings", "Settings · Finance course · aula-cloud"),
-        ("/acme/projects/finance/tree", "Code · Finance course · aula-cloud"),
-        ("/acme/projects/finance/runs", "Runs · Finance course · aula-cloud"),
+        ("/acme/projects/finance/drafts", "Finance course · aula-cloud"),
+        ("/acme/projects/finance/history", "Finance course · aula-cloud"),
+        ("/acme/projects/finance/downloads", "Finance course · aula-cloud"),
+        ("/acme/projects/finance/settings", "Finance course · aula-cloud"),
+        ("/acme/projects/finance/tree", "Finance course · aula-cloud"),
+        ("/acme/projects/finance/runs", "Finance course · aula-cloud"),
         ("/acme/projects/finance/drafts/ana/bonds", "Two bonds · Finance course · aula-cloud"),
-        (
-            "/acme/projects/finance/commits/ana/bonds",
-            "Commits of Two bonds · Finance course · aula-cloud",
-        ),
+        ("/acme/projects/finance/commits/ana/bonds", "Finance course · aula-cloud"),
         (
             &format!("/acme/projects/finance/commits/ana/bonds/{commit}"),
             "Explain two bonds · Finance course · aula-cloud",
         ),
-        (
-            &format!("/acme/projects/finance/runs/{run}"),
-            &format!("Run {run} · Finance course · aula-cloud"),
-        ),
+        (&format!("/acme/projects/finance/runs/{run}"), "Finance course · aula-cloud"),
         (
             "/acme/projects/finance/revisions/1/videos/bonds/ana/bonds",
             "Bonds · Finance course · aula-cloud",
@@ -3221,13 +3215,13 @@ async fn each_page_has_a_title() {
         let title = format!("<title data-inertia=\"\">{title}</title>");
         assert!(html.contains(&title), "{path}: {html}");
     }
-    // The web app has the name of the error page, in the language of the person.
+    // The web app writes the name of the page before these names, in the language of the person.
     let (_, props) = install.page("/acme/projects/finance/history/7").await;
     assert_eq!(props["head"]["title"], "aula-cloud");
 
     // A run knows the subject of the commit of its build.
     let (_, props) = install.page(&format!("/acme/projects/finance/runs/{run}")).await;
-    assert_eq!(props["run"]["detail"], "Explain two bonds");
+    assert_eq!(props["run"]["makes"]["subject"], "Explain two bonds");
     let (_, props) =
         install.page(&format!("/acme/projects/finance/commits/ana/bonds/{commit}")).await;
     let texts = (&props["commit"]["subject"], &props["commit"]["body"]);

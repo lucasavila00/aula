@@ -37,7 +37,7 @@ const bar: InstallSettingsProps["bar"] = {
 
 const settings: InstallSettingsProps = {
   bar,
-  head: { title: "Settings · Install Admin Panel · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   settings: {
     buildsPerPersonPerHour: "30",
     gitTokensPerPersonPerHour: "30",
@@ -72,7 +72,7 @@ const LONG_EMAIL = "alexandra.vandenberg-oliveira@international-division.acme-co
 /** Ana is a member of the first one only. */
 const orgs: InstallOrgsProps = {
   bar,
-  head: { title: "Organizations · Install Admin Panel · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   orgs: {
     items: [
       org("Acme", "acme", ANA, 24, 12, true),
@@ -103,7 +103,7 @@ const signedIn = (email: string, names: string[], lastSignIn: string | null | un
 });
 const people: InstallPeopleProps = {
   bar,
-  head: { title: "People · Install Admin Panel · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   people: {
     items: [
       signedIn(LONG_EMAIL, ["Acme"], null),
@@ -127,7 +127,7 @@ const did = (person: string, time: string, action: InstallActivityRow["action"])
 });
 const activity: InstallActivityProps = {
   bar,
-  head: { title: "Activity · Install Admin Panel · aula-cloud", description: null },
+  head: { title: "aula-cloud", description: null },
   activity: {
     items: [
       did(BEN, "2026-12-22T14:20:00.000Z", {

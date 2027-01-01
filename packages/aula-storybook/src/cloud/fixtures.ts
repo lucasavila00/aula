@@ -209,7 +209,7 @@ type PageOptions = {
 
 /** The props of the top bar of a page below `up`. */
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
-  head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
+  head: { title: up?.project == null ? "aula-cloud" : `${up.project} · aula-cloud`, description: null },
   bar: {
     up,
     draft: options?.draft,
@@ -529,16 +529,15 @@ const runRow = (address: string, branch: string, commit: string, subject: string
   run: 456,
   address,
   projectName: projectName(address),
-  kind: "build",
+  makes: { kind: "build", subject },
   id: 122,
-  detail: subject,
   href: `/acme/projects/${address}/commits/${branch}/${commit}`,
   branch,
   state: "passed",
   place: null,
   percent: null,
   step: null,
-  error: null,
+  why: null,
   warningCount: 0,
   person: "ana@acme.test",
   platform: "mcp",
@@ -975,7 +974,7 @@ const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRo
   title: "Bond prices",
   link: versionLink("explainer-videos", 12, "bond-prices"),
   version: "v12",
-  options: "George, 1080p, 60 fps",
+  options: { voice: "George", height: 1080, fps: 60, captions: "track" },
   person: "ana@acme.test",
   platform: "mcp",
   askedAt: "2026-12-22T16:55:00.000Z",
@@ -983,7 +982,7 @@ const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRo
   ...other,
 });
 const small = {
-  options: "Emma, 720p, 30 fps, captions in the picture",
+  options: { voice: "Emma", height: 720, fps: 30, captions: "picture" },
 } as const;
 const downloadsOf = (
   items: readonly DownloadRow[],
@@ -997,7 +996,7 @@ const readyFile = file(
   124,
   {
     kind: "ready",
-    size: "84 MB",
+    size: 84_000_000,
     until: "2027-01-03T10:00:00.000Z",
     href: "/acme/projects/demo-videos/downloads/124/file",
   },
@@ -1041,7 +1040,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
       1,
       {
         kind: "ready",
-        size: "1240 MB",
+        size: 1_240_000_000,
         until: "2027-01-03T10:00:00.000Z",
         href: "/acme/projects/demo-videos/downloads/1",
       },
@@ -1218,7 +1217,7 @@ const listedOfOneVideo: ListedProjectProps["project"] = {
 /** The home page of a person with no sign-in, with two listed projects. */
 export const listedHome: ListedHomeProps = {
   bar: watchTypical.bar,
-  head: { title: "aula-cloud", description: "Narrated videos that anyone can watch." },
+  head: { title: "aula-cloud", description: null },
   projects: {
     items: [listedProject.project, listedOfOneVideo],
     total: 2,

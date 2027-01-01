@@ -7,14 +7,13 @@ import type {
   ActivityRow,
   AgentSetup,
   DownloadOutcome,
-  FileOf,
   InstallAction,
   Makes,
-  NotPassed,
   OnTask,
   SettingValue,
 } from "./generated/contract.ts";
 import { duration } from "./page-texts.ts";
+import { fileText, notPassedText, sizeText } from "./run-texts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** A sentence with no name of who did it. */
@@ -30,20 +29,6 @@ export type Said = {
 
 const said = (text: string, parts: Said["parts"], link: Said["link"]): Said => ({ text, parts, link, outcome: null });
 
-/** A size: `84 MB`, or `0.4 MB` for a small file. */
-const sizeText = ({ language }: CloudStrings, bytes: number): string => {
-  const megabytes = Math.max(Math.floor(bytes / 100_000), 1) / 10;
-  const shown = megabytes < 10 ? megabytes : Math.floor(megabytes);
-  return `${shown.toLocaleString(language, { minimumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
-};
-
-/** A file: `Bonds, v12, George, 1080p, 60 fps, no captions`. */
-const fileText = ({ file }: CloudStrings, { title, version, options }: FileOf): string => {
-  const { voice, height, fps, captions } = options;
-  const shown = `${title}, ${version}, ${voice}, ${String(height)}p, ${String(fps)} fps`;
-  return fill(file.captions[captions], { file: shown });
-};
-
 /** What a run makes. With code mode off it is a file, with no number. */
 const taskText = (strings: CloudStrings, task: number, makes: Makes, codeMode: boolean): string => {
   const { build, download, file } = strings.activity;
@@ -51,10 +36,6 @@ const taskText = (strings: CloudStrings, task: number, makes: Makes, codeMode: b
   const of = fileText(strings, makes);
   return codeMode ? fill(download, { id: task, file: of }) : fill(file, { file: of });
 };
-
-/** Why a run did not pass. The error of a run is in English. */
-const notPassedText = ({ activity }: CloudStrings, why: NotPassed): string =>
-  why.kind === "stoppedBy" ? fill(activity.stoppedBy, { person: why.person }) : why.error;
 
 const outcomeText = (strings: CloudStrings, outcome: DownloadOutcome): Said["outcome"] => {
   const { made, notMade, notMadeWhy } = strings.activity;

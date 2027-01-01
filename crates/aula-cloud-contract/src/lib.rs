@@ -71,8 +71,8 @@ use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
-    Action, AgentSetup, DoneBy, DraftState, InstallAction, InstallSetting, Platform, Right, Role,
-    RunState, SpeechResult, Visibility,
+    Action, AgentSetup, DoneBy, DraftState, FileOf, FileOptions, InstallAction, InstallSetting,
+    Platform, Right, Role, RunState, SpeechResult, Visibility,
 };
 use aula_contract::{
     Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
@@ -1060,8 +1060,8 @@ data! {
         pub link: String,
         /// `v12`, or the name of the draft.
         pub version: String,
-        /// The options for a person: `George, 1080p, 60 fps`.
-        pub options: String,
+        /// What the person chose.
+        pub options: FileOptions,
         /// The email of the person.
         pub person: String,
         pub platform: Platform,
@@ -1074,14 +1074,18 @@ data! {
     pub enum DownloadState {
         /// The run did not pass. `place` and `percent` are those of `RunRow`.
         Run { state: RunState, place: Option<i64>, percent: Option<i64> },
-        /// `size` is for a person: `84 MB`. The file is at `href` until the time `until` (ISO 8601).
-        Ready { size: String, until: String, href: String },
+        /// `size` is in bytes. The file is at `href` until the time `until` (ISO 8601).
+        Ready { size: i64, until: String, href: String },
         /// The file is not there any more.
         Expired,
     }
-    /// What a run makes.
-    #[derive(Copy, PartialEq)]
-    pub enum TaskKind { Build, Download }
+    /// What a run makes, with what a person reads of it.
+    #[serde(tag = "kind")]
+    pub enum RunMakes {
+        /// The build of a commit. `subject` is the first line of the message of the commit.
+        Build { subject: String },
+        Download(FileOf),
+    }
     /// A run in a list.
     pub struct RunRow {
         /// The address of the organization.
@@ -1092,13 +1096,9 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
-        /// What it makes.
-        pub kind: TaskKind,
+        pub makes: RunMakes,
         /// The number of its build or of its download.
         pub id: i64,
-        /// What a person reads of it: the first line of the message of the commit, or
-        /// `Bond prices, v12, George, 1080p, 60 fps`.
-        pub detail: String,
         /// The page of the commit of its build, or the tab Downloads with its download.
         pub href: String,
         /// The branch of its commit.
@@ -1110,8 +1110,8 @@ data! {
         pub percent: Option<i64>,
         /// The step that runs, or the last one.
         pub step: Option<String>,
-        /// Why it did not pass, in one line.
-        pub error: Option<String>,
+        /// Why it did not pass.
+        pub why: Option<NotPassed>,
         /// The number of its warnings.
         pub warning_count: i64,
         /// The email of the person who asked for it.
@@ -2517,7 +2517,8 @@ data! {
         pub visibility: Visibility,
     }
     /// The title of the tab of the browser, and the description of a page for anyone. They are in the HTML too, for a
-    /// search engine. The title has the name of the thing first, then the project.
+    /// search engine. The title has names only: that of the thing first, then the project, then `aula-cloud`. The web app writes the name of
+    /// the page before them, in the language of the person.
     #[derive(Deserialize)]
     pub struct PageHead {
         pub title: String,

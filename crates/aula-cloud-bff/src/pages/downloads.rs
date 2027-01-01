@@ -63,7 +63,7 @@ pub async fn downloads(
     let rows: Vec<_> = stream::iter(rows).buffered(AT_ONCE).try_collect().await?;
     Ok(DownloadsProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Downloads", &project.name]),
+        head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         downloads: page.map(|_| rows),
     })
@@ -94,7 +94,7 @@ async fn row(
         title: download.title.clone(),
         link,
         version: download.version.clone(),
-        options: download.options.shown().to_string(),
+        options: download.options.shown(),
         person: download.person.clone(),
         platform: platform(&download.platform),
         asked_at: iso(download.created_at),

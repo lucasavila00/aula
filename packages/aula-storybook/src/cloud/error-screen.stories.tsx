@@ -10,6 +10,7 @@ const facts = {
   version: "0.43.2",
   url: "http://localhost:8787/acme/projects/finance/drafts/maria/two-columns",
   browser: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+  language: "en",
   reload: () => undefined,
   copy: async () => undefined,
 };

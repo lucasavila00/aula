@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { AppCrashScreen, type AppFacts } from "./app-crash-screen.tsx";
 
 /** The page: its URL now (a visit of Inertia changes it), and the other facts. */
-export type AppPage = Omit<AppFacts, "url"> & {
+export type AppPage = Omit<AppFacts, "url" | "language"> & {
   url: () => string;
   /** Whether `error` is of a file that did not load, and waits for the answer of the server (`missingChunks` of aula-inertia). A component that
    * loads its file later (`lazy`) gives React this error. */
@@ -40,7 +40,13 @@ export function appRoot(document: Document, page: AppPage): AppRoot {
   const crashes: Crash[] = [];
   const paint = (): void => {
     const [first, ...later] = crashes;
-    root.render(first == null ? app : <AppCrashScreen crash={first} later={later} facts={{ ...page, url }} />);
+    root.render(
+      first == null ? (
+        app
+      ) : (
+        <AppCrashScreen crash={first} later={later} facts={{ ...page, url, language: document.documentElement.lang }} />
+      ),
+    );
   };
   const crashed = (crash: Crash): void => {
     if (crashes.length === 0) url = page.url();

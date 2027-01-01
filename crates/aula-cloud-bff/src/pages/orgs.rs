@@ -120,7 +120,7 @@ pub async fn settings(
     };
     Ok(OrgSettingsProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Settings", &member.org.name]),
+        head: page_head(&[&member.org.name]),
         org: view.org().org,
         org_name: member.org.name.clone(),
         open_items: view.open_items().await?,

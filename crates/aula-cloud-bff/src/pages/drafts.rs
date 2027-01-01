@@ -81,7 +81,7 @@ pub async fn drafts(
     let head = view.head_of(&project).await?;
     Ok(BranchesProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["Drafts", &project.name]),
+        head: page_head(&[&project.name]),
         project: head,
         branches,
     })
@@ -102,7 +102,7 @@ pub async fn org_drafts(
     let rows = view.server.store.open_drafts(&ids).await?;
     Ok(OrgDraftsProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Drafts"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,
@@ -355,7 +355,7 @@ pub async fn video(
     let video = videos.into_iter().find(|video| video.link_id == path.link_id);
     let video = video.ok_or_else(|| missing(Refusal::NoVideo))?;
     Ok(VideoDiffProps {
-        head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
+        head: page_head(&[&project.name]),
         bar: view.bar_in_level(&project, level_of(&project, branch, &name)),
         video,
         from: level_of(&project, branch, &name),
@@ -387,13 +387,9 @@ pub async fn commits(
     let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     let versions = server.store.versions(&project.id).await?;
     let (commits, _) = with_builds(server, &project, &versions, &page.items).await?;
-    let title = match path.branch.as_str() {
-        "main" => "Published versions".to_owned(),
-        _ => format!("Commits of {name}"),
-    };
     Ok(CommitsProps {
         bar: view.bar_in_level(&project, level_of(&project, &path.branch, &name)),
-        head: page_head(&[&title, &project.name]),
+        head: page_head(&[&project.name]),
         name,
         org: project.org.to_string(),
         address: project.address.to_string(),

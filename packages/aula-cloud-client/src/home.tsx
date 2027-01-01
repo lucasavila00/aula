@@ -116,7 +116,7 @@ export function ListedHome({
     only: ["projects"],
   });
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell capabilities={capabilities} bar={bar} head={{ ...head, description: strings.titles.welcome }}>
       <PageHeader title={strings.home.projects} />
       <ul className="flex flex-col gap-6 upto640:gap-4">
         {projects.items.map((project) => (

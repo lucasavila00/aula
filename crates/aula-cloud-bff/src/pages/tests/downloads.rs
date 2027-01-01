@@ -8,6 +8,11 @@ use super::strangers::Finance;
 use super::*;
 use crate::grants::{card_url, download_url};
 
+/// The options that a download has with no choice of the person.
+fn options() -> Value {
+    json!({ "voice": "Nova", "height": 1080, "fps": 60, "captions": "track" })
+}
+
 const SEE: StatusCode = StatusCode::SEE_OTHER;
 const DOWNLOADS: &str = "/acme/projects/finance/downloads";
 
@@ -124,7 +129,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let row = json!({
         "id": id, "run": run, "title": "Bonds",
         "link": "http://app.test/acme/projects/finance/history/1/videos/bonds",
-        "version": "v1", "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
+        "version": "v1", "options": options(), "person": ANA, "platform": "mcp",
         "askedAt": files[0]["askedAt"],
         "state": { "kind": "run", "state": "queued", "place": 1, "percent": null },
     });
@@ -172,7 +177,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(ready, says);
     assert!(link.starts_with("http://app.test/acme/download/"), "{link}");
     let ready = json!({
-        "kind": "ready", "size": "84 MB", "until": "2255-01-03T10:00:00.000Z",
+        "kind": "ready", "size": 84_000_000, "until": "2255-01-03T10:00:00.000Z",
         "href": format!("{DOWNLOADS}/{id}"),
     });
     assert_eq!(install.files("").await[0]["state"], ready);
@@ -487,7 +492,10 @@ async fn the_page_moves_and_stops_the_run_of_a_download() {
     let stopped = json!({ "kind": "run", "state": "stopped", "place": null, "percent": null });
     assert_eq!(files[0]["state"], stopped);
     let page = format!("/acme/projects/finance/runs/{}", first.run);
-    assert_eq!(install.page(&page).await.1["run"]["error"], error);
+    assert_eq!(
+        install.page(&page).await.1["run"]["why"],
+        json!({ "kind": "failed", "error": error })
+    );
 }
 
 /// The lists have a build and a download in one form, and the page of a run is the same for the two. Retry opens the new run.
@@ -498,12 +506,13 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
     install.agent().await;
     let file = install.asks().await;
     let page = |run: i64| format!("/acme/projects/finance/runs/{run}");
-    let shown = |row: &Value| {
-        json!([row["run"], row["kind"], row["id"], row["detail"], row["href"], row["state"]])
-    };
+    let shown =
+        |row: &Value| json!([row["run"], row["makes"], row["id"], row["href"], row["state"]]);
     let href = format!("{DOWNLOADS}?download={}", file.id);
     let film = |run: i64, state: &str| {
-        json!([run, "download", file.id, "Bonds, v1, Nova, 1080p, 60 fps", href, state])
+        let makes =
+            json!({ "kind": "download", "title": "Bonds", "version": "v1", "options": options() });
+        json!([run, makes, file.id, href, state])
     };
     let source = "SELECT source FROM versions";
     let source: String =
@@ -514,7 +523,11 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
         assert_eq!(shown(&props["queue"]["runs"][0]["run"]), film(file.run, "queued"), "{list}");
         let row = &props["runs"]["items"][1];
         let href = format!("/acme/projects/finance/commits/ana/bonds/{source}");
-        assert_eq!((&row["kind"], &row["href"]), (&json!("build"), &json!(href)), "{list}");
+        assert_eq!(
+            (&row["makes"]["kind"], &row["href"]),
+            (&json!("build"), &json!(href)),
+            "{list}"
+        );
         assert_eq!(row["run"], finance.run, "{list}");
     }
 

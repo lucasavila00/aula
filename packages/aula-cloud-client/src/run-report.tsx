@@ -53,7 +53,9 @@ export function RunReport({
           setTarget({ line, turn: (target?.turn ?? 0) + 1 });
         }}
       />
-      {steps.length > 0 && <RunSteps run={run} steps={steps} chosen={chosen} onChoose={choose} target={target} />}
+      {steps.length > 0 && (
+        <RunSteps strings={strings} run={run} steps={steps} chosen={chosen} onChoose={choose} target={target} />
+      )}
     </>
   );
 }

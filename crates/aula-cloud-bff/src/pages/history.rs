@@ -79,7 +79,7 @@ pub async fn history(
     }
     Ok(HistoryProps {
         bar: view.bar_of_project(&project),
-        head: page_head(&["History", &project.name]),
+        head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         versions: rows,
     })
@@ -116,7 +116,7 @@ pub async fn version(
     let draft = records::draft(&app.server.store.database, &project.id, &version.draft).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project)),
-        head: page_head(&[&format!("Version {}", version.number), &project.name]),
+        head: page_head(&[&project.name]),
         check: view.check(&builds),
         retry: view.retry_of(&builds).await?,
         commits: squashed.commits,
@@ -156,7 +156,7 @@ pub async fn video(
     let video = video.ok_or_else(|| missing(Refusal::NoVideo))?;
     Ok(VideoDiffProps {
         bar: view.bar_in_level(&project, version_level(&project, version)),
-        head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
+        head: page_head(&[&project.name]),
         video,
         from: version_level(&project, version),
         base,

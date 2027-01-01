@@ -86,7 +86,7 @@ export function HomeShell({
 }) {
   const strings = cloudStrings(bar.language);
   return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
+    <Shell capabilities={capabilities} bar={bar} head={head} title={tab === "projects" ? null : title}>
       <PageHeader type={orgName} title={title} tag={tag} stacked>
         {actions}
       </PageHeader>

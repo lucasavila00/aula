@@ -86,6 +86,7 @@ const {
   codeFileWriter,
   codeTreeWriter,
   commitsFrom,
+  downloadsAllStates,
   downloadsPlain,
   errorConflict,
   errorNotFound,
@@ -113,6 +114,7 @@ const {
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
   commitsFrom: (start: number) => CommitsProps;
+  downloadsAllStates: DownloadsProps;
   downloadsPlain: DownloadsProps;
   errorConflict: ErrorProps;
   errorNotFound: ErrorProps;
@@ -1547,22 +1549,21 @@ test("with code mode off, no regular page has a word or a link of code mode", as
 /** The page of a run that makes a build. */
 const RUNNING: RunProps = {
   bar: codeFileWriter.bar,
-  head: { title: "Run 456 · Demo videos · aula-cloud", description: null },
+  head: { title: "Demo videos · aula-cloud", description: null },
   run: {
     org: "acme",
     run: 456,
     address: "demo-videos",
     projectName: "Demo videos",
-    kind: "build",
+    makes: { kind: "build", subject: "Add the docs page" },
     id: 122,
-    detail: "Add the docs page",
     href: "/acme/projects/demo-videos/commits/feature/add-docs/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
     branch: "feature/add-docs",
     state: "running",
     place: null,
     percent: null,
     step: "check",
-    error: null,
+    why: null,
     createdAt: "2026-12-22T16:59:00.000Z",
     warningCount: 0,
     person: "ana@acme.test",
@@ -1585,9 +1586,13 @@ const FILE_PAGE = "/acme/projects/demo-videos/runs/457";
 const FILE_RUN: RunProps["run"] = {
   ...RUNNING.run,
   run: 457,
-  kind: "download",
+  makes: {
+    kind: "download",
+    title: "Bond prices",
+    version: "v3",
+    options: { voice: "George", height: 1080, fps: 60, captions: "track" },
+  },
   id: 123,
-  detail: "Bond prices, v3, George, 1080p, 60 fps",
   href: "/acme/projects/demo-videos/downloads?download=123",
   state: "queued",
   place: 2,
@@ -2475,7 +2480,7 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
   const path = "/acme/runs";
   const runs: RunsProps = {
     bar: codeFileWriter.bar,
-    head: { title: "Runs · aula-cloud", description: null },
+    head: { title: "aula-cloud", description: null },
     org: "acme",
     orgName: "Acme",
     openItems: { drafts: 0, issues: 0 },
@@ -3530,7 +3535,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
-      head: { title: "Activity · aula-cloud", description: null },
+      head: { title: "aula-cloud", description: null },
       org: "acme",
       orgName: "Acme",
       openItems: { drafts: 0, issues: 0 },
@@ -4268,6 +4273,117 @@ for (const language of ["pt-BR", "es"] as const)
 
     await open(`${PANEL}/activity`);
     for (const did of texts.did) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
+  });
+
+/** Texts of the runs, the downloads and the code. */
+const RUN_TEXTS = {
+  "pt-BR": {
+    queue: ["Fila", "1 em execução", "Mais sobre a execução 457", ["Mover para o início", "Parar"]],
+    hidden: "Uma execução de um projeto que você não pode ver",
+    search: "Buscar execuções",
+    title: "Execuções · aula-cloud",
+    run: ["Execução 456", "Etapas", "Log completo", "Em execução"],
+    makes: "Build 122 · Add the docs page",
+    file: "Download 123 · Bond prices, v3, George, 1080p, 60 fps",
+    downloads: [
+      "Pronto, 84 MB",
+      "Baixar o arquivo de Bond prices",
+      "Emma, 720p, 30 fps, legendas na imagem",
+      "Expirado",
+    ],
+    code: "Buscar um arquivo",
+    commit: ["Commit 3f1c9a7", "Mudanças no código", "Este commit não muda nenhum arquivo."],
+    changed: /arquivos? alterados?/,
+  },
+  es: {
+    queue: ["Cola", "1 en ejecución", "Más sobre la ejecución 457", ["Mover al principio", "Detener"]],
+    hidden: "Una ejecución de un proyecto que no puedes ver",
+    search: "Buscar ejecuciones",
+    title: "Ejecuciones · aula-cloud",
+    run: ["Ejecución 456", "Pasos", "Log completo", "En ejecución"],
+    makes: "Build 122 · Add the docs page",
+    file: "Descarga 123 · Bond prices, v3, George, 1080p, 60 fps",
+    downloads: [
+      "Listo, 84 MB",
+      "Descargar el archivo de Bond prices",
+      "Emma, 720p, 30 fps, subtítulos en la imagen",
+      "Vencido",
+    ],
+    code: "Buscar un archivo",
+    commit: ["Commit 3f1c9a7", "Cambios en el código", "Este commit no cambia ningún archivo."],
+    changed: /archivos? cambiados?/,
+  },
+} as const;
+
+for (const language of ["pt-BR", "es"] as const)
+  test(`the runs, the downloads and the code are in the language of the person: ${language}`, async ({ page }) => {
+    const texts = RUN_TEXTS[language];
+    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+      ...props,
+      bar: { ...props.bar, language, codeMode: true },
+    });
+    const queue: RunsProps["queue"] = {
+      running: 1,
+      runs: [
+        ...[RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run }) as const),
+        { kind: "hidden", state: "queued", place: 3, milliseconds: 60_000 },
+      ],
+    };
+    const inOrg = { bar: codeFileWriter.bar, head: { title: "aula-cloud", description: null } };
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/acme/runs": { component: "Runs", props: () => inLanguage({ ...allRuns, ...inOrg, queue }) },
+        [RUN_PAGE]: { component: "Run", props: () => inLanguage(RUNNING) },
+        "/downloads": { component: "Downloads", props: () => inLanguage(downloadsAllStates) },
+        "/code": { component: "Code", props: () => inLanguage(codeTreeWriter) },
+        "/commit": { component: "Commit", props: () => inLanguage(commitPage) },
+        "/draft": {
+          component: "Branch",
+          props: () => inLanguage({ ...branchChanges, codeChanges: changesAt("aaaaaaa") }),
+        },
+      },
+      () => true,
+      (_, response) => {
+        const log: RunLog = { lines: [line(0, null), line(0, "$ aula check")], next: 1, until: 1000 };
+        response.end(JSON.stringify(log));
+      },
+    );
+    const main = page.getByRole("main");
+    const open = (path: string) => page.goto(new URL(path, server.url).href);
+
+    const [name, running, more, actions] = texts.queue;
+    await open("/acme/runs");
+    await expect(page).toHaveTitle(texts.title);
+    await expect(main.getByRole("searchbox", { name: texts.search })).toBeVisible();
+    const waiting = main.getByRole("region", { name });
+    for (const text of [running, texts.makes, texts.file, texts.hidden]) await expect(waiting).toContainText(text);
+    await waiting.getByRole("button", { name: more }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([...actions]);
+
+    const [run, steps, rawLog, state] = texts.run;
+    await open(RUN_PAGE);
+    await expect(page).toHaveTitle(`${run} · Demo videos · aula-cloud`);
+    await expect(main.getByRole("heading", { level: 1 })).toContainText(run);
+    await expect(main.getByRole("status").first()).toContainText(state);
+    await expect(main.getByRole("heading", { name: steps })).toBeVisible();
+    await expect(main.getByRole("link", { name: rawLog })).toBeVisible();
+
+    await open("/downloads");
+    const [ready, download, options, expired] = texts.downloads;
+    for (const text of [ready, options, expired]) await expect(main).toContainText(text);
+    await expect(main.getByRole("link", { name: download })).toBeVisible();
+
+    await open("/code");
+    await expect(main.getByPlaceholder(texts.code)).toBeVisible();
+
+    await open("/commit");
+    const [commit, changes, noFile] = texts.commit;
+    await expect(main).toContainText(commit);
+    await expect(main.getByRole("region", { name: changes })).toContainText(noFile);
+
+    await open("/draft");
+    await expect(main.getByText(texts.changed).first()).toBeVisible();
   });
 
 /** Texts of the project, its settings and its drafts. */

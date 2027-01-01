@@ -3,6 +3,7 @@
 // step that failed is open at its error.
 import { Button, Collapsible, LinkButton, Loader } from "@cloudflare/kumo";
 import { ArrowDownIcon, ArrowSquareOutIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useState, useSyncExternalStore } from "react";
 
 import type { LogStep, NumberedLine } from "./run-log.ts";
@@ -11,6 +12,7 @@ import type { RunDetail } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
 import { duration } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
+import { counted, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** How many lines of a step the page shows at first, and how many each click adds. */
 const LINES = 1000;
@@ -44,10 +46,12 @@ const goTo = (line: HTMLElement | null | undefined): void => line?.scrollIntoVie
 
 /** The lines of a step. Each one is a text of React: nothing in it is HTML. */
 function Lines({
+  strings,
   lines,
   running,
   target,
 }: {
+  readonly strings: CloudStrings;
   readonly lines: readonly NumberedLine[];
   readonly running: boolean;
   readonly target: LogTarget | null | undefined;
@@ -61,7 +65,7 @@ function Lines({
       {earlier > 0 && (
         <div className="px-3 pb-1">
           <Button variant="ghost" size="sm" onClick={() => setMost(lines.length - earlier + LINES)}>
-            Show {Math.min(earlier, LINES).toLocaleString("en")} earlier lines
+            {counted(strings.runs.earlier, Math.min(earlier, LINES), strings)}
           </Button>
         </div>
       )}
@@ -75,7 +79,7 @@ function Lines({
               className={`flex ${isTarget ? "bg-kumo-info-tint shadow-[inset_2px_0_0_var(--color-kumo-brand)]" : toneOf(line)}`}
             >
               <span
-                title={`${duration(line.after)} after the start of the run`}
+                title={fill(strings.runs.after, { time: duration(line.after) })}
                 className="w-[52px] flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-[40px] upto640:pr-2"
               >
                 {line.number}
@@ -96,6 +100,7 @@ function Lines({
 }
 
 function Step({
+  strings,
   step,
   state,
   end,
@@ -103,6 +108,7 @@ function Step({
   onChoose,
   target,
 }: {
+  readonly strings: CloudStrings;
   readonly step: LogStep;
   readonly state: StepState;
   readonly end: EndFollower;
@@ -127,13 +133,13 @@ function Step({
           />
           <StateIcon state={state} size={16} />
           <span className="min-w-0 flex-1 font-mono text-[13px] wrap-anywhere text-kumo-strong">
-            {step.name} <span className="sr-only">{state}</span>
+            {step.name} <span className="sr-only">{strings.runs.stepStates[state]}</span>
           </span>
           <span className="flex-none text-kumo-subtle tabular-nums">{duration(step.ms)}</span>
         </Collapsible.Trigger>
         <Collapsible.Panel>
           <div {...(running ? { ref: end.text } : {})}>
-            <Lines lines={step.lines} running={running} target={target} />
+            <Lines strings={strings} lines={step.lines} running={running} target={target} />
           </div>
         </Collapsible.Panel>
       </Collapsible.Root>
@@ -143,12 +149,14 @@ function Step({
 
 /** The card **Steps** of `run`. */
 export function RunSteps({
+  strings,
   run,
   steps,
   chosen,
   onChoose,
   target,
 }: {
+  readonly strings: CloudStrings;
   readonly run: RunDetail;
   readonly steps: readonly LogStep[];
   /** Whether each step is open that the person opened or closed, by its name. */
@@ -162,7 +170,7 @@ export function RunSteps({
   return (
     <RowsPart
       level={2}
-      title="Steps"
+      title={strings.runs.steps}
       action={
         <LinkButton
           variant="ghost"
@@ -171,7 +179,7 @@ export function RunSteps({
           external
           icon={<ArrowSquareOutIcon size={14} aria-hidden="true" />}
         >
-          Raw log
+          {strings.runs.rawLog}
         </LinkButton>
       }
     >
@@ -180,6 +188,7 @@ export function RunSteps({
           // A run has each step one time.
           <Step
             key={step.name}
+            strings={strings}
             step={step}
             state={stateAt(at)}
             end={end}
@@ -198,7 +207,7 @@ export function RunSteps({
             icon={<ArrowDownIcon size={14} />}
             onClick={end.follow}
           >
-            Follow the log
+            {strings.runs.follow}
           </Button>
         </div>
       )}

@@ -2,8 +2,8 @@
 //! `aula_cloud_store::runs` stops a run and moves it, and `aula_cloud_store::tasks` retries its build or its download.
 
 use aula_cloud_contract::{NotPassed, PageAfter, RUN, Refusal, RunPath, RunQuery};
-use aula_cloud_rules::RunState;
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::{FileOf, RunState};
 use aula_cloud_store::downloads::{DownloadOptions, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
@@ -31,8 +31,8 @@ pub struct ListedRun {
     pub id: RunId,
     pub task: TaskId,
     pub project: ProjectId,
-    /// The MP4 file that it makes, for a person: `Bond prices, v12, George, 1080p, 60 fps`. `None`: it makes a build.
-    pub file: Option<String>,
+    /// The MP4 file that it makes. `None`: it makes a build.
+    pub file: Option<FileOf>,
     /// The commit of the build, or of the video of the download. The next two are of it.
     pub commit: CommitId,
     pub branch: String,
@@ -92,7 +92,7 @@ macro_rules! runs {
                 id: row.id,
                 task: row.task,
                 project: row.project,
-                file: file.map(|(title, options)| format!("{title}, {}, {options}", row.version)),
+                file: file.map(|(title, options)| FileOf { title, version: row.version, options }),
                 commit: row.commit.into(),
                 branch: row.branch,
                 subject: row.subject,
@@ -121,9 +121,10 @@ macro_rules! ended_runs {
         runs!(
             "WHERE state NOT IN ('queued', 'running') AND (project = $1
                OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $2 AND archived_at IS NULL)))
-             AND has_words($3, 'Run ' || runs.id,
+             -- The names of a run and of a download in the languages of the web app.
+             AND has_words($3, 'Run Execução Ejecución ' || runs.id,
                CASE WHEN downloads.task IS NULL THEN 'Build ' || tasks.id || ' ' || subject
-               ELSE concat_ws(' ', 'Download', tasks.id, downloads.title,
+               ELSE concat_ws(' ', 'Download Descarga', tasks.id, downloads.title,
                  names.name,
                  split_part(downloads.narrator, '/', -1), downloads.height || 'p', downloads.fps || ' fps') END,
                (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), names.branch,

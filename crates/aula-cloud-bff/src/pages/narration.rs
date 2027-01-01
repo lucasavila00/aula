@@ -34,7 +34,7 @@ pub async fn narration(
     let plan = speech_use(server, &view.settings, &view.member.person.id).await?;
     Ok(NarrationProps {
         bar: view.bar_of_home(),
-        head: page_head(&["Narration"]),
+        head: page_head(&[]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,

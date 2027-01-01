@@ -10,7 +10,7 @@ use aula_inertia::Request;
 
 use super::Stranger;
 use super::video::watch_href;
-use super::view::{Passed, home, open_still_url, path_of, video_of};
+use super::view::{Passed, home, open_still_url, page_head, path_of, video_of};
 use crate::answer::Failure;
 use crate::paging::{at_url, page};
 use crate::server::Server;
@@ -29,15 +29,11 @@ pub async fn home_page(
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
     let shown: PageOf<(Project, Passed)> =
         at_url(request, shown, |page| page.previous_cursor.as_ref())?;
-    let head = PageHead {
-        title: "aula-cloud".to_owned(),
-        description: Some("Narrated videos that anyone can watch.".to_owned()),
-    };
     let project =
         |(project, published): &(Project, Passed)| listed_project(project, Some(published));
     let projects = shown.map(|listed| listed.iter().map(project).collect());
     let bar = stranger.bar(server);
-    Ok(ListedHomeProps { bar, head, projects })
+    Ok(ListedHomeProps { bar, head: page_head(&[]), projects })
 }
 
 /// The page of the project.
