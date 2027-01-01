@@ -373,7 +373,7 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     theProject: "O projeto mudou.",
     groups: { added: "Adicionados", removed: "Removidos", changed: "Alterados", same: "Sem mudanças" },
     badges: { added: "Adicionado", removed: "Removido", changed: "Alterado" },
-    projectBadges: { added: "Adicionada", removed: "Removida", changed: "Alterada" },
+    projectBadges: { added: "Adicionada", removed: "Removida", changed: "Com mudanças" },
     project: "Projeto",
     counts: {
       added: { one: "{what} adicionado", other: "{what} adicionados" },
