@@ -32,6 +32,8 @@ export function textOfRefusal({ language, panel, refused, roles, rights }: Cloud
         again: shortTime(why.again),
         setting: panel.settings[why.setting],
       });
+    case "wrongRepository":
+      return refused.wrongRepository[why.host];
     default:
       return fill(refused[why.code], why);
   }

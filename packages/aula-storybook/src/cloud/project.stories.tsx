@@ -61,3 +61,9 @@ export const Reader: Story = {
 export const Writer: Story = {
   args: { ...projectCodeModeOff, bar: { ...projectCodeModeOff.bar, ...barOf("writer") } },
 };
+
+/** The last copy to GitLab failed. Only for an admin, the line is a link. */
+export const CopyRefused: Story = { args: { ...projectTypicalWriter, failedCopies: ["gitlab"] } };
+export const CopyRefusedForReader: Story = {
+  args: { ...CopyRefused.args, bar: { ...projectTypicalWriter.bar, ...barOf("reader") } },
+};

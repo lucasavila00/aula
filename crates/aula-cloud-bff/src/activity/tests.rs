@@ -14,6 +14,8 @@ fn a_stored_action_never_changes() {
         r#"{"kind":"projectArchived","project":"p","name":"Finance course"}"#,
         r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"public-unlisted"}"#,
         r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"private"}"#,
+        r#"{"kind":"copyMade","project":"p","projectName":"Finance course","host":"github","repository":"acme/finance"}"#,
+        r#"{"kind":"copyRemoved","project":"p","projectName":"Finance course","host":"gitlab","repository":"acme/videos/finance"}"#,
         r#"{"kind":"draftCreated","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
         r#"{"kind":"draftPushed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
         r#"{"kind":"draftRenamed","project":"p","projectName":"Finance course","branch":"intro","was":"Intro","became":"Fix the intro"}"#,

@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                 FROM activity WHERE org = $1 AND ($2 OR action ->> 'kind' NOT IN ('narrationUrlMade', 'narrationUrlExpired'))\n                   AND ($3 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')\n                     OR action ->> 'kind' = 'taskRetried' AND action #>> '{makes,kind}' = 'build'))\n                   AND ($4::TEXT IS NULL OR person = $4)\n                   AND has_words($5, (SELECT email FROM people WHERE people.id = person),\n                     action ->> 'name', action ->> 'projectName', action ->> 'draftName', action ->> 'videoTitle',\n                     action ->> 'was', action ->> 'became', action ->> 'email', action ->> 'closedText',\n                     action ->> 'host', action ->> 'repository',\n                     -- The names of a run in the languages of the web app.\n                     'run execução ejecución ' || (action ->> 'run'),\n                     action #>> '{makes,title}', action #>> '{makes,version}', action #>> '{makes,options,voice}',\n                     (action #>> '{makes,options,height}') || 'p', (action #>> '{makes,options,fps}') || ' fps',\n                     CASE WHEN $3 THEN concat_ws(' ', action ->> 'task', action #>> '{makes,kind}', action #>> '{makes,commit}') END)\n                   AND ($6::BIGINT IS NULL OR id < $6)), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions), runs AS (\n                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs\n               ), rows AS (\n                 SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run\n               )\n               SELECT first AS \"first!\", at, email, platform, action AS \"action: Json<Action>\", times AS \"times!\"\n               FROM rows JOIN activity USING (id) JOIN people ON people.id = person\n               ORDER BY activity.id DESC LIMIT $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "platform",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "action: Json<Action>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "times!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Bool",
+        "Text",
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "34f231dbe9e5991ab96e65470e2df492f101023dc825071463bf7b315af39a51"
+}

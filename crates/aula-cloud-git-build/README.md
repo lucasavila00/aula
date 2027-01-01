@@ -28,6 +28,7 @@ Its API is its HTTP paths, on the port 8080:
 | --- | --- | --- |
 | The calls of `aula_cloud_rules::s2s` that read git, for example `/log`, `/tree`, `/squashed` and `/file` | `aula-cloud-bff`, for the pages of the code, of the commits and of the changes | Only this server has the repositories |
 | `/make-repository`, `/publish`, `/close-draft` | `aula-cloud-bff`, for a person or an agent | They change git and the rows together |
+| `/make-copy`, `/remove-copy` | `aula-cloud-bff`, for an organization admin | They change the key file of a copy on GitHub or GitLab and its row together |
 | `/git/<repository>.git/…` | `aula-cloud-bff`, which passes on each clone, fetch and push | `aula-cloud-git` answers it |
 | `/ask-speech` | `aula-cloud-bff`, for the voices, and for a sentence of a narration URL | One server keeps each sentence, so nobody pays for it two times |
 | `/narrator/<secret>/voices`, `/narrator/<secret>/speech` | The `aula` program of a build, on the same computer | A build runs the code of other people and gets no token. The secret works until the end of the build |
@@ -43,8 +44,9 @@ A test of `aula-cloud-bff` uses the two servers together in one process, so the 
 | Concept | Why it is here |
 | --- | --- |
 | `config` | The config file. A test makes one, and compares the example with that of the other server |
+| `CopyUrls` | Where GitHub and GitLab are. A test gives folders of bare repositories |
 | `GitBuild`, `router`, `serve`, `serve_until` | The server, its paths, and its life from the start to a signal |
-| `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
+| `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `push_copies`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
 | `test_support`, only with its feature | A small project, with a false npm and a false speech server |
 
 ## What it does not do
@@ -80,7 +82,8 @@ and the old data stays.
 
 `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
 that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `merging.rs` merges a
-new version into the drafts of other videos. `checks.rs`
+new version into the drafts of other videos. `copies.rs` pushes the repository of a project to its copies on GitHub and
+GitLab after each of these changes, and makes and removes their keys. `checks.rs`
 compares git with the rows at the start and then each minute, and calls `follow` for what is different. `cleaning.rs`
 cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the

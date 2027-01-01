@@ -156,6 +156,10 @@ aula_inertia::routes! {
         action "/{org}/actions/project/rename" => RENAME_PROJECT(path: OrgPath, body: RenameProject), needs: Right::RenameProject;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
+        // The copies of the repository on GitHub and GitLab.
+        action "/{org}/actions/copy/make" => MAKE_COPY(path: OrgPath, body: MakeCopy), needs: Right::ChangeCopies;
+        action "/{org}/actions/copy/now" => COPY_NOW(path: OrgPath, body: CopyAction), needs: Right::ChangeCopies;
+        action "/{org}/actions/copy/remove" => REMOVE_COPY(path: OrgPath, body: CopyAction), needs: Right::ChangeCopies;
 
         // The drafts, the issues and the comments.
         action "/{org}/actions/draft/rename" => RENAME_DRAFT(path: OrgPath, body: RenameDraft), needs: Right::RenameDraft;

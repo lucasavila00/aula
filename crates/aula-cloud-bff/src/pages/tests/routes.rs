@@ -29,9 +29,12 @@ const OF_WRITERS: [Name; 11] = [
     Name::MOVE_RUN_TO_TOP,
 ];
 /// The rows that a writer cannot use.
-const OF_ADMINS: [Name; 8] = [
+const OF_ADMINS: [Name; 11] = [
     Name::ARCHIVE_PROJECT,
     Name::SET_VISIBILITY,
+    Name::MAKE_COPY,
+    Name::COPY_NOW,
+    Name::REMOVE_COPY,
     Name::PEOPLE,
     Name::KNOWN_EMAILS,
     Name::SET_ROLE,
@@ -186,6 +189,9 @@ impl Examples<'_> {
             Name::RENAME_PROJECT => action!(RENAME_PROJECT),
             Name::ARCHIVE_PROJECT => action!(ARCHIVE_PROJECT),
             Name::SET_VISIBILITY => action!(SET_VISIBILITY),
+            Name::MAKE_COPY => action!(MAKE_COPY),
+            Name::COPY_NOW => action!(COPY_NOW),
+            Name::REMOVE_COPY => action!(REMOVE_COPY),
             Name::RENAME_DRAFT => action!(RENAME_DRAFT),
             Name::PUBLISH_DRAFT => action!(PUBLISH_DRAFT),
             Name::CLOSE_DRAFT => action!(CLOSE_DRAFT),

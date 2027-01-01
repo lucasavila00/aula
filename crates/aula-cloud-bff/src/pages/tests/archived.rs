@@ -374,6 +374,13 @@ async fn an_archived_project_refuses_only_new_work() {
             true,
         ),
         (
+            "copy/make",
+            json!({ "address": "finance", "host": "github", "repository": "acme/finance", "back": "/" }),
+            true,
+        ),
+        ("copy/now", json!({ "address": "finance", "host": "github", "back": "/" }), true),
+        ("copy/remove", json!({ "address": "finance", "host": "github", "back": "/" }), true),
+        (
             "issue/write",
             json!({ "address": "finance", "localId": "bonds", "commit": main, "back": video,
             "chapter": "one", "number": 1, "text": "Slow." }),
@@ -440,7 +447,8 @@ async fn an_archived_project_refuses_only_new_work() {
             assert_eq!(status, StatusCode::SEE_OTHER, "{action}: {page}");
         }
         let of_bruno = answer("bruno", action, body).await;
-        if ["project/archive", "project/visibility"].contains(action) {
+        if action.starts_with("copy/") || ["project/archive", "project/visibility"].contains(action)
+        {
             // Only an admin can, in each project.
             assert_eq!(of_bruno, answer("bruno", action, &no_address(body)).await, "{action}");
             continue;

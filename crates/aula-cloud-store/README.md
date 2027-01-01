@@ -30,6 +30,7 @@ title of a download, or when a server cannot start.
 | `bucket`: `Bucket`, `BucketPlace`, `BucketKey`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
 | `orgs`, `people`, `projects`, `records` | The rows with their ids: an organization, a project, a draft, its revisions, a version, and a build with one run. The columns that repeat git are a copy | The entities of an ORM |
 | `projects::lock` | The one lock of a project. Each change that first looks at the project takes it, in the two servers | `SELECT … FOR UPDATE` |
+| `copies` | The copies of the repository of a project on GitHub and on GitLab, with what the last push of each one did | The remotes of a git repository |
 | `StateColumn` | The state of a run in a query that a server has itself | `sqlx::Type` |
 | `tasks`, `runs` | The queue: ask for a build or a download, retry it, stop a run, move it to the top. A change and its activity are in one transaction | A job queue in Postgres, for example `graphile-worker` |
 | `log` | The lines of a run: rows while it runs, one object after its end. `keep` moves them, and `read` finds them in both places | The log of a job of GitHub Actions |

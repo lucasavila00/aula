@@ -5,7 +5,7 @@ use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
     ProjectSettingsProps, ProjectsQuery, PublishedVideo, Share, VideosProps,
 };
-use aula_cloud_rules::Visibility;
+use aula_cloud_rules::{Right, Visibility};
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Request, page_here};
 use axum::http::HeaderMap;
@@ -96,6 +96,7 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
         connector: view.connector(),
         agent_setups: view.settings.agent_setups.clone(),
         playlists,
+        failed_copies: server.failed_copies(&project.id).await?,
     })
 }
 
@@ -113,6 +114,11 @@ pub async fn settings(
         head: page_head(&[&project.name]),
         project: view.head_of(&project).await?,
         app: view.url(),
+        copies: if view.member.role.has(Right::ChangeCopies) {
+            Some(view.server.copies(&project.id).await?)
+        } else {
+            None
+        },
     })
 }
 

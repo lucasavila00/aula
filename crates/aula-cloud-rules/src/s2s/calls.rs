@@ -1,6 +1,7 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
 use crate::git::{CodeChanges, Commit, CommitId, FolderEntry, RepositoryId};
+use crate::{CopyHost, CopyRefusal};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -43,6 +44,8 @@ calls! {
     ChangesOf: "/changes" => CodeChanges,
     Publish: "/publish" => Result<(), DraftRefusal>,
     CloseDraftCall: "/close-draft" => Result<(), DraftRefusal>,
+    MakeCopyCall: "/make-copy" => Result<(), CopyRefusal>,
+    RemoveCopyCall: "/remove-copy" => (),
 }
 
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.
@@ -163,6 +166,30 @@ pub struct CloseDraftCall {
     pub draft: String,
     /// The head that the person saw.
     pub commit: CommitId,
+    /// The id of the person.
+    pub person: String,
+}
+
+/// Makes the key of a new copy of the repository on a host, with the row of the copy. The answer says why not.
+#[derive(Serialize, Deserialize, TS)]
+pub struct MakeCopyCall {
+    /// The repository.
+    pub repository: RepositoryId,
+    /// Where the copy is.
+    pub host: CopyHost,
+    /// The name of the repository there, as the person wrote it.
+    pub to: String,
+    /// The id of the person.
+    pub person: String,
+}
+
+/// Removes the row of a copy, then its key. Nothing changes when there is no such copy.
+#[derive(Serialize, Deserialize, TS)]
+pub struct RemoveCopyCall {
+    /// The repository.
+    pub repository: RepositoryId,
+    /// Where the copy is.
+    pub host: CopyHost,
     /// The id of the person.
     pub person: String,
 }

@@ -25,6 +25,7 @@
 //! | `publish`: `not_publishable`, `DraftRefusal` | When a person can publish a draft, and each reason why not. The page of the draft and the tool `draft` show it, the git + build server asks again at the publish, and git gives the same reasons | The merge box of a pull request of GitHub |
 //! | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
 //! | `RunState`, `Visibility`, `DownloadCaptions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows, which a page or a tool has too | The enums of a schema |
+//! | `CopyHost`, `CopyRefusal` | The hosts that can have a copy of the repository of a project, with all that is different between the two, and why there is no copy. One server pushes to them, and the other one shows their pages | The providers of a sign-in library |
 //! | `Action`, `InstallAction`, with what they name | What a row of the activity says that somebody did. The two servers write it, and the page writes its sentence in the language of the person | The events of an audit log |
 //! | `one_line` | A name is one line. The frontend server makes the name of an organization, a project or a draft so, and the git server each value in the message of a version | |
 //! | `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
@@ -49,6 +50,7 @@
 
 mod actions;
 mod activity;
+mod copies;
 pub mod drafts;
 pub mod git;
 mod names;
@@ -62,9 +64,10 @@ pub mod sites;
 
 pub use actions::{DoneBy, Platform};
 pub use activity::{
-    Action, Draft, FileOf, FileOptions, InstallAction, Makes, OnDraft, OnRun, OnTask, OnVideo,
-    SettingValue,
+    Action, Draft, FileOf, FileOptions, InstallAction, Makes, OnCopy, OnDraft, OnRun, OnTask,
+    OnVideo, SettingValue,
 };
+pub use copies::{CopyHost, CopyRefusal};
 pub use drafts::DraftState;
 pub use names::one_line;
 pub use projects::Visibility;

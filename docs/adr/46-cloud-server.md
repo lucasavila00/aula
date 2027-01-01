@@ -39,6 +39,16 @@ A push can lose its rows or its build, for example when Postgres does not answer
 - **We keep no mark of the last good check.** To compare costs little, and a mark is one more fact that can be wrong.
 - Each repair writes one line in the log. A problem that stays, for example a repository that is missing, does not write its line again each minute.
 
+## The copies on GitHub and GitLab
+
+The git repository of a project can have a copy on each of the two ([how to make one](../cloud/install.md#the-copies-on-github-and-gitlab)). aula-cloud stays the source of truth.
+
+- **A push and a publish never wait for a host.** The transaction that writes the rows of a change adds 1 to a number in the row of each copy. A loop of the git + build server reads the rows each second, and pushes.
+- **A push that failed is not repeated by itself.** The page shows the text of the host to a person, and the next change or **Copy now** pushes all that is missing. A server that stops during a push does it again at its next start.
+- **Each copy has its own key.** It opens one repository, and it continues to work when the person who added it leaves. The private key is a file beside the repository: no row, page, tool or log has it.
+- **Never a force push.** A ref of aula-cloud only moves forward, so a push that the host refuses is a change that another person made there.
+- **Only github.com and gitlab.com.** Their addresses and their host keys are in the code ([`CopyHost`](../../crates/aula-cloud-rules/src/copies.rs)), so ssh accepts no other server.
+
 ## Why a bucket and a volume
 
 To watch a video and to build a video have different needs:
@@ -51,7 +61,7 @@ To watch a video and to build a video have different needs:
 
 | Place | What it has | Backup |
 | --- | --- | --- |
-| Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
+| Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. `data` has the keys of their copies too. | Yes, of the same moment |
 | The bucket | All that a viewer needs, and the files of the web app. It is the only place of the published videos. | Yes. It can be of a later moment, because an object never changes. The MP4 files in `downloads/` need none: the bucket deletes them after some days. |
 | `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech, the CDN files and the npm packages of the projects, the sounds of the speech server, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 

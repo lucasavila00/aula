@@ -91,6 +91,7 @@ use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes};
 use reqwest::Client;
 use url::Url;
 
+pub use group::Group;
 pub use program::program;
 pub use registry::client;
 pub use run::{export, player};

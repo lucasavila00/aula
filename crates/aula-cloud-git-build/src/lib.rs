@@ -24,6 +24,7 @@
 //! | --- | --- | --- |
 //! | The calls of `aula_cloud_rules::s2s` that read git, for example `/log`, `/tree`, `/squashed` and `/file` | `aula-cloud-bff`, for the pages of the code, of the commits and of the changes | Only this server has the repositories |
 //! | `/make-repository`, `/publish`, `/close-draft` | `aula-cloud-bff`, for a person or an agent | They change git and the rows together |
+//! | `/make-copy`, `/remove-copy` | `aula-cloud-bff`, for an organization admin | They change the key file of a copy on GitHub or GitLab and its row together |
 //! | `/git/<repository>.git/…` | `aula-cloud-bff`, which passes on each clone, fetch and push | `aula-cloud-git` answers it |
 //! | `/ask-speech` | `aula-cloud-bff`, for the voices, and for a sentence of a narration URL | One server keeps each sentence, so nobody pays for it two times |
 //! | `/narrator/<secret>/voices`, `/narrator/<secret>/speech` | The `aula` program of a build, on the same computer | A build runs the code of other people and gets no token. The secret works until the end of the build |
@@ -39,8 +40,9 @@
 //! | Concept | Why it is here |
 //! | --- | --- |
 //! | `config` | The config file. A test makes one, and compares the example with that of the other server |
+//! | `CopyUrls` | Where GitHub and GitLab are. A test gives folders of bare repositories |
 //! | `GitBuild`, `router`, `serve`, `serve_until` | The server, its paths, and its life from the start to a signal |
-//! | `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
+//! | `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `push_copies`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
 //! | `test_support`, only with its feature | A small project, with a false npm and a false speech server |
 //!
 //! # What it does not do
@@ -76,7 +78,8 @@
 //!
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
 //! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `merging.rs` merges a
-//! new version into the drafts of other videos. `checks.rs`
+//! new version into the drafts of other videos. `copies.rs` pushes the repository of a project to its copies on GitHub and
+//! GitLab after each of these changes, and makes and removes their keys. `checks.rs`
 //! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `cleaning.rs`
 //! cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 //! compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the
@@ -104,6 +107,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use crate::runner::{Install, Work};
+pub use aula_cloud_git::CopyUrls;
 use aula_cloud_git::Repositories;
 use aula_cloud_store::settings::EVERY;
 use aula_cloud_store::shared_config::SharedConfig;
@@ -111,13 +115,14 @@ use aula_cloud_store::{Failure, Store, open_database};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::watch;
+use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
 pub mod checks;
 pub mod cleaning;
 pub mod config;
+mod copies;
 mod downloading;
 mod drafts;
 mod making;
@@ -178,6 +183,10 @@ pub struct GitBuild {
     repositories: Repositories,
     /// What all else asks of git.
     git: ProjectGit,
+    /// Where the copies of the repositories are.
+    copy_urls: CopyUrls,
+    /// One new key or one removed key of a copy at a time.
+    copy_keys: Mutex<()>,
     /// What is the same for each build.
     install: Install,
     /// Whether the server stops: the queue starts no run.
@@ -188,12 +197,17 @@ pub struct GitBuild {
 
 impl GitBuild {
     /// The git and the builds of `config`, with their folders, for a server that listens at `port`. `queue::start` starts the builds.
+    /// `copy_urls` has the hosts of the copies.
     /// It waits for the frontend server, which gives it a part of its config.
     ///
     /// # Errors
     ///
     /// The database or the bucket does not open, no frontend server starts, or another server uses the folder `data`.
-    pub async fn open(config: Config, port: u16) -> Result<Arc<Self>, Failure> {
+    pub async fn open(
+        config: Config,
+        port: u16,
+        copy_urls: CopyUrls,
+    ) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&config.data_folder)?;
         let data_lock = lock(&config.data_folder)?;
         let database = open_database(&config.database_url, &config.secrets.password).await?;
@@ -240,6 +254,8 @@ impl GitBuild {
             pending,
             git: ProjectGit::new(repositories.clone()),
             repositories,
+            copy_urls,
+            copy_keys: Mutex::default(),
             install,
             stopping,
             _data_lock: data_lock,
@@ -296,6 +312,7 @@ pub async fn serve_until(
     let app = router(server)?;
     let queue = queue::start(server);
     let checks = checks::start(server, checked, checks::EVERY);
+    let copies = copies::start(server);
     let settings = server.follow_settings(every);
     let cleaning = cleaning::start(server, cached_dag::CLEAN_EVERY, SystemTime::now);
     let has_changed = watch::Sender::new(false);
@@ -314,6 +331,7 @@ pub async fn serve_until(
             .await?;
         queue.await?;
         checks.await?;
+        copies.await?;
         cleaning.await?;
         settings.await?;
         server.store.database.close().await;

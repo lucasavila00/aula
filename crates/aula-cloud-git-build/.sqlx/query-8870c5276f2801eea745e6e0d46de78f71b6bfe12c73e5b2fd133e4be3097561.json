@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT project = $1 AS \"same!\" FROM copies\n               WHERE host = $2 AND (project = $1 OR LOWER(repository) = LOWER($3)) ORDER BY project = $1 DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "same!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8870c5276f2801eea745e6e0d46de78f71b6bfe12c73e5b2fd133e4be3097561"
+}

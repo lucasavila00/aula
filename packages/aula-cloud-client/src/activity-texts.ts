@@ -14,6 +14,7 @@ import type {
 } from "./generated/contract.ts";
 import { duration } from "./page-texts.ts";
 import { fileText, notPassedText, sizeText } from "./run-texts.ts";
+import { COPY_HOSTS } from "./ui-catalog/copy-hosts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** A sentence with no name of who did it. */
@@ -67,6 +68,13 @@ export function saidOf(
     case "projectCreated":
     case "projectArchived":
       return said(text, { name: action.name }, "name");
+    case "copyMade":
+    case "copyRemoved":
+      return said(
+        text,
+        { repository: action.repository, host: COPY_HOSTS[action.host], project: action.projectName },
+        "project",
+      );
     case "projectAddressChanged":
       return said(text, { name: action.name, was: action.was, became: action.became }, "name");
     case "projectRenamed":

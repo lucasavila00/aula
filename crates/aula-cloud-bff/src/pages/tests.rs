@@ -37,7 +37,9 @@ use tokio::task::JoinHandle;
 use tower::ServiceExt as _;
 use url::Url;
 
-use crate::builds::tests::{ended, git_config, git_limits, limits, origin, run_of, secrets};
+use crate::builds::tests::{
+    copy_urls, ended, git_config, git_limits, limits, origin, run_of, secrets,
+};
 use crate::config::Config;
 use crate::orgs::tests::{CARL, MARIA};
 use crate::server::{Server, router};
@@ -228,7 +230,7 @@ impl Install {
             })
             .await;
         let of_git = git_config(folder.path(), &fakes, git_limits(), "054", database);
-        let git_build = GitBuild::open(of_git, 0).await.unwrap();
+        let git_build = GitBuild::open(of_git, 0, copy_urls(folder.path())).await.unwrap();
         let calls = Arc::<Mutex<Vec<String>>>::default();
         let log = calls.clone();
         let writes = map_request(move |request: extract::Request| {

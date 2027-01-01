@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use aula_cloud_rules::drafts::NO_DRAFT;
-use aula_cloud_rules::{InstallSetting, Right, Role};
+use aula_cloud_rules::{CopyHost, InstallSetting, Right, Role};
 use aula_contract::Dollars;
 use serde::Serialize;
 use ts_rs::TS;
@@ -81,6 +81,14 @@ pub enum Refusal {
         address: String,
         number: i64,
     },
+    /// The project has no version, so nobody can copy it to GitHub or GitLab yet.
+    NoVersionToCopy,
+    /// The name of a repository does not have the form of its host.
+    WrongRepository {
+        host: CopyHost,
+    },
+    /// Another project copies to the repository.
+    RepositoryTaken,
     NoCommit,
     NoFile,
     NoRun {
@@ -195,6 +203,14 @@ impl Display for Refusal {
             Self::NoVersion { address, number } => {
                 return write!(text, "{address} has no version {number}");
             }
+            Self::NoVersionToCopy => "Publish a version first.",
+            Self::WrongRepository { host: CopyHost::Github } => {
+                "Write the repository as owner/name, for example acme/finance."
+            }
+            Self::WrongRepository { host: CopyHost::Gitlab } => {
+                "Write the repository as group/name, for example acme/videos/finance."
+            }
+            Self::RepositoryTaken => "Another project copies to this repository.",
             Self::NoCommit => "no commit at this link",
             Self::NoFile => "no file at this link",
             Self::NoRun { run } => {

@@ -849,7 +849,7 @@ impl Install {
             "052",
             config.database_url.clone(),
         );
-        self.git_build = GitBuild::open(of_git, port).await.unwrap();
+        self.git_build = GitBuild::open(of_git, port, copy_urls(&self.fakes.at(""))).await.unwrap();
         let app = aula_cloud_git_build::router(&self.git_build).unwrap();
         let listener = on(&self.sockets[1]);
         self.listen[1] = tokio::spawn(async move { axum::serve(listener, app).await });

@@ -132,6 +132,7 @@ mod card;
 mod cdn;
 mod comments;
 mod config;
+mod copies;
 mod downloads;
 mod embed;
 mod git;

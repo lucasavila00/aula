@@ -4,7 +4,7 @@
 | --- | --- |
 | **Reader** | Watch all the videos and all the drafts, read each page of a project, connect an agent, and write issues, comments and answers. |
 | **Writer** | Also make projects, push, publish, make MP4 files, make [narration URLs](#a-narration-url), and change what other people wrote: close an issue, a comment or a draft, and change a name. |
-| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, add and remove people, and choose who joins. |
+| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), [copy its repository to GitHub and GitLab](46-cloud-server.md#the-copies-on-github-and-gitlab), see the people, change a role, add and remove people, and choose who joins. |
 | **Owner** | Also rename the organization, and transfer it to another member. |
 
 - **A role is for one whole [organization](77-organizations-own-the-projects.md).** A project has no roles. An admin of one organization is not an admin of another one.
@@ -12,6 +12,7 @@
 - **An organization has one owner:** the person who made it. An index of the database guarantees it.
 - **Only the owner and an install admin change the owner.** The owner transfers the organization to a member. [An install admin](#an-install-admin) chooses a person of the install in the Install Admin Panel: a person who is not a member joins. In both cases, the old owner becomes an admin.
 - An organization admin gives the roles Reader, Writer and Admin.
+- **Only an admin copies a project to a host, and only in the web app.** Each person who can read the repository there can read all the drafts. So an agent has no tool for it.
 - The issuer does not give the role: each company names its groups in another way.
 
 ## Who joins and who goes

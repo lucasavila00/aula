@@ -71,6 +71,7 @@ import type {
 } from "./generated/contract.ts";
 import { actorOf, buildState, codeLink, isActive, levelName, versionLine, videoRowLine } from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
+import { FailedCopies } from "./copies.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DownloadButton } from "./download-button.tsx";
@@ -347,11 +348,19 @@ function Project({
   connector,
   agentSetups,
   playlists,
+  failedCopies,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { org, address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
+      <FailedCopies
+        capabilities={capabilities}
+        strings={strings}
+        project={project}
+        hosts={failedCopies}
+        canRepair={!bar.archived && bar.rights.includes("changeCopies")}
+      />
       {playlists.length === 0 && !bar.rights.includes("push") ? (
         <Empty title={strings.projectTabs.noVideo} />
       ) : playlists.length === 0 ? (
@@ -2547,11 +2556,19 @@ function ProjectSettings({
   head,
   project,
   app,
+  copies,
 }: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="settings">
-      <SettingsSections capabilities={capabilities} strings={strings} app={app} rights={bar.rights} project={project} />
+      <SettingsSections
+        capabilities={capabilities}
+        strings={strings}
+        app={app}
+        rights={bar.rights}
+        project={project}
+        copies={copies}
+      />
     </ProjectShell>
   );
 }

@@ -6,9 +6,10 @@
 use crate::answer::Reply;
 use aula_cloud_contract::{
     AddressRefusal, AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft,
-    CloseIssue, CommentChange, CreateProject, DraftAction, NameErrors, NameRefusal, PROJECT,
-    ProjectPath, PublishDraft, Refusal, RefusedAction, RenameDraft, RenameProject, Retry,
-    RunAction, SentenceOf, SetVisibility, TextErrors, WriteComment, WriteIssue, is_page,
+    CloseIssue, CommentChange, CopyAction, CreateProject, DraftAction, MakeCopy, NameErrors,
+    NameRefusal, PROJECT, ProjectPath, PublishDraft, Refusal, RefusedAction, RenameDraft,
+    RenameProject, Retry, RunAction, SentenceOf, SetVisibility, TextErrors, WriteComment,
+    WriteIssue, is_page,
 };
 use aula_cloud_rules::drafts::is_draft;
 use aula_cloud_rules::git::CommitId;
@@ -143,6 +144,47 @@ pub async fn set_visibility(
     let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     app.server.set_visibility(&project, body.visibility, &allowed).await?;
+    Ok(redirect(back))
+}
+
+/// Makes the key of a new copy on GitHub or GitLab. The page `back` shows it, or why there is none.
+pub async fn make_copy(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: MakeCopy,
+) -> Result<Reply, Reply> {
+    let project = view.with_settings(&body.address).await?;
+    let back = page_of(&app, &body.back)?;
+    match app.server.make_copy(&project, body.host, body.repository.trim(), &allowed).await? {
+        Ok(()) => Ok(redirect(back)),
+        Err(why) => Ok(text_refused(back, why)),
+    }
+}
+
+/// Asks for a push to a copy. The page `back` shows that it waits.
+pub async fn copy_now(
+    app: WebApp,
+    (view, _): (View, Allowed),
+    _: Request,
+    body: CopyAction,
+) -> Result<Reply, Reply> {
+    let project = view.with_settings(&body.address).await?;
+    let back = page_of(&app, &body.back)?;
+    app.server.copy_now(&project.id, body.host).await?;
+    Ok(redirect(back))
+}
+
+/// Removes a copy. The repository on the host stays as it is.
+pub async fn remove_copy(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: CopyAction,
+) -> Result<Reply, Reply> {
+    let project = view.with_settings(&body.address).await?;
+    let back = page_of(&app, &body.back)?;
+    app.server.remove_copy(&project, body.host, &allowed).await?;
     Ok(redirect(back))
 }
 

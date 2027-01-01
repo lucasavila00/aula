@@ -1,5 +1,5 @@
 // The sections of the tab Settings of a project, one card for each: the name and the address, who can
-// watch, and the archive. A section shows only to a person with its right. The new values come from the server, with the page.
+// watch, the copies (copies.tsx), and the archive. A section shows only to a person with its right. The new values come from the server, with the page.
 import type { Capabilities } from "@beff/diy";
 import { Button, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
@@ -9,8 +9,9 @@ import { useId, useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { Copies } from "./copies.tsx";
 import { DoneByLine } from "./done-by.tsx";
-import type { ProjectHead, Right, Visibility } from "./generated/contract.ts";
+import type { ProjectCopy, ProjectHead, Right, Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { LabelsContext } from "./kumo/artifacts/artifacts-labels.tsx";
 import { kumoLabels } from "./kumo-labels.ts";
@@ -157,11 +158,14 @@ export function SettingsSections({
   app,
   rights,
   project,
+  copies,
 }: SectionProps & {
   readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly app: string;
   readonly rights: readonly Right[];
+  /** Null: the person cannot change them. */
+  readonly copies: readonly ProjectCopy[] | null | undefined;
 }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
@@ -169,6 +173,7 @@ export function SettingsSections({
       {rights.includes("changeVisibility") && (
         <WhoCanWatch capabilities={capabilities} strings={strings} project={project} />
       )}
+      {copies != null && <Copies capabilities={capabilities} strings={strings} project={project} copies={copies} />}
       {rights.includes("archiveProject") && <Archive capabilities={capabilities} strings={strings} project={project} />}
     </div>
   );

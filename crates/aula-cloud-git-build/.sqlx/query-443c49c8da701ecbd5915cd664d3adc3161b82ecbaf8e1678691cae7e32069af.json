@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE copies SET tried = $4, error = $5,\n                   copied_at = CASE WHEN $5::TEXT IS NULL THEN now() ELSE copied_at END,\n                   failed_at = CASE WHEN $5::TEXT IS NOT NULL THEN now() END\n                 WHERE project = $1 AND host = $2 AND public_key = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "443c49c8da701ecbd5915cd664d3adc3161b82ecbaf8e1678691cae7e32069af"
+}
