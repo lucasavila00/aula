@@ -69,24 +69,32 @@ export function recordSound(): void {
     }
   }
   Object.defineProperty(window, "Audio", { value: Recorded });
-  // A piece is a `moof` box, whose `tfdt` and `trun` boxes give its first sample and the samples of each frame.
+  // A piece is a `moof` box and the box of its frames. The boxes `tfdt` and `trun` of the first one give its first sample and the samples
+  // of each frame. A change of the element can have several pieces.
   // oxlint-disable-next-line typescript/unbound-method -- it is called with its buffer below
   const append = SourceBuffer.prototype.appendBuffer;
   SourceBuffer.prototype.appendBuffer = function (data) {
     const view = ArrayBuffer.isView(data)
       ? new DataView(data.buffer, data.byteOffset, data.byteLength)
       : new DataView(data);
-    const find = (name: string): number => {
-      for (let at = 0; at + 4 <= view.byteLength; at++)
-        if (new TextEncoder().encode(name).every((letter, i) => view.getUint8(at + i) === letter)) return at + 4;
-      return -1;
+    /** The places of the boxes from `at` to `end`, by their names. */
+    const boxes = (at: number, end: number): [string, number][] => {
+      const found: [string, number][] = [];
+      for (let box = at; box < end; box += view.getUint32(box))
+        found.push([String.fromCharCode(...[4, 5, 6, 7].map((i) => view.getUint8(box + i))), box]);
+      return found;
     };
-    if (find("moov") < 0) {
-      const start = this.timestampOffset * 48_000 + Number(view.getBigUint64(find("tfdt") + 4));
-      const trun = find("trun");
+    const inside = (name: string, box: number): number =>
+      boxes(box + 8, box + view.getUint32(box)).find(([one]) => one === name)?.[1] ?? NaN;
+    for (const [name, moof] of boxes(0, view.byteLength)) {
+      if (name !== "moof") continue;
+      const traf = inside("traf", moof);
+      const start = this.timestampOffset * 48_000 + Number(view.getBigUint64(inside("tfdt", traf) + 12));
+      const trun = inside("trun", traf);
       let end = start;
-      for (let i = 0; i < view.getUint32(trun + 4); i++) end += view.getUint32(trun + 12 + 8 * i);
-      window.given.push({ start, end });
+      for (let i = 0; i < view.getUint32(trun + 12); i++) end += view.getUint32(trun + 20 + 8 * i);
+      // The silence of the start is no piece of the page.
+      if (start >= 48_000) window.given.push({ start, end });
     }
     append.call(this, data);
   };
