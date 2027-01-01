@@ -264,16 +264,15 @@ function step(state: State, event: Event): State {
       if (state.kind !== "playing" || event.facts.ready(event.at) > event.at) return state;
       return settle(stopAt(state, event.at, state.asked), facts);
     case "changed":
-    case "moved": {
-      const at = positionOf(state, played);
-      // The sound plays on, and the output takes the new sound. Playback holds at the position when fewer than `BUFFER`
-      // seconds after it are ready, and it waits there for them.
-      if (!wants(state) || (state.kind === "playing" && enough(at, facts))) return follow(state, at, facts);
-      const stop = stopAt(state, at, state.asked);
-      // A start plays from `at`: `played` is still the position of the sound before it.
-      return follow(settle(stop, facts), at, facts);
-    }
+    case "moved":
+      break;
   }
+  const at = positionOf(state, played);
+  // The sound plays on, and the output takes the new sound. Playback holds at the position when fewer than `BUFFER`
+  // seconds after it are ready, and it waits there for them.
+  if (!wants(state) || (state.kind === "playing" && enough(at, facts))) return follow(state, at, facts);
+  // A start plays from `at`: `played` is still the position of the sound before it.
+  return follow(settle(stopAt(state, at, state.asked), facts), at, facts);
 }
 
 /** What the page shows of the player at one animation frame. */
