@@ -333,7 +333,9 @@ test.runIf(process.platform === "linux")(
     const cwd = temp.at("project");
     await fs.mkdir(cwd);
     // The title and the heading are one sentence each, and the paragraph has four.
-    const four = "It has four sides. Each side is straight. All of them are equal. So it is a square.";
+    const four = ["It has four sides.", "Each side is straight.", "All of them are equal.", "So it is a square."].join(
+      "`, say`",
+    );
     const says = (text: string, pause: number) =>
       writeFiles(cwd, {
         ...SQUARE,

@@ -1,6 +1,6 @@
 //! # What it is
 //!
-//! A text normaliser for speech, as the one of NVIDIA NeMo is. It writes a text as the words that a person says, in British
+//! A text normaliser for speech, as the one of NVIDIA NeMo is. It writes one sentence as the words that a person says, in British
 //! English, Brazilian Portuguese and Spanish: `R$ 20` is "vinte reais". A voice then says letters only, never a digit or a
 //! sign. It knows only words of a text: a written word, a sentence, a mark, a number.
 //!
@@ -24,14 +24,18 @@
 //! and the caption shows `$20`. It leaves each other choice to the author. A word of small letters is always itself: the
 //! words beside it do not change it.
 //!
-//! It is one crate because the forms of a text, its marks and its short words are one set of rules: the full stop of `e.g.` is
-//! a part of the word, and not the end of a sentence. It needs no model.
+//! It is one crate because the forms of a text and its marks are one set of rules: a point is a part of `3.14`, and it ends the
+//! sentence after `3.`. It needs no model.
 //!
 //! # What it refuses
 //!
 //! - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
 //!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
 //!   have one meaning.
+//! - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
+//!   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
+//!   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
+//! - **A short word with its point.** `Inc.` and `U.S.` are errors in each place, with the words to write: `Incorporated`, `US`.
 //! - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
 //!   also with a sign (`~40`, `-5`), a fraction (`½`) or a unit (`9.81 m/s²`), and so is the name of a Greek letter (`π`).
 //! - **A form that no row has.** The table is all that the step reads. Code, an address and a telephone number are errors.
@@ -47,9 +51,9 @@
 //! | --- | --- | --- |
 //! | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
 //! | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
-//! | `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
+//! | `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write, or that the sentence ends inside the text | An error of a parser |
 //! | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
-//! | `sentence_starts`, `ends_sentence` | Where a sentence of a text ends. The voice, its training and the captions use this one rule: a full stop after `e.g.`, or after the `No.` of `No. 5`, does not end a sentence | `sent_tokenize` of NLTK |
+//! | `ends_sentence` | True for a text with a final mark at its end. The caller has the texts of the author, and this says which of them end a sentence | |
 //!
 //! # What it does not do
 //!
@@ -104,11 +108,10 @@
 //! | compound | en | `mid-19th-century` | mid nineteenth century |
 //! | version | all | `v1.4` | version one point four |
 //! | name with a dot | all | `package.json` | package dot json |
-//! | initials | all | `U.S. law` | U S law |
 //! | and | all | `R&D` | R and D |
-//! | abbreviation | all | `e.g. a cat` | for example a cat |
+//! | abbreviation | all | `Mr Smith` | Mister Smith |
 //! | number sign | pt es | `nº` | número |
-//! | label | all | `pp. 5–7` | pages five to seven |
+//! | label | all | `§ 5–7` | section five to seven |
 //! | Roman number | all | `século XIX` | século dezenove |
 //! | Roman number | en | `World War II` | World War two |
 //! | law | pt es | `Lei 8.078/1990` | Lei oito mil e setenta e oito de mil novecentos e noventa |
@@ -149,14 +152,14 @@
 //! | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
+//! | `etc.` | all | its point belongs to the short word, or it also ends the sentence |
+//! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are seven more cases:
+//! There are six more cases:
 //!
-//! - A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
-//!   `Apple Inc. Chairman`. See the next section.
-//! - `I` after an English label with a point: `vol. I` is "volume one", or the sentence ends and "I" is the word. "No." and
-//!   "art." are words too, so in `No. I left.` and `modern art. I think` the sentence ends, with no error.
+//! - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
+//!   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin C.`
 //! - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
 //!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from an article before the number, or from
 //!   the noun after it. A noun for persons is masculine: `200 atletas` is "duzentos". A noun
@@ -168,26 +171,6 @@
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
-//!
-//! # A point with two meanings
-//!
-//! The point of initials (`U.S.`), of one capital letter (`J.`) and of some abbreviations (`Inc.`, `a.m.`, `EE. UU.`) can
-//! also end the sentence. The next word decides:
-//!
-//! | The next word | The point | Written |
-//! | --- | --- | --- |
-//! | It starts with a small letter | It does not end the sentence | `the U.S. dollar` |
-//! | It is a word that starts a sentence | It ends the sentence | `in the U.S. The prices rose.` |
-//! | Another word with a capital letter, or a number | It is refused | `the U.S. Army` |
-//!
-//! `starters` of each language has the words that start a sentence. A usual surname is not in it: `K. He` is a name. A
-//! word that is missing there gives one more error, never a wrong cut with no error. The Spanish articles are in it, so a
-//! name such as `M. La Rosa` is cut.
-//!
-//! These have one meaning, and are not refused:
-//!
-//! - A short word that needs a word after it never ends a sentence: `e.g.`, `Mr.`, `p. ej.`, `No. 5`.
-//! - `etc.` and `et al.` before a capital letter always end it.
 //!
 //! # The gender of a noun
 //!
@@ -203,7 +186,6 @@ mod gender;
 mod marks;
 mod numbers;
 mod pt;
-mod sentences;
 #[cfg(test)]
 mod tests;
 mod unclear;
@@ -211,8 +193,7 @@ mod units;
 
 use std::ops::Range;
 
-pub use marks::{CLAUSE, FINAL, OPENING, is_end_mark, without_closing};
-pub use sentences::{ends_sentence, sentence_starts};
+pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
 
 use forms::{Found, Rule, Table, WORDS};
 pub use unclear::Why;
@@ -249,12 +230,13 @@ pub struct Unclear {
     pub why: Why,
 }
 
-/// The words that a person says for each written word of `text`. `given` has the places of the words whose sound the
+/// The words that a person says for each written word of `text`, which is one sentence. `given` has the places of the words whose sound the
 /// caller has: they are not in the answer, and the words around them see them.
 ///
 /// # Errors
 ///
-/// Each part of the text that has no form in the table, or that has more than one meaning.
+/// Each part of the text that has no form in the table, or that has more than one meaning, and each mark that can end the
+/// sentence before the end of the text.
 pub fn text_to_words(
     text: &str,
     language: Language,
@@ -301,23 +283,25 @@ pub fn text_to_words(
                         part = &text[from..=from + part.len()];
                     }
                     let part = if part.is_empty() { &text[place.clone()] } else { part };
-                    unclear.push(Unclear { written: place, text: part.to_string(), why });
+                    let point = if answer.has_point { "." } else { "" };
+                    unclear.push(Unclear { written: place, text: format!("{part}{point}"), why });
                 }
             }
         }
         start += words[at..at + count].iter().map(|word| word.len() + 1).sum::<usize>();
         at += count;
     }
-    // A given word too: the caller has its sound, and its point has two meanings.
-    for (part, why) in marks::two_meanings(&words, table.facts) {
-        let place = places[part.start].start..places[part.end - 1].end;
-        if unclear
+    for place in places.iter().rev().skip(1) {
+        let word = without_closing(&text[place.clone()]);
+        let end = place.start + word.len();
+        // The mark of a given word is a part of that word.
+        let is_given = given.iter().any(|one| one.start < end && end <= one.end);
+        let has_error = unclear
             .iter()
-            .all(|one| one.written.end <= place.start || place.end <= one.written.start)
-        {
-            let text = text[place.clone()].trim_start_matches(|c| OPENING.contains(c));
-            let text = without_closing(text).to_string();
-            unclear.push(Unclear { written: place, text, why });
+            .any(|one| one.written.start < place.end && place.start < one.written.end);
+        if ends_sentence(word) && !is_given && !has_error {
+            let text = word.trim_start_matches(|c| OPENING.contains(c)).to_string();
+            unclear.push(Unclear { written: place.clone(), text, why: Why::InnerEnd });
         }
     }
     unclear.sort_by_key(|one| one.written.start);
@@ -331,6 +315,8 @@ struct Answer {
     length: usize,
     /// The number of its written words.
     count: usize,
+    /// Its form ends with a point.
+    has_point: bool,
     words: Result<String, Why>,
 }
 
@@ -357,20 +343,22 @@ fn answers(table: &Table, line: &str, words: &[&str], first: usize) -> Vec<Answe
             _ if text.is_empty() => return None,
             Rule::Read(read) => read(&found),
             Rule::Refuse(form) => match one_of((form.readings)(&found)) {
+                Ok(one) => Err(No::Unclear(Why::Unread {
+                    reason: form.refusal.reason.to_string(),
+                    fix: format!("write {one:?}"),
+                })),
                 Err(No::Unclear(readings)) => Err(No::Unclear(readings)),
-                _ => form.refusal.refuse(language),
+                Err(No::OtherForm) => form.refusal.refuse(language),
             },
         };
         let words = match said {
             Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.why(language)),
-            Ok(said) => {
-                let point = if found.ends_sentence() && !said.ends_with('.') { "." } else { "" };
-                Ok(format!("{lead}{said}{point}{trail}"))
-            }
+            Ok(said) => Ok(format!("{lead}{said}{trail}")),
             Err(No::Unclear(why)) => Err(why),
             Err(No::OtherForm) => return None,
         };
-        Some(Answer { name: row.name, length: lead.len() + text.len(), count, words })
+        let (length, has_point) = (lead.len() + text.len(), text.ends_with('.'));
+        Some(Answer { name: row.name, length, count, has_point, words })
     };
     table.rows.iter().filter_map(answer).collect()
 }
@@ -397,7 +385,7 @@ fn longest(
         } else {
             Err(NO_FORM.why(table.facts.language))
         };
-        Answer { name: "", length: 0, count: 1, words }
+        Answer { name: "", length: 0, count: 1, has_point: false, words }
     })
 }
 

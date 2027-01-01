@@ -112,8 +112,8 @@ export default AulaChapter({
         s.play(m.FadeIn(names[2]));
         s.play(m.FadeIn(names[1]), m.FadeIn(names[0]));
       }),
-      say`shareholders last, with whatever is left. Protecting depositors is not the same as protecting investors.`,
-      show`a red loss block lands on the top rung, emptying shareholders first``25%`((s) => {
+      say`shareholders last, with whatever is left.`,
+      show`a red loss block lands on the top rung, emptying shareholders first``50%`((s) => {
         const hit = kit
           .chip(0.8, kit.LOSS, { width: 3.2, opacity: 0.75 })
           .moveTo(targets[0])
@@ -127,6 +127,7 @@ export default AulaChapter({
         );
         s.remove(hit);
       }),
+      say`Protecting depositors is not the same as protecting investors.`,
 
       paragraph`a business can survive while its old shares are cancelled.`({ sources: [NOTES] }),
       say`His example was`,
@@ -238,11 +239,12 @@ export default AulaChapter({
       show`one piece slides into UBS, which grows a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[0], ubs));
       }),
-      say`and other viable parts to outside buyers. He warned that a wholesale takeover would leave Switzerland with`,
-      show`the other pieces slide to two outside buyer blocks, which grow a little``25%`((s) => {
+      say`and other viable parts to outside buyers.`,
+      show`the other pieces slide to two outside buyer blocks, which grow a little``55%`((s) => {
         s.play(absorb(pieces.submobjects[1], buyer1), absorb(pieces.submobjects[2], buyer2));
         s.remove(pieces);
       }),
+      say`He warned that a wholesale takeover would leave Switzerland with`,
       say`an even larger concentration of banking risk.`,
       show`a level line marks the tallest ordinary bank; in this split, no block passes it``25%`((s) => {
         const levelY = FLOOR + 2.2 + 0.56 + 0.06;
@@ -254,8 +256,8 @@ export default AulaChapter({
       }),
 
       paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
-      say`The Swiss supervisor is FINMA. On the nineteenth of March,`,
-      show`the split pieces fade; Credit Suisse stands whole in the row``25%`((s) => {
+      say`The Swiss supervisor is FINMA.`,
+      show`the split pieces fade; Credit Suisse stands whole in the row``40%`((s) => {
         s.play(
           m.FadeOut(buyersLabel),
           m.Transform(ubs, bankBlock(2.2, -4.2, FLOOR)),
@@ -263,6 +265,7 @@ export default AulaChapter({
           m.Transform(buyer2, bankBlock(1.1, 3.4, FLOOR)),
         );
       }),
+      say`On the nineteenth of March,`,
       say`it approved a takeover of the whole bank by UBS.`,
       show`the violet FINMA box pushes the whole Credit Suisse block into UBS; the merged block rises far past the level line``25%`(
         (s) => {
@@ -401,14 +404,15 @@ export default AulaChapter({
         const whole = kit.ruler(t2.bottom(), t2.top(), t2.right() + 0.3, kit.ASSET, 0.14);
         s.play(m.FadeIn(whole));
       }),
-      say`The order of claims did not decide this on its own. The AT1 bonds carried`,
-      show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order``25%`(
+      say`The order of claims did not decide this on its own.`,
+      show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order``35%`(
         (s) => {
           const top = spots[0];
           const untouched = kit.ruler(top.bottom(), top.top(), top.right() + 0.3, kit.DIM, 0.14);
           s.play(m.FadeIn(untouched));
         },
       ),
+      say`The AT1 bonds carried`,
       say`a loss trigger in their own contract.`,
       show`the contract sheet slides onto the empty rung and stays clipped there``25%`((s) => {
         const clipped = sheetDoc

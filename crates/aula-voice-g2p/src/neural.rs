@@ -26,9 +26,7 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
-use aula_text_to_words::{
-    Language, OPENING, SpokenForm, Unclear, is_end_mark, sentence_starts, text_to_words,
-};
+use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
 use fancy_regex::Regex;
 use serde_json::Value;
 
@@ -194,24 +192,16 @@ fn marks(text: &str, language: Language) -> TextReading {
     TextReading { phonemes: marks, words, ..TextReading::default() }
 }
 
-/// The texts that the model of `language` gets for `text`, with no lexicon: its words, with one way to write each mark,
-/// one for each sentence. The training of aula-voice reads its texts here, so it has the same texts as the narrator: the
-/// written text gives the sentences, as it does for the speech and the captions of a video.
+/// The text that the model of `language` gets for the sentence `text`, with no lexicon: its words, with one way to write each
+/// mark. The training of aula-voice reads each of its sentences here, so it has the same texts as the narrator.
 ///
 /// # Errors
 ///
 /// The parts of the text that have no clear words.
-pub fn inputs(text: &str, language: Language) -> Result<Vec<String>, Vec<Unclear>> {
+pub fn input(text: &str, language: Language) -> Result<String, Vec<Unclear>> {
     let said = text_to_words(text, language, &[])?;
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let place = |word: usize| words[word].as_ptr() as usize - text.as_ptr() as usize;
-    let starts: Vec<usize> = sentence_starts(&words).into_iter().map(place).collect();
-    let of = |one: &SpokenForm| starts.partition_point(|&start| start <= one.written.start);
-    let sentences = said.chunk_by(|one, next| of(one) == of(next)).map(|sentence| {
-        sentence.iter().map(|one| one.words.as_str()).collect::<Vec<_>>().join(" ")
-    });
-    let sentences = sentences.filter(|sentence| has_words(sentence));
-    Ok(sentences.map(|one| prepared(&one, &[], language).0.into_iter().collect()).collect())
+    let words: Vec<_> = said.iter().map(|one| one.words.as_str()).collect();
+    Ok(prepared(&words.join(" "), &[], language).0.into_iter().collect())
 }
 
 /// A word with a choice of phonemes: its characters, and the pronunciations that it can have.

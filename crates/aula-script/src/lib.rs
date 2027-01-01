@@ -27,7 +27,7 @@
 //!
 //! | Work | Who does it |
 //! | --- | --- |
-//! | Find where a sentence of a text ends | `aula-text-to-words` |
+//! | Find a mark that ends a sentence | `aula-text-to-words` |
 //! | Change a text into phonemes and into speech, and find the problems of the text | `aula-narration` |
 //! | Put the sentences of a paragraph one after the other, with the place of each word in their speech | `aula-narration` |
 //! | Keep the text and the times of a chapter as data | `aula-timing` |

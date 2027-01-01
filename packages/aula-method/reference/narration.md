@@ -83,7 +83,21 @@ export default m.mergeTheme(method, { narration: { speakHeadings: true } });
 
 ## The script
 
-The narration speaks the title and the paragraph of the intro, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
+The narration speaks the title and the paragraph of the intro, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space.
+
+### A sentence
+
+A sentence ends only at the end of a `say`. A `say` that ends with `.`, `!`, `?` or `…` ends one, and closing marks can come after the mark. A `say` with another end goes on in the next `say`. These are two sentences:
+
+```ts
+say`Picture a bank as two columns.`,
+say`The left column holds what the bank owns,`,
+say`mostly loans, with a slice of cash on top.`,
+```
+
+One of these marks with more text after it in the same `say` is the error `say-unclear`: a sentence ends there, or the mark belongs to a short word. So write each sentence in a `say` of its own, and [each short word in full](#a-text-that-is-not-clear). A quotation with its own final mark goes at the end of a `say`.
+
+A title and a heading are one sentence each. With no mark at its end, each is read with a period.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
@@ -147,7 +161,7 @@ error[say-unclear]: "200" has 2 readings
   2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
 ```
 
-- The captions keep the written word. aula does not look for another reading of a word with `pronounce`. But a point after initials or a letter (`U.S.`, `J.`) can still be an error, because the sounds do not say if the sentence ends there.
+- The captions keep the written word. aula does not look for another reading of a word with `pronounce`. So `pronounce("Dr.", { ipa: "ˈdɒktə" })` keeps a short word with its point, also in the middle of a `say`.
 - For the title, each line is an entry of the [video lexicon](#the-video-lexicon).
 - `pronounce` takes one word. For a form of more words (`200 mil caixas`), a line gives the words to write.
 
@@ -173,11 +187,12 @@ These forms are not read:
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
-| `the U.S. Army`, `Apple Inc. Chairman` | The point ends the sentence or not | `US`, "Incorporated" |
-| `J. Smith`, `vitamin C. Scurvy` | The point is of a name or ends the sentence | `J Smith` or the full name; `vitamin C. The disease` |
+| `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
+| `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
+| `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
-| `Dr. Lee`, `St. Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
+| `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
 

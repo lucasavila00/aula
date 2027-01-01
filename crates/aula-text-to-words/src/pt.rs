@@ -72,17 +72,20 @@ pub(crate) const FACTS: Facts = Facts {
     ],
     short_months: "jan fev mar abr mai jun jul ago set out nov dez",
     abbreviations: &[
+        ("etc", "et cetera"),
+        ("vs", "versus"),
+        ("Dr", "doutor"),
+        ("Sr", "senhor"),
+        ("e/ou", "e ou"),
+    ],
+    short_words: &[
         ("p. ex.", "por exemplo"),
         ("p.ex.", "por exemplo"),
         ("i.e.", "isto é"),
-        ("etc", "et cetera"),
         ("vs.", "versus"),
-        ("vs", "versus"),
         ("Dr.", "doutor"),
-        ("Dr", "doutor"),
         ("Dra.", "doutora"),
         ("Sr.", "senhor"),
-        ("Sr", "senhor"),
         ("Sra.", "senhora"),
         ("Srs.", "senhores"),
         ("Prof.", "professor"),
@@ -96,9 +99,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("tel.", "telefone"),
         ("obs.", "observação"),
         ("Obs.", "observação"),
-        ("e/ou", "e ou"),
-    ],
-    last_abbreviations: &[
         ("etc.", "et cetera"),
         ("a.C.", "antes de Cristo"),
         ("d.C.", "depois de Cristo"),
@@ -107,8 +107,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("Ltda.", "limitada"),
         ("Cia.", "companhia"),
         ("et al.", "et al"),
-    ],
-    titles: &[
         ("Gen.", "general"),
         ("Cel.", "coronel"),
         ("Maj.", "major"),
@@ -117,16 +115,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("Gov.", "governador"),
         ("Dep.", "deputado"),
         ("Pe.", "padre"),
-    ],
-    labels: &[
-        ("n.º", "número"),
-        ("nº", "número"),
-        ("Nº", "número"),
-        ("N.º", "número"),
-        ("n°", "número"),
-        ("N°", "número"),
-        ("#", "número"),
-        ("p.", "página"),
         ("pp.", "páginas"),
         ("pág.", "página"),
         ("págs.", "páginas"),
@@ -141,9 +129,19 @@ pub(crate) const FACTS: Facts = Facts {
         ("arts.", "artigos"),
         ("séc.", "século"),
         ("inc.", "inciso"),
+        ("Sta.", "Santa"),
+        ("Sto.", "Santo"),
+    ],
+    labels: &[
+        ("n.º", "número"),
+        ("nº", "número"),
+        ("Nº", "número"),
+        ("N.º", "número"),
+        ("n°", "número"),
+        ("N°", "número"),
+        ("#", "número"),
         ("§", "parágrafo"),
         ("§§", "parágrafos"),
-        ("c.", "cerca de"),
     ],
     numbered: "artigo ato canto capítulo capítulos cena inciso incisos livro século séculos tomo título volume",
     lettered: "anexo apêndice classe fase figura grau grupo nível parte seção tabela tipo",
@@ -179,15 +177,6 @@ pub(crate) const FACTS: Facts = Facts {
             pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
             sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
             todos três têm vai vence vocês várias vários vão à às é",
-    starters: "Depois A Agora Ainda Algo Algum Alguma Algumas Alguns Alguém Ali Aliás Além Amanhã Antes Ao Aos \
-            Apesar Após Aquela Aquelas Aquele Aqueles Aqui Aquilo As Assim Até Aí Cada Com Como Conforme Contra \
-            Daí Desde Dessa Desse Desta Deste Disso Durante E Ela Elas Ele Eles Em Embora Enquanto Entre Então \
-            Era Eram Essa Essas Esse Esses Esta Estas Este Estes Está Estão Eu Foi Foram Hoje Há Isso Isto Já Lá \
-            Mas Me Meu Meus Minha Minhas Muitas Muitos Na Nada Nas Nem Nenhum Nenhuma Nessa Nesse Nesta Neste \
-            Ninguém Nisso No Nos Nossa Nossas Nosso Nossos Num Numa Nunca Não Nós O Onde Ontem Os Ou Outra Outro \
-            Para Pela Pelas Pelo Pelos Pode Podem Pois Por Porque Portanto Porém Quais Qual Quando Quantas \
-            Quanto Quantos Que Quem Se Sem Sempre Seu Seus Sob Sobre Sua Suas Só Talvez Também Te Tem Toda Todas \
-            Todo Todos Tudo Têm Um Uma Umas Uns Vamos Você Vocês À Às É",
     plurals: "",
     gender: GenderFacts {
         named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \

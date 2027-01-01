@@ -69,9 +69,11 @@ async function cuesOf(timelines: AulaChapter["timeline"][]) {
 async function paragraphs() {
   const timeline = () => [
     paragraph({}, {}),
-    say`The bank keeps a part of the money. It lends the rest to other people.`,
+    say`The bank keeps a part of the money.`,
+    say`It lends the rest to other people.`,
     paragraph({}, {}),
-    say`A loan becomes a new deposit. So the money supply grows.`,
+    say`A loan becomes a new deposit.`,
+    say`So the money supply grows.`,
   ];
   // Without the heading: the pause after the first is the pause between paragraphs.
   const [cues = []] = await cuesOf([timeline]);

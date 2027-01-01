@@ -234,7 +234,7 @@ export async function speak(text: string): Promise<AudioBuffer> {
   const voice: Voice = await loadVoice(options);
   await voice.speak(text, wind);
   voice.stop();
-  const sound = await voice.audio(text);
+  const sound = await voice.audio([text, "Then it ends."]);
   voice.close();
   return sound;
 }

@@ -9,10 +9,11 @@ export default AulaChapter({
     const line = m.Text("The project gives its own logo.", { fontSize: 30 });
     return [
       paragraph(),
-      say`The project gives the kit its own logo. The line stays on the screen while the viewer reads it.`,
-      show`a line of text fades in``25%`((s) => {
+      say`The project gives the kit its own logo.`,
+      show`a line of text fades in``50%`((s) => {
         s.play(m.FadeIn(line));
       }),
+      say`The line stays on the screen while the viewer reads it.`,
     ];
   },
 });

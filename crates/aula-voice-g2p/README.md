@@ -28,7 +28,7 @@ Its API has no voice, no sample, no time and no file: the caller gives the bytes
 | `neural::Given` | The phonemes that the caller has for a part of the text | |
 | `first_word::TwoReadings` | The first word of a sentence, when its capital letter hides if it is a name. `NeuralG2p::first_word` finds it, and the caller asks the author | |
 | `neural::SentenceTooLarge` | A sentence that is too long for the work space of the model | |
-| `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
+| `neural::input` | A sentence as the model gets it. The training of aula-voice reads its sentences here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
 | `ipa::symbols` | A standard IPA text as the symbols of the model: the stress mark goes before the vowel | |
 | `ipa::standard` | The other direction: the symbols of the model as standard IPA, for an author to read and to copy | |

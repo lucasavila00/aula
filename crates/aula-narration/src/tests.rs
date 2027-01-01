@@ -66,15 +66,9 @@ impl Model {
         ))
     }
 
-    /// The phonemes of `text` from the G2P, which reads one sentence at a time.
+    /// The phonemes of the sentence `text` from the G2P.
     fn read(&self, text: &str) -> String {
-        let words = aula_timing::words(text);
-        let starts = aula_text_to_words::sentence_starts(&words);
-        let ends = starts.iter().skip(1).copied().chain([words.len()]);
-        let read = |(&start, end): (&usize, usize)| {
-            self.0.reads(|model| model.reader().phonemes(&words[start..end].join(" "))).unwrap()
-        };
-        starts.iter().zip(ends).map(read).collect::<Vec<_>>().join(" ")
+        self.0.reads(|model| model.reader().phonemes(text)).unwrap()
     }
 
     /// The phonemes and the token ids that the voice gets for `text`, with the pads.
@@ -185,7 +179,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1078);
+    assert_eq!(rows.len(), 1219);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -206,12 +200,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(PT, parity::PORTUGUESE, 388);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 411);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(ES, parity::SPANISH, 352);
+    has_the_tokens_of_python(ES, parity::SPANISH, 380);
 }
 
 #[test]
@@ -255,7 +249,7 @@ fn english_texts_have_their_phonemes() {
         // A file name is said with "dot" between its parts, and a full stop does not change.
         ("It ends here.", "ɪt ˈɛndz hˈɪə."),
         ("Node.js", "nˈəʊd dˈɒt ʤˌeɪˈɛs"),
-        ("e.g. this", "fə ɪɡzˈɑːmpəl ðˈɪs"),
+        ("eg this", "fə ɪɡzˈɑːmpəl ðˈɪs"),
         ("index.ts", "ˈɪndɛks dˈɒt tˌiːˈɛs"),
         ("join.wasm", "ʤˈɔɪn dˈɒt wˈɒzəm"),
         ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
@@ -332,7 +326,7 @@ fn spanish_forms_are_said_as_words() {
             ("cuesta US$ 3,5 millones", "cuesta tres coma cinco millones de dólares"),
             ("cuesta US$ 20", "cuesta 20 dólares"),
             ("en 12%", "en 12 por ciento"),
-            ("Mira la figura No. 5. Es clara.", "Mira la figura número cinco. Es clara."),
+            ("Mira la figura nº 5.", "Mira la figura número cinco."),
             ("3,5", "tres coma cinco"),
             ("1024", "mil veinticuatro"),
             ("2024", "dos mil veinticuatro"),
@@ -340,7 +334,7 @@ fn spanish_forms_are_said_as_words() {
     );
     // The voice has no token for the opening marks.
     let es = Model::of(ES);
-    for text in ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"] {
+    for text in ["¡Nadie llama!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"] {
         let (phonemes, ids) = es.tokens(text);
         assert!(!phonemes.contains(['¿', '¡']), "{phonemes}");
         assert_eq!(ids.len(), phonemes.chars().count() + 2);
@@ -432,9 +426,11 @@ fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
 #[test]
 fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sentence() {
     let en = Model::of(EN);
-    let text =
-        "It takes 50 ms. Then the |GB=ˈdʒiː ˈbiː| drive and the 2 |lead=ˈlɛd| pipes, as JSON, end.";
-    let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
+    let says = [
+        "It takes 50 ms.",
+        "Then the |GB=ˈdʒiː ˈbiː| drive and the 2 |lead=ˈlɛd| pipes, as JSON, end.",
+    ];
+    let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &says)));
     assert_eq!(
         cue.plain.join("|"),
         "It|takes||fifty milliseconds.|Then|the|GB|drive|and|the|two|lead|pipes,|as|JSON,|end."
@@ -509,7 +505,7 @@ fn a_sentence_over_the_limit_is_an_error_at_its_say() {
             )
         };
         let over = most.replace('.', &format!(" {more}."));
-        let script = model.script(video(&over, &[], "A", &[most, &format!("Radio. {over}")]));
+        let script = model.script(video(&over, &[], "A", &[most, &over]));
         let error = long(&start, &format!("{sounds} sounds and marks in 46"));
         assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 2, &*error)]);
         assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*error)]);
@@ -601,7 +597,7 @@ fn a_card_that_is_not_spoken_has_the_predicted_time_of_its_speech() {
         f64::from(card.time(times.collect()).unwrap().samples) / aula_timing::SAMPLE_RATE
     };
     for (language, short, long) in [
-        (EN, "Go", "The picture waits for its words. Then it goes on"),
+        (EN, "Go", "The picture waits for its words, then it goes on"),
         (PT, "Ar", "Os objetos antes das palavras"),
         (ES, "Sol", "Una petición se convierte en un video"),
     ] {
@@ -652,7 +648,7 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         "The 24/7 [sic] desk",
         &[],
         "From 10-20",
-        &["It holds.", "I met [Dr. Lee] there. (Ca2+) goes in.", "Write to a@b.com."],
+        &["It holds.", "I met [Dr. Lee] there, and (Ca2+) goes in.", "Write to a@b.com."],
     ));
     let error = |line, word| ("say-unclear", line, format!("{word:?}"));
     let found = |problems: &[Diagnostic]| -> Vec<_> {
@@ -673,7 +669,7 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     );
     // The errors of a request have the words of its caller.
     let request =
-        |text| sentences_of(text, &[], &Lexicon::default(), EN, Source::Request).unwrap_err();
+        |text| sentences_of(&[text], &[], &Lexicon::default(), EN, Source::Request).unwrap_err();
     let refused = request("Write to __init__ now.");
     assert_eq!(refused.code.as_deref(), Some("say-unclear"));
     assert_eq!(
@@ -687,10 +683,14 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         )
     );
     assert_eq!(request("The [gif](/dʒɪf ɪf/) is.").code.as_deref(), Some("say-unclear"));
-    // Sounds do not say where the sentence ends, so the fix does not offer them.
     let point = request("He joined the U.S. Army.");
     assert!(point.message.starts_with("\"U.S.\" is not clear"), "{}", point.message);
-    assert!(!point.hint.unwrap().contains("`ipa`"));
+    assert_eq!(point.hint.as_deref(), Some("write \"US\""));
+    let point = request("It ends. It starts.");
+    assert_eq!(
+        point.hint.as_deref(),
+        Some("give each sentence as a text of its own; or write the full word")
+    );
     for empty in ["", " \n "] {
         assert_eq!(request(empty).message, "the text has no words");
     }
@@ -698,21 +698,41 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let read = [
         (
             EN,
-            "On 24 May 2026, at 9:30am, Mr. Lee (e.g. in No. 5) paid $5 for 12× more. It is 50 ms, 10–20%, C++, v1.4.2 and package.json.",
+            "On 24 May 2026, at 9:30am, Mr Lee (eg in § 5) paid $5 for 12× more. / It is 50 ms, 10–20%, C++, v1.4.2 and package.json.",
         ),
         (
             PT,
-            "Em 02/12/2026, às 9h30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9h30, o Dr Lee (na nº 5) pagou R$ 20. / São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
         ),
         (
             ES,
-            "El 02/12/2026, a las 9h30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, C++, v1.4.2 y package.json.",
+            "El 02/12/2026, a las 9:30 am, Lee (en la n.º 5) pagó US$ 20. / Son 50 ms, 10–20%, C++, v1.4.2 y package.json.",
         ),
     ];
     for (language, text) in read {
-        let script = Model::of(language).script(video("A", &[], "A", &[text]));
+        let says: Vec<_> = text.split(" / ").collect();
+        let script = Model::of(language).script(video("A", &[], "A", &says));
         assert_eq!(errors(&script.texts[1]), []);
     }
+}
+
+/// A `say` can go on in the next one, and the sounds of `pronounce` keep a short word with its point.
+#[test]
+fn a_sentence_ends_only_at_the_end_of_a_say() {
+    let en = Model::of(EN);
+    let says = ["Then |Dr.=ˈdɒktə| Lee left,", "and we stayed.", "It was late."];
+    let [_, _, cue] = cues(en.script(video("A", &[], "A", &says)));
+    assert_eq!(cue.sentences, [0, 7]);
+    let two = "It ends. It starts.";
+    let script = en.script(video(two, &[], two, &["Yes.", two]));
+    let hints = |found: &[Diagnostic]| -> Vec<(u32, String)> {
+        let hint = |d: &Diagnostic| (d.location.as_ref().unwrap().line, d.hint.clone().unwrap());
+        found.iter().map(hint).collect()
+    };
+    let one = "write one sentence; or write the full word".to_owned();
+    assert_eq!(hints(&script.texts[0]), [(2, one.clone())]);
+    let next = "end the `say` there, and write the rest in the next one; or write the full word";
+    assert_eq!(hints(&script.texts[1]), [(3, one), (6, next.to_owned())]);
 }
 
 /// The lines of an error or of a note with a reading: what the author copies.
@@ -791,13 +811,13 @@ fn each_reading_of_an_error_can_be_copied() {
             EN,
             "Then Dr. Lee left.",
             [
-                r#"pronounce("Dr", { ipa: "ˈdɒktə" }) for "Doctor""#,
-                r#"pronounce("Dr", { ipa: "ˈdɹaɪv" }) for "Drive""#,
+                r#"pronounce("Dr.", { ipa: "ˈdɒktə" }) for "Doctor""#,
+                r#"pronounce("Dr.", { ipa: "ˈdɹaɪv" }) for "Drive""#,
             ],
         ),
         (
             EN,
-            "Then St. Mary left.",
+            "Then St Mary left.",
             [
                 r#"pronounce("St", { ipa: "ˈseɪnt" }) for "Saint""#,
                 r#"pronounce("St", { ipa: "ˈstɹiːt" }) for "Street""#,
@@ -884,10 +904,10 @@ fn each_reading_of_an_error_can_be_copied() {
         let model = Model::of(language);
         // The title has no `pronounce`: its lines are entries of the video lexicon.
         let script = |title: &str, lexicon: &[(&str, &str)], text: &str| {
-            model.script(video(title, lexicon, "A", &[&format!("Uno. {text}")]))
+            model.script(video(title, lexicon, "A", &["Uno.", text]))
         };
         let found = script("A", &[], sentence);
-        let [("say-unclear", 5, message)] = errors(&found.texts[1])[..] else {
+        let [("say-unclear", 6, message)] = errors(&found.texts[1])[..] else {
             panic!("{sentence}: {:?}", found.texts[1])
         };
         let message = message.to_owned();
@@ -909,6 +929,10 @@ fn each_reading_of_an_error_can_be_copied() {
                 script("A", &[], &sentence.replacen(word, &format!("|{word}={sounds}|"), 1));
             assert_eq!(errors(&found.texts[1]), [], "{line}");
             assert!(found.cues[1][1].words.join(" ").contains(&given), "{line}");
+            // A key of the lexicon has no point.
+            if word.ends_with('.') {
+                continue;
+            }
             let title = script(sentence.split('|').next().unwrap(), &[(word, sounds)], "");
             assert_eq!(errors(&title.texts[0]), [], "{line}");
             assert!(title.cues[0][0].words.join(" ").contains(&given), "{line}");
@@ -922,21 +946,22 @@ fn a_first_word_with_one_reading_is_no_error() {
     for (language, text) in [
         (
             EN,
-            "A bank lends money. I see. Read the docs. Use the same key. Objects fall. Live data comes from the \
-             server. Will it work? It is Lee. The Polish word is here. JSON is a format. 3 pipes failed. May we?",
+            "A bank lends money. / I see. / Read the docs. / Use the same key. / Objects fall. / Live data comes from the \
+             server. / Will it work? / It is Lee. / The Polish word is here. / JSON is a format. / 3 pipes failed. / May we?",
         ),
         (
             PT,
-            "O agente lê. E você? A porta abre. Jogo novo na loja. Jogo bola. Gosto de café. Governo novo assume. \
-             Este é o caso. Olho por olho. Não. 3 pinos sobem. Lee chegou tarde.",
+            "O agente lê. / E você? / A porta abre. / Jogo novo na loja. / Jogo bola. / Gosto de café. / Governo novo assume. / \
+             Este é o caso. / Olho por olho. / Não. / 3 pinos sobem. / Lee chegou tarde.",
         ),
         (
             ES,
-            "A las nueve llueve. Y así acaba. No. Se cae. El gato duerme. Si llueve, para. Ayer Lee llegó. Mide la \
-             línea. Abre la puerta. Más agua cae. 3 pinos suben. Las llaves giran.",
+            "A las nueve llueve. / Y así acaba. / No. / Se cae. / El gato duerme. / Si llueve, para. / Ayer Lee llegó. / Mide la \
+             línea. / Abre la puerta. / Más agua cae. / 3 pinos suben. / Las llaves giran.",
         ),
     ] {
-        let script = Model::of(language).script(video("A", &[], "A", &[text]));
+        let says: Vec<_> = text.split(" / ").collect();
+        let script = Model::of(language).script(video("A", &[], "A", &says));
         assert_eq!(errors(&script.texts[1]), []);
     }
 }
@@ -976,7 +1001,7 @@ fn an_unclear_word_has_its_kind() {
     let en = Model::of(EN);
     let none: [&str; 0] = [];
     // The word has no marks around it and no possessive, and each use is in the list.
-    let text = "(Vrelkin) and “Vrelkin's” file. Vrelkin, then.";
+    let text = "(Vrelkin) and “Vrelkin's” file and Vrelkin, then.";
     assert_eq!(en.unclear(text), ["unknown Vrelkin"; 3]);
     // The common words, the numbers, the symbols and the words of aula's lexicon are known.
     let text = "The river is 50 ms wide at 9:30am, on GitHub.";
@@ -987,7 +1012,7 @@ fn an_unclear_word_has_its_kind() {
     assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
     assert_eq!(pt.unclear("O café e o pão estão na mesa."), none);
     let es = Model::of(ES);
-    let text = "¿Vrelkin usa GB a las 3h00? El wifi se cayó durante la llamada.";
+    let text = "¿Vrelkin usa GB a las 3h00, y el wifi se cayó durante la llamada?";
     assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure cayó"]);
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
 }
@@ -1009,13 +1034,14 @@ fn the_sounds_of_a_note_can_be_copied() {
         ),
         (
             ES,
-            "Vrelkin usa GB. El wifi se cayó durante la llamada.",
+            "Vrelkin usa GB. / El wifi se cayó durante la llamada.",
             [("Vrelkin", "ˈbɾelkin"), ("cayó", "kaˈʃo")],
         ),
     ] {
         let model = Model::of(language);
         let notes = |lexicon: &[(&str, &str)], text: &str| {
-            let script = model.script(video("A", lexicon, "A", &[text]));
+            let says: Vec<_> = text.split(" / ").collect();
+            let script = model.script(video("A", lexicon, "A", &says));
             assert_eq!(errors(&script.texts[1]), []);
             let words = script.unclear.concat().concat().into_iter();
             words.map(|one| (one.word, one.ipa.unwrap())).collect::<Vec<_>>()

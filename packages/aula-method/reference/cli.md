@@ -251,7 +251,7 @@ It speaks sentences and writes each one as a sound file. A person then hears a v
 
 ```sh
 npx aula speak ../speech --video banks 2                    # chapter 2
-npx aula speak ../speech --video banks 2:131                # the sentences of line 131
+npx aula speak ../speech --video banks 2:131                # the sentence of line 131
 npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no project
 ```
 
@@ -261,7 +261,7 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 - When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.
 - A sentence is always whole. When a sentence starts on one line and ends on another, each of the two lines gives its file.
 - The voice is the narrator of the video. For `--text`, it is `aula/george`. `--narrator <voice>` gives another voice. Give the option more than one time to hear the same sentences in more than one voice.
-- `--text` takes one language: its voices must all speak it. The text gets no reading of a lexicon of a project.
+- `--text` takes one language: its voices must all speak it. The text is one sentence, and it gets no reading of a lexicon of a project.
 - A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - The sound is that of the final video, with no music. It is in the asset cache, so `export` and `build` do not speak the sentence again.
 
@@ -269,7 +269,7 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 | --- | --- |
 | `L0131.wav` | The sentence that starts on line 131. The next sentence of the same line is `L0131-2.wav`. |
 | `title.wav` | The title of the video. |
-| `text.wav` | The sentence of `--text`. The next one is `text-2.wav`. |
+| `text.wav` | The sentence of `--text`. |
 | `<chapter id>/…` | The files of a chapter, when the command speaks more than one chapter. |
 | `<voice>/…` | The files of a voice, when the command has more than one `--narrator`. |
 | `index.html` | The page that plays the files. A person opens it from the disk. |

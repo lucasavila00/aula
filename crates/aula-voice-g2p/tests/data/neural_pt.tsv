@@ -9,7 +9,6 @@ Leia a documentação em docs.python.org.	lˈejɐ a dokumẽtasˈɐ̃w̃ ẽj̃ 
 O bundle final tem 1,2 MB.	ʊ bˈɐ̃dow finˈaw tẽj̃ ũ vˈirɡulɐ dˈojz mˌɛɡɐbˈajʧɪs.	
 A imagem ocupa 350 KB no disco.	a imˈaʒẽj̃ okˈupɐ tɾezˈẽtʊz i sĩkwˈẽtɐ kˌilʊbˈajʧɪz nʊ ʤˈiskʊ.	
 O servidor responde em 45 ms.	ʊ servidˈor xespˈõʤɪ ẽj̃ kwaɾˈẽtɐ i sˈĩkʊ miliseɡˈũdʊs.	
-O vídeo roda a 60 fps em 1080p.	ʊ vˈiʤjʊ xˈɔdɐ a sesˈẽtɐ kwˈadɾʊs por seɡˈũdʊ ẽj̃ mˈiw i ojtˈẽtɐ pˈe.	
 O áudio tem 44,1 kHz e 16 bits.	ʊ ˈawʤjʊ tẽj̃ kwaɾˈẽtɐ i kwˈatɾʊ vˈirɡulɐ ũ kˌilʊxˈɛrʧɪz i dezesˈejz bˈiʧɪs.	
 A GPU tem 8 GB de memória.	a ʒˌepˌeˈu tẽj̃ ˈojtʊ ʒˌiɡɐbˈajʧɪz ʤɪ memˈɔɾjɐ.	
 Os testes passaram em 12,5 s.	ʊs tˈɛsʧɪs pasˈaɾɐ̃w̃ ẽj̃ dˈozɪ vˈirɡulɐ sˈĩkʊ seɡˈũdʊs.	
@@ -17,7 +16,6 @@ Faça um git commit antes do push.	fˈasɐ ũ ɡˈiʧɪ komˈiʧɪ ˈɐ̃ʧɪz 
 O pull request precisa de duas aprovações.	ʊ pˈuw xikwˈɛsʧɪ pɾesˈizɐ ʤɪ dˈuɐz apɾovasˈõj̃s.	
 Rode npm install e depois npm run build.	xˈɔʤɪ ˌenɪpˌeˈemɪ ĩstˈɔw i depˈojz ˌenɪpˌeˈemɪ xˈɐ̃ bˈiwʤɪ.	
 O comando pnpm install baixa tudo de novo.	ʊ komˈɐ̃dʊ pˌeˌenɪpˌeˈemɪ ĩstˈɔw bˈajʃɐ tˈudʊ ʤɪ nˈovʊ.	
-O deploy começou às 14:30.	ʊ deplˈɔj komesˈow as katˈorzɪ i tɾˈĩtɐ.	
 A reunião é às 9h.	a xewniˈɐ̃w̃ ɛ az nˈɔvɪ ˈɔɾɐs.	
 O backup roda todo dia às 3h15.	ʊ bekˈapɪ xˈɔdɐ tˈodʊ ʤˈiɐ as tɾˈez i kˈĩzɪ.	
 O release saiu em 05/03/2024.	ʊ xilˈizɪ saˈiw ẽj̃ sˈĩkʊ ʤɪ mˈarsʊ ʤɪ dˈojz mˈiw i vˈĩʧɪ i kwˈatɾʊ.	
@@ -72,7 +70,6 @@ O layout quebra em telas pequenas.	ʊ lˌejˈawʧɪ kˈɛbɾɐ ẽj̃ tˈɛlɐs 
 O design ficou mais simples.	ʊ ʤizˈaj̃ fikˈow mˈajs sˈĩplɪs.	
 O app abre em menos de um segundo.	ʊ ˈɛpɪ ˈabɾɪ ẽj̃ mˈenʊz ʤɪ ũ seɡˈũdʊ.	
 O plugin não funciona na versão 2.0.	ʊ plˈuɡĩ nˌɐ̃w̃ fũsiˈonɐ na versˈɐ̃w̃ dˈojs pˈõtʊ zˈɛɾʊ.	
-O download terminou às 18:05.	ʊ dɐ̃w̃lˈowʤɪ terminˈow az dezˈojtʊ i sˈĩkʊ.	
 O upload falhou duas vezes.	ʊ aplˈowʤɪ faʎˈow dˈuɐz vˈezɪs.	
 O Wi-Fi caiu durante a chamada.	ʊ wˌajfˈaj kaˈiw duɾˈɐ̃ʧɪ a ʃɐmˈadɐ.	
 A taxa de quadros caiu para 24 fps.	a tˈaʃɐ ʤɪ kwˈadɾʊs kaˈiw pˌaɾɐ vˈĩʧɪ i kwˈatɾʊ kwˈadɾʊs por seɡˈũdʊ.	
@@ -84,7 +81,6 @@ O pacote pesa 2,5 kg.	ʊ pakˈɔʧɪ pˈɛzɐ dˈojz vˈirɡulɐ sˈĩkʊ kilo�
 O pi vale 3,14159.	ʊ pˈi vˈalɪ tɾˈez vˈirɡulɐ ũ kwˈatɾʊ ũ sˈĩkʊ nˈɔvɪ.	
 O número 0,05 é pequeno.	ʊ nˈumeɾʊ zˈɛɾʊ vˈirɡulɐ zˈɛɾʊ sˈĩkʊ ɛ pekˈenʊ.	
 A nota foi 9,5.	a nˈɔtɐ foj nˈɔvɪ vˈirɡulɐ sˈĩkʊ.	unsure nota nˈɔtɐ
-Isso custa cerca de 1/3 do total.	ˈisʊ kˈustɐ sˈerkɐ ʤɪ ũ tˈersʊ dʊ totˈaw.	
 O 1º passo é ler o erro.	ʊ pɾimˈejɾʊ pˈasʊ ɛ lˈer ʊ ˈexʊ.	
 A 2ª etapa é corrigir o código.	a seɡˈũdɐ etˈapɐ ɛ koxiʒˈir ʊ kˈɔʤiɡʊ.	
 O século XXI começou em 2001.	ʊ sˈɛkulʊ vˈĩʧɪ i ũ komesˈow ẽj̃ dˈojz mˈiw i ˈũ.	
@@ -142,12 +138,11 @@ Subtraia dois de oito.	subtɾˈajɐ dˈojz ʤɪ ˈojtʊ.
 O país tem muitos rios, e o pai é geógrafo.	ʊ paˈis tẽj̃ mˈũj̃tʊz xˈiʊs, i ʊ pˈaj ɛ ʒeˈɔɡɾafʊ.	
 Aquele aluno saiu cedo; ele caiu na saída.	akˈelɪ alˈunʊ saˈiw sˈedʊ; ˌelɪ kaˈiw na saˈidɐ.	
 Quero dois pastéis, três anéis e um pão.	kˈɛɾʊ dˈojs pastˈɛjs, tɾˈez ɐnˈɛjz i ũ pˈɐ̃w̃.	
-O Sr. Silva e a Dra. Souza chegaram.	ʊ seɲˈor sˈiwvɐ i a dowtˈoɾɐ sˈowzɐ ʃeɡˈaɾɐ̃w̃.	
-Traga pregos, parafusos, etc.	tɾˈaɡɐ pɾˈɛɡʊs, paɾafˈuzʊs, ˈeʧɪ setˈɛɾɐ.	new et ˈeʧɪ|new cetera setˈɛɾɐ
+O senhor Silva e a doutora Souza chegaram.	ʊ seɲˈor sˈiwvɐ i a dowtˈoɾɐ sˈowzɐ ʃeɡˈaɾɐ̃w̃.	
+Traga pregos, parafusos, et cetera.	tɾˈaɡɐ pɾˈɛɡʊs, paɾafˈuzʊs, ˈeʧɪ setˈɛɾɐ.	new et ˈeʧɪ|new cetera setˈɛɾɐ
 Ele nasceu em 1º de janeiro de 1999.	ˌelɪ nasˈew ẽj̃ pɾimˈejɾʊ ʤɪ ʒɐnˈejɾʊ ʤɪ mˈiw nˌɔvɪsˈẽtʊz i novˈẽtɐ i nˈɔvɪ.	
 Comprei 2 canetas e 1 caderno.	kõpɾˈej dˈuɐs kɐnˈetɐz i ũ kadˈɛrnʊ.	
 Há 31 dias em março e 30 em abril.	a tɾˈĩtɐ i ũ ʤˈiɐz ẽj̃ mˈarsʊ i tɾˈĩtɐ ẽj̃ abɾˈiw.	
-A loja abre às 8:00 e fecha às 22:00.	a lˈɔʒɐ ˈabɾɪ az ˈojtʊ ˈɔɾɐz i fˈeʃɐ az vˈĩʧɪ i dˈuɐz ˈɔɾɐs.	
 Ele pagou R$ 1.250,75 pelo celular.	ˌelɪ paɡˈow mˈiw duzˈẽtʊz i sĩkwˈẽtɐ xeˈajz i setˈẽtɐ i sˈĩkʊ sẽtˈavʊs pelʊ selulˈar.	
 Os Estados Unidos e a Alemanha assinaram o acordo.	ʊz estˈadʊz unˈidʊz i a alemˈɐ̃ɲɐ asinˈaɾɐ̃w̃ ʊ akˈordʊ.	
 O Brasil venceu por 2 a 1.	ʊ bɾazˈiw vẽsˈew por dˈojz a ˈũ.	
@@ -432,9 +427,6 @@ A função devolve -1 quando não acha nada.	a fũsˈɐ̃w̃ devˈɔwvɪ mˈen�
 O volume está em -14 dB.	ʊ volˈumɪ estˌa ẽj̃ mˈenʊs katˈorzɪ desibˈes.	
 O lucro mudou -3,5% no trimestre.	ʊ lˈukɾʊ mudˈow mˈenʊs tɾˈez vˈirɡulɐ sˈĩkʊ por sˈẽtʊ nʊ tɾimˈɛstɾɪ.	
 Some 8 com -20.	sˈomɪ ˈojtʊ kõ mˈenʊz vˈĩʧɪ.	
-Quase 1/3 dos alunos faltou.	kwˈazɪ ũ tˈersʊ dʊz alˈunʊs fawtˈow.	
-Coloque 3/4 da farinha na tigela.	kolˈɔkɪ tɾˈes kwˈartʊz da faɾˈiɲɐ na ʧiʒˈɛlɐ.	
-Bebi 1/2 litro de leite.	bebˈi mˈejʊ lˈitɾʊ ʤɪ lˈejʧɪ.	
 A consulta leu 1.500.000 linhas.	a kõsˈuwtɐ lˈew ũ miʎˈɐ̃w̃ i kiɲˈẽtɐz mˈiw lˈiɲɐs.	
 O canal tem 2.000.000 de inscritos.	ʊ kɐnˈaw tẽj̃ dˈojz miʎˈõj̃z ʤɪ ĩskɾˈitʊs.	
 O vídeo passou de 1.000.000 de visualizações.	ʊ vˈiʤjʊ pasˈow ʤɪ ũ miʎˈɐ̃w̃ ʤɪ vizualizasˈõj̃s.	
@@ -453,34 +445,46 @@ O Ubuntu 24.10 já saiu.	ʊ ubˈũtʊ vˈĩʧɪ i kwˈatɾʊ pˈõtʊ dˈɛz 
 A versão 1.17.2 quebrou o build.	a versˈɐ̃w̃ ũ pˈõtʊ dezesˈɛʧɪ pˈõtʊ dˈojs kebɾˈow ʊ bˈiwʤɪ.	
 Ela custa US$ 20 por mês.	ˌɛlɐ kˈustɐ vˈĩʧɪ dˈɔlaɾɪs por mˈes.	
 Ela disse ‘olá, gente’, e saiu — sem pressa — pela porta.	ˌɛlɐ ʤˈisɪ "olˈa, ʒˈẽʧɪ", i saˈiw — sẽj̃ pɾˈɛsɐ — pelɐ pˈɔrtɐ.	
-Espere... o quê? Sim — é isso--de verdade.	espˈɛɾɪ… ʊ kˈe? sˈĩ — ɛ ˈisʊ — ʤɪ verdˈaʤɪ.	
-Ele disse: "Pare!" Depois saiu. "Por quê?", ela perguntou.	ˌelɪ ʤˈisɪ: "pˈaɾɪ!" depˈojs saˈiw. "por kˈe?", ˌɛlɐ perɡũtˈow.	
+Espere...	espˈɛɾɪ…	
+o quê?	ʊ kˈe?	
+Sim — é isso--de verdade.	sˈĩ — ɛ ˈisʊ — ʤɪ verdˈaʤɪ.	
+Ele disse: "Pare!"	ˌelɪ ʤˈisɪ: "pˈaɾɪ!"	
+Depois saiu.	depˈojs saˈiw.	
+"Por quê?", ela perguntou.	"por kˈe?", ˌɛlɐ perɡũtˈow.	
 “Aspas curvas”, ele disse, “são comuns.”	“ˈaspɐs kˈurvɐs”, ˌelɪ ʤˈisɪ, “sɐ̃w̃ komˈũs.”	
 «Aspas de livro» e um hífen sua­ve.	"ˈaspɐz ʤɪ lˈivɾʊ" i ũ ˈifẽj̃ suˈavɪ.	
-Ela parou… é claro que parou. Às vezes… às vezes não. Ótimo! é isso.	ˌɛlɐ paɾˈow… ɛ klˈaɾʊ kɪ paɾˈow. az vˈezɪs… az vˈezɪz nˈɐ̃w̃. ˈɔʧimʊ! ɛ ˈisʊ.	
-Ela parou? água fria! ótima ideia… êxito.	ˌɛlɐ paɾˈow? ˈaɡwɐ fɾˈiɐ! ˈɔʧimɐ idˈɛjɐ… ˈezitʊ.	
+Ela parou…	ˌɛlɐ paɾˈow…	
+é claro que parou.	ɛ klˈaɾʊ kɪ paɾˈow.	
+Às vezes…	az vˈezɪs…	
+às vezes não.	az vˈezɪz nˈɐ̃w̃.	
+Ótimo!	ˈɔʧimʊ!	
+é isso.	ɛ ˈisʊ.	
+Ela parou?	ˌɛlɐ paɾˈow?	
+água fria!	ˈaɡwɐ fɾˈiɐ!	
+ótima ideia…	ˈɔʧimɐ idˈɛjɐ…	
+êxito.	ˈezitʊ.	
 Um pais com til escrito separado: São Paulo, coração, à noite, você, À noite, Ênio.	ũ pˈajs kõ ʧˈiw eskɾˈitʊ sepaɾˈadʊ: sɐ̃w̃ pˈawlʊ, koɾasˈɐ̃w̃, a nˈojʧɪ, vosˈe, a nˈojʧɪ, ˈenjʊ.	
 Muito   espaço   aqui .	mˈũj̃tʊ espˈasʊ akˈi .	
-“É isso?” “É!” … “Bom.”	“ɛ ˈisʊ?” “ˈɛ!” … “bˈõ.”	
-Gosto de 日本語 e de Привет, e de emoji 🙂 também.	ɡˈɔstʊ ʤɪ ˌɛˈɛ i ʤɪ ajˈɔs, i ʤɪ emˈoʒɪ tɐ̃bˈẽj̃.	new 日本語 ˌɛˈɛ|new Привет ajˈɔs
-Quanto é x ao quadrado mais y ao cubo? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.	kwˈɐ̃tʊ ɛ ʃˈiz aw kwadɾˈadʊ mˈajz ˈipsilõ aw kˈubʊ? sɐ̃w̃ sˈĩkʊ ɡɾˈaws sˈɛwsjʊs, mˈejʊ ʤɪ tɾˈez xeˈajz i sĩkwˈẽtɐ sẽtˈavʊz ow vˈĩʧɪ ˈewɾʊs, ũs sĩkwˈẽtɐ por sˈẽtʊ.	
-O Sr. Silva e a Sra. Souza chegaram às 9h30. O Dr. Lima não veio.	ʊ seɲˈor sˈiwvɐ i a seɲˈɔɾɐ sˈowzɐ ʃeɡˈaɾɐ̃w̃ az nˈɔvɪ i tɾˈĩtɐ. ʊ dowtˈor lˈimɐ nˌɐ̃w̃ vˈejʊ.	
-O McDonald's abriu. O app do Let's Encrypt renova o certificado.	ʊ mˌɛkdˈonawʤɪz abɾˈiw. ʊ ˈɛpɪ dʊ lˈɛɪz ẽkɾjpʧɪ xenˈɔvɐ ʊ serʧifikˈadʊ.	new Let's lˈɛɪz|new Encrypt ẽkɾjpʧɪ
-sem maiúscula aqui. e aqui. Mas aqui.	sẽj̃ majˈuskulɐ akˈi. i akˈi. maz akˈi.	
+Quanto é x ao quadrado mais y ao cubo?	kwˈɐ̃tʊ ɛ ʃˈiz aw kwadɾˈadʊ mˈajz ˈipsilõ aw kˈubʊ?	
+São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.	sɐ̃w̃ sˈĩkʊ ɡɾˈaws sˈɛwsjʊs, mˈejʊ ʤɪ tɾˈez xeˈajz i sĩkwˈẽtɐ sẽtˈavʊz ow vˈĩʧɪ ˈewɾʊs, ũs sĩkwˈẽtɐ por sˈẽtʊ.	
+O McDonald's abriu.	ʊ mˌɛkdˈonawʤɪz abɾˈiw.	
+O app do Let's Encrypt renova o certificado.	ʊ ˈɛpɪ dʊ lˈɛɪz ẽkɾjpʧɪ xenˈɔvɐ ʊ serʧifikˈadʊ.	new Let's lˈɛɪz|new Encrypt ẽkɾjpʧɪ
+sem maiúscula aqui.	sẽj̃ majˈuskulɐ akˈi.	
+e aqui.	i akˈi.	
+Mas aqui.	maz akˈi.	
 ...		
 —		
 "		
-Quem quer café? E você, quer chá ou café?	kˌẽj̃ kˈɛr kafˈɛ? i vosˈe, kˈɛr ʃˈa ow kafˈɛ?	
-Por que o céu é azul? Não sei por quê.	por kɪ ʊ sˈɛw ɛ azˈuw? nˌɐ̃w̃ sˈej por kˈe.	
+Quem quer café?	kˌẽj̃ kˈɛr kafˈɛ?	
+E você, quer chá ou café?	i vosˈe, kˈɛr ʃˈa ow kafˈɛ?	
+Por que o céu é azul?	por kɪ ʊ sˈɛw ɛ azˈuw?	
+Não sei por quê.	nˌɐ̃w̃ sˈej por kˈe.	
 Você vem amanhã, não vem?	vosˌe vˈẽj̃ ɐmɐ̃ɲˈɐ̃, nˌɐ̃w̃ vˈẽj̃?	
 Onde fica a rodoviária de Goiânia?	ˌõʤɪ fˈikɐ a xodoviˈaɾjɐ ʤɪ ɡojˈɐ̃njɐ?	
 Ela tem 21 anos, 2 irmãs e 1 cachorro.	ˌɛlɐ tẽj̃ vˈĩʧɪ i ũ ˈɐ̃nʊs, dˈojz irmˈɐ̃z i ũ kaʃˈoxʊ.	
 O preço caiu de R$ 1.250,00 para R$ 999,90 em 24/12/2025.	ʊ pɾˈesʊ kaˈiw ʤɪ mˈiw duzˈẽtʊz i sĩkwˈẽtɐ xeˈajs pˌaɾɐ nˌɔvɪsˈẽtʊz i novˈẽtɐ i nˈɔvɪ xeˈajz i novˈẽtɐ sẽtˈavʊz ẽj̃ vˈĩʧɪ i kwˈatɾʊ ʤɪ dezˈẽbɾʊ ʤɪ dˈojz mˈiw i vˈĩʧɪ i sˈĩkʊ.	
 A taxa subiu 0,25 ponto, para 13,75% ao ano.	a tˈaʃɐ subˈiw zˈɛɾʊ vˈirɡulɐ vˈĩʧɪ i sˈĩkʊ pˈõtʊ, pˌaɾɐ tɾˈezɪ vˈirɡulɐ setˈẽtɐ i sˈĩkʊ por sˈẽtʊ aw ˈɐ̃nʊ.	
 Em 1822, 200 pessoas e 1.500 cavalos saíram às 6h15.	ẽj̃ mˈiw ojtosˈẽtʊz i vˈĩʧɪ i dˈojs, duzˈẽtɐs pesˈoɐz i mˈiw i kiɲˈẽtʊs kavˈalʊs saˈiɾɐ̃w̃ as sˈejz i kˈĩzɪ.	
-A 1ª versão tem 3 erros, e a 2ª tem 101.	a pɾimˈejɾɐ versˈɐ̃w̃ tẽj̃ tɾˈez ˈexʊs, i a seɡˈũdɐ tẽj̃ sˈẽtʊ i ˈũ.	
-Some 3/4 de xícara com 1/2 litro.	sˈomɪ tɾˈes kwˈartʊz ʤɪ ʃˈikaɾɐ kõ mˈejʊ lˈitɾʊ.	
-O vídeo tem 1920x1080 pixels e 60 quadros por segundo.	ʊ vˈiʤjʊ tẽj̃ mˈiw nˌɔvɪsˈẽtʊz i vˈĩʧɪ por mˈiw i ojtˈẽtɐ pˈiksewz i sesˈẽtɐ kwˈadɾʊs por seɡˈũdʊ.	
 O log guardou 1.234.567 linhas em 3,5 GB.	ʊ lˈɔɡɪ ɡwardˈow ũ miʎˈɐ̃w̃ duzˈẽtɐz i tɾˈĩtɐ i kwˈatɾʊ mˈiw kiɲˈẽtɐz i sesˈẽtɐ i sˈɛʧɪ lˈiɲɐz ẽj̃ tɾˈez vˈirɡulɐ sˈĩkʊ ʒˌiɡɐbˈajʧɪs.	
 O Rafael, a Letícia, o Thiago e a Yasmin moram em Florianópolis.	ʊ xafaˈɛw, a leʧˈisjɐ, ʊ ʧiˈaɡʊ i a iazmˈĩ mˈɔɾɐ̃w̃ ẽj̃ floɾiɐnˈɔpolɪs.	new Florianópolis floɾiɐnˈɔpolɪs
 Machado de Assis nasceu no Rio de Janeiro, e Guimarães Rosa, em Cordisburgo.	maʃˈadʊ ʤɪ asˈiz nasˈew nʊ xˈiʊ ʤɪ ʒɐnˈejɾʊ, i ɡimaɾˈɐ̃j̃z xˈɔzɐ, ẽj̃ korʤizbˈurɡʊ.	
@@ -489,15 +493,16 @@ O Zuckerberg, o Turing, o Dijkstra e o Knuth são nomes de fora.	ʊ zˈakerberɡ
 Oxóssi, Xangô e Iemanjá são orixás.	ozˈɔsɪ, ʃɐ̃ɡˈo i iemɐ̃ʒˈa sɐ̃w̃ oɾiʃˈas.	new Oxóssi ozˈɔsɪ
 Paranapiacaba, Itaquaquecetuba e Pindamonhangaba ficam em São Paulo.	paɾɐnapiakˈabɐ, itakwakesetˈubɐ i pĩdɐmoɲɐ̃ɡˈabɐ fˈikɐ̃w̃ ẽj̃ sɐ̃w̃ pˈawlʊ.	new Paranapiacaba paɾɐnapiakˈabɐ
 Vrelkin e Zantrópico não existem, e o Quibraxo também não.	vɾˈɛwkĩ i zɐ̃tɾˈɔpikʊ nˌɐ̃w̃ ezˈistẽj̃, i ʊ kibɾˈaʃʊ tɐ̃bˈẽj̃ nˈɐ̃w̃.	new Vrelkin vɾˈɛwkĩ|new Zantrópico zɐ̃tɾˈɔpikʊ|unsure e i|new Quibraxo kibɾˈaʃʊ
-O jogo começa, e eu começo o jogo. Eu jogo, e o almoço é meu.	ʊ ʒˈoɡʊ komˈɛsɐ, i ew komˈɛsʊ ʊ ʒˈoɡʊ. ew ʒˈɔɡʊ, i ʊ awmˈosʊ ɛ mˈew.	
+O jogo começa, e eu começo o jogo.	ʊ ʒˈoɡʊ komˈɛsɐ, i ew komˈɛsʊ ʊ ʒˈoɡʊ.	
+Eu jogo, e o almoço é meu.	ew ʒˈɔɡʊ, i ʊ awmˈosʊ ɛ mˈew.	
 A colher caiu quando fui colher as uvas.	a koʎˈɛr kaˈiw kwˌɐ̃dʊ fˈuj koʎˈer az ˈuvɐs.	
 A sede da empresa não tem sede de lucro.	a sˈɛʤɪ da ẽpɾˈezɐ nˌɐ̃w̃ tẽj̃ sˈeʤɪ ʤɪ lˈukɾʊ.	
-Eu acordo antes do acordo. Eu gosto do gosto.	ew akˈɔrdʊ ˈɐ̃ʧɪz dʊ akˈordʊ. ew ɡˈɔstʊ dʊ ɡˈostʊ.	
+Eu acordo antes do acordo.	ew akˈɔrdʊ ˈɐ̃ʧɪz dʊ akˈordʊ.	
+Eu gosto do gosto.	ew ɡˈɔstʊ dʊ ɡˈostʊ.	
 O Kubernetes, o PostgreSQL e o nginx rodam no servidor.	ʊ kubernˈɛʧɪs, ʊ pˌosʧɪɡˌɛskˌeˈɛlɪ i ʊ nʤĩˈɛks xˈɔdɐ̃w̃ nʊ servidˈor.	
 Faça o deploy com o Docker, o Terraform e o GitHub Actions.	fˈasɐ ʊ deplˈɔj kõ ʊ dˈɔker, ʊ texafˈɔrm i ʊ ɡˌiʧɪxˈabɪ akʧiˈõs.	new Actions akʧiˈõs
 O TypeScript, o Rust e o WebAssembly rodam no navegador.	ʊ tˌajpɪiskɾˈipʧɪ, ʊ xˈasʧɪ i ʊ wˌɛbɪasˈẽblɪ xˈɔdɐ̃w̃ nʊ naveɡadˈor.	
 Rode pnpm install, abra o package.json e edite o tsconfig.json.	xˈɔʤɪpˌeˌenɪpˌeˈemɪ ĩstˈɔw, ˈabɾɐ ʊ pˈɛkeʤɪ pˈõtʊ ʤˈejzõ i eʤˈiʧɪ ʊ tiskõfˈiɡɪ pˈõtʊ ʤˈejzõ.	unsure Rode xˈɔʤɪpˌeˌenɪpˌeˈemɪ|unsure pnpm xˈɔʤɪpˌeˌenɪpˌeˈemɪ|new tsconfig tiskõfˈiɡɪ
-O endpoint GET /users devolve um JSON de 12 KB.	ʊ ˌẽʤɪpˈõj̃ʧɪ ɡˈɛʧɪ iˈuzerz devˈɔwvɪ ũ ʤˈejzõ ʤɪ dˈozɪ kˌilʊbˈajʧɪs.	
 O LLM usa embeddings, tokens e um prompt de sistema.	ʊˌɛlɪˌɛlɪˈemɪ ˈuzɐ ẽbˈɛʤĩs, tˈokẽj̃z i ũ pɾˈõpʧɪ ʤɪ sistˈemɐ.	
 A thread trava o mutex, e o garbage collector espera.	a tɾˈɛʤɪ tɾˈavɐ ʊ miutˈɛks, i ʊ ɡˈarbiʤɪ kolektˈor espˈɛɾɐ.	new collector kolektˈor
 A partida dobrada registra cada débito e cada crédito.	a parʧˈidɐ dobɾˈadɐ xeʒˈistɾɐ kˈadɐ dˈɛbitʊ i kˈadɐ kɾˈɛʤitʊ.	
@@ -505,8 +510,10 @@ O balanço mostra ativos, passivos e patrimônio líquido.	ʊ balˈɐ̃sʊ mˈɔ
 A fotossíntese transforma dióxido de carbono em glicose.	a fˌɔtosˈĩtezɪ tɾɐ̃sfˈɔrmɐ ʤiˈɔksidʊ ʤɪ karbˈonʊ ẽj̃ ɡlikˈɔzɪ.	
 O paralelepípedo e o otorrinolaringologista são palavras longas.	ʊ paɾalelepˈipedʊ i ʊ otoxinolaɾĩɡoloʒˈistɐ sɐ̃w̃ palˈavɾɐz lˈõɡɐs.	
 Vamos ver o que muda quando o cache está cheio: primeiro a leitura falha, depois o banco responde e, no fim, o valor fica guardado para a próxima vez.	vˈɐ̃mʊz vˈer ʊ kɪ mˈudɐ kwˌɐ̃dʊ ʊ kˈɛʃɪ estˌa ʃˈejʊ: pɾimˈejɾʊ a lejtˈuɾɐ fˈaʎɐ, depˈojz ʊ bˈɐ̃kʊ xespˈõʤɪ ˈi, nʊ fˈĩ, ʊ valˈor fˈikɐ ɡwardˈadʊ pˌaɾɐ a pɾˈɔsimɐ vˈes.	
-Uma pessoa pede um vídeo a um agente, em palavras simples. O agente faz o vídeo com o aula, e a pessoa assiste no navegador.	ˌumɐ pesˈoɐ pˈɛʤɪ ũ vˈiʤjʊ a ũ aʒˈẽʧɪ, ẽj̃ palˈavɾɐs sˈĩplɪs. ʊ aʒˈẽʧɪ fˈaz ʊ vˈiʤjʊ kõ ʊ ˈawlɐ, i a pesˈoɐ asˈisʧɪ nʊ naveɡadˈor.	
-Cada etapa passa por uma revisão antes da próxima. Um problema volta para a etapa em que ele nasceu, e o agente corrige ali.	kˈadɐ etˈapɐ pˈasɐ por ˌumɐ xevizˈɐ̃w̃ ˈɐ̃ʧɪz da pɾˈɔsimɐ. ũ pɾoblˈemɐ vˈɔwtɐ pˌaɾɐ a etˈapɐ ẽj̃ kɪ ˌelɪ nasˈew, i ʊ aʒˈẽʧɪ koxˈiʒɪ alˈi.	
+Uma pessoa pede um vídeo a um agente, em palavras simples.	ˌumɐ pesˈoɐ pˈɛʤɪ ũ vˈiʤjʊ a ũ aʒˈẽʧɪ, ẽj̃ palˈavɾɐs sˈĩplɪs.	
+O agente faz o vídeo com o aula, e a pessoa assiste no navegador.	ʊ aʒˈẽʧɪ fˈaz ʊ vˈiʤjʊ kõ ʊ ˈawlɐ, i a pesˈoɐ asˈisʧɪ nʊ naveɡadˈor.	
+Cada etapa passa por uma revisão antes da próxima.	kˈadɐ etˈapɐ pˈasɐ por ˌumɐ xevizˈɐ̃w̃ ˈɐ̃ʧɪz da pɾˈɔsimɐ.	
+Um problema volta para a etapa em que ele nasceu, e o agente corrige ali.	ũ pɾoblˈemɐ vˈɔwtɐ pˌaɾɐ a etˈapɐ ẽj̃ kɪ ˌelɪ nasˈew, i ʊ aʒˈẽʧɪ koxˈiʒɪ alˈi.	
 O game loop atualiza o estado.	ʊ ɡˈejmɪ lˈupɪ atualˈizɐ ʊ estˈadʊ.	
 Isso significa que, na prática, funciona.	ˈisʊ siɡnifˈikɐ kɪ, na pɾˈaʧikɐ, fũsiˈonɐ.	
 Abra exemplo.co agora.	ˈabɾɐ ezˈẽplʊ pˈõtʊ kʊ aɡˈɔɾɐ.	

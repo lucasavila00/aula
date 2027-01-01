@@ -945,7 +945,8 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     // The pause between two sentences is a part of the times, and not of the speech.
     let theme = "export default { narration: { sentencePauseSeconds: 5 } };";
     install.fakes.files.insert("theme.ts".to_owned(), theme.to_owned());
-    let chapter = install.fakes.files["chapter.ts"].replace("a square.`", "a square. It is new.`");
+    let chapter =
+        install.fakes.files["chapter.ts"].replace("a square.`", "a square.`, say`It is new.`");
     install.fakes.files.insert("chapter.ts".to_owned(), chapter);
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
@@ -972,7 +973,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let picture = of_site["picture"].as_str().unwrap();
     assert_eq!((narrator, &player["voices"][0]["id"]), (GEORGE, &json!(GEORGE)));
     let items = video["chapters"][1]["items"].as_array().unwrap();
-    let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
+    let says = |item: &Value| item["text"] == "It is new.";
     assert!(video["id"] == "one" && items.iter().any(says), "{video}");
     // Each file is an object with the hash of its bytes as its name.
     let files = files.as_object().unwrap();
@@ -2160,7 +2161,8 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     // The pause between two sentences is a part of the times, and not of the speech.
     let theme = "export default { narration: { sentencePauseSeconds: 5 } };";
     install.fakes.files.insert("theme.ts".to_owned(), theme.to_owned());
-    let chapter = install.fakes.files["chapter.ts"].replace("a square.`", "a square. It is new.`");
+    let chapter =
+        install.fakes.files["chapter.ts"].replace("a square.`", "a square.`, say`It is new.`");
     install.fakes.files.insert("chapter.ts".to_owned(), chapter);
     let commit = install.commit().await;
     // The output of git push gives the number that the tools take.

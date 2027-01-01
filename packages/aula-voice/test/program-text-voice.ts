@@ -20,27 +20,24 @@ async function openedVoice(options: VoiceOptions): Promise<TextVoice> {
   return opened.right;
 }
 
-/** The voice of `options`: the samples of each sentence of a text, 48,000 a second. */
+/** The voice of `options`: the samples of each of the sentences of a text, 48,000 a second. */
 export async function textVoice(options: VoiceOptions) {
   const voice = await openedVoice(options);
   let texts = 0;
-  return (text: string, how: SpeakOptions): Float32Array[] => {
+  return (text: readonly string[], how: SpeakOptions): Float32Array[] => {
     const id = ++texts;
-    const sentences: Float32Array[] = [];
-    for (let count = 1; sentences.length < count;) {
-      const spoken = voice.speak(id, { text, options: how }, sentences.length);
+    return text.map((_, sentence) => {
+      const spoken = voice.speak(id, { sentences: text, options: how }, sentence);
       if (spoken._tag === "Left") throw new Error(spoken.left);
-      count = spoken.right.sentences;
-      sentences.push(spoken.right.samples);
-    }
-    return sentences;
+      return spoken.right.samples;
+    });
   };
 }
 
 /** The speech of the sentence `text` as a piece of a sound, from any sample of it: its samples, and its bytes from the sample `start`. */
 export async function speechPiece(text: string) {
   const voice = await openedVoice({ language: "en" });
-  const spoken = voice.speak(1, { text, options: {} }, 0);
+  const spoken = voice.speak(1, { sentences: [text], options: {} }, 0);
   if (spoken._tag === "Left") throw new Error(spoken.left);
   return { length: spoken.right.samples.length, bytes: (start: number) => voice.pack(start) };
 }

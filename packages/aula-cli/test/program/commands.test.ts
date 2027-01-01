@@ -68,7 +68,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
   expect([...drawn.files.keys()].toSorted()).toEqual(
     [
       ...["sheet-00.png", "sheet-01.png", ...times(25)].map((name) => `${chapter}/motion/${name}`),
-      ...["L0024.png", "L0029.png", "L0036.png", "card.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
+      ...["L0024.png", "L0030.png", "L0037.png", "card.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
       "thumbnail.png",
       ...["sheet-00.png", ...times(4)].map((name) => `intro/motion/${name}`),
       ...["sheet-00.png", "card.png"].map((name) => `intro/stills/${name}`),
