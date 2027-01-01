@@ -58,10 +58,10 @@ test("a click on the picture beside the open menu only closes the menu, and the 
   await expect(player.getByRole("menuitemradio", { name: "3×", exact: true })).toBeChecked();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 10_000 });
   const picture = player.locator("main .player");
-  await picture.click({ position: { x: 20, y: 60 } });
+  await picture.click({ position: { x: 20, y: 30 } });
   await expect(player.getByRole("menu")).toHaveCount(0);
   await expect(main).toHaveAttribute("data-playback", "playing");
-  await picture.click({ position: { x: 20, y: 60 } });
+  await picture.click({ position: { x: 20, y: 30 } });
   await expect(main).toHaveAttribute("data-playback", "paused");
 });
 
