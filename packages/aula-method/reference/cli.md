@@ -163,7 +163,7 @@ The first command starts the background process. It ends 10 minutes after the la
 - Exit code 1: an error, or a command that cannot run.
 - The three aula packages have different versions: each command stops with `version-mismatch`. `--help` and `--version` still print.
 - A warning does not change the exit code.
-- Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `build` report each warning as an error. Only `sound-unclear` stays a warning: another voice can say the word right.
+- Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `build` report each warning as an error.
 
 ## install
 

@@ -13,7 +13,7 @@ A word whose sounds can be wrong is the warning `sound-unclear`, and the severit
 12:5 warning[sound-unclear]: "Lee" is the first word, and can be a name: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
 ```
 
-- No command stops because of it, also with `"warningsAreErrors": true`: another voice can say the word right.
+- No command stops because of it. With `"warningsAreErrors": true` it is an error, as each other warning.
 - The count lines have no notes: `one: 0 errors, 1 warning`.
 - The field `notes` of `aula check --json`, and the fields `notes` of the video and of a chapter and `unclear` of an item of `aula timeline --json`, are gone. The warnings are in `findings`. The `notes` of a paragraph stay.
 - `say-unclear` is only for a text with no clear words, such as `1024 files` or `x²`.

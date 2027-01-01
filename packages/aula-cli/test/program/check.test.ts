@@ -1185,7 +1185,7 @@ test(
 );
 
 test(
-  "warningsAreErrors of aula.json makes each warning of a check an error, and not that of a sound",
+  "warningsAreErrors of aula.json makes each warning of a check an error, that of a sound too",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using strict = await writtenProject({
@@ -1195,11 +1195,11 @@ test(
     });
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+        9:5 error[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
             fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
         11:9 error[test-warning]: a warning of a move
-      one: 1 error, 1 warning
-      project: 1 video, 1 error, 1 warning
+      one: 2 errors, 0 warnings
+      project: 1 video, 2 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

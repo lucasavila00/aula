@@ -22,7 +22,7 @@ use crate::lexicon::{self, FrontEnd};
 pub(crate) const CODE: &str = "say-unclear";
 
 /// The code of the warning.
-pub const SOUND_CODE: &str = "sound-unclear";
+const SOUND_CODE: &str = "sound-unclear";
 
 /// Where a text comes from: its errors say how to give a reading there.
 #[derive(Clone, Copy, Debug)]

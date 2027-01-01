@@ -4,7 +4,6 @@
 use aula_contract::{Finding, ItemKind};
 use aula_diagnostic::report::{Limit, Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Severity, plural};
-use aula_narration::unclear::SOUND_CODE;
 use aula_timing::pace::Pace;
 use serde::Serialize;
 
@@ -47,7 +46,7 @@ impl CheckEnd {
     }
 }
 
-/// The findings that a command shows. Each warning is an error here when the project asks for it (`as_errors`).
+/// The findings that a command shows. Each warning is an error here when the project asks for it.
 #[derive(Clone, Debug)]
 pub struct Report {
     name: String,
@@ -171,10 +170,9 @@ struct TimelineJson<'a> {
     length: Option<&'a VideoLength>,
 }
 
-/// `findings` with each warning as an error. A sound that is not sure stays a warning: another voice can say it right, so it is
-/// not a fact about the video.
+/// `findings` with each warning as an error.
 fn as_errors(findings: &mut [Diagnostic]) {
-    for one in findings.iter_mut().filter(|one| one.code.as_deref() != Some(SOUND_CODE)) {
+    for one in findings {
         one.severity = Severity::Error;
     }
 }
