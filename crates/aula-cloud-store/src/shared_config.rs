@@ -3,7 +3,6 @@
 
 use std::time::Duration;
 
-use aula_contract::NarrationLanguage;
 use sqlx::PgPool;
 use tokio::time::sleep;
 use url::Url;
@@ -18,8 +17,6 @@ use crate::start::{LONGEST, Refused, wait};
 pub struct SharedConfig {
     /// The web app, the videos, MCP and git.
     pub app_url: Origin,
-    /// The language of the projects that the app builds.
-    pub video_language: NarrationLanguage,
     /// The bucket of the files that the viewers load.
     pub s3: BucketPlace,
 }
@@ -27,15 +24,13 @@ pub struct SharedConfig {
 impl SharedConfig {
     /// Writes the config, for the git + build server.
     pub async fn write(&self, database: &PgPool) -> sqlx::Result<()> {
-        let Self { app_url, video_language, s3 } = self;
+        let Self { app_url, s3 } = self;
         sqlx::query!(
-            "INSERT INTO shared_config (app_url, video_language, s3_endpoint_url, s3_region, s3_bucket_name)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (one) DO UPDATE SET app_url = excluded.app_url, video_language = excluded.video_language,
-               s3_endpoint_url = excluded.s3_endpoint_url, s3_region = excluded.s3_region,
-               s3_bucket_name = excluded.s3_bucket_name",
+            "INSERT INTO shared_config (app_url, s3_endpoint_url, s3_region, s3_bucket_name)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (one) DO UPDATE SET app_url = excluded.app_url, s3_endpoint_url = excluded.s3_endpoint_url,
+               s3_region = excluded.s3_region, s3_bucket_name = excluded.s3_bucket_name",
             app_url.url,
-            video_language.tag(),
             s3.endpoint_url.as_str(),
             s3.region,
             s3.bucket_name,
@@ -48,14 +43,13 @@ impl SharedConfig {
     /// The config, or `None` when no frontend server wrote it.
     async fn read(database: &PgPool) -> Result<Option<Self>, Failure> {
         let row = sqlx::query!(
-            "SELECT app_url, video_language, s3_endpoint_url, s3_region, s3_bucket_name FROM shared_config"
+            "SELECT app_url, s3_endpoint_url, s3_region, s3_bucket_name FROM shared_config"
         )
         .fetch_optional(database)
         .await?;
         let Some(row) = row else { return Ok(None) };
         Ok(Some(Self {
             app_url: Url::parse(&row.app_url)?.try_into()?,
-            video_language: serde_json::from_value(row.video_language.into())?,
             s3: BucketPlace {
                 endpoint_url: Url::parse(&row.s3_endpoint_url)?,
                 region: row.s3_region,
@@ -73,7 +67,7 @@ impl SharedConfig {
         wait("the frontend server", LONGEST, async || {
             let read = Self::read(database).await.map_err(Refused::Wrong)?;
             read.ok_or_else(|| {
-                let why = "aula-cloud-bff writes appUrl, videoLanguage and s3 to the database when it \
+                let why = "aula-cloud-bff writes appUrl and s3 to the database when it \
                            starts, and the database does not have it";
                 Refused::NotYet(why.to_owned())
             })

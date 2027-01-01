@@ -26,15 +26,14 @@ The host installs the locked packages, and runs this command in the project. One
 
 ```sh
 AULA_CACHE=<cache> HOME=<temp> TMPDIR=<temp> \
-aula build-cloud <out> --speech-server <url> --language <language> --cloud <origin>
+aula build-cloud <out> --speech-server <url> --cloud <origin>
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. |
+| The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. `language` of `aula.json` is the language of its videos. |
 | `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. |
 | `--speech-server <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. In aula-cloud, it is [the git + build server](speech-server.md#aula-cloud-is-a-speech-server), also when the install has more than one speech server. |
-| `--language <language>` | The language of the install: `en`, `pt-BR` or `es`. |
 | `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. It takes the place of the `cloud` of `aula.json`, so an old commit builds after a change of the host name. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
 | `TMPDIR` | A folder of this build, for the temporary files |
@@ -50,8 +49,8 @@ The command does this work at the same time. The speech [does not wait for the c
 
 These stop the build before the first sentence is spoken:
 
-- a project in a language that is not `<language>`
 - a prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices)
+- a prebuilt voice that does not speak the language of the project
 
 These are errors of the check:
 

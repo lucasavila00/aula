@@ -7,8 +7,6 @@
   // Your email: you are an install admin.
   "installAdmins": ["you@example.com"],
 
-  "videoLanguage": "en",
-
   // The services of `compose.yaml`. Keep these values.
   "oidcClientId": "aula-cloud",
   "databaseUrl": "postgres://aula@postgres/aula-cloud",

@@ -87,7 +87,7 @@ services:
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
     configs: [{ source: aula-cloud-git-build, target: /etc/aula-cloud/aula-cloud-git-build.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
-    # It ends when the frontend server starts with another URL, language or bucket: its next start uses the new values.
+    # It ends when the frontend server starts with another URL or bucket: its next start uses the new values.
     restart: on-failure
     # A narration ends its sentences in 20 seconds. The default is 10 seconds.
     stop_grace_period: 30s
@@ -104,7 +104,6 @@ configs:
     content: |
       {
         "appUrl": "http://localhost:8787",
-        "videoLanguage": "en",
         "databaseUrl": "postgres://aula@postgres/aula-cloud",
         "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",

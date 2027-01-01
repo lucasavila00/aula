@@ -19,22 +19,14 @@ const COMMANDS: [(CommandName, &[&str]); 13] = [
     (CommandName::Build, &["out"]),
     (
         CommandName::BuildCloud,
-        &[
-            "out",
-            "--speech-server",
-            "http://127.0.0.1:9",
-            "--language",
-            "en",
-            "--cloud",
-            "http://127.0.0.1:9",
-        ],
+        &["out", "--speech-server", "http://127.0.0.1:9", "--cloud", "http://127.0.0.1:9"],
     ),
     (CommandName::Player, &["out"]),
     (CommandName::Daemon, &["stop"]),
 ];
 
 /// Each option, with a value when it takes one.
-const OPTIONS: [&[&str]; 20] = [
+const OPTIONS: [&[&str]; 19] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
@@ -44,7 +36,6 @@ const OPTIONS: [&[&str]; 20] = [
     &["--track", "x"],
     &["--seed", "x"],
     &["--speech-server", "x"],
-    &["--language", "en"],
     &["--dry-run"],
     &["--no-guides"],
     &["--captions", "off"],
@@ -145,8 +136,7 @@ fn a_wrong_argument_of_a_command_is_an_error() {
             fails(&["extra"], "unexpected argument extra");
         }
     }
-    assert_eq!(error(&["build-cloud", "out"]).0, "missing --language");
-    assert_eq!(error(&["build-cloud", "out", "--language", "en"]).0, "missing --cloud");
+    assert_eq!(error(&["build-cloud", "out"]).0, "missing --cloud");
     let action = error(&["daemon", "start"]).0;
     assert_eq!(action, "aula daemon takes status or stop, and it is start");
     let (message, fix) = error(&["build", "out", "--speech-server", "http://127.0.0.1:9"]);

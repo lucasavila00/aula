@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT app_url, video_language, s3_endpoint_url, s3_region, s3_bucket_name FROM shared_config",
+  "query": "SELECT app_url, s3_endpoint_url, s3_region, s3_bucket_name FROM shared_config",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "video_language",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "shared_config",
-            "name": "video_language"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "s3_endpoint_url",
         "type_info": "Text",
         "origin": {
@@ -37,7 +26,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 2,
         "name": "s3_region",
         "type_info": "Text",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "s3_bucket_name",
         "type_info": "Text",
         "origin": {
@@ -66,9 +55,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "c0830d5e6d385c9bfb778b50874cc707bad9c25e59c1051d9e9a8b4cc0f1589c"
+  "hash": "4939b3a559157fea985d366804aefb259c88633f3d650e223dc87ba52aa93a1b"
 }

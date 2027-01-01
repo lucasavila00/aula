@@ -70,7 +70,7 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // `git` pushes a project of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from the fake npm registry) to branches with the clone command of `remote`, whose token is in an Authorization
 // header and not in the URL. Each push is built: the test plays a link of a video of a draft
-// of the tool `draft`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
+// of the tool `draft`, sees the errors of a broken commit and of a voice of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts), and Publish of the web app (no MCP tool publishes): each
 // publish adds one commit to main, a version whose message parses (ADR 31), with the version before
 // it and the head of the draft as its parents. Git only grows: the guard refuses a force push,
@@ -349,10 +349,25 @@ const projectJson = (name: string, heading: string, videos: readonly string[]): 
   return `${JSON.stringify({ language: "en", theme: "theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
 
+/** Writes the package.json and the package-lock.json of the project `name` in `project`: its aula and CLI are those of this
+ * checkout, from the npm registry of `cloud` (their integrity in the lock file pins them). */
+async function writePackage(project: string, cloud: Cloud, name: string): Promise<void> {
+  const manifest = {
+    name,
+    private: true,
+    type: "module",
+    dependencies: {
+      "@beff/aula": VERSION,
+      "@beff/aula-cli": VERSION,
+    },
+  };
+  await writeFile(join(project, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
+  await writeFile(join(project, ".gitignore"), "node_modules/\n");
+  await writeLock(project, cloud.npm.url);
+}
+
 /** A project `name` in `folder` with the title `heading`, which lists `videos` (of the fixtures two-columns and
- * two-columns-short) and has the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
- * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
- * pushes. Gives its folder. */
+ * two-columns-short) and has the voice `VOICE`: what Claude pushes. Gives its folder. */
 async function testProject(
   folder: string,
   cloud: Cloud,
@@ -369,18 +384,7 @@ async function testProject(
     join(project, "theme.ts"),
     `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
   );
-  const manifest = {
-    name,
-    private: true,
-    type: "module",
-    dependencies: {
-      "@beff/aula": VERSION,
-      "@beff/aula-cli": VERSION,
-    },
-  };
-  await writeFile(join(project, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
-  await writeFile(join(project, ".gitignore"), "node_modules/\n");
-  await writeLock(project, cloud.npm.url);
+  await writePackage(project, cloud, name);
   // A file of 2 MiB that does not compress: a push over 1 MiB.
   await writeFile(join(project, "recording.bin"), randomBytes(2 * 1024 * 1024));
   return project;
@@ -634,12 +638,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // Some clients show only the start of the instructions.
     const start = instructions.slice(0, 2000);
     for (const name of ["voices", "remote", "draft", "show"]) expect(start).toContain(`. ${name}`);
-    for (const phrase of [
-      "Only a person publishes",
-      "Never give a write token",
-      `"cloud": "${APP}"`,
-      '"language": "en"',
-    ]) {
+    for (const phrase of ["Only a person publishes", "Never give a write token", `"cloud": "${APP}"`]) {
       expect(start).toContain(phrase);
     }
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
@@ -1117,9 +1116,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const spoken = cloud.speechCalls;
       expect(spoken.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
       expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
-      // The command refuses another language before the check.
+      // A voice of another language than that of the project stops the build before the speech.
       const portuguese = await draftOf("finance", "portuguese");
-      expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
+      expect(portuguese).toMatch(/"kokoro\/daniel" speaks en-\w+, and the project is in pt-BR/);
       expect(portuguese).toMatch(/\) at build[:\n]/);
       const noVersion = await draftOf("finance", "no-version");
       const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
@@ -3624,8 +3623,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await plays(page);
 
-    // The clone has the old address: a pull and a push work, and the push starts a build. Its language
-    // is not the one of the install, so the build ends at once.
+    // The clone has the old address: a pull and a push work, and the push starts a build. Its voice
+    // does not speak the new language, so the build ends at once.
     const { text } = await tool(bearer, "remote", { address: "acme/onboarding" });
     expect(text).toContain(`Git URL: ${ORG}/git/first-steps.git`);
     expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(`${ORG}/git/onboarding.git`);
@@ -4022,6 +4021,47 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
+  await step("a project in Portuguese and one in Spanish build and play, each with the voice of aula", async () => {
+    // The project finance is in English, and its draft george plays with the voice of aula.
+    const others = [
+      { name: "language-pt-br", language: "pt-BR", voice: "aula/dora-pt" },
+      { name: "language-es", language: "es", voice: "aula/jorge" },
+    ] as const;
+    const linkOfDraft = (name: string) => `${ORG}/projects/${name}/revisions/1/videos/${name}/first`;
+    for (const { name } of others) {
+      gitShellOk(temp.path, (await remoteGit(bearer, name)).command);
+      const project = join(temp.path, name);
+      await cp(join(FIXTURES, name, name), join(project, name), { recursive: true });
+      // One chapter, and no theme of its own: the narrator is the voice of aula for the language.
+      const config: { playlists: { videos: { chapters: string[] }[] }[] } = JSON.parse(
+        await readFile(join(FIXTURES, name, "aula.json"), "utf8"),
+      );
+      for (const video of config.playlists.flatMap(({ videos }) => videos)) video.chapters.splice(1);
+      await writeFile(join(project, "aula.json"), `${JSON.stringify(config, null, 2)}\n`);
+      await writeFile(join(project, "theme.ts"), "export default {};\n");
+      await writePackage(project, cloud, name);
+      gitOk(project, "switch", "-c", "first");
+      gitOk(project, "add", ".");
+      gitOk(project, "commit", "-m", "first");
+      gitOk(project, "push", "origin", "first");
+    }
+    for (const { name, language, voice } of others) {
+      await expect
+        .poll(
+          async () => {
+            const now = await draftOf(name, "first");
+            return now.includes(BUILDING) ? "" : now;
+          },
+          { timeout: 90_000, intervals: [1000] },
+        )
+        .toContain(linkOfDraft(name));
+      const { start } = await videoPage(linkOfDraft(name), session);
+      expect(start.player).toMatchObject({ language, narrator: voice, voices: [{ id: voice }] });
+      await page.goto(linkOfDraft(name));
+      await plays(page);
+    }
+  });
+
   await step(
     "limits: a push and a retry over the limit are refused, the same push under it builds, and a token over the limit is refused",
     async () => {
@@ -4068,7 +4108,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("alert")).toHaveText(reached);
       expect(await runs()).toBe(before);
 
-      // Under the limit again (as after the hour), the same push passes: its build runs (and fails at the language of
+      // Under the limit again (as after the hour), the same push passes: its build runs (and fails at the voice of
       // portuguese).
       await local.run("DELETE FROM tasks WHERE project = 'limits-fill'");
       await local.run("DELETE FROM projects WHERE id = 'limits-fill'");

@@ -9,7 +9,6 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `<voice id>` | The id of a voice: `<family>/<speaker>`. | `acme/zoey` |
 | `<family>` | The first part of the id. It names the maker of the voice. | `aula`, `acme` |
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
-| `<language>` | The language of an install: `videoLanguage` of its config. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `acme/zoey` |
 | prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["acme/zoey", "aula/george"]` |
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |
@@ -33,24 +32,24 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | The page of a site of `aula build` | The voice is the live voice of the language. The page has no choice of a narrator, and it has this voice also when the video names a voice of the speech server. |
 | The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
 | A web page with `@beff/aula-voice` | The voice is the live voice of the language that the page gives to `loadVoice`. |
-| An install of aula-cloud | The voice speaks the language of the install. |
+| An install of aula-cloud | The voice is of aula, or a speech server of the install has it. |
 
 ## The cloud voices
 
-The cloud voices are the voices in the language of the install, from two lists:
+The cloud voices are all the voices of an install, from two lists:
 
 | Voice id | Who speaks it | Who has the list |
 | --- | --- | --- |
-| `aula/george` | aula, in the build | The catalogue of aula |
+| `aula/<speaker>`, for example `aula/george` | aula, in the build | The catalogue of aula |
 | `<family>/<speaker>`, for example `acme/zoey` | The speech server | The speech server: `GET /voices` |
 
-- These are the English voices: an install is only in English for now ([ADR 46](../adr/46-cloud-server.md#one-language)).
-- An install with no speech server has only the voice of aula.
-- [The list of a narration URL](speech-server.md#the-voices-of-aula) has each voice of aula, also those of another language.
+- They speak different languages. A video can name only the voices that speak [the language of its project](../adr/46-cloud-server.md#the-language-of-a-video).
+- An install with no speech server has only the voices of aula.
+- [The list of a narration URL](speech-server.md#the-voices-of-aula) has the two lists too.
 - A build with a voice that is not of aula reads the list of the server first. A voice that is not there stops the build before the first sentence.
 - The build saves what the list says of each voice of a video, but not its price. So a video plays when its voice is no longer in the list, and **Info** of the player shows the version that made the sounds.
-- The MCP tool `voices` gives the two lists together, with [the price of one minute](speech-server.md#the-cost) of each voice. A voice of aula has the price 0.
-- The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
+- The MCP tool `voices` gives the two lists together, with the language and [the price of one minute](speech-server.md#the-cost) of each voice. A voice of aula has the price 0.
+- The finished audio of a voice of aula is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
 
 ## What a video can name
 

@@ -87,7 +87,7 @@ mod work;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
-use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage};
+use aula_contract::{BuiltSite, Finding, MaxMemoryGigabytes};
 use reqwest::Client;
 use url::Url;
 
@@ -113,8 +113,6 @@ pub struct Install {
     pub app: Url,
     /// The asset cache of all builds.
     pub cache: PathBuf,
-    /// The language of the projects that the server builds.
-    pub language: NarrationLanguage,
     /// The most memory of one run of the program.
     pub max_memory: MaxMemoryGigabytes,
     /// The sentences that a build asks of its speech server at the same time.

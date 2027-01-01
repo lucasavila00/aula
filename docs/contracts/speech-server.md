@@ -165,7 +165,7 @@ A narration URL that does not work gives one of these answers. The text is for a
 
 The git + build server speaks the voices of aula itself, for example `aula/george`. The sound is that of `aula export` with the version of aula of the install, at 48,000 samples a second.
 
-- The list has all of them, also those of another language than that of the install. A voice speaks only the language of its `locale`.
+- The list has all of them. A voice speaks only the language of its `locale`.
 - They work with no `speechServers`, and when a server of `speechServers` is stopped.
 - The price and the cost are `0`. A sentence has no row in `speech_calls`, and no limit in dollars stops it.
 - `limits.speechRequestsAtOnce` is not for them. The server speaks as many sentences at the same time as its processor cores and [its free memory](../cloud/install.md#the-memory-of-the-server) permit. A sentence that waits for 30 seconds gets the answer `202`.

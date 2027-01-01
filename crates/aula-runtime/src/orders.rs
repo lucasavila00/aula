@@ -183,8 +183,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
         command
     };
     let cloud = "https://videos.example.com";
-    let build =
-        command(&["build-cloud", &out.to_string_lossy(), "--language", "en", "--cloud", cloud]);
+    let build = command(&["build-cloud", &out.to_string_lossy(), "--cloud", cloud]);
     let mp4 = out.join("one.mp4");
     let export = command(&["export", &mp4.to_string_lossy(), "--video", "one", "--fps", "30"]);
 
