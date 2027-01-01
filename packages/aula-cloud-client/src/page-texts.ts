@@ -232,14 +232,7 @@ export const actorOf = ({ person, platform }: { readonly person: string; readonl
 
 /** The name of a level between a project and a page. */
 export function levelName({ projectTabs, versions }: CloudStrings, { of }: TopBarLevel): string {
-  switch (of.kind) {
-    case "draft":
-      return of.name;
-    case "version":
-      return fill(versions.version, { number: of.number });
-    case "history":
-      return projectTabs.history;
-    case "runs":
-      return projectTabs.runs;
-  }
+  if (of.kind === "draft") return of.name;
+  if (of.kind === "version") return fill(versions.version, { number: of.number });
+  return projectTabs[of.kind];
 }
