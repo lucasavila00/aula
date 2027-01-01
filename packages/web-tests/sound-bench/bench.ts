@@ -1,0 +1,287 @@
+// The sound bench: does the sound of the page have gaps on a full processor, and is the picture at the place of the sound?
+// It needs a PulseAudio server whose default sink plays nothing, and it takes all the processors: run it in CI
+// (.github/workflows/sound-bench.yml), not on a computer where a person works.
+//
+//   node sound-bench/bench.ts <folder of the sounds> load   1 minute each: the page twice, a native player, and Web Audio
+//   node sound-bench/bench.ts <folder of the sounds> sync   the picture and the sound in each browser, and two references
+//
+// The native player and the two references are the controls: a fault that they have too is of the sound server or of the
+// recorder.
+
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+
+import { chromium, firefox, webkit } from "@playwright/test";
+import { build } from "rolldown";
+
+const [folder = "", mode = ""] = process.argv.slice(2);
+const RATE = 48_000;
+const SINK = execFileSync("pactl", ["get-default-sink"], { encoding: "utf8" }).trim();
+
+const { output: bundle } = await build({
+  input: join(import.meta.dirname, "page.ts"),
+  platform: "browser",
+  write: false,
+  output: { format: "esm" },
+});
+const server = createServer((request, response) => {
+  const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (path === "/") {
+    response.setHeader("Content-Type", "text/html");
+    response.end('<!DOCTYPE html><button>Play</button><script type="module" src="/page.js"></script>');
+  } else if (path === "/page.js") {
+    response.setHeader("Content-Type", "text/javascript");
+    response.end(bundle[0].code);
+  } else response.end(path.endsWith(".mp4") ? readFileSync(join(folder, path.slice(1))) : "");
+}).listen(0, "127.0.0.1");
+await once(server, "listening");
+const address = server.address();
+if (address == null || typeof address === "string") throw new Error("the server has no port");
+const PAGE = `http://127.0.0.1:${String(address.port)}/`;
+
+/** The output of a program when it ends. */
+function collected(child: ChildProcess): { child: ChildProcess; bytes: Promise<Buffer<ArrayBuffer>> } {
+  const chunks: Buffer[] = [];
+  child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
+  return { child, bytes: once(child, "close").then(() => Buffer.concat(chunks)) };
+}
+
+/** Records the sink until `stop`. */
+function recorder(): { stop: () => Promise<Float32Array> } {
+  const format = ["--format=float32le", `--rate=${String(RATE)}`, "--channels=1", "--latency-msec=200"];
+  const { child, bytes } = collected(
+    spawn("parec", ["--raw", "-d", `${SINK}.monitor`, ...format], { stdio: ["ignore", "pipe", "inherit"] }),
+  );
+  // The recorder goes before the load: it must lose nothing.
+  spawnSync("sudo", ["-n", "renice", "-n", "-15", "-p", String(child.pid)]);
+  return {
+    stop: async () => {
+      child.kill("SIGINT");
+      const all = await bytes;
+      return new Float32Array(all.buffer.slice(all.byteOffset, all.byteOffset + all.length - (all.length % 4)));
+    },
+  };
+}
+
+const reference = (seconds: number, hertz: number, every: number) =>
+  collected(
+    spawn("python3", [join(import.meta.dirname, "reference.py"), SINK, String(seconds), String(hertz), String(every)], {
+      stdio: ["ignore", "pipe", "inherit"],
+    }),
+  );
+
+/** The level of `hertz` (a multiple of 1000) in the millisecond from sample `at`. */
+function level(sound: Float32Array, at: number, hertz: number): number {
+  let [cos, sin] = [0, 0];
+  for (let i = 0; i < 48; i++) {
+    const turn = (2 * Math.PI * hertz * i) / RATE;
+    cos += (sound[at + i] ?? 0) * Math.cos(turn);
+    sin += (sound[at + i] ?? 0) * Math.sin(turn);
+  }
+  return Math.hypot(cos, sin) / 24;
+}
+
+/** The second of each mark of `hertz` in the recording. */
+function marks(sound: Float32Array, hertz: number): number[] {
+  const found: number[] = [];
+  let quiet = Infinity;
+  for (let at = 0; at < sound.length - 48; at += 12) {
+    if (level(sound, at, hertz) < 0.1) {
+      quiet += 12;
+      continue;
+    }
+    if (quiet > RATE / 10) found.push(at / RATE);
+    quiet = 0;
+  }
+  if (found.length === 0) throw new Error(`the recording has no mark of ${String(hertz)} Hz`);
+  return found;
+}
+
+/** The second of each place where the recording of 1 kHz is not 1 kHz: a gap or lost samples. */
+function breaks(sound: Float32Array, from: number): number[] {
+  const turn = 2 * Math.cos((2 * Math.PI * 1000) / RATE);
+  const found: number[] = [];
+  let last = -Infinity;
+  for (let at = Math.round(from * RATE); at < sound.length; at++) {
+    const expected = turn * (sound[at - 1] ?? 0) - (sound[at - 2] ?? 0);
+    if (Math.abs((sound[at] ?? 0) - expected) < 0.01) continue;
+    if (at - last > RATE / 20) found.push(at / RATE);
+    last = at;
+  }
+  return found;
+}
+
+/** Plays the sound of `start` on a full processor and counts the breaks. Two recorders: a break in only one is of the recorder.
+ * A mark of 3 kHz at the start says which second of one is which second of the other. */
+async function underLoad(name: string, start: () => Promise<() => Promise<unknown>>): Promise<void> {
+  const stop = await start();
+  await wait(5_000);
+  const recorders = [recorder(), recorder()];
+  await wait(1_000);
+  await reference(0.5, 3000, RATE).bytes;
+  await wait(1_000);
+  const load = Array.from({ length: 2 * availableParallelism() }, () =>
+    spawn(process.execPath, ["-e", "for (;;);"], { stdio: "ignore" }),
+  );
+  await wait(60_000);
+  for (const one of load) one.kill();
+  const sounds = await Promise.all(recorders.map((one) => one.stop()));
+  await stop();
+  const [first, second] = sounds.map((sound) => {
+    const mark = marks(sound, 3000)[0];
+    if (mark == null) throw new Error("no mark");
+    const seconds = (sound.length / RATE - mark).toFixed(1);
+    return { seconds, at: breaks(sound, mark + 0.5).map((at) => at - mark) };
+  });
+  if (first == null || second == null) throw new Error("two recorders");
+  // Each loss of samples of a recorder moves its later seconds.
+  const both = first.at.filter((at) => second.at.some((other) => Math.abs(at - other) < 0.06));
+  const said = [first, second].map(({ seconds, at }) => `${String(at.length)} in ${seconds} s`).join(", ");
+  console.log(`${name}: ${String(both.length)} breaks in both recorders (${said})`);
+  console.log(`  at ${both.map((at) => at.toFixed(2)).join(", ")}`);
+}
+
+/** Opens the page in Firefox, and clicks. */
+const inFirefox = (query: string) => async () => {
+  const browser = await firefox.launch();
+  const page = await browser.newPage();
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  await page.goto(`${PAGE}${query}`);
+  await page.locator("body[data-ready]").waitFor();
+  await page.getByRole("button").click();
+  return () => browser.close();
+};
+
+const native = () => {
+  const format = ["--format=float32le", `--rate=${String(RATE)}`, "--channels=1", "--latency-msec=400"];
+  const player = spawn("pacat", ["--raw", "-d", SINK, ...format, join(folder, "tone.f32")], { stdio: "inherit" });
+  return Promise.resolve(() => Promise.resolve(player.kill()));
+};
+
+/** The time of the computer when a person hears second `at` of the recording. `heard` are the marks of the reference there,
+ * each `every` seconds, and `starts` is what the reference printed. */
+function clock(heard: readonly number[], starts: readonly [number, number][], every: number): (at: number) => number {
+  return (at) => {
+    const near = heard.reduce(
+      (best, mark, i) => (Math.abs(mark - at) < Math.abs((heard[best] ?? 0) - at) ? i : best),
+      0,
+    );
+    const second = near * every + at - (heard[near] ?? NaN);
+    const told = starts.filter(([one]) => Math.abs(one - second - 0.1) < 0.25).map(([, start]) => start);
+    return (told.toSorted((a, b) => a - b)[told.length >> 1] ?? NaN) + second;
+  };
+}
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reference.py prints it
+const startsOf = (bytes: Buffer): [number, number][] => JSON.parse(bytes.toString()) as [number, number][];
+const inMs = (values: readonly number[]): string => values.map((value) => (1000 * value).toFixed(0)).join(" ");
+
+/** The two references against each other: each difference is of the sound server or of the recorder. */
+async function references(): Promise<void> {
+  const record = recorder();
+  const first = reference(72, 3000, 1.5 * RATE);
+  await wait(2_000);
+  const second = reference(66, 1000, RATE);
+  const [a, b] = await Promise.all([first.bytes, second.bytes]);
+  const sound = await record.stop();
+  const [high, low] = [marks(sound, 3000), marks(sound, 1000)];
+  const [one, other] = [clock(high, startsOf(a), 1.5), clock(low, startsOf(b), 1)];
+  console.log(`two references, ms from one to the other at each second: ${inMs(low.map((at) => other(at) - one(at)))}`);
+  const spaces = low.slice(1).map((at, i) => at - (low[i] ?? 0) - 1);
+  console.log(`  the recorder: ms lost or added in each second: ${inMs(spaces)}`);
+}
+
+/** The picture against the sound in `browser`. */
+async function picture(name: string, type: typeof chromium): Promise<void> {
+  const browser = await type.launch({ ignoreDefaultArgs: ["--mute-audio"] });
+  const page = await browser.newPage();
+  await page.goto(`${PAGE}?sound=marks`);
+  await page.locator("body[data-ready]").waitFor();
+  const record = recorder();
+  const truth = reference(60, 3000, 1.5 * RATE);
+  // The delay that the server tells is right after ten seconds.
+  await wait(12_000);
+  const now = (): number => Date.now() / 1000;
+  const phases: { name: string; at: number }[] = [];
+  const phase = async (what: string, run: () => Promise<unknown>, ms: number): Promise<void> => {
+    phases.push({ name: what, at: now() });
+    await run();
+    await wait(ms);
+  };
+  await phase("start", () => page.getByRole("button").click(), 8_500);
+  await phase(
+    "seek",
+    () =>
+      page.evaluate(() => {
+        window.bench.play(40.5);
+      }),
+    8_500,
+  );
+  await phase(
+    "pause",
+    () =>
+      page.evaluate(() => {
+        window.bench.pause();
+      }),
+    1_000,
+  );
+  await phase(
+    "play",
+    () =>
+      page.evaluate(() => {
+        window.bench.play(49.3);
+      }),
+    8_500,
+  );
+  await phase(
+    "another sound, 10 s later",
+    () =>
+      page.evaluate(() => {
+        window.bench.change(10);
+      }),
+    8_500,
+  );
+  const { frames } = await page.evaluate(() => ({ frames: window.bench.frames }));
+  const starts = startsOf(await truth.bytes);
+  const sound = await record.stop();
+  await browser.close();
+  const time = clock(marks(sound, 3000), starts, 1.5);
+  console.log(
+    `${name} ${browser.version()}: ms that the picture is before the sound (+) or after it (-), at each second`,
+  );
+  for (const [i, { name: what, at: from }] of phases.entries()) {
+    const to = phases[i + 1]?.at ?? now();
+    const differences = marks(sound, 1000).flatMap((mark) => {
+      const at = time(mark);
+      // The sound before the change can still be on its way.
+      if (at < from + 0.2 || at >= to) return [];
+      const next = frames.findIndex(([frame]) => frame >= at);
+      const [before, after] = [frames[next - 1], frames[next]];
+      if (!before || !after || after[0] - before[0] > 0.1) return [];
+      const place = before[1] + ((after[1] - before[1]) * (at - before[0])) / (after[0] - before[0]);
+      return [place - Math.round(place)];
+    });
+    if (what !== "pause") console.log(`  ${what}: ${inMs(differences)}`);
+  }
+}
+
+if (mode === "load") {
+  console.log(`${String(availableParallelism())} processors, 2 busy loops for each`);
+  await underLoad("the page in Firefox", inFirefox("?sound=tone"));
+  await underLoad("the page in Firefox", inFirefox("?sound=tone"));
+  await underLoad("a native player", native);
+  await underLoad("Web Audio in Firefox", inFirefox(""));
+} else if (mode === "sync") {
+  await references();
+  await picture("Firefox", firefox);
+  await picture("Chromium", chromium);
+  await picture("WebKit", webkit);
+} else throw new Error("give the folder of the sounds, and load or sync");
+server.close();

@@ -56,7 +56,7 @@
     },
     "packages/web-tests": {
       // The site of offline.spec.ts: `aula build` makes it by its folder path.
-      "entry": ["offline-site/*.ts"],
+      "entry": ["offline-site/*.ts", "sound-bench/{bench,page}.ts"],
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them.

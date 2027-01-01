@@ -626,6 +626,8 @@ export default defineConfig({
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/golden-update.ts",
+        "packages/web-tests/sound-bench/bench.ts",
+        "packages/web-tests/sound-bench/page.ts",
         "packages/aula-storybook/cloud-fixtures.ts",
         "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/tests/cloud-sign-in.spec.ts",
