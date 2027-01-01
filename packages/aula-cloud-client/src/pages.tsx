@@ -1720,7 +1720,7 @@ function PanelShell({
         label="Install Admin Panel tabs"
         current={tab}
         tabs={[
-          { id: "settings", link: { to: "/-/install-admin-panel" }, label: "Settings" },
+          { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.projectTabs.settings },
           { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: "Organizations" },
           { id: "people", link: { to: "/-/install-admin-panel/people" }, label: "People" },
           { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: "Activity" },

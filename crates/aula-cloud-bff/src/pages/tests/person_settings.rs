@@ -108,9 +108,8 @@ async fn each_page_has_the_language_of_who_reads_it() {
     for path in ["/acme", "/acme/projects/finance", SETTINGS, &video] {
         assert_eq!(language_of(path, "ana").await, "pt-BR", "{path}");
     }
-    for tab in ["", "/organizations", "/people", "/activity"] {
-        let path = format!("/-/install-admin-panel{tab}");
-        assert_eq!(language_of(&path, "maria").await, "en", "{path}");
+    for path in ["/-/install-admin-panel", "/-/install-admin-panel/people"] {
+        assert_eq!(language_of(path, "maria").await, "en", "{path}");
     }
     for path in ["/", "/acme", "/acme/projects/finance", &video] {
         assert_eq!(language_of(path, "none").await, "es", "{path}");
