@@ -1,24 +1,10 @@
-// The numbers of the scene format that the tests read (#1650, #1864), from the engine's generated
-// constants: the flags of a layer and the kinds of its segments.
 // `sceneOf` gives what the scene of some plays has, and how far its picture is from the plays.
-import * as engineConstants from "aula-engine";
-import {
-  FPS,
-  estimateNarration,
-  type FrameCommands,
-  getSamplerMemoized,
-  type Host,
-  readScene,
-  type SceneFile,
-} from "aula-engine";
-import { pageEngine } from "aula-engine/test";
+import { FPS, type FrameCommands, getSamplerMemoized, type Host, OP, OP_WORDS, type SceneFile } from "aula-engine";
+import { estimateNarration, KIND, pageEngine, readScene } from "aula-engine/test";
 
 import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
 import { readChapter, renderChapter } from "../src/commands.ts";
 import { resolvedVideo, textOf } from "./test-inputs.ts";
-
-export const { LAYER, KIND } = engineConstants;
-const { OP, OP_WORDS } = engineConstants;
 
 /** The points of the outline at word `at` of `words`/`floats`. */
 export function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {

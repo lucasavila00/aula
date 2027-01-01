@@ -4,7 +4,7 @@
 // text of each one.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import * as pages from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { type ChangesPage, changesPages } from "./changes.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

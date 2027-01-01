@@ -4,7 +4,7 @@ import { extname, join, relative } from "node:path";
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
-import { ASSET_EXTENSIONS } from "./packages/aula-engine/src/asset.ts";
+import { ASSET_EXTENSIONS } from "./packages/aula-engine/test/asset.ts";
 
 /** In CI the runner has 4 cores and the main process does no test work: Vitest's default leaves
  * one core idle (`availableParallelism() - 1`), which makes the CPU-bound files a quarter slower.
@@ -55,7 +55,7 @@ const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "*
 /** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in the
  * program. */
 function aulaFiles(): Plugin {
-  const source = join(import.meta.dirname, "packages/aula-engine/src/asset.ts");
+  const source = join(import.meta.dirname, "packages/aula-engine/test/asset.ts");
   return {
     name: "aula-files",
     enforce: "pre",

@@ -22,6 +22,11 @@ import { type TexCapability, texClientOf } from "../src/tex.ts";
 
 import type { CueSpeech, Sentence, SentenceSpeech } from "./speech.ts";
 
+export { ASSET_EXTENSIONS, fileAsset } from "./asset.ts";
+export { estimateNarration } from "./estimate.ts";
+export { readScene } from "./scene.ts";
+export type { SceneLayer } from "../src/generated/component-types.ts";
+export { KIND, LAYER } from "../src/generated/constants.ts";
 export {
   type CueSpeech,
   cueSentences,
@@ -110,7 +115,7 @@ export async function narratorFiles(language: NarrationLanguage): Promise<string
 }
 
 /** The highlighter of the program. */
-export const highlight: Highlight = (source) => hostCall("highlight", [source]);
+const highlight: Highlight = (source) => hostCall("highlight", [source]);
 
 /** The cues of the narration script of the written text `text` (`videoText`) in `language`, as the program makes them. A
  * problem of the text is an error. */

@@ -7,9 +7,7 @@
 // below — no other file changes, and no component branches on a language.
 //
 // Fallback, in the one place: the exact registered tag, then its base
-// subtag (`en-US` -> `en`, `pt-BR` -> `pt` when only `pt` is registered), then English; a
-// catalog is merged over the English one leaf by leaf, so a key (or a plural form) a catalog
-// lacks shows the English text, never a blank or a raw key. Plural forms are picked with
+// subtag (`en-US` -> `en`, `pt-BR` -> `pt` when only `pt` is registered), then English. Plural forms are picked with
 // `Intl.PluralRules` of the resolved locale, passed explicitly, never the runtime default.
 //
 // The English catalog (en.ts) defines the key set: `UiCatalog` is its shape widened to
@@ -46,19 +44,6 @@ type CatalogStrings<T> = T extends string
     ? Plural
     : { [K in keyof T]: CatalogStrings<T[K]> };
 
-/** A catalog, possibly partial (the merge below, and tests of it). */
-export type PartialCatalog = {
-  [K in keyof UiCatalog]?: UiCatalog[K] extends Plural
-    ? Partial<Plural>
-    : UiCatalog[K] extends string
-      ? string
-      : PartialCatalogOf<UiCatalog[K]>;
-};
-
-type PartialCatalogOf<T> = {
-  [K in keyof T]?: T[K] extends Plural ? Partial<Plural> : T[K] extends string ? string : PartialCatalogOf<T[K]>;
-};
-
 /** The registry: one catalog per language tag. To add a language, add its module and its entry. */
 export const UI_CATALOGS: Readonly<Record<string, UiCatalog>> = {
   en: ENGLISH_CATALOG,
@@ -76,44 +61,12 @@ function registeredTag(language: string): string {
   return "en";
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value != null && !Array.isArray(value);
-
-/** `override` merged over `base`, leaf by leaf: a leaf (or plural form) the override lacks
- * keeps the base (English) text. */
-export function mergeCatalog(base: UiCatalog, override: PartialCatalog): UiCatalog {
-  const merged = mergeRecords(base, override);
-  if (!isCatalog(merged)) throw new Error("the merged catalog does not cover the English catalog");
-  return merged;
-}
-
-/** True when `value` has every leaf of the English catalog, with the right kind. */
-function isCatalog(value: unknown): value is UiCatalog {
-  return covers(value, ENGLISH_CATALOG);
-}
-
-const covers = (value: unknown, template: unknown): boolean => {
-  if (typeof template === "string") return typeof value === "string";
-  if (!isRecord(value) || !isRecord(template)) return false;
-  return Object.entries(template).every(([key, leaf]) => covers(value[key], leaf));
-};
-
-const mergeRecords = (base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> => {
-  const merged: Record<string, unknown> = {};
-  for (const [key, baseValue] of Object.entries(base)) {
-    const over = override[key];
-    merged[key] =
-      isRecord(baseValue) && isRecord(over) ? mergeRecords(baseValue, over) : over != null ? over : baseValue;
-  }
-  return merged;
-};
-
 /** The strings of the app in the language `language` of its project: its catalog (exact tag, then
- * base subtag, then English), merged over English, with the registered tag it resolved to. */
+ * base subtag, then English), with the registered tag it resolved to. */
 export function uiStrings(language: string): UiStrings {
   const tag = registeredTag(language);
   const catalog = UI_CATALOGS[tag] ?? ENGLISH_CATALOG;
-  return { ...mergeCatalog(ENGLISH_CATALOG, catalog), language: tag };
+  return { ...catalog, language: tag };
 }
 
 /** `template` with each `{param}` filled from `params`, in the template's own word order. A

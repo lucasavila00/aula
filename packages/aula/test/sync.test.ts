@@ -6,19 +6,18 @@ import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
 import { checkChapter, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
-import {
-  FPS,
-  type Narration,
-  type SceneLayer,
-  readScene,
-  type TimedMove,
-  type SceneFile,
-  stackHost,
-  videoText,
-} from "aula-engine";
-import { KIND, LAYER } from "./scene.ts";
+import { FPS, type Narration, type TimedMove, type SceneFile, stackHost, videoText } from "aula-engine";
 import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
-import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
+import {
+  chapterNarration,
+  type Cue,
+  KIND,
+  LAYER,
+  narrationScript,
+  pageEngine,
+  readScene,
+  type SceneLayer,
+} from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

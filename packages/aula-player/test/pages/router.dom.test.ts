@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import { VIEWS } from "aula-engine";
 import { video } from "../fixtures/listing.ts";
 import { COURSE, LOADED, openPage, pageShell, showIntro, type TestPage } from "../fixtures/page.ts";
-import { appRouter, placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
+import { appRouter, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
 
@@ -259,12 +259,12 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
     // The page of a playlist has no video: its route has its id.
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view }]);
+    expect([page.path, appRouter(router).current()]).toEqual([page.path, { video: page.video, view: page.view }]);
   }
   for (const one of videos)
     for (const view of VIEWS) {
       const router = await at(`${ROOT.pathname}${one.localId}/${view.path}x/`);
-      expect(() => placeOf(router)).toThrow(/no view/);
+      expect(() => appRouter(router).current()).toThrow(/no view/);
     }
 });
 

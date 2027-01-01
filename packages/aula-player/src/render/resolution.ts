@@ -24,7 +24,7 @@ const HELPED = 1.22;
 const SMALLEST = 540;
 
 /** What Auto reads at an animation frame. */
-export interface AutoFrame {
+interface AutoFrame {
   /** The time of the frame, in milliseconds. */
   time: number;
   /** The pictures that the worker finished until now. */

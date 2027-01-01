@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { inlineMark } from "../src/mark.ts";
-import { PAGE_TOKENS } from "../src/page-tokens.ts";
+import { pageTokens } from "./page-tokens.ts";
 
 const SOURCE = readFileSync(new URL("../src/mark.svg", import.meta.url), "utf8");
 
@@ -19,9 +19,8 @@ test("the source is one <svg> of 32 by 32 in one colour, currentColor, with no g
 
 test("alone, the source has the page text colour of each mode (--aula-page-fg)", () => {
   const style = /<style>([\s\S]*?)<\/style>/.exec(SOURCE)?.[1] ?? "";
-  expect(style).toBe(
-    `:root{color:${PAGE_TOKENS.light["--aula-page-fg"]}}@media (prefers-color-scheme:dark){:root{color:${PAGE_TOKENS.dark["--aula-page-fg"]}}}`,
-  );
+  const [light = "", dark = ""] = (["light", "dark"] as const).map((mode) => pageTokens(mode).get("--aula-page-fg"));
+  expect(style).toBe(`:root{color:${light}}@media (prefers-color-scheme:dark){:root{color:${dark}}}`);
 });
 
 test("the inline mark is the source without its <style>, with its class, hidden from assistive technology", () => {

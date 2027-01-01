@@ -1,8 +1,3 @@
-import { useSelector } from "@tanstack/react-store";
-import { createStore } from "@tanstack/store";
-import { createElement } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt } from "aula-engine";
@@ -11,8 +6,7 @@ import { library, playlistOf, playlistListing, video } from "./fixtures/listing.
 import { openPage, showSync, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
-import { commit } from "../src/pages/mount.tsx";
-import { focusPlayer, type Page } from "../src/view.ts";
+import type { Page } from "../src/view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
 // animation frame, and the title and the chapters, on the whole page in happy-dom: the
@@ -878,49 +872,9 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   expect(tabs().selected).toBe("Transcript");
 });
 
-/** A React root in a new element of the page that renders `render(visible)` of the store `store`:
- * a change of the store is a render that React has not committed yet. */
-const pending = (render: (visible: boolean) => ReturnType<typeof createElement>) => {
-  const store = createStore(false);
-  const box = document.createElement("div");
-  document.body.append(box);
-  const root = createRoot(box);
-  function Shown() {
-    return render(useSelector(store, (value) => value));
-  }
-  flushSync(() => {
-    root.render(createElement(Shown));
-  });
-  return { box, store, root };
-};
-
-test("the shell moves the focus in the player after React commits the new state (#1554): the element of each target, and an error for a missing one", () => {
-  const { box, store, root } = pending((visible) =>
-    createElement(
-      "div",
-      null,
-      createElement("button", { type: "button", className: "settings-button" }),
-      visible ? createElement("button", { type: "button", "data-item": "speed" }) : null,
-      visible
-        ? createElement(
-            "div",
-            { className: "context-menu" },
-            createElement("button", { type: "button", role: "menuitem", "data-item": "info" }),
-          )
-        : null,
-    ),
+test("a right-click on the picture opens the menu of the player, with the focus on its first item", () => {
+  page.stage.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 }),
   );
-  // The state changes, and the shell moves the focus in the same event, before React renders.
-  store.setState(() => true);
-  focusPlayer(box, "speed", commit);
-  expect(document.activeElement?.getAttribute("data-item")).toBe("speed");
-  focusPlayer(box, "context", commit);
-  expect(document.activeElement?.getAttribute("data-item")).toBe("info");
-  focusPlayer(box, "settings", commit);
-  expect(document.activeElement?.className).toBe("settings-button");
-  store.setState(() => false);
-  expect(() => {
-    focusPlayer(box, "speed", commit);
-  }).toThrow("the page has no element for the focus target speed");
-  root.unmount();
+  expect(document.activeElement).toBe(query(".context-menu [role=menuitem]"));
 });

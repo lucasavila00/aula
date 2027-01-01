@@ -14,7 +14,6 @@ import { renderChapter, videoRun } from "@beff/aula/commands";
 import {
   FPS,
   chapterNames,
-  estimateNarration,
   OP,
   OP_WORDS,
   type SceneSampler,
@@ -28,7 +27,7 @@ import { expect, test } from "vitest";
 
 import { texts } from "aula-project/test/texts";
 import { FIXTURES, loadFixtures } from "aula-project/test/loaded-fixture";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();

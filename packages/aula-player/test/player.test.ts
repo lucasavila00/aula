@@ -9,13 +9,12 @@ import { type FromOutput, SOUND_RATE, soundOutput, type ToOutput } from "@beff/a
 import { resolvedVideo, textOf } from "@beff/aula/test";
 import {
   type CaptionBlock,
-  estimateNarration,
   getSamplerMemoized,
   memoryStorage,
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 import type {
   AudioCapability,
@@ -26,14 +25,13 @@ import type {
   ThreadCapability,
 } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type View } from "../src/player.ts";
-import { renderClient } from "../src/render/client.ts";
 import { type ContextLike, fitOf, paint, type PathLike } from "../src/render/paint.ts";
 import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
 import type { HeardPiece, Place, PlayedClip, VideoState } from "../src/saved/state.ts";
 import { transferables } from "../src/workers/transfer.ts";
-import { emptyDocument, FILES, syncChannel, unused } from "./fixtures/page-bag.ts";
+import { emptyDocument, fakeRenderer, FILES, syncChannel, unused } from "./fixtures/page-bag.ts";
 import { bytesOf, fakeSound } from "./fixtures/sound.ts";
 
 /** A worker thread that never answers: the videos of the test answer on their port instead. */
@@ -640,12 +638,12 @@ describe("the player", () => {
         canvas: () => ({ context: canvas.context, image: null }),
       };
       const tips: number[] = [];
-      const client = renderClient((message) => {
+      const client = fakeRenderer((message) => {
         if (message.kind !== "show") throw new Error("only pictures");
         paint(canvas.context, sampler.frame(message.seconds, message.ambientSeconds, "world"), loaded, fit, tools);
         tips.push(canvas.tip());
         return Promise.resolve(null);
-      }, unused);
+      });
       const { at, audio: sound } = steppedAudio();
       const { player, publish, audio } = setup({
         heard: (time) => {

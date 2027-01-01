@@ -2,10 +2,9 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaIntro, paragraph, say, show } from "@beff/aula";
 import { readChapter, videoRun } from "@beff/aula/commands";
-import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { resolvedVideo, textOf } from "@beff/aula/test";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

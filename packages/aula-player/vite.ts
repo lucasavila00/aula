@@ -1,5 +1,4 @@
-// The Vite configuration of the app's one build (packages/aula-player, ADR 04): its
-// vite.config.ts calls `appBuild` with its folder and output.
+// The Vite configuration of the builds of this package (ADR 04): scripts/build.ts gives them their folder and output.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -14,6 +13,7 @@ import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } f
 import { BROWSER_TARGETS, BROWSERS } from "aula-ui/browsers";
 import { CLASSES } from "./classes.ts";
 import { versionScript, voiceScript } from "./early.ts";
+import { playerFile } from "./src/player-file.ts";
 import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
@@ -176,8 +176,8 @@ function importHelper(): Plugin {
     enforce: "pre",
     load: (id) =>
       id === "\0vite/preload-helper.js"
-        ? `import { playerFile } from ${JSON.stringify(here("src/player-file.ts"))};
-export const __vitePreload = (load, files, importer) => playerFile(new URL(files[0], importer).href, load);`
+        ? `import { ${playerFile.name} } from ${JSON.stringify(here("src/player-file.ts"))};
+export const __vitePreload = (load, files, importer) => ${playerFile.name}(new URL(files[0], importer).href, load);`
         : null,
   };
 }

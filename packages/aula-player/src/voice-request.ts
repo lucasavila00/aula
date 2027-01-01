@@ -16,7 +16,7 @@ export interface VoiceRequestConfig {
 }
 
 /** What the head script reads of the page: the page passes `window`. */
-export interface VoicePage {
+interface VoicePage {
   readonly document: {
     readonly baseURI: string;
     readonly documentElement: { hasAttribute(name: string): boolean };

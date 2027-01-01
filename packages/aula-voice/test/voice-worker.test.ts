@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
 
 import { openVoice } from "../src/open-voice.ts";
-import type { FromAnyWorker } from "../src/page-worker.ts";
+import type { WorkerScope } from "../src/page-worker.ts";
 import type { ToVoiceWorker } from "../src/voice-worker.ts";
+
+/** What the worker of each voice tells the page. */
+type FromAnyWorker = Parameters<WorkerScope<unknown, never>["postMessage"]>[0];
 
 // The page's side of the worker of a voice, on a fake worker. The speech of the real module is in the tests of aula-cli
 // (test/voice/native.test.ts), and the browser tests speak in the real worker.

@@ -2,7 +2,7 @@ import { clockOf } from "aula-ui/clock";
 import { describe, expect, test } from "vitest";
 
 import { readyEnd, readyParts } from "../src/ready.ts";
-import { barStep, chapterAt, makingAt, paragraphAt, paragraphStart } from "../src/timeline.ts";
+import { barStep, chapterAt, makingAt, paragraphAt, startSecond } from "../src/timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
@@ -22,6 +22,7 @@ describe("timeline", () => {
   test("the sentence at a second, and the start of a sentence", () => {
     // The intro, then chapters with a heading and paragraphs.
     const chapters = [[0], [3, 4, 6], [9, 10]].map((starts) => ({
+      start: { seconds: starts[0] ?? 0 },
       cues: starts.map((seconds) => ({ start: { seconds } })),
     }));
     const [first, second, last] = [
@@ -39,13 +40,10 @@ describe("timeline", () => {
       last,
     ]);
     expect(paragraphAt(chapters.slice(0, 1), 1)).toBeNull();
-    expect(paragraphStart(chapters, last)).toBe(10);
-    for (const none of [
-      { chapterNumber: 1, number: 0 },
-      { chapterNumber: 1, number: 3 },
-      { chapterNumber: 9, number: 1 },
-    ])
-      expect(paragraphStart(chapters, none) == null).toBe(true);
+    expect(startSecond(chapters, last)).toBe(10);
+    // The start of the chapter, for its heading and for a paragraph that it does not have.
+    for (const number of [0, 3]) expect(startSecond(chapters, { chapterNumber: 1, number })).toBe(3);
+    expect(startSecond(chapters, { chapterNumber: 9, number: 1 }) == null).toBe(true);
   });
 
   test("the seek bar shows the played part in whole pixels", () => {

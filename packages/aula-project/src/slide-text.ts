@@ -15,7 +15,7 @@ type TextVideo = Pick<LazyVideo, "theme" | "place" | "language">;
  * in the frame, in the ink of the theme, with no shadow. The sampler moves the centre into the band (the bottom third of the
  * frame) and scales the picture into the part above it, so the two never overlap. The size already fits the
  * band's inner box, so no slide scales its text alone. */
-export function slideTextScene(
+function slideTextScene(
   paragraphs: readonly (readonly string[])[],
   video: TextVideo,
   fontSize: number,

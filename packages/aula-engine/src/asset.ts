@@ -5,7 +5,7 @@
 //
 // The specifier starts at the folder of the file that has the import: the module system finds the
 // file, in a video and in a kit. The loader of the aula program (crates/aula-runtime/src/load.rs) makes the module
-// of a file with an extension of `ASSET_EXTENSIONS`. Its default export is an `Asset`: the file as the loader names it
+// of a file with an extension of `FILE_USES`. Its default export is an `Asset`: the file as the loader names it
 // (the name of a stack frame of that file).
 //
 // The host names the file from the project of the run (`Host.name`), and reads it by the name of the loader (`Host.media`).
@@ -34,12 +34,6 @@ export interface Asset {
   readonly file: string;
 }
 
-/** The asset of `file`, as a module loader names it. The loader of the aula program makes the
- * same value in the module of the file. A test makes it with this. */
-export function fileAsset(file: string): Asset {
-  return Object.freeze({ file, [Symbol.for(MARK)]: true });
-}
-
 /** True for an asset: the default export of an import of a file. */
 export function isAsset(value: unknown): value is Asset {
   return (
@@ -53,10 +47,6 @@ export function isAsset(value: unknown): value is Asset {
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
  * a theme. */
 export type AssetUse = (typeof FILE_USES)[number]["use"];
-
-/** The extensions of the files that a scene can load: the pictures, the clips and the fonts. An
- * import of a file with one of them gives an asset. */
-export const ASSET_EXTENSIONS: readonly string[] = [...new Set(FILE_USES.flatMap((one) => one.extensions))];
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {

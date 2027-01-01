@@ -48,7 +48,7 @@ export type ListPanel = "chapters" | "transcript";
 export const TABS: readonly ListPanel[] = ["chapters", "transcript"];
 
 /** How long the controls show after the last move of a mouse, the last touch or a key. */
-export const AWAKE_MS = 3000;
+const AWAKE_MS = 3000;
 
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;
@@ -57,7 +57,7 @@ export const JUMP = 10;
 export const COUNTDOWN = 10;
 
 /** The toast of a full screen whose orientation lock did not occur, and how long it shows. */
-export const TURN_MS = 4000;
+const TURN_MS = 4000;
 
 /** The shortcut keys of the player, as `KeyboardEvent.key` in lower case. */
 const SHORTCUTS = [" ", "k", "arrowleft", "arrowright", "f", "m", "c"] as const;
@@ -315,7 +315,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 const isPickId = (item: ItemId): item is PickId => item in PICKS;
 
 /** The ids of the items, in the order of the menu. */
-export const ITEMS: readonly ItemId[] = [
+const ITEMS: readonly ItemId[] = [
   ...PANELS.main,
   ...PANELS.advanced,
   ...PANELS.captions,
@@ -565,7 +565,7 @@ export function rowShown(state: UiState, item: ItemId): boolean {
 }
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */
-export function items(state: UiState): readonly ItemId[] {
+function items(state: UiState): readonly ItemId[] {
   if (!state.menu.open) return [];
   return PANELS[state.menu.panel].filter((item) => rowShown(state, item));
 }

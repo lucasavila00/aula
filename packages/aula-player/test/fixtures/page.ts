@@ -3,7 +3,8 @@
 // engine, no voice: a call to a voice fails the test. The loaded video that the article reads
 // (#1283) is what each test gives the page with `chapters` and `paragraphs`, as the player does.
 
-import { createMemoryHistory } from "@tanstack/react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { createElement } from "react";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
@@ -13,8 +14,7 @@ import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { markup } from "../../src/markup.ts";
 import { browserMode } from "../../src/page-mode.ts";
 import { getSideMemoized } from "../../src/page-views.ts";
-import { commit } from "../../src/pages/mount.tsx";
-import { mountPages } from "../../src/pages/site.tsx";
+import { commit, mount } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
@@ -257,7 +257,7 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = mountPages(document, router);
+  const root = mount(document, createElement(RouterProvider, { router }));
   page.mounted({ router: app, commit });
   return {
     page,

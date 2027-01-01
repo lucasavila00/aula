@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { estimateNarration, fileAsset, type Host, stackFrames } from "aula-engine";
+import { type Host, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   m,
@@ -23,7 +23,7 @@ import { checkChapter, checkFonts, readChapter, renderChapter, videoRun } from "
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, fileAsset, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

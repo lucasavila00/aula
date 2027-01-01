@@ -39,10 +39,8 @@ export function paragraphAt(chapters: SpokenChapters, t: number): Paragraph | nu
 }
 
 /** The start of a paragraph in video seconds. Null: the video has no such paragraph. */
-export const paragraphStart = (
-  chapters: SpokenChapters,
-  { chapterNumber, number }: Paragraph,
-): number | null | undefined => (number > 0 ? chapters[chapterNumber]?.cues[number]?.start.seconds : null);
+const paragraphStart = (chapters: SpokenChapters, { chapterNumber, number }: Paragraph): number | null | undefined =>
+  number > 0 ? chapters[chapterNumber]?.cues[number]?.start.seconds : null;
 
 /** `start` (the place where a video starts: a paragraph of a chapter, or the start of the chapter when its `number` is 0)
  * in video seconds: the start of its chapter when the chapter has no such paragraph. Null: the video

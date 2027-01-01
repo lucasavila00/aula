@@ -16,7 +16,7 @@
 /** The player box: the same in each mode and for each video, so the bars around the picture are always dark. */
 const STAGE = "#0F1318";
 
-export const PAGE_TOKENS = {
+const PAGE_TOKENS = {
   light: {
     "--aula-page-canvas": "#f2f2f7",
     "--aula-page-elevated": "#f8f8f8",

@@ -8,7 +8,6 @@ import {
   next,
   type Open,
   startProject,
-  title,
   type ProjectState,
   type ProjectEvent,
 } from "../src/project-state.ts";
@@ -57,6 +56,10 @@ const run = (state: ProjectState, ...events: ProjectEvent[]): ProjectState =>
 /** The effects of `event` in `state`. */
 const effects = (state: ProjectState, event: ProjectEvent): readonly ProjectEffect[] =>
   next(state, event, EN_LABELS).effects;
+
+/** The title that the page gets when the list `all` comes to a page with the URL of `name`; none: it keeps its title. */
+const titleAt = (name: string | null | undefined, all: Listing): string | null | undefined =>
+  effects(startProject(name, "video"), listed(all, SITE)).find((effect) => effect.kind === "title")?.text;
 
 /** `state`, which must be open. */
 const open = (state: ProjectState): Open => {
@@ -179,27 +182,22 @@ describe("the URL and the title", () => {
   });
 
   test("with no site title (no site bundle), the page keeps its title", () => {
-    const state = run(startProject("b", "video"), listed(LIBRARY, null));
-    expect(title(state, EN_LABELS)).toBeNull();
-    expect(effects(state, { type: "chose", name: "a" })).toEqual([{ kind: "choose", name: "a", play: true }]);
+    const first = next(startProject("b", "video"), listed(LIBRARY, null), EN_LABELS);
+    expect(first.effects.filter((effect) => effect.kind === "title")).toEqual([]);
+    expect(effects(first.state, { type: "chose", name: "a" })).toEqual([{ kind: "choose", name: "a", play: true }]);
   });
 });
 
 describe("the title of the page", () => {
   test("is the title of the video or the playlist of the URL, or the site's title for the landing page", () => {
-    expect(title(run(startProject("b", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The b");
-    expect(title(run(startProject(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
-    expect(title(run(startProject("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
-    expect(title(run(startProject(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe(SITE);
+    expect(titleAt("b", LIBRARY)).toBe("The b");
+    expect(titleAt(null, LIBRARY)).toBe(SITE);
+    expect(titleAt("t", LIBRARY)).toBe("The t playlist");
+    expect(titleAt(null, TWO)).toBe(SITE);
     // The page of a host has no other page: its playlist has the `localId` of its video.
-    expect(title(run(startProject("a", "video"), listed(ONE, SITE)), EN_LABELS)).toBe("The a");
+    expect(titleAt("a", ONE)).toBe("The a");
     // A URL of no video in the list: the site's title.
-    expect(title(run(startProject("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
-  });
-
-  test("is not known while the list loads, and after a crash", () => {
-    expect(title(startProject("b", "video"), EN_LABELS)).toBeNull();
-    expect(title({ kind: "crashed" }, EN_LABELS)).toBeNull();
+    expect(titleAt("c", LIBRARY)).toBe(SITE);
   });
 });
 
@@ -209,11 +207,12 @@ describe("the title of the page in Portuguese (#1459)", () => {
     const labelOf = (view: typeof strings.views extends never ? never : keyof typeof strings.views) =>
       strings.views[view];
     const atB = run(startProject("b", "video"), listed(TWO, SITE));
-    expect(title(atB, labelOf)).toBe("The b");
     const step = next(atB, { type: "url changed", name: "b", view: "article" }, labelOf);
     expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
-    expect(title(step.state, labelOf)).toBe("The b · Artigo");
-    expect(title(step.state, EN_LABELS)).toBe("The b · Article");
+    expect(effects(atB, { type: "url changed", name: "b", view: "article" })).toContainEqual({
+      kind: "title",
+      text: "The b · Article",
+    });
   });
 
   test("the first title of a page of another view has its label: the host writes only the video's title (#1943)", () => {
