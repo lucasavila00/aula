@@ -1287,7 +1287,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const headers = { Cookie: `aula-session=${session}` };
     // The page has the start of the player: no other request says what the video is.
     const start = startOf(await (await fetch(videoUrl, { headers })).text());
-    expect(start).toEqual({ app: APP, files: videoUrl, player: playerBy(VOICE.id) });
+    expect(start).toEqual({ app: APP, files: videoUrl, player: playerBy(VOICE.id), language: "en" });
     const path = `${videoUrl}${start.player.times[VOICE.id] ?? ""}`;
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
