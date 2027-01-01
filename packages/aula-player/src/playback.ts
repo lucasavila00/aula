@@ -168,7 +168,7 @@ const enough = (at: number, facts: Facts): boolean => {
 /** The state of a wanted playback from a stop at `stop.at`. It ends at the end of the
  * video. It waits for a click while the browser holds the clock. It starts when `BUFFER` seconds are ready. Else it
  * waits. */
-const settle = (stop: Stopped, facts: Facts): State => {
+const settle = (stop: Stopped, facts: Facts): Chosen => {
   const { at, asked, seen } = stop;
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, seen };
@@ -192,11 +192,10 @@ const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
   ...(state.kind === "waiting" ? { since: state.since } : {}),
 });
 
-/** The new place of the paint worker when the position moved into another chapter, or `FOLLOW` seconds
+/** The new place of the paint worker when the position `at` of `state` moved into another chapter, or `FOLLOW` seconds
  * or more from the place that the worker got last. */
-const follow = (state: State, facts: Facts): State => {
-  if (state.kind === "idle" || facts.chapters.length === 0) return state;
-  const at = positionOf(state, facts.played);
+const follow = (state: Chosen, at: number, facts: Facts): State => {
+  if (facts.chapters.length === 0) return state;
   const chapter = chapterAt(facts.chapters, at);
   if (chapter === state.asked.chapter && Math.abs(at - state.asked.at) < FOLLOW) return state;
   return { ...state, asked: { at, chapter } };
@@ -265,11 +264,15 @@ function step(state: State, event: Event): State {
       if (state.kind !== "playing" || event.facts.ready(event.at) > event.at) return state;
       return settle(stopAt(state, event.at, state.asked), facts);
     case "changed":
-    case "moved":
+    case "moved": {
+      const at = positionOf(state, played);
       // The sound plays on, and the output takes the new sound. Playback holds at the position when fewer than `BUFFER`
       // seconds after it are ready, and it waits there for them.
-      if (state.kind === "playing" && enough(played, facts)) return follow(state, facts);
-      return follow(wants(state) ? settle(stopAt(state, positionOf(state, played), state.asked), facts) : state, facts);
+      if (!wants(state) || (state.kind === "playing" && enough(at, facts))) return follow(state, at, facts);
+      const stop = stopAt(state, at, state.asked);
+      // A start plays from `at`: `played` is still the position of the sound before it.
+      return follow(settle(stop, facts), at, facts);
+    }
   }
 }
 

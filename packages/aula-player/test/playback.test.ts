@@ -220,6 +220,12 @@ describe("the sound and the video", () => {
   });
 });
 
+test("a start after a wait keeps the place of the paint worker: the position of the sound before it is old", () => {
+  const waiting = next(IDLE, { type: "choose", play: true, facts: facts({ ready: () => 0 }) });
+  const start = next(waiting, { type: "changed", facts: facts({ now: 20, played: 11 }) });
+  expect(start).toMatchObject({ kind: "playing", at: 0, asked: { at: 0, chapter: 0 } });
+});
+
 describe("every state with every event", () => {
   test("the indicator shows only while it waits, a pause never wants playback, and idle stays idle", () => {
     /** Each rule that a transition breaks. */

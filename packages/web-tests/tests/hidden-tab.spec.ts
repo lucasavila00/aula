@@ -76,17 +76,18 @@ test("with no animation frames, the player asks for more sound, comes to the end
   });
   await expect.poll(() => asked, WAIT).toBeGreaterThan(ready);
 
-  // The end of the video: the countdown to the next one starts.
+  // The end of the video: the countdown to the next one starts, and a screen reader gets its text.
   await seek.fill(String(Number(await seek.getAttribute("max")) - 2));
-  const end = page.locator(".player .end-screen");
-  await expect(end).toContainText("Up next in", WAIT);
+  await expect(page.getByText(/^Up next in 10: /)).toHaveCount(1, WAIT);
   expect(await place()).toBeNull();
 
-  // The next video plays, and its voice is late after some sentences.
-  left = 3;
-  await end.getByRole("link", { includeHidden: true }).dispatchEvent("click");
+  // The next video plays, and its voice is late after the first 10 seconds.
+  left = 2;
+  await page.locator(".playlist").getByRole("link", { name: "A Second Music Video" }).dispatchEvent("click");
   await expect(page).toHaveURL(/\/a-second-music-video\/$/);
   await expect.poll(place, WAIT).toBeGreaterThan(0);
+  await seek.fill("5");
+  await expect.poll(place, WAIT).toBeGreaterThan(5);
   await expect.poll(place, WAIT).toBeNull();
   const held = await page.evaluate(() => window.playerSound.currentTime % 100_000);
   left = Infinity;
