@@ -15,7 +15,7 @@ not download that model: such a page loads `aula-browser-voice`.
 
 ## What it refuses
 
-- **A rule of the text.** How a word sounds and where a sentence ends look right here, but `aula-narration` has them for the
+- **A rule of the text.** How a word sounds and what a text must not have look right here, but `aula-narration` has them for the
   `aula` program and for the speech servers. This crate only calls it, so a page and a program read a text in the same way.
 - **A place in the sound for each word.** A page that only speaks does not use it.
 
@@ -31,7 +31,7 @@ say why, in the words of aula.
 - `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
-- `read_text() -> n`: takes the staged JSON, a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
+- `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
 - `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
 - `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are

@@ -70,8 +70,8 @@ pub struct NarrationCue {
     /// its words ("1,024" is four), as the narrator reads it. 0: nobody speaks it ([`NarrationCue::has_speech`]). None when the narrator did not
     /// count them (an estimate): then the words of `text` count.
     pub spoken: Option<usize>,
-    /// Where each sentence starts, in order. An estimate has its first sentence only, at the
-    /// start of its speech. None with no speech, and when it is not known: then a wait is at its word.
+    /// Where each sentence starts, in order. In an estimate, each one after the first starts at its first word. None with no
+    /// speech.
     pub sentences: Vec<Sentence>,
 }
 

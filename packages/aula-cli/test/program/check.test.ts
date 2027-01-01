@@ -113,8 +113,8 @@ test(
       "chapter.ts
         10:5 error[show-open-move]: show: the move "a square fades in" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -128,8 +128,8 @@ test(
         "stdout": "chapter.ts
         10:5 error[show-open-move]: show: the move "a square fades in" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       ",
       }
     `);
@@ -138,12 +138,12 @@ test(
     expect({ code: timeline.code, last: timeline.stdout.split("\n").at(-2) }).toMatchInlineSnapshot(`
       {
         "code": 0,
-        "last": "one: 0 errors, 0 warnings, 1 open move, 0 notes",
+        "last": "one: 0 errors, 0 warnings, 1 open move",
       }
     `);
     expect(said(await open.run(["preview", open.out, "--video", "one", "1"]))).toMatchInlineSnapshot(`
       "<out>/one: stills/sheet-00.png, motion/sheet-00.png
-      one: 0 errors, 0 warnings, 1 open move, 0 notes
+      one: 0 errors, 0 warnings, 1 open move
       exit 0
       "
     `);
@@ -227,7 +227,7 @@ test(
                     outside.ts
                       1:22 error[import-outside]: "../size.ts" goes out of the folder of aula.json
 
-      one: 3 errors, 3 warnings, 0 open moves, 0 notes
+      one: 3 errors, 3 warnings, 0 open moves
       exit 1
       "
     `);
@@ -248,7 +248,7 @@ test(
   },
 );
 
-/** A chapter of two paragraphs, at lines 8 and 11. A word of the first one has a note, and each move has a warning. */
+/** A chapter of two paragraphs, at lines 8 and 11. A word of the first one has a warning, and each move too. */
 const TWO_PARAGRAPHS = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "two-dots",
@@ -268,14 +268,13 @@ export default AulaChapter({
 });
 `;
 
-/** The counts of `--json`, the code of each finding and each note, and the exit code. */
+/** The counts of `--json`, the code of each finding, and the exit code. */
 function counted({ code, stdout }: Awaited<ReturnType<typeof aula>>): string {
   const json = JSON.parse(stdout);
   const codes: string[] = [];
   const visit = (value: unknown): void => {
     if (value == null || typeof value !== "object") return;
     if ("severity" in value && "code" in value) codes.push(String(value.code));
-    if ("word" in value) codes.push(`note ${String(value.word)}`);
     Object.values(value).forEach(visit);
   };
   visit(json);
@@ -297,16 +296,16 @@ test(
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
         15:5 error[show-open-move]: show: the move "it stays" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-          fix: correct the sounds, and give them with pronounce or in the video lexicon
-      one: 2 errors, 0 warnings, 1 note
-      project: 1 video, 2 errors, 0 warnings, 1 note
+        9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+      one: 2 errors, 1 warning
+      project: 1 video, 2 errors, 1 warning
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
     `);
     expect(counted(await run("check", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"2 errors, 0 warnings: bad-argument, show-open-move, note Vrelkin, exit 1"`,
+      `"2 errors, 1 warnings: bad-argument, show-open-move, sound-unclear, exit 1"`,
     );
     expect(said(await run("timeline", "1:9"))).toMatchInlineSnapshot(`
       "# The video one
@@ -317,24 +316,24 @@ test(
       Two dots  chapter.ts
                     13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
           8       - paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9       -   say  A dot named Vrelkin comes in.
+                    warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
          10       -   show a dot comes in (25%)
 
-      one: 1 error, 0 warnings, 0 open moves, 1 note
+      one: 1 error, 1 warning, 0 open moves
       exit 1
       "
     `);
     expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"1 errors, 0 warnings: bad-argument, note Vrelkin, exit 1"`,
+      `"1 errors, 1 warnings: bad-argument, sound-unclear, exit 1"`,
     );
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-          fix: correct the sounds, and give them with pronounce or in the video lexicon
-      one: 1 error, 0 warnings, 0 open moves, 1 note
+        9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+      one: 1 error, 1 warning, 0 open moves
       exit 1
       "
     `);
@@ -349,26 +348,26 @@ test(
       Ambient motion: off
       Two dots (9.4 s)  chapter.ts
           8    2.2s paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9    2.4s   say  A dot named Vrelkin comes in.
+                    warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
 
-      one: 0 errors, 1 warning, 0 open moves, 1 note
+      one: 0 errors, 2 warnings, 0 open moves
       exit 0
       "
     `);
     expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"0 errors, 1 warnings: note Vrelkin, first, exit 0"`,
+      `"0 errors, 2 warnings: sound-unclear, first, exit 0"`,
     );
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
+        9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
         10:42 warning[first]: the first dot
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-          fix: correct the sounds, and give them with pronounce or in the video lexicon
       <out>/two-dots-L9: stills/sheet-00.png, motion/sheet-00.png
-      one: 0 errors, 1 warning, 0 open moves, 1 note
+      one: 0 errors, 2 warnings, 0 open moves
       exit 0
       "
     `);
@@ -417,9 +416,9 @@ test(
                          fix: first line
                               second line \\u{1b}[31mred
           8    2.2s paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9    2.4s   say  A dot named Vrelkin comes in.
+                    warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
          11    6.0s paragraph
@@ -429,7 +428,7 @@ test(
          14    8.5s   say  It stays.
          15    8.5s   open it stays (25%)
 
-      one: 0 errors, 3 warnings, 1 open move, 1 note
+      one: 0 errors, 4 warnings, 1 open move
       exit 0
       "
     `);
@@ -452,8 +451,8 @@ test(
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "kit/box.ts
         1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -474,7 +473,7 @@ test(
 
       ## 2
 
-      one: 1 error, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 open moves
       exit 1
       "
     `);
@@ -511,12 +510,12 @@ test(
     // Only the project has a warning: `aula check` said all of it.
     expect(await last({})).toMatchInlineSnapshot(`
       "      fix: rename it to old-name.ts
-      project: 3 videos, 0 errors, 1 warning, 0 notes
+      project: 3 videos, 0 errors, 1 warning
       exit 0
       "
     `);
     expect(await last({ "two/chapter.ts": CHAPTER })).toMatchInlineSnapshot(`
-      "project: 3 videos, 0 errors, 2 warnings, 0 notes
+      "project: 3 videos, 0 errors, 2 warnings
       next: aula timeline --video two
       exit 0
       "
@@ -524,26 +523,26 @@ test(
     // A move that throws, with no type error.
     const throws = clean.replace("m.Square()));", 'm.Square()));\n      throw new Error("not ready");');
     expect(await last({ "two/chapter.ts": throws })).toMatchInlineSnapshot(`
-      "project: 3 videos, 1 error, 1 warning, 0 notes
+      "project: 3 videos, 1 error, 1 warning
       next: fix the first error of each file, then run aula check --video two
       exit 1
       "
     `);
     expect(await last({ "three/chapter.ts": throws })).toMatchInlineSnapshot(`
-      "project: 3 videos, 2 errors, 1 warning, 0 notes
+      "project: 3 videos, 2 errors, 1 warning
       next: fix the first error of each file, then run aula check
       exit 1
       "
     `);
     expect(await last({}, "--video", "two")).toMatchInlineSnapshot(`
-      "project: 1 video, 1 error, 0 warnings, 0 notes
+      "project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video two
       exit 1
       "
     `);
     // The type error is of the project, and the other one is of the video.
     expect(await last({ "two/chapter.ts": clean, "three/chapter.ts": wrong })).toMatchInlineSnapshot(`
-      "project: 3 videos, 2 errors, 1 warning, 0 notes
+      "project: 3 videos, 2 errors, 1 warning
       next: fix the first error of each file, then run aula check
       exit 1
       "
@@ -625,26 +624,26 @@ test(
       "no-file/chapter.ts
         1:19 error[import-missing]: no file "./gone.png" (looked for no-file/gone.png)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      no-file: 1 error, 0 warnings, 0 notes
+      no-file: 1 error, 0 warnings
       not-a-module/chapter.ts
         1:18 error[import-kind]: "./notes.txt" is a .txt file: aula does not load this type
              fix: aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
-      not-a-module: 1 error, 0 warnings, 0 notes
+      not-a-module: 1 error, 0 warnings
       not-parsed/chapter.ts
         15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
-      not-parsed: 1 error, 0 warnings, 0 notes
+      not-parsed: 1 error, 0 warnings
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-      good: 0 errors, 1 warning, 0 notes
+      good: 0 errors, 1 warning
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
-      kit: 1 error, 0 warnings, 0 notes
+      kit: 1 error, 0 warnings
       pair/chapter.ts
         12:9 warning[test-warning]: a warning of a move
       pair/next.ts
         13:9 warning[test-warning]: a warning of a move
-      pair: 0 errors, 2 warnings, 0 notes
-      project: 6 videos, 4 errors, 3 warnings, 0 notes
+      pair: 0 errors, 2 warnings
+      project: 6 videos, 4 errors, 3 warnings
       next: fix the first error of each file, then run aula check
       exit 1
       "
@@ -667,8 +666,8 @@ test(
         16:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
       random.ts
         12:51 error[thrown]: a video has no random numbers: each build must give the same video. Write the numbers, or use m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()
-      one: 2 errors, 0 warnings, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 notes
+      one: 2 errors, 0 warnings
+      project: 1 video, 2 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -729,8 +728,8 @@ test(
       no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      one: 3 errors, 1 warning, 0 notes
-      project: 1 video, 7 errors, 1 warning, 0 notes
+      one: 3 errors, 1 warning
+      project: 1 video, 7 errors, 1 warning
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -754,8 +753,8 @@ test(
       no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      one: 3 errors, 1 warning, 0 notes
-      project: 1 video, 6 errors, 1 warning, 0 notes
+      one: 3 errors, 1 warning
+      project: 1 video, 6 errors, 1 warning
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -768,8 +767,8 @@ test(
       "no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -837,8 +836,8 @@ test(
         3:31 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       road.ts
         12:9 warning[test-warning]: a warning of a move
-      one: 0 errors, 1 warning, 0 notes
-      project: 1 video, 1 error, 1 warning, 0 notes
+      one: 0 errors, 1 warning
+      project: 1 video, 1 error, 1 warning
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -848,8 +847,8 @@ test(
         3:31 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       bridge.ts
         13:23 error[type-error]: m.Sqare is not a function
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 2 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -864,8 +863,8 @@ test(
         12:9 warning[test-warning]: a warning of a move
       bridge.ts
         13:23 error[type-error]: m.Sqare is not a function
-      one: 1 error, 2 warnings, 0 notes
-      project: 1 video, 2 errors, 2 warnings, 0 notes
+      one: 1 error, 2 warnings
+      project: 1 video, 2 errors, 2 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -876,7 +875,7 @@ test(
       road.ts
         12:9 warning[test-warning]: a warning of a move
       <out>/road: stills/sheet-00.png, motion/sheet-00.png
-      one: 0 errors, 2 warnings, 0 open moves, 0 notes
+      one: 0 errors, 2 warnings, 0 open moves
       exit 0
       "
     `);
@@ -885,7 +884,7 @@ test(
         3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       bridge.ts
         13:23 error[type-error]: m.Sqare is not a function
-      one: 1 error, 1 warning, 0 open moves, 0 notes
+      one: 1 error, 1 warning, 0 open moves
       exit 1
       "
     `);
@@ -904,7 +903,7 @@ test(
          11       -   show a square fades in (25%)
                     13:23 error[type-error]: m.Sqare is not a function
 
-      one: 1 error, 1 warning, 0 open moves, 0 notes
+      one: 1 error, 1 warning, 0 open moves
       exit 1
       "
     `);
@@ -914,9 +913,9 @@ test(
     await shared.write({ "aula.json": aulaJson(works, {}) });
     const all = async (command: string, ...args: string[]): Promise<string> =>
       said(await shared.run([command, ...args]));
-    const error = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings, 0 notes\n[^]*\nexit 1\n$/;
-    const stopped = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings, 0 notes\n[^]*exit 1\n$/;
-    const warning = /^shared\.ts\n {2}3:31 warning\[TS2551\][^]*0 errors, 2 warnings, 0 open moves, 0 notes\nexit 0\n$/;
+    const error = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings\n[^]*\nexit 1\n$/;
+    const stopped = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings\n[^]*exit 1\n$/;
+    const warning = /^shared\.ts\n {2}3:31 warning\[TS2551\][^]*0 errors, 2 warnings, 0 open moves\nexit 0\n$/;
     expect(await all("check")).toMatch(error);
     expect(await run("timeline", "1")).toMatch(warning);
     expect(await all("build", shared.out)).toMatch(stopped);
@@ -947,7 +946,7 @@ test(
     expect(said(await typed.run(["check", "--video", "one", "0"]))).toMatchInlineSnapshot(`
       "theme.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -970,8 +969,7 @@ test(
             "stack": [],
             "related": []
           }
-        ],
-        "notes": []
+        ]
       }
       exit 1
       "
@@ -1011,8 +1009,8 @@ test(
         5:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
       one/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-      one: 0 errors, 1 warning, 0 notes
-      project: 1 video, 1 error, 1 warning, 0 notes
+      one: 0 errors, 1 warning
+      project: 1 video, 1 error, 1 warning
       next: fix the first error of each file, then run aula check --video one
       a warning
       exit 1
@@ -1069,8 +1067,8 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
     "chapter.js
       12:25 error[type-error]: m.Sqare is not a function
-    one: 1 error, 0 warnings, 0 notes
-    project: 1 video, 1 error, 0 warnings, 0 notes
+    one: 1 error, 0 warnings
+    project: 1 video, 1 error, 0 warnings
     next: fix the first error of each file, then run aula check --video one
     exit 1
     "
@@ -1079,7 +1077,7 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
 
 // The sentence has a word that the G2P does not know, and a word that it is not sure of.
 test(
-  "check has a note for each word that the G2P guesses, and none when the lexicon has its reading",
+  "check has a warning for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3h00.").replace(
@@ -1103,11 +1101,11 @@ test(
     });
     expect(said(await project.run(["check"]))).toMatchInlineSnapshot(`
       "guessed/chapter.ts
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɾɛwkĩ" })
-          fix: correct the sounds, and give them with pronounce or in the video lexicon
-        8 note[unsure]: "nginx": aula is not sure how it sounds here: pronounce("nginx", { ipa: "ndʒĩˈɛks" })
-      guessed: 0 errors, 0 warnings, 2 notes
-      project: 2 videos, 0 errors, 0 warnings, 2 notes
+        9:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɾɛwkĩ" })
+            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+        9:5 warning[sound-unclear]: "nginx": aula is not sure how it sounds here: pronounce("nginx", { ipa: "ndʒĩˈɛks" })
+      guessed: 0 errors, 2 warnings
+      project: 2 videos, 0 errors, 2 warnings
       next: aula timeline --video guessed
       exit 0
       "
@@ -1141,12 +1139,12 @@ test(
         12:5 error[say-unclear]: "[Dr" is not clear: it is not a form that aula reads aloud
              fix: write the words that a person says
         12:5 error[say-unclear]: "Lee]" is not clear: it is not a form that aula reads aloud
-        13:5 error[say-unclear]: "U.S." is not clear: its last point belongs to the initials, or it also ends the sentence
-             fix: write "US" ("US." when the sentence ends there), or "U S" when the voice must say each letter
-        14:5 error[say-unclear]: "F." is not clear: the point after one letter belongs to a name, or it ends the sentence
-             fix: for a name, write "F Kennedy" or the full name; when the sentence ends at "F", put a word after the letter, or start the next sentence with a word such as "The"
-      one: 5 errors, 0 warnings, 0 notes
-      project: 1 video, 5 errors, 0 warnings, 0 notes
+        13:5 error[say-unclear]: "U.S." is not clear: its point belongs to the short word, or it also ends the sentence
+             fix: write "US"; or keep it in the captions with pronounce("U.S.", { ipa: "…" })
+        14:5 error[say-unclear]: "F." is not clear: a sentence ends there, or its mark belongs to a short word
+             fix: end the \`say\` there, and write the rest in the next one; or write the full word
+      one: 5 errors, 0 warnings
+      project: 1 video, 5 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -1165,17 +1163,20 @@ test(
     await using written = await writtenProject({
       "aula.json": aulaJson({ one: { title: long, ...videoIn(".", "chapter.ts") } }, {}),
       "theme.ts": 'export default { narration: { narrator: "acme/zoey" } };\n',
-      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long} ${capitals}`),
+      "chapter.ts": CHAPTER.replace(
+        "Vello draws a square.",
+        `Vello draws a square.\`,\n    say\`${long}\`,\n    say\`${capitals}`,
+      ),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
         1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
               fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
-      one: 3 errors, 0 warnings, 0 notes
-      project: 1 video, 3 errors, 0 warnings, 0 notes
+        10:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
+        11:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
+      one: 3 errors, 0 warnings
+      project: 1 video, 3 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -1184,19 +1185,21 @@ test(
 );
 
 test(
-  "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
+  "warningsAreErrors of aula.json makes each warning of a check an error, that of a sound too",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using strict = await writtenProject({
       "aula.json": aulaJson(ONE, { warningsAreErrors: true }),
       "theme.ts": NO_THEME,
-      "chapter.ts": CHAPTER,
+      "chapter.ts": CHAPTER.replace("Vello draws", "Vrelkin draws"),
     });
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
+        9:5 error[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+            fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
         11:9 error[test-warning]: a warning of a move
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 2 errors, 0 warnings
+      project: 1 video, 2 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -1231,8 +1234,8 @@ test(
       "chapter.ts
         11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> MB, and the limit is 4096 MB
                fix: make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -1242,8 +1245,8 @@ test(
       "chapter.ts
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -1252,8 +1255,8 @@ test(
       "chapter.ts
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       exit 1
       "
     `);
@@ -1270,8 +1273,8 @@ test(
       "chapter.ts
         11:<column> error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -1291,8 +1294,8 @@ test(
     expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         13:9 error[thrown]: URI malformed
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -1304,8 +1307,8 @@ test(
     expect(said(await caught.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         12:15 error[thrown]: new
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -1354,15 +1357,15 @@ test(
       stops/b.ts
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 notes
+      stops: 1 error, 0 warnings
       goes/a.ts
         11:87 warning[test-warning]: d
       goes/b.ts
         11:86 warning[test-warning]: e
       goes/c.ts
         11:85 warning[test-warning]: f
-      goes: 0 errors, 3 warnings, 0 notes
-      project: 2 videos, 1 error, 3 warnings, 0 notes
+      goes: 0 errors, 3 warnings
+      project: 2 videos, 1 error, 3 warnings
       next: fix the first error of each file, then run aula check --video stops
       "
     `);

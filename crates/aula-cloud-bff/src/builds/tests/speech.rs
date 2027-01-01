@@ -963,7 +963,7 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
     let voices = install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!((voices.status, voices.body), (StatusCode::OK, listed(vec![])));
     let two = install.asks(&url, GEORGE, "A square. A circle.").await;
-    let why = "aula/george cannot speak this text: the text has 2 sentences, and a voice speaks one at a time";
+    let why = "aula/george cannot speak this text: \"square.\" is not clear: a sentence ends there, or its mark belongs to a short word. give each sentence as a text of its own; or write the full word";
     assert_eq!((two.status, two.text()), (StatusCode::UNPROCESSABLE_ENTITY, why));
     // No row has these sentences.
     assert_eq!((install.paid().len(), install.of_urls().await.len()), (0, 0));

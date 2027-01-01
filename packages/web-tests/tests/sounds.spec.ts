@@ -42,17 +42,19 @@ test("the page of aula speak plays each sentence, and the end of a sound stops i
   // The text of a video cannot close the script of the page.
   const tag = '${pronounce("</script>", { ipa: "ˈskɹɪpt" })}';
   const text = readFileSync(chapter, "utf8")
-    .replace("A dot of 4 GB appears.", () => `A bank ${tag} owes deposits ${long}. It lends ${long}. It waits.`)
+    .replace("A dot of 4 GB appears.", () =>
+      [`A bank ${tag} owes deposits ${long}.`, `It lends ${long}.`, "It waits."].join("`,\n    say`"),
+    )
     .replace("say, show", "pronounce, say, show");
   writeFileSync(chapter, text);
   aula("speak", out, "1:10", "--video", "offline-site", "--project", project);
   await page.goto(pathToFileURL(join(out, "index.html")).href);
   await expect(page.getByRole("heading", { name: "offline-site" })).toBeVisible();
   await expect(page.getByRole("listitem").first()).toContainText("A bank </script> owes deposits");
-  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["L0010.wav", "L0010-2.wav", "L0010-3.wav"]);
-  await playEach(page, ["L0010.wav", "L0010-2.wav"]);
-  await page.getByRole("button", { name: "Play L0010-3.wav" }).click();
-  await expect(page.getByRole("button", { name: "Play L0010-3.wav" })).toBeVisible();
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["L0010.wav", "L0011.wav", "L0012.wav"]);
+  await playEach(page, ["L0010.wav", "L0011.wav"]);
+  await page.getByRole("button", { name: "Play L0012.wav" }).click();
+  await expect(page.getByRole("button", { name: "Play L0012.wav" })).toBeVisible();
 });
 
 test("the page of aula music plays each mix, with its track, its words and its seed", async ({ page }, testInfo) => {

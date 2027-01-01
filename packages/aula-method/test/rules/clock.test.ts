@@ -174,7 +174,8 @@ async function longParagraphCodes(language: NarrationLanguage): Promise<string[]
     await drawn(
       () => [
         paragraph({}, {}),
-        say`The square grows on the left and the circle grows on the right while the line joins both shapes up there. A label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
+        say`The square grows on the left and the circle grows on the right while the line joins both shapes up there.`,
+        say`A label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
       ],
       language,
     )

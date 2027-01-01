@@ -53,14 +53,15 @@ Ambient motion: drift
 A bank in two columns (12.7 s, starts at 2.0 s)  two-columns/a-bank-in-two-columns.ts
     6    0.0s A bank in two columns (card, not spoken)
    22    3.5s paragraph
-   23    3.7s   say  A bank owns loans. On the other side,
-   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    7.1s   say  it owes deposits.
-   29    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33   10.2s paragraph
-   34   10.4s   say  So
-   35   10.6s   say  the gap between them is equity.
-   36   10.6s   show the gold equity block pulses (25%)
+   23    3.7s   say  A bank owns loans.
+   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (40%)
+   28    6.0s   say  On the other side,
+   29    7.1s   say  it owes deposits.
+   30    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   34   10.2s paragraph
+   35   10.4s   say  So
+   36   10.6s   say  the gap between them is equity.
+   37   10.6s   show the gold equity block pulses (25%)
 
 Pace: 120 words a minute (18 words in 9.0 s of narration)
   Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
@@ -71,7 +72,7 @@ Pace: 120 words a minute (18 words in 9.0 s of narration)
   Waits: 0 (0.0 s)
 
 Length: 14.6 s (intro 2.0 s)
-two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
+two-columns: 0 errors, 0 warnings, 0 open moves
 `,
       stderr: "",
     });
@@ -131,8 +132,8 @@ test(
   5:12 warning[layout-frame]: out of the safe area: dot 4
   5:12 warning[layout-frame]: out of the safe area: dot 5
 … 1 more layout-frame: aula check --video one --json gives all
-one: 0 errors, 6 warnings, 0 notes
-${path.basename(folder)}: 1 video, 0 errors, 6 warnings, 0 notes
+one: 0 errors, 6 warnings
+${path.basename(folder)}: 1 video, 0 errors, 6 warnings
 next: aula timeline --video one
 `,
         stderr: "",

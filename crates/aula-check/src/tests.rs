@@ -5,7 +5,6 @@ use aula_contract::{
 use aula_diagnostic::{Diagnostic, Location, Severity};
 
 use aula_narration::script::ScriptCue;
-use aula_narration::unclear::UnclearKind;
 use aula_script::narration::CueKind;
 use aula_timing::narration::Narration;
 use aula_timing::pace::{
@@ -53,7 +52,6 @@ fn item(kind: ItemKind, line: u32, seconds: Option<f64>, text: &str) -> CheckedI
         clip: None,
         still: None,
         findings: vec![],
-        unclear: vec![],
     }
 }
 
@@ -83,13 +81,6 @@ fn pace() -> Pace {
 fn model() -> CheckedVideo {
     let mut paragraph = item(ItemKind::Paragraph, 4, Some(0.0), "");
     paragraph.notes = Some(vec![("sources".into(), vec!["a".into(), "b".into()])]);
-    paragraph.unclear.push(WordNote {
-        word: "GB".into(),
-        kind: UnclearKind::Unknown,
-        ipa: Some("ˌdʒiːˈbiː".into()),
-        uses: 2,
-        place: Some(at("a.ts", 4, 1)),
-    });
     let mut say = item(ItemKind::Say, 5, Some(0.25), "The side doubles.");
     say.findings.push(finding(
         Severity::Warning,
@@ -97,6 +88,9 @@ fn model() -> CheckedVideo {
         "the narration waits",
         Some(at("a.ts", 5, 3)),
     ));
+    let guess = "\"side\": aula does not know it";
+    let guess = finding(Severity::Warning, "sound-unclear", guess, Some(at("a.ts", 5, 3)));
+    say.findings.push(guess);
     let mut show = item(ItemKind::Show, 6, Some(2.0), "the square grows");
     show.timing = Some("25%".into());
     show.still = Some("L0006".into());
@@ -114,14 +108,12 @@ fn model() -> CheckedVideo {
         ambient_motion: "off".into(),
         start: Some(0.0),
         seconds: Some(4.9),
-        findings: vec![],
-        notes: vec![WordNote {
-            word: "Manim".into(),
-            kind: UnclearKind::Unsure,
-            ipa: Some("ˈmænɪm".into()),
-            uses: 3,
-            place: None,
-        }],
+        findings: vec![finding(
+            Severity::Warning,
+            "sound-unclear",
+            "\"Manim\": aula guesses",
+            None,
+        )],
         items: vec![],
         pace: None,
         line: None,
@@ -130,7 +122,6 @@ fn model() -> CheckedVideo {
         local_id: "v".into(),
         title: "Squares".into(),
         findings: vec![],
-        notes: vec![],
         chapters: vec![
             intro,
             ChapterCheck {
@@ -144,7 +135,6 @@ fn model() -> CheckedVideo {
                 start: Some(4.9),
                 seconds: Some(75.25),
                 findings: vec![],
-                notes: vec![],
                 items: vec![paragraph, say, show, embed],
                 pace: Some(pace()),
                 line: None,
@@ -168,8 +158,7 @@ fn the_text_of_a_timeline() {
 
 ## intro
 Squares (4.9 s, starts at 0.0 s)  aula.json
-              note[unsure]: \"Manim\": aula is not sure how it sounds here: \"Manim\": { ipa: \"ˈmænɪm\" }
-              fix: correct the sounds, and give them with pronounce or in the video lexicon
+              warning[sound-unclear]: \"Manim\": aula guesses
          0.0s Squares (card)
 
 ## 01-a
@@ -179,9 +168,9 @@ Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s Double the side (card, not spoken)
     4    0.0s paragraph
         sources: a, b
-              note[unknown]: \"GB\": aula does not know it, and guesses how it sounds: pronounce(\"GB\", { ipa: \"ˌdʒiːˈbiː\" })
     5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
+              warning[sound-unclear]: \"side\": aula does not know it
     6    2.0s   show the square grows (25%)
               8:5 error[show-x]: a move fails
     9    4.5s   embed the demo (clips/demo.mp4, 1.5 s)
@@ -195,7 +184,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Waits: 1 (0.4 s)
 
 Length: 1 min 20 s (intro 5 s)
-v: 1 error, 1 warning, 0 open moves, 2 notes"
+v: 1 error, 3 warnings, 0 open moves"
     );
 }
 
@@ -321,7 +310,7 @@ fn a_check_counts_the_findings_and_the_open_moves() {
     assert_eq!(codes(&video.chapters[0].findings), ["rule", "cue-no-spoken"]);
     // Each finding of the chapter, with no `show-open-move`.
     let text = shown(&video);
-    assert!(text.ends_with("\ndemo: 1 error, 2 warnings, 2 open moves, 0 notes"));
+    assert!(text.ends_with("\ndemo: 1 error, 2 warnings, 2 open moves"));
     assert!(!text.contains("show-open-move"));
 }
 
@@ -476,7 +465,6 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert!(video["chapters"][0]["items"][0].get("line").is_none());
     assert!(video["chapters"][0]["items"][0].get("col").is_none());
     assert!(video["chapters"][0]["items"][0].get("findings").is_none());
-    assert!(video["chapters"][0]["items"][0].get("unclear").is_none());
 
     let (head, fingerprint, picture, items) = hashes(&first);
     assert_eq!(first["chapters"][0]["picture"].as_str().map(str::len), Some(64));
@@ -716,7 +704,7 @@ The teacher  chapter.ts
     ));
     let stills: Vec<_> = video.chapters[0].items.iter().map(|i| i.still.as_deref()).collect();
     assert_eq!(stills, [None, None, Some("L0012"), None, None, Some("L0022")]);
-    assert!(text.ends_with("\nv: 0 errors, 0 warnings, 0 open moves, 0 notes"));
+    assert!(text.ends_with("\nv: 0 errors, 0 warnings, 0 open moves"));
 }
 
 #[test]
@@ -749,7 +737,7 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
     );
     // With no timing there is no pace.
     assert!(!text.contains("Pace"));
-    assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes"));
+    assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves"));
 }
 
 #[test]
@@ -837,7 +825,7 @@ fn a_report_has_the_types_the_videos_and_the_project_in_order() {
     let text = run(vec![], false).check(true);
     assert!(text.ok());
     assert_eq!(text.lines().last().unwrap(), "next: aula timeline --video w");
-    assert!(text.lines().contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 notes".into()));
+    assert!(text.lines().contains(&"videos: 2 videos, 0 errors, 2 warnings".into()));
     // The command gives the level of a type error.
     let types = vec![finding(Severity::Error, "TS2322", "a type", None)];
     assert!(!run(types.clone(), false).check(true).ok());

@@ -155,7 +155,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "loading the videos",
         "drawing the thumbnails",
         "checking 1/1 one",
-        "project: 1 video, 0 errors, 0 warnings, 0 notes",
+        "project: 1 video, 0 errors, 0 warnings",
         "built 1 video",
     ];
     // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of

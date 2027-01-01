@@ -2877,7 +2877,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (acme/safety): no version yet");
     const noName = await actionAs(session, "/acme/actions/project/create", "POST", { address: "nameless", name: " " });
-    expect(await noName.json()).toMatchObject({ props: { errors: { name: { code: "empty" } } } });
+    expect(pageData(await noName.text())).toMatchObject({ props: { errors: { name: { code: "empty" } } } });
 
     await page.goto(ORG);
     const finance = section("finance");
@@ -3650,7 +3650,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       address: "onboarding",
       name: "New",
     });
-    expect(await refused.json()).toMatchObject({ props: { errors: { address: { code: "taken" } } } });
+    expect(pageData(await refused.text())).toMatchObject({ props: { errors: { address: { code: "taken" } } } });
     const back = { address: "first-steps", name: "onboarding", newAddress: "onboarding", back: "/acme" };
     expect((await actionAs(session, "/acme/actions/project/rename", "POST", back)).status).toBe(303);
     await page.goto(`${ORG}/projects/first-steps`);
@@ -3706,7 +3706,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       name: "Onboarding",
     });
     expect(duplicate.status).toBe(200);
-    expect(await duplicate.json()).toMatchObject({ props: { errors: { address: { code: "takenByArchived" } } } });
+    expect(pageData(await duplicate.text())).toMatchObject({
+      props: { errors: { address: { code: "takenByArchived" } } },
+    });
   });
 
   await step("an organization admin chooses the archived projects, and plays a video of one", async () => {

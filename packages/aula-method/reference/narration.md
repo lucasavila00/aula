@@ -83,7 +83,21 @@ export default m.mergeTheme(method, { narration: { speakHeadings: true } });
 
 ## The script
 
-The narration speaks the title and the paragraph of the intro, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
+The narration speaks the title and the paragraph of the intro, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space.
+
+### A sentence
+
+A sentence ends only at the end of a `say`. A `say` that ends with `.`, `!`, `?` or `…` ends one, and closing marks can come after the mark. A `say` with another end goes on in the next `say`. These are two sentences:
+
+```ts
+say`Picture a bank as two columns.`,
+say`The left column holds what the bank owns,`,
+say`mostly loans, with a slice of cash on top.`,
+```
+
+One of these marks with more text after it in the same `say` is the error `say-unclear`: a sentence ends there, or the mark belongs to a short word. So write each sentence in a `say` of its own, and [each short word in full](#a-text-that-is-not-clear). A quotation with its own final mark goes at the end of a `say`.
+
+A title and a heading are one sentence each. With no mark at its end, each is read with a period.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
@@ -131,15 +145,9 @@ A pause is `—`.
 
 ### A text that is not clear
 
-aula never chooses between two readings. A word or a form with more than one reading, and a text that aula cannot read, is the error `say-unclear` of each command that reads the text.
+A form with more than one meaning, and a text that aula cannot read, is the error `say-unclear` of each command that reads the text. No voice has words to speak for it.
 
 When aula knows the readings, the error gives a line for each one. Copy a line into the `say` as `${…}`:
-
-```text
-error[say-unclear]: "Lee" has 2 readings
-  1. pronounce("Lee", { ipa: "ˈlee" })
-  2. pronounce("Lee", { ipa: "ˈli" })
-```
 
 ```text
 error[say-unclear]: "200" has 2 readings
@@ -147,7 +155,7 @@ error[say-unclear]: "200" has 2 readings
   2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
 ```
 
-- The captions keep the written word. aula does not look for another reading of a word with `pronounce`. But a point after initials or a letter (`U.S.`, `J.`) can still be an error, because the sounds do not say if the sentence ends there.
+- The captions keep the written word. aula does not look for another reading of a word with `pronounce`. So `pronounce("Dr.", { ipa: "ˈdɒktə" })` keeps a short word with its point, also in the middle of a `say`.
 - For the title, each line is an entry of the [video lexicon](#the-video-lexicon).
 - `pronounce` takes one word. For a form of more words (`200 mil caixas`), a line gives the words to write.
 
@@ -173,11 +181,12 @@ These forms are not read:
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
-| `the U.S. Army`, `Apple Inc. Chairman` | The point ends the sentence or not | `US`, "Incorporated" |
-| `J. Smith`, `vitamin C. Scurvy` | The point is of a name or ends the sentence | `J Smith` or the full name; `vitamin C. The disease` |
+| `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
+| `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
+| `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
-| `Dr. Lee`, `St. Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
+| `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
 
@@ -204,25 +213,6 @@ heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
 - A word in square brackets with `(/…/)` after it is an error in a `say` (`say-inline-form`).
-
-### The first word of a sentence
-
-Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one. So a name that is also another word has two readings there, and it is the error `say-unclear`:
-
-```text
-error[say-unclear]: "Lee" has 2 readings
-  1. pronounce("Lee", { ipa: "ˈlee" })
-  2. pronounce("Lee", { ipa: "ˈli" })
-```
-
-The second reading is that of the name. You can also write the sentence so that it does not start with this word.
-
-| Language | The name | The other word |
-| --- | --- | --- |
-| English | "Nice is a city in France." | "Nice work." |
-| Spanish | "Lee llegó tarde." | "Lee la página." |
-
-The rule is the same in each language. A sentence of one word is not checked.
 
 ### The video lexicon
 
@@ -296,20 +286,27 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 | `Docker` | `ˈdɒkə` | `ˈdɔker` | `ˈdokeɾ` |
 | `Nguyen` | `ˈwɪn` | `ˈwĩ` | `ˈwin` |
 
-### Words whose reading is not clear
+### A sound that is not sure
 
-`aula check` gives a note (not an error) for each such word, once per video:
+The voice always has sounds for a word, and they can be wrong. `aula check` gives the warning `sound-unclear` for such a word, one time for each video, at its first use:
 
-- **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
-- **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
+| The doubt | Example |
+| --- | --- |
+| The first word of a sentence can be a name or another word. Inside a sentence, a capital letter says that a word is a name. The first word always has one. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página." |
+| aula does not know the word, and guesses. About half of these guesses are wrong. | `Vrelkin` |
+| aula knows the word, and is not sure how it sounds in this sentence | `bondholders` |
 
-The note has the line with the sounds that the voice gives the word:
+The warning has the sounds that the voice of aula gives the word:
 
 ```text
-note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+12:5 warning[sound-unclear]: "Lee" is the first word, and can be a name: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
+24:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
 ```
 
-To remove a note, correct the sounds, and give them with `pronounce` or in the video lexicon.
+1. Listen to the sentence with [`aula speak`](./cli.md#speak).
+2. Copy the line when its sounds are right. Correct the sounds first when they are wrong. A word that always sounds the same goes in the video lexicon.
+
+A word with `pronounce`, or with sounds in a lexicon, has no warning, and each voice speaks these sounds. A voice of a speech server finds the sounds of each other word with its own model. So it can say right a word that aula says wrong, or the opposite.
 
 ## The music bed
 

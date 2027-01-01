@@ -124,7 +124,7 @@ async function fakeVoice(broken: Error | null | undefined) {
 test("a text plays after its first sentence, and ends with the sound of its last one", async () => {
   const fake = await fakeVoice(null);
   let ended = false;
-  const spoken = fake.voice.speak("One. Two.").then(() => {
+  const spoken = fake.voice.speak(["One.", "Two."]).then(() => {
     ended = true;
   });
   await fake.speech(100, 2);
@@ -147,9 +147,9 @@ test("a text plays after its first sentence, and ends with the sound of its last
 
 test("a new text and a stop end the one before, and the voice makes no more of its sentences", async () => {
   const fake = await fakeVoice(null);
-  const first = fake.voice.speak("One. Two. Three.");
+  const first = fake.voice.speak(["One.", "Two.", "Three."]);
   await fake.speech(100, 3);
-  const second = fake.voice.speak("Four. Five.");
+  const second = fake.voice.speak(["Four.", "Five."]);
   await first;
   expect(fake.sent.at(-1)?.kind).toBe("pause");
   // The sentence that the worker made for the first text does not play.
@@ -174,7 +174,7 @@ test("an error of a text goes to its call, and the voice speaks the next text", 
   const refused = settled(fake.voice.audio(""));
   await fake.answer({ kind: "refused", message: "error: the text has no words" }, 0);
   expect(await refused).toMatchObject({ left: { message: "error: the text has no words" } });
-  const sound = fake.voice.audio("One. Two.");
+  const sound = fake.voice.audio(["One.", "Two."]);
   await fake.speech(100, 2);
   await fake.speech(50, 2);
   expect((await sound).length).toBe(150);
@@ -183,7 +183,7 @@ test("an error of a text goes to its call, and the voice speaks the next text", 
 
 test("a closed voice frees its worker and its output, and each call says why it does not speak", async () => {
   const fake = await fakeVoice(null);
-  const spoken = fake.voice.speak("One. Two.");
+  const spoken = fake.voice.speak(["One.", "Two."]);
   const sound = settled(fake.voice.audio("Three."));
   fake.voice.close();
   await spoken;
@@ -209,7 +209,7 @@ test("the page starts a worker for each thread of the voice, and an error of one
 
 test("a sound that the system stops ends the text", async () => {
   const fake = await fakeVoice(null);
-  const spoken = fake.voice.speak("One. Two.");
+  const spoken = fake.voice.speak(["One.", "Two."]);
   await fake.speech(100, 2);
   fake.stopped();
   await spoken;
@@ -218,7 +218,7 @@ test("a sound that the system stops ends the text", async () => {
 
 test("an error of the sound is the error of the text, and of each text after it", async () => {
   const fake = await fakeVoice(null);
-  const spoken = settled(fake.voice.speak("One. Two."));
+  const spoken = settled(fake.voice.speak(["One.", "Two."]));
   await fake.speech(100, 2);
   fake.fail(new Error("no device"));
   expect(await spoken).toMatchObject({ left: { message: "no device" } });
@@ -231,7 +231,7 @@ test("an error of the sound is the error of the text, and of each text after it"
 
 test("a long text has some seconds of speech ready, and the output drops the sentences that played", async () => {
   const fake = await fakeVoice(null);
-  const spoken = fake.voice.speak("One. Two. Three. Four.");
+  const spoken = fake.voice.speak(["One.", "Two.", "Three.", "Four."]);
   await fake.speech(12 * 48_000, 4);
   await fake.speech(12 * 48_000, 4);
   expect(fake.sentences()).toHaveLength(2);

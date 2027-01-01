@@ -2,6 +2,7 @@
 //! gives ([`ChapterFindings`]). This module joins them, keeps each finding one time and only what the command asked for, and
 //! writes the finding that no pass makes (`show-open-move`). It counts nothing: `run` counts what the command shows.
 
+use std::collections::HashSet;
 use std::slice;
 
 use aula_contract::ItemKind;
@@ -16,7 +17,7 @@ use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
 use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedCard, CheckedChapter, CheckedItem,
-    CheckedVideo, VideoLength, WordNote,
+    CheckedVideo, VideoLength,
 };
 
 /// The findings of the passes of one chapter in one list: the order pass (else the read), the
@@ -98,7 +99,6 @@ fn checked_item(item: &TimelineEntry) -> CheckedItem {
         clip: item.clip.clone(),
         still: still_name(item),
         findings: vec![],
-        unclear: vec![],
     }
 }
 
@@ -127,57 +127,20 @@ fn lower_first(word: &str) -> String {
     chars.next().map_or(String::new(), |c| c.to_lowercase().chain(chars).collect())
 }
 
-/// Notes in the order of their first use, one for each key.
-#[derive(Default)]
-struct Notes(Vec<(String, WordNote)>);
-
-impl Notes {
-    fn find(&mut self, key: &str) -> Option<&mut WordNote> {
-        self.0.iter_mut().find(|(k, _)| k == key).map(|(_, n)| n)
-    }
-}
-
-/// The notes of the words of `script` (the cues of each chapter, the intro first) in
-/// `scope`: one note for each word, at its first use, in the order of the script. A word with a
-/// capital first letter (the start of a sentence) and the same word in lower case are one word,
-/// and the note has the form in lower case.
-pub(crate) fn word_notes(
-    script: &[Vec<ScriptCue>],
+/// The warnings of `unclear`, the words of each chapter of the script whose sounds can be wrong, for the chapters in `scope`. A
+/// video has one warning for each word, at its first use. A word with a capital first letter (the start of a sentence) and the
+/// same word in lower case are one word.
+pub(crate) fn sound_warnings(
     scope: Option<&[u32]>,
-    unclear: &[Vec<Vec<UnclearWord>>],
-) -> Vec<WordNote> {
-    let mut notes = Notes::default();
-    for (index, cues) in script.iter().enumerate() {
-        if !in_scope(scope, index) {
-            continue;
-        }
-        for (i, cue) in cues.iter().enumerate() {
-            let words = unclear.get(index).and_then(|c| c.get(i)).map_or(&[][..], Vec::as_slice);
-            for UnclearWord { word, kind, ipa } in words {
-                let lower = lower_first(word);
-                let key = format!("{kind:?} {lower}");
-                match notes.find(&key) {
-                    Some(note) => {
-                        note.uses += 1;
-                        if *word == lower {
-                            note.word = word.clone();
-                        }
-                    }
-                    None => notes.0.push((
-                        key,
-                        WordNote {
-                            word: word.clone(),
-                            kind: *kind,
-                            ipa: ipa.clone(),
-                            uses: 1,
-                            place: cue.place.clone(),
-                        },
-                    )),
-                }
-            }
-        }
-    }
-    notes.0.into_iter().map(|(_, n)| n).collect()
+    unclear: &[Vec<UnclearWord>],
+) -> Vec<Vec<Diagnostic>> {
+    let mut seen = HashSet::new();
+    let chapters = unclear.iter().enumerate().map(|(index, words)| {
+        let words = words.iter().filter(|_| in_scope(scope, index));
+        let first = words.filter(|one| seen.insert(lower_first(&one.word)));
+        first.map(|one| one.warning.clone()).collect()
+    });
+    chapters.collect()
 }
 
 /// The findings `own` of a video and those of each of its chapters, each one time. One that more than one chapter has, such as
@@ -227,11 +190,16 @@ fn spoken_card(script: &[Vec<ScriptCue>], chapter: u32) -> bool {
 }
 
 /// The model of a check of `chapters` of the video `o`. A chapter with a `part` has the items of those paragraphs. Its errors
-/// are all there, because one of them can stop the time of the whole chapter. The warnings and the notes of its other
+/// are all there, because one of them can stop the time of the whole chapter. The warnings of its other
 /// paragraphs are not.
 pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVideo {
-    let notes = word_notes(&o.script, o.scope.as_deref(), &o.unclear);
-    let found = chapters.iter().map(|c| chapter_findings(c, o.open_moves_are_errors)).collect();
+    let mut sounds = sound_warnings(o.scope.as_deref(), &o.unclear);
+    let found = |c: &CheckedChapter| {
+        let mut found = chapter_findings(c, o.open_moves_are_errors);
+        found.extend(sounds.get_mut(c.number as usize).map(std::mem::take).unwrap_or_default());
+        found
+    };
+    let found = chapters.iter().map(found).collect();
     let (own, found) = each_once(o.findings.clone(), found);
     let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
@@ -241,8 +209,8 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             .map(|v| VideoLength { seconds: v.end.seconds, intro: v.chapters[0].end.seconds }),
         ..CheckedVideo::of_findings(o.local_id.clone(), own)
     };
-    // Each chapter, with the timeline items its findings and notes go to.
-    let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
+    // Each chapter, with the timeline items its findings go to.
+    let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>)> = vec![];
     for (i, (c, findings)) in chapters.iter().zip(found).enumerate() {
         let items =
             c.text.as_ref().map_or(vec![], |text| items::timeline(c.timeline.as_ref(), text));
@@ -262,7 +230,6 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             start: whole.as_ref().map(|v| v.chapters[i].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],
-            notes: vec![],
             items: items.iter().map(checked_item).collect(),
             pace: c.pace.as_ref().filter(|_| c.part.is_none()).cloned(),
             line: c.part.as_ref().map(|part| part.line),
@@ -278,33 +245,9 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
                 _ => chapter.findings.push(d),
             }
         }
-        built.push((chapter, items, text.and_then(|t| t.place.clone())));
+        built.push((chapter, items));
     }
-    for note in notes {
-        // A word with no place is one of the title.
-        let Some(at) = &note.place else {
-            let intro = built.iter_mut().find(|(chapter, ..)| chapter.number == 0);
-            intro.map_or(&mut video.notes, |(chapter, ..)| &mut chapter.notes).push(note);
-            continue;
-        };
-        let owner = {
-            let same = |p: &Location| p.file == at.file && p.line == at.line;
-            built.iter_mut().find_map(|(chapter, items, place)| {
-                if place.as_ref().is_some_and(same) {
-                    return Some(&mut chapter.notes);
-                }
-                let at = items.iter().position(|r| {
-                    matches!(r.kind, ItemKind::Paragraph) && r.place.as_ref().is_some_and(same)
-                })?;
-                Some(&mut chapter.items[at].unclear)
-            })
-        };
-        match owner {
-            Some(list) => list.push(note),
-            None => video.notes.push(note),
-        }
-    }
-    for ((mut chapter, items, _), c) in built.into_iter().zip(&chapters) {
+    for ((mut chapter, items), c) in built.into_iter().zip(&chapters) {
         if let Some(part) = &c.part {
             let items = chapter.items.into_iter().zip(paragraphs_of(&items));
             let asked = items.filter(|(_, paragraph)| part.paragraphs.contains(paragraph));

@@ -77,13 +77,14 @@ export default AulaChapter({
           .nextTo(slotA.capLine(), m.LEFT, { buff: 0.15 });
         s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel));
       }),
-      say`two hundred and fifty thousand dollars. The limit applied per depositor,`,
-      show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red``25%`((s) => {
+      say`two hundred and fifty thousand dollars.`,
+      show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red``40%`((s) => {
         balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.95, FLOOR + 225 * U]);
         s.play(m.FadeIn(balance));
         const filled = slotA.contents([[450, "new"]]);
         s.play(m.Transform(balance, filled));
       }),
+      say`The limit applied per depositor,`,
       say`per insured bank, per`,
       show`a Bank B slot appears beside it with its own cap line at the same height``25%`((s) => {
         slotB = slot(0.9, 1.6);
@@ -207,13 +208,14 @@ export default AulaChapter({
       show`the twenty pieces settle, one in each slot``25%`((s) => {
         s.play(m.FadeOut(net), m.FadeOut(netLabel));
       }),
-      say`each under that bank's own limit. The money spreads out,`,
-      show`every slot's own cap line shows, each piece sitting just under it, teal``25%`((s) => {
+      say`each under that bank's own limit.`,
+      show`every slot's own cap line shows, each piece sitting just under it, teal``35%`((s) => {
         s.play(
           slots.map((sl) => sl.capLine().animate.setOpacity(1)),
           pieces.animate.setColor(kit.ASSET),
         );
       }),
+      say`The money spreads out,`,
       say`and no bank's limit rises.`,
       show`a level line across all twenty cap lines stays flat as the network lines fade``25%`((s) => {
         const levels = m.VGroup(
@@ -319,8 +321,8 @@ export default AulaChapter({
           }
         },
       ),
-      say`Regulators closed it on the tenth of March. A Federal Reserve review later named`,
-      show`a violet regulator box draws a bar across the top of both columns, shutting the bank``25%`((s) => {
+      say`Regulators closed it on the tenth of March.`,
+      show`a violet regulator box draws a bar across the top of both columns, shutting the bank``40%`((s) => {
         sheet.block("cash").submobjects[2].setOpacity(0); // the emptied slice's name goes with it
         // The regulators' bar is drawn from their box across both columns, just above
         // them: a lid shutting the bank.
@@ -334,6 +336,7 @@ export default AulaChapter({
         s.play(m.FadeIn(regulators));
         s.play(m.GrowFromEdge(lid, m.RIGHT));
       }),
+      say`A Federal Reserve review later named`,
       say`interest-rate and liquidity risks, and`,
       show`a small rate line climbs beside the bank, next to its emptied cash slice``25%`((s) => {
         s.play(m.FadeOut(regulators));
@@ -417,8 +420,8 @@ export default AulaChapter({
       ),
 
       paragraph`the rescue covered one bank; other banks still have the same cap line.`({ sources: [NOTES] }),
-      say`That rescue covered one failed bank. It did not create an ordinary right to`,
-      show`SVB slides left; three other bank slots appear with their cap lines at $250,000``25%`((s) => {
+      say`That rescue covered one failed bank.`,
+      show`SVB slides left; three other bank slots appear with their cap lines at $250,000``45%`((s) => {
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);
         others = [2.6, 4.1, 5.6].map((x) => kit.Slot(x, -2.8, 250, 0.006, { width: 1 }));
         held = others.map((o, i) => o.contents([[[180, 200, 160][i], "new"]]));
@@ -434,6 +437,7 @@ export default AulaChapter({
           m.FadeIn(cap3),
         );
       }),
+      say`It did not create an ordinary right to`,
       say`unlimited insurance anywhere else.`,
       show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier``25%`(
         (s) => {

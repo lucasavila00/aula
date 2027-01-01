@@ -1,7 +1,7 @@
 {
   "name": "findings",
   "errors": 28,
-  "warnings": 4,
+  "warnings": 8,
   "findings": [
     {
       "localId": "errors",
@@ -82,6 +82,34 @@
       },
       "stack": [],
       "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
+      "related": []
+    },
+    {
+      "localId": "errors",
+      "severity": "warning",
+      "code": "sound-unclear",
+      "message": "\"lead\": aula is not sure how it sounds here: pronounce(\"lead\", { ipa: \"ˈlɛd\" })",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
+      "related": []
+    },
+    {
+      "localId": "errors",
+      "severity": "warning",
+      "code": "sound-unclear",
+      "message": "\"GB\": aula does not know it, and guesses how it sounds: pronounce(\"GB\", { ipa: \"ˌdʒiːˈbiː\" })",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
       "related": []
     },
     {
@@ -310,6 +338,34 @@
     },
     {
       "localId": "notes",
+      "severity": "warning",
+      "code": "sound-unclear",
+      "message": "\"Vrelkin\": aula does not know it, and guesses how it sounds: pronounce(\"Vrelkin\", { ipa: \"ˈvɹɛlkɪn\" })",
+      "location": {
+        "file": "notes/words.ts",
+        "line": 12,
+        "col": 5
+      },
+      "stack": [],
+      "hint": "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
+      "related": []
+    },
+    {
+      "localId": "notes",
+      "severity": "warning",
+      "code": "sound-unclear",
+      "message": "\"GB\": aula does not know it, and guesses how it sounds: pronounce(\"GB\", { ipa: \"ˌdʒiːˈbiː\" })",
+      "location": {
+        "file": "notes/words.ts",
+        "line": 17,
+        "col": 5
+      },
+      "stack": [],
+      "hint": "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon",
+      "related": []
+    },
+    {
+      "localId": "notes",
       "severity": "error",
       "code": "test-missing-glyph",
       "message": "no glyph for 日本: ok 日本",
@@ -470,56 +526,6 @@
       "stack": [],
       "hint": "give a rule in the theme, or correct the id",
       "related": []
-    }
-  ],
-  "notes": [
-    {
-      "localId": "errors",
-      "word": "lead",
-      "kind": "unsure",
-      "ipa": "ˈlɛd",
-      "uses": 1,
-      "place": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
-      }
-    },
-    {
-      "localId": "errors",
-      "word": "GB",
-      "kind": "unknown",
-      "ipa": "ˌdʒiːˈbiː",
-      "uses": 1,
-      "place": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
-      }
-    },
-    {
-      "localId": "notes",
-      "word": "Vrelkin",
-      "kind": "unknown",
-      "ipa": "ˈvɹɛlkɪn",
-      "uses": 2,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 10,
-        "col": 5
-      }
-    },
-    {
-      "localId": "notes",
-      "word": "GB",
-      "kind": "unknown",
-      "ipa": "ˌdʒiːˈbiː",
-      "uses": 1,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 16,
-        "col": 5
-      }
     }
   ]
 }

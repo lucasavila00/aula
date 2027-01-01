@@ -10,9 +10,7 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{
-    CLAUSE, CLOSING, FINAL, OPENING, ends, has_number, is_short_word, plain, starts_sentence,
-};
+use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING, ends, plain};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
@@ -85,8 +83,8 @@ pub(crate) const FORMS: &[Form] = &[
     form("year with a prefix", r"(?P<w>{YEAR_PREFIX})-(?P<n>{Y})", ALL, prefixed_year, (English, "mid-1990", "mid nineteen ninety")),
     form("decade", r"(?:(?P<w>mid|early|late)-)?(?P<n>1[0-9]{2}0|20[0-9]0)s", EN, decade, (English, "1990s", "nineteen nineties")),
     form("decade", r"(?P<w>(?:mid|early|late)-|['’‘])(?P<n>[1-9]0)s", EN, decade, (English, "’90s", "nineties")),
-    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?P<mark> ?h| ?[ap]\. ?m\.)?", PT_ES, time, (Spanish, "9:30 h", "nueve y treinta")),
-    form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
+    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?P<mark> ?h| ?(?:am|pm|AM|PM))?", PT_ES, time, (Spanish, "9:30 h", "nueve y treinta")),
+    form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
     form(WORDS, r"{W}(?:{PAUSE}{W})*-?", ALL, words, (English, "well-known", "well-known")),
@@ -96,14 +94,13 @@ pub(crate) const FORMS: &[Form] = &[
     form("compound", r"(?P<w>{W})-(?P<n>[0-9]{1,2})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "mid-19th-century", "mid nineteenth century")),
     form("version", r"(?P<v>v?)(?P<n>[0-9]{1,2}(?:\.[0-9]{1,3}){0,3})", ALL, version, (English, "v1.4", "version one point four")),
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
-    form("initials", r"(?:[A-Z]\.)+[A-Z]\.", ALL, initials, (English, "U.S. law", "U S law")),
     form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "R&D", "R and D")),
-    form("abbreviation", r"{ABBREVIATION}", ALL, abbreviation, (English, "e.g. a cat", "for example a cat")),
+    form("abbreviation", r"{ABBREVIATION}", ALL, abbreviation, (English, "Mr Smith", "Mister Smith")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| Ok("número".into()), (Portuguese, "nº", "número")),
-    form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "pp. 5–7", "pages five to seven")),
+    form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
     form("Roman number", r"World War (?P<r>I{1,3})", EN, |found| { Ok(format!("World War {}", cardinal(found.part("r").len() as u64, English, Itself))) }, (English, "World War II", "World War two")),
-    form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°|núm\.) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
+    form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
     form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
 
@@ -179,10 +176,8 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{MONTH}", months),
         ("{SHORT_MONTH}", alternatives(short.iter().map(String::as_str))),
         ("{YEAR_PREFIX}", alternatives(facts.prefixes_of_year.split(' '))),
-        (
-            "{ABBREVIATION}",
-            first(&[facts.abbreviations, facts.last_abbreviations, facts.titles].concat()),
-        ),
+        ("{ABBREVIATION}", first(facts.abbreviations)),
+        ("{SHORT_WORD}", first(facts.short_words)),
         ("{LABEL}", first(facts.labels)),
         ("{LAW}", with_capitals(LAWS.split_whitespace().collect())),
         (
@@ -255,14 +250,6 @@ impl<'a> Found<'a> {
     pub(crate) fn word_before(&self) -> &'a str {
         let word = self.word(-1);
         if ends(word) { "" } else { plain(word) }
-    }
-
-    /// The point of the abbreviation is also the end of its sentence: "Vive en EE. UU."
-    pub(crate) fn ends_sentence(&self) -> bool {
-        let next = self.next();
-        self.text.ends_with('.')
-            && self.trail.is_empty()
-            && (next.is_empty() || starts_sentence(next) && !is_short_word(self.text, next))
     }
 
     fn number(&self, name: &str) -> Result<Number, No> {
@@ -404,6 +391,7 @@ fn words(found: &Found<'_>) -> Result<String, No> {
     };
     let is_short = |part: &str| {
         facts.abbreviation(part).is_some()
+            || find(facts.short_words, part).is_some()
             || part == "St"
             || part == "Dr" && facts.language == English
     };
@@ -1055,7 +1043,7 @@ fn decade(found: &Found<'_>) -> Result<String, No> {
 }
 
 fn english_time(found: &Found<'_>) -> Result<String, No> {
-    let half = found.part("half").replace('.', "").to_uppercase();
+    let half = found.part("half").to_uppercase();
     let number = |name| found.part(name).parse::<u64>().unwrap_or(0);
     let words = |number| cardinal(number, English, Itself);
     let hours = words(number("h"));
@@ -1066,13 +1054,15 @@ fn english_time(found: &Found<'_>) -> Result<String, No> {
     })
 }
 
-/// `9:30 h`, and `9:30 a.m.` in Spanish. `9:30` alone is also a ratio, a score or a verse.
+/// `9:30 h`, and `9:30 am` in Spanish. `9:30` alone is also a ratio, a score or a verse.
 fn time(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
     let half = match found.part("mark").trim_start() {
         "" => return Err(OtherForm),
         "h" => String::new(),
-        half => format!(" {}", facts.abbreviation(half).ok_or(OtherForm)?),
+        _ if facts.language != Spanish => return Err(OtherForm),
+        "am" | "AM" => " a eme".to_string(),
+        _ => " pe eme".to_string(),
     };
     let one = |hour: &str, minutes: &str| {
         let (hour, minutes): (u64, u64) = (hour.parse().unwrap_or(0), minutes.parse().unwrap_or(0));
@@ -1173,16 +1163,12 @@ fn version(found: &Found<'_>) -> Result<String, No> {
 
 fn dotted(found: &Found<'_>) -> Result<String, No> {
     let long = found.text.split(|c: char| !c.is_ascii_digit()).any(|digits| digits.len() > 2);
-    if long || found.facts.abbreviation(found.text).is_some() {
+    if long {
         return Err(OtherForm);
     }
     let parts: Vec<_> =
         found.text.split('.').map(|part| with_numbers(part, found.facts.language)).collect();
     Ok(parts.join(&format!(" {} ", found.facts.dot)).trim_start().to_string())
-}
-
-fn initials(found: &Found<'_>) -> Result<String, No> {
-    Ok(found.text.trim_end_matches('.').replace('.', " "))
 }
 
 fn and(found: &Found<'_>) -> Result<String, No> {
@@ -1196,50 +1182,36 @@ fn greek(found: &Found<'_>) -> Result<String, No> {
 }
 
 fn abbreviation(found: &Found<'_>) -> Result<String, No> {
-    let title = || {
-        let name = plain(found.next()).starts_with(char::is_uppercase);
-        find(found.facts.titles, found.text).filter(|_| name)
-    };
-    Ok(found.facts.abbreviation(found.text).or_else(title).ok_or(OtherForm)?.to_string())
+    Ok(found.facts.abbreviation(found.text).ok_or(OtherForm)?.to_string())
+}
+
+/// What to write for `Inc.`
+pub(crate) fn short_word(found: &Found<'_>) -> Vec<String> {
+    find(found.facts.short_words, found.text).map(str::to_owned).into_iter().collect()
+}
+
+/// What to write for `U.S.`
+pub(crate) fn initials(found: &Found<'_>) -> Vec<String> {
+    vec![found.text.replace('.', "")]
 }
 
 fn label(found: &Found<'_>) -> Result<String, No> {
-    let (facts, label, text) = (found.facts, found.part("label"), found.part("n"));
-    let noun = find(facts.labels, label).ok_or(OtherForm)?;
-    let about = matches!(label, "c." | "ca.");
+    let (facts, text) = (found.facts, found.part("n"));
+    let noun = find(facts.labels, found.part("label")).ok_or(OtherForm)?;
     let second = found.part("n2");
     if let Some(value) = roman(text) {
-        if !second.is_empty() || about {
-            return Err(OtherForm);
-        }
-        if facts.language == English && text == "I" && label.ends_with('.') {
-            return Err(if has_number(label, text) {
-                No::Unclear(unclear::label_before_i(noun))
-            } else {
-                OtherForm
-            });
-        }
-        // `p. C` is the page C or 100.
-        let numbered = matches!(label, "s." | "séc." | "cap." | "Cap." | "vol." | "Vol." | "inc.");
-        if text.len() == 1 && !numbered {
-            return unclear::ROMAN_LETTER.refuse(facts.language);
-        }
-        return Ok(format!("{noun} {}", cardinal(value, facts.language, Itself)));
+        return if !second.is_empty() {
+            Err(OtherForm)
+        } else if text.len() == 1 {
+            unclear::ROMAN_LETTER.refuse(facts.language)
+        } else {
+            Ok(format!("{noun} {}", cardinal(value, facts.language, Itself)))
+        };
     }
-    if label == "s."
-        || !text.starts_with(|c: char| c.is_ascii_digit())
-        || about && !matches!(text.len(), 3 | 4)
-    {
+    if !text.starts_with(|c: char| c.is_ascii_digit()) {
         return Err(OtherForm);
     }
     let first = found.number("n")?;
-    if about {
-        return if second.is_empty() {
-            Ok(format!("{noun} {}", first.year(facts, Itself)))
-        } else {
-            Err(OtherForm)
-        };
-    }
     if !found.part("o").is_empty() {
         let small = first.decimals.is_none()
             && (1..1000).contains(&first.whole)

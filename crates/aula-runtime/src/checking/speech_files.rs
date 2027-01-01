@@ -324,15 +324,17 @@ pub(super) fn of_phrase(
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
         };
         let language = language_of(&voices.all)?;
-        let sentences = sentences_of(&phrase, &[], &Lexicon::default(), language, Source::Say)
-            .map_err(|mut problem| {
-                // The phrase is one of a video that a person writes. A word that no rule reads has the error of a `say`.
-                if problem.code.is_some() {
-                    return problem;
-                }
-                problem.message = format!("--text: {}", problem.message);
-                problem.code("wrong-argument")
-            })?;
+        let sentences =
+            sentences_of(&[&phrase], &[], &Lexicon::default(), language, Source::Heading).map_err(
+                |mut problem| {
+                    // The phrase is one of a video that a person writes. A word that no rule reads has the error of a heading.
+                    if problem.code.is_some() {
+                        return problem;
+                    }
+                    problem.message = format!("--text: {}", problem.message);
+                    problem.code("wrong-argument")
+                },
+            )?;
         let mut used = HashSet::new();
         let line = |sentence| Line { file: file_name(None, "text", &mut used), sentence };
         let lines = sentences.into_iter().map(line).collect();

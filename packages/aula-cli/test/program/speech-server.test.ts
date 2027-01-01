@@ -23,10 +23,8 @@ async function speaking(voice: string) {
   // Two short sentences: an export draws and encodes each frame of the video.
   const chapter = path.join(cwd, "a-cup-shrinks.ts");
   const text = await fs.readFile(chapter, "utf8");
-  await fs.writeFile(
-    chapter,
-    text.replace("A cup appears and waits. Then it shrinks to the upper right.", "Look. Go."),
-  );
+  const short = text.replace("A cup appears and waits.", "Look.").replace("Then it shrinks to the upper right.", "Go.");
+  await fs.writeFile(chapter, short);
   await fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${voice}" } };\n`);
   const out = temp.at("out");
   const AULA_CACHE = await newCache(temp.at("cache"));
@@ -146,7 +144,7 @@ test(
       "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0021.wav  a-cup-shrinks.ts:21  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0028.wav  a-cup-shrinks.ts:28  0.7 s  Look.
-      <out>/a-cup-shrinks/L0028-2.wav  a-cup-shrinks.ts:28  0.5 s  Go.
+      <out>/a-cup-shrinks/L0036.wav  a-cup-shrinks.ts:36  0.5 s  Go.
       <out>/index.html
       4 new sentences, $0.02
       "
@@ -154,7 +152,7 @@ test(
     expect(spoken.asked).toHaveLength(5);
     const wavs = [...files].filter(([file]) => file.endsWith(".wav"));
     expect(wavs.map(([file]) => file).toSorted()).toEqual(
-      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "intro/title.wav"].toSorted(),
+      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0036.wav", "intro/title.wav"].toSorted(),
     );
     for (const [, wav] of wavs) expect(wav.readUInt32LE(24)).toBe(48_000);
     // Each sentence is in the asset cache, by the name that a build and an export look for.
@@ -173,7 +171,7 @@ const both = (...files: string[]) =>
   [SERVER_VOICE, "aula/george"].flatMap((voice) => files.map((file) => `${voice}/${file}.wav`)).toSorted();
 
 test(
-  "speak does not wait for a move, and speaks the sentences of a line in each voice",
+  "speak does not wait for a move, and speaks the sentence of a line in each voice",
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
@@ -181,7 +179,7 @@ test(
     const text = await fs.readFile(chapter, "utf8");
     // An open move, which is an error of `aula check`, and a cue in the middle of a sentence.
     const [before, after] = [text.indexOf("    say`"), text.indexOf("  ],\n});")];
-    const moves = "    say`Look. A cup`,\n    show`it grows``50%`,\n    say`waits here. Go.`,\n";
+    const moves = "    say`Look.`,\n    say`A cup`,\n    show`it grows``50%`,\n    say`waits here.`,\n    say`Go.`,\n";
     await fs.writeFile(chapter, text.slice(0, before) + moves + text.slice(after));
     const line = (part: string) => `1:${String((text.slice(0, before) + moves).split(part)[0]?.split("\n").length)}`;
     const voices = ["--narrator", SERVER_VOICE, "--narrator", "aula/george"];
@@ -189,13 +187,12 @@ test(
     expect([first.code, first.stderr]).toEqual([0, ""]);
     const names = (ran: typeof first) => [...ran.files.keys()].filter((file) => file.endsWith(".wav")).toSorted();
     const L = (at: string) => `L${line(at).slice(2).padStart(4, "0")}`;
-    expect(names(first)).toEqual(both(L("Look."), `${L("Look.")}-2`));
-    // The sentence starts on the line before: it is spoken whole, and has the same name.
+    expect(names(first)).toEqual(both(L("Look.")));
+    // The sentence starts before the move: it is spoken whole, and has the name of its first line.
     const second = await made.speak(made.url, line("waits"), "--video", SHORT, ...voices);
     expect([second.code, second.stderr]).toEqual([0, ""]);
-    expect(names(second)).toEqual(both(`${L("Look.")}-2`, L("waits")));
+    expect(names(second)).toEqual(both(L("A cup`")));
     expect(second.stdout).toContain("  A cup waits here.\n");
-    // Only the sentence that is new.
     expect(second.asked).toHaveLength(2);
   },
 );
@@ -221,7 +218,7 @@ test(
     await changeChapter(chapter, 'import clip from "./no.mp4";\n', clip);
     const spoken = await made.speak(made.url, "1", "--video", SHORT);
     expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
-    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029-2.wav", "L0029.wav", "index.html"]);
+    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029.wav", "L0037.wav", "index.html"]);
     // A chapter whose text cannot be read, and one with a sentence that cannot be spoken, next to the good one.
     const source = await fs.readFile(chapter, "utf8");
     const other = (id: string, code: string) =>
@@ -240,7 +237,7 @@ test(
       "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0022.wav  a-cup-shrinks.ts:22  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.7 s  Look.
-      <out>/a-cup-shrinks/L0029-2.wav  a-cup-shrinks.ts:29  0.5 s  Go.
+      <out>/a-cup-shrinks/L0037.wav  a-cup-shrinks.ts:37  0.5 s  Go.
       <out>/index.html
       no-text.ts
         27:42 error[thrown]: no items
@@ -340,10 +337,10 @@ test(
   },
 );
 
-/** A chapter text with the sounds `sounds` for a name. */
-const says = (sounds: string) => `Look. In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
+/** A sentence with the sounds `sounds` for a name. */
+const says = (sounds: string) => `In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
 
-/** The request for its last sentence. The place counts the words after a number is a word, and the possessive is a part
+/** The request for it. The place counts the words after a number is a word, and the possessive is a part
  * of its word. */
 const request = (sounds: string) =>
   `{"voice":"acme/maeve","text":"In two days, ask Nguyen's team.","ipa":[{"word":5,"sounds":"${sounds}"}]}`;
@@ -356,9 +353,9 @@ test(
     const chapter = made.at("project/a-cup-shrinks.ts");
     const source = (await fs.readFile(chapter, "utf8")).replace("say, show", "pronounce, say, show");
     expect(source).toContain("pronounce, say, show");
-    /** The requests for the sentences with a word of `ipa`, after the chapter says `text`. */
+    /** The requests for the sentences with a word of `ipa`, after the last `say` of the chapter is `text`. */
     const asked = async (text: string) => {
-      await fs.writeFile(chapter, source.replace("Look. Go.", text));
+      await fs.writeFile(chapter, source.replace("Go.", text));
       const { code, stderr, asked: requests } = await made.build(made.url);
       expect([code, stderr]).toEqual([0, ""]);
       return requests.filter((one) => one.includes('"ipa":[{')).map((one) => one.slice(one.indexOf("{")));
@@ -368,7 +365,7 @@ test(
     // Other sounds are another sentence.
     expect(await asked(says("ˈnjuːən"))).toEqual([request("ˈnjuːənz")]);
     // A word of aula's own lexicon.
-    expect(await asked("Look. Read the JSON, then go.")).toEqual([
+    expect(await asked("Read the JSON, then go.")).toEqual([
       '{"voice":"acme/maeve","text":"Read the JSON, then go.","ipa":[{"word":3,"sounds":"ˈdʒeɪsən"}]}',
     ]);
   },
@@ -514,8 +511,8 @@ test(
               fix: give a voice that speaks en: aula/george, or a voice of a speech server
         1:142 error[voice-unknown]: theme.narration.prebuiltVoices: aula has no voice "aula/nobody"
         1:142 error[voice-language]: theme.narration.prebuiltVoices: "aula/dora-pt" speaks pt-BR, and the project is in en
-      one-frame-streak: 4 errors, 0 warnings, 0 notes
-      project: 1 video, 4 errors, 0 warnings, 0 notes
+      one-frame-streak: 4 errors, 0 warnings
+      project: 1 video, 4 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one-frame-streak
 
       # build
@@ -546,14 +543,14 @@ test(
         fix: give aula/george, or ask the person who runs the install to add the server of the voice to speechServers
 
       # build, with a server
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       aula.json
         1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
               fix: give a voice that speaks en: aula/george, acme/maeve
         1:142 error[voice-not-on-server]: theme.narration.prebuiltVoices: the server of --speech-server does not have the voice "acme/nobody"
 
       # export, with a server
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       aula.json
         1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
               fix: give a voice that speaks en: aula/george, acme/maeve
@@ -575,7 +572,7 @@ test(
       error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
 
       # export --narrator
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       error[voice-language]: --narrator: "acme/lia" speaks pt-BR, and the project is in en
       fix: give a voice that speaks en: aula/george, acme/maeve
       "
@@ -664,17 +661,17 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
   await server[Symbol.asyncDispose]();
   errors.push(said(await made.export(made.url)));
   expect(errors.join("\n").replaceAll(server.url, "<server>")).toMatchInlineSnapshot(`
-    "project: 1 video, 0 errors, 0 warnings, 0 notes
+    "project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 404
     fix: ask for a new URL, then run the command again
     exit 1
@@ -683,7 +680,7 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: give the whole URL of the speech server, with http:// or https://
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: error sending request for url (<server>/…/voices): client error (Connect): tcp connect error: Connection refused (os error 111)
     fix: correct the speech server, or ask the person who runs it, then run the command again
     exit 1

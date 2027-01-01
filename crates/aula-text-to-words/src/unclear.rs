@@ -3,7 +3,6 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::{Facts, has};
 use crate::forms::{self, Found};
 
 /// Why a text has no words.
@@ -18,6 +17,8 @@ pub enum Why {
         /// What to write in its place.
         fix: String,
     },
+    /// Its last mark can end a sentence, and more text comes after it. A text is one sentence.
+    InnerEnd,
 }
 
 /// The answer of a row of the table that does not read the text.
@@ -106,7 +107,7 @@ refusals! {
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
     SAINT: "`St` is Saint or Street", [r#"write "Saint" or "Street""#, r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
     DOCTOR: "`Dr` is Doctor or Drive", [r#"write "Doctor" or "Drive""#, r#"write "doutor""#, r#"write "doctor""#];
-    NO: "it is the word \"no\" or \"number\"", [r#"write "No. 5" or "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
+    NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
     CROSS: "a cross between two numbers is \"times\" or \"by\"",
         [r#"write "three times four" for a product, or "three by four" for a size"#,
          r#"write "três vezes quatro" for a product, or "três por quatro" for a size"#,
@@ -118,7 +119,7 @@ refusals! {
     COLON: "a colon between numbers is a ratio, a score, a verse or a time",
         [r#"write a time as "9:30 am" or "nine thirty", and another meaning in words, for example "three to two""#,
          r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
-         r#"write a time as "9h30", "9:30 a.m." or "nueve y media", and another meaning in words, for example "tres a dos""#];
+         r#"write a time as "9h30", "9:30 am" or "nueve y media", and another meaning in words, for example "tres a dos""#];
     UNIT_LETTER: "it is a unit, or a letter or a word",
         [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bytes""#,
          r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bytes""#,
@@ -173,71 +174,11 @@ refusals! {
         [r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#];
+    SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
+        ["write the full word", "write the full word", "write the full word"];
     // Only English refuses it.
     YEAR_QUANTITY: "it is a year or a quantity",
         [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, "", ""];
-}
-
-/// The word that the messages give to start a sentence.
-fn starter(facts: &Facts) -> &'static str {
-    facts.starters.split(' ').next().unwrap_or_default()
-}
-
-/// A label of English before `I`, which is a number or the word "I": `vol. I`.
-pub(crate) fn label_before_i(noun: &str) -> Why {
-    Why::Unread {
-        reason: "`I` is the Roman number, or the word \"I\" of a new sentence".to_string(),
-        fix: format!(r#"write "{noun} 1", or "{noun}." when the sentence ends there"#),
-    }
-}
-
-/// The point of an abbreviation whose words are `said`.
-pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
-    let starter = starter(facts);
-    Why::Unread {
-        reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
-        fix: format!(
-            r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
-        ),
-    }
-}
-
-/// The points of initials: `U.S.`
-pub(crate) fn point_of_initials(letters: &[&str]) -> Why {
-    let (one, each) = (letters.concat(), letters.join(" "));
-    Why::Unread {
-        reason: "its last point belongs to the initials, or it also ends the sentence".to_string(),
-        fix: format!(
-            r#"write "{one}" ("{one}." when the sentence ends there), or "{each}" when the voice must say each letter"#
-        ),
-    }
-}
-
-/// The point of one letter, or of the letters of a name, before the word `name`.
-pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Why {
-    // With no point, these are read as a word: "A Smith".
-    let word = match facts.language {
-        English => "A",
-        Portuguese => "E O",
-        Spanish => "Y",
-    };
-    let starter = starter(facts);
-    let plain = [letters, name.as_slice()].concat().join(" ");
-    let last = letters.last().copied().unwrap_or_default();
-    let end = format!(
-        r#"when the sentence ends at "{last}", put a word after the letter, or start the next sentence with a word such as "{starter}""#
-    );
-    let fix = if name.is_none() && letters.len() == 1 {
-        end
-    } else if has(word, letters[0]) {
-        format!("for a name, write the full name; {end}")
-    } else {
-        format!(r#"for a name, write "{plain}" or the full name; {end}"#)
-    };
-    Why::Unread {
-        reason: "the point after one letter belongs to a name, or it ends the sentence".to_string(),
-        fix,
-    }
 }
 
 /// A form that is not clear.
@@ -245,7 +186,7 @@ pub(crate) struct Refused {
     pub(crate) pattern: &'static str,
     pub(crate) languages: &'static [Language],
     pub(crate) refusal: Refusal,
-    /// All the readings of the text. With fewer than two, the message is that of `refusal`.
+    /// All the readings of the text. With none, the message is that of `refusal`. With one, it says to write that one.
     pub(crate) readings: fn(&Found<'_>) -> Vec<String>,
     /// Some written examples, with spaces between them when they are one word.
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
@@ -287,7 +228,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"St\.?", ALL, SAINT, "St.").with(forms::saint_or_street),
     refused(r"Dr\.?", &[English], DOCTOR, "Dr.")
         .with(|_| vec!["Doctor".to_owned(), "Drive".to_owned()]),
-    refused(r"(?:No|no\.) {N}", &[English], NO, "No 5"),
+    refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4").with(forms::times_or_by),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
@@ -299,5 +240,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
+    refused(r"{SHORT_WORD}", ALL, SHORT_WORD, "etc.").with(forms::short_word),
+    refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").with(forms::initials),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];

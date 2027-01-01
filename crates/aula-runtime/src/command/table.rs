@@ -218,7 +218,7 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",
         description: concat!(
-            "The video as text, for the agent: the metaphor and ambient motion of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the notes, the pace, and the count line of check. ",
+            "The video as text, for the agent: the metaphor and ambient motion of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the pace, and the count line of check. ",
             one_video!()
         ),
     },

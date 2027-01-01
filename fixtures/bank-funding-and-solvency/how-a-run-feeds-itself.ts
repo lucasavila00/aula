@@ -189,10 +189,11 @@ export default AulaChapter({
       paragraph`a few wealthy clients can drain a bank without any mass panic, and they bring others along.`({
         sources: [NOTES],
       }),
-      say`In mid-March twenty twenty-three, the host turned to Credit Suisse. He pointed out that`,
-      show`the bank name sets; the balance sheet appears with a tall cash slice``25%`((s) => {
+      say`In mid-March twenty twenty-three, the host turned to Credit Suisse.`,
+      show`the bank name sets; the balance sheet appears with a tall cash slice``30%`((s) => {
         s.play(m.FadeIn(sheet), m.FadeIn(cs));
       }),
+      say`He pointed out that`,
       say`a bank serving wealthy clients does not need a mass panic.`,
       show`the deposits block splits into a dozen thick slabs, each roped to a large depositor figure; a thin strip at the bottom ropes to a still crowd of small figures``25%`(
         (s) => {
@@ -240,8 +241,8 @@ export default AulaChapter({
       ),
       say`the deposits shrink by an equal amount.`,
       show`the gaps in the right column close; both columns are now shorter by the same amount``25%`(() => {}),
-      say`Watch the cushion. It rides down, but it keeps its thickness.`,
-      show`a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly``25%`(
+      say`Watch the cushion.`,
+      show`a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly``55%`(
         (s) => {
           bar = sheet.cushionRuler(0.35, kit.EQUITY);
           s.play(m.FadeIn(bar));
@@ -257,6 +258,7 @@ export default AulaChapter({
           tidy(s, leaving);
         },
       ),
+      say`It rides down, but it keeps its thickness.`,
       say`What runs out first is cash.`,
       show`one more slab leaves with its figure and the cash slice thins to a sliver``25%`((s) => {
         [anims, leaving] = depart(
@@ -312,8 +314,8 @@ export default AulaChapter({
         lossLabel = m.Text("loss", { fontSize: 28, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
         s.play(m.FadeIn(lossLabel));
       }),
-      say`it comes straight out of the cushion. A thinner cushion frightens more depositors, so`,
-      show`the red piece flies to the cushion, which thins by exactly that amount``25%`((s) => {
+      say`it comes straight out of the cushion.`,
+      show`the red piece flies to the cushion, which thins by exactly that amount``45%`((s) => {
         const [, e1] = sheet.span("equity");
         const sliceTop: m.Point = [right, e1 - 3 * UNIT];
         // Over the top of both columns, then down into the cap: never across the cash.
@@ -327,6 +329,7 @@ export default AulaChapter({
         );
         s.remove(red);
       }),
+      say`A thinner cushion frightens more depositors, so`,
       say`the loop turns faster.`,
       show`as the cushion thins, the figures nearest it turn and leave at once with their slabs, faster than before; the cash slice drops with them and the next loan block heads to the market``25%`(
         (s) => {
@@ -339,8 +342,8 @@ export default AulaChapter({
       paragraph`isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.`(
         { sources: [NOTES] },
       ),
-      say`The host's second point was isolation. He reported that rivals`,
-      show`the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column``25%`(
+      say`The host's second point was isolation.`,
+      show`the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column``35%`(
         (s) => {
           rivals = rivalsBoxes();
           boxes = m.VGroup(...rivals.submobjects.map((r) => r.submobjects[0]));
@@ -350,6 +353,7 @@ export default AulaChapter({
           s.play(m.FadeIn(cs), m.FadeIn(boxes), m.FadeIn(lines));
         },
       ),
+      say`He reported that rivals`,
       say`were limiting their dealings with Credit Suisse, among them Deutsche Bank and Société Générale.`,
       show`the boxes take their names (Deutsche Bank, SocGen) and pull back, narrowing their pipes``25%`((s) => {
         const narrowed = rivalPipes(sheet, boxes.submobjects, 3, 0.5);
@@ -397,10 +401,11 @@ export default AulaChapter({
           s.add(flow);
         },
       ),
-      say`stop the forced sales. But it`,
-      show`the loan block halfway to the market slides back into the column``25%`((s) => {
+      say`stop the forced sales.`,
+      show`the loan block halfway to the market slides back into the column``30%`((s) => {
         s.play(shifted(sheet.block("_l1"), m.mul(m.LEFT, 0.6)).setRateFunc(m.thereAndBack));
       }),
+      say`But it`,
       say`cannot repair the loss already taken, or`,
       show`the cushion stays at its thinned height; a ruler shows the missing piece still missing``25%`((s) => {
         const [ey0, ey1] = sheet.span("equity");
@@ -446,8 +451,8 @@ export default AulaChapter({
       }),
 
       paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
-      say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
-      show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``25%`(
+      say`A strong capital figure does not settle this.`,
+      show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``55%`(
         (s) => {
           for (const [key, block] of gone) {
             sheet.attach(key, block);
@@ -494,18 +499,20 @@ export default AulaChapter({
           );
         },
       ),
+      say`In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       say`thirteen and a half percent.`,
       show`a 13.5% tag attaches beside the cushion``25%`((s) => {
         [eb, et] = sheet.span("equity");
         ratio = m.Text("13.5%", { fontSize: 28, color: kit.EQUITY, weight: m.BOLD }).moveTo([right, et + 0.3]);
         s.play(m.FadeIn(ratio));
       }),
-      say`A ratio measures the cushion. It does not show`,
-      show`a ruler measures the cushion's thickness``25%`((s) => {
+      say`A ratio measures the cushion.`,
+      show`a ruler measures the cushion's thickness``35%`((s) => {
         const measure = kit.ruler(eb, et, right + w + 0.3, kit.EQUITY, 0.14);
         s.play(m.FadeIn(measure));
         tagged = m.VGroup(measure, ratio);
       }),
+      say`It does not show`,
       say`today's cash, or`,
       show`depositor figures pull slabs and the cash slice drains toward zero; the cushion and its ruler do not move``25%`(
         (s) => {

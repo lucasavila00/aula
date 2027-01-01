@@ -414,12 +414,12 @@ fn given(word: &str, front_end: FrontEnd) -> Option<Said> {
     sounds.map(place)
 }
 
-/// What is said for each of `words`, the written words of a cue. A form of more than one written word has its words in
+/// What is said for each of `words`, the written words of a sentence. A form of more than one written word has its words in
 /// [`shared`] places.
 ///
 /// # Errors
 ///
-/// The parts of the cue with no clear words, each with the number of its first written word.
+/// The parts of the sentence with no clear words, each with the number of its first written word.
 fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(usize, Unclear)>> {
     let mut out: Vec<Said> = Vec::with_capacity(words.len());
     let mut text = String::new();
@@ -429,9 +429,9 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(usize, Un
         let start = text.len();
         text.push_str(said.as_ref().map_or(word, |said| &said.text));
         places.push(start..text.len());
-        if said.is_some() {
-            known.push(start..text.len());
-        }
+        // Only the word with the sounds is known: a mark after it is one of the sentence.
+        let sounds = said.iter().flat_map(|said| &said.sounds);
+        known.extend(sounds.map(|(place, _)| start + place.start..start + place.end));
         text.push(' ');
         out.push(said.unwrap_or_default());
     }
@@ -471,7 +471,7 @@ fn shared<'a>(said: &'a str, written: &[&str]) -> Vec<Vec<&'a str>> {
     out
 }
 
-/// The parts of `words`, the written words of a cue, that have no clear words, each with the number of its first written word.
+/// The parts of `words`, the written words of a sentence, that have no clear words, each with the number of its first written word.
 pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, Unclear)> {
     said(words, front_end).err().unwrap_or_default()
 }
@@ -590,7 +590,7 @@ pub(crate) fn written_words(text: &str) -> String {
     parts(text).into_iter().map(written).collect()
 }
 
-/// What a speech server gets for the written words of a cue.
+/// What a speech server gets for the written words of a sentence.
 #[derive(Default)]
 pub(crate) struct ServerText {
     /// What is said for each written word ([`shared`]).
@@ -600,7 +600,7 @@ pub(crate) struct ServerText {
     pub(crate) ipa: Vec<WordSounds>,
 }
 
-/// What a speech server gets for `words`, the written words of a cue: the same words as the voices of aula. A cue with a part
+/// What a speech server gets for `words`, the written words of a sentence: the same words as the voices of aula. A sentence with a part
 /// that is not clear has its written words: no voice gets it, because its script has the error.
 pub(crate) fn for_server(words: &[&str], front_end: FrontEnd) -> ServerText {
     let mut out = ServerText::default();
@@ -648,7 +648,7 @@ fn apart(text: &str, after: bool, before: bool) -> String {
     format!("{lead}{}{trail}", &text[first..last])
 }
 
-/// The words of a sentence that a program sends to a speech server, in the form of a cue: `text`, with the sounds `ipa`.
+/// The words of a text that a program sends to a speech server, in the form of a cue: `text`, with the sounds `ipa`.
 ///
 /// # Errors
 ///
@@ -976,8 +976,8 @@ mod server_tests {
     #[test]
     fn an_amount_of_two_words_is_read_in_one_piece() {
         let ipa = vec![(4, "ˈtʃaw".to_owned())];
-        let said = of("custa R$ 20. [Ciao](/ˈtʃaw/)", FrontEnd::Portuguese);
-        assert_eq!(said, ("custa||vinte reais.|Ciao".to_owned(), ipa.clone()));
+        let said = of("custa R$ 20, [Ciao](/ˈtʃaw/)", FrontEnd::Portuguese);
+        assert_eq!(said, ("custa||vinte reais,|Ciao".to_owned(), ipa.clone()));
         let said = of("cuesta US$ 20 [Ciao](/ˈtʃaw/)", FrontEnd::Spanish);
         assert_eq!(said, ("cuesta||veinte dólares|Ciao".to_owned(), ipa));
     }
@@ -1334,7 +1334,7 @@ mod tests {
 
     #[test]
     fn other_text_does_not_change() {
-        for text in ["It ends here.", "It ends here. Then it starts again...", "It's done!", ""] {
+        for text in ["It ends here.", "Then it starts again...", "It's done!", ""] {
             assert_eq!(apply(text), text);
         }
     }
