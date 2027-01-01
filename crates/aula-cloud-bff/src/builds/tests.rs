@@ -13,11 +13,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_contract::Refusal;
+use aula_cloud_git::CopyUrls;
 use aula_cloud_git::Push;
 use aula_cloud_git_build::cleaning::CloudLimits;
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::test_support as support;
-use aula_cloud_git_build::{CopyUrls, GitBuild, checks, cleaning, queue};
+use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::s2s::CommitsOf;

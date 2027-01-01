@@ -44,8 +44,7 @@ A test of `aula-cloud-bff` uses the two servers together in one process, so the 
 | Concept | Why it is here |
 | --- | --- |
 | `config` | The config file. A test makes one, and compares the example with that of the other server |
-| `CopyUrls` | Where GitHub and GitLab are. A test gives folders of bare repositories |
-| `GitBuild`, `router`, `serve`, `serve_until` | The server, its paths, and its life from the start to a signal |
+| `GitBuild`, `router`, `serve`, `serve_until` | The server, its paths, and its life from the start to a signal. It gets the places of GitHub and GitLab: a test gives folders of bare repositories |
 | `GitBuild::follow_git`, `follow`, `pushed`, `follow_settings`, `By`, `push_copies`, `checks`, `queue`, `cleaning`, `take_link_ids` | The parts that the server starts by itself. A test does one of them at a known moment |
 | `test_support`, only with its feature | A small project, with a false npm and a false speech server |
 

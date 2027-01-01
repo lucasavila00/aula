@@ -18,39 +18,17 @@ import { Part } from "./part.tsx";
 import { textOfRefusal } from "./refusals.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { StateBanner } from "./state-banner.tsx";
-import { COPY_HOSTS } from "./ui-catalog/copy-hosts.ts";
+import { COPY_HOSTS, KEY_WORDS, PUSH_WORDS } from "./ui-catalog/copy-hosts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
-/** The names on the pages of a host. The hosts have them in English. */
-const HOSTS = {
-  github: {
-    name: COPY_HOSTS.github,
-    Logo: GithubLogoIcon,
-    example: "acme/finance",
-    keys: { keys: "Deploy keys", add: "Add deploy key", write: "Allow write access" },
-    push: null,
-  },
-  gitlab: {
-    name: COPY_HOSTS.gitlab,
-    Logo: GitlabLogoIcon,
-    example: "acme/videos/finance",
-    keys: { keys: "Deploy keys", add: "Add new key", write: "Grant write permissions to this key" },
-    // GitLab protects `main` of each new project.
-    push: { rules: "Branch rules", main: "main", push: "Allowed to push and merge" },
-  },
-} as const satisfies Record<
-  CopyHost,
-  {
-    readonly name: string;
-    readonly Logo: Icon;
-    readonly example: string;
-    readonly keys: Readonly<Record<string, string>>;
-    readonly push: Readonly<Record<string, string>> | null;
-  }
->;
+const LOGOS = { github: GithubLogoIcon, gitlab: GitlabLogoIcon } as const satisfies Record<CopyHost, Icon>;
+/** The form of the name of a repository. */
+const EXAMPLES = {
+  github: "acme/finance",
+  gitlab: "acme/videos/finance",
+} as const satisfies Record<CopyHost, string>;
 
 type Props = {
-  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly strings: CloudStrings;
   readonly project: Pick<ProjectHead, "org" | "address">;
 };
@@ -64,15 +42,27 @@ function Names({ text, names }: { readonly text: string; readonly names: Readonl
   return <Filled text={text} parts={Object.fromEntries(bold)} />;
 }
 
+/** The button that had the focus is not there any more. */
+const takeFocus = (input: HTMLInputElement | null | undefined): void => input?.focus();
+
 /** The button **Copy to GitHub**, then the first step: the name of the repository. */
-function NewCopy({ capabilities, strings, project: { org, address }, host }: Props & { readonly host: CopyHost }) {
+function NewCopy({
+  capabilities,
+  strings,
+  project: { org, address },
+  host,
+}: Props & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly host: CopyHost;
+}) {
   const { url } = usePage();
   const make = useAction(capabilities, "/{org}/actions/copy/make", { org });
   const [open, setOpen] = useState(false);
   const [repository, setRepository] = useState("");
   const [error, setError] = useState<string | null | undefined>(null);
   const { copies } = strings;
-  const { name, Logo, example } = HOSTS[host];
+  const name = COPY_HOSTS[host];
+  const Logo = LOGOS[host];
   if (!open) {
     return (
       <div>
@@ -103,16 +93,16 @@ function NewCopy({ capabilities, strings, project: { org, address }, host }: Pro
       }}
     >
       <Input
+        ref={takeFocus}
         name="repository"
         label={fill(copies.repository, { host: name })}
-        placeholder={example}
+        placeholder={EXAMPLES[host]}
         value={repository}
         onChange={(event) => {
           setRepository(event.target.value);
           setError(null);
         }}
         readOnly={make.pending}
-        autoFocus
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
@@ -135,14 +125,16 @@ function Step({
   children,
 }: {
   readonly title: string;
-  readonly text?: ReactNode;
-  readonly children?: ReactNode;
+  readonly text?: ReactNode | null | undefined;
+  readonly children?: ReactNode | null | undefined;
 }) {
   return (
-    <li className="flex flex-col gap-2 pl-1">
-      <b className="font-semibold">{title}</b>
-      {text != null && <Text variant="secondary">{text}</Text>}
-      {children}
+    <li className="pl-1 font-semibold">
+      <div className="flex flex-col gap-2 font-normal">
+        <b className="font-semibold">{title}</b>
+        {text != null && <Text variant="secondary">{text}</Text>}
+        {children}
+      </div>
     </li>
   );
 }
@@ -157,10 +149,11 @@ function Steps({
   readonly copy: ProjectCopy;
   readonly copyNow: ReactNode;
 }) {
-  const { name, keys, push } = HOSTS[host];
+  const name = COPY_HOSTS[host];
+  const push = PUSH_WORDS[host];
   return (
     <ol className="m-0 flex list-decimal flex-col gap-5 pl-5">
-      <Step title={copies.addKey} text={<Names text={copies.addKeyHow[host]} names={keys} />}>
+      <Step title={copies.addKey} text={<Names text={copies.addKeyHow[host]} names={KEY_WORDS[host]} />}>
         <ClipboardText className="contain-inline-size" text={publicKey} labels={{ copyAction: copies.copyKey }} />
         <LinkButton
           variant="secondary"
@@ -181,7 +174,15 @@ function Steps({
 }
 
 /** What the last push did. */
-function CopyLine({ capabilities, strings, copy: { host, state } }: Omit<Props, "project"> & { copy: ProjectCopy }) {
+function CopyLine({
+  capabilities,
+  strings,
+  copy: { host, state },
+}: {
+  readonly capabilities: Capabilities<CalendarCapability>;
+  readonly strings: CloudStrings;
+  readonly copy: ProjectCopy;
+}) {
   const { copies } = strings;
   if (state.kind === "new") return null;
   if (state.kind === "waits") {
@@ -202,7 +203,7 @@ function CopyLine({ capabilities, strings, copy: { host, state } }: Omit<Props, 
   return (
     <>
       <StateBanner tone="error">
-        {fill(copies.refused, { host: HOSTS[host].name })} · {time}
+        {fill(copies.refused, { host: COPY_HOSTS[host] })} · {time}
       </StateBanner>
       <pre className="m-0 max-h-60 overflow-auto rounded-lg bg-kumo-tint p-3 font-mono text-[13px] leading-5 wrap-anywhere whitespace-pre-wrap">
         {state.output}
@@ -212,14 +213,23 @@ function CopyLine({ capabilities, strings, copy: { host, state } }: Omit<Props, 
 }
 
 /** A copy whose key is made. */
-function Copy({ capabilities, strings, project: { org, address }, copy }: Props & { readonly copy: ProjectCopy }) {
+function Copy({
+  capabilities,
+  strings,
+  project: { org, address },
+  copy,
+}: Props & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly copy: ProjectCopy;
+}) {
   const { url } = usePage();
   const push = useAction(capabilities, "/{org}/actions/copy/now", { org });
   const remove = useAction(capabilities, "/{org}/actions/copy/remove", { org });
   const [asks, setAsks] = useState(false);
   const { copies } = strings;
   const { host, repository, page, state, hasPassed } = copy;
-  const { name, Logo } = HOSTS[host];
+  const name = COPY_HOSTS[host];
+  const Logo = LOGOS[host];
   const body = { address, host, back: url };
   const copyNow = (
     <Button
@@ -234,12 +244,19 @@ function Copy({ capabilities, strings, project: { org, address }, copy }: Props 
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Logo size={20} aria-hidden="true" className="flex-none" />
-        <h3 className="m-0 min-w-0 flex-1 text-[14px] leading-5 font-medium">
-          <span className="sr-only">{name} </span>
-          <LinkButton variant="ghost" size="sm" href={page} external className="max-w-full">
+        <h3 className="m-0 flex-none text-[14px] leading-5 font-semibold">{name}</h3>
+        <div className="flex min-w-0 flex-1">
+          <LinkButton
+            variant="ghost"
+            size="sm"
+            href={page}
+            external
+            className="max-w-full min-w-0"
+            icon={<ArrowSquareOutIcon size={14} aria-hidden="true" className="flex-none" />}
+          >
             <span className="truncate">{repository}</span>
           </LinkButton>
-        </h3>
+        </div>
         <Button
           variant="secondary-destructive"
           size="sm"
@@ -269,18 +286,26 @@ function Copy({ capabilities, strings, project: { org, address }, copy }: Props 
 }
 
 /** The section Copies of the settings of a project. */
-export function Copies({ copies, ...props }: Props & { readonly copies: readonly ProjectCopy[] }) {
+export function Copies({
+  capabilities,
+  strings,
+  project,
+  copies,
+}: Props & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly copies: readonly ProjectCopy[];
+}) {
   const hosts = ["github", "gitlab"] as const satisfies readonly CopyHost[];
   return (
-    <Part title={props.strings.copies.title}>
+    <Part title={strings.copies.title}>
       {copies.some(({ state }) => state.kind === "waits") && <ReloadPage every="building" only={["copies"]} />}
       <div className="flex flex-col gap-4 [&>*+*]:border-t [&>*+*]:border-kumo-line [&>*+*]:pt-4">
         {hosts.map((host) => {
           const copy = copies.find((one) => one.host === host);
           return copy == null ? (
-            <NewCopy key={host} {...props} host={host} />
+            <NewCopy key={host} capabilities={capabilities} strings={strings} project={project} host={host} />
           ) : (
-            <Copy key={host} {...props} copy={copy} />
+            <Copy key={host} capabilities={capabilities} strings={strings} project={project} copy={copy} />
           );
         })}
       </div>
@@ -295,13 +320,13 @@ export function FailedCopies({
   project: { org, address },
   hosts,
   canRepair,
-}: Omit<Props, "capabilities"> & {
+}: Props & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly hosts: readonly CopyHost[];
   readonly canRepair: boolean;
 }) {
   return hosts.map((host) => {
-    const text = fill(strings.copies.notUpToDate, { host: HOSTS[host].name });
+    const text = fill(strings.copies.notUpToDate, { host: COPY_HOSTS[host] });
     return (
       <StateBanner key={host} tone="alert">
         {canRepair ? (

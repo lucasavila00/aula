@@ -4,8 +4,9 @@ use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use aula_cloud_git::CopyUrls;
 use aula_cloud_git_build::config::Config;
-use aula_cloud_git_build::{CopyUrls, GitBuild, serve};
+use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::Failure;
 use aula_diagnostic::causes;
 use cached_dag::machine;
