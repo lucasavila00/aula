@@ -24,8 +24,9 @@ These do not break the rule:
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.
 - How a text looks, and not what it means. The captions have proper subtitle breaks: lists of small words and the capitals of a name decide where a line breaks. No word, time or sound changes, so aula chooses no meaning. The author does not write captions, so there is nothing to ask.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
-- A behaviour that the reference of the API or Manim defines, such as an index of a slice that is larger than the text, as in Python.
-- An input that no author gives: a value that other code of aula makes, or a case that exists only in a comment or in a test.
+- A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.
+- A difference that no person can see or hear, such as a size that is rounded to a whole pixel.
+- An input that no author gives: a value that other code of aula makes, a case that exists only in a comment or in a test, or a file that somebody must write byte by byte.
 - A value that another part of aula refuses before or after this code, with an error that is clear.
 
 **Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."

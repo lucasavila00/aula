@@ -13,20 +13,23 @@ These break the rule, when the place gives the fact:
 - An export that no other thing of this kind has, and that is here only because a caller needs it.
   - **The fact:** the package that exists now and where the thing belongs, with the sentence of its README that shows it, and the paths of the files that use the thing. Or the search that shows that nobody uses it.
 - An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.
-  - **The fact:** the paths of the test files that use it, and the search in the full repository that finds no other file. Only for Rust: a lint checks TypeScript.
+  - **The fact, only for Rust:** the paths of the test files that use it, and the search in the full repository that finds no other file.
 - A thing that `## What it refuses` names, and that the package has.
-  - **The fact:** the sentence of `## What it refuses`, as a quote, and what the thing does that this sentence refuses.
+  - **The fact:** the sentence of `## What it refuses`, as a quote, what the thing does that this sentence refuses, and why the reason in that sentence is true for it. The same word is not enough: the path of a file is not a path of HTTP.
 - A type, a list or a rule that another package has too.
-  - **The fact:** the path and the line of the other definition. The other one has another name or other fields: a lint checks the same name.
+  - **The fact:** the path and the line of the other definition, which has another name, and a change of one that needs the same change of the other. Without it, the two are the same only by chance.
 
 These do not break the rule:
 
 - An export with one caller, when a thing of this kind has it. A renderer gives the pixels of a frame, also when only one program asks for them.
 - An export that the code of its own package uses, or that is in the type of another export.
 - A README that is out of date, has an error or does not name an export. This rule finds wrong code, not wrong texts.
-- A thing that is at the place that `## What it refuses` gives for it.
+- A thing that is at the place that `## What it refuses` gives for it, or that an ADR of the repository puts there.
 - A `pub use` or an `export … from`. It gives a definition of another package again, and is no second definition.
+- A TypeScript export that only tests use, and a type that has the same name in two packages. A lint finds them.
+- A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.
 - A type that a program generates from another one.
+- An export of a package that npm publishes, because nobody here uses it. Its users are in other repositories.
 
 A README can hide the problem: "It also has …" gives the package a second kind. The package has only the first one, and each thing of the second kind breaks the rule.
 

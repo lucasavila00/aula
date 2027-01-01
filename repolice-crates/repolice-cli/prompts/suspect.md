@@ -14,7 +14,7 @@ Check one rule against one package. The message that sends you here names the ru
    4. Is there something in your fact that you did not see in a file? Look at it now, or drop the place.
 
    When you cannot decide, drop the place. No other agent sorts your places.
-5. When one cause has many lines, give only the first line.
+5. Give one place for each cause, and not for each line. Lines that one correction changes together, such as a list of constants, have one cause: give the clearest line, and name the others in its `fact`.
 6. Send your answer with the command below. It prints how many places the pair has now. When it refuses the answer, it says why: correct the answer and send it again.
 
 ```sh
