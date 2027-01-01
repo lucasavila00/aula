@@ -196,12 +196,11 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                 }
                 let top = match open.pop() {
                     Some(top) if top.tag == name => top,
-                    // A tag opened inside `<name>` and is still open: it closes first, and the author must
-                    // know which one. With no `<name>` below it, none is open.
+                    // `<name>` is open, and a tag in it is still open too.
                     Some(top) if open.iter().any(|t| t.tag == name) => {
                         return Err(error(
                             format!(
-                                "</{name}> closes no open <{name}>: <{}> is still open and must close first",
+                                "</{name}> comes before </{0}>, and <{0}> is still open",
                                 top.tag
                             ),
                             "close the tags in the reverse order in which they opened",
@@ -386,7 +385,7 @@ mod tests {
             ),
             (
                 "<b><i>x</b></i>",
-                "</b> closes no open <b>: <i> is still open and must close first",
+                "</b> comes before </i>, and <i> is still open",
                 "close the tags in the reverse order in which they opened",
             ),
             (
