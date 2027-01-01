@@ -179,7 +179,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1222);
+    assert_eq!(rows.len(), 1219);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -200,12 +200,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(PT, parity::PORTUGUESE, 414);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 411);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(ES, parity::SPANISH, 382);
+    has_the_tokens_of_python(ES, parity::SPANISH, 380);
 }
 
 #[test]

@@ -4,7 +4,7 @@
 
 ## What it is
 
-A text normaliser for speech, as the one of NVIDIA NeMo is. It writes a text as the words that a person says, in British
+A text normaliser for speech, as the one of NVIDIA NeMo is. It writes one sentence as the words that a person says, in British
 English, Brazilian Portuguese and Spanish: `R$ 20` is "vinte reais". A voice then says letters only, never a digit or a
 sign. It knows only words of a text: a written word, a sentence, a mark, a number.
 
@@ -28,14 +28,18 @@ It does not know the text better than its author. It writes only what has one me
 and the caption shows `$20`. It leaves each other choice to the author. A word of small letters is always itself: the
 words beside it do not change it.
 
-It is one crate because the forms of a text, its marks and its short words are one set of rules: the full stop of `e.g.` is
-a part of the word, and not the end of a sentence. It needs no model.
+It is one crate because the forms of a text and its marks are one set of rules: a point is a part of `3.14`, and it ends the
+sentence after `3.`. It needs no model.
 
 ## What it refuses
 
 - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
   have one meaning.
+- **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
+  word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
+  ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
+- **A short word with its point.** `Inc.` and `U.S.` are errors in each place, with the words to write: `Incorporated`, `US`.
 - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
   also with a sign (`~40`, `-5`), a fraction (`½`) or a unit (`9.81 m/s²`), and so is the name of a Greek letter (`π`).
 - **A form that no row has.** The table is all that the step reads. Code, an address and a telephone number are errors.
@@ -51,9 +55,9 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | --- | --- | --- |
 | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
 | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
-| `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
+| `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write, or that the sentence ends inside the text | An error of a parser |
 | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
-| `sentence_starts`, `ends_sentence` | Where a sentence of a text ends. The voice, its training and the captions use this one rule: a full stop after `e.g.`, or after the `No.` of `No. 5`, does not end a sentence | `sent_tokenize` of NLTK |
+| `ends_sentence` | True for a text with a final mark at its end. The caller has the texts of the author, and this says which of them end a sentence | |
 
 ## What it does not do
 
@@ -108,11 +112,10 @@ At each written word, the longest form wins. `all` is the three languages.
 | compound | en | `mid-19th-century` | mid nineteenth century |
 | version | all | `v1.4` | version one point four |
 | name with a dot | all | `package.json` | package dot json |
-| initials | all | `U.S. law` | U S law |
 | and | all | `R&D` | R and D |
-| abbreviation | all | `e.g. a cat` | for example a cat |
+| abbreviation | all | `Mr Smith` | Mister Smith |
 | number sign | pt es | `nº` | número |
-| label | all | `pp. 5–7` | pages five to seven |
+| label | all | `§ 5–7` | section five to seven |
 | Roman number | all | `século XIX` | século dezenove |
 | Roman number | en | `World War II` | World War two |
 | law | pt es | `Lei 8.078/1990` | Lei oito mil e setenta e oito de mil novecentos e noventa |
@@ -153,14 +156,14 @@ These readings can be a surprise:
 | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
+| `etc.` | all | its point belongs to the short word, or it also ends the sentence |
+| `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 | `Fri.` | en | the short form of a day is also a word |
 
-There are seven more cases:
+There are six more cases:
 
-- A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
-  `Apple Inc. Chairman`. See the next section.
-- `I` after an English label with a point: `vol. I` is "volume one", or the sentence ends and "I" is the word. "No." and
-  "art." are words too, so in `No. I left.` and `modern art. I think` the sentence ends, with no error.
+- A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
+  word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin C.`
 - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from an article before the number, or from
   the noun after it. A noun for persons is masculine: `200 atletas` is "duzentos". A noun
@@ -172,26 +175,6 @@ There are seven more cases:
 - A Roman number after a name: `Napoleon III` is "three" or "the third".
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
-
-## A point with two meanings
-
-The point of initials (`U.S.`), of one capital letter (`J.`) and of some abbreviations (`Inc.`, `a.m.`, `EE. UU.`) can
-also end the sentence. The next word decides:
-
-| The next word | The point | Written |
-| --- | --- | --- |
-| It starts with a small letter | It does not end the sentence | `the U.S. dollar` |
-| It is a word that starts a sentence | It ends the sentence | `in the U.S. The prices rose.` |
-| Another word with a capital letter, or a number | It is refused | `the U.S. Army` |
-
-`starters` of each language has the words that start a sentence. A usual surname is not in it: `K. He` is a name. A
-word that is missing there gives one more error, never a wrong cut with no error. The Spanish articles are in it, so a
-name such as `M. La Rosa` is cut.
-
-These have one meaning, and are not refused:
-
-- A short word that needs a word after it never ends a sentence: `e.g.`, `Mr.`, `p. ej.`, `No. 5`.
-- `etc.` and `et al.` before a capital letter always end it.
 
 ## The gender of a noun
 

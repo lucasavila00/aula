@@ -10,7 +10,7 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{CLAUSE, CLOSING, FINAL, ends, plain};
+use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING, ends, plain};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
@@ -87,7 +87,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
-    form(WORDS, r"{W}(?:(?:--|—){W})*-?", ALL, words, (English, "well-known", "well-known")),
+    form(WORDS, r"{W}(?:{PAUSE}{W})*-?", ALL, words, (English, "well-known", "well-known")),
     form("name with a number", r"[{A}]+(?:[0-9]{1,2}[A-Z]+)*[0-9]{1,2}[A-Z]*", ALL, name, (English, "B12", "B twelve")),
     form("name with a number", r"[{A}]['’]?{W}-[0-9]{1,2}(?:-{W})?", ALL, name, (English, "COVID-19", "COVID nineteen")),
     form("compound", r"(?P<n>{N})(?:[-–](?P<n2>{N}))?-(?P<w>[{A}]['’]?{W})(?:-(?P<z>[0-9]{1,2}))?", EN, compound, (English, "20-year-old", "twenty year old")),
@@ -159,6 +159,8 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{UNIT}", r"[A-Za-zµμΩ°º%‰][A-Za-zµμΩ°º%‰·]*[²³]?(?:/[{A}Ωµμ]+[²³]?)*".to_string()),
         ("{N}", facts.number.to_string()),
         ("{I}", facts.whole.to_string()),
+        // A dash with no spaces, and the marks beside it: `gone—"never`, `fact!—that`.
+        ("{PAUSE}", r#"(?:[.!?…,;:]?["”’')»]+|[!?…,;:])?(?:--|—)[("“‘'’«¿¡]*"#.to_string()),
         // A word: letters, with a hyphen, an apostrophe or the two between them ("man-o'-war").
         ("{W}", r"[{A}]+(?:(?:['’]-?|-['’]?)[{A}]+)*".to_string()),
         ("{A}", "A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ".to_string()),
@@ -379,23 +381,36 @@ fn looks_roman(text: &str) -> bool {
 fn words(found: &Found<'_>) -> Result<String, No> {
     let (facts, text) = (found.facts, found.text);
     let one = text.chars().count() == 1;
-    if facts.abbreviation(text).is_some()
-        || text == "St"
-        || text == "Dr" && facts.language == English
-    {
+    let text = text.replace("--", "—");
+    // Each part between two dashes, with its point and no other mark.
+    let parts = || {
+        let other = |c| CLAUSE.contains(c) || CLOSING.contains(c) || "!?…".contains(c);
+        text.split('—').map(move |part| {
+            part.trim_start_matches(|c| OPENING.contains(c) || c == '’').trim_end_matches(other)
+        })
+    };
+    let is_short = |part: &str| {
+        facts.abbreviation(part).is_some()
+            || find(facts.short_words, part).is_some()
+            || part == "St"
+            || part == "Dr" && facts.language == English
+    };
+    if parts().any(is_short) {
         return Err(OtherForm);
     }
-    if one && found.trail.starts_with('!') && !"aeoyAEOYI".contains(text) && text.is_ascii() {
+    if one && found.trail.starts_with('!') && !"aeoyAEOYI".contains(&*text) && text.is_ascii() {
         return unclear::FACTORIAL.refuse(facts.language);
     }
     // "Carlos I": Portuguese and Spanish have no word "I".
     let before = found.word_before();
     let name = before.starts_with(char::is_uppercase)
         && before.chars().nth(1).is_some_and(char::is_lowercase);
-    if text.split('-').any(looks_roman) || text == "I" && facts.language != English && name {
+    if parts().flat_map(|part| part.split('-')).any(looks_roman)
+        || text == "I" && facts.language != English && name
+    {
         return unclear::ROMAN.refuse(facts.language);
     }
-    Ok(text.trim_end_matches('-').replace("--", "—").replace('—', " — "))
+    Ok(text.trim_end_matches('-').replace('—', " — "))
 }
 
 fn integer(found: &Found<'_>) -> Result<String, No> {
