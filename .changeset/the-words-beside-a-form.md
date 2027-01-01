@@ -3,22 +3,23 @@
 "@beff/aula-method": minor
 ---
 
-`aula check` asks the author when the words beside a number leave more than one reading.
+aula reads a number, a unit or a currency from its own characters only, and with two readings `aula check` asks the author.
 
-**Before:** the rule of each form looked at the words beside it and picked. `This 16 GB stick is full.` was "gigabytes", `The limit is 2048 percent.` was "twenty forty eight", `404` was "four hundred and four", and `2 pacientes` was "dois".
+**Before:** the rule of each form looked at the words beside it and picked. `This 16 GB stick is full.` was "gigabytes", `In 1945` was a year, and `200 casas` was "duzentas".
 
-**Now:** the words beside a form only remove a reading that the grammar makes impossible. What is left with two readings is the error `say-unclear`, with a line to copy for each one:
+**Now:** each of these forms is the error `say-unclear`, with a line to copy for each reading:
 
-- An English unit or currency before a word that can be a noun: `this 16 GB stick`, `the $5 bill`. `a 16 GB stick` and `it has 16 GB.` are clear.
+- An English unit or currency: `16 GB`, `$5`. Write `16 gigabytes` or `5 dollars`.
 - A unit with no number: `the kg`.
-- An English number from `1000` to `2099`, when no word such as "in" or "since" shows a year: `the 1945 elections`.
-- A number such as `404` that counts nothing.
-- In Portuguese and Spanish, a number before one noun for men and women: `200 atletas`. `os 200 atletas` is clear.
+- An English number of three or four digits with no comma: `1945`, `404`, `110`. `1,945`, `200` and `May 1968` are clear.
+- An English range (`10–20`), an English decimal with two digits (`3.14`), `007`, and `5 m`.
+- An English day with no year or ending: `May 2`. `May 2, 2020` and `May 2nd` are clear.
+- A Portuguese or Spanish number with a gender: `200`, `21`, `1938`, `½`. Write the words.
+- A round number of millions in Portuguese and Spanish: `4.000.000`. Write `4 milhões de livros`.
+- The Spanish `1.º` and `3.º`.
 
-`às 2:30` and `a las 8:30` are times, and are not errors any more.
+These forms have no line to copy, and the error says what to write: `2 May 2020`, `World War I`, `1914-1918`, and in Portuguese and Spanish `2½` and `I`.
 
-Three texts are read right now:
+An English date is said with the month first: `2020-05-02` is "May the second, twenty twenty".
 
-- A round number of millions has "de" before its noun in Portuguese and Spanish: `4.000.000 livros` is "quatro milhões de livros". Before, it had no "de".
-- `Tengo 1 casa` is "una casa". Before, it was an error, because "casa" is also a verb.
-- `Press Z!` ends with a loud mark. Before, it was an error, because `Z!` could be a factorial. `5!` and `n!` stay errors.
+`Press Z!` is not an error any more. `5!` and `n!` stay errors.

@@ -42,7 +42,7 @@ test("the page of aula speak plays each sentence, and the end of a sound stops i
   // The text of a video cannot close the script of the page.
   const tag = '${pronounce("</script>", { ipa: "ˈskɹɪpt" })}';
   const text = readFileSync(chapter, "utf8")
-    .replace("The dot has 4 GB.", () =>
+    .replace("A dot of 1 GB appears.", () =>
       [`A bank ${tag} owes deposits ${long}.`, `It lends ${long}.`, "It waits."].join("`,\n    say`"),
     )
     .replace("say, show", "pronounce, say, show");

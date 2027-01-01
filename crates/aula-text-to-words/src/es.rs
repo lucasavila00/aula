@@ -1,7 +1,7 @@
 //! The facts of Spanish.
 
 use crate::Language;
-use crate::facts::{Facts, GenderFacts, Money};
+use crate::facts::{Facts, Money};
 use crate::numbers::Gender::{Feminine, Masculine};
 
 pub(crate) const FACTS: Facts = Facts {
@@ -155,41 +155,5 @@ pub(crate) const FACTS: Facts = Facts {
     powers: ["al cuadrado", "al cubo"],
     areas: ["cuadrado", "cúbico"],
     times: ["vez", "veces"],
-    function_words: "a además ahí al algunas algunos allá allí antes apenas aproximadamente aquel aquella aquellas aquellos \
-            aquí así ayer aún cada casi cem cerca cien como con contra cuando cuyas cuyos cuál cuáles de debe deben \
-            del desde después detrás diez donde dos durante e el ella ellas ellos en entonces entre era eran es esa \
-            esas ese esos esta estar estas este estos está están exactamente fue fueron gana ha había han hasta hay \
-            hago hoy hubo la las le les lo los me menos mi mientras mil mis muchas muchos más ni no nos nosotras nosotros \
-            necesito nuestra nuestras nuestro nuestros o otras otros para pero pierde por porque puede pueden pues que queda \
-            quedó quien quienes quiero se según seis ser será sería si sin sobre solo son su sus sólo también te tener tengo \
-            tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
-            varios vosotros y ya él",
-    plurals: "",
-    gender: GenderFacts {
-        named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \
-                cláusula copa cuadro día ecuación ejemplo ejercicio escena etapa factor fase figura fórmula grado grupo \
-                gráfico inciso lección libro línea modelo módulo nivel nota número opción parte partido paso posición \
-                pregunta problema punto página regla sala sección sector serie siglo siglos tabla tema tipo tomo título \
-                tópico unidad versión volumen vuelo zona ítem",
-        feminine: "aquellas esas estas la las otras",
-        masculine: "al aquellos del el esos estos los otros",
-        adjectives: "buen buena buenas buenos gran grandes importante importantes mal malas malos mayor mayores mejor mejores \
-                menor menores nueva nuevas nuevo nuevos peor peores posible posibles primer primeras primeros principal \
-                principales simple simples sola últimas últimos única único",
-        before_year: "en desde hasta año años de",
-        counts: "cerca más menos total grupo media máximo mínimo conjunto lote meta número promedio",
-        stressed: "área agua águila arma alma aula ala acta arca ave hacha habla hada ama alga ancla ansia asa ágora álgebra hambre ánima aura alba alza ánfora arpa",
-        nouns: include_str!("nouns-es.txt"),
-        endings: [
-            (
-                "ores ajes antes entes ales eles iles oles ones anes ismos ismo aje or ante ente al el il ol ón án os o",
-                Some(Masculine),
-            ),
-            (
-                "ciones siones dades tades tudes umbres ción sión dad tad tud umbre as a",
-                Some(Feminine),
-            ),
-            ("istas ista mos mas ma", None),
-        ],
-    },
+    basis_points: ["punto básico", "puntos básicos"],
 };

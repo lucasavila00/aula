@@ -115,34 +115,27 @@ A word is a run with no space.
 
 ## Pronunciation
 
-Captions show the text as you write it. Before a voice speaks, aula writes each number and each sign as words: `123` is "one hundred and twenty three". This step is the front end of the voice. The model of the voice learned only from the words that this step writes, so it never gets a digit or a sign.
+Captions show the text as you write it. Before a voice speaks, aula writes each number and each sign as words: `42` is "forty two". This step is the front end of the voice. The model of the voice learned only from the words that this step writes, so it never gets a digit or a sign.
 
-The step is only for convenience: you write `$20`, and the caption shows `$20`. It does not choose a meaning for you. It reads only a form with one meaning, for each voice:
+The step is only for convenience: you write `5%`, and the caption shows `5%`. It does not choose a meaning for you. It reads only a form with one meaning, for each voice:
 
 | Kind | Write | A person says |
 | --- | --- | --- |
-| Whole number | `4500`, `45,000` (`45.000` in Portuguese and Spanish) | "four thousand five hundred", "forty five thousand" |
-| Decimal | `3.14` (`3,14` in Portuguese and Spanish) | "three point one four" |
-| Quantity | `5 km`, `20%`, `9.81 m/s²` | "five kilometres" |
-| Money | `$3.50`, `$5 million`, `R$ 20`, `US$ 20` | "three dollars and fifty cents" |
-| Range | `10–20` (an en dash) | "ten to twenty" |
-| Date | `2020-05-02`, `2 May 2020` | "the second of May twenty twenty" |
+| Whole number | `4,500`, `45,000` (`45.000` in Portuguese and Spanish) | "four thousand five hundred", "forty five thousand" |
+| Decimal | `3.5` (`3,5` in Portuguese and Spanish) | "three point five" |
+| Quantity | `20%` (`5 km` too in Portuguese and Spanish) | "twenty percent" |
+| Money, in Portuguese and Spanish | `R$ 20`, `US$ 20` | "vinte reais" |
+| Range | `10–20` (an en dash), in Portuguese and Spanish | "dez a vinte" |
+| Date | `2020-05-02`, `May 2, 2020`, `May 1968` | "May the second, twenty twenty" |
 | Time | `9:30 am`, `2:30 pm` (`14h30` in Portuguese and Spanish) | "nine thirty AM" |
-| Time after its article, in Portuguese and Spanish | `às 2:30`, `a las 8:30` | "duas e trinta" |
 | Ordinal | `22nd`, `2ª` | "twenty second" |
 | Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
 | Number with a sign | `~40`, `-5`, `12×` | "about forty", "minus five", "twelve times" |
-| Fraction | `½`, `2½` | "half", "two and a half" |
+| Fraction in English | `½`, `2½` | "half", "two and a half" |
 | Greek letter | `π`, `β-lactam` | "pi", "beta lactam" |
 
-aula uses the words beside a form only when the grammar leaves one reading:
-
-- An English number from `1000` to `2099` with no comma is a year after a word such as "in", "since" or "before", after a month, and in brackets: `in 1945`, `May 1968`. In each other place it can be a year or a quantity, and it is an error. `1,024` is a quantity.
-- An English unit or currency is singular after "a" (`a 16 GB stick`), and plural when no noun can come after it (`it has 16 GB.`). Before a word that can be a noun, it is an error: `this 16 GB stick`.
-- In Portuguese and Spanish, some numbers have a gender, which comes from the article before the number or from the noun after it: `200 casas` is "duzentas casas". One noun for men and women needs the article, and so does a noun with two meanings: `200 atletas` and `200 caixas` are errors. Write `os 200 atletas`, `as 200 atletas`, or the number in words.
-
-A word of small letters is always itself. "log", "sin" and "tan" are words, and the words beside them do not change them. For a function of mathematics, write its full name: "the sine of x".
+A word of small letters is always itself. "log", "sin" and "tan" are words. For a function of mathematics, write its full name: "the sine of x".
 
 A pause is `—`.
 
@@ -173,25 +166,31 @@ These forms are not read:
 
 | Not read | Why | Write one of these |
 | --- | --- | --- |
-| `10-20` | A range, a score, a difference or a code | `10–20`, "ten minus twenty", "ten twenty" |
-| `10 – 20`, `a dog - not a cat` | A range, a minus or a pause | `10–20`, `a dog — not a cat`, or the words |
-| `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
+| `10-20` | A range, a score, a difference or a code | "ten to twenty", "ten minus twenty", "ten twenty" |
+| `10 – 20`, `a dog - not a cat` | A range, a minus or a pause | "ten to twenty", `a dog — not a cat`, or the words |
+| `2/5/2020` in English | The day or the month is first | `2020-05-02`, `May 2, 2020` |
 | `1/3` | A fraction or a date | `⅓`, "one third" |
-| `1024 files`, `the 1945 elections` in English | A year or a quantity | `1,024 files`, `the elections of nineteen forty five` |
-| `404` that counts nothing | "four hundred and four" or "four oh four" | the words |
-| `this 16 GB stick`, `the $5 bill` in English | "gigabyte" or "gigabytes" | `a 16 GB stick`, or the words |
+| `in 1945`, `1024 files`, `room 110` in English | A year, a code or a quantity | `1,024 files`, "nineteen forty five", "one ten" |
+| `404` in Portuguese and Spanish | A quantity, or digit by digit | the words |
+| `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
+| `3.14` in English | A decimal, a version or a time | the words |
+| `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
+| `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
+| `5 m` in English | Metres or million | the words |
+| `16 GB`, `$5`, `$5 million` in English | "gigabyte" or "gigabytes" | `16 gigabytes`, `a 16 gigabyte stick`, `5 dollars` |
 | `the kg` | "kilogram" or "kilograms" | the word |
 | `24/7` | A fraction, a date or a choice | the words |
-| `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` or `às 9:30` in Portuguese, `9h30` or `a las 9:30` in Spanish), or the words |
+| `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+C` | A formula, or a text with a sign of a formula | the words: "x squared", "Control C" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
-| `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
+| `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
-| `200` with no noun, and `200 atletas`, in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, an article before it (`os 200 atletas`), or the words |
+| `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
+| `4.000.000` in Portuguese and Spanish | "quatro milhões" or "quatro milhões de" | `4 milhões de livros` |
 | `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.

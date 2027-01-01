@@ -73,7 +73,7 @@ A project can add rules in its own guide. When a project rule replaces a rule of
    | No | "Have you ever asked yourself how a bank can fail?" | A question |
    | No | "A bank can be rich and still close, because its loans come back in years." | It gives the answer |
    | No | "Surprisingly, a whole video is just one text file." | It says that the fact is interesting |
-   | No | "In 1907, a banker locked himself in his library." | A story that no chapter needs |
+   | No | "In October 1907, a banker locked himself in his library." | A story that no chapter needs |
    | Yes | "A bank can own more than it owes. The same bank can have no money for its customers, and close in one day. This video follows one bank through that day." | Two facts that seem not to agree, and then the way |
    | Yes | "This key turns in this lock, and each other key stops. The difference is inside, in five small pins. This video follows the key into the lock." | No surprise: the object and what it does |
 

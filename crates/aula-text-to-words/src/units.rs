@@ -256,14 +256,6 @@ pub(crate) fn symbols(language: Language) -> Vec<String> {
     all.filter(|symbol| unit(symbol, language).is_some()).collect()
 }
 
-/// The gender of the name of a unit: "watts".
-pub(crate) fn gender_of(name: &str, language: Language) -> Option<Gender> {
-    UNITS.iter().find_map(|row| {
-        let unit = unit(row.symbol, language)?;
-        (unit.one == name || unit.many == name).then_some(unit.gender)
-    })
-}
-
 /// A length, whose square and cube are an area and a volume.
 pub(crate) fn is_length(symbol: &str) -> bool {
     symbol.ends_with('m') && !matches!(symbol, "ppm" | "rpm")
