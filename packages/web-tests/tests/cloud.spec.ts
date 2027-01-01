@@ -2743,7 +2743,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const close = dialog.getByRole("button", { name: "Close issue" });
     await why.fill(" ");
     await close.click();
-    await expect(dialog).toContainText("Write why you close the issue.");
+    await expect(dialog).toContainText("Write a text.");
     await why.fill("The next chapter says it.");
     await close.click();
     await expect(dialog).toHaveCount(0);
