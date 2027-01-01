@@ -24,7 +24,8 @@ These do not break the rule:
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - How a word sounds: the model of the voice, its note when it is not sure, and the table of words with their sounds. The author gives another sound with `pronounce`.
 - A case that the README of the package names, and for which it says why aula accepts it.
-- How a text looks, and not what it means. The captions have proper subtitle breaks: lists of small words and the capitals of a name decide where a line breaks. No word, time or sound changes, so aula chooses no meaning. The author does not write captions, so there is nothing to ask.
+- **CAPTIONS ARE UNDER OUR CONTROL.** aula decides where a line breaks, the spacing and the timing.
+- How a text looks, and not what it means.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.
 - A difference that no person can see or hear, such as a size that is rounded to a whole pixel.
