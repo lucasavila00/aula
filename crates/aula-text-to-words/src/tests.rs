@@ -78,8 +78,7 @@ fn each_value_of_each_row() {
         let facts = Facts::of(language);
         for symbol in units::symbols(language) {
             let text = format!("3 {symbol}");
-            let doubt = units::also(&symbol, language).is_some();
-            if doubt || units::is_letter_or_word(&symbol, language) {
+            if units::is_letter_or_word(&symbol, language) {
                 assert!(read(&text, language).is_err(), "{text}");
             } else {
                 says(&text, language);
@@ -755,23 +754,6 @@ fn a_unit_that_is_a_word_stays_itself() {
         ("Un formato de 16 bit a 5 bar.", Spanish, "Un formato de dieciséis bit a cinco bar."),
     ] {
         assert_eq!(says(text, language), words);
-    }
-}
-
-/// "25 bps" is a speed, or a part of an interest rate.
-#[test]
-fn a_unit_with_two_meanings_has_the_words_of_each_one() {
-    for (text, language, one, two) in [
-        ("25 bps", English, "twenty five bits per second", "twenty five basis points"),
-        ("a 25-bps cut", English, "twenty five bit per second cut", "twenty five basis point cut"),
-        ("25 bps", Portuguese, "vinte e cinco bits por segundo", "vinte e cinco pontos-base"),
-        ("25 bps", Spanish, "veinticinco bits por segundo", "veinticinco puntos básicos"),
-    ] {
-        let Why::Readings(readings) = read(text, language).unwrap_err().remove(0).why else {
-            panic!("{text}")
-        };
-        let cut = |words: &str| words.trim_end_matches(" cut").to_string();
-        assert_eq!(readings, [cut(one), cut(two)], "{text}");
     }
 }
 

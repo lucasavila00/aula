@@ -660,11 +660,11 @@ fn mixed(found: &Found<'_>) -> Result<String, No> {
 
 fn mixed_quantity(found: &Found<'_>) -> Result<String, No> {
     let symbol = found.part("unit");
+    let (unit, _) = quantity_unit(symbol, false, found.facts).ok_or(OtherForm)?;
     if units::is_letter_or_word(symbol, English) {
         return unclear::UNIT_LETTER.refuse(English);
     }
-    let (number, units) = (mixed(found)?, unit_names(symbol, false, found.facts));
-    one_of(units.into_iter().map(|(unit, _)| format!("{number} {unit}")).collect())
+    Ok(format!("{} {unit}", mixed(found)?))
 }
 
 fn times(found: &Found<'_>) -> Result<String, No> {
@@ -787,13 +787,6 @@ pub(crate) fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(S
     Some((out.join(&format!(" {} ", facts.per)), gender))
 }
 
-/// The words of a unit in each of its meanings. None for a text that is no unit.
-fn unit_names(symbol: &str, one: bool, facts: &Facts) -> Vec<(String, Gender)> {
-    let also = units::also(symbol, facts.language)
-        .map(|unit| (if one { unit.one } else { unit.many }, unit.gender));
-    quantity_unit(symbol, one, facts).into_iter().chain(also).collect()
-}
-
 fn quantity(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
     let (symbol, spaced) = (found.part("unit"), !found.part("space").is_empty());
@@ -822,14 +815,12 @@ fn quantity(found: &Found<'_>) -> Result<String, No> {
     let one = number.is_one(facts.language) || article;
     let of =
         if number.ends_in_noun(facts.language) && !"%‰".contains(symbol) { " de" } else { "" };
-    let said = |(unit, gender): (String, Gender)| {
-        let mut out = facts.sign_before(found.part("sign")) + &first.words(facts, gender);
-        if let Some(second) = &second {
-            out = format!("{out} {} {}", facts.to, second.words(facts, gender));
-        }
-        format!("{out}{of} {unit}")
-    };
-    one_of(unit_names(symbol, one, facts).into_iter().map(said).collect())
+    let (unit, gender) = quantity_unit(symbol, one, facts).ok_or(OtherForm)?;
+    let mut out = facts.sign_before(found.part("sign")) + &first.words(facts, gender);
+    if let Some(second) = &second {
+        out = format!("{out} {} {}", facts.to, second.words(facts, gender));
+    }
+    Ok(format!("{out}{of} {unit}"))
 }
 
 fn unit_alone(found: &Found<'_>) -> Result<String, No> {
@@ -1138,13 +1129,9 @@ fn compound(found: &Found<'_>) -> Result<String, No> {
         }
         out = format!("{out} to {}", second.words(facts, Itself));
     }
-    let mut nouns: Vec<_> =
-        unit_names(noun, true, facts).into_iter().map(|(name, _)| name).collect();
-    if nouns.is_empty() {
-        nouns.push(noun.replace('-', " "));
-    }
+    let noun = unit(noun, English).map_or_else(|| noun.replace('-', " "), |unit| unit.one);
     let last = with_numbers(found.part("z"), English);
-    one_of(nouns.iter().map(|noun| format!("{out} {noun} {last}").trim_end().to_string()).collect())
+    Ok(format!("{out} {noun} {last}").trim_end().to_string())
 }
 
 fn version(found: &Found<'_>) -> Result<String, No> {

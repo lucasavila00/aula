@@ -210,16 +210,6 @@ pub(crate) fn is_letter_or_word(symbol: &str, language: Language) -> bool {
     matches!(symbol, "A" | "B" | "K" | "T") || symbol == "ha" && language == Language::Spanish
 }
 
-/// The other thing that `symbol` is after a number: "25 bps" is a speed, or a part of an interest rate.
-pub(crate) fn also(symbol: &str, language: Language) -> Option<Unit> {
-    let (one, many) = match language {
-        Language::English => ("basis point", "basis points"),
-        Language::Portuguese => ("ponto-base", "pontos-base"),
-        Language::Spanish => ("punto básico", "puntos básicos"),
-    };
-    (symbol == "bps").then(|| Unit { one: one.into(), many: many.into(), gender: Masculine })
-}
-
 /// A unit that has one meaning with no number before it.
 pub(crate) const ALONE: [&str; 22] = [
     "kg", "km", "cm", "mm", "mg", "mL", "ml", "kWh", "kW", "kHz", "MHz", "GHz", "Hz", "dB", "kcal",

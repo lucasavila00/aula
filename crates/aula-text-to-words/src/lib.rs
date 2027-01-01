@@ -167,7 +167,7 @@
 //!   `1500 people` has the same words as a year and as a quantity, so it is read.
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
-//! - A unit that is also a letter or a word: `5 A`, `25 bps`, `Ω` with no number.
+//! - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
 //!
 //! # A point with two meanings
 //!
