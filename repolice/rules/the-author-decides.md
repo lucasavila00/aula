@@ -23,7 +23,7 @@ These do not break the rule:
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.
-- **SUBTITLES ARE UNDER OUR CONTROL.** aula decides where a line breaks, the spacing and the timing.
+- **CAPTIONS ARE UNDER OUR CONTROL.** aula decides where a line breaks, the spacing and the timing.
 - How a text looks, and not what it means.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.

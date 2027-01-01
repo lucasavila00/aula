@@ -15,6 +15,6 @@ So aula reads a written form only when all its texts have one meaning. Another f
 - One table has all the forms, and the README of `crates/aula-text-to-words` prints it. A form that is not in the table is an error, so a text cannot be read in a way that no row describes.
 - In Portuguese and Spanish, a number with a feminine form needs a noun whose gender is known. With no such noun, it is an error with the two forms.
 
-## Subtitles are under our control
+## Captions are under our control
 
 aula decides where a line breaks, the spacing and the timing. The author writes only `say`.

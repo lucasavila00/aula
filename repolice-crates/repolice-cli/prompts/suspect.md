@@ -39,4 +39,4 @@ EOF
 
 Never report these:
 
-- **SUBTITLES ARE UNDER OUR CONTROL.**
+- **CAPTIONS ARE UNDER OUR CONTROL.**
