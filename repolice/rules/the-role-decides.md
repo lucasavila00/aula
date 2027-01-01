@@ -6,18 +6,27 @@ The kind decides which words the package knows, and what it gives to other packa
 
 So when a thing does not fit the kind, the code is wrong. The correction changes the code: delete the thing, move it to the package of its kind, make it private, or give it the form that this kind of thing has. A text is never the correction.
 
-These break the rule:
+These break the rule, when the place gives the fact:
 
 - An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.
+  - **The fact:** the word, the package that exists now and where the thing belongs, and the paths of the files that use it.
 - An export that no other thing of this kind has, and that is here only because a caller needs it.
+  - **The fact:** the package that exists now and where the thing belongs, with the sentence of its README that shows it, and the paths of the files that use the thing. Or the search that shows that nobody uses it.
 - An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.
+  - **The fact:** the paths of the test files that use it, and the search in the full repository that finds no other file. Only for Rust: a lint checks TypeScript.
 - A thing that `## What it refuses` names, and that the package has.
+  - **The fact:** the sentence of `## What it refuses`, as a quote, and what the thing does that this sentence refuses.
 - A type, a list or a rule that another package has too.
+  - **The fact:** the path and the line of the other definition. The other one has another name or other fields: a lint checks the same name.
 
 These do not break the rule:
 
 - An export with one caller, when a thing of this kind has it. A renderer gives the pixels of a frame, also when only one program asks for them.
+- An export that the code of its own package uses, or that is in the type of another export.
 - A README that is out of date, has an error or does not name an export. This rule finds wrong code, not wrong texts.
+- A thing that is at the place that `## What it refuses` gives for it.
+- A `pub use` or an `export … from`. It gives a definition of another package again, and is no second definition.
+- A type that a program generates from another one.
 
 A README can hide the problem: "It also has …" gives the package a second kind. The package has only the first one, and each thing of the second kind breaks the rule.
 

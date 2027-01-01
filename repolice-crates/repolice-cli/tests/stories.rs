@@ -136,7 +136,7 @@ fn answer(rest: &str) -> String {
 fn suspicions() -> String {
     let place = |code: &str| {
         format!(
-            r#"{{ "file": "src/lib.rs", "code": "{code}", "rule": "A function **never**\npanics.", "reason": "An empty\nlist panics." }}"#
+            r#"{{ "file": "src/lib.rs", "code": "{code}", "rule": "A function **never**\npanics.", "fact": "An empty\nlist panics." }}"#
         )
     };
     answer(&format!(r#""places": [{}, {}]"#, place("list[0]"), place("*list.last() .unwrap()")))
@@ -170,14 +170,14 @@ fn each_suspicion_is_closed_or_goes_to_an_issue() {
       "line": 4,
       "code": "list[0]",
       "rule": "A function **never**\npanics.",
-      "reason": "An empty\nlist panics."
+      "fact": "An empty\nlist panics."
     }},
     {{
       "file": "src/lib.rs",
       "line": 7,
       "code": "*list.last() .unwrap()",
       "rule": "A function **never**\npanics.",
-      "reason": "An empty\nlist panics."
+      "fact": "An empty\nlist panics."
     }}
   ]
 }}
@@ -264,13 +264,15 @@ fn a_changed_package_with_an_open_suspicion_is_in_the_two_lists() {
         "Place 1 needs no outcome: its code or its sentence of the rule is not in the last commit.\n"
     );
 
-    // The next agent does not give the open suspicion: it stays, at its new line.
-    assert_eq!(repo.ok(&["suspect", PAIR], &no_places()), "1 suspicions\n");
-    assert!(repo.read(SUSPICIONS).contains(r#""line": 8"#));
+    // A new check replaces the places: the agent does not give the open one again.
+    assert_eq!(repo.ok(&["suspect", PAIR], &no_places()), "0 suspicions\n");
+    assert!(repo.read(SUSPICIONS).contains(r#""places": []"#));
     assert_eq!(repo.todo_suspect(), "");
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 1\n"));
+    assert_eq!(repo.todo_prove(), "");
 
     // The code is there, but the rule does not have the sentence now.
+    repo.change_code(CODE);
+    repo.ok(&["suspect", PAIR], &suspicions());
     repo.write("repolice/rules/no-panic.md", "# No panic\n\nA library returns an error.\n");
     repo.commit();
     assert_eq!(repo.todo_prove(), "");
@@ -296,8 +298,8 @@ fn a_finished_suspicion_comes_back_only_when_its_line_changes() {
     repo.change_code(&CODE.replace("list[0]", "list[1]"));
     let changed = suspicions().replace("list[0]", "list[1]");
     assert_eq!(repo.ok(&["suspect", PAIR], &changed), "2 suspicions\n");
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 2\n"));
-    assert_eq!(repo.ok(&["close", PAIR, "2", "The list has two."], ""), "0 with no outcome\n");
+    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 1\n"));
+    assert_eq!(repo.ok(&["close", PAIR, "1", "The list has two."], ""), "0 with no outcome\n");
     assert!(!repo.read(OUTCOMES).contains("list[0]"));
 }
 
@@ -376,11 +378,12 @@ fn the_packages_are_the_members_of_the_two_workspaces() {
 fn a_wrong_answer_is_refused_and_saves_nothing() {
     let repo = Repo::new();
     let suspect = |answer: &str| repo.refused(&["suspect", PAIR], answer);
-    let place = |file: &str, code: &str, rule: &str| {
+    let place_with = |file: &str, code: &str, rule: &str, fact: &str| {
         suspect(&answer(&format!(
-            r#""places": [{{ "file": "{file}", "code": "{code}", "rule": "{rule}", "reason": "It panics." }}]"#
+            r#""places": [{{ "file": "{file}", "code": "{code}", "rule": "{rule}", "fact": "{fact}" }}]"#
         )))
     };
+    let place = |file: &str, code: &str, rule: &str| place_with(file, code, rule, "It panics.");
     assert!(suspect(&answer(r#""places": [], "sure": true"#)).contains("unknown field `sure`"));
     let missing = suspect(r#"{ "places": [] }"#);
     assert!(
@@ -404,6 +407,10 @@ fn a_wrong_answer_is_refused_and_saves_nothing() {
         "places[0].rule is not in its file. Copy the text exactly. You sent: No lists\n"
     );
     assert_eq!(place("src/lib.rs", " ", "A function"), "places[0].code is empty.\n");
+    assert_eq!(
+        place_with("src/lib.rs", "list[0]", "A function", " "),
+        "places[0].fact is empty.\n"
+    );
     for file in ["../text/src/lib.rs", "crates/list/src/lib.rs", "src"] {
         assert_eq!(
             place(file, "//!", "A function"),

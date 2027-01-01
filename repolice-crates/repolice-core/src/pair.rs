@@ -53,8 +53,8 @@ pub struct Suspicion {
     pub code: String,
     /// The sentence of the rule.
     pub rule: String,
-    /// Why the agent suspects it.
-    pub reason: String,
+    /// What another person can check to see that the code breaks the rule. The sentence of the rule says what it must give.
+    pub fact: String,
 }
 
 /// The file that the second agent writes for a pair.
@@ -164,7 +164,7 @@ impl Outcome {
 }
 
 /// The line of `code` in `file` now. It has none when the code, or its sentence of the rule, is gone.
-pub(crate) fn line_now(
+fn line_now(
     file: &str,
     code: &str,
     sentence: &str,
