@@ -181,12 +181,22 @@ test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, asy
     String.raw`The mark {\1} is a number.`,
   ];
   // No rule of aula reads these words, so each one has its sounds.
-  const sounds = { "Vec<T>": "ˈvɛk", "{1,": "ˈwʌn", "2}": "ˈtu", [String.raw`{\1}`]: "ˈwʌn" };
+  const sounds = new Map([
+    ["Vec<T>", "ˈvɛk"],
+    ["<", "ɪz ˈlɛs ðən"],
+    [">", "ɪz ˈmɔː ðən"],
+    ["{1,", "ˈwʌn"],
+    ["2}", "ˈtu"],
+    [String.raw`{\1}`, "ˈwʌn"],
+  ]);
   const [number, ...sentences] = said;
-  let spoken = sentences.join(" ");
-  for (const [word, ipa] of Object.entries(sounds)) {
-    spoken = spoken.replace(word, () => `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`);
-  }
+  const words = sentences.join(" ").split(" ");
+  const spoken = words
+    .map((word) => {
+      const ipa = sounds.get(word);
+      return ipa == null ? word : `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`;
+    })
+    .join(" ");
   const source = text
     .replace(
       "A cup appears and waits. Then it shrinks to the upper right.",
