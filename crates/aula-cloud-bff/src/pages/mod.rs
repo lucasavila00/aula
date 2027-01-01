@@ -30,8 +30,9 @@ pub mod view;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, WelcomeProps};
+use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, TopBarData, WelcomeProps};
 use aula_cloud_store::orgs::Org;
+use aula_contract::NarrationLanguage;
 use aula_inertia::{App, Fault, Params, Reply, away, failure, page_here};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -45,6 +46,7 @@ use self::view::{View, bar_below_projects, bar_of_no_member, page_head, root};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::media::UNLISTED;
+use crate::person_settings::{language_of, language_of_browser};
 use crate::server::Server;
 use crate::sign_in::{Person, Renewed};
 
@@ -67,6 +69,15 @@ pub struct Stranger {
     pub org: Org,
     /// The person who signed in, if someone did. They get what a person with no sign-in gets.
     pub person: Option<Person>,
+    /// The language of the texts of their pages.
+    pub language: NarrationLanguage,
+}
+
+impl Stranger {
+    /// The top bar of a page of the organization.
+    pub fn bar(&self, server: &Server) -> TopBarData {
+        bar_of_no_member(server, self.person.as_ref(), self.language)
+    }
 }
 
 impl WebApp {
@@ -99,7 +110,8 @@ impl WebApp {
         {
             return Ok(Ok(Visitor::Person(View::new(&self.server, member))));
         }
-        Ok(Ok(Visitor::Stranger(Stranger { org, person }, ())))
+        let language = language_of(person.as_ref(), &request.headers);
+        Ok(Ok(Visitor::Stranger(Stranger { org, person, language }, ())))
     }
 
     /// The answer of an endpoint that shows a page when it has no file.
@@ -144,7 +156,8 @@ fn sign_in_href(request: &aula_inertia::Request) -> String {
 
 /// The page that says what aula-cloud is, with the button to sign in.
 pub fn welcome(request: &aula_inertia::Request) -> Reply {
-    let props = WelcomeProps { sign_in: sign_in_href(request) };
+    let language = language_of_browser(&request.headers);
+    let props = WelcomeProps { sign_in: sign_in_href(request), language };
     page_here(request, &props, HeaderMap::from_iter([UNLISTED]))
 }
 
@@ -160,7 +173,7 @@ impl App for WebApp {
     }
 
     fn document(&self, page: &str) -> String {
-        /// The part of the page that is in the head of its HTML.
+        /// The part of the page that is in its HTML.
         #[derive(Deserialize)]
         struct Shown {
             props: Props,
@@ -168,10 +181,20 @@ impl App for WebApp {
         #[derive(Deserialize)]
         struct Props {
             head: Option<PageHead>,
+            bar: Option<Bar>,
+            language: Option<NarrationLanguage>,
         }
-        let shown = serde_json::from_str::<Shown>(page).ok();
-        let head = html_head(shown.and_then(|shown| shown.props.head));
-        self.server.web_app.document.replace("<!--head-->", &head).replace("<!--page-->", page)
+        #[derive(Deserialize)]
+        struct Bar {
+            language: NarrationLanguage,
+        }
+        let shown = serde_json::from_str::<Shown>(page).ok().map(|shown| shown.props);
+        let (head, language) = shown.map_or((None, None), |Props { head, bar, language }| {
+            (head, bar.map(|bar| bar.language).or(language))
+        });
+        let language = language.unwrap_or(NarrationLanguage::En).tag();
+        let document = self.server.web_app.document.replace("<!--language-->", language);
+        document.replace("<!--head-->", &html_head(head)).replace("<!--page-->", page)
     }
 
     fn fault(&self, fault: Fault) -> (StatusCode, String) {
@@ -199,7 +222,10 @@ impl App for WebApp {
                 let bar = bar_of_error(&view, request.url.path()).await.ok().flatten();
                 bar.unwrap_or_else(|| bar_below_projects(&self.server, &view.member))
             }
-            None => bar_of_no_member(&self.server, person.as_ref()),
+            None => {
+                let language = language_of(person.as_ref(), &request.headers);
+                bar_of_no_member(&self.server, person.as_ref(), language)
+            }
         };
         // The page has a link to `/` too.
         let back = request.sender().filter(|page| *page != root());

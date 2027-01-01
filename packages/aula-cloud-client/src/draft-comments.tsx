@@ -28,6 +28,7 @@ import { matches } from "./search.ts";
 import { usePageList } from "./use-list-search.ts";
 import { PageLink } from "./page-link.tsx";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The names of the list in the query (ADR 48). */
 const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
@@ -54,6 +55,7 @@ const DIALOGS = {
 /** The dialog that answers a comment, closes it or opens it again, and the function that opens it. */
 function useWriting(
   capabilities: Capabilities<CloudInertiaCapability | TextsCapability | CalendarCapability>,
+  strings: CloudStrings,
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   /** What gets the focus when the "…" button of the comment is not on the page any more. */
   instead: () => HTMLElement | null | undefined,
@@ -95,6 +97,7 @@ function useWriting(
           <div className="max-h-48 overflow-y-auto">
             <FeedbackItem
               capabilities={capabilities}
+              strings={strings}
               codeMode={false}
               item={{ ...textOf(last), id: about.comment.id, org, address }}
             />
@@ -187,11 +190,13 @@ function OtherComments({
  * closed, so there is no choice. */
 export function DraftComments({
   capabilities,
+  strings,
   codeMode,
   rights,
   draft: { org, address, branch, commentCommit, state, comments, archived },
   below,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<
     CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
   >;
@@ -224,6 +229,7 @@ export function DraftComments({
   const list = useRef<HTMLElement>(null);
   const { ask, dialog } = useWriting(
     capabilities,
+    strings,
     { org, address, branch },
     // The comment went to the other option.
     () => list.current?.querySelector<HTMLElement>("[aria-selected=true]"),
@@ -290,6 +296,7 @@ export function DraftComments({
   return (
     <section ref={list} aria-label={heading ?? "Comments"} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
+        strings={strings}
         heading={heading}
         search={search}
         choice={
@@ -325,14 +332,15 @@ export function DraftComments({
       )}
       {shown.length === 0 ? (
         <EmptyList
+          strings={strings}
           search={search}
-          what={what}
           title={`No ${what}`}
           description={takesComment && view === "open" ? `To write one, ${how}.` : null}
         />
       ) : below != null && !published && view === "open" ? (
         <FeedbackByChapter
           capabilities={capabilities}
+          strings={strings}
           codeMode={codeMode}
           words={words}
           video={below.video}
@@ -342,7 +350,13 @@ export function DraftComments({
           lost={`Not in revision ${String(shown[0]?.place?.says?.revision)}`}
         />
       ) : (
-        <FeedbackList capabilities={capabilities} codeMode={codeMode} words={words} items={shown.map(itemOf)} />
+        <FeedbackList
+          capabilities={capabilities}
+          strings={strings}
+          codeMode={codeMode}
+          words={words}
+          items={shown.map(itemOf)}
+        />
       )}
       {prompt.dialog}
       {dialog}

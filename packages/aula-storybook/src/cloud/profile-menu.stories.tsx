@@ -16,6 +16,7 @@ const data: TopBarProps["data"] = {
   ...barOf("owner"),
   installAdmin: false,
   codeMode: false,
+  language: "en",
   archived: false,
   about: {
     name: "aula-cloud",

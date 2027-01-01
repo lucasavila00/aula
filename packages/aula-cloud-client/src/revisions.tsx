@@ -14,6 +14,7 @@ import { PageButton } from "./page-button.tsx";
 import { buildState, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { NOT_READY, StateBanner } from "./state-banner.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The number of a revision, with a mark on the newest one of its draft. */
 function RevisionNumber({ number, newest }: { readonly number: number; readonly newest: boolean }) {
@@ -64,10 +65,12 @@ export function RevisionState({
 /** The tab Revisions of a draft, the newest one first. A ready one opens its videos. */
 export function Revisions({
   capabilities,
+  strings,
   codeMode,
   draft: { org, address, branch, newest, older },
   ended,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "newest" | "older">;
@@ -98,7 +101,7 @@ export function Revisions({
                 { id: "author", fact: <Person email={author} /> },
                 {
                   id: "time",
-                  fact: <LocalTime capabilities={capabilities} time={time} />,
+                  fact: <LocalTime capabilities={capabilities} strings={strings} time={time} />,
                 },
                 ...(commit == null
                   ? []

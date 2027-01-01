@@ -27,10 +27,12 @@ use super::client::is_loopback;
 use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
+use crate::person_settings::language_of;
 use crate::person_settings::language_of_browser;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter};
+use aula_contract::NarrationLanguage;
 
 /// How long the person has for the consent page, then for the issuer, and the client for its code.
 pub const STEP_SECONDS: i64 = 600;
@@ -115,7 +117,9 @@ pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<
     let (parts, body) = request.into_parts();
     if parts.method != Method::POST {
         let request = aula_inertia::Request::new(&app, &parts);
-        return match consent(server, parts.uri.query()) {
+        let person = server.person(&parts.headers).await?;
+        let language = language_of(person.person(), &parts.headers);
+        return match consent(server, parts.uri.query(), language) {
             Ok((props, headers)) => {
                 let page = page_here(&request, &props, headers);
                 Ok(answer(&app, &request, page).await?)
@@ -133,7 +137,11 @@ pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<
 }
 
 /// Starts the sign-in that a client asks for: the consent page, and the cookie of the browser.
-fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, HeaderMap), Stopped> {
+fn consent(
+    server: &Server,
+    query: Option<&str>,
+    language: NarrationLanguage,
+) -> Result<(AuthorizeProps, HeaderMap), Stopped> {
     let (name, asked) = asked(server, query)?;
     let (redirect_host, local) = (
         asked.redirect_uri.host_str().unwrap_or_default().to_owned(),
@@ -147,7 +155,7 @@ fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, Head
     headers.append(header::SET_COOKIE, step_cookie(&id_of(&handle), &browser, STEP_SECONDS)?);
     let client = name.filter(|name| !name.is_empty());
     let client = client.unwrap_or_else(|| "an app with no name".to_owned());
-    Ok((AuthorizeProps { client, redirect_host, local, handle }, headers))
+    Ok((AuthorizeProps { client, redirect_host, local, handle, language }, headers))
 }
 
 /// The headers of the consent page. No other page can show it in a frame, and get the click.

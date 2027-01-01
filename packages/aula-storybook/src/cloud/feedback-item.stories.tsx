@@ -10,6 +10,7 @@ import { ADDRESS, ANA, BEN, CLARA, VIDEO_TITLE } from "../happy-path/team.ts";
 
 import { storyCapabilities } from "./inertia.tsx";
 import { WIDE } from "./more-menu.ts";
+import { STRINGS } from "./fixtures.ts";
 
 const meta = {
   title: "Cloud/Feedback item",
@@ -167,20 +168,26 @@ const comments: readonly Feedback[] = [
 
 /** The rows of a list that is not below a video: the time and the title are a link. */
 export const Issues: Story = {
-  render: () => <FeedbackList capabilities={storyCapabilities} codeMode={false} items={issues} />,
+  render: () => <FeedbackList capabilities={storyCapabilities} strings={STRINGS} codeMode={false} items={issues} />,
 };
 export const IssuesDark: Story = { ...Issues, globals: { ...WIDE, mode: "dark" } };
 export const IssuesPhone: Story = { ...Issues, globals: { viewport: { value: "phone375", isRotated: false } } };
 /** With code mode on, and a text in the search. */
 export const IssuesSearch: Story = {
   render: () => (
-    <FeedbackList capabilities={storyCapabilities} codeMode words={["limit", "rises", "networks"]} items={issues} />
+    <FeedbackList
+      capabilities={storyCapabilities}
+      strings={STRINGS}
+      codeMode
+      words={["limit", "rises", "networks"]}
+      items={issues}
+    />
   ),
 };
 
 /** The comments on a draft: the last one is on the whole draft. */
 export const Comments: Story = {
-  render: () => <FeedbackList capabilities={storyCapabilities} codeMode={false} items={comments} />,
+  render: () => <FeedbackList capabilities={storyCapabilities} strings={STRINGS} codeMode={false} items={comments} />,
 };
 export const CommentsDark: Story = { ...Comments, globals: { ...WIDE, mode: "dark" } };
 export const CommentsPhone: Story = { ...Comments, globals: { viewport: { value: "phone375", isRotated: false } } };
@@ -204,9 +211,9 @@ function BelowTheVideo({ chapters }: { readonly chapters: boolean }) {
     video: { paragraphs: PARAGRAPHS, narrator: NARRATOR, way, row: "issue" } satisfies BelowVideo,
   };
   return chapters ? (
-    <FeedbackByChapter capabilities={storyCapabilities} {...list} lost="Lost its sentence" />
+    <FeedbackByChapter capabilities={storyCapabilities} strings={STRINGS} {...list} lost="Lost its sentence" />
   ) : (
-    <FeedbackInOrder capabilities={storyCapabilities} {...list} />
+    <FeedbackInOrder capabilities={storyCapabilities} strings={STRINGS} {...list} />
   );
 }
 

@@ -4,10 +4,10 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft, CloseIssue,
-    CommentChange, CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, Retry, RunAction, SentenceOf, SetVisibility, TextErrors, WriteComment,
-    WriteIssue, is_page,
+    AddressRefusal, AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft,
+    CloseIssue, CommentChange, CreateProject, NameErrors, NameRefusal, PROJECT, ProjectPath,
+    PublishDraft, RenameDraft, RenameProject, Retry, RunAction, SentenceOf, SetVisibility,
+    TextErrors, WriteComment, WriteIssue, is_page,
 };
 use aula_cloud_rules::drafts::{NO_DRAFT, is_draft};
 use aula_cloud_rules::git::CommitId;
@@ -26,7 +26,7 @@ use crate::answer::Failure;
 use crate::comments::{CommentOn, NO_TEXT, Write};
 use crate::issues::{NewIssue, Sentence, WrittenText};
 use crate::limits::no_build;
-use crate::projects::no_address;
+use crate::projects::refusal_of;
 use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
 
@@ -38,7 +38,7 @@ fn bad(message: &str) -> Reply {
 async fn project_errors(
     View { server, member, .. }: &View,
     name: &str,
-    address: &Result<Address, String>,
+    address: &Result<Address, AddressRefusal>,
     of: Option<&ProjectId>,
 ) -> Result<NameErrors, Failure> {
     let address = match address {
@@ -47,12 +47,12 @@ async fn project_errors(
             None => None,
             Some(owner) if Some(&owner.id) == of => None,
             Some(owner) => {
-                let what = if owner.archived.is_some() { "An archived" } else { "Another" };
-                Some(format!("{what} project has this address. Change it."))
+                let archived = owner.archived.is_some();
+                Some(if archived { AddressRefusal::TakenByArchived } else { AddressRefusal::Taken })
             }
         },
     };
-    Ok(NameErrors { name: name.is_empty().then_some(NO_NAME), address })
+    Ok(NameErrors { name: name.is_empty().then_some(NameRefusal::Empty), address })
 }
 
 /// The page `back` again, with why the server refused the text.
@@ -74,9 +74,6 @@ pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
 /// What a person reads when a retry has no use.
 const NO_RETRY: &str = "there is nothing to retry: load the page again to see what is ready";
 
-/// The error of an empty name.
-const NO_NAME: &str = "Type a name.";
-
 /// `main` has the published versions, and it is no draft.
 fn check_draft(branch: &str) -> Result<(), Reply> {
     if is_draft(branch) { Ok(()) } else { Err(bad("main is not a draft: publish a draft")) }
@@ -89,7 +86,7 @@ pub async fn create(
     _: Request,
     body: CreateProject,
 ) -> Result<Reply, Reply> {
-    let (name, address) = (one_line(&body.name), Address::parse(&body.address).map_err(no_address));
+    let (name, address) = (one_line(&body.name), Address::parse(&body.address).map_err(refusal_of));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app
             .server
@@ -113,7 +110,7 @@ pub async fn rename(
     let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) =
-        (one_line(&body.name), Address::parse(&body.new_address).map_err(no_address));
+        (one_line(&body.name), Address::parse(&body.new_address).map_err(refusal_of));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app.server.rename_project(&project, &name, address, &allowed).await?
     {
@@ -163,7 +160,7 @@ pub async fn rename_draft(
     check_draft(branch)?;
     let name = one_line(name);
     if name.is_empty() {
-        return Ok(page_again(back, &NameErrors { name: Some(NO_NAME), address: None }));
+        return Ok(page_again(back, &NameErrors { name: Some(NameRefusal::Empty), address: None }));
     }
     if !app.server.rename_draft(&project, branch, &name, &allowed).await? {
         return Err(missing(NO_DRAFT));

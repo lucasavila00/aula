@@ -18,6 +18,7 @@ import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { PageLink } from "./page-link.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
 
@@ -27,12 +28,14 @@ const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "run" && i
  * adds the run. */
 function DownloadStateCell({
   capabilities,
+  strings,
   org,
   address,
   rights,
   codeMode,
   row,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
@@ -70,7 +73,7 @@ function DownloadStateCell({
             Download
           </LinkButton>
           <span className="text-kumo-subtle">
-            until <LocalDay capabilities={capabilities} time={state.until} />
+            until <LocalDay capabilities={capabilities} strings={strings} time={state.until} />
           </span>
         </span>
       )}
@@ -95,6 +98,7 @@ function DownloadStateCell({
 /** One download. On a phone, its version, options, person and time are under the title of its video. */
 function DownloadItem({
   capabilities,
+  strings,
   org,
   address,
   rights,
@@ -102,6 +106,7 @@ function DownloadItem({
   words,
   row,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
@@ -111,7 +116,7 @@ function DownloadItem({
   readonly words: ListSearch["words"];
   readonly row: DownloadRow;
 }) {
-  const time = <LocalTime capabilities={capabilities} time={row.askedAt} />;
+  const time = <LocalTime capabilities={capabilities} strings={strings} time={row.askedAt} />;
   const version = <Marked text={row.version} words={words} />;
   const options = <Marked text={row.options} words={words} />;
   const person = <Marked text={actorOf(row)} words={words} />;
@@ -138,6 +143,7 @@ function DownloadItem({
       <Table.Cell>
         <DownloadStateCell
           capabilities={capabilities}
+          strings={strings}
           codeMode={codeMode}
           org={org}
           address={address}
@@ -170,6 +176,7 @@ function OneDownload({
 
 export function DownloadsList({
   capabilities,
+  strings,
   org,
   address,
   rights,
@@ -177,6 +184,7 @@ export function DownloadsList({
   list: { search, onCursor },
   downloads,
 }: Pick<DownloadsProps, "downloads"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
@@ -190,8 +198,8 @@ export function DownloadsList({
       {inQuery(url, "download") != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
       {downloads.items.length === 0 ? (
         <EmptyList
+          strings={strings}
           search={search}
-          what="download"
           title="No download yet"
           description="To get one, press Download on the page of a video."
         />
@@ -219,6 +227,7 @@ export function DownloadsList({
                 <DownloadItem
                   key={row.id}
                   capabilities={capabilities}
+                  strings={strings}
                   org={org}
                   address={address}
                   rights={rights}
@@ -231,7 +240,7 @@ export function DownloadsList({
           </Table>
         </LayerCard>
       )}
-      <PageAfterControls page={downloads} onCursor={onCursor} />
+      <PageAfterControls strings={strings} page={downloads} onCursor={onCursor} />
       {downloads.items.some(isWaiting) && <ReloadPage every="building" only={["downloads"]} />}
     </>
   );

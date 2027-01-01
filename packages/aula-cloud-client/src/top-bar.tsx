@@ -20,11 +20,13 @@ import type { ListedVideo } from "aula-contract";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
-import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
+import { DraftBadge } from "./draft-badge.tsx";
 import { Face } from "./face.tsx";
 import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
 import { InertiaLink } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
+import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** What the bar shows, and what it does on a sign-out or a copy. */
 export interface TopBarProps {
@@ -47,9 +49,11 @@ export const FOCUS =
 /** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A long name is cut. */
 function Up({
   capabilities,
+  strings,
   up,
   archived,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly up: TopBarUp;
   readonly archived: boolean;
@@ -62,17 +66,17 @@ function Up({
     >
       <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
       {up.project == null ? (
-        <span className="font-semibold">Projects</span>
+        <span className="font-semibold">{strings.bar.projects}</span>
       ) : (
         <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
           <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">
             {archived ? (
               <>
-                <span className="upto640:hidden">Project</span>
-                <span className="hidden upto640:inline">Archived project</span>
+                <span className="upto640:hidden">{strings.bar.project}</span>
+                <span className="hidden upto640:inline">{strings.bar.archivedProject}</span>
               </>
             ) : (
-              "Project"
+              strings.bar.project
             )}
           </span>{" "}
           <span title={up.project} className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">
@@ -94,11 +98,13 @@ const LEVEL =
 /** The way up with two levels: the arrow, which goes to the nearest level, then the project, and the nearest level. */
 function LevelUp({
   capabilities,
+  strings,
   up,
   draft,
   archived,
   level: { title, href },
 }: Pick<TopBarData, "draft" | "archived"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly up: TopBarUp;
   readonly level: TopBarLevel;
@@ -110,7 +116,7 @@ function LevelUp({
       <InertiaLink
         capabilities={capabilities}
         href={href}
-        aria-label={`Up to ${title}`}
+        aria-label={fill(strings.bar.upTo, { title })}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
         <CaretLeftIcon aria-hidden="true" className="size-4" />
@@ -121,13 +127,13 @@ function LevelUp({
         {...(up.project != null && { title: up.project })}
         className={`${wide} shrink-[2] ${LEVEL}`}
       >
-        <span className="sr-only">Project </span>
+        <span className="sr-only">{strings.bar.project} </span>
         {up.project}
       </InertiaLink>
       {/* The mark of the project stays when its name has no space. */}
       {archived && (
         <span className="mx-1 inline-flex flex-none">
-          <ArchivedBadge />
+          <ArchivedBadge strings={strings} />
         </span>
       )}
       <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
@@ -169,21 +175,23 @@ export function DraftName({
  * its page, where a person publishes it. */
 function Draft({
   capabilities,
+  strings,
   draft,
   publishes,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: TopBarDraft;
   /** Whether the person can publish it. */
   readonly publishes: boolean;
 }) {
-  const text = DRAFT_STATE[draft.state].ofDraft;
+  const text = strings.badges.ofDraft[draft.state];
   const state = (
     <span
       title={text}
       className="flex flex-none max-md:*:border-0 max-md:*:bg-transparent max-md:*:px-1 max-md:*:ring-0"
     >
-      <DraftBadge state={draft.state}>
+      <DraftBadge strings={strings} state={draft.state}>
         <span className="max-md:sr-only">{text}</span>
       </DraftBadge>
     </span>
@@ -193,7 +201,10 @@ function Draft({
     <div className="flex flex-none items-center gap-2">
       {state}
       <PageButton capabilities={capabilities} variant="primary" className={BAR_BUTTON} href={draft.href}>
-        <span>Review{publishes && <span className="upto640:sr-only"> and publish</span>}</span>
+        <span>
+          {strings.bar.review}
+          {publishes && <span className="upto640:sr-only">{strings.bar.andPublish}</span>}
+        </span>
       </PageButton>
     </div>
   );
@@ -202,17 +213,19 @@ function Draft({
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
   capabilities,
+  strings,
   data,
   onSignOut,
   onAbout,
 }: Pick<TopBarProps, "data" | "onSignOut"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly onAbout: () => void;
 }) {
   if (data.user == null) {
     return (
       <LinkButton variant="ghost" href={data.signIn}>
-        Sign in
+        {strings.bar.signIn}
       </LinkButton>
     );
   }
@@ -232,21 +245,21 @@ function Profile({
       {/* Portal, Positioner and Popup, not Content: the name of the menu goes on the popup. */}
       <DropdownMenu.Portal>
         <DropdownMenu.Positioner align="end" sideOffset={6}>
-          <DropdownMenu.Popup aria-label="Profile" className="min-w-[220px] font-app">
+          <DropdownMenu.Popup aria-label={strings.profile.menu} className="min-w-[220px] font-app">
             <DropdownMenu.Group>
               <DropdownMenu.Label className="wrap-anywhere text-kumo-strong">{data.user}</DropdownMenu.Label>
             </DropdownMenu.Group>
             <DropdownMenu.Separator />
             <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/settings" />}>
-              Settings
+              {strings.profile.settings}
             </DropdownMenu.LinkItem>
             {data.installAdmin && (
               <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/install-admin-panel" />}>
-                Install Admin Panel
+                {strings.profile.installAdminPanel}
               </DropdownMenu.LinkItem>
             )}
-            <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
-            <DropdownMenu.Item onClick={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
+            <DropdownMenu.Item onClick={onAbout}>{strings.profile.about}</DropdownMenu.Item>
+            <DropdownMenu.Item onClick={() => onSignOut?.()}>{strings.profile.signOut}</DropdownMenu.Item>
           </DropdownMenu.Popup>
         </DropdownMenu.Positioner>
       </DropdownMenu.Portal>
@@ -265,6 +278,7 @@ export function TopBar({
 }: TopBarProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }): ReactNode {
   const { up, draft, archived } = data;
   const level = up?.level;
+  const strings = cloudStrings(data.language);
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -283,26 +297,38 @@ export function TopBar({
             shape="square"
             className={mark}
             to="/"
-            aria-label="Home"
+            aria-label={strings.bar.home}
           >
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </PageButton>
-          <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
+          <nav aria-label={strings.bar.up} className="flex min-w-0 flex-1 items-center overflow-hidden">
             {up != null && level != null ? (
-              <LevelUp capabilities={capabilities} up={up} draft={draft} archived={archived} level={level} />
+              <LevelUp
+                capabilities={capabilities}
+                strings={strings}
+                up={up}
+                draft={draft}
+                archived={archived}
+                level={level}
+              />
             ) : (
-              up != null && <Up capabilities={capabilities} up={up} archived={archived} />
+              up != null && <Up capabilities={capabilities} strings={strings} up={up} archived={archived} />
             )}
             {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
             {archived && level == null && up?.project != null && (
               <span className="inline-flex upto640:hidden">
-                <ArchivedBadge />
+                <ArchivedBadge strings={strings} />
               </span>
             )}
           </nav>
           {draft != null && (
-            <Draft capabilities={capabilities} draft={draft} publishes={data.rights.includes("publishDraft")} />
+            <Draft
+              capabilities={capabilities}
+              strings={strings}
+              draft={draft}
+              publishes={data.rights.includes("publishDraft")}
+            />
           )}
           {next != null && (
             <PageButton
@@ -311,17 +337,23 @@ export function TopBar({
               className={BAR_BUTTON}
               href={next.link}
               title={next.title}
-              aria-label={`Next: ${next.title}`}
+              aria-label={fill(strings.bar.nextVideo, { title: next.title })}
             >
-              <span className="upto640:sr-only">Next</span>
+              <span className="upto640:sr-only">{strings.bar.next}</span>
               <CaretRightIcon aria-hidden="true" className="-mr-1 size-4 upto640:mr-0" />
             </PageButton>
           )}
           {children}
-          <Profile capabilities={capabilities} data={data} onSignOut={onSignOut} onAbout={() => setAboutOpen(true)} />
+          <Profile
+            capabilities={capabilities}
+            strings={strings}
+            data={data}
+            onSignOut={onSignOut}
+            onAbout={() => setAboutOpen(true)}
+          />
         </div>
       </header>
-      <AboutDialog about={data.about} open={aboutOpen} onOpenChange={setAboutOpen} onCopy={onCopy} />
+      <AboutDialog strings={strings} about={data.about} open={aboutOpen} onOpenChange={setAboutOpen} onCopy={onCopy} />
     </>
   );
 }

@@ -5,6 +5,7 @@ import type { CalendarCapability } from "./capabilities.ts";
 import type { DoneBy } from "./generated/contract.ts";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The email of a person. It takes the width that is left, and its title is the full email. */
 export function Person({
@@ -22,25 +23,27 @@ export function Person({
   );
 }
 
-/** "Closed by ana@example.com · 18 Dec, 14:05". `what` is the word before "by". */
+/** "Closed by ana@example.com · 18 Dec, 14:05". */
 export function DoneByLine({
   capabilities,
+  strings,
   what,
   by: { person, time },
   words,
 }: {
   readonly capabilities: Capabilities<CalendarCapability>;
-  readonly what: string;
+  readonly strings: CloudStrings;
+  readonly what: keyof CloudStrings["doneBy"];
   readonly by: DoneBy;
   /** The words of the search of the list. */
   readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <span className="flex max-w-full min-w-0 whitespace-pre">
-      {`${what} by `}
+      {`${strings.doneBy[what]} `}
       <Person email={person} words={words} />
       {" · "}
-      <LocalTime capabilities={capabilities} time={time} />
+      <LocalTime capabilities={capabilities} strings={strings} time={time} />
     </span>
   );
 }

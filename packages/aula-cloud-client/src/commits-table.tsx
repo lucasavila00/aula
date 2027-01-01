@@ -9,15 +9,18 @@ import type { CommitRow } from "./generated/contract.ts";
 import { RunStateLabel, CommitRef, runOfCheck } from "./git-parts.tsx";
 import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function CommitsTable({
   capabilities,
+  strings,
   label,
   org,
   address,
   branch,
   commits,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   /** The name of the table, for a screen reader. */
   readonly label: string;
@@ -50,7 +53,7 @@ export function CommitsTable({
                     <FactsLine
                       facts={[
                         { id: "author", fact: <Person email={author} /> },
-                        { id: "time", fact: <LocalTime capabilities={capabilities} time={time} /> },
+                        { id: "time", fact: <LocalTime capabilities={capabilities} strings={strings} time={time} /> },
                       ]}
                     />
                   </div>

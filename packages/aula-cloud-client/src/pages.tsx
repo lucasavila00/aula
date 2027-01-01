@@ -12,7 +12,7 @@
 // (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
-import { Banner, Button, DropdownMenu, Empty, LayerCard, LinkButton, Table, Text } from "@cloudflare/kumo";
+import { Banner, Button, DropdownMenu, Empty, LayerCard, Table, Text } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
@@ -47,7 +47,6 @@ import type {
   NarrationProps,
   PageTab,
   PeopleProps,
-  PersonSettingsProps,
   ProjectHead,
   Base,
   RunProps,
@@ -64,11 +63,8 @@ import type {
   VideoDiffProps,
   VideoProps,
   WatchProps,
-  WelcomeProps,
-  ListedHomeProps,
   PageHead,
   ListedProjectProps,
-  VideosProps,
   OrgSettingsProps,
   Right,
 } from "./generated/contract.ts";
@@ -89,7 +85,7 @@ import type {
   FetchCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
-import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
+import { FirstVideo, STEPS } from "./agent-steps.tsx";
 import { ChangeBadge, changesHeading, VideoBody, VideoChanges } from "./changes.tsx";
 import { DraftIssues, DraftIssuesLine, DraftVideoIssues, VideoIssues } from "./issues.tsx";
 import { useWayBack } from "./way-back.tsx";
@@ -100,8 +96,6 @@ import { PageTabs, type TabItem } from "./page-tabs.tsx";
 import { PAGE, Shell, signOut } from "./shell.tsx";
 import { Orgs } from "./orgs.tsx";
 import { PageButton } from "./page-button.tsx";
-import { NewProjectDialog } from "./name-dialog.tsx";
-import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { AddPerson, MembersTable } from "./people.tsx";
@@ -116,6 +110,7 @@ import { CommitsTable } from "./commits-table.tsx";
 import { OrgsTable, PeopleTable } from "./install-lists.tsx";
 import { InstallSettingsForm } from "./install-settings.tsx";
 import { HomeShell } from "./home-shell.tsx";
+import { ListedHome, Videos, Welcome } from "./home.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalHour, LocalTime } from "./local-time.tsx";
 import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
@@ -133,9 +128,8 @@ import { useField } from "./reason-dialog.tsx";
 import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendPlaylist, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
-import { PersonSettingsSections } from "./person-settings.tsx";
-import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
-import { ProjectSearch } from "./project-search.tsx";
+import { PersonSettings } from "./person-settings.tsx";
+import { PlaylistRows, ProjectCountsLine } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadPage } from "./reload-page.tsx";
 import { Revisions, RevisionState, ShownRevisionLine } from "./revisions.tsx";
@@ -145,15 +139,13 @@ import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
-import { FIRST_PLAYLISTS, matches } from "./search.ts";
+import { matches } from "./search.ts";
 import { PageLink } from "./page-link.tsx";
 import { VideoList } from "./videos.tsx";
+import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
-
-/** The box of the steps to connect an agent. */
-const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
 /** The button that opens the first video of a commit. It is there when the build passed. */
 function OpenVideo({
@@ -189,6 +181,7 @@ function ProjectShell({
   readonly tab: ProjectTab;
   readonly children: ReactNode;
 }) {
+  const strings = cloudStrings(bar.language);
   const params = { org, address };
   const tabs: TabItem<ProjectTab>[] = [
     { id: "videos", link: { to: "/{org}/projects/{address}", params }, label: "Videos" },
@@ -221,10 +214,17 @@ function ProjectShell({
         type="Project"
         title={name}
         // Nobody watches an archived project with no sign-in, whatever its visibility was.
-        tag={bar.archived ? <ArchivedBadge /> : <VisibilityBadge visibility={visibility} />}
+        tag={
+          bar.archived ? (
+            <ArchivedBadge strings={strings} />
+          ) : (
+            <VisibilityBadge strings={strings} visibility={visibility} />
+          )
+        }
         below={
           <ProjectCountsLine
             capabilities={capabilities}
+            strings={strings}
             codeMode={bar.codeMode}
             org={org}
             address={address}
@@ -233,9 +233,9 @@ function ProjectShell({
           />
         }
       >
-        {share == null ? null : <ShareButton title={name} share={share} large />}
+        {share == null ? null : <ShareButton strings={strings} title={name} share={share} large />}
       </PageHeader>
-      <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
+      <PageTabs capabilities={capabilities} strings={strings} label="Project tabs" current={tab} tabs={tabs} />
       {children}
     </Shell>
   );
@@ -308,134 +308,6 @@ function VideoFrame({
   );
 }
 
-/** The home page: its title with the buttons Connect your agent and New project, then the search and a
- * panel for each project. With no project, it says what a project is, with New project below that sentence, and then
- * shows the steps to connect. */
-function Videos({
-  capabilities,
-  app,
-  connector,
-  agentSetups,
-  projects,
-  ...page
-}: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const [creating, setCreating] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const button = page.bar.rights.includes("makeProject") && (
-    <Button variant="primary" size="lg" className="max-[359px]:px-3" onClick={() => setCreating(true)}>
-      New project
-    </Button>
-  );
-  const empty = projects.length === 0;
-  return (
-    <HomeShell
-      capabilities={capabilities}
-      page={page}
-      tab="projects"
-      title="Projects"
-      actions={
-        !empty && (
-          // The narrowest phone has no place for the two buttons at their full width.
-          <div className="flex items-center gap-2 max-[359px]:gap-1">
-            <Button variant="secondary" size="lg" className="max-[359px]:px-3" onClick={() => setConnecting(true)}>
-              Connect your agent
-            </Button>
-            {button}
-          </div>
-        )
-      }
-    >
-      {empty ? (
-        <>
-          {button !== false && <div>{button}</div>}
-          <LayerCard className={STEPS}>
-            <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
-          </LayerCard>
-        </>
-      ) : (
-        <>
-          <ProjectSearch
-            capabilities={capabilities}
-            codeMode={page.bar.codeMode}
-            rights={page.bar.rights}
-            projects={projects}
-          />
-          <ConnectDialog
-            capabilities={capabilities}
-            connector={connector}
-            agentSetups={agentSetups}
-            open={connecting}
-            onOpenChange={setConnecting}
-          />
-        </>
-      )}
-      <NewProjectDialog
-        capabilities={capabilities}
-        org={page.org}
-        app={app}
-        open={creating}
-        onOpenChange={setCreating}
-      />
-    </HomeShell>
-  );
-}
-
-/** The home page of a person with no sign-in, when a listed project has a published video: these projects. */
-function ListedHome({
-  capabilities,
-  bar,
-  head,
-  projects,
-}: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const { onCursor } = useServerList(capabilities, { name: "Projects", views: ONE_VIEW, only: ["projects"] });
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Projects" />
-      <ul className="flex flex-col gap-6 upto640:gap-4">
-        {projects.items.map((project) => (
-          <li key={project.address} aria-label={`Project ${project.name}`}>
-            <ProjectBox
-              capabilities={capabilities}
-              showAddress={false}
-              project={project}
-              more={project.playlists.length > FIRST_PLAYLISTS}
-            >
-              <ListedRows
-                capabilities={capabilities}
-                project={{ ...project, playlists: project.playlists.slice(0, FIRST_PLAYLISTS) }}
-                headingLevel={3}
-              />
-            </ProjectBox>
-          </li>
-        ))}
-      </ul>
-      <PageControls page={projects} onCursor={onCursor} />
-    </Shell>
-  );
-}
-
-/** The home page of a person with no sign-in, when no listed project has a published video: what aula-cloud is, and
- * Sign in. */
-function Welcome({ signIn }: WelcomeProps) {
-  return (
-    <main
-      className={`flex min-h-dvh flex-col items-center justify-center bg-page-canvas px-6 py-10 text-center ${PAGE} ${FOCUS}`}
-    >
-      {/* The box of the mark has empty space above the ink: with it, the block is too low. */}
-      <Icon name="aula" className="-mt-6 size-24 upto640:-mt-5 upto640:size-20" />
-      <h1 className="m-0 mt-4 text-[40px] leading-12 font-bold tracking-tight upto640:text-[32px] upto640:leading-10">
-        aula-cloud
-      </h1>
-      <p className="m-0 mt-3 max-w-[340px] text-[18px] leading-7 text-balance text-kumo-subtle">
-        Narrated videos for your team.
-      </p>
-      <LinkButton variant="primary" size="lg" className="mt-8 h-12 px-8 text-[16px] font-semibold" href={signIn}>
-        Sign in
-      </LinkButton>
-    </main>
-  );
-}
-
 /** The Videos tab of a project: its playlists, or the steps to a first video. */
 function Project({
   capabilities,
@@ -446,6 +318,7 @@ function Project({
   agentSetups,
   playlists,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { org, address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
@@ -459,6 +332,7 @@ function Project({
         <LayerCard>
           <PlaylistRows
             capabilities={capabilities}
+            strings={strings}
             codeMode={bar.codeMode}
             org={org}
             address={address}
@@ -496,6 +370,7 @@ function DraftsList({
   readonly address: string | null | undefined;
   readonly branches: readonly BranchRow[];
 }) {
+  const strings = cloudStrings(bar.language);
   const all = address == null;
   const {
     search,
@@ -513,6 +388,7 @@ function DraftsList({
   return (
     <>
       <ListHead
+        strings={strings}
         search={search}
         choice={
           all
@@ -530,7 +406,7 @@ function DraftsList({
         }
       />
       {shown.length === 0 ? (
-        <EmptyList search={search} what={`${view} draft`} title={`No ${view} draft`} />
+        <EmptyList strings={strings} search={search} title={`No ${view} draft`} />
       ) : (
         <LayerCard>
           {/* Fixed columns: they stay when a person chooses other drafts. */}
@@ -582,7 +458,7 @@ function DraftsList({
                           <Person email={draft.author} words={words} />
                         </span>
                         <span className="hidden text-kumo-subtle upto640:block">
-                          <LocalTime capabilities={capabilities} time={draft.time} />
+                          <LocalTime capabilities={capabilities} strings={strings} time={draft.time} />
                         </span>
                         {bar.codeMode && (
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
@@ -618,7 +494,7 @@ function DraftsList({
                         <Person email={draft.author} words={words} />
                       </span>
                       <span className="text-kumo-subtle">
-                        <LocalTime capabilities={capabilities} time={draft.time} />
+                        <LocalTime capabilities={capabilities} strings={strings} time={draft.time} />
                       </span>
                     </Table.Cell>
                   </LinkRow>
@@ -680,10 +556,12 @@ function Issues({
   closed,
   ...list
 }: IssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="issues">
       <ProjectIssues
         capabilities={capabilities}
+        strings={strings}
         codeMode={bar.codeMode}
         org={project.org}
         address={project.address}
@@ -702,10 +580,12 @@ function OrgIssues({
   issues,
   ...page
 }: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(page.bar.language);
   return (
     <HomeShell capabilities={capabilities} page={page} tab="issues" title="Issues">
       <ProjectIssues
         capabilities={capabilities}
+        strings={strings}
         codeMode={page.bar.codeMode}
         org={page.org}
         address={null}
@@ -861,11 +741,13 @@ const shownTab = (url: string, tabs: readonly TabItem<PageTab>[]): PageTab =>
 /** The tab Commits of a draft and of a version. */
 function CommitsView({
   capabilities,
+  strings,
   org,
   address,
   branch,
   commits,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly org: string;
   readonly address: string;
@@ -880,6 +762,7 @@ function CommitsView({
       ) : (
         <CommitsTable
           capabilities={capabilities}
+          strings={strings}
           label="Commits"
           org={org}
           address={address}
@@ -928,11 +811,13 @@ function ChangedCode({
 /** The tabs that a draft page and a version page both have: Videos, Commits, Runs and Changes. */
 function GitView({
   capabilities,
+  strings,
   view,
   page: { bar, org, address, current, commits, runs, changes, base, codeChanges },
   branch,
   build,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly view: PageTab;
   readonly page: Pick<
@@ -957,8 +842,17 @@ function GitView({
       />
     );
   if (view === "commits")
-    return <CommitsView capabilities={capabilities} org={org} address={address} branch={branch} commits={commits} />;
-  if (view === "runs") return <BranchRuns capabilities={capabilities} scope="branch" runs={runs} />;
+    return (
+      <CommitsView
+        capabilities={capabilities}
+        strings={strings}
+        org={org}
+        address={address}
+        branch={branch}
+        commits={commits}
+      />
+    );
+  if (view === "runs") return <BranchRuns capabilities={capabilities} strings={strings} scope="branch" runs={runs} />;
   return (
     <>
       <VideoChanges
@@ -981,11 +875,13 @@ function GitView({
  * ready. */
 function DraftActions({
   capabilities,
+  strings,
   draft: { bar, org, address, branch, commit, newest, name, state, notPublishable, info },
   openComments,
   commentsHref,
   onComments,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
@@ -1043,6 +939,7 @@ function DraftActions({
       </InfoMenu>
       <RenameDialog
         capabilities={capabilities}
+        strings={strings}
         draft={{ org, address, branch, name }}
         open={renaming}
         onOpenChange={setRenaming}
@@ -1087,6 +984,7 @@ function Branch({
   comments,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { url } = usePage();
   const ended = state === "closed";
   const { author, time, check } = newest;
@@ -1114,9 +1012,9 @@ function Branch({
         type={
           <>
             Draft{" "}
-            <DraftBadge state={state}>
+            <DraftBadge strings={strings} state={state}>
               {closed != null ? (
-                <DoneByLine capabilities={capabilities} what="Closed" by={closed} />
+                <DoneByLine capabilities={capabilities} strings={strings} what="closed" by={closed} />
               ) : version == null ? null : (
                 <>
                   Published as{" "}
@@ -1155,7 +1053,7 @@ function Branch({
                 },
                 ...(bar.codeMode ? gitFacts(capabilities, { org, address, commit, branch }) : []),
                 { id: "author", fact: <Person email={author} /> },
-                { id: "time", fact: <LocalTime capabilities={capabilities} time={time} /> },
+                { id: "time", fact: <LocalTime capabilities={capabilities} strings={strings} time={time} /> },
               ]}
             />
             {state !== "published" && (
@@ -1176,6 +1074,7 @@ function Branch({
       >
         <DraftActions
           capabilities={capabilities}
+          strings={strings}
           draft={{ bar, org, address, branch, commit, newest, name, state, notPublishable, info }}
           openComments={openComments}
           commentsHref={tabHref(url, "comments")}
@@ -1190,7 +1089,14 @@ function Branch({
           state === "open" && <ReloadPage key="draft" every="draft" />
         )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-6 upto640:gap-4">
-          <PageTabs capabilities={capabilities} label="Draft views" inPage current={view} tabs={tabs} />
+          <PageTabs
+            capabilities={capabilities}
+            strings={strings}
+            label="Draft views"
+            inPage
+            current={view}
+            tabs={tabs}
+          />
           <NotReadyBanner
             capabilities={capabilities}
             org={org}
@@ -1218,6 +1124,7 @@ function Branch({
           {view === "revisions" ? (
             <Revisions
               capabilities={capabilities}
+              strings={strings}
               codeMode={bar.codeMode}
               draft={{ org, address, branch, newest, older }}
               ended={ended}
@@ -1225,15 +1132,22 @@ function Branch({
           ) : view === "comments" ? (
             <DraftComments
               capabilities={capabilities}
+              strings={strings}
               rights={bar.rights}
               codeMode={bar.codeMode}
               draft={{ org, address, branch, commentCommit, state, comments, archived: bar.archived }}
             />
           ) : view === "issues" ? (
-            <DraftIssues capabilities={capabilities} codeMode={bar.codeMode} draft={{ org, address, state, issues }} />
+            <DraftIssues
+              capabilities={capabilities}
+              strings={strings}
+              codeMode={bar.codeMode}
+              draft={{ org, address, state, issues }}
+            />
           ) : (
             <GitView
               capabilities={capabilities}
+              strings={strings}
               view={view}
               page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
               branch={branch}
@@ -1287,11 +1201,13 @@ function Commits({
   branch,
   commits,
 }: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { onCursor } = useServerList(capabilities, { name: "Commits", views: ONE_VIEW, only: ["commits"] });
   const published = branch === "main";
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
+        strings={strings}
         title={
           published ? (
             `Published versions of ${projectName}`
@@ -1321,6 +1237,7 @@ function Commits({
       ) : (
         <CommitsTable
           capabilities={capabilities}
+          strings={strings}
           label={published ? "Published versions" : "Commits"}
           org={org}
           address={address}
@@ -1328,7 +1245,7 @@ function Commits({
           commits={commits.items}
         />
       )}
-      <PageControls page={commits} onCursor={onCursor} />
+      <PageControls strings={strings} page={commits} onCursor={onCursor} />
     </Shell>
   );
 }
@@ -1351,6 +1268,7 @@ function Commit({
   codeChanges,
   info,
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   // The body of a commit of main is the trailers of its version. Its line `Aula:` is in Info.
   const body = branch !== "main" ? commit.body : commit.body.replace(/^Aula: .*\n?/m, "");
   const { hash, parent, build } = commit;
@@ -1359,6 +1277,7 @@ function Commit({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
+        strings={strings}
         title={commit.subject}
         kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}/{commit}"]}
         actions={
@@ -1438,7 +1357,7 @@ function Commit({
                   },
                 ]),
             { id: "author", fact: <Person email={commit.author} /> },
-            { id: "time", fact: <LocalTime capabilities={capabilities} time={commit.time} /> },
+            { id: "time", fact: <LocalTime capabilities={capabilities} strings={strings} time={commit.time} /> },
           ]}
         />
       </ItemHead>
@@ -1472,7 +1391,7 @@ function Commit({
               ]}
             />
           )}
-          <BranchRuns capabilities={capabilities} scope="build" runs={build.runs} />
+          <BranchRuns capabilities={capabilities} strings={strings} scope="build" runs={build.runs} />
         </section>
       )}
       <VideoChanges capabilities={capabilities} org={org} address={address} changes={changes} codeMode base={base} />
@@ -1532,9 +1451,11 @@ function ActivityItem({
 /** The actions of a page of the activity, newest first, with a list for each day. */
 function ActivityDays({
   capabilities,
+  strings,
   rows,
   words,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly rows: readonly ActivityRow[];
   readonly words: readonly string[];
@@ -1542,7 +1463,7 @@ function ActivityDays({
   const items = rows.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
-  const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
+  const lists = dates.map((date) => ({ date, name: dayName(strings, date, capabilities.calendar.days()) }));
   return lists.map(({ date, name }) => (
     <section key={date} className="flex flex-col gap-2">
       <Text variant="heading" as="h2">
@@ -1572,6 +1493,7 @@ function Activity({
   activity,
   ...page
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(page.bar.language);
   const {
     search,
     shown: view,
@@ -1585,6 +1507,7 @@ function Activity({
   return (
     <HomeShell capabilities={capabilities} page={page} tab="activity" title="Activity">
       <ListHead
+        strings={strings}
         search={search}
         choice={{
           ...choice,
@@ -1596,11 +1519,11 @@ function Activity({
         }}
       />
       {activity.items.length === 0 ? (
-        <EmptyList search={search} what="action" title={NO_ACTIVITY[view]} />
+        <EmptyList strings={strings} search={search} title={NO_ACTIVITY[view]} />
       ) : (
-        <ActivityDays capabilities={capabilities} rows={activity.items} words={search.words} />
+        <ActivityDays capabilities={capabilities} strings={strings} rows={activity.items} words={search.words} />
       )}
-      <PageAfterControls page={activity} onCursor={onCursor} />
+      <PageAfterControls strings={strings} page={activity} onCursor={onCursor} />
     </HomeShell>
   );
 }
@@ -1621,6 +1544,7 @@ function Narration({
 }: NarrationProps & {
   readonly capabilities: Capabilities<CloudShellCapability | AppearanceCapability | CalendarCapability>;
 }) {
+  const strings = cloudStrings(page.bar.language);
   const others = people?.others ?? [];
   const {
     search,
@@ -1643,9 +1567,10 @@ function Narration({
         page.bar.rights.includes("useNarrationUrl") && <AskAboutSounds capabilities={capabilities} org={page.org} />
       }
     >
-      <Plan capabilities={capabilities} plan={plan} />
+      <Plan capabilities={capabilities} strings={strings} plan={plan} />
       {people != null && others.length > 0 && (
         <ListHead
+          strings={strings}
           choice={{
             name: "Whose use",
             long: true,
@@ -1659,15 +1584,21 @@ function Narration({
           }}
         />
       )}
-      {voices.length > 0 && <CostOfDays capabilities={capabilities} days={days} voices={voices} />}
+      {voices.length > 0 && <CostOfDays capabilities={capabilities} strings={strings} days={days} voices={voices} />}
       <section aria-label="Sentences" className="flex flex-col gap-3">
-        <ListHead heading="Sentences" search={search} />
+        <ListHead strings={strings} heading="Sentences" search={search} />
         {calls.items.length === 0 ? (
-          <EmptyList search={search} what="sentence" title="No sentence yet" />
+          <EmptyList strings={strings} search={search} title="No sentence yet" />
         ) : (
-          <CallsTable capabilities={capabilities} calls={calls.items} hasPerson={people != null} words={search.words} />
+          <CallsTable
+            capabilities={capabilities}
+            strings={strings}
+            calls={calls.items}
+            hasPerson={people != null}
+            words={search.words}
+          />
         )}
-        <PageAfterControls page={calls} onCursor={onCursor} />
+        <PageAfterControls strings={strings} page={calls} onCursor={onCursor} />
       </section>
     </HomeShell>
   );
@@ -1690,11 +1621,13 @@ function PanelShell({
   readonly tab: PanelTab;
   readonly children: ReactNode;
 }) {
+  const strings = cloudStrings(bar.language);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Install Admin Panel" />
       <PageTabs<PanelTab>
         capabilities={capabilities}
+        strings={strings}
         label="Install Admin Panel tabs"
         current={tab}
         tabs={[
@@ -1730,6 +1663,7 @@ function InstallOrgs({
   orgs,
   people,
 }: InstallOrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search organizations",
     views: ONE_VIEW,
@@ -1737,13 +1671,13 @@ function InstallOrgs({
   });
   return (
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="orgs">
-      <ListHead search={search} />
+      <ListHead strings={strings} search={search} />
       {orgs.items.length === 0 ? (
-        <EmptyList search={search} what="organization" title="No organization yet" />
+        <EmptyList strings={strings} search={search} title="No organization yet" />
       ) : (
         <OrgsTable capabilities={capabilities} orgs={orgs.items} people={people} words={search.words} />
       )}
-      <PageControls page={orgs} onCursor={onCursor} />
+      <PageControls strings={strings} page={orgs} onCursor={onCursor} />
     </PanelShell>
   );
 }
@@ -1755,6 +1689,7 @@ function InstallPeople({
   head,
   people,
 }: InstallPeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
     views: ONE_VIEW,
@@ -1762,13 +1697,13 @@ function InstallPeople({
   });
   return (
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="people">
-      <ListHead search={search} />
+      <ListHead strings={strings} search={search} />
       {people.items.length === 0 ? (
-        <EmptyList search={search} what="person" title="No person yet" />
+        <EmptyList strings={strings} search={search} title="No person yet" />
       ) : (
-        <PeopleTable capabilities={capabilities} people={people.items} words={search.words} />
+        <PeopleTable capabilities={capabilities} strings={strings} people={people.items} words={search.words} />
       )}
-      <PageControls page={people} onCursor={onCursor} />
+      <PageControls strings={strings} page={people} onCursor={onCursor} />
     </PanelShell>
   );
 }
@@ -1782,6 +1717,7 @@ function InstallActivity({
 }: InstallActivityProps & {
   readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
 }) {
+  const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search activity",
     views: ONE_VIEW,
@@ -1790,11 +1726,11 @@ function InstallActivity({
   return (
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="activity">
       {activity.items.length === 0 ? (
-        <EmptyList search={search} what="action" title="No activity yet" />
+        <EmptyList strings={strings} search={search} title="No activity yet" />
       ) : (
-        <ActivityDays capabilities={capabilities} rows={activity.items} words={[]} />
+        <ActivityDays capabilities={capabilities} strings={strings} rows={activity.items} words={[]} />
       )}
-      <PageAfterControls page={activity} onCursor={onCursor} />
+      <PageAfterControls strings={strings} page={activity} onCursor={onCursor} />
     </PanelShell>
   );
 }
@@ -1807,6 +1743,7 @@ function People({
   knownEmails,
   ...page
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability> }) {
+  const strings = cloudStrings(page.bar.language);
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
     views: ONE_VIEW,
@@ -1818,22 +1755,23 @@ function People({
       page={page}
       tab="people"
       title="People"
-      tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
-      actions={<AddPerson capabilities={capabilities} org={page.org} knownEmails={knownEmails} />}
+      tag={<PageTag strings={strings} kind={PAGE_KIND["/{org}/people"]} place="title" />}
+      actions={<AddPerson capabilities={capabilities} strings={strings} org={page.org} knownEmails={knownEmails} />}
     >
-      <ListHead search={search} />
+      <ListHead strings={strings} search={search} />
       {people.items.length === 0 ? (
-        <EmptyList search={search} what="person" title="No person yet" />
+        <EmptyList strings={strings} search={search} title="No person yet" />
       ) : (
         <MembersTable
           capabilities={capabilities}
+          strings={strings}
           org={page.org}
           orgName={page.orgName}
           people={people.items}
           search={search}
         />
       )}
-      <PageControls page={people} onCursor={onCursor} />
+      <PageControls strings={strings} page={people} onCursor={onCursor} />
     </HomeShell>
   );
 }
@@ -1848,6 +1786,7 @@ function OrgSettings({
   openItems,
   ...settings
 }: OrgSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const strings = cloudStrings(bar.language);
   return (
     <HomeShell
       capabilities={capabilities}
@@ -1855,24 +1794,15 @@ function OrgSettings({
       tab="settings"
       title="Settings"
     >
-      <OrgSettingsSections capabilities={capabilities} org={org} orgName={orgName} rights={bar.rights} {...settings} />
+      <OrgSettingsSections
+        capabilities={capabilities}
+        strings={strings}
+        org={org}
+        orgName={orgName}
+        rights={bar.rights}
+        {...settings}
+      />
     </HomeShell>
-  );
-}
-
-/** The page Settings of the signed-in person, which is in no organization. */
-function PersonSettings({
-  capabilities,
-  bar,
-  head,
-  language,
-  codeMode,
-}: PersonSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability | AppearanceCapability> }) {
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Settings" />
-      <PersonSettingsSections capabilities={capabilities} language={language} codeMode={codeMode} />
-    </Shell>
   );
 }
 
@@ -1884,6 +1814,7 @@ function Runs({
   runs,
   ...page
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(page.bar.language);
   const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <HomeShell
@@ -1891,10 +1822,11 @@ function Runs({
       page={page}
       tab="runs"
       title="Runs"
-      tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} place="title" />}
+      tag={<PageTag strings={strings} kind={PAGE_KIND["/{org}/runs"]} place="title" />}
     >
       <RunsList
         capabilities={capabilities}
+        strings={strings}
         rights={page.bar.rights}
         address={null}
         list={list}
@@ -1914,12 +1846,14 @@ function ProjectRuns({
   queue,
   runs,
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { address } = project;
   const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
       <RunsList
         capabilities={capabilities}
+        strings={strings}
         rights={bar.rights}
         address={address}
         list={list}
@@ -1962,12 +1896,14 @@ function Run({
   warnings,
   retryable,
 }: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | FetchCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { url } = usePage();
   const { state, org, address } = run;
   const errors = state === "failed" ? run.errors : [];
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
+        strings={strings}
         title={
           <span className="flex items-center gap-2.5">
             <RunStateLabel
@@ -2046,7 +1982,7 @@ function Run({
               id: "branch",
               fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />,
             },
-            { id: "start", fact: <LocalTime capabilities={capabilities} time={run.createdAt} /> },
+            { id: "start", fact: <LocalTime capabilities={capabilities} strings={strings} time={run.createdAt} /> },
             ...(run.milliseconds != null ? [{ id: "duration", fact: <RunTime run={run} /> }] : []),
           ]}
         />
@@ -2055,6 +1991,7 @@ function Run({
       <RunReport
         key={run.run}
         capabilities={capabilities}
+        strings={strings}
         run={run}
         commit={commit}
         errors={errors}
@@ -2071,6 +2008,7 @@ function ListedProject({
   head,
   project,
 }: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { org, address, name, playlists } = project;
   const counts = {
     playlists: playlists.length,
@@ -2081,14 +2019,21 @@ function ListedProject({
       <PageHeader
         title={name}
         below={
-          <ProjectCountsLine capabilities={capabilities} codeMode={false} org={org} address={address} counts={counts} />
+          <ProjectCountsLine
+            capabilities={capabilities}
+            strings={strings}
+            codeMode={false}
+            org={org}
+            address={address}
+            counts={counts}
+          />
         }
       />
       {playlists.length === 0 ? (
         <Empty title="No video yet" />
       ) : (
         <LayerCard>
-          <ListedRows capabilities={capabilities} project={project} headingLevel={2} />
+          <ListedRows capabilities={capabilities} strings={strings} project={project} headingLevel={2} />
         </LayerCard>
       )}
     </Shell>
@@ -2214,6 +2159,7 @@ function Video({
     CloudShellCapability | AppearanceCapability | CalendarCapability | TimerCapability
   >;
 }) {
+  const strings = cloudStrings(bar.language);
   const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
   /** The index of the paragraph of the last press, or the one that the person selected in the dialog. */
@@ -2254,16 +2200,16 @@ function Video({
             {share != null && (
               <>
                 <span className="flex-none upto640:hidden">
-                  <VisibilityBadge visibility={share.visibility} />
+                  <VisibilityBadge strings={strings} visibility={share.visibility} />
                 </span>
-                <ShareButton title={title} share={share} />
+                <ShareButton strings={strings} title={title} share={share} />
               </>
             )}
           </TopBar>
           {share != null && (
             // The top bar of a phone has no space for it.
             <div className="hidden px-4 py-2 upto640:block">
-              <VisibilityBadge visibility={share.visibility} />
+              <VisibilityBadge strings={strings} visibility={share.visibility} />
             </div>
           )}
           {bar.draft != null && <DraftLine capabilities={capabilities} bar={bar} draft={bar.draft} />}
@@ -2291,6 +2237,7 @@ function Video({
           {draft == null || bar.draft == null ? (
             <VideoIssues
               capabilities={capabilities}
+              strings={strings}
               codeMode={bar.codeMode}
               org={org}
               address={address}
@@ -2304,6 +2251,7 @@ function Video({
             <div className="flex flex-col gap-8">
               <DraftComments
                 capabilities={capabilities}
+                strings={strings}
                 rights={bar.rights}
                 codeMode={bar.codeMode}
                 draft={{
@@ -2319,6 +2267,7 @@ function Video({
               />
               <DraftVideoIssues
                 capabilities={capabilities}
+                strings={strings}
                 codeMode={bar.codeMode}
                 org={org}
                 address={address}
@@ -2363,6 +2312,7 @@ function History({
   project,
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { org, address } = project;
   const { search } = usePageList(capabilities, { name: "Search versions", views: ONE_VIEW });
   const { words } = search;
@@ -2371,11 +2321,11 @@ function History({
   );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
-      <ListHead search={search} />
+      <ListHead strings={strings} search={search} />
       {shown.length === 0 ? (
         <EmptyList
+          strings={strings}
           search={search}
-          what="version"
           title="No version yet"
           description="Publish a draft to make the first version."
         />
@@ -2393,7 +2343,7 @@ function History({
                 </RowLink>
                 <span className="text-kumo-subtle">
                   <Marked text={version.publishedBy} words={words} /> published it ·{" "}
-                  <LocalTime capabilities={capabilities} time={version.date} /> · from the draft{" "}
+                  <LocalTime capabilities={capabilities} strings={strings} time={version.date} /> · from the draft{" "}
                   <span className="text-kumo-default">
                     <Marked text={version.draftName} words={words} />
                   </span>
@@ -2429,13 +2379,15 @@ function Downloads({
   project,
   downloads,
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { org, address } = project;
   const list = useServerList(capabilities, { name: "Search downloads", views: ONE_VIEW, only: ["downloads"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
-      <ListHead search={list.search} />
+      <ListHead strings={strings} search={list.search} />
       <DownloadsList
         capabilities={capabilities}
+        strings={strings}
         org={org}
         address={address}
         list={list}
@@ -2455,9 +2407,10 @@ function ProjectSettings({
   project,
   app,
 }: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="settings">
-      <SettingsSections capabilities={capabilities} app={app} rights={bar.rights} project={project} />
+      <SettingsSections capabilities={capabilities} strings={strings} app={app} rights={bar.rights} project={project} />
     </ProjectShell>
   );
 }
@@ -2485,6 +2438,7 @@ function Version({
   codeChanges,
   info,
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const strings = cloudStrings(bar.language);
   const { url } = usePage();
   const tabs = viewTabs(url, bar.codeMode, commitCount, []);
   const view = shownTab(url, tabs);
@@ -2517,7 +2471,7 @@ function Version({
               { id: "author", fact: `${version.publishedBy} published it` },
               {
                 id: "time",
-                fact: <LocalTime capabilities={capabilities} time={version.date} />,
+                fact: <LocalTime capabilities={capabilities} strings={strings} time={version.date} />,
               },
               {
                 id: "draft",
@@ -2542,7 +2496,14 @@ function Version({
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
-          <PageTabs capabilities={capabilities} label="Version views" inPage current={view} tabs={tabs} />
+          <PageTabs
+            capabilities={capabilities}
+            strings={strings}
+            label="Version views"
+            inPage
+            current={view}
+            tabs={tabs}
+          />
           <NotReadyBanner
             capabilities={capabilities}
             org={org}
@@ -2555,6 +2516,7 @@ function Version({
           />
           <GitView
             capabilities={capabilities}
+            strings={strings}
             view={view}
             page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
             branch={version.draft}

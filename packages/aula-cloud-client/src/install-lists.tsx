@@ -14,6 +14,7 @@ import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageLink } from "./page-link.tsx";
 import { plural } from "./page-texts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** A cell of a fact. A phone has the fact below the name. */
 const FACT = "upto640:hidden";
@@ -166,9 +167,11 @@ export function OrgsTable({
 
 export function PeopleTable({
   capabilities,
+  strings,
   people,
   words,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CalendarCapability>;
   readonly people: readonly InstallPersonRow[];
   /** The words of the search. */
@@ -192,7 +195,12 @@ export function PeopleTable({
         <Table.Body>
           {people.map(({ id, email, orgs, lastSignIn }) => {
             const names = orgs.length === 0 ? "None" : <Marked text={orgs.join(", ")} words={words} />;
-            const last = lastSignIn == null ? "Not known" : <LocalTime capabilities={capabilities} time={lastSignIn} />;
+            const last =
+              lastSignIn == null ? (
+                "Not known"
+              ) : (
+                <LocalTime capabilities={capabilities} strings={strings} time={lastSignIn} />
+              );
             return (
               <Table.Row key={id}>
                 <Table.Cell>

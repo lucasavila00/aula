@@ -11,6 +11,7 @@ import { useSyncExternalStore } from "react";
 import type { AppearanceCapability, CalendarCapability } from "./capabilities.ts";
 import type { NarrationProps } from "./generated/contract.ts";
 import { day as dayText, dollars } from "./page-texts.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 echarts.use([
   AriaComponent,
@@ -27,8 +28,10 @@ const COLOURS = 6;
 
 export function NarrationChart({
   capabilities,
+  strings,
   days,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<AppearanceCapability | CalendarCapability>;
   readonly days: NarrationProps["days"];
 }) {
@@ -50,7 +53,7 @@ export function NarrationChart({
   const starts = days.map(({ day }) => ({ day, start: capabilities.calendar.startOf(day) }));
   /** The day of a place on the axis. */
   const dayAt = (time: number): string =>
-    dayText(starts.findLast(({ start }) => start <= time)?.day ?? "", capabilities.calendar.days());
+    dayText(strings, starts.findLast(({ start }) => start <= time)?.day ?? "", capabilities.calendar.days());
   const data = parts.map((part) => ({
     name: part.name,
     color: part.color,

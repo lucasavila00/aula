@@ -1,4 +1,4 @@
-//! The page Settings of a person, and the language of the controls of each player.
+//! The page Settings of a person, and the language of each page and of the controls of each player.
 
 use super::strangers::{Answer, Finance};
 use super::*;
@@ -76,6 +76,44 @@ async fn only_the_person_changes_their_settings() {
     // A language that aula does not have.
     let none = install.chooses("ana", OF_LANGUAGE, json!({ "language": "fr" })).await;
     assert_eq!(none.status, StatusCode::BAD_REQUEST);
+}
+
+/// Each page has the language of the person, and the Install Admin Panel is in English. With no sign-in, a page has the language of the
+/// browser.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_page_has_the_language_of_who_reads_it() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    finance.set("public-listed").await;
+    let video = format!("/acme/v/{}", finance.link_id("bonds").await);
+    let language_of = async |path: &str, session: &str| {
+        let request = Request::get(path)
+            .header(header::HOST, "app.test")
+            .header(header::COOKIE, format!("aula-session={session}"))
+            .header(header::ACCEPT_LANGUAGE, "es-AR,es;q=0.9");
+        let answer = install.answered(request.body(Body::empty()).unwrap()).await;
+        let Some((_, after)) = answer.body.split_once("<html lang=\"") else {
+            panic!("{path} {session}: {answer:?}")
+        };
+        let (tag, page) = after.split_once("\">").unwrap();
+        let of_page = format!(r#""language":"{tag}""#);
+        assert!(page.contains(&of_page), "{path}: {page}");
+        tag.to_owned()
+    };
+    // Maria is an install admin.
+    install.sign_in("maria").await;
+    for person in ["ana", "maria"] {
+        install.chooses(person, OF_LANGUAGE, json!({ "language": "pt-BR" })).await;
+    }
+    for path in ["/acme", "/acme/projects/finance", SETTINGS, &video] {
+        assert_eq!(language_of(path, "ana").await, "pt-BR", "{path}");
+    }
+    for path in ["/-/install-admin-panel", "/-/install-admin-panel/people"] {
+        assert_eq!(language_of(path, "maria").await, "en", "{path}");
+    }
+    for path in ["/", "/acme", "/acme/projects/finance", &video] {
+        assert_eq!(language_of(path, "none").await, "es", "{path}");
+    }
 }
 
 /// The player has the language of the person. With no sign-in, it has that of the browser.

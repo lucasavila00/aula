@@ -7,7 +7,7 @@ use axum::http::{HeaderMap, header};
 use sqlx::Result;
 
 use crate::server::Server;
-use crate::sign_in::{Person, Renewed};
+use crate::sign_in::Person;
 
 /// The language of the browser of a request: the first one of its `Accept-Language`. English when aula does not have it.
 pub fn language_of_browser(headers: &HeaderMap) -> NarrationLanguage {
@@ -16,12 +16,10 @@ pub fn language_of_browser(headers: &HeaderMap) -> NarrationLanguage {
     language_of_locale(first.trim()).unwrap_or(NarrationLanguage::En)
 }
 
-/// The language of the controls of the player for who asks: that of the person, or that of the browser when nobody signed in.
-pub fn language_of(asks: &Renewed, headers: &HeaderMap) -> NarrationLanguage {
-    match asks {
-        Renewed::Signed(person) => person.language,
-        Renewed::Ended | Renewed::Unavailable => language_of_browser(headers),
-    }
+/// The language of the pages and of the controls of the player for who asks: that of the person, or that of the browser when nobody
+/// signed in.
+pub fn language_of(person: Option<&Person>, headers: &HeaderMap) -> NarrationLanguage {
+    person.map_or_else(|| language_of_browser(headers), |person| person.language)
 }
 
 impl Server {

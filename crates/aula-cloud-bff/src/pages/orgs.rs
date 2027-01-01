@@ -2,8 +2,9 @@
 //! and change one.
 
 use aula_cloud_contract::{
-    AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgPath, OrgSection,
-    OrgSectionProject, OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, SetAutoJoin, TransferOrg,
+    AddressRefusal, AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, NameRefusal,
+    ORG_SETTINGS, OrgPath, OrgSection, OrgSectionProject, OrgSettingsProps, OrgsProps, PEOPLE,
+    RenameOrg, SetAutoJoin, TransferOrg,
 };
 use aula_cloud_rules::{Right, Role, one_line};
 use aula_cloud_store::orgs::OrgAddress;
@@ -11,7 +12,7 @@ use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::actions::page_of;
-use super::view::{View, bar_of_no_member, home, missing, page_head, root};
+use super::view::{View, bar_of_person, home, missing, page_head, root};
 use super::{WebApp, welcome};
 use crate::answer::Failure;
 use crate::orgs::new_address;
@@ -50,8 +51,8 @@ pub async fn orgs(
         orgs.push(OrgSection { address, name: org.name, projects, project_count: count });
     }
     Ok(OrgsProps {
-        bar: bar_of_no_member(server, Some(&person)),
-        head: page_head(&["Your organizations"]),
+        bar: bar_of_person(server, &person),
+        head: page_head(&[]),
         app: server.config.app_url.url.clone(),
         can_create: server.store.settings.now().can_create_orgs,
         orgs,
@@ -191,7 +192,7 @@ pub async fn rename(
 async fn errors(
     server: &Server,
     name: &str,
-    address: &Result<OrgAddress, String>,
+    address: &Result<OrgAddress, AddressRefusal>,
     of: Option<&Allowed>,
 ) -> Result<NameErrors, Failure> {
     let address = match address {
@@ -199,9 +200,9 @@ async fn errors(
         Ok(address) => {
             let owner = server.store.org(address.as_str()).await?;
             let other = owner.filter(|owner| of.is_none_or(|of| of.org.id != owner.id));
-            other.map(|_| "Another organization has this address. Change it.".to_owned())
+            other.map(|_| AddressRefusal::Taken)
         }
     };
-    let name = name.is_empty().then_some("Give the organization a name.");
+    let name = name.is_empty().then_some(NameRefusal::Empty);
     Ok(NameErrors { name, address })
 }

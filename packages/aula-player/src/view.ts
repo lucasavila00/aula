@@ -24,7 +24,8 @@ import {
   type TimelineChapter,
   type VideoState,
 } from "./saved/state.ts";
-import { fill, type UiStrings } from "./ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import { type ShapedCaptions, THUMBNAIL, type ToCaption } from "./render/protocol.ts";

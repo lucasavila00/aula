@@ -19,6 +19,7 @@ import { RunMenu } from "./run-actions.tsx";
 import { matches } from "./search.ts";
 import { PageLink } from "./page-link.tsx";
 import type { ListSearch, useServerList } from "./use-list-search.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
 
@@ -79,11 +80,13 @@ const hasBranch = (scope: Scope): boolean => scope === "all" || scope === "proje
 /** One run. On a phone, its project, branch, start and duration are under its name. */
 function RunItem({
   capabilities,
+  strings,
   run,
   scope,
   words,
   menu,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<TableCapability>;
   readonly run: RunRow;
   readonly scope: Scope;
@@ -96,7 +99,7 @@ function RunItem({
   const note = run.state === "running" ? run.step : run.error;
   const start = (
     <>
-      <LocalTime capabilities={capabilities} time={run.createdAt} /> ·{" "}
+      <LocalTime capabilities={capabilities} strings={strings} time={run.createdAt} /> ·{" "}
       <span className="inline-block max-w-full">
         <Marked text={actorOf(run)} words={words} />
       </span>
@@ -249,9 +252,11 @@ function RunsTable({
 /** The runs of a draft, of a version or of a build. */
 export function BranchRuns({
   capabilities,
+  strings,
   scope,
   runs,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<TableCapability>;
   readonly scope: "branch" | "build";
   readonly runs: readonly RunRow[];
@@ -260,7 +265,7 @@ export function BranchRuns({
   return (
     <RunsTable scope={scope}>
       {runs.map((run) => (
-        <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} />
+        <RunItem key={run.run} capabilities={capabilities} strings={strings} run={run} scope={scope} />
       ))}
     </RunsTable>
   );
@@ -280,12 +285,14 @@ const textsOf = (run: RunRow, scope: Scope): readonly string[] => [
  * page has the whole queue, so the browser searches it. */
 export function RunsList({
   capabilities,
+  strings,
   rights,
   address,
   list: { search, onCursor },
   queue,
   runs,
 }: Pick<RunsProps, "queue" | "runs"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<TableCapability>;
   readonly rights: readonly Right[];
   /** The project of the list. Null: all the projects, and each row has its project. */
@@ -302,6 +309,7 @@ export function RunsList({
   const ended = (
     <EndedRuns
       capabilities={capabilities}
+      strings={strings}
       scope={scope}
       search={search}
       menus={hasQueue}
@@ -311,7 +319,7 @@ export function RunsList({
   );
   return (
     <>
-      <ListHead search={search} />
+      <ListHead strings={strings} search={search} />
       {queue.runs.length > 0 && <ReloadPage every="building" />}
       {hasQueue && (
         <section aria-label="Queue" className="flex flex-col gap-2">
@@ -329,6 +337,7 @@ export function RunsList({
                 <RunItem
                   key={queued.run.run}
                   capabilities={capabilities}
+                  strings={strings}
                   run={queued.run}
                   scope={scope}
                   words={words}
@@ -364,12 +373,14 @@ export function RunsList({
 /** A page of the runs that ended. */
 function EndedRuns({
   capabilities,
+  strings,
   scope,
   search,
   menus,
   runs,
   onCursor,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<TableCapability>;
   readonly scope: "all" | "project";
   readonly search: ListSearch;
@@ -380,7 +391,7 @@ function EndedRuns({
 }) {
   const { words } = search;
   if (runs.items.length === 0) {
-    return <EmptyList search={search} what={menus ? "ended run" : "run"} title="No run ended yet" />;
+    return <EmptyList strings={strings} search={search} title="No run ended yet" />;
   }
   return (
     <>
@@ -389,6 +400,7 @@ function EndedRuns({
           <RunItem
             key={run.run}
             capabilities={capabilities}
+            strings={strings}
             run={run}
             scope={scope}
             words={words}
@@ -396,7 +408,7 @@ function EndedRuns({
           />
         ))}
       </RunsTable>
-      <PageAfterControls page={runs} onCursor={onCursor} />
+      <PageAfterControls strings={strings} page={runs} onCursor={onCursor} />
     </>
   );
 }

@@ -14,7 +14,7 @@ use aula_inertia::{Reply, Request, page_again, redirect};
 
 use super::WebApp;
 use super::install_admin_panel::head_of_install_admin_panel;
-use super::view::bar_of_no_member;
+use super::view::bar_of_install_admin;
 use crate::answer::Failure;
 use crate::install_admin_panel::InstallAdmin;
 use crate::server::Server;
@@ -35,7 +35,7 @@ pub async fn page(
     let server = &app.server;
     let settings = Settings::read(&server.store.database).await.map_err(Failure::from)?;
     Ok(InstallSettingsProps {
-        bar: bar_of_no_member(server, Some(&admin.person)),
+        bar: bar_of_install_admin(server, &admin.person),
         head: head_of_install_admin_panel("Settings"),
         settings: form_of(settings),
     })

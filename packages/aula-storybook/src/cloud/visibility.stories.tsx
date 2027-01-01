@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { pages } from "aula-cloud-client";
 import { VisibilityBadge } from "aula-cloud-client/visibility";
 
-import { videoOfUnlisted, videosTypicalWriter } from "./fixtures.ts";
+import { videoOfUnlisted, videosTypicalWriter, STRINGS } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -24,9 +24,9 @@ const PHONE = { viewport: { value: "phone375", isRotated: false } };
 export const Badges: Story = {
   render: () => (
     <div className="flex gap-3 p-6">
-      <VisibilityBadge visibility="private" />
-      <VisibilityBadge visibility="public-unlisted" />
-      <VisibilityBadge visibility="public-listed" />
+      <VisibilityBadge strings={STRINGS} visibility="private" />
+      <VisibilityBadge strings={STRINGS} visibility="public-unlisted" />
+      <VisibilityBadge strings={STRINGS} visibility="public-listed" />
     </div>
   ),
 };

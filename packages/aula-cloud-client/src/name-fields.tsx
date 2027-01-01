@@ -3,6 +3,10 @@
 import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
+import type { AddressRefusal, NameRefusal } from "./generated/contract.ts";
+import { fill } from "aula-ui/ui-catalog";
+import type { CloudStrings } from "./ui-catalog/index.ts";
+
 /** The start of the address of an organization in the app with the URL `app`, as the app shows it: with no `https://`. */
 export const orgStart = (app: string): string => `${app.replace(/^https?:\/\//, "")}/`;
 
@@ -20,37 +24,54 @@ export const typedAddress = (text: string): string =>
     .replace(/^[-_]+/, "")
     .slice(0, 63);
 
-type FieldProps = {
+type FieldProps<Refusal> = {
+  readonly strings: CloudStrings;
   readonly ref?: Ref<HTMLInputElement> | null | undefined;
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Why the server refused the value. */
-  readonly error: string | null | undefined;
+  readonly error: Refusal | null | undefined;
   readonly readOnly: boolean;
 };
 
-export function NameField({ onChange, error, ...field }: FieldProps) {
+/** What the server says of a wrong address. */
+function textOfRefusal({ refusals }: CloudStrings, of: "project" | "org", refused: AddressRefusal): string {
+  const texts: Readonly<Record<AddressRefusal["code"], string>> = {
+    wrong: refusals.addressWrong,
+    capitals: refusals.addressCapitals,
+    ofApp: refusals.addressOfApp,
+    taken: of === "org" ? refusals.orgHasAddress : refusals.projectHasAddress,
+    takenByArchived: refusals.archivedHasAddress,
+  };
+  return fill(texts[refused.code], { rule: refusals.addressRule, ...refused });
+}
+
+export function NameField({ strings, onChange, error, ...field }: FieldProps<NameRefusal>) {
   return (
     <Input
       {...field}
       name="name"
-      label="Name"
+      label={strings.names.name}
       onChange={(event) => onChange(event.target.value)}
       autoComplete="off"
       className="w-full"
-      {...(error == null ? {} : { error })}
+      {...(error == null ? {} : { error: strings.refusals.noName })}
     />
   );
 }
 
 /** The address, with the whole link below it, and `note` below the link. */
 export function AddressField({
+  strings,
+  of,
   start,
   note,
   onChange,
   error,
   ...field
-}: FieldProps & {
+}: FieldProps<AddressRefusal> & {
+  /** What has the address. */
+  readonly of: "project" | "org";
   /** What is before the address in the link. */
   readonly start: string;
   readonly note?: string | null | undefined;
@@ -72,14 +93,14 @@ export function AddressField({
       <Input
         {...field}
         name="address"
-        label="Address"
+        label={strings.names.address}
         description={link}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
         className="w-full"
-        {...(error == null ? {} : { error })}
+        {...(error == null ? {} : { error: textOfRefusal(strings, of, error) })}
       />
       {/* Kumo shows the error in the place of the description. */}
       {error != null && (

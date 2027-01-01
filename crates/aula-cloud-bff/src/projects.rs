@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 
+use aula_cloud_contract::AddressRefusal;
 use aula_cloud_rules::Visibility;
 use aula_cloud_rules::s2s::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
@@ -35,7 +36,15 @@ pub fn takes_new_work(project: &Project) -> Result<(), String> {
     }
 }
 
-/// Why a text cannot be an address of a project or of an organization, for a person or an agent.
+/// Why a text cannot be an address of a project or of an organization, for a page.
+pub fn refusal_of(why: NotAnAddress) -> AddressRefusal {
+    match why {
+        NotAnAddress::Wrong => AddressRefusal::Wrong,
+        NotAnAddress::Capitals { lower } => AddressRefusal::Capitals { lower },
+    }
+}
+
+/// The same for an agent.
 pub fn no_address(why: NotAnAddress) -> String {
     let rule = "an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit";
     match why {

@@ -101,6 +101,10 @@
 //
 // `aula/heading-has-level` (ADR 37): Kumo draws `<Text variant="heading">` as a `<span>`, which a screen reader does not
 // find as a heading. The rule wants `as`, with the level of the heading in its page.
+//
+// `aula/no-own-text` (#2589): a page of the web app of aula-cloud has the language of the person, so its texts are in the catalogs
+// (`packages/aula-cloud-client/src/ui-catalog/`). The rule reports a letter between the tags of JSX, and a string or a template
+// that starts as a text does: a capital letter, then a small one.
 
 import { existsSync, readFileSync } from "node:fs";
 import path, { sep } from "node:path";
@@ -166,7 +170,7 @@ interface Node {
 
 interface SourceCode {
   getAllComments?: (() => readonly Node[] | null | undefined) | null | undefined;
-  getText?: (() => string) | null | undefined;
+  getText?: ((node?: Node | null | undefined) => string) | null | undefined;
 }
 
 interface Context {
@@ -544,6 +548,9 @@ function isEntryFile(relative: string, context: Context, fake: object | null | u
 
 const HEADING =
   'Give this heading `as` with its level in the page (as="h2"): with no `as`, Kumo draws a <span>, which is no heading for a screen reader (ADR 37)';
+
+const OWN_TEXT =
+  "A text of a page is in the catalogs of the languages (packages/aula-cloud-client/src/ui-catalog/): add it to each one, and use it from `strings`";
 
 const FORWARDER =
   "avoid useless function forwarders: use the called function directly instead (packages/dev-scripts/lint-plugin.ts)";
@@ -950,6 +957,20 @@ const plugin = {
           context.report({ node, message: HEADING });
         },
       }),
+    },
+    "no-own-text": {
+      create: (context: Context) => {
+        const report = (node: Node, text: unknown, form: RegExp): void => {
+          if (typeof text === "string" && form.test(text) && node.parent?.type !== "TSLiteralType")
+            context.report({ node, message: OWN_TEXT });
+        };
+        const START = /^\s*\p{Lu}\p{Ll}/u;
+        return {
+          JSXText: (node: Node) => report(node, node.value, /\p{L}/u),
+          Literal: (node: Node) => report(node, node.value, START),
+          TemplateLiteral: (node: Node) => report(node, context.sourceCode?.getText?.(node).slice(1), START),
+        };
+      },
     },
     "keep-cause": {
       create: (context: Context) => ({

@@ -12,6 +12,7 @@ import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
 import { SaveSelect } from "./save-select.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type OrgProps = {
   /** The address of the organization. */
@@ -28,10 +29,12 @@ const JOINS = {
 
 function General({
   capabilities,
+  strings,
   org,
   name,
   app,
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly name: string;
   readonly app: string;
@@ -40,6 +43,8 @@ function General({
   const { pending, submit } = useAction(capabilities, "/{org}/actions/org/rename", { org });
   return (
     <NameForm
+      strings={strings}
+      of="org"
       name={name}
       address={org}
       start={orgStart(app)}
@@ -160,6 +165,7 @@ function Leave({
 
 export function OrgSettingsSections({
   capabilities,
+  strings,
   org,
   orgName,
   app,
@@ -168,12 +174,15 @@ export function OrgSettingsSections({
   members,
 }: OrgProps &
   Pick<OrgSettingsProps, "orgName" | "app" | "autoJoin" | "members"> & {
+    readonly strings: CloudStrings;
     readonly capabilities: Capabilities<CloudInertiaCapability>;
     readonly rights: readonly Right[];
   }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
-      {rights.includes("renameOrg") && <General capabilities={capabilities} org={org} name={orgName} app={app} />}
+      {rights.includes("renameOrg") && (
+        <General capabilities={capabilities} strings={strings} org={org} name={orgName} app={app} />
+      )}
       {autoJoin != null && <EveryoneJoins capabilities={capabilities} org={org} role={autoJoin.role} />}
       {members != null && <Owner capabilities={capabilities} org={org} name={orgName} members={members} />}
       {/* The owner cannot leave. */}

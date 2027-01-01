@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
-import type { PlayerVideo } from "aula-contract";
+import type { NarrationLanguage, PlayerVideo } from "aula-contract";
 
 import type {
   ActivityProps,
@@ -453,7 +453,7 @@ test("Rename of a draft starts in its field, and says there why it refuses an em
         props: (_, body) => {
           bodies.push(Reflect.get(Object(body), "name"));
           const next = String(bodies.at(-1));
-          if (next === "") return { ...shown(), errors: { name: "Type a name." } };
+          if (next === "") return { ...shown(), errors: { name: { code: "empty" } } };
           name = next;
           return shown();
         },
@@ -699,7 +699,7 @@ test("each title of a page and of its changes is a heading, with the level of it
   const pages = {
     "/authorize": {
       component: "Authorize",
-      props: { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a" },
+      props: { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a", language: "en" },
     },
     "/acme/changes": {
       component: "Branch",
@@ -1328,7 +1328,7 @@ test("the search of the home page filters while a person types, and Back from a 
   await expect(page).toHaveURL(at("/acme"));
   await expect(projects).toHaveCount(videosManyProjects.projects.length);
   await field.fill("insurance");
-  await expect(page.getByRole("status")).toContainText("No project or video matches “insurance”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “insurance”");
   await expect(projects).toHaveCount(0);
   await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
   await expect(field).toBeFocused();
@@ -1362,7 +1362,7 @@ test("an organization admin chooses the archived projects, and the search counts
   // The choice does not change by itself, also when only an archived project matches.
   await field.fill("banking");
   await expect(options).toHaveText(["Active0", "Archived1"]);
-  await expect(page.getByRole("status")).toContainText("No active project or video matches “banking”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “banking”");
   await options.last().click();
   await expect(names).toHaveText(["Banking basics 2025"]);
   await expect(names.locator("mark")).toHaveText(["Banking"]);
@@ -1413,7 +1413,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(rows).toHaveCount(3);
   await field.fill("EQUITY ben");
   await expect(options("Which drafts")).toHaveText(["Open0", "Published1", "Closed0"]);
-  await expect(page.getByRole("status")).toContainText("No open draft matches “EQUITY ben”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “EQUITY ben”");
   await options("Which drafts").nth(1).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Add the equity video");
@@ -1450,7 +1450,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(comments.locator("mark").first()).toHaveText(/^ana$/i);
   await expect(page).toHaveURL(at("/acme/review?tab=comments&commentsView=closed&commentsQ=ana"));
   await search.fill("nothing has this");
-  await expect(comments.getByRole("status")).toContainText("No closed comment matches “nothing has this”");
+  await expect(comments.getByRole("status")).toContainText("Nothing matches “nothing has this”");
   await page.goto(at(VIDEO_PAGE));
   await page.goBack();
   await expect(search).toHaveValue("nothing has this");
@@ -2007,7 +2007,10 @@ test(
     const pages: typeof OPENED = {
       ...OPENED,
       "/login": ["Welcome", welcome],
-      "/authorize": ["Authorize", { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a" }],
+      "/authorize": [
+        "Authorize",
+        { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a", language: "en" },
+      ],
       [ORGS]: ["InstallOrgs", { ...panel, orgs: onePage, people: [ana, ben] }],
       [SETTINGS]: ["OrgSettings", orgSettings],
       "/acme/leave": ["OrgSettings", orgSettingsOfAdmin],
@@ -2490,11 +2493,11 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
   await field.fill("BOND 123");
   await expect(rows.filter({ has: page.getByRole("cell") })).toHaveCount(1);
   await expect(rows.locator("mark").first()).toHaveText("123");
-  await expect(page.getByRole("status")).toContainText("No ended run matches “BOND 123”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “BOND 123”");
   await expect(hidden).toHaveCount(0);
   await field.fill("nothing-has-this");
   await expect(rows).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("No run matches “nothing-has-this”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “nothing-has-this”");
 });
 
 /** A list of a page of the web app. Its state is in the query of the page (ADR 48). */
@@ -2856,7 +2859,7 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(page.getByText("11–11 of 11")).toBeVisible();
 
   await field.fill("nobody");
-  await expect(page.getByRole("status")).toContainText("No person matches “nobody”");
+  await expect(page.getByRole("status")).toContainText("Nothing matches “nobody”");
   await page.getByRole("button", { name: "Clear the search" }).last().click();
   await expect(field).toBeFocused();
   await expect(page.getByText("1–10 of 24")).toBeVisible();
@@ -3875,6 +3878,117 @@ test("a person changes code mode in Settings: Back and Forward show each page wi
   await expect(ofCode).toHaveCount(0);
 });
 
+test("a person changes the language in Settings: the bar, the menu and each page are in it, also after Back", async ({
+  page,
+}) => {
+  const [SETTINGS, CHANGE] = ["/-/settings", "/-/settings/actions/language"];
+  const PANEL = "/-/install-admin-panel";
+  const none = { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null };
+  const USER = "ana@example.com";
+  let language: NarrationLanguage = "en";
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language, user: USER, installAdmin: true },
+  });
+  const settings = (): PersonSettingsProps => inLanguage({ ...personSettings, language });
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => inLanguage(videosCodeModeOff) },
+      "/acme/actions/project/create": {
+        component: "Videos",
+        url: "/acme",
+        props: () => ({ ...inLanguage(videosCodeModeOff), errors: { address: { code: "taken" } } }),
+      },
+      [PANEL]: {
+        component: "InstallOrgs",
+        props: () => ({ bar: { ...orgs.bar, language: "en", user: USER }, head: orgs.head, orgs: none, people: [] }),
+      },
+      [SETTINGS]: { component: "PersonSettings", props: settings },
+      [CHANGE]: {
+        component: "PersonSettings",
+        url: SETTINGS,
+        props: (_, body) => {
+          const next = Object(body).language;
+          expect(["pt-BR", "es"]).toContain(next);
+          language = next;
+          return settings();
+        },
+      },
+    },
+    () => true,
+  );
+  const html = page.locator("html");
+  const person = page.getByRole("button", { name: USER });
+  await page.goto(new URL("/acme", server.url).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+  await person.click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("combobox", { name: "Language" }).click();
+  await page.getByRole("option", { name: "Português" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configurações");
+  await expect(html).toHaveAttribute("lang", "pt-BR");
+  await expect(page).toHaveTitle(/^Configurações · /);
+  await expect(page.getByRole("combobox")).toHaveText(["Português", "Automático"]);
+  await person.click();
+  const menu = page.getByRole("menu", { name: "Perfil" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Configurações", "Install Admin Panel", "Sobre", "Sair"]);
+  await page.keyboard.press("Escape");
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projetos");
+  await expect(page.getByRole("tab", { name: /^Rascunhos/ })).toBeVisible();
+  await page.getByRole("searchbox").fill("nada disso");
+  await expect(page.getByRole("status")).toContainText("Nada corresponde a “nada disso”");
+  await page.getByRole("button", { name: "Limpar a busca" }).first().click();
+  await page.getByRole("button", { name: "Novo projeto" }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo projeto" });
+  await expect(dialog.getByRole("textbox", { name: "Nome" })).toBeVisible();
+  await expect(dialog.getByRole("button")).toHaveText(["Cancelar", "Criar projeto"]);
+  await dialog.getByRole("textbox", { name: "Nome" }).fill("Finanças");
+  await dialog.getByRole("button", { name: "Criar projeto" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Endereço" })).toHaveAccessibleDescription(
+    /Outro projeto já tem este endereço\. Escolha outro\.$/,
+  );
+  await page.keyboard.press("Escape");
+
+  await person.click();
+  await menu.getByRole("menuitem", { name: "Configurações" }).click();
+  await page.getByRole("combobox", { name: "Idioma" }).click();
+  await page.getByRole("option", { name: "Español" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configuración");
+  await expect(html).toHaveAttribute("lang", "es");
+
+  // The Install Admin Panel is in English for each person.
+  await person.click();
+  await page.getByRole("menuitem", { name: "Install Admin Panel" }).click();
+  await expect(html).toHaveAttribute("lang", "en");
+  await person.click();
+  await expect(page.getByRole("menu", { name: "Profile" }).getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configuración");
+  await expect(html).toHaveAttribute("lang", "es");
+});
+
+test("the home page of a person with no sign-in is in the language of the browser", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let language: NarrationLanguage = "pt-BR";
+  await using server = await appServer(
+    app,
+    { "/": { component: "Welcome", props: () => ({ signIn: "/login", language }) } },
+    () => true,
+  );
+  await page.goto(server.url);
+  await expect(page.getByRole("link", { name: "Entrar" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  language = "es";
+  await page.reload();
+  await expect(page.getByText("Videos narrados para tu equipo.")).toBeVisible();
+});
+
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
  * the frame. */
 function inPlayer(media: string, props: VideoProps, place: string): VideoProps {
@@ -4272,7 +4386,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   const options = issues.getByRole("tab");
   await expect(options).toHaveText(["Open1", "Closed0"]);
   await options.last().click();
-  await expect(issues.getByRole("status")).toContainText("No closed issue matches “slowly”");
+  await expect(issues.getByRole("status")).toContainText("Nothing matches “slowly”");
   await options.first().click();
   await expect(issues.locator("mark")).toHaveText(["slowly"]);
   await same(1);

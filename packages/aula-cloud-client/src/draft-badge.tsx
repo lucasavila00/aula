@@ -4,18 +4,14 @@ import { Badge } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import type { DraftState } from "./generated/contract.ts";
-
-/** The words of a state, and the same words on a page that is not of the draft. */
-export const DRAFT_STATE: { readonly [State in DraftState]: { readonly alone: string; readonly ofDraft: string } } = {
-  open: { alone: "Not published", ofDraft: "Draft, not published" },
-  published: { alone: "Published", ofDraft: "Draft, published" },
-  closed: { alone: "Closed", ofDraft: "Draft, closed" },
-};
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 export function DraftBadge({
+  strings,
   state,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly state: DraftState;
   /** The text, when it is not only the state. */
   readonly children?: ReactNode | null | undefined;
@@ -26,7 +22,7 @@ export function DraftBadge({
       appearance="dot"
       variant={state === "open" ? "warning" : state === "published" ? "success" : "neutral"}
     >
-      {children ?? DRAFT_STATE[state].alone}
+      {children ?? strings.badges.draft[state]}
     </Badge>
   );
 }

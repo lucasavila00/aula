@@ -16,6 +16,7 @@ import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { SaveSelect } from "./save-select.tsx";
 import { type ListSearch, withQuery } from "./use-list-search.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type OrgProps = {
   /** The address of the organization. */
@@ -31,9 +32,11 @@ const BELOW = "mt-1 hidden upto640:block";
 
 export function AddPerson({
   capabilities,
+  strings,
   org,
   knownEmails,
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | FetchCapability>;
   /** The link of the emails that the field suggests. */
   readonly knownEmails: string;
@@ -88,6 +91,7 @@ export function AddPerson({
         Add person
       </Button>
       <FormDialog
+        strings={strings}
         title="Add a person"
         action="Add"
         pending={add.pending}
@@ -181,11 +185,13 @@ function RemoveDialog({
 /** A person of the list, with the select of their role and the menu to take them out. Only a transfer changes the owner. */
 function PersonItem({
   capabilities,
+  strings,
   org,
   orgName,
   person: { id, email, role, roleSet, removable },
   search: { words, shown },
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly person: PersonRow;
@@ -228,7 +234,7 @@ function PersonItem({
       </div>
       {roleSet != null && (
         <div className="mt-1 max-w-80 text-kumo-subtle">
-          <DoneByLine capabilities={capabilities} what="Set" by={roleSet} />
+          <DoneByLine capabilities={capabilities} strings={strings} what="set" by={roleSet} />
         </div>
       )}
     </>
@@ -263,11 +269,13 @@ function PersonItem({
 
 export function MembersTable({
   capabilities,
+  strings,
   org,
   orgName,
   people,
   search,
 }: OrgProps & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly people: readonly PersonRow[];
@@ -292,6 +300,7 @@ export function MembersTable({
             <PersonItem
               key={person.id}
               capabilities={capabilities}
+              strings={strings}
               org={org}
               orgName={orgName}
               person={person}

@@ -4,7 +4,7 @@
 //! [`Server::memberships`] is the one place that says if a person is a member, and with which role. This file writes who is in an
 //! organization, and who owns it. `people.rs` adds and removes a person, and changes the other roles.
 
-use aula_cloud_contract::{PersonChoice, is_reserved};
+use aula_cloud_contract::{AddressRefusal, PersonChoice, is_reserved};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, Actor, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
@@ -12,7 +12,7 @@ use aula_cloud_store::people::PersonId;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
-use crate::projects::no_address;
+use crate::projects::refusal_of;
 use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -32,12 +32,12 @@ pub async fn end_membership(change: &mut PgConnection, org: &OrgId, person: &str
     Ok(ended.is_some())
 }
 
-/// The address `text` for an organization, or why it cannot be one: a sentence for a person. The paths of the app and those of the
+/// The address `text` for an organization, or why it cannot be one. The paths of the app and those of the
 /// organizations start at the same place, so an address cannot be the first part of a path of the app.
-pub fn new_address(text: &str) -> Result<OrgAddress, String> {
-    let address = OrgAddress::parse(text).map_err(no_address)?;
+pub fn new_address(text: &str) -> Result<OrgAddress, AddressRefusal> {
+    let address = OrgAddress::parse(text).map_err(refusal_of)?;
     if is_reserved(address.as_str()) {
-        return Err(format!("The app uses the address {address} itself. Change it."));
+        return Err(AddressRefusal::OfApp { address: address.to_string() });
     }
     Ok(address)
 }

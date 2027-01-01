@@ -12,7 +12,6 @@ import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
 import type { OrgSectionProject, ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
-import { countLine, plural } from "./page-texts.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostIssues } from "./issues.tsx";
 import { PageButton } from "./page-button.tsx";
@@ -22,15 +21,20 @@ import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { WordCount } from "./word-count.tsx";
+import { fill } from "aula-ui/ui-catalog";
+import { counted, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** The strings of the lists of playlists. */
-export const PLAYLIST_STRINGS: PlaylistStrings = {
-  previousVideos: (playlist) => `Previous videos of ${playlist}`,
-  moreVideos: (playlist) => `Next videos of ${playlist}`,
-  videosCount: (count) => plural(count, "video", "videos"),
-  someVideosCount: (count, total) => `${String(count)} of ${plural(total, "video", "videos")}`,
-  chaptersCount: (count) => plural(count, "chapter", "chapters"),
-};
+export function playlistStrings(strings: CloudStrings): PlaylistStrings {
+  const { previousVideos, nextVideos, videos, someVideos, chapters } = strings.project;
+  return {
+    previousVideos: (playlist) => fill(previousVideos, { playlist }),
+    moreVideos: (playlist) => fill(nextVideos, { playlist }),
+    videosCount: (count) => counted(videos, count, strings),
+    someVideosCount: (count, total) => fill(someVideos, { count, videos: counted(videos, total, strings) }),
+    chaptersCount: (count) => counted(chapters, count, strings),
+  };
+}
 
 /** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
 export const videoOfList = (
@@ -48,11 +52,13 @@ export const videoOfList = (
 /** The lines under the name of a project: a text of its videos and its address, then who archived it. None of them: nothing. */
 function ProjectLines({
   capabilities,
+  strings,
   text,
   address,
   archived,
 }: {
   readonly capabilities: Capabilities<CalendarCapability>;
+  readonly strings: CloudStrings;
   readonly text: string | null | undefined;
   readonly address: ReactNode;
   readonly archived: ProjectRow["archived"] | null | undefined;
@@ -66,17 +72,16 @@ function ProjectLines({
           {address != null && <CodeId>{address}</CodeId>}
         </p>
       )}
-      {archived != null && <DoneByLine capabilities={capabilities} what="Archived" by={archived} />}
+      {archived != null && <DoneByLine capabilities={capabilities} strings={strings} what="archived" by={archived} />}
     </div>
   );
 }
-
-const NOTHING_PUBLISHED = "Nothing is published yet.";
 
 /** What the page of a project says under its name: its counts, or that nothing is published, and who archived it. Code
  * mode adds the address. */
 export function ProjectCountsLine({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -84,6 +89,7 @@ export function ProjectCountsLine({
   archived,
 }: {
   readonly capabilities: Capabilities<CalendarCapability>;
+  readonly strings: CloudStrings;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;
@@ -93,7 +99,12 @@ export function ProjectCountsLine({
   return (
     <ProjectLines
       capabilities={capabilities}
-      text={counts.videos === 0 ? NOTHING_PUBLISHED : countLine(counts.playlists, counts.videos)}
+      strings={strings}
+      text={
+        counts.videos === 0
+          ? strings.project.nothingPublished
+          : `${counted(strings.project.playlists, counts.playlists, strings)} · ${counted(strings.project.videos, counts.videos, strings)}`
+      }
       address={codeMode ? `${org}/${address}` : null}
       archived={archived}
     />
@@ -135,6 +146,7 @@ function CountLink({
  * video has the menu of its prompts: they ask an agent for work, so only a person who can push has them. */
 export function PlaylistRows({
   capabilities,
+  strings,
   codeMode,
   org,
   address,
@@ -148,6 +160,7 @@ export function PlaylistRows({
 }: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility" | "archived"> & {
   readonly rights: readonly Right[];
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly strings: CloudStrings;
   readonly codeMode: boolean;
   /** The playlists and the videos that show. By default, all. */
   readonly shown?: readonly ShownPlaylist[] | null | undefined;
@@ -173,7 +186,7 @@ export function PlaylistRows({
           })),
         }),
       )}
-      strings={PLAYLIST_STRINGS}
+      strings={playlistStrings(strings)}
       headingLevel={headingLevel}
       onPlay={(video) => navigate(capabilities, { href: video.href })}
       renderTitle={(title) => <Marked text={title} words={words} />}
@@ -184,7 +197,7 @@ export function PlaylistRows({
               <Marked text={video.localId} words={words} />
             </CodeId>
           )}
-          <LostIssues count={lost.get(video.localId) ?? 0} />
+          <LostIssues strings={strings} count={lost.get(video.localId) ?? 0} />
         </>
       )}
       renderMenu={(one, video) => {
@@ -212,22 +225,20 @@ export function PlaylistRows({
   );
 }
 
-const ROW_STRINGS: PlaylistStrings = {
-  ...PLAYLIST_STRINGS,
-  videosCount: (count) => (count === 0 ? NOTHING_PUBLISHED : PLAYLIST_STRINGS.videosCount(count)),
-};
-
 /** Some projects of an organization on the page `/`, one row for each, with its first videos. The name of a project is the link of
  * its page. */
 export function ProjectRows({
   capabilities,
+  strings,
   org,
   projects,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly org: string;
   readonly projects: readonly OrgSectionProject[];
 }) {
+  const rows = playlistStrings(strings);
   return (
     <Playlists
       playlists={projects.map(({ address, name, videos, videoCount }) => ({
@@ -237,7 +248,10 @@ export function ProjectRows({
         total: videoCount,
         videos: videos.map((video) => videoOfList(video, false)),
       }))}
-      strings={ROW_STRINGS}
+      strings={{
+        ...rows,
+        videosCount: (count) => (count === 0 ? strings.project.nothingPublished : rows.videosCount(count)),
+      }}
       headingLevel={3}
       numbered={false}
       onPlay={({ href }) => navigate(capabilities, { href })}
@@ -252,6 +266,7 @@ export function ProjectRows({
  * playlists, and the button of the page of the project when it has more of them. */
 export function ProjectBox({
   capabilities,
+  strings,
   showAddress,
   project: { org, address, name, visibility, playlists, archived },
   words,
@@ -260,6 +275,7 @@ export function ProjectBox({
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly strings: CloudStrings;
   readonly showAddress: boolean;
   /** The project, with all its playlists. */
   readonly project: Pick<ProjectRow, "org" | "address" | "name"> & {
@@ -293,11 +309,12 @@ export function ProjectBox({
                 <Marked text={name} words={words} />
               </InertiaLink>
             </h2>
-            {visibility != null && archived == null && <VisibilityBadge visibility={visibility} />}
+            {visibility != null && archived == null && <VisibilityBadge strings={strings} visibility={visibility} />}
           </div>
           <ProjectLines
             capabilities={capabilities}
-            text={empty ? NOTHING_PUBLISHED : null}
+            strings={strings}
+            text={empty ? strings.project.nothingPublished : null}
             address={
               showAddress ? (
                 <>
@@ -314,7 +331,7 @@ export function ProjectBox({
       {more && (
         <div className="border-t border-kumo-interact px-6 py-4 upto640:px-4">
           <PageButton capabilities={capabilities} variant="secondary" href={href}>
-            Show all {playlists.length} playlists
+            {fill(strings.project.allPlaylists, { count: playlists.length })}
           </PageButton>
         </div>
       )}
@@ -326,12 +343,14 @@ export function ProjectBox({
  * and its playlists. */
 export function ProjectPanel({
   capabilities,
+  strings,
   codeMode,
   rights,
   shown: { project, playlists, more, byAddress, byLocalId },
   words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | CalendarCapability>;
+  readonly strings: CloudStrings;
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
   readonly shown: ShownProject;
@@ -342,6 +361,7 @@ export function ProjectPanel({
   return (
     <ProjectBox
       capabilities={capabilities}
+      strings={strings}
       showAddress={codeMode || byAddress}
       project={project}
       words={words}
@@ -351,22 +371,23 @@ export function ProjectPanel({
           <CountLink
             capabilities={capabilities}
             link={{ to: "/{org}/projects/{address}/drafts", params }}
-            word="Drafts"
+            word={strings.project.drafts}
             count={openDrafts}
-            name={plural(openDrafts, "open draft", "open drafts")}
+            name={counted(strings.project.openDrafts, openDrafts, strings)}
           />
           <CountLink
             capabilities={capabilities}
             link={{ to: "/{org}/projects/{address}/issues", params }}
-            word="Issues"
+            word={strings.project.issues}
             count={openIssues}
-            name={plural(openIssues, "open issue", "open issues")}
+            name={counted(strings.project.openIssues, openIssues, strings)}
           />
         </div>
       }
     >
       <PlaylistRows
         capabilities={capabilities}
+        strings={strings}
         codeMode={codeMode}
         {...rest}
         rights={rights}

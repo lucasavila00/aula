@@ -13,7 +13,7 @@ import { type CSSProperties, useRef, useState } from "react";
 import { PlayLink, Thumbnail } from "aula-ui/playlist";
 
 import type { Shell } from "../shell.ts";
-import { fill } from "../ui-catalog/index.ts";
+import { fill } from "aula-ui/ui-catalog";
 import { useReveal } from "./dom-effects.ts";
 import { ListHead } from "./list-head.tsx";
 

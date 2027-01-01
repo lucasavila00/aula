@@ -26,16 +26,19 @@ export function Shell({
   capabilities,
   bar,
   head,
+  title,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
   readonly head: PageHead;
+  /** What the title of the tab of the browser says before that of the server, in the language of the page. */
+  readonly title?: string | null | undefined;
   readonly children: ReactNode;
 }) {
   return (
     <div className="isolate min-h-dvh bg-page-canvas">
-      <DocumentHead head={head} />
+      <DocumentHead head={title == null ? head : { ...head, title: `${title} · ${head.title}` }} />
       <TopBar
         capabilities={capabilities}
         data={bar}
