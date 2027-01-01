@@ -163,17 +163,14 @@ const PUBLISH = /^Publish revision \d+$/;
 const MORE_ABOUT_ISSUE = /^More about the issue of /;
 const MORE_ABOUT_COMMENT = /^More about the comment of /;
 
-/** What a person reads when they publish a draft, in two languages. */
-const PUBLISHES = {
-  "pt-BR": { button: /^Publicar revisão \d+$/, published: /^O rascunho foi publicado como a versão \d+\.$/ },
-  es: { button: /^Publicar revisión \d+$/, published: /^El borrador está publicado como la versión \d+\.$/ },
-} as const;
+/** The button of the page of a draft, in two more languages. */
+const PUBLISH_IN = { "pt-BR": /^Publicar revisão \d+$/, es: /^Publicar revisión \d+$/ } as const;
 
 /** Publishes the draft of the page `draft` as a person with the web app in `language` does: they watch its video `video` of a project in
- * English, whose player and captions stay in English, and press the button. Then the web app is in English again. */
+ * English, whose player and captions stay in English, press the button, and read `says`. Then the web app is in English again. */
 async function publishesIn(
-  language: keyof typeof PUBLISHES,
-  { page, session, draft, video }: { page: Page; session: string; draft: string; video: string },
+  language: keyof typeof PUBLISH_IN,
+  { page, session, draft, video, says }: { page: Page; session: string; draft: string; video: string; says: string },
 ): Promise<void> {
   const reads = async (next: string) => {
     expect((await actionAs(session, "/-/settings/actions/language", "POST", { language: next })).status).toBe(303);
@@ -185,10 +182,9 @@ async function publishesIn(
   await expect(page.frameLocator("iframe").locator("main .caption-text")).toHaveText(/\b(a|bank|the)\b/iu, {
     timeout: 60_000,
   });
-  const { button, published } = PUBLISHES[language];
   await page.goto(draft);
-  await page.getByRole("button", { name: button }).click();
-  await expect(page.getByText(published)).toBeVisible({ timeout: 240_000 });
+  await page.getByRole("button", { name: PUBLISH_IN[language] }).click();
+  await expect(page.getByText(says)).toBeVisible({ timeout: 240_000 });
   await reads("en");
   await page.reload();
 }
@@ -1685,6 +1681,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       session,
       draft: draftPage,
       video: `${ORG}/projects/onboarding/revisions/1/videos/two-columns-short/first-week`,
+      // Git has the version already, so the server refuses this Publish with a sentence.
+      says: "El borrador está publicado como la versión 1.",
     });
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
@@ -3474,6 +3472,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         session,
         draft: `${ORG}/projects/finance/drafts/bob/columns?tab=comments`,
         video: `${ORG}/projects/finance/revisions/2/videos/two-columns/bob/columns`,
+        says: "Publicado como versão 3",
       });
       await expect(page.getByText("Published as version 3")).toBeVisible();
       expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns?tab=comments`);

@@ -2581,7 +2581,8 @@ const closedFor = (query: URLSearchParams): VideoProps["closed"] => {
   }));
   return { count: 2, page: query.get("view") === "closed" ? page : null };
 };
-const runsFor = (query: URLSearchParams) => pageFor(query, (detail) => ({ ...RUNNING.run, state: "passed", detail }));
+const runsFor = (query: URLSearchParams) =>
+  pageFor(query, (subject) => ({ ...RUNNING.run, state: "passed", makes: { kind: "build", subject } }));
 const ISSUE_LIST = { search: searchOf("Search issues"), paged: true } as const;
 const RUN_LIST = { search: searchOf("Search runs"), paged: true } as const;
 const CLOSED_ISSUES = optionsOf("Which issues", /^Closed/, { view: "closed" });
