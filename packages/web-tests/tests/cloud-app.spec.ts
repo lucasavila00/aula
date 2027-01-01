@@ -43,7 +43,7 @@ import type {
 } from "aula-cloud-client/contract";
 import { clockOf } from "aula-ui/clock";
 import { type App, appServer, FILE_MISSING, type Shown } from "../app-server.ts";
-import { openChat, publishedCard, watched } from "../card-chat.ts";
+import { draftCard, openChat, publishedCard, watched } from "../card-chat.ts";
 import { expectNarrator, holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
 import {
   ALL_SOUNDS,
@@ -5382,21 +5382,25 @@ test("the card: with no picture, the player starts as with one", async ({ page }
   await expect(player.locator(".center-play")).toBeVisible();
 });
 
-test("the card: the aula button of the player opens the link of the card, also when a person can write nothing", async ({
-  page,
-}) => {
-  await using media = await mediaServer(
-    () => "http://127.0.0.1/",
-    () => true,
-    ALL_SOUNDS,
-  );
-  const { card, log } = await openChat(page, media.url, () => watched(media.url));
-  const player = card.frameLocator("article iframe");
-  await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  await player.locator(".player").hover();
-  await player.getByRole("button", { name: "Open the full video" }).click();
-  await expect.poll(() => log.opened).toEqual([publishedCard.page]);
-});
+for (const [what, shown] of Object.entries({ "a published video": publishedCard, "an open draft": draftCard }))
+  test(`the card of ${what}: its one button and the aula button of the player open the page of the video`, async ({
+    page,
+  }) => {
+    await using media = await mediaServer(
+      () => "http://127.0.0.1/",
+      () => true,
+      ALL_SOUNDS,
+    );
+    const { card, log } = await openChat(page, media.url, () => watched(media.url), null, shown);
+    await card.getByRole("article").getByRole("link").click();
+    await expect.poll(() => log.opened).toEqual([shown.link]);
+    await expect(card.getByRole("article").getByRole("link")).toHaveText("Full player");
+    const player = card.frameLocator("article iframe");
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+    await player.locator(".player").hover();
+    await player.getByRole("button", { name: "Open the full video" }).click();
+    await expect.poll(() => log.opened).toEqual([shown.link, shown.link]);
+  });
 
 test("the card: Cancel works while the chat does not answer, and a late answer does nothing to a new text", async ({
   page,

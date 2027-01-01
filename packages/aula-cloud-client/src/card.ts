@@ -28,15 +28,7 @@ import { settled } from "aula-contract/either";
 
 import { timer } from "./timer.ts";
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
-import {
-  CARD_REFUSED,
-  CARD_RESULT,
-  cardView,
-  element,
-  type CardActions,
-  type CardPlay,
-  openedBy,
-} from "./card-view.ts";
+import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions, type CardPlay } from "./card-view.ts";
 
 /** What a tool answers. */
 type ToolResult = AppEventMap["toolresult"];
@@ -60,8 +52,8 @@ function applyContext({ theme, styles }: McpUiHostContext): void {
 }
 
 /** The line of a card that got no video: the chat or the person refused the call of the tool, or the app did. */
-const noVideo = (card: Card, why: string): CardPlay => ({
-  refused: `The card did not get the video. Open ${openedBy(card)}.\n${why}`,
+const noVideo = (why: string): CardPlay => ({
+  refused: `The card did not get the video. Open the full player.\n${why}`,
 });
 
 /** The HTML of the player of the video of `card`, the state of a build that is not
@@ -69,12 +61,12 @@ const noVideo = (card: Card, why: string): CardPlay => ({
 async function playerFrame(card: Card): Promise<CardPlay> {
   const answer = await settled(app.callServerTool({ name: "watch", arguments: { link: card.link } }, NO_END));
   if (answer._tag === "Left") {
-    return noVideo(card, answer.left instanceof Error ? answer.left.message : String(answer.left));
+    return noVideo(answer.left instanceof Error ? answer.left.message : String(answer.left));
   }
   const result = answer.right;
-  if (result.isError === true) return noVideo(card, text(result));
+  if (result.isError === true) return noVideo(text(result));
   const watched = watchedParser.safeParse(result.structuredContent);
-  if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Open ${openedBy(card)}.` };
+  if (!watched.success) return { refused: "This card cannot read the answer of aula-cloud. Open the full player." };
   if (watched.data.state !== "ready") return { state: watched.data.state };
   const { player, start, still, paragraphs } = watched.data;
   const got = await settled(fetch(player));

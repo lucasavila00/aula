@@ -10,23 +10,24 @@ import { showInChat } from "./chat-host.ts";
 import { playerPagePath, VIDEO, videoPicture, videoStart } from "./hosted-media.ts";
 import { HOSTED_SITE } from "./sites.ts";
 
-export const { card: publishedCard }: { card: Card } = await import(
+export const { card: publishedCard, cardDraft: draftCard }: { card: Card; cardDraft: Card } = await import(
   import.meta.resolve("aula-storybook/happy-path/cards")
 );
 
-/** A chat with the card of one video: `watch` answers each call of the tool. With `holdsMessages`, the chat answers a
+/** A chat with the card `shown` of one video: `watch` answers each call of the tool. With `holdsMessages`, the chat answers a
  * message only at `takeMessage`. */
 export async function openChat(
   page: Page,
   media: string,
   watch: () => Watched | object | Promise<object>,
   holdsMessages?: boolean | null | undefined,
+  shown: Card = publishedCard,
 ) {
   let watches = 0;
   const { view, ...chat } = await showInChat(page, {
     html: readFileSync(join(CLIENT, "card.html"), "utf8"),
     input: {},
-    result: { content: [], structuredContent: { cards: [publishedCard] } },
+    result: { content: [], structuredContent: { cards: [shown] } },
     app: new URL(media).origin,
     holdsMessages,
     call: async () => {
