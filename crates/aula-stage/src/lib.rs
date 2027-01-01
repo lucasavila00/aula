@@ -62,4 +62,6 @@ mod pace;
 mod timeline;
 
 pub use chapter::{Chapter, ClipFile, FrameSink, Play, TimedMove, TimedParagraph};
-pub use facts::{ArrowFact, Bounds, Camera, Object, PictureFact, RegionFact, StageFacts, TextFact};
+pub use facts::{
+    ArrowFact, Bounds, Camera, ObjectFact, PictureFact, RegionFact, StageFacts, TextFact,
+};

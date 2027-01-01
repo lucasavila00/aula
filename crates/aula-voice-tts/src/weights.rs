@@ -338,7 +338,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             .collect::<Result<_, _>>()?,
         _ => return Err(raw("config.json has no tokens.vowel_ids".into())),
     };
-    let safetensors::File { metadata, tensors } =
+    let safetensors::SafetensorsFile { metadata, tensors } =
         safetensors::read(model).map_err(|m| raw(format!("model.safetensors {m}")))?;
     if let Some(t) = tensors.iter().find(|t| t.dtype != safetensors::Dtype::F32) {
         return Err(raw(format!("the tensor \"{}\" is not F32", t.name)));

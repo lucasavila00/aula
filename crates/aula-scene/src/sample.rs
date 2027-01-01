@@ -1419,7 +1419,7 @@ mod tests {
     use aula_mobject::shapes::rectangle;
     use aula_mobject::{Color, Mob};
     use aula_stage::FrameSink;
-    use aula_stage::ambient_motion::{EASE, Key, View};
+    use aula_stage::ambient_motion::{AmbientView, EASE, Key};
 
     use super::*;
     use crate::{Recorder, Recording};
@@ -1598,7 +1598,7 @@ mod tests {
 
     #[test]
     fn a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth() {
-        use aula_stage::ambient_motion::{EASE, Key, View};
+        use aula_stage::ambient_motion::{AmbientView, EASE, Key};
         // The picture: a red box, with an ambient motion.
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
@@ -1606,9 +1606,9 @@ mod tests {
         for at in 0..120 {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
-        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
+        let away = AmbientView { zoom: 0.5, shift: [1.0, 0.0] };
         sink.ambient_motion(&[
-            Key { frame: 30, view: View::default(), ease: EASE },
+            Key { frame: 30, view: AmbientView::default(), ease: EASE },
             Key { frame: 60, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
@@ -1643,7 +1643,7 @@ mod tests {
 
     #[test]
     fn a_slide_text_travels_farther_than_its_picture_in_an_ambient_motion() {
-        use aula_stage::ambient_motion::{EASE, Key, View};
+        use aula_stage::ambient_motion::{AmbientView, EASE, Key};
         // The picture: a red box that does not itself move, with the ambient motion of
         // `a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth` (rest at
         // frame 30, one unit right and half as large again at frame 60). Only the ambient motion moves
@@ -1658,8 +1658,8 @@ mod tests {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         sink.ambient_motion(&[
-            Key { frame: 30, view: View::default(), ease: EASE },
-            Key { frame: 60, view: View { zoom: 0.5, shift: [1.0, 0.0] }, ease: EASE },
+            Key { frame: 30, view: AmbientView::default(), ease: EASE },
+            Key { frame: 60, view: AmbientView { zoom: 0.5, shift: [1.0, 0.0] }, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
         let mut text_recording = Recording::default();
@@ -1704,7 +1704,7 @@ mod tests {
 
     #[test]
     fn a_slide_text_stays_in_its_band_at_the_most_of_the_ambient_motion() {
-        use aula_stage::ambient_motion::{EASE, Key, View};
+        use aula_stage::ambient_motion::{AmbientView, EASE, Key};
         // The ambient motion of a chapter never goes past its most (`aula_stage::ambient_motion`):
         // `breathe` grows the content by 2 % (zoom 0.02) and a drift shifts it by 0.11 units.
         // No ambient motion does both, but together they bound each one. The text at TEXT_DEPTH grows
@@ -1719,8 +1719,8 @@ mod tests {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         sink.ambient_motion(&[
-            Key { frame: 30, view: View::default(), ease: EASE },
-            Key { frame: 60, view: View { zoom: 0.02, shift: [0.11, 0.0] }, ease: EASE },
+            Key { frame: 30, view: AmbientView::default(), ease: EASE },
+            Key { frame: 60, view: AmbientView { zoom: 0.02, shift: [0.11, 0.0] }, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
         let mut text_recording = Recording::default();
@@ -1820,9 +1820,9 @@ mod tests {
         for at in 0..120 {
             sink.frame(std::slice::from_ref(&box_), Some(f64::from(at)));
         }
-        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
+        let away = AmbientView { zoom: 0.5, shift: [1.0, 0.0] };
         sink.ambient_motion(&[
-            Key { frame: 0, view: View::default(), ease: EASE },
+            Key { frame: 0, view: AmbientView::default(), ease: EASE },
             Key { frame: 110, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
@@ -2500,7 +2500,7 @@ mod tests {
     /// order.
     #[test]
     fn a_frame_draws_only_its_layers_in_any_order_of_frames() {
-        use crate::scene::{Content, Kind, Layer, Path, Placed, Scene, Segment, Shape};
+        use crate::scene::{Content, Kind, Layer, Path, Placed, Scene, Segment, ShapeLayer};
         let square = vec![Path {
             closed: true,
             points: vec![[0.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 4.0], [4.0, 4.0]],
@@ -2511,7 +2511,7 @@ mod tests {
             stop: at(i + 10),
             space: Space::World,
             parent: None,
-            content: Content::Shape(Shape {
+            content: Content::Shape(ShapeLayer {
                 segments: vec![Segment {
                     from: f64::NEG_INFINITY,
                     kind: Kind::Hold {

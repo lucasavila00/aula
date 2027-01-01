@@ -39,7 +39,7 @@ pub struct Tensor<'a> {
 }
 
 /// A file: the texts of its `__metadata__`, and its tensors in the order of their names.
-pub struct File<'a> {
+pub struct SafetensorsFile<'a> {
     /// The keys and the values of `__metadata__`.
     pub metadata: Map<String, Value>,
     /// The tensors.
@@ -52,7 +52,7 @@ pub fn count(value: &Value) -> Option<usize> {
 }
 
 /// Reads and checks a safetensors file. The error is what is wrong, with no subject.
-pub fn read(file: &[u8]) -> Result<File<'_>, String> {
+pub fn read(file: &[u8]) -> Result<SafetensorsFile<'_>, String> {
     let length = file.get(..8).ok_or("is truncated in its header length")?;
     let length = u64::from_le_bytes(length.try_into().unwrap_or([0; 8])) as usize;
     let text = file.get(8..8usize.saturating_add(length)).ok_or("is truncated in its header")?;
@@ -93,7 +93,7 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
         }
         tensors.push(Tensor { name, shape, dtype, bytes: &data[start..end] });
     }
-    Ok(File { metadata, tensors })
+    Ok(SafetensorsFile { metadata, tensors })
 }
 
 impl Tensor<'_> {

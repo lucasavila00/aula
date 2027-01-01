@@ -119,9 +119,9 @@ pub(crate) fn face_style(
     Ok(aula_mobject::text::FaceStyle {
         font: f.font,
         role: match f.role {
-            TextRole::Body => aula_mobject::text::Role::Body,
-            TextRole::Heading => aula_mobject::text::Role::Heading,
-            TextRole::Mono => aula_mobject::text::Role::Mono,
+            TextRole::Body => aula_mobject::text::TextRole::Body,
+            TextRole::Heading => aula_mobject::text::TextRole::Heading,
+            TextRole::Mono => aula_mobject::text::TextRole::Mono,
         },
         weight: f.weight.map(|w| weight_of(label, "weight", w)).transpose()?,
         slant: slant(f.slant),

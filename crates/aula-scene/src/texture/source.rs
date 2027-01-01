@@ -9,45 +9,45 @@ use crate::texture::level::Level;
 use crate::texture::svg;
 
 /// A decoded picture file.
-pub enum Source {
+pub enum PictureSource {
     /// A raster file (PNG, JPEG, WebP, the first frame of a GIF): its own pixels, premultiplied.
     Raster(Level),
     /// A vector picture, drawn at each requested size.
     Svg(Box<Tree>),
 }
 
-impl Source {
+impl PictureSource {
     /// Decodes a picture file, by what it starts with; the error names the problem.
-    pub fn decode(bytes: &[u8]) -> Result<Source, String> {
+    pub fn decode(bytes: &[u8]) -> Result<PictureSource, String> {
         if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-            return png(bytes).map(Source::Raster);
+            return png(bytes).map(PictureSource::Raster);
         }
         if bytes.starts_with(&[0xFF, 0xD8]) {
-            return jpeg(bytes).map(Source::Raster);
+            return jpeg(bytes).map(PictureSource::Raster);
         }
         if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-            return webp(bytes).map(Source::Raster);
+            return webp(bytes).map(PictureSource::Raster);
         }
         if bytes.starts_with(b"GIF8") {
-            return gif(bytes).map(Source::Raster);
+            return gif(bytes).map(PictureSource::Raster);
         }
         let tree = svg::parse(bytes).map_err(|e| format!("the SVG file {e}"))?;
-        Ok(Source::Svg(Box::new(tree)))
+        Ok(PictureSource::Svg(Box::new(tree)))
     }
 
     /// The largest size that the source gives: the size of a raster file. An SVG file has none.
     pub fn largest(&self) -> Option<(u32, u32)> {
         match self {
-            Source::Raster(level) => Some((level.width, level.height)),
-            Source::Svg(_) => None,
+            PictureSource::Raster(level) => Some((level.width, level.height)),
+            PictureSource::Svg(_) => None,
         }
     }
 
-    /// The pixels of the picture at `width`×`height` (at most [`Source::largest`]).
+    /// The pixels of the picture at `width`×`height` (at most [`PictureSource::largest`]).
     pub fn pixels(&self, width: u32, height: u32) -> Level {
         match self {
-            Source::Raster(level) => level.resample(width, height),
-            Source::Svg(tree) => {
+            PictureSource::Raster(level) => level.resample(width, height),
+            PictureSource::Svg(tree) => {
                 let side = |n: u32| u16::try_from(n.max(1)).unwrap_or(u16::MAX);
                 let drawn = svg::rasterize(tree, (side(width), side(height)));
                 Level::new(drawn.width(), drawn.height(), drawn.take())

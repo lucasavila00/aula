@@ -50,8 +50,8 @@
 
 use crate::sample::picture_reach;
 use crate::scene::{
-    AmbientMotionKey, Clock, Content, Kind, Layer, Paint, Picture, Place, Placed, Scene, Segment,
-    Space, Timing, View, ViewKind, ViewSegment,
+    AmbientMotionKey, Content, Kind, Layer, Paint, Picture, Place, Placed, RateClock, Scene,
+    Segment, Space, Timing, View, ViewKind, ViewSegment,
 };
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
@@ -210,7 +210,7 @@ pub(crate) struct Head {
 pub(crate) struct Pools<'a> {
     pub(crate) outline_words: &'a [u32],
     pub(crate) outline_starts: &'a [u32],
-    pub(crate) clocks: &'a [Clock],
+    pub(crate) clocks: &'a [RateClock],
     pub(crate) rates: &'a [Vec<f32>],
 }
 
