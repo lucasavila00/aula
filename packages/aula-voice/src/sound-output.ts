@@ -404,8 +404,9 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     if ((goal == null && next == null) || (buffer?.updating ?? true)) return;
     const to = next?.region ?? region;
     const at = goal ?? toNext(place());
-    if (want && at >= lastEnd(to) - SLACK) {
-      // There is no sound to go to. A piece that comes later plays.
+    if (want && at >= lastEnd(to) - (to.last ? SLACK : READY * SOUND_RATE)) {
+      // There is no sound to go to, or so little that the browser would wait for more before it answers the play. A piece
+      // that comes later plays.
       const end = to.last ? to.limit : at;
       if (to.parts.length === 0 || toldEnd === end) return;
       toldEnd = end;
@@ -508,14 +509,19 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     // The first play is in the silence, in a click: it runs until the browser answers.
     const isFirst = region === silence && !allowed;
     // The element goes to another place without a pause: after a pause and a play that come close together, WebKit can pause
-    // the element again on its own. WebKit can lose a seek that comes while the element starts to play: it waits for the answer.
+    // the element again on its own. WebKit can lose a seek that comes while the element starts to play: it waits for the
+    // answer, which comes soon, because a play starts only where the sound is ready.
     if (doing.kind !== "starting" && doing.kind !== "stopping" && !isFirst) go();
     // What the page does not want.
     if (doing.kind === "seeking") {
       if (!want && !element.paused) element.pause();
-    } else if ((!want || goal != null) && !isFirst && (doing.kind === "playing" || doing.kind === "starting")) {
-      // The pause makes the browser answer a play that waits for its sound.
-      doing = doing.kind === "starting" ? { kind: "stopping", play: doing.play } : { kind: "still" };
+    } else if (!isFirst && doing.kind === "starting") {
+      if (!want) {
+        doing = { kind: "stopping", play: doing.play };
+        element.pause();
+      }
+    } else if (!isFirst && doing.kind === "playing" && (!want || goal != null)) {
+      doing = { kind: "still" };
       element.pause();
     }
     if (doing.kind === "still" && want && (goal == null || isFirst)) startPlay();
