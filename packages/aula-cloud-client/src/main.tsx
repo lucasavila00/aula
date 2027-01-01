@@ -124,7 +124,7 @@ const shows = (page: { url: string; props: unknown }): void => {
     if (value != null) shownSettings.set(name, value);
   }
   const language = valueIn(page.props, "bar", "language") ?? valueIn(page.props, "language");
-  if (language != null) document.documentElement.lang = String(language);
+  if (typeof language === "string") document.documentElement.lang = language;
 };
 // Back or forward to a Video page, or to a page of other settings, before Inertia shows the old data. The page opens at
 // the place where the person was.

@@ -93,7 +93,15 @@ function Name({ said: { person, platform }, words }: Marking & { readonly said: 
   );
 }
 
-const Day = ({ capabilities, strings, time }: Parameters<typeof LocalDay>[0]) => (
+const Day = ({
+  capabilities,
+  strings,
+  time,
+}: {
+  readonly capabilities: Capabilities<CalendarCapability>;
+  readonly strings: CloudStrings;
+  readonly time: string;
+}) => (
   <span className="flex-none text-kumo-subtle">
     <LocalDay capabilities={capabilities} strings={strings} time={time} />
   </span>

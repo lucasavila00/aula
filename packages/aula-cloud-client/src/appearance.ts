@@ -6,7 +6,7 @@
 import type { PageMode } from "aula-contract";
 
 /** The choice of the person. Automatic is the mode of the computer. */
-export type AppearanceChoice = "automatic" | PageMode;
+type AppearanceChoice = "automatic" | PageMode;
 
 /** The setting, as the components read it (`useSyncExternalStore`) and change it. */
 export interface Appearance {

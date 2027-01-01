@@ -36,18 +36,14 @@ type FieldProps<Refusal> = {
 
 /** What the server says of a wrong address. */
 function textOfRefusal({ refusals }: CloudStrings, of: "project" | "org", refused: AddressRefusal): string {
-  switch (refused.code) {
-    case "wrong":
-      return fill(refusals.addressWrong, { rule: refusals.addressRule });
-    case "capitals":
-      return fill(refusals.addressCapitals, { lower: refused.lower, rule: refusals.addressRule });
-    case "ofApp":
-      return fill(refusals.addressOfApp, { address: refused.address });
-    case "taken":
-      return of === "org" ? refusals.orgHasAddress : refusals.projectHasAddress;
-    case "takenByArchived":
-      return refusals.archivedHasAddress;
-  }
+  const texts: Readonly<Record<AddressRefusal["code"], string>> = {
+    wrong: refusals.addressWrong,
+    capitals: refusals.addressCapitals,
+    ofApp: refusals.addressOfApp,
+    taken: of === "org" ? refusals.orgHasAddress : refusals.projectHasAddress,
+    takenByArchived: refusals.archivedHasAddress,
+  };
+  return fill(texts[refused.code], { rule: refusals.addressRule, ...refused });
 }
 
 export function NameField({ strings, onChange, error, ...field }: FieldProps<NameRefusal>) {
