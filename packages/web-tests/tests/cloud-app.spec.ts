@@ -4249,7 +4249,7 @@ for (const language of ["pt-BR", "es"] as const)
     await expect(main.getByRole("heading", { name: plan })).toBeVisible();
     await expect(main.getByRole("heading", { name: costs })).toBeVisible();
     await expect(main.getByRole("link", { name: run }).first()).toBeVisible();
-    await expect(main.getByText(cached, { exact: true }).first()).toBeVisible();
+    await expect(main.getByText(cached, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
     await open("/acme/activity");
     for (const did of texts.activity) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);

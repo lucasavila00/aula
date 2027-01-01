@@ -191,7 +191,7 @@ mod units;
 use std::collections::HashSet;
 use std::ops::Range;
 
-pub use marks::{CARD_END, CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
+pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
 
 use facts::Full;
 use forms::{Found, Reading, Row, Rule, Table};
