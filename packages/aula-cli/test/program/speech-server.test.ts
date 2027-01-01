@@ -111,7 +111,7 @@ test(
       const planned = await made.timeline();
       expect([planned.code, planned.stderr, planned.asked]).toEqual([0, "", []]);
       const { chapters }: Timeline = JSON.parse(planned.stdout);
-      const said = chapters[1]?.items.find(({ kind }) => kind === "say");
+      const word = chapters[1]?.items.find(({ kind }) => kind === "say");
       const built = await made.build(made.url);
       expect([built.code, built.stderr]).toEqual([0, ""]);
       expect(built.asked.filter((one) => one.includes(heading))).toEqual([]);
