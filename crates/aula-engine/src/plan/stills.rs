@@ -24,27 +24,35 @@ pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
     }
 }
 
+/// The seconds from the start of cue 0 in which the card of `@beff/aula` (`m.card`) comes in.
+const CARD_IN: f64 = 0.8;
+
 /// The frame of the card: 60 % of the end of the cue of the heading, or of the title of the
-/// video, so the card is still there; at most the last frame.
+/// video, so the card is still there. In a short cue, the frame where the card is completely in. At most the last frame.
 fn card_frame(timeline: &ChapterTimeline) -> i64 {
-    let end = timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end));
-    ((0.6 * end as f64).floor() as i64).clamp(0, (timeline.frames - 1).max(0))
+    let clock = &timeline.clock;
+    let frame = timeline.narration.cues.first().map_or(0, |cue| {
+        let complete = clock.frame(cue.speech_start) + (CARD_IN * clock.fps).ceil() as i64;
+        complete.max((0.6 * clock.frame(cue.end) as f64).floor() as i64)
+    });
+    frame.clamp(0, (timeline.frames - 1).max(0))
 }
 
 /// The review stills of a chapter. A move's still is its end state: the last frame before the
 /// next move of the chapter starts, or the last frame of the chapter before its last picture fades
 /// (`full` frames: [`Chapter::full_frames`]). Each `embed` item that
-/// plays gets one at the first frame of its clip. The title card gets one at its card frame.
+/// plays gets one at the first frame of its clip. The card gets one at its card frame.
 fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Still> {
     let frames = timeline.frames;
+    let card = |name: &str, note: &str| Still {
+        name: name.into(),
+        cue: 0,
+        note: note.into(),
+        frame: card_frame(timeline) as u32,
+        embed: None,
+    };
     if title {
-        return vec![Still {
-            name: "title".into(),
-            cue: 0,
-            note: "title card".into(),
-            frame: card_frame(timeline) as u32,
-            embed: None,
-        }];
+        return vec![card("title", "title card")];
     }
     let narrated = paragraph_frames(&timeline.narration, text).len();
     let moves: Vec<_> = text.paragraphs[..narrated]
@@ -81,7 +89,8 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
                 length: format!("{:.1} s", clip.seconds),
             }),
         });
-    let mut all: Vec<Still> = of_moves.chain(of_embeds).collect();
+    let card = card("card", "chapter card");
+    let mut all: Vec<Still> = std::iter::once(card).chain(of_moves).chain(of_embeds).collect();
     all.sort_by_key(|s| s.frame);
     all
 }
@@ -236,6 +245,8 @@ mod tests {
         // 60 % of the end of the heading cue, at most the last frame.
         assert_eq!(card_frame(&tl), 54);
         assert_eq!(card_frame(&timeline(10, vec![cue(0, 90)], vec![], vec![])), 9);
+        // A short heading: after the 0.8 seconds in which the card comes in.
+        assert_eq!(card_frame(&timeline(100, vec![cue(6, 40)], vec![], vec![])), 54);
     }
 
     #[test]
@@ -297,9 +308,10 @@ mod tests {
         let t = text(vec![p]);
         let tl = timeline(300, vec![cue(0, 50), cue(60, 290)], vec![], vec![clip]);
         let s = stills(false, &t, &tl, tl.frames);
-        assert_eq!((s[0].name.as_str(), s[0].cue, s[0].frame), ("E0007", 1, 299));
-        assert_eq!(s[0].note, "embed: the demo plays");
-        assert_eq!(s[0].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
+        assert_eq!((s[0].name.as_str(), s[0].cue, s[0].note.as_str()), ("card", 0, "chapter card"));
+        assert_eq!((s[1].name.as_str(), s[1].cue, s[1].frame), ("E0007", 1, 299));
+        assert_eq!(s[1].note, "embed: the demo plays");
+        assert_eq!(s[1].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
         assert!(paragraphs(&t, &tl, tl.frames)[0].has_embed);
     }
 }

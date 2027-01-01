@@ -1323,8 +1323,8 @@ interface engine {
   /// length (`2.0 s`).
   record still-embed { path: string, image: option<string>, kind: embed-kind, length: string }
   /// One review still: `L<line>` of a move (the end state of the move: the last frame before the
-  /// next move starts, or before the last picture of the chapter fades out), `E<line>` of an `embed` (the first frame of its clip) or `title` of the
-  /// title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
+  /// next move starts, or before the last picture of the chapter fades out), `E<line>` of an `embed` (the first frame of its clip),
+  /// `card` of the card of a chapter or `title` of the title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
   /// the frame of the chapter's scene.
   record still { name: string, cue: u32, note: string, frame: u32, embed: option<still-embed> }
   /// One paragraph of a chapter: its frames `[from, to)` (from its cue, or from its first move

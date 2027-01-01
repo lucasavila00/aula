@@ -118,6 +118,7 @@ fn model() -> CheckedVideo {
             name: "01-a".into(),
             heading: "Double the side".into(),
             file: "a.ts".into(),
+            card_line: Some(4),
             metaphor: "a square".into(),
             ambient_motion: "off".into(),
             start: Some(4.9),
@@ -150,6 +151,7 @@ fn the_text_of_a_timeline() {
 Metaphor: a square
 Ambient motion: off
 Double the side (75.2 s, starts at 4.9 s)  a.ts
+    4    0.0s Double the side (card)
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
@@ -700,6 +702,7 @@ fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
 Metaphor: a sentence of bars
 Ambient motion: drift
 The teacher  chapter.ts
+    1       - The teacher (card)
    10       - paragraph
         mechanism: the sentence splits into sounds
         sources: notes.txt
