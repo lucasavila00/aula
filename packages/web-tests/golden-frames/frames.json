@@ -11,7 +11,7 @@
     "name": "pictures",
     "example": "image-scene",
     "chapter": 1,
-    "frame": 1311,
+    "frame": 1310,
     "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the ambient motion drift"
   },
   {
@@ -53,21 +53,21 @@
     "name": "zoomed-camera",
     "example": "zoomed-camera",
     "chapter": 1,
-    "frame": 831,
+    "frame": 832,
     "shows": "the zoomed display on a part with a picture file, a text and a circle that its edge cuts, with the camera close and the ambient motion breathe"
   },
   {
     "name": "camera-light",
     "example": "camera-light",
     "chapter": 1,
-    "frame": 651,
+    "frame": 652,
     "shows": "the light between two parts: it goes out on the tank while it comes in on the wheel and its label, with a text on the screen"
   },
   {
     "name": "camera-focus",
     "example": "camera-light",
     "chapter": 2,
-    "frame": 588,
+    "frame": 589,
     "shows": "the focus on the wheel: the tank, its label, a thin line and the pipe are blurred, with a text on the screen"
   },
   {
@@ -88,7 +88,7 @@
     "name": "end-fade",
     "example": "talk",
     "chapter": 1,
-    "frame": 614,
+    "frame": 613,
     "shows": "the middle of the fade at the end of a chapter: the text fades, and the logo and the notice stay"
   },
   {

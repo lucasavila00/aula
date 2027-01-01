@@ -1,11 +1,10 @@
 // The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by the aula program with the
 // default pauses, each speech at its place in the engine's narration of the chapter (no music, no waits). The
-// silences are measured in the audio: a 10 ms frame is sound when its RMS level is above -50 dBFS: the quiet
-// end of a word is speech too, and the engine ends a sentence at that level. Between the paragraphs the pause
-// is 2.0 s, and between the sentences of a paragraph 1.0 s. A chapter with a silent card starts with
-// 1.9 s of silence and the time to read the card, and a chapter ends with 1.0 s. The engine starts a sentence at -40 dBFS, and a
-// soft first sound is a little above -50 dBFS before that, so a pause can be some frames of the scan shorter
-// (the test hears 1.00, 1.99 and 0.98 s).
+// silences are measured in the audio, at the two levels where the engine finds the sound of a sentence
+// (crates/aula-script/src/pace.rs): a sound ends at its last 10 ms above -50 dBFS, because the quiet end of a word is
+// speech too, and it starts at its first 10 ms above -40 dBFS. So a soft first sound does not change the length of a
+// silence. Between the paragraphs the pause is 2.0 s, and between the sentences of a paragraph 1.0 s. A chapter with a
+// silent card starts with 1.9 s of silence and the time to read the card, and a chapter ends with 1.0 s.
 
 import path from "node:path";
 
@@ -22,25 +21,35 @@ import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-en
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-/** The silences between sounds of `samples` at `rate`, in seconds, of `shortest` or more: each run
- * of 10 ms frames at or below -50 dBFS RMS between two frames above it. */
-function silences(samples: Float32Array, rate: number, shortest: number): number[] {
-  const frame = Math.round(rate / 100);
-  const threshold = 10 ** (-50 / 20);
-  const loud: boolean[] = [];
-  for (let at = 0; at + frame <= samples.length; at += frame) {
-    let power = 0;
-    for (let i = at; i < at + frame; i++) power += (samples[i] ?? 0) ** 2;
-    loud.push(Math.sqrt(power / frame) > threshold);
-  }
+/** The samples of a second. */
+const RATE = 48_000;
+/** The samples of a window of 10 ms, as the engine reads the level. */
+const WINDOW = RATE / 100;
+/** The windows of the engine come one after the other, and those of the test start at each millisecond. The last sounds of a word
+ * can stay near -50 dBFS for 0.1 s, as the /f/ of "safe" does: with windows one after the other, the place of the first one would
+ * then move the end of the word by many windows. */
+const STEP = RATE / 1000;
+/** The most seconds between a pause and its silence in the audio: at each of its two ends, a window of the test can be one window
+ * away from that of the engine. */
+const TWO_WINDOWS = (2 * WINDOW) / RATE;
+/** The RMS levels where a sound ends and where it starts. */
+const [END, START] = [10 ** (-50 / 20), 10 ** (-40 / 20)];
+
+/** The silences between the sounds of `samples`, in seconds: each one has 0.6 s or more at or below -50 dBFS, and it goes on to
+ * the first window above -40 dBFS. */
+function silences(samples: Float32Array): number[] {
   const out: number[] = [];
-  let run = 0;
-  for (const [i, sound] of loud.entries()) {
-    if (sound) {
-      // A run of silence after a sound: not the silence before the first sound.
-      if (i > run && run / 100 >= shortest) out.push(run / 100);
-      run = 0;
-    } else run++;
+  // Where the last sound ends: null before the first one.
+  let end: number | null | undefined = null;
+  for (let at = 0; at + WINDOW <= samples.length; at += STEP) {
+    let power = 0;
+    for (let i = at; i < at + WINDOW; i++) power += (samples[i] ?? 0) ** 2;
+    const level = Math.sqrt(power / WINDOW);
+    const silence = end == null ? 0 : (at - end) / RATE;
+    const long = silence >= 0.6;
+    if (level <= (long ? START : END)) continue;
+    if (long) out.push(silence);
+    end = at + WINDOW;
   }
   return out;
 }
@@ -100,11 +109,10 @@ test("the pauses that the viewer hears are the set pauses", { tags: ["program"],
   const speeches = await Promise.all(cues.map((cue) => cueSpeech(cue, speak)));
   const chapter = narratedChapter(cues, speeches);
   const samples = spokenSamples(chapter);
-  const { sampleRate } = chapter.narration;
-  const heard = silences(samples, sampleRate, 0.6);
-  console.log(`pauses: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
+  const heard = silences(samples);
+  console.log(`pauses: the viewer hears ${heard.map((s) => s.toFixed(3)).join(", ")} s`);
   expect(heard).toHaveLength(3);
-  for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
+  for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThanOrEqual(TWO_WINDOWS);
 });
 
 test(
@@ -122,13 +130,13 @@ test(
       sounds.push(spokenSamples(made));
     }
     // A short sound before the first chapter: `silences` starts at a sound.
-    const all = [new Float32Array(480).fill(0.5), ...sounds].flatMap((samples) => [...samples]);
-    const heard = silences(Float32Array.from(all), 48_000, 0.6);
-    console.log(`cards: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
+    const all = [new Float32Array(WINDOW).fill(0.5), ...sounds].flatMap((samples) => [...samples]);
+    const heard = silences(Float32Array.from(all));
+    console.log(`cards: the viewer hears ${heard.map((s) => s.toFixed(3)).join(", ")} s`);
     expect(heard).toHaveLength(2);
     const [one = 0, two = 0] = chapters.map(([card]) => card?.readSeconds ?? 0);
     expect(Math.min(one, two)).toBeGreaterThan(0.6);
     for (const [i, set] of [1.9 + one, 2.9 + two].entries())
-      expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
+      expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThanOrEqual(TWO_WINDOWS);
   },
 );

@@ -669,9 +669,10 @@ mod tests {
         out
     }
 
-    /// One line for each file: its path and the kind of its content.
+    /// One line for each file, masked and then sorted: its path and the kind of its content. `hosted_files` puts the hosted
+    /// files in the order of their hashes, so a new voice file changes that order.
     fn listing(files: &[SiteOutputFile]) -> String {
-        files
+        let mut lines: Vec<String> = files
             .iter()
             .map(|file| {
                 let kind = match &file.content {
@@ -680,9 +681,11 @@ mod tests {
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url()),
                     SiteContent::Saved(name) => format!("saved {name}"),
                 };
-                format!("{} | {kind}\n", file.path)
+                masked(&format!("{} | {kind}\n", file.path))
             })
-            .collect()
+            .collect();
+        lines.sort();
+        lines.concat()
     }
 
     #[test]
@@ -724,27 +727,27 @@ mod tests {
         let videos = [video("start-here", true), video("next", false)];
         let files = site_files(&videos, &source(), PAGE, &player_files(), &options()).unwrap();
         assert_eq!(
-            masked(&listing(&files)),
+            listing(&files),
             concat!(
-                "aula-npm/assets/index-<hash>.js | page aula-npm/assets/index-<hash>.js\n",
-                "llms.txt | text\n",
-                "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
+                "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
-                "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
+                "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-mix/ab | saved ab\n",
                 "aula-mix/cd.svg | saved cd.svg\n",
                 "aula-mix/ef.png | saved ef.png\n",
-                "site-<hash>.json | text\n",
-                "index.html | text\n",
+                "aula-npm/assets/index-<hash>.js | page aula-npm/assets/index-<hash>.js\n",
                 "basics/index.html | text\n",
-                "start-here/index.html | text\n",
-                "start-here/article/index.html | text\n",
-                "start-here/slides/index.html | text\n",
-                "next/index.html | text\n",
+                "index.html | text\n",
+                "llms.txt | text\n",
                 "next/article/index.html | text\n",
+                "next/index.html | text\n",
                 "next/slides/index.html | text\n",
+                "site-<hash>.json | text\n",
+                "start-here/article/index.html | text\n",
+                "start-here/index.html | text\n",
+                "start-here/slides/index.html | text\n",
             )
         );
         assert_eq!(
