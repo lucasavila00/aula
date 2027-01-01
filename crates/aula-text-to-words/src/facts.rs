@@ -20,6 +20,8 @@ pub(crate) struct Facts {
     pub(crate) last_abbreviations: &'static [(&'static str, &'static str)],
     /// The titles that are read only before a name: `Gen. Grant`.
     pub(crate) titles: &'static [(&'static str, &'static str)],
+    /// The short words with two readings or more: the author must write one of them.
+    pub(crate) asked: &'static [(&'static str, &'static [&'static str])],
     /// A short word that is read only before a number: `p. 5`.
     pub(crate) labels: &'static [(&'static str, &'static str)],
     /// The nouns after which each Roman number is a number: "Chapter V".

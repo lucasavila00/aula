@@ -106,6 +106,7 @@ refusals! {
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
     SAINT: "`St` is Saint or Street", [r#"write "Saint" or "Street""#, r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
     DOCTOR: "`Dr` is Doctor or Drive", [r#"write "Doctor" or "Drive""#, r#"write "doutor""#, r#"write "doctor""#];
+    TWO_WORDS: "the short word has more than one meaning", ["write the full word", "write the full word", "write the full word"];
     NO: "it is the word \"no\" or \"number\"", [r#"write "No. 5" or "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
     CROSS: "a cross between two numbers is \"times\" or \"by\"",
         [r#"write "three times four" for a product, or "three by four" for a size"#,
@@ -287,6 +288,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"St\.?", ALL, SAINT, "St.").with(forms::saint_or_street),
     refused(r"Dr\.?", &[English], DOCTOR, "Dr.")
         .with(|_| vec!["Doctor".to_owned(), "Drive".to_owned()]),
+    refused(r"{ASKED}", ALL, TWO_WORDS, "").with(forms::asked),
     refused(r"(?:No|no\.) {N}", &[English], NO, "No 5"),
     refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4").with(forms::times_or_by),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),

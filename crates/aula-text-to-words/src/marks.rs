@@ -6,6 +6,7 @@ use crate::Language;
 use crate::facts::{Facts, has};
 use crate::numbers::roman;
 use crate::unclear::{self, Why};
+use crate::units::{Unit, unit};
 
 /// The marks that can come before a word.
 pub const OPENING: &str = "(\"“‘'«¿¡";
@@ -66,9 +67,20 @@ pub(crate) fn has_number(label: &str, next: &str) -> bool {
         || roman(next).is_some() && !is_word && !matches!(label, "c." | "ca.")
 }
 
+/// True when the last word of `text` is the start of the name of a unit and its point: `min.` of "minute". A sign such as `GB`
+/// has no point of its own, so the one after it ends the sentence. A full name ("bar") is a word.
+fn is_last_unit(text: &str, language: Language) -> bool {
+    let word = text.rsplit(char::is_whitespace).next().and_then(|word| word.strip_suffix('.'));
+    word.is_some_and(|word| {
+        let is_start = |unit: Unit| unit.one.starts_with(word) && unit.one != word;
+        word.chars().count() > 1 && unit(word, language).is_some_and(is_start)
+    })
+}
+
 /// True when the full stop at the end of `before` does not end a sentence: it is the point of a short word (`e.g.`,
-/// `EE. UU.`), of a title before a name, or of a label before its number (`No. 5`). A short word that can be the last one
-/// of a sentence (`Inc.`) ends it before a capital letter or a digit. `before` has two words or more when the text has them.
+/// `EE. UU.`), of a title before a name, or of a label before its number (`No. 5`). Before a small letter, it is also the point
+/// of each title, label and unit ("43 min. a pé"). A short word that can be the last one of a sentence (`Inc.`) ends it before
+/// a capital letter or a digit. `before` has two words or more when the text has them.
 pub(crate) fn is_short_word(before: &str, after: &str) -> bool {
     let before = without_closing(before);
     let next = after.split_whitespace().next().unwrap_or("");
@@ -87,10 +99,17 @@ pub(crate) fn is_short_word(before: &str, after: &str) -> bool {
             facts.abbreviations.iter().any(is)
                 || first.is_lowercase() && last.iter().any(is)
                 || facts.abbreviations.iter().chain(last).any(first_half)
-                || first.is_uppercase() && facts.titles.iter().any(is)
-                || facts.labels.iter().any(|label| is(label) && has_number(label.0, plain(next)))
+                || first.is_alphabetic() && facts.titles.iter().any(is)
+                || first.is_alphabetic()
+                    && facts.asked.iter().any(|(short, _)| is_last(before, short))
+                || first.is_lowercase() && is_last_unit(before, facts.language)
+                || facts.labels.iter().any(|label| {
+                    // "No." is also a full sentence.
+                    let small = first.is_lowercase() && label.0 != "No.";
+                    is(label) && (small || has_number(label.0, plain(next)))
+                })
         },
-    ) || first.is_uppercase() && is_last(before, SAINT)
+    ) || first.is_alphabetic() && is_last(before, SAINT)
 }
 
 /// True when the sentence before `next` can end or go on: `next` starts with a capital letter or a digit, and it is no word

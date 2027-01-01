@@ -151,8 +151,10 @@
 //! | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are seven more cases:
+//! There are eight more cases:
 //!
+//! - A short word with more than one meaning: `Sr.` in English, `Cap.` in Portuguese, `Col.` in Spanish. `asked` of each
+//!   language has them.
 //! - A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
 //!   `Apple Inc. Chairman`. See the next section.
 //! - `I` after an English label with a point: `vol. I` is "volume one", or the sentence ends and "I" is the word. "No." and
@@ -188,6 +190,8 @@
 //!
 //! - A short word that needs a word after it never ends a sentence: `e.g.`, `Mr.`, `p. ej.`, `No. 5`.
 //! - `etc.` and `et al.` before a capital letter always end it.
+//! - The short form of a label or a unit never ends it before a small letter: `43 min. a pé`, `al núm. mayor`.
+//! - A final mark inside a closing quotation mark or bracket does not end it before a small letter: `"Why?" she asked.`
 //!
 //! # The gender of a noun
 //!

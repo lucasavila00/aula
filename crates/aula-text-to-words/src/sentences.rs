@@ -4,6 +4,8 @@
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
 //! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is.
+//! The same is true for the short form of a label or a unit ("43 min. a pé"), and for a final mark inside a closing quotation
+//! mark or bracket: `"Why?" she asked.` is one sentence. A plain word ends one before a small letter too: "It ends. aula starts."
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! Before some words, the point of an abbreviation can also belong to a name ("the U.S. Army"). The split cuts there, and
 //! [`text_to_words`](crate::text_to_words) refuses the text, so nobody hears the cut.
@@ -41,6 +43,15 @@ fn is_abbreviation(word: &str, first: bool) -> bool {
     !number || factorial || (digits && first)
 }
 
+/// True when `next` goes on with the sentence of `before`, whose final mark is that of a quotation or of a part in brackets:
+/// `"Why?" she asked.`
+fn goes_on(before: &str, next: &str) -> bool {
+    let first = next.chars().find(|c| c.is_alphanumeric());
+    without_closing(before).len() < before.len()
+        && first.is_some_and(char::is_lowercase)
+        && !next.starts_with(['¿', '¡', '"', '“', '‘', '«'])
+}
+
 /// The first word of each sentence of a text with the written words `words`: 0, then the word
 /// after each sentence end. None for a text with no words.
 pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
@@ -53,6 +64,7 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
         let before = words[i - 1];
         let first = out.last() == Some(&(i - 1));
         if has_final_mark(before)
+            && !goes_on(before, words[i])
             && (!is_abbreviation(before, first) || starts_sentence(words[i]))
             && !is_short_word(&words[i.saturating_sub(2)..i].join(" "), words[i])
         {
@@ -78,6 +90,16 @@ mod tests {
         assert_eq!(split("Wait… Now."), [0, 1]);
         // A sentence that starts with a small letter.
         assert_eq!(split("It ends. aula starts."), [0, 2]);
+        // A quotation or a part in brackets has its own final mark.
+        for text in [
+            "\"Why?\" she asked.",
+            "“¡Final!” dijo el periodista.",
+            "«Não vou.» ele disse.",
+            "He left (at last!) and she stayed.",
+        ] {
+            assert_eq!(split(text), [0], "{text}");
+        }
+        assert_eq!(split("\"Why?\" She asked. \"Who?\" \"me.\""), [0, 1, 3, 4]);
         // In Spanish, an opening mark is the first character of the first word.
         assert_eq!(split("Espera. ¿Por qué tarda? ¡La lluvia cae! ¿y tú?"), [0, 1, 4, 7]);
         assert_eq!(split("Vive en EE.UU. ¿Por qué?"), [0, 3]);
@@ -87,13 +109,36 @@ mod tests {
     #[test]
     fn a_number_ends_a_sentence_and_an_abbreviation_does_not() {
         for end in [
-            "9.5%.", "9%.", "(9.5%).", "9.5%!\"", "-3.", "$5.", "$5!", "1.", "9.5.", "9?",
-            "1.0.0.", "½.",
+            "9.5%.", "9%.", "(9.5%).", "9.5%!", "-3.", "$5.", "$5!", "1.", "9.5.", "9?", "1.0.0.",
+            "½.",
         ] {
             assert_eq!(split(&format!("It is {end} npm holds")), [0, 3], "{end}");
         }
         for word in ["e.g.", "U.S.", "Inc.", "a.m.", "J.", "x.", "9:00a.m.", "5!", "n!"] {
             assert_eq!(split(&format!("It is {word} the one")), [0], "{word}");
+        }
+        // The short form of a label, a title or a unit.
+        for text in [
+            "Fica a 43 min. a pé.",
+            "Pocos min. antes, logra escapar.",
+            "Se aplica al núm. mayor.",
+            "Veja a pág. seguinte.",
+            "Look at the vol. below.",
+            "It takes 5 sec. to load.",
+            "Llegó el Gral. ayer.",
+            "A stall on Harbour St. before noon.",
+        ] {
+            assert_eq!(split(text), [0], "{text}");
+        }
+        for (text, starts) in [
+            ("I said no. aula starts.", vec![0, 3]),
+            ("He left. No. aula starts.", vec![0, 2, 3]),
+            ("At the bar. aula starts.", vec![0, 3]),
+            ("It is 9%. aula starts.", vec![0, 3]),
+            ("It has 16 GB. aula starts.", vec![0, 4]),
+            ("It was the 1990s. aula starts.", vec![0, 4]),
+        ] {
+            assert_eq!(split(text), starts, "{text}");
         }
         // "No." is a part of its number only.
         assert_eq!(split("Mira la figura No. 5. Dijo que no. 5 personas salieron."), [0, 5, 8]);

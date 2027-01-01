@@ -181,6 +181,7 @@ fn expand(pattern: &str, facts: &Facts) -> String {
             "{ABBREVIATION}",
             first(&[facts.abbreviations, facts.last_abbreviations, facts.titles].concat()),
         ),
+        ("{ASKED}", alternatives(facts.asked.iter().map(|(short, _)| *short))),
         ("{LABEL}", first(facts.labels)),
         ("{LAW}", with_capitals(LAWS.split_whitespace().collect())),
         (
@@ -461,6 +462,12 @@ pub(crate) fn saint_or_street(found: &Found<'_>) -> Vec<String> {
         English => vec!["Saint".to_owned(), "Street".to_owned()],
         Portuguese | Spanish => vec![],
     }
+}
+
+/// The words of a short word that the author must pick: "coronel" or "colonia" of `Col.`
+pub(crate) fn asked(found: &Found<'_>) -> Vec<String> {
+    let one = found.facts.asked.iter().find(|(short, _)| *short == found.text);
+    one.map_or(vec![], |(_, words)| words.iter().map(|word| word.to_string()).collect())
 }
 
 /// The words of `2/5/2020` with the day first and with the month first, when the two dates exist.

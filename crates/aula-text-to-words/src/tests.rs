@@ -6,7 +6,7 @@ use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
 use crate::unclear::{REFUSALS, REFUSED};
-use crate::{Unclear, Why, text_to_words, units};
+use crate::{Unclear, Why, sentence_starts, text_to_words, units};
 
 const LANGUAGES: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -473,6 +473,10 @@ fn a_form_with_known_readings_has_their_words() {
         ),
         ("Dr. Lee.", English, "Doctor | Drive"),
         ("St. Mary.", English, "Saint | Street"),
+        ("Sammy Davis Sr. sang.", English, "Senior | Sister"),
+        ("O Cap. Silva.", Portuguese, "capitão | capítulo"),
+        ("En la Col. Roma.", Spanish, "coronel | colonia"),
+        ("El Dto. Capital.", Spanish, "distrito | departamento | decreto | descuento"),
         ("It is 3 x 4.", English, "three times four | three by four"),
         ("São 3x4x5.", Portuguese, "três vezes quatro vezes cinco | três por quatro por cinco"),
     ] {
@@ -481,6 +485,36 @@ fn a_form_with_known_readings_has_their_words() {
     // Only one of the two dates exists, or the two are the same.
     for text in ["On 2/13/2020.", "On 5/5/2020."] {
         assert!(told(&read(text, English).unwrap_err()[0]).starts_with("it is the day"), "{text}");
+    }
+}
+
+/// Each short word of the tables is a full word before a name, and its point ends no sentence.
+#[test]
+fn a_short_word_before_a_name_is_read_and_ends_no_sentence() {
+    for language in [English, Portuguese, Spanish] {
+        let facts = Facts::of(language);
+        let starts = |text: &str| sentence_starts(&text.split(' ').collect::<Vec<_>>());
+        let with_point = |short: &str| short.ends_with('.');
+        for (short, words) in facts.abbreviations.iter().chain(facts.titles) {
+            if with_point(short) {
+                let text = format!("xyz {short} Xanadu xyz.");
+                assert_eq!(says(&text, language), format!("xyz {words} Xanadu xyz."));
+                assert_eq!(starts(&text), [0], "{text}");
+            }
+        }
+        for (short, words) in facts.asked {
+            let text = format!("xyz {short} Xanadu xyz.");
+            assert_eq!(told(&read(&text, language).unwrap_err()[0]), words.join(" | "), "{text}");
+            assert_eq!(starts(&text), [0], "{text}");
+        }
+    }
+    for (text, language, words) in [
+        ("A Srta. Silva e o dr. Hill.", Portuguese, "A senhorita Silva e o doutor Hill."),
+        ("Santo es Mons. Romero.", Spanish, "Santo es monseñor Romero."),
+        ("Fco. Pérez vive en Sta. María.", Spanish, "Francisco Pérez vive en santa María."),
+        ("Ela leu o Cap. 5.", Portuguese, "Ela leu o capítulo cinco."),
+    ] {
+        assert_eq!(says(text, language), words);
     }
 }
 

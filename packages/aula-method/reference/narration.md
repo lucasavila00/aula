@@ -178,6 +178,7 @@ These forms are not read:
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
 | `Dr. Lee`, `St. Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
+| `Cap. Silva` in Portuguese and Spanish, `Col. Roma` in Spanish | "capitán" or "capítulo", "coronel" or "colonia" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
 
