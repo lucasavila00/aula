@@ -72,7 +72,6 @@ fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
             Kind::Heading => 1,
             Kind::Paragraph => 2,
         }]);
-
         hash_str(hash, &cue.text);
         hash_u32(hash, cue.words.len() as u32);
         for word in &cue.words {
