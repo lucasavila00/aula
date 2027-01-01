@@ -27,12 +27,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 
    **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then close the place. Close it too when the correction copies code.
 
-4. Close the place when it has no proof, and also when the correction is not worth it. It is worth it when one of these is true:
-
-   - A person or an author gets a better result: a clear error, a right output.
-   - The code is smaller or simpler after it.
-
-   A correction that adds more code than it deletes, and that no person can see, is not worth it. Do not write an issue for it. `why` says what the code does:
+4. With no proof, close the place. A place with a proof is corrected, also when no person sees the result: repolice corrects the code. `why` says what the code does:
 
    ```sh
    repolice close <pair> <place> '<why>'
@@ -41,7 +36,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 5. With a proof, correct the class of the bug, and not only the line. Change the code: delete, move, make private, or give another form. Never change only a text about the code. Change the README after the code, to say what the code is now.
    - A small correction goes in this pull request. The place needs no command: its line is gone.
    - When the correction is complete but the line is still there, close the place. `why` says what the code does now.
-   - Write an issue only when the program does something wrong for a person, and the correction needs a decision that you cannot make. Give the place to it:
+   - Write an issue only when the correction needs a decision that you cannot make. Give the place to it:
 
      ```sh
      repolice prove <pair> <place> <number of the issue>
@@ -51,7 +46,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 
    Write the text of a pull request or an issue for a person who does not know this code and does not know repolice:
 
-   - The first sentence says what it does, in plain words. An issue says first that it is a bug, and what a person sees.
+   - The first sentence says what it does, in plain words. An issue says first what it is: a bug (and what a person sees) or a code cleanup (and that the result does not change).
    - Then **Before:** and **Now:**, with one real example, such as the text of the error.
    - At most 15 lines. No list of searches, no number of a place, no name of a rule.
 
