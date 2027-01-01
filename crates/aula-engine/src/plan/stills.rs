@@ -24,11 +24,18 @@ pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
     }
 }
 
+/// The seconds from the start of cue 0 in which the card of `@beff/aula` (`m.card`) comes in.
+const CARD_IN: f64 = 0.8;
+
 /// The frame of the card: 60 % of the end of the cue of the heading, or of the title of the
-/// video, so the card is still there; at most the last frame.
+/// video, so the card is still there. In a short cue, the frame where the card is completely in. At most the last frame.
 fn card_frame(timeline: &ChapterTimeline) -> i64 {
-    let end = timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end));
-    ((0.6 * end as f64).floor() as i64).clamp(0, (timeline.frames - 1).max(0))
+    let clock = &timeline.clock;
+    let frame = timeline.narration.cues.first().map_or(0, |cue| {
+        let complete = clock.frame(cue.speech_start) + (CARD_IN * clock.fps).ceil() as i64;
+        complete.max((0.6 * clock.frame(cue.end) as f64).floor() as i64)
+    });
+    frame.clamp(0, (timeline.frames - 1).max(0))
 }
 
 /// The review stills of a chapter. A move's still is its end state: the last frame before the
@@ -238,6 +245,8 @@ mod tests {
         // 60 % of the end of the heading cue, at most the last frame.
         assert_eq!(card_frame(&tl), 54);
         assert_eq!(card_frame(&timeline(10, vec![cue(0, 90)], vec![], vec![])), 9);
+        // A short heading: after the 0.8 seconds in which the card comes in.
+        assert_eq!(card_frame(&timeline(100, vec![cue(6, 40)], vec![], vec![])), 54);
     }
 
     #[test]
