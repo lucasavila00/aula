@@ -95,7 +95,7 @@
 //!   `saved_words_ptr()`.
 //! - `saved_put(id) -> status`: takes the staged bytes of the answer of request `id`.
 //! - `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
-//! - `saved_make() -> n`: makes the next piece of the sound: its `n` bytes of FLAC ([`aula_sound::flac`]) are at
+//! - `saved_make() -> n`: makes the next piece of the sound: its `n` bytes of FLAC (the module `flac` of `aula-sound`) are at
 //!   `saved_piece_ptr()`, its index is `saved_piece_index()`, its first sample is `saved_piece_start()` and the number of its
 //!   samples is `saved_piece_samples()`. 0 when no piece can be made now. A negative number is an
 //!   error: a file is not a sound.

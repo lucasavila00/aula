@@ -32,8 +32,10 @@ say why, in the words of aula.
   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
 - `read_text() -> n`: takes the staged JSON, a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
-- `speak(sentence, rate) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, `rate` a
+- `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
+- `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are
+  at the sample `start` of the sound that the page plays.
 
 The program `text-voice-types` writes the types of the JSON as TypeScript.
 
