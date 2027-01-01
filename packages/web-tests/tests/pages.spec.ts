@@ -513,7 +513,7 @@ const playFromTheStart = async (): Promise<void> => {
 };
 
 test(
-  "the system stops the sound, for example for a call: the player pauses, and a click plays on from there",
+  "the system stops the sound, for example for a call: the player pauses, and a click or the play key of the system plays on from there",
   { tag: "@safari" },
   async () => {
     await playFromTheStart();
@@ -528,6 +528,12 @@ test(
     const at = await position();
     await press(page.locator("main button.play"));
     await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+    await press(page.locator("main button.play"));
+    await expect(main).toHaveAttribute("data-playback", "paused");
+    const second = await position();
+    await page.evaluate(() => window.element.play());
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(second + 1);
     await expect(page.getByRole("alert")).toBeHidden();
   },
 );

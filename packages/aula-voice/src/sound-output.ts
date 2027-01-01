@@ -56,7 +56,9 @@ export type FromOutput =
   /** The sound came to its limit, at place `at`, while the page wants sound. */
   | { kind: "stalled"; id: number; generation: number; at: number }
   /** The browser or the system stopped the sound: a media key, a call, headphones that a person took off. */
-  | { kind: "stopped"; id: number };
+  | { kind: "stopped"; id: number }
+  /** The system asks for the sound again, with a media key. The output stays stopped until the page sends a play. */
+  | { kind: "asked"; id: number };
 
 /** The `MediaSource` of a browser. */
 type Source = new () => MediaSource;
@@ -469,7 +471,14 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     stall(false);
   });
   element.addEventListener("ended", () => {
+    playing = false;
     stall(true);
+  });
+  element.addEventListener("play", () => {
+    // A play of the output is in `starting`, or the browser answered it.
+    if (starting > 0 || playing || element.paused) return;
+    stop();
+    tell({ kind: "asked", id });
   });
   element.addEventListener("pause", () => {
     // At the end of the sound, `ended` follows.

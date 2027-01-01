@@ -481,6 +481,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       click((known) => ({ type: "pause", facts: known }));
       return;
     }
+    if (message.kind === "asked") {
+      click((known) => ({ type: "play", facts: known }));
+      return;
+    }
     const heard = sound.heard(message);
     if (message.kind === "segment") {
       segments.push({ time: message.time, at: heard.at, moving: message.moving, speed: heard.speed });

@@ -64,7 +64,7 @@ function played() {
   const { audio, sent } = keptAudio();
   const sound = feed(audio);
   const processor = fakeSound((message) => {
-    if (message.kind !== "stopped") heard.push({ ...message, ...sound.heard(message) });
+    if (message.kind === "segment" || message.kind === "stalled") heard.push({ ...message, ...sound.heard(message) });
   });
   return {
     sound,

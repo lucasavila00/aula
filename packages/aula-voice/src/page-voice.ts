@@ -137,7 +137,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     if (playing == null || message.id !== playing.id) return;
     if (message.kind === "segment") playing.clock = message;
     // The browser stopped the sound, for example for a call: the text does not go on.
-    else if (message.kind === "stopped" || message.at === playing.length) stop();
+    else if (message.kind === "stopped" || (message.kind === "stalled" && message.at === playing.length)) stop();
   });
   /** Reads the clock while `mine` plays. */
   const watch = async (mine: Playing): Promise<void> => {
