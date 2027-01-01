@@ -48,13 +48,13 @@ it, and git does not keep it. It has:
 
 | Work | Who does it |
 | --- | --- |
-| The form of a table of routes, the router and the protocol between the page and the server | `aula-inertia` |
+| The form of a table of routes, the router, the protocol between the page and the server, and the form of `declaration` | `aula-inertia` |
 | Check who asks, and make the data | `aula-cloud-bff` |
 | The answers and the inputs of the tools for an agent | `aula-cloud-bff` |
 | Say what a role, a right or a state is | `aula-cloud-rules` |
 | The calls between the two servers | `aula-cloud-rules`, in `s2s` |
 | The messages between the web app and a player | `aula-contract` |
-| Write the text of the TypeScript types | `aula_contract::typescript` |
+| Write the text of the TypeScript types | `aula-typescript` |
 
 ## Change a page or an action
 

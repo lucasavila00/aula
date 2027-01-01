@@ -26,13 +26,14 @@
 //! | `Reply` and the functions that make one, `answer`, `Fault` | A redirect, a failure, a page with the errors of its form | `Redirect` of axum, `back()->withErrors()` of Laravel |
 //! | `Inertia` | It finds the row of a request, and speaks the protocol | `Router` of axum |
 //! | `routes!`, `Route`, `RouteKind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
+//! | `typescript::Declaration` | The pages and the actions with their types, for the browser: the package `aula-inertia` makes the links and the forms from it | The generated routes of Wayfinder for Laravel |
 //!
 //! # What it does not do
 //!
 //! | Work | Who does it |
 //! | --- | --- |
 //! | Say who can open a page | The app, in its `Lets` |
-//! | Write the declaration of the client in TypeScript | The app, in its `Declaration`: see `routes!` |
+//! | Write a Rust type as TypeScript | `aula-typescript` and `ts-rs` |
 //! | Follow a link and send a form in the browser | The package `aula-inertia` |
 //! | Listen on a port, sign a person in, serve files | axum and the app |
 //!
@@ -129,7 +130,7 @@
 //! # A table of the routes
 //!
 //! An app with many paths writes them in one table with `routes!`. It makes these constants, the struct of the handlers
-//! (a missing handler is an error of the compiler) and the declaration of the client. Its rows also say who can keep an
+//! (a missing handler is an error of the compiler) and the two tables of the client (`typescript::Declaration`). Its rows also say who can keep an
 //! answer.
 //!
 //! # Who can ask
@@ -163,6 +164,7 @@ mod reply;
 mod routes;
 mod server;
 mod texts;
+pub mod typescript;
 
 pub use axum::http::Method;
 pub use page::{Once, Props};

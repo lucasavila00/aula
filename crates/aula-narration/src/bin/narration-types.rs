@@ -1,13 +1,13 @@
 //! Prints the types and the constants of the narration as TypeScript. The build of the TypeScript packages
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/narration.ts` of packages/aula-engine.
 
-use aula_contract::typescript::File;
+use aula_contract::typescript::using_contract;
 use aula_narration::script::{Script, VideoText};
 use aula_script::narration::ScriptOptions;
 use serde_json::json;
 
 fn main() {
-    let mut file = File::using_contract();
+    let mut file = using_contract("aula-narration");
     file.add::<VideoText>();
     file.add::<Script>();
     let ScriptOptions { speak_title, speak_headings, paragraph_pause, sentence_pause } =
@@ -28,5 +28,5 @@ fn main() {
         &json!(ScriptOptions::SMALLEST),
     );
     let imports = "\nimport type { Diagnostic, Location, SayPart } from \"./interfaces/aula-engine-types.js\";\n";
-    print!("{}", file.text("aula-narration", imports));
+    print!("{}", file.text(imports));
 }

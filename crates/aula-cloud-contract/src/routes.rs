@@ -8,7 +8,6 @@
 
 use aula_cloud_rules::Right;
 
-use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
 use aula_inertia::{RouteKind, UNLIMITED};

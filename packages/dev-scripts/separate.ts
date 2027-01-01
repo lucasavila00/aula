@@ -72,7 +72,7 @@ const AULA: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The `aula` program, the two servers of aula-cloud and the three WebAssembly modules use its types. In any larger crate, a module of the page would get code that only a program needs, for example the voice models or the rules of a site. `pnpm install` also runs its program to write the types for TypeScript.",
     whyThisBoundary:
-      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages and the link id of a video. It also has the data that a command puts in a page, the names and the limits of the folders that `aula` and the build server both clean, and the code that writes Rust types as TypeScript, because each crate with such types uses this one. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
+      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages and the link id of a video. It also has the data that a command puts in a page, and the names and the limits of the folders that `aula` and the build server both clean. It lists its types for TypeScript, and starts the TypeScript file of each crate that uses them. The writer of such a file is aula-typescript, because it needs no word of aula. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
   },
   "crates/aula-diagnostic": {
     kind: "logic",
@@ -193,6 +193,13 @@ const AULA: Readonly<Record<string, Separate>> = {
     whyThisBoundary:
       "It has the text of a chapter and when each part of it happens, as plain data. How long a sentence is without a voice is in aula-script, and with a voice it is in aula-narration: the two need the words of a language, and the users of a time do not.",
   },
+  "crates/aula-typescript": {
+    kind: "library",
+    whySeparate:
+      "It is a writer of TypeScript, a library, and its users are logic and another library. As a module of aula-contract, aula-inertia cannot use it, because a library imports no logic. As a module of aula-inertia, aula-contract would get a web framework, and so would the WebAssembly modules of the page that use aula-contract.",
+    whyThisBoundary:
+      "It has the text of a file: its types, its constants and its imports. Which types a file has, and what its first comment says, are in the crate that writes the file. The declaration of a web app is in aula-inertia, because only its package reads it.",
+  },
   "crates/aula-voice-g2p": {
     kind: "library",
     whySeparate:
@@ -307,7 +314,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The two servers of aula-cloud use it, and `pnpm install` runs its program to write the types of the web app. In aula-cloud-store or in a server, the install would build the clients of Postgres and S3 for this.",
     whyThisBoundary:
-      "It has the paths, the data and the rights of the pages and the actions, and it writes them as TypeScript. The protocol and the router are in aula-inertia, because they are the same for any web app. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
+      "It has the paths, the data and the rights of the pages and the actions, and its program prints them as TypeScript. The protocol, the router and the form of the declaration are in aula-inertia, because they are the same for any web app. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
   },
   "crates/aula-cloud-git": {
     kind: "app",
@@ -342,7 +349,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is a web framework, a library, and its users are logic and apps. As a module of aula-cloud-contract, its code can use a draft or a role of aula-cloud, and the compiler does not stop this.",
     whyThisBoundary:
-      "It has the form of a page, of an action and of their table, and the protocol of Inertia. The pages, who can open them and the types for the browser are in aula-cloud-contract and in the frontend server, because another web app has other ones.",
+      "It has the form of a page, of an action and of their table, the protocol of Inertia, and the writer of the declaration for the browser, because its package reads this declaration. The pages, their types and who can open them are in aula-cloud-contract and in the frontend server, because another web app has other ones.",
   },
   "packages/aula-cloud-client": {
     kind: "app",
@@ -356,7 +363,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is a web framework, a library, and its user is an app. As a folder of aula-cloud-client, its code can import a page or a text of aula-cloud, and no check stops this.",
     whyThisBoundary:
-      "It has the declaration of the pages and the actions of a web app, their links, and the React parts that follow a link and send an action. A part with a look is in aula-ui or in the web app, because another web app has another look.",
+      "It has the declaration of the pages and the actions of a web app, their links, the React parts that follow a link and send an action, and the check that loads a new version of the web app in full. A part with a look is in aula-ui or in the web app, because another web app has another look.",
   },
   "packages/aula-storybook": {
     kind: "app",

@@ -21,7 +21,8 @@
 # and the cores and the memory of the computer),
 # aula-cloud-git (the git repositories of aula-cloud, with their drafts and versions),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
-# aula-inertia (Inertia for axum, for any web app: typed pages and actions, and their protocol),
+# aula-inertia (Inertia for axum, for any web app: typed pages and actions, their protocol, and their declaration in TypeScript),
+# aula-typescript (a writer of TypeScript, for any program: Rust types and constants as one file),
 # aula-cloud-rules (the data and the decisions that the programs of aula-cloud share: the roles with their rights, the rules of a draft,
 # what a site changes, the values of git, and the calls between its two servers),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
@@ -56,6 +57,7 @@ aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }
+aula-typescript = { path = "crates/aula-typescript" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
 aula-narration = { path = "crates/aula-narration" }

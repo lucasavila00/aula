@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use aula_cdn::HOSTED_ORIGIN;
 use aula_contract::NarrationLanguage;
-use aula_contract::typescript::File;
+use aula_contract::typescript::using_contract;
 use aula_media::FileUse;
 use aula_site::{BedMix, PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
 use aula_sound::library::{DEFAULT_TRACK, TRACKS};
@@ -14,7 +14,7 @@ use aula_voices::live_voice;
 use serde_json::json;
 
 fn main() {
-    let mut file = File::using_contract();
+    let mut file = using_contract("aula-site");
     file.add::<PageData>();
     file.add::<SiteList>();
     file.add::<BedMix>();
@@ -62,5 +62,5 @@ fn main() {
         "The origin of aula's host: `https://` and a host name, with no `/` at the end.",
         &HOSTED_ORIGIN,
     );
-    print!("{}", file.text("aula-site", ""));
+    print!("{}", file.text(""));
 }

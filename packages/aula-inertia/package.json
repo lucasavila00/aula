@@ -7,6 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./missing-chunks": "./src/missing-chunks.ts",
+    "./new-version": "./src/new-version.ts",
     "./react": "./src/react.tsx"
   },
   "scripts": {

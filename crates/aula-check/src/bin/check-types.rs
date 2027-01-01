@@ -8,10 +8,10 @@ use aula_check::steps::{
     UnloadedVideo,
 };
 use aula_check::types::ChapterDrawn;
-use aula_contract::typescript::File;
+use aula_contract::typescript::using_contract;
 
 fn main() {
-    let mut file = File::using_contract();
+    let mut file = using_contract("aula-check");
     file.add::<RunProject>();
     file.add::<ProjectFacts>();
     file.add::<ProjectStep<'static>>();
@@ -29,5 +29,5 @@ import type { DrawnTimeline, Narration, Pace } from \"./interfaces/aula-engine-e
 
 /** The timeline of a drawn chapter as JSON, which has no typed array. */
 type TimelineJson = Omit<DrawnTimeline, \"moves\"> & { moves: ReadonlyArray<number> };\n";
-    print!("{}", file.text("aula-check", imports));
+    print!("{}", file.text(imports));
 }

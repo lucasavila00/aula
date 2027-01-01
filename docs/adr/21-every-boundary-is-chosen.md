@@ -79,4 +79,4 @@ For a program, `# What it exports` has its commands, its paths or its calls, and
 ## Shared types
 
 - The engine has a WIT file, which is its whole interface. The TypeScript types come from it.
-- Other data that Rust and TypeScript share is a Rust type, and so is a constant. `pnpm install` [writes it as TypeScript](../../crates/aula-contract/src/typescript.rs).
+- Other data that Rust and TypeScript share is a Rust type, and so is a constant. `pnpm install` [writes it as TypeScript](../../crates/aula-typescript/README.md).
