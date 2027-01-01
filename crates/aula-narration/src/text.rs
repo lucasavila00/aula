@@ -2,7 +2,7 @@
 
 use aula_diagnostic::{Diagnostic, plural};
 use aula_voice_g2p::ipa;
-use aula_voice_g2p::neural::{Given, NeuralG2p, Reading, TooLarge};
+use aula_voice_g2p::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 use crate::lexicon::FrontEnd;
@@ -14,11 +14,11 @@ pub(crate) trait G2p {
     /// # Errors
     ///
     /// A sentence is too long for the model.
-    fn read(&mut self, text: &str, given: &[Given]) -> Result<Reading, TooLarge>;
+    fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge>;
 }
 
 impl G2p for NeuralG2p {
-    fn read(&mut self, text: &str, given: &[Given]) -> Result<Reading, TooLarge> {
+    fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge> {
         NeuralG2p::read(self, text, given)
     }
 }
@@ -37,17 +37,19 @@ impl Reader<'_> {
     /// # Errors
     ///
     /// A reading of the text is not right, or a sentence is too long for the model.
-    pub(crate) fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
+    pub(crate) fn read(&mut self, text: &str) -> Result<TextReading, Diagnostic> {
         let written = text;
         let (text, given) = crate::lexicon::say(text, self.front_end)?;
-        self.g2p.read(&text, &given).map_err(|TooLarge| sentence_too_long(written, &most()))
+        self.g2p.read(&text, &given).map_err(|SentenceTooLarge| sentence_too_long(written, &most()))
     }
 
     /// The phonemes of each of `words`, the written words of a sentence, when the G2P reads it alone.
     pub(crate) fn each_word(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
         let read = |(text, given): (String, Vec<Given>)| {
             let reading = self.g2p.read(&text, &given);
-            reading.map(|one| one.phonemes).map_err(|TooLarge| sentence_too_long(&text, &most()))
+            reading
+                .map(|one| one.phonemes)
+                .map_err(|SentenceTooLarge| sentence_too_long(&text, &most()))
         };
         crate::lexicon::say_each(words, self.front_end)?.into_iter().map(read).collect()
     }

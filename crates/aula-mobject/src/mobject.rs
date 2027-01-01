@@ -194,12 +194,12 @@ pub(crate) enum Kind {
 }
 
 /// One node of the scene tree.
-pub struct Node {
+pub struct SceneNode {
     /// Own points.
     pub path: Path,
     /// Own style.
     pub style: Style,
-    /// Children, drawn after this node, in order. Read them with [`Node::children`]; only
+    /// Children, drawn after this node, in order. Read them with [`SceneNode::children`]; only
     /// `tree` changes them.
     children: Children,
     /// The count of [`structure`] at the last change of the children; 0 before the first one.
@@ -235,7 +235,7 @@ fn grow(corners: &mut [P; 2], p: P) {
     }
 }
 
-impl Node {
+impl SceneNode {
     /// The children, in drawing order.
     pub fn children(&self) -> &[Mob] {
         &self.children
@@ -306,7 +306,7 @@ struct Shared {
     writes: Cell<u32>,
     owner: Cell<u32>,
     links: Links,
-    node: RefCell<Node>,
+    node: RefCell<SceneNode>,
 }
 
 thread_local! {
@@ -474,7 +474,7 @@ pub struct GridSettings {
 impl Mob {
     /// A node of `kind` with `path` and `style`, without children.
     pub(crate) fn new(kind: Kind, path: Path, style: Style) -> Mob {
-        Mob::made(Node {
+        Mob::made(SceneNode {
             path,
             style,
             children: Children::default(),
@@ -502,7 +502,7 @@ impl Mob {
     }
 
     /// The handle of the new node `node`, with a serial number, in the run.
-    fn made(node: Node) -> Mob {
+    fn made(node: SceneNode) -> Mob {
         let m = Mob(Rc::new(Shared {
             serial: serial(),
             written: Cell::new(false),
@@ -523,14 +523,14 @@ impl Mob {
     }
 
     /// The node, read-only.
-    pub fn node(&self) -> Ref<'_, Node> {
+    pub fn node(&self) -> Ref<'_, SceneNode> {
         self.0.node.borrow()
     }
 
     /// The node, writable. Do not hold it across calls that read the same node. The node goes
     /// in the list of the written nodes ([`take_written`]), its count of writes grows by one,
     /// and it has no owner ([`Mob::owner`]).
-    pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
+    pub(crate) fn node_mut(&self) -> RefMut<'_, SceneNode> {
         if !self.0.written.replace(true) {
             WRITTEN.with(|w| push_pruned(w, &self.0));
         }
@@ -1156,7 +1156,7 @@ impl Mob {
     /// A deep copy: a new node tree with the same points, styles and kinds.
     pub fn copy(&self) -> Mob {
         let n = self.node();
-        let m = Mob::made(Node {
+        let m = Mob::made(SceneNode {
             path: n.path.clone(),
             style: n.style,
             children: Children::default(),

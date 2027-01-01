@@ -160,8 +160,7 @@ function keptOf({ versions, videos }: Project): string[][] {
       const used = uses.map((use) => versions[use]);
       return JSON.stringify([themes, localId, name, at, sentence, used]);
     });
-    // The title card has no text to read.
-    const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
+    const checks = [card, ...own].flatMap((text) => [`read ${text}`, `order ${text}`, text]);
     // The script of the title and of each chapter, with the places of its texts. Then the time of each sentence.
     const scripts = chapters.map(({ name, uses, sentence }) => JSON.stringify([localId, name, uses.length, sentence]));
     const sentences = [title, "A part", ...chapters.map(({ sentence }) => sentence)];
@@ -317,8 +316,8 @@ test(
       return await Promise.all(folders);
     };
     const built = await run("build", path.join(out, "site"), "--prebuilt");
-    // The speech. The checks of one chapter and of the title card, their two scripts, and the times of three sentences. Their drawings, and that of the texts of the slides. Their sounds.
-    expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
+    // The speech. The checks of the intro and of one chapter, their two scripts, and the times of three sentences. Their drawings, and that of the texts of the slides. Their sounds.
+    expect(built.map((files) => files.length)).toEqual([3, 11, 3, 2]);
     const size = ["--resolution", "720", "--fps", "30"];
     expect(await run("export", path.join(out, "a.mp4"), "--video", "one", ...size)).toEqual(built);
   },
@@ -405,17 +404,18 @@ test(
     const wrong = CHAPTER.replace("s.warn(", 'throw new Error("no square");\n      s.warn(');
     await writeFiles(cwd, { ...SQUARE, "chapter.ts": wrong });
     const site = path.join(out, "site");
-    // The build can draw the title card and predict times before the error.
+    // The build can draw the intro and predict times before the error.
     const some: unknown = expect.any(Number);
     expect(await run("build", site)).toMatchObject({ code: 1, counted: [some, some, 0] });
     await writeFiles(cwd, { "chapter.ts": CHAPTER });
-    // The read of the chapter and the title card in order, from the build. Then two scripts and the times of three sentences.
-    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
-    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
-    // The three steps of the chapter, and the drawing of the title card.
+    // The read of the two chapters and the intro in order, from the build. Then two scripts and the times of three sentences.
+    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [8, some, 0] });
+    // The script of the intro with no text: this command does not read it.
+    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [9, some, 0] });
+    // The three steps of the chapter, and the drawing of the intro.
     const checked = await run("check");
-    expect(checked).toMatchObject({ code: 0, counted: [11, some, 0] });
+    expect(checked).toMatchObject({ code: 0, counted: [13, some, 0] });
     expect(await run("check")).toEqual(checked);
-    expect(await run("build", site)).toMatchObject({ code: 0, counted: [11, 3, 0] });
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [13, 3, 0] });
   },
 );

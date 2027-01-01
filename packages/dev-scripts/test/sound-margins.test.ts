@@ -20,7 +20,7 @@ import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
 import { predictedWords, programSpeech, savedSentences, spokenList } from "@beff/aula-cli/test/program-voice";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
   type Cue,
@@ -279,7 +279,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     };
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
-    const cues = narrationScript(language, videoText(project, [text], host))[1] ?? [];
+    const cues = narrationScript(language, videoText(project, [textOf(project, 0), text], host))[1] ?? [];
     const speak = await speechOf(language);
     const said = [];
     for (const cue of cues) said.push(await cueSpeech(cue, speak));

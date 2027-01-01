@@ -9,7 +9,7 @@ use aula_script::narration::Kind;
 use aula_timing::ChapterText;
 use serde_json::Value;
 
-use crate::model::{video_check, video_findings};
+use crate::model::video_check;
 use crate::run::has_error;
 use crate::steps::{DrawKeeps, LoadedVideo};
 use crate::targets::{RunPlan, RunTarget, paragraph_cue, unique};
@@ -47,7 +47,7 @@ fn part_of(
 pub struct ChaptersToCheck {
     /// The text of the video with no chapter.
     pub text: VideoText,
-    /// The number of chapters of the video, with no title card.
+    /// The number of its last chapter: the intro is 0.
     pub count: u32,
     /// The chapters to check.
     pub chapters: Vec<u32>,
@@ -75,7 +75,7 @@ pub struct CheckedChapters {
 pub struct CheckedPasses {
     /// The index of the chapter.
     pub chapter: u32,
-    /// Its text, or none for the title card and for a chapter that did not load.
+    /// Its text, or none for a chapter that did not load.
     pub text: Option<Value>,
     /// The findings of the passes that ran. Those of its timed run come with its drawing.
     pub findings: ChapterFindings,
@@ -99,23 +99,16 @@ pub struct VideoToCheck {
 }
 
 impl VideoToCheck {
-    /// The chapters to draw. The length of a video needs all of them, with the title card.
-    fn draws(&self) -> Vec<u32> {
-        match &self.plan.chapters {
-            None => (0..self.loaded.names.len() as u32).collect(),
-            Some(only) => only.iter().copied().filter(|&chapter| chapter > 0).collect(),
-        }
-    }
-
     /// The passes of the chapters that the check needs.
     #[must_use]
     pub fn passes(&self) -> ChaptersToCheck {
         let all = 0..self.loaded.names.len() as u32;
+        let chapters = self.plan.chapters.clone().unwrap_or_else(|| all.collect());
         ChaptersToCheck {
             text: self.loaded.text.clone(),
             count: self.loaded.last_chapter(),
-            chapters: self.plan.chapters.clone().unwrap_or_else(|| all.collect()),
-            draws: self.draws(),
+            draws: chapters.clone(),
+            chapters,
             keeps: self.keeps,
             failed: self.loaded.findings.iter().any(Diagnostic::is_error),
         }
@@ -153,8 +146,7 @@ impl VideoToCheck {
             findings.timing = diagnostics;
             (findings, text, timeline, pace)
         };
-        let (title_card, _, title_timeline, _) = run_of(0);
-        let indexes = unique(plan.targets.iter().map(|one| one.chapter).filter(|&i| i > 0));
+        let indexes = unique(plan.targets.iter().map(|one| one.chapter));
         let mut chapters = Vec::with_capacity(indexes.len());
         for &number in &indexes {
             let (findings, text, timeline, pace) = run_of(number);
@@ -181,28 +173,22 @@ impl VideoToCheck {
                 (drawn.clips.clone(), first)
             })
             .collect();
-        let mut findings = video_findings(loaded.findings, &script);
-        findings.extend(thumbnail);
+        let findings = [loaded.findings, script.lexicon, thumbnail].concat();
         let model = video_check(
             chapters,
             CheckOptions {
                 local_id,
                 title: loaded.title,
                 findings,
-                title_card,
-                title_timeline,
                 script: script.cues.clone(),
                 scope: plan.chapters,
                 unclear: script.unclear,
                 open_moves_are_errors: self.open_moves_are_errors,
             },
         );
-        let title = bytes.remove(&0).and_then(|own| own.into_iter().next());
-        let Some(title_card) =
-            title.filter(|_| !has_error(&model) && matches!(self.keeps, DrawKeeps::Files))
-        else {
+        if has_error(&model) || !matches!(self.keeps, DrawKeeps::Files) {
             return Ok((model, None));
-        };
+        }
         let cues = |index: u32| script.cues.get(index as usize).cloned().unwrap_or_default();
         let mut shown = Vec::with_capacity(indexes.len());
         for (&index, (clips, first_move)) in indexes.iter().zip(drawn) {
@@ -217,8 +203,6 @@ impl VideoToCheck {
             description: first.map(|cue| cue.text.clone()),
             language,
             look: loaded.look,
-            title_script: cues(0),
-            title_card,
             chapters: shown,
         };
         Ok((model, Some(snapshot)))

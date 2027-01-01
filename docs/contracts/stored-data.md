@@ -357,7 +357,7 @@ One row for each issue on a published video. A row is never deleted.
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `link_id` | `TEXT` | No | `<link id>` of the video: the same video in each version and draft ([ADR 82](../adr/82-only-the-link-id-is-a-stable-reference.md)). It is not a foreign key of `link_ids`, because the issue stays when the video is gone. In an issue from before this column whose build is not there, it is the id of the video, which no video has as its `linkId`. |
-| `chapter` | `TEXT` | No | The id of the chapter. |
+| `chapter` | `TEXT` | No | The id of the chapter: `intro` for a sentence of the hook. |
 | `number` | `BIGINT` | No | The number of the paragraph in its chapter. The first is 1. |
 | `paragraph` | `TEXT` | No | The paragraph that the narrator said, with its text in the text file. |
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
@@ -609,9 +609,9 @@ A build that passed has one site file, and each of its videos has a text file an
     {
       "id": "mortgage", "linkId": "3q2-7wAAECk0NTY3ODkxMg", "title": "Mortgages", "seconds": 92.4,
       "narrator": "aula/george", "voices": ["aula/george"], "picture": "5d1c….png",
-      "chapters": [{ "id": "loans", "heading": "Loans", "start": 2.5 }],
+      "chapters": [{ "id": "intro", "heading": "Mortgages", "start": 0 }, { "id": "loans", "heading": "Loans", "start": 14.5 }],
       "text": "0a7f…", "play": "77c1…",
-      "settings": { "titleCard": "b41e…", "music": "90d2…", "captions": "3c7a…" },
+      "settings": { "music": "90d2…", "captions": "3c7a…" },
       "files": ["mortgage/loans.ts", "mortgage/thumbnail.ts", "package-lock.json", "package.json", "theme.ts"]
     }
   ]
@@ -620,7 +620,8 @@ A build that passed has one site file, and each of its videos has a text file an
 
 - In these files, the `id` of a video is its `localId`. A playlist lists its videos by it.
 - **A video changed when its `text` is different in two builds.** Another voice or another version of aula changes only the play file.
-- `settings` has a hash of the title card, of the music and of the captions. When only one of them is different in two builds, the page of a draft says which one.
+- The first chapter of each video is its intro, with the id `intro`: the title is its heading, and the hook is its paragraph 1. A video with no hook has an intro with no paragraphs. The number of a chapter is its place in the list, from 0.
+- `settings` has a hash of the music and of the captions. When only one of them is different in two builds, the page of a draft says which one.
 - The picture hash of a chapter in the text file does not have the number and the heading of the default chapter card. So a removed chapter does not change the picture of the chapters after it. A card of the project itself can show anything, so it is in the hash.
 - Builds share each file that is the same. Two builds that make the same files have the same site. The site file has the project, so two projects never have the same site.
 - For a file of a video, the server reads the site file and the play file, and gives only a file that they name. For a link, a published version of the project must have that site.

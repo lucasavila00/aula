@@ -17,7 +17,7 @@ import {
   videoText,
 } from "aula-engine";
 import { KIND, LAYER } from "./scene.ts";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -48,7 +48,9 @@ async function draw(timeline: () => TimelineItem[]) {
   });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript("en", videoText(project, [read.value], stackHost(tested)))[1] ?? []);
+  const narration = narrate(
+    narrationScript("en", videoText(project, [textOf(project, 0), read.value], stackHost(tested)))[1] ?? [],
+  );
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 

@@ -127,7 +127,7 @@ async function building() {
   const out = at("out");
   const env = { AULA_CACHE: await newCache(at("cache")) };
   const cwd = await projectIn(at("project"), "short");
-  // A title of one word: an export draws and encodes each frame of the title card.
+  // A title of one word: an export draws and encodes each frame of the intro.
   const json = path.join(cwd, "aula.json");
   await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
   const exportWith = (variables: Readonly<Record<string, string>>, ...options: string[]) =>
@@ -299,7 +299,7 @@ test(
       return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
     };
     const first = await run("30");
-    // The title card and the chapter.
+    // The intro and the chapter.
     expect(first).toMatchObject({ videos: 2, sounds: 1 });
     expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
     expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });

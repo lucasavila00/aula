@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "a821ab37f40955f77059778363574e7a00f0a2b9",
+  "places": [
+    {
+      "file": "groups.ts",
+      "line": 153,
+      "code": "export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "fact": "The word is `WEB_SHARDS`, the list of CI jobs (shards) of the web tests. CI jobs belong in `packages/dev-scripts`, whose README says it has \"the scripts that choose the jobs of CI\" (and `packages/web-tests/README.md` names \"Choose the jobs of a pull request\" as work of `dev-scripts`). The files that use it are `packages/dev-scripts/ci-jobs.ts` (lines 8 and 34) and `packages/dev-scripts/test/ci-jobs.test.ts` (lines 5 and 143)."
+    }
+  ]
+}

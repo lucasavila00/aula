@@ -296,12 +296,13 @@ const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { nam
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
-/** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
+/** A theme module whose rule `test-pace` gives `count` warnings for each chapter after the intro. */
 const warningTheme = (count: number) => `const pace = {
   summary: "A test rule.",
   options: {},
   create: () => ({
-    chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
+    chapter: (chapter: { number: number }, report: (finding: { message: string; hint: string }) => void) => {
+      if (chapter.number === 0) return;
       for (let part = 1; part <= ${String(count)}; part++)
         report({ message: \`part \${String(part)} is slow\`, hint: "say it in fewer words" });
     },
@@ -1910,7 +1911,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapterNumber=1$/);
     const atChapter = page.frameLocator("iframe").locator("main");
     await expect(atChapter).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    // The title card is before the chapter.
+    // The intro is before the chapter.
     await expect(atChapter.locator(".time")).not.toContainText("0:00 /");
     await expect(atChapter).toHaveAttribute("data-playback", "paused");
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
@@ -2005,7 +2006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(groups).toHaveText(["test-pace two-columns1", "test-pace two-columns-short1"]);
     await groups.first().click();
     await expect(rows.last()).toHaveText(
-      "two-columns › chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
+      "two-columns › Chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
     );
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
     await page.goto(`${ORG}/projects/finance/commits/broken/${brokenCommit}`);

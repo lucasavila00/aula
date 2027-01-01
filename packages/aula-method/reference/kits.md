@@ -83,6 +83,7 @@ The rules of the method, their default severity, their options and their values 
 | `held-picture-says` | `warn` | `maxBareSays = 1` | — | More than the maximum spoken lines in a row have no new picture. |
 | `method-no-mechanism` | `warn` | — | — | A paragraph of the method has an empty mechanism. |
 | `method-missing-source` | `warn` | — | — | A source of a paragraph of the method is a path that is not a file. |
+| `no-intro` | `warn` | — | — | A video with more than one chapter has no hook after its title. |
 | `no-metaphor` | `warn` | — | — | A chapter names no recurring picture. |
 | `sparse-pictures` | `warn` | `maxSaysPerPicture = 2` | — | A chapter has more spoken lines per picture change than the maximum. |
 | `slow-move` | `warn` | `factor = 3` | — | A move that runs its factor times its length in Manim or more. |
@@ -222,7 +223,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 ## Replace the card
 
-`m.card` draws the title card and the chapter cards. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
+`m.card` draws the card of the intro and those of the chapters. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
 
 - The objects of the card are ordinary objects: the card must fade them out. For an object that stays, such as a logo, call `s.addFixedInFrameMobjects(logo)`.
 - When nobody speaks the card, `heading.end` is 1.4 seconds after the start of the chapter, and the first word comes 1.1 seconds later.

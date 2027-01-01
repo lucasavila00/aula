@@ -588,7 +588,7 @@ test(
     await expectListed();
     await page.goBack();
     await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
-    // The title card of the first video shows.
+    // The intro of the first video shows.
     await expect(picture()).toHaveCount(1, { timeout: 60_000 });
     page.off("request", listen);
     expect(asked).toEqual([]);

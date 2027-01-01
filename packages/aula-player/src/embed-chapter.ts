@@ -6,12 +6,11 @@ import { type PageMessage, type Paragraph, readPageMessage } from "aula-contract
 /** A chapter by its id, or else by its number. */
 type Asked = Omit<Extract<PageMessage, { type: "aula-chapter" }>, "type">;
 
-/** The start of the chapter `asked` of the video with the chapters `ids`. Null: the video does not have it. */
+/** The start of the chapter `asked` of the video with the chapters `ids`, the intro first. Null: the video does not have it. */
 function placeOf(ids: readonly string[], { chapter, chapterNumber }: Asked): Paragraph | null | undefined {
-  const number = chapter == null ? chapterNumber : ids.indexOf(chapter) + 1;
-  if (number == null || (chapter != null && number === 0)) return null;
-  // The title card is 0.
-  return Number.isInteger(number) && number >= 0 && number <= ids.length ? { chapterNumber: number, number: 0 } : null;
+  const number = chapter == null ? chapterNumber : ids.indexOf(chapter);
+  if (number == null) return null;
+  return Number.isInteger(number) && number >= 0 && number < ids.length ? { chapterNumber: number, number: 0 } : null;
 }
 
 /** The chapter of the query `search` of the URL of the embed. Null: the video starts at its beginning. */

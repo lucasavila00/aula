@@ -127,7 +127,7 @@ fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunEr
                 if (chapter > 0) await host.project.load(chapters[chapter - 1]);
                 return { value: 'it ran' };
             };
-            return steps([], task, { list }, chapters.length);
+            return steps([], task, { list }, chapters.length + 1);
         };",
     );
     let command = aula_runtime::command::Command {

@@ -198,7 +198,7 @@ mod tests {
         let mix = |(index, clip, light)| {
             let chapter = Chapter::new(
                 SAMPLES,
-                Place { index, count: 2, silent_next: false },
+                Place { index, count: 2, paragraph_before: false, silent_next: false },
                 [],
                 clip,
                 light,

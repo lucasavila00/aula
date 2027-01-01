@@ -15,6 +15,7 @@
             "seed": "from-request-to-video"
           },
           "thumbnail": "from-request-to-video/thumbnail.ts",
+          "intro": "from-request-to-video/intro.ts",
           "chapters": [
             "from-request-to-video/a-request-becomes-a-video.ts",
             "from-request-to-video/sources-come-first.ts",
@@ -32,6 +33,7 @@
             "seed": "from-chapter-module-to-video"
           },
           "thumbnail": "from-chapter-module-to-video/thumbnail.ts",
+          "intro": "from-chapter-module-to-video/intro.ts",
           "chapters": [
             "from-chapter-module-to-video/a-chapter-is-one-file.ts",
             "from-chapter-module-to-video/the-words-come-first.ts",
@@ -49,6 +51,7 @@
             "seed": "inside-the-rust-engine"
           },
           "thumbnail": "inside-the-rust-engine/thumbnail.ts",
+          "intro": "inside-the-rust-engine/intro.ts",
           "chapters": [
             "inside-the-rust-engine/a-picture-is-a-tree.ts",
             "inside-the-rust-engine/only-the-start-and-the-end.ts",

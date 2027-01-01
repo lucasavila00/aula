@@ -55,23 +55,25 @@ impl Document {
     }
 }
 
-/// The Markdown of a video with the title `title` and the chapters `chapters` (chapter 1 first), each its
+/// The Markdown of a video with the chapters `chapters`, the intro first, each its
 /// heading and its paragraphs: when the video has a notice, a YAML front matter block with its `title` and `notice`
-/// before its `#` title (no notice, no front matter), then per chapter its `##` heading with its
+/// before its `#` title (no notice, no front matter), then the paragraphs of the intro, then per chapter its `##` heading with its
 /// number and a paragraph for each paragraph of the chapter (its written words). No pictures, no
 /// notes for the author.
-pub fn video(title: &str, chapters: &[(String, Vec<String>)], notice: Option<&str>) -> String {
+pub fn video(chapters: &[(String, Vec<String>)], notice: Option<&str>) -> String {
     let mut doc = Document::default();
-    if let Some(notice) = notice {
+    if let (Some(notice), Some((title, _))) = (notice, chapters.first()) {
         doc.push(format!(
             "---\ntitle: {}\nnotice: {}\n---",
             yaml_quoted(title),
             yaml_quoted(notice)
         ));
     }
-    doc.push(format!("# {}", escape(title)));
-    for (at, (heading, paragraphs)) in chapters.iter().enumerate() {
-        doc.push(format!("## {}. {}", at + 1, escape(heading)));
+    for (number, (heading, paragraphs)) in chapters.iter().enumerate() {
+        doc.push(match number {
+            0 => format!("# {}", escape(heading)),
+            _ => format!("## {number}. {}", escape(heading)),
+        });
         for paragraph in paragraphs {
             doc.push(escape(paragraph));
         }
@@ -152,31 +154,34 @@ mod tests {
     #[test]
     fn a_video_has_its_title_a_numbered_heading_per_chapter_and_its_paragraphs() {
         let chapters = [
+            written("Start Here", &["A dot has no size."]),
             written("A dot appears", &["A dot appears.", "Then it moves."]),
             written("Empty", &[]),
         ];
         assert_eq!(
-            video("Start Here", &chapters, None),
-            "# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n"
+            video(&chapters, None),
+            "# Start Here\n\nA dot has no size.\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n"
         );
     }
 
     #[test]
     fn the_notice_of_a_video_is_in_its_front_matter() {
-        let chapters = [written("A dot appears", &["A dot appears."])];
+        let title = written("A video with a notice", &[]);
+        let chapters = [title, written("A dot appears", &["A dot appears."])];
         assert_eq!(
-            video("A video with a notice", &chapters, Some("Confidential — do not share")),
+            video(&chapters, Some("Confidential — do not share")),
             "---\ntitle: \"A video with a notice\"\nnotice: \"Confidential — do not share\"\n---\n\n# A video with a notice\n\n## 1. A dot appears\n\nA dot appears.\n"
         );
         // Each value is a double-quoted YAML string with `\` and `"` escaped.
         let title = "A \"quoted\": title #1 \\ draft";
         let notice = "Internal: do \"not\" share #1 \\copy";
-        assert!(video(title, &chapters, Some(notice)).starts_with(
+        let chapters = [written(title, &[]), written("A dot appears", &["A dot appears."])];
+        assert!(video(&chapters, Some(notice)).starts_with(
             "---\ntitle: \"A \\\"quoted\\\": title #1 \\\\ draft\"\nnotice: \"Internal: do \\\"not\\\" share #1 \\\\copy\"\n---\n\n"
         ));
         // No notice: no front matter, the file starts with the `#` title.
         assert_eq!(
-            video(title, &chapters, None),
+            video(&chapters, None),
             "# A \"quoted\": title \\#1 \\\\ draft\n\n## 1. A dot appears\n\nA dot appears.\n"
         );
     }
@@ -227,7 +232,7 @@ mod tests {
             ("    a\n===\n- b\n\nc  ", "a === - b c"),
         ] {
             assert_eq!(
-                video(text, &[written(text, &[text])], None),
+                video(&[written(text, &[]), written(text, &[text])], None),
                 format!("# {escaped}\n\n## 1. {escaped}\n\n{escaped}\n")
             );
             let site = [LlmsSection {
@@ -246,7 +251,7 @@ mod tests {
     #[test]
     fn a_line_break_of_a_notice_does_not_end_the_front_matter() {
         assert_eq!(
-            video("T", &[], Some("a\n---\nb")),
+            video(&[written("T", &[])], Some("a\n---\nb")),
             "---\ntitle: \"T\"\nnotice: \"a\\n---\\nb\"\n---\n\n# T\n"
         );
     }

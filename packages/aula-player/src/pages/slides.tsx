@@ -1,4 +1,4 @@
-// The slides of a video, a route of the app: one slide for the title card (`c0`), one for each
+// The slides of a video, a route of the app: one slide for the title (`c0`), one for each
 // chapter (`c<n>`, its card frame) and one for each paragraph (`c<n>p<m>`, the
 // last frame that shows only its picture, the still of the engine's `paragraphs`, with its text
 // in a solid bottom band in the same frame). The page paints one slide at a time, live,

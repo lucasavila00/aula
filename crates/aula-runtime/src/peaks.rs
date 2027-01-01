@@ -114,9 +114,9 @@ fn sentence() -> u64 {
     let sentence = |text: &str| {
         let place = json!({ "file": "a.ts", "line": 1, "col": 1 });
         let text = json!({
-            "title": { "place": place, "parts": [{ "text": text }] },
             "lexicon": { "place": place, "entries": [] },
-            "speakTitle": true, "speakHeadings": true, "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1, "chapters": [],
+            "speakTitle": true, "speakHeadings": true, "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1,
+            "chapters": [{ "place": place, "headingParts": [{ "text": text }], "paragraphs": [] }],
         });
         let text: VideoText = serde_json::from_value(text).expect("a text");
         let part = voice.read(&text, 0).expect("the G2P is there");
@@ -153,7 +153,7 @@ fn mix(minutes: u32) -> u64 {
             Some(&bed),
             &timeline,
             &[speech],
-            Place { index: 1, count: 3, silent_next: false },
+            Place { index: 1, count: 3, paragraph_before: true, silent_next: false },
         )
         .expect("a sound");
         encode(&sound).expect("a file")

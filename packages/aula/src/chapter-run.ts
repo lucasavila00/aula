@@ -7,12 +7,10 @@ import {
   type ChapterRun,
   type ChapterSlot,
   checkTimeline,
-  checkTitleCard,
   drawTimeline,
   drawScene,
   sceneLeaves,
   type Leaf,
-  drawTitle,
   openRun,
   readTimeline,
   type Scene,
@@ -50,17 +48,16 @@ import {
   type LoadedFont,
   type RoleFont,
   type SceneFile,
-  type FilePlace,
 } from "aula-engine";
 
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("chapter-run.ts"));
 
-/** Chapter `index` (from 1) of `project`. */
-function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
+/** Chapter `index` (0 is the intro) of `project`. */
+function chapterOf(project: Pick<ResolvedVideo, "chapters">, index: number): AulaChapter | Diagnostic {
   return (
-    project.chapters[index - 1] ??
-    error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`, {
+    project.chapters[index] ??
+    error(`the video has chapters 1 to ${String(project.chapters.length - 1)}; there is no chapter ${String(index)}`, {
       code: "no-chapter",
     })
   );
@@ -73,21 +70,6 @@ export interface ReadOptions {
   host?: Host | undefined | null;
 }
 
-/** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
- * which runs with the project file) the places that the errors name. */
-function assetPlace(
-  project: Pick<ResolvedVideo, "place">,
-  host: Host,
-  index: number,
-  chapterFrame: FilePlace,
-): AssetPlace {
-  return {
-    host,
-    related: index === 0 ? [{ label: "title card of", location: placeOf(project.place, host) }] : [],
-    fallback: chapterFrame,
-  };
-}
-
 /** The fields of a video that its fonts come from. */
 export type FontProject = Pick<ResolvedVideo, "theme" | "place" | "language">;
 
@@ -95,7 +77,7 @@ export type FontProject = Pick<ResolvedVideo, "theme" | "place" | "language">;
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
  * be read goes to the engine with its problem, so a text in its family names the file. */
 function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; problems: Diagnostic[] } {
-  const place = assetPlace(project, host, -1, project.place);
+  const place: AssetPlace = { host, fallback: project.place };
   const problems: Diagnostic[] = [];
   const files = project.theme.picture.fonts.map((font): LoadedFont => {
     const found = resolveAsset(currentRun().capabilities, place, font.file, null, "fonts");
@@ -201,20 +183,20 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
   ];
 }
 
-/** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
- * place of the video as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
- * and the fonts find their files by one rule in each chapter and on the title card. */
+/** The slot of the run of chapter `number`, or of a drawing, that `definition` defines. Every run of a project has its slot
+ * from here, so `m.Image`, `embed` and the fonts find their files by one rule. */
 function projectSlot(
-  project: Pick<ResolvedVideo, "chapters" | "theme" | "place" | "language">,
-  index: number,
+  project: Pick<ResolvedVideo, "language">,
+  definition: Pick<AulaChapter, "call">,
+  number: number,
+  count: number,
   host: Host,
 ): ChapterSlot {
-  const chapter = index === 0 ? undefined : project.chapters[index - 1];
-  const frame = chapter == null ? project.place : definedAt(chapter, host);
-  const place = assetPlace(project, host, index, frame);
+  const frame = definedAt(definition, host);
+  const place: AssetPlace = { host, fallback: frame };
   return {
-    number: index,
-    count: project.chapters.length,
+    number,
+    count,
     source: frame.id,
     file: host.name(frame.id) ?? frame.id,
     frames: (e) => host.frames(e),
@@ -226,7 +208,7 @@ function projectSlot(
 
 /** The slot of a construct in the language of `project`. The host reads the files of `m.Image`. */
 function sceneSlot(project: FontProject, host: Host): ChapterSlot {
-  const place: AssetPlace = { host, related: [], fallback: undefined };
+  const place: AssetPlace = { host, fallback: undefined };
   return {
     number: 0,
     count: 1,
@@ -239,7 +221,7 @@ function sceneSlot(project: FontProject, host: Host): ChapterSlot {
   };
 }
 
-/** The start of each run of the code of a video: a pass of a chapter or of the title card, a drawing, a construct. It sets the
+/** The start of each run of the code of a video: a pass of a chapter, a drawing, a construct. It sets the
  * files (`slot`), the fonts of `project`, the run and the random numbers, and runs `f`. At its end, also after an error,
  * the engine frees the objects of the run, and has the fonts of no project. */
 function started<T>(project: FontProject, slot: ChapterSlot, host: Host, f: () => T): T {
@@ -307,17 +289,17 @@ export const renderScene = (draw: (s: Scene) => void, background: Color, options
 export const traceScene = (draw: (s: Scene) => void, background: Color, options: SceneOptions): Leaf[][] =>
   startedScene(options, (slot) => sceneLeaves(draw, background, slot));
 
-/** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
+/** Reads chapter `index` (0 is the intro) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, chapter, index, project.chapters.length - 1, host);
   const run = attempt(project, slot, host, { chapter: index }, () => readTimeline(chapter, slot));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
@@ -329,25 +311,20 @@ export interface ChapterCheckOptions extends ReadOptions {
   text?: ChapterText | undefined | null;
 }
 
-/** Checks chapter `index` (0 is the title card) of `project`, as `aula check` does: it runs
+/** Checks chapter `index` (0 is the intro) of `project`, as `aula check` does: it runs
  * the moves in list order with no clock and no narration, and gives the text problems, the
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const { theme } = project;
-  if (index === 0) {
-    const slot = projectSlot(project, 0, host);
-    const at = placeOf(project.place, host);
-    return attempt(project, slot, host, { chapter: 0 }, () => checkTitleCard(project.title, theme, slot, at));
-  }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, chapter, index, project.chapters.length - 1, host);
   return attempt(project, slot, host, { chapter: index }, () =>
     checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
   );
@@ -375,15 +352,13 @@ export function renderDrawing(
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  // The drawing runs as the title card of a video with no chapter, at the `AulaDrawing` call:
-  // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
-  const { id, line, col } = definedAt(drawing, host);
-  const project = { theme: look.theme, language: look.language, place: { id, line, col }, chapters: [] };
-  const slot = projectSlot(project, 0, host);
+  // The files of the drawing (`m.Image`) are found from its module, and the fonts are those of the theme.
+  const project = { theme: look.theme, language: look.language, place: definedAt(drawing, host) };
+  const slot = projectSlot(project, drawing, 0, 0, host);
   return attempt(project, slot, host, {}, () => drawDrawing(drawing, look.theme, slot));
 }
 
-/** The default card of `project` with the text of an example: the title card, then the card of a chapter. A build has the
+/** The default card of `project` with the text of an example: that of the intro, then that of a chapter. A build has the
  * number and the heading of a chapter apart from its picture (crates/aula-check/src/snapshot.rs). A video with its own card
  * gives none: that card can be anything. An error is thrown. */
 export function exampleCards(project: FontProject, options: ReadOptions): SceneFile[] {
@@ -406,11 +381,11 @@ export interface RenderOptions extends ReadOptions {
   scene?: boolean | undefined | null;
 }
 
-/** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
+/** Draws chapter `index` (0 is the intro) of `project` on its narration: its scene, its
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -420,15 +395,10 @@ export function renderChapter(
     narration: options.narration,
     oracle: options.oracle ?? false,
     scene: options.scene ?? true,
-    count: project.chapters.length + 1,
+    count: project.chapters.length,
   };
-  if (index === 0) {
-    const slot = projectSlot(project, 0, host);
-    const at = placeOf(project.place, host);
-    return attempt(project, slot, host, { chapter: 0 }, () => drawTitle(project.title, theme, slot, at, drawing));
-  }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, chapter, index, project.chapters.length - 1, host);
   return attempt(project, slot, host, { chapter: index }, () => drawTimeline(chapter, theme, slot, drawing));
 }

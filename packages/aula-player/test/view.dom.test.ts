@@ -58,7 +58,7 @@ const moment = (changes: Partial<Moment>): Moment => ({
 /** A moment that shows the indicator for `wait`, at chapter `chapter`. */
 const waiting = (wait: WaitReason, chapter: number): Moment => moment({ waiting: true, loading: true, wait, chapter });
 
-/** The four chapters of the video: the title card and chapters 1 to 3, 10 s each. */
+/** The four chapters of the video: the intro and chapters 1 to 3, 10 s each. */
 const CHAPTERS = [
   { title: "Title", start: 0 },
   { title: "One", start: 10 },
@@ -144,7 +144,7 @@ const rowParts = (list: Element): string[][] =>
     }),
   );
 
-test("the chapters: a row for each, with its number (0 on the title card), its title and its start, a tick for each but the first, and a click gives its start", () => {
+test("the chapters: a row for each, with its number (0 on the intro), its title and its start, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   showSync(() => {

@@ -182,8 +182,7 @@ fn at_line(
     Ok((cue, cues.get(cue).map_or(0..0, |cue| cue.say_at(line))))
 }
 
-/// The lines of the chapter `chapter` that `targets` name, from its `cues`. `text` and `name` are those of the chapter: the
-/// title card has no text.
+/// The lines of the chapter `chapter` that `targets` name, from its `cues`. `text` and `name` are those of the chapter.
 fn lines_of(
     chapter: u32,
     targets: &[RunTarget],

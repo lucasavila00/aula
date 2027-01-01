@@ -1,7 +1,7 @@
 // The fonts of a project reach every text, in `aula check`, in `aula export` and in the web app
 // (#886). `fixtures/video-fonts` gives a family to each role of its theme (body, heading and
 // mono). Its chapters have each kind of text of the engine (`everyKind` of `every-text.ts`), the
-// title card, and the chapter cards.
+// intro, and the chapter cards.
 //
 // - `aula check` gives no problem for the fonts and for each chapter.
 // - No text reaches a built-in face. The test makes each kind of text three times: with the
@@ -132,11 +132,13 @@ test(
     const video = loaded.video;
     const disk = loaded.host;
 
-    // aula check: the fonts, then each chapter (0 is the title card).
+    // aula check: the fonts, then each chapter (0 is the intro).
     expect(checkFonts(video, { host: disk })).toEqual([]);
-    for (let index = 0; index <= video.chapters.length; index++) {
+    for (let index = 0; index < video.chapters.length; index++) {
       const checked = checkChapter(video, index, { host: disk });
-      expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
+      // This video has no hook.
+      const found = checked.diagnostics.filter(({ code }) => code !== "no-intro");
+      expect(found, `chapter ${String(index)}`).toEqual([]);
     }
 
     // With no fonts (no file, no theme font), the same chapters draw other glyphs: the title

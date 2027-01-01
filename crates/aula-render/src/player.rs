@@ -165,9 +165,9 @@ struct Paths {
 }
 
 /// A review still: the pixels of a frame, with its guides and what it shows of a clip.
-pub struct Still(pub(crate) Pixmap);
+pub struct ReviewStill(pub(crate) Pixmap);
 
-impl Still {
+impl ReviewStill {
     /// The PNG file of the still.
     pub fn png(self) -> Vec<u8> {
         crate::encode::png(self.0)
@@ -323,7 +323,7 @@ impl Player {
         frame: u32,
         guides: bool,
         clip: Option<&ClipPicture<'_>>,
-    ) -> Result<Still, String> {
+    ) -> Result<ReviewStill, String> {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
         if let Some(clip) = clip {
@@ -345,7 +345,7 @@ impl Player {
                 }
             },
         );
-        Ok(Still(self.pixmap.clone()))
+        Ok(ReviewStill(self.pixmap.clone()))
     }
 }
 
@@ -637,7 +637,8 @@ mod tests {
     use aula_mobject::Color;
     use aula_mobject::shapes::{arc, rectangle};
     use aula_scene::scene::{
-        Clock, Content, Kind, Layer, Placed, Scene, Segment, Shape, ShapeKey, Space, TIME, Timing,
+        Content, Kind, Layer, Placed, RateClock, Scene, Segment, ShapeKey, ShapeLayer, Space, TIME,
+        Timing,
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
@@ -792,14 +793,14 @@ mod tests {
             end_fade: 0.0,
             pictures: vec![],
             outlines: vec![rect],
-            clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],
+            clocks: vec![RateClock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],
             rates: vec![],
             layers: vec![Layer {
                 start: 0.0,
                 stop: 6.0 / FPS,
                 space: Space::World,
                 parent: None,
-                content: Content::Shape(Shape {
+                content: Content::Shape(ShapeLayer {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
                         kind: Kind::Keys {

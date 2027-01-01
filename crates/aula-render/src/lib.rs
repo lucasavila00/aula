@@ -23,7 +23,7 @@
 //! | `Player::load` | A scene that is ready to paint. It keeps the outlines and the pictures between the frames, so the next frame is fast |
 //! | `Player::rgba` | The pixels of a frame at a size, for ffmpeg. It can paint a caption over it, and leave a hole where a clip shows |
 //! | `Player::png`, `Player::sized_png` | A frame as a PNG file: a thumbnail, and the picture of a list of videos |
-//! | `Player::still`, `Still`, `ClipPicture` | A frame for a review: with the lines of the safe area, and what it shows of a clip. A `Still` is not yet a PNG file, because `sheet` needs its pixels |
+//! | `Player::still`, `ReviewStill`, `ClipPicture` | A frame for a review: with the lines of the safe area, and what it shows of a clip. A `ReviewStill` is not yet a PNG file, because `sheet` needs its pixels |
 //! | `sheet` | The contact sheet: the stills of a chapter in one PNG file, each with its name |
 //!
 //! vello_cpu uses the vector instructions of the machine, so the frames of two machines can differ a little in the rounding
@@ -49,7 +49,7 @@ mod player;
 mod sheet;
 
 pub use embed::ClipPicture;
-pub use player::{Player, Still};
+pub use player::{Player, ReviewStill};
 pub use sheet::tile as sheet;
 
 #[cfg(test)]

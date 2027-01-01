@@ -11,7 +11,17 @@
 /** The Manim-style API of aula: mobjects, animations, rate functions, colours, vectors, the
  * theme and the chapter card (`m.Circle`, `m.FadeIn`, `m.theme`). */
 export * as m from "./manim.ts";
-export { AulaChapter, embed, NOTICE_BAND_SHARE, paragraph, pronounce, say, show, tagText } from "./engine.ts";
+export {
+  AulaChapter,
+  AulaIntro,
+  embed,
+  NOTICE_BAND_SHARE,
+  paragraph,
+  pronounce,
+  say,
+  show,
+  tagText,
+} from "./engine.ts";
 export { AulaDrawing } from "./drawing.ts";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";

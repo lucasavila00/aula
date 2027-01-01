@@ -1,7 +1,7 @@
 //! What a review still shows of a clip (`embed`), below screen space: the picture of a sound, or a
 //! card with the note, the path and the length of a video. The clip itself is not decoded.
 
-use aula_scene::texture::Source;
+use aula_scene::texture::PictureSource;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, Resources};
@@ -11,7 +11,7 @@ use crate::player::put;
 
 /// Draws `picture` in the top `h` rows of a still of `w` columns: as large as they hold, in their middle.
 fn draw_fitted(ctx: &mut RenderContext, picture: &[u8], (w, h): (u32, u32)) -> Result<(), String> {
-    let picture = Source::decode(picture)?;
+    let picture = PictureSource::decode(picture)?;
     let (pw, ph) = picture.largest().ok_or("the picture is not a PNG or JPEG file")?;
     let (pw, ph) = (f64::from(pw), f64::from(ph));
     let scale = (f64::from(w) / pw).min(f64::from(h) / ph);

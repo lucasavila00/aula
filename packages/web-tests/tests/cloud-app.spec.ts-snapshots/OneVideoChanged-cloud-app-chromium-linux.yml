@@ -2,6 +2,8 @@
   - heading "Changes from version 1" [level=2]
   - paragraph: 2 chapters changed, 1 added
   - list:
+    - listitem:
+      - button "Intro unchanged"
     - listitem "Chapter What interest is":
       - text: What interest is Changed Narration
       - link "Watch the chapter":

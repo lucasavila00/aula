@@ -100,7 +100,7 @@ impl Host for InMemory {
     }
 }
 
-/// Writes a project with the videos `one` and `two` into `folder`. Each has a title card and a chapter of one word, which
+/// Writes a project with the videos `one` and `two` into `folder`. Each has an intro that is only the title and a chapter of one word, which
 /// writes a line each time that it runs.
 fn project(folder: &Path) {
     let write = |file: &str, text: &str| fs::write(folder.join(file), text).expect("a file");

@@ -672,7 +672,7 @@ test("stepping into a chapter whose bytes are in the paint worker shows no loadi
 test("toggling the views away and back while its chapter is still drawing (#1386): no error screen, and the slide paints on the new page", async ({
   page,
 }) => {
-  // The page keeps its question for the slides of a chapter until `askSlides()`. The title card
+  // The page keeps its question for the slides of a chapter until `askSlides()`. The intro
   // draws in less than 50 ms, so without this the test can miss the time while it draws.
   await page.addInitScript(() => {
     const held: (() => void)[] = [];

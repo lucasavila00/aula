@@ -35,6 +35,8 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/of-version/history/2/videos/compound-interest
         - list:
+          - listitem:
+            - button "Intro unchanged"
           - listitem "Chapter What interest is":
             - text: What interest is Changed Narration
             - link "Watch the chapter":

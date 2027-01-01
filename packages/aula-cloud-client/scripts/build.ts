@@ -15,6 +15,7 @@ import * as rolldown from "rolldown";
 import { build } from "vite";
 
 import { CLASSES } from "../classes.ts";
+import { CARD_CLASS } from "../src/card-view.ts";
 import { writeLicenses } from "./licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -38,7 +39,7 @@ writeLicenses("/", card.moduleIds);
 const script = card.code.replaceAll("</script", "<\\/script");
 const style = await stylesheet(CLASSES);
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
-for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
+for (const marker of ["<!-- CARD_FAVICON -->", "CARD_CLASS", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);
 }
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
@@ -46,6 +47,7 @@ writeFileSync(
   join(DIST, "card.html"),
   page
     .replace("<!-- CARD_FAVICON -->", () => faviconLink(mark))
+    .replace("CARD_CLASS", CARD_CLASS)
     .replace("/* CARD_STYLE */", () => style)
     .replace("/* CARD_SCRIPT */", () => script),
 );

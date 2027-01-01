@@ -81,7 +81,7 @@ fn covers(outer: &Bounds, inner: &Bounds) -> bool {
 
 /// What every fact has: the object, its class and where it first showed.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Object {
+pub struct ObjectFact {
     /// The same for the same object in every play of the chapter.
     pub id: usize,
     /// The Manim class of the object (`"Text"`, `"Paragraph"`, `"Square"`).
@@ -101,7 +101,7 @@ pub struct Object {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextFact {
     /// The object.
-    pub object: Object,
+    pub object: ObjectFact,
     /// Manim's `Text.text` (no whitespace).
     pub text: String,
     /// The text as written, with its whitespace: a finding quotes this, so the quoted text
@@ -131,7 +131,7 @@ pub struct TextFact {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RegionFact {
     /// The object.
-    pub object: Object,
+    pub object: ObjectFact,
     /// The larger of the fill and the stroke opacity.
     pub opacity: f64,
     /// True for a part of an arrow (its tip).
@@ -142,7 +142,7 @@ pub struct RegionFact {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArrowFact {
     /// The object.
-    pub object: Object,
+    pub object: ObjectFact,
     /// The start of its shaft.
     pub start: P,
     /// The end of its shaft.
@@ -155,7 +155,7 @@ pub struct ArrowFact {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PictureFact {
     /// The object.
-    pub object: Object,
+    pub object: ObjectFact,
     /// The file, as the video names it.
     pub file: String,
     /// The pixels of each side in the export, with the camera frame where it is now and the most zoom of
@@ -438,7 +438,7 @@ impl Chapter {
             Bounds { low: point(b.low), high: point(b.high) }
         };
         let scale_of = |m: &Mob| if in_screen_space(m) { 1.0 } else { scale };
-        let object = |m: &Mob, bounds: Bounds| Object {
+        let object = |m: &Mob, bounds: Bounds| ObjectFact {
             id: m.id(),
             kind: m.class_name(),
             place: self

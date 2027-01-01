@@ -27,7 +27,7 @@ title of a download, or when a server cannot start.
 | Concept | Why it is here | The same in |
 | --- | --- | --- |
 | `Store`, `open_database`, `database`, `LONGEST` | The connections of an install. A server opens them at its start, waits until they are ready, and the tables are then there | The pool and the migrations of `sqlx` |
-| `bucket`: `Bucket`, `Place`, `Key`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
+| `bucket`: `Bucket`, `Place`, `BucketKey`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
 | `orgs`, `people`, `projects`, `records` | The rows with their ids: an organization, a project, a draft, its revisions, a version, and a build with one run. The columns that repeat git are a copy | The entities of an ORM |
 | `projects::lock` | The one lock of a project. Each change that first looks at the project takes it, in the two servers | `SELECT … FOR UPDATE` |
 | `StateColumn` | The state of a run in a query that a server has itself | `sqlx::Type` |

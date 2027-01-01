@@ -1,18 +1,18 @@
 // The Downloads tab of the aula-cloud web app: the MP4 files that people asked for, in each state.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Downloads } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { downloadsAllStates, downloadsEmpty, downloadsLongNames, downloadsOne, downloadsPlain } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Downloads",
-  component: Downloads,
+  component: pages.Downloads,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Downloads} name="Downloads" props={args} />,
-} satisfies Meta<typeof Downloads>;
+  render: (args) => <PageStory component={pages.Downloads} name="Downloads" props={args} />,
+} satisfies Meta<typeof pages.Downloads>;
 
 export default meta;
 
@@ -24,6 +24,6 @@ export const AllStates: Story = { args: downloadsAllStates };
 export const Plain: Story = { args: downloadsPlain };
 export const OneDownload: Story = {
   args: downloadsOne,
-  render: (args) => <PageStory component={Downloads} name="Downloads" url="/?download=124" props={args} />,
+  render: (args) => <PageStory component={pages.Downloads} name="Downloads" url="/?download=124" props={args} />,
 };
 export const LongNames: Story = { args: downloadsLongNames };

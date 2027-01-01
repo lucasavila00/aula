@@ -80,6 +80,7 @@ export const changesPages = {
   ProjectOrder: draft(changes["project-order"]),
   ProjectTexts: draft(changes["project-texts"]),
   TitleAndNarrator: draft(changes["title-and-narrator"]),
+  IntroHook: draft(changes["intro-hook"]),
   MusicAndThumbnail: draft(changes["music-and-thumbnail"]),
   Voices: draft(changes.voices),
   Theme: draft(changes.theme),

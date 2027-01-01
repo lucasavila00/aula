@@ -19,7 +19,7 @@ const PICTURE_FORMATS: &str = "PNG, JPEG, WebP, GIF (its first frame) or SVG";
 /// A picture that the engine draws: the media type, the size in pixels (for an SVG, the size
 /// that it says), and the bytes of the still.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Picture<'a> {
+pub struct DrawablePicture<'a> {
     /// `image/png`, `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`.
     pub mime: &'static str,
     /// The width in pixels.
@@ -30,7 +30,7 @@ pub struct Picture<'a> {
     pub bytes: Cow<'a, [u8]>,
 }
 
-type Found<'a> = Result<Picture<'a>, String>;
+type Found<'a> = Result<DrawablePicture<'a>, String>;
 
 /// The picture that the file `bytes` is, or why aula cannot draw it (a problem that fits after
 /// the path of the file).
@@ -107,7 +107,7 @@ fn probe_png(b: &[u8]) -> Found<'_> {
     } else {
         Cow::Borrowed(b)
     };
-    Ok(Picture {
+    Ok(DrawablePicture {
         mime: "image/png",
         width: be32(b, 16)?.into(),
         height: be32(b, 20)?.into(),
@@ -167,7 +167,7 @@ fn probe_jpeg(b: &[u8]) -> Found<'_> {
                     "has an EXIF orientation ({orientation}): turn the picture upright and save it again, so every viewer shows it the same way"
                 ));
             }
-            return Ok(Picture {
+            return Ok(DrawablePicture {
                 mime: "image/jpeg",
                 width: be16(b, at + 7)?.into(),
                 height: be16(b, at + 5)?.into(),
@@ -186,7 +186,7 @@ fn probe_jpeg(b: &[u8]) -> Found<'_> {
 
 fn probe_webp(b: &[u8]) -> Found<'_> {
     let kind = bytes(b, 12)?;
-    let picture = |width: u32, height: u32| Picture {
+    let picture = |width: u32, height: u32| DrawablePicture {
         mime: "image/webp",
         width: u64::from(width),
         height: u64::from(height),
@@ -244,7 +244,7 @@ fn probe_gif(b: &[u8]) -> Found<'_> {
                 }
                 let mut bytes = b[..at].to_vec();
                 bytes.push(0x3b);
-                return Ok(Picture {
+                return Ok(DrawablePicture {
                     mime: "image/gif",
                     width: le16(b, 6)?.into(),
                     height: le16(b, 8)?.into(),
@@ -348,7 +348,7 @@ fn probe_svg(b: &[u8]) -> Option<Found<'_>> {
     if let Some(problem) = file.root().descendants().find_map(refused) {
         return Some(Err(problem.into()));
     }
-    Some(svg_size(root).map_err(Into::into).map(|(width, height)| Picture {
+    Some(svg_size(root).map_err(Into::into).map(|(width, height)| DrawablePicture {
         mime: "image/svg+xml",
         width: width.round().max(1.0) as u64,
         height: height.round().max(1.0) as u64,

@@ -2,7 +2,7 @@
 // of a project, and beside the title of a page. On a phone, the row of tabs scrolls.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import * as pages from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { home, project } from "../happy-path/data.ts";
 import { people } from "../happy-path/people.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

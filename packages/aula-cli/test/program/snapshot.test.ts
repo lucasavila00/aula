@@ -128,6 +128,7 @@ test(
     expect(await changes()).toEqual({
       head: false,
       chapters: [
+        { fingerprint: false, picture: false },
         { fingerprint: true, picture: true },
         { fingerprint: true, picture: false },
       ],
@@ -136,6 +137,7 @@ test(
     expect(await changes()).toEqual({
       head: true,
       chapters: [
+        { fingerprint: true, picture: true },
         { fingerprint: true, picture: true },
         { fingerprint: true, picture: true },
       ],
@@ -174,7 +176,7 @@ test(
     /** What is not as in the first build: of the last chapter, and of the settings. */
     const changes = async (files: Record<string, string>): Promise<string[]> => {
       const now = await built(files);
-      const keys = ["fingerprint", "picture", "titleCard", "music", "captions"] as const;
+      const keys = ["fingerprint", "picture", "music", "captions"] as const;
       return keys.filter((key) => now[key] !== first[key]);
     };
     // The chapter gets the number 1.
@@ -184,7 +186,7 @@ test(
     ).toEqual(["fingerprint"]);
     expect(await changes(chapters("The first heading", "m.Circle()"))).toEqual(["fingerprint", "picture"]);
     const same = chapters("The first heading", "m.Square()");
-    const looks = ["fingerprint", "picture", "titleCard"];
+    const looks = ["fingerprint", "picture"];
     expect(await changes({ ...same, "theme.ts": theme(', heading: "#FF0000"', "") })).toEqual(looks);
     expect(await changes({ "theme.ts": theme(", kickerSize: 40", "") })).toEqual(["fingerprint", "picture"]);
     expect(await changes({ "theme.ts": theme("", "").replace("the team", "all") })).toEqual(looks);
@@ -255,12 +257,12 @@ export default { picture: { card } };
       const { text } = onlyVideo(await buildCloud(cloud, { cwd: made.cwd, out: made.out }));
       return text.chapters.map((one) => one.picture);
     };
-    const [a, b] = await pictures();
+    const [, a, b] = await pictures();
     await made.write({ "b.svg": svg(4) });
-    const [sameA, newB] = await pictures();
+    const [, sameA, newB] = await pictures();
     expect([sameA === a, newB === b]).toEqual([true, false]);
     await made.write({ "look.svg": svg(5) });
-    const [newA, newestB] = await pictures();
+    const [, newA, newestB] = await pictures();
     expect([newA === a, newestB === newB]).toEqual([false, false]);
   },
 );

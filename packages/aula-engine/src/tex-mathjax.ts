@@ -60,7 +60,7 @@ const PACKAGES: readonly string[] = [
 type Affine = [number, number, number, number, number, number];
 
 /** What MathJax needs from aula: the engine's text shaping, and the error of a formula. */
-export interface TexHost {
+interface TexHost {
   /** The id of the fonts of the engine now. */
   readonly fontsId: () => unknown;
   readonly shapeText: (text: string, face: FaceStyle) => ShapedText;

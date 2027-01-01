@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter } from "@beff/aula/commands";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { estimateNarration, fileAsset, type Host, type SceneFile, stackFrames } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
@@ -42,7 +42,7 @@ export async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile; 
   const project = await resolvedVideo({ title: "Still", chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
-  const narration = estimateNarration(tested, project, [read.value], 1);
+  const narration = estimateNarration(tested, project, [textOf(project, 0), read.value], 1);
   const good = renderChapter(project, 1, { host: photoHost, narration }).value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   const card = renderChapter(project, 0, { host: photoHost, narration }).value?.scene;

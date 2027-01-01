@@ -59,7 +59,7 @@ macro_rules! one_video {
 const CHAPTER_LINE: Argument = Argument {
     name: "<chapter>[:<line>]",
     count: Count::Any,
-    about: "the number of a chapter (1 is the first, 0 the title card); with :<line>, only the paragraph that holds that line",
+    about: "the number of a chapter (1 is the first, 0 the intro); with :<line>, only the paragraph that holds that line",
 };
 
 /// The options, in the order of the usage lines.
@@ -208,7 +208,7 @@ pub const COMMANDS: &[CommandRow] = &[
         arguments: &[Argument {
             name: "<chapter>",
             count: Count::Any,
-            about: "the number of a chapter (1 is the first, 0 the title card): only the findings of these chapters",
+            about: "the number of a chapter (1 is the first, 0 the intro): only the findings of these chapters",
         }],
         options: &["--video", "--json"],
         repeated: &[],

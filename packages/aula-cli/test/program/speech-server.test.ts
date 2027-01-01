@@ -94,7 +94,7 @@ test(
     const { files, ...spoken } = await made.speak(made.url, "--video", SHORT);
     expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
     expect(spoken.stdout).toMatchInlineSnapshot(`
-      "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0021.wav  a-cup-shrinks.ts:21  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0028.wav  a-cup-shrinks.ts:28  0.7 s  Look.
       <out>/a-cup-shrinks/L0028-2.wav  a-cup-shrinks.ts:28  0.5 s  Go.
@@ -105,7 +105,7 @@ test(
     expect(spoken.asked).toHaveLength(5);
     const wavs = [...files].filter(([file]) => file.endsWith(".wav"));
     expect(wavs.map(([file]) => file).toSorted()).toEqual(
-      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "title/title.wav"].toSorted(),
+      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "intro/title.wav"].toSorted(),
     );
     for (const [, wav] of wavs) expect(wav.readUInt32LE(24)).toBe(48_000);
     // Each sentence is in the asset cache, by the name that a build and an export look for.
@@ -188,7 +188,7 @@ test(
     );
     const some = await made.speak(made.url, "--video", SHORT);
     expect(said(some)).toMatchInlineSnapshot(`
-      "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      "<out>/intro/title.wav  aula.json:1  1.4 s  One Frame Streak.
       <out>/a-cup-shrinks/L0022.wav  a-cup-shrinks.ts:22  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.7 s  Look.
       <out>/a-cup-shrinks/L0029-2.wav  a-cup-shrinks.ts:29  0.5 s  Go.

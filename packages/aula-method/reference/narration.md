@@ -68,7 +68,7 @@ Two options of the theme decide which cards the narrator speaks:
 
 | Option of `theme.narration` | Card | `m.theme` | `method` |
 | --- | --- | --- | --- |
-| `speakTitle` | The title card of the video | `true` | `true` |
+| `speakTitle` | The card of the intro, with the title of the video | `true` | `true` |
 | `speakHeadings` | The card of each chapter, with its heading | `true` | `false` |
 
 With `false`, the card shows its text in silence: the text has no word times and no captions, and aula does not check its words. The music rises under the card.
@@ -81,7 +81,7 @@ export default m.mergeTheme(method, { narration: { speakHeadings: true } });
 
 ## The script
 
-The narration speaks the title, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
+The narration speaks the title and the paragraph of the intro, then the paragraphs of each chapter, and the heading before them when `speakHeadings` is `true`. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 

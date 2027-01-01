@@ -39,7 +39,7 @@ pub enum SiteContent {
 
 /// A file of a site: its path from the site root and its content.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteFile {
+pub struct SiteOutputFile {
     /// The path from the site root, the ids as written.
     pub path: String,
     /// Its content.
@@ -347,8 +347,8 @@ fn player_page(template: &str, page: &HtmlPage<'_>, data: &PageData) -> Result<S
 }
 
 /// A file of a site at `path`.
-fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
-    SiteFile { path: path.into(), content }
+fn file(path: impl Into<String>, content: SiteContent) -> SiteOutputFile {
+    SiteOutputFile { path: path.into(), content }
 }
 
 /// A view of a video: a page of the site that shows it.
@@ -426,7 +426,7 @@ pub fn site_files(
     page: &str,
     player_files: &[String],
     options: &SiteFilesOptions,
-) -> Result<Vec<SiteFile>, Diagnostic> {
+) -> Result<Vec<SiteOutputFile>, Diagnostic> {
     if let Some(base) = &options.base
         && !(base.starts_with('/') && base.ends_with('/'))
     {
@@ -457,7 +457,7 @@ pub fn site_files(
     let live = weights.and_then(|weights| {
         paths.hosted.iter().find(|file| file.sha256 == weights.sha256).cloned()
     });
-    let mut files: Vec<SiteFile> =
+    let mut files: Vec<SiteOutputFile> =
         player_files.iter().map(|one| file(one.as_str(), SiteContent::Page(one.clone()))).collect();
     let sections = llms_sections(source, &videos);
     if sections.iter().any(|section| !section.videos.is_empty()) {
@@ -631,12 +631,12 @@ mod tests {
     }
 
     /// The name of the site list of `files`.
-    fn list_of(files: &[SiteFile]) -> &str {
+    fn list_of(files: &[SiteOutputFile]) -> &str {
         let list = files.iter().find(|file| file.path.starts_with("site-"));
         &list.expect("a site list").path
     }
 
-    fn text<'a>(files: &'a [SiteFile], path: &str) -> &'a str {
+    fn text<'a>(files: &'a [SiteOutputFile], path: &str) -> &'a str {
         match files.iter().find(|file| file.path == path).map(|file| &file.content) {
             Some(SiteContent::Text(text)) => text,
             other => panic!("no page at {path}: {other:?}"),
@@ -665,7 +665,7 @@ mod tests {
     }
 
     /// One line for each file: its path and the kind of its content.
-    fn listing(files: &[SiteFile]) -> String {
+    fn listing(files: &[SiteOutputFile]) -> String {
         files
             .iter()
             .map(|file| {

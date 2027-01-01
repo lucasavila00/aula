@@ -2,7 +2,7 @@
 // description. Look at the page at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Watch } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { watchListed, watchLongNames, watchTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -10,11 +10,11 @@ import { paintPlayer } from "./paint-player.ts";
 
 const meta = {
   title: "Cloud/Watch",
-  component: Watch,
+  component: pages.Watch,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Watch} name="Watch" props={args} />,
-} satisfies Meta<typeof Watch>;
+  render: (args) => <PageStory component={pages.Watch} name="Watch" props={args} />,
+} satisfies Meta<typeof pages.Watch>;
 
 export default meta;
 

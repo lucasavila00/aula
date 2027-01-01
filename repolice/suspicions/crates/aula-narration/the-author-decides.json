@@ -1,0 +1,13 @@
+{
+  "rule": "25271cb2049f8ef961846153c299cc3b30114380",
+  "package": "27fba80e75ecade6e7c3197cf9e9ae09d8a741b6",
+  "places": [
+    {
+      "file": "src/lexicon.rs",
+      "line": 114,
+      "code": "    (\"todo\", \"ˈtuː ˈduː\"),",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "fact": "In an English video the sentence \"In Spanish, todo means all.\" uses the Spanish word todo, pronounced /ˈtoðo/. The table entry for todo at line 114 (and the same kind of entry for mut at line 84) is matched in any case by Words::find, so the narrator says /ˈtuː ˈduː/ (\"to do\") with no error and no note."
+    }
+  ]
+}

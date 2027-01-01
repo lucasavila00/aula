@@ -55,7 +55,7 @@ pub fn chapter_scene(ambient_motion: &str) -> Scene {
 
 /// [`chapter_file`]; with `late`, the logo is a group that gets a member after it is in
 /// screen space. It is chapter 1 of `count`,
-/// with the title card.
+/// with the intro.
 fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));

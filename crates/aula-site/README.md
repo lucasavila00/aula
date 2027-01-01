@@ -22,7 +22,7 @@ Each file and each path of a site is made here and only here. The page reads the
 | Concept | Why it is here | The same in |
 | --- | --- | --- |
 | `site_files`, with `SiteSourceVideo` and `SiteFilesOptions` | All the files of a site, from the `aula.json`, the videos and the built page | The build of Hugo or of Astro |
-| `SiteFile`, `SiteContent` | A file of the list: its path, and its text or where its bytes come from | |
+| `SiteOutputFile`, `SiteContent` | A file of the list: its path, and its text or where its bytes come from | |
 | `PageData`, `PageFile`, `SiteList` | What a page reads: the data in its HTML, and the site list (`site-<hash>.json`). The program of this crate writes the types as TypeScript | |
 | `ViewName`, `VIDEO_PAGE_MARK` | The views of a video, with the folder of each one, and the mark of the pages that play a video. TypeScript reads the two | |
 | `BedMix` | The mix of the music, with aula's own as `DEFAULT`. A page whose browser speaks mixes the music itself, and its viewer can change the mix. TypeScript reads the two | |

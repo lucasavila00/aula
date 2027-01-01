@@ -149,7 +149,6 @@ import { VideoList } from "./videos.tsx";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
-export { Orgs };
 
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
@@ -310,7 +309,7 @@ function VideoFrame({
 /** The home page: its title with the buttons Connect your agent and New project, then the search and a
  * panel for each project. With no project, it says what a project is, with New project below that sentence, and then
  * shows the steps to connect. */
-export function Videos({
+function Videos({
   capabilities,
   app,
   connector,
@@ -380,7 +379,7 @@ export function Videos({
 }
 
 /** The home page of a person with no sign-in, when a listed project has a published video: these projects. */
-export function ListedHome({
+function ListedHome({
   capabilities,
   bar,
   head,
@@ -415,7 +414,7 @@ export function ListedHome({
 
 /** The home page of a person with no sign-in, when no listed project has a published video: what aula-cloud is, and
  * Sign in. */
-export function Welcome({ signIn }: WelcomeProps) {
+function Welcome({ signIn }: WelcomeProps) {
   return (
     <main
       className={`flex min-h-dvh flex-col items-center justify-center bg-page-canvas px-6 py-10 text-center ${PAGE} ${FOCUS}`}
@@ -436,7 +435,7 @@ export function Welcome({ signIn }: WelcomeProps) {
 }
 
 /** The Videos tab of a project: its playlists, or the steps to a first video. */
-export function Project({
+function Project({
   capabilities,
   bar,
   head,
@@ -636,7 +635,7 @@ function DraftsList({
 
 /** The Drafts tab: the open, the published or the closed drafts of the project, newest first, with the person of its newest
  * commit. */
-export function Branches({
+function Branches({
   capabilities,
   bar,
   head,
@@ -657,7 +656,7 @@ export function Branches({
 }
 
 /** The tab Drafts of the home page: the open drafts of all the projects, the last updated first. */
-export function OrgDrafts({
+function OrgDrafts({
   capabilities,
   branches,
   ...page
@@ -670,7 +669,7 @@ export function OrgDrafts({
 }
 
 /** The Issues tab: the issues of all the videos of the project, the open or the closed ones, the newest first. */
-export function Issues({
+function Issues({
   capabilities,
   bar,
   head,
@@ -696,7 +695,7 @@ export function Issues({
 }
 
 /** The tab Issues of the home page: the open issues of all the projects, the newest first. */
-export function OrgIssues({
+function OrgIssues({
   capabilities,
   issues,
   ...page
@@ -1247,7 +1246,7 @@ export function Branch({
 
 /** The page of the code of a project: its files, a file, its README, and its commits. A project with
  * nothing published has no published code. */
-export function Code({
+function Code({
   capabilities,
   bar,
   head,
@@ -1275,7 +1274,7 @@ export function Code({
 
 /** The commits of a draft, newest first, each with the person who pushed it, its time, its hash and the state of its build.
  * The person of a commit of main is who published it. A page of code mode: it is the same with code mode off. */
-export function Commits({
+function Commits({
   capabilities,
   bar,
   head,
@@ -1566,7 +1565,7 @@ const NO_ACTIVITY: Readonly<Record<ActivityView, string>> = {
 
 /** The page of the activity: what the person and their agent did in the projects, or what each person or agent did, newest
  * first, with a list for each day. */
-export function Activity({
+function Activity({
   capabilities,
   activity,
   ...page
@@ -1609,7 +1608,7 @@ const EVERYONE = "everyone";
 
 /** The page Narration: what is left of the plan of the person, the cost of each day and of each voice, and the sentences. An organization admin
  * chooses whose use it shows, but the plan is always their own. */
-export function Narration({
+function Narration({
   capabilities,
   plan,
   people,
@@ -1708,7 +1707,7 @@ function PanelShell({
   );
 }
 
-export function InstallSettings({
+function InstallSettings({
   capabilities,
   bar,
   head,
@@ -1722,7 +1721,7 @@ export function InstallSettings({
 }
 
 /** Each organization, in the order of the names. */
-export function InstallOrgs({
+function InstallOrgs({
   capabilities,
   bar,
   head,
@@ -1748,7 +1747,7 @@ export function InstallOrgs({
 }
 
 /** Each person who signed in, in the order of their emails. */
-export function InstallPeople({
+function InstallPeople({
   capabilities,
   bar,
   head,
@@ -1773,7 +1772,7 @@ export function InstallPeople({
 }
 
 /** What the install admins did, newest first. */
-export function InstallActivity({
+function InstallActivity({
   capabilities,
   bar,
   head,
@@ -1800,7 +1799,7 @@ export function InstallActivity({
 
 /** The page of the people, only for an organization admin and the owner: each member, in the order of
  * their emails. */
-export function People({
+function People({
   capabilities,
   people,
   knownEmails,
@@ -1838,7 +1837,7 @@ export function People({
 }
 
 /** The page Settings of an organization. Each member has it: each one but the owner can leave there. */
-export function OrgSettings({
+function OrgSettings({
   capabilities,
   bar,
   head,
@@ -1861,7 +1860,7 @@ export function OrgSettings({
 
 /** The page of the runs of all the projects: the queue, then those that ended, newest first. A page of code mode: it is the
  * same with code mode off. */
-export function Runs({
+function Runs({
   capabilities,
   queue,
   runs,
@@ -1889,7 +1888,7 @@ export function Runs({
 }
 
 /** The page of the runs of one project. */
-export function ProjectRuns({
+function ProjectRuns({
   capabilities,
   bar,
   head,
@@ -1936,7 +1935,7 @@ function NotTheCommit({ errors, stoppedBy }: Pick<RunProps["run"], "errors" | "s
 /** The page of one run, the same for a build and for a download: its number, its build or its download, its state, its
  * errors, its warnings, and its steps with their log. It has Stop and Move to top while it is not ended, and then Retry
  * when its build or its download has no result. The page loads again until the run ends. */
-export function Run({
+function Run({
   capabilities,
   bar,
   head,
@@ -2048,7 +2047,7 @@ export function Run({
 }
 
 /** The page of a listed project for a person with no sign-in: its name, its counts, and its playlists. */
-export function ListedProject({
+function ListedProject({
   capabilities,
   bar,
   head,
@@ -2178,7 +2177,7 @@ function DraftLine({
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
  * video in a frame, then its issues or, on a draft, the comments on it and the issues that the draft closes. The address bar
  * keeps the app's URL. */
-export function Video({
+function Video({
   capabilities,
   bar,
   head,
@@ -2338,7 +2337,7 @@ export function Video({
 }
 
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
-export function History({
+function History({
   capabilities,
   bar,
   head,
@@ -2404,7 +2403,7 @@ export function History({
 }
 
 /** The Downloads tab: the MP4 files that people asked for, newest first. */
-export function Downloads({
+function Downloads({
   capabilities,
   bar,
   head,
@@ -2430,7 +2429,7 @@ export function Downloads({
 }
 
 /** The Settings tab: the name, the address, who can watch, and the archive. */
-export function ProjectSettings({
+function ProjectSettings({
   capabilities,
   bar,
   head,
@@ -2564,7 +2563,7 @@ export function Version({
 
 /** An error answer of the web app: the shell, the top bar, the HTTP status, the message, and the ways to go on: the
  * page that the person came from, and `/`. */
-export function Error({
+function Error({
   capabilities,
   bar,
   head,
@@ -2627,7 +2626,7 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 
 /** The page of a published video of a public project, for anyone with its link: the top bar with Sign in, the player,
  * then the title and the description. Only for a listed project, the bar has the way up to the project and the next video. */
-export function Watch({
+function Watch({
   capabilities,
   bar,
   head,

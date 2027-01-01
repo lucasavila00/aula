@@ -141,13 +141,12 @@ export type {
 export type {
   BedMix,
   NarrationLanguage,
-  PageFile,
   SiteList,
   SiteListPlaylist,
   SiteListVideo,
   ViewName,
 } from "./generated/site.ts";
-export type { ChapterResult, ClipSource, Host, MediaSource, StackFrame } from "./run.ts";
+export type { ChapterResult, ClipSource, Host, StackFrame } from "./run.ts";
 export type { Time, VideoPiece } from "./saved-video.ts";
 export type { Behind, FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export type { TexCapability, TexClient } from "./tex.ts";

@@ -52,7 +52,7 @@ export const ProjectOrder: Story = { render: () => <Page of={changesPages.Projec
 /** It changes the title and the description of a playlist, and the description of the project. */
 export const ProjectTexts: Story = { render: () => <Page of={changesPages.ProjectTexts} /> };
 export const TitleAndNarrator: Story = { render: () => <Page of={changesPages.TitleAndNarrator} /> };
-/** It changes the music, the captions, the title card and the thumbnail. */
+/** It changes the music, the captions and the thumbnail. */
 export const MusicAndThumbnail: Story = { render: () => <Page of={changesPages.MusicAndThumbnail} /> };
 /** It removes a prebuilt voice. */
 export const Voices: Story = { render: () => <Page of={changesPages.Voices} /> };
@@ -60,6 +60,8 @@ export const Voices: Story = { render: () => <Page of={changesPages.Voices} /> }
 export const Theme: Story = { render: () => <Page of={changesPages.Theme} /> };
 /** It removes the second chapter, and adds one at the end. */
 export const ChapterAddedAndRemoved: Story = { render: () => <Page of={changesPages.ChapterAddedAndRemoved} /> };
+/** It changes the hook: the first sentence after the title. */
+export const IntroHook: Story = { render: () => <Page of={changesPages.IntroHook} /> };
 export const ChapterOrder: Story = { render: () => <Page of={changesPages.ChapterOrder} /> };
 export const ChapterHeading: Story = { render: () => <Page of={changesPages.ChapterHeading} /> };
 /** It changes only a pause. */

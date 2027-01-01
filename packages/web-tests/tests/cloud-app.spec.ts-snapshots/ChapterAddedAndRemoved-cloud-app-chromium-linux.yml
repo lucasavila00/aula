@@ -14,7 +14,7 @@
           - /url: http://app.test/acme/projects/chapter-added-and-removed/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "2 chapters unchanged"
+            - button "Intro and 2 chapters unchanged"
           - listitem "Chapter An example":
             - text: An example Added
             - link "Watch the chapter":

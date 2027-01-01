@@ -15,7 +15,7 @@ import { pageEngine } from "aula-engine/test";
 
 import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
 import { readChapter, renderChapter } from "../src/commands.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, textOf } from "./test-inputs.ts";
 
 export const { LAYER, KIND } = engineConstants;
 const { OP, OP_WORDS } = engineConstants;
@@ -131,7 +131,7 @@ export async function sceneOf(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const engine = await pageEngine();
-  const narration = estimateNarration(engine, project, [read.value], 1);
+  const narration = estimateNarration(engine, project, [textOf(project, 0), read.value], 1);
   const scene = (oracle: boolean): SceneFile => {
     const run = renderChapter(project, 1, { narration, oracle, ...(host == null ? {} : { host }) });
     if (run.value?.scene == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));

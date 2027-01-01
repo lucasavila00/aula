@@ -14,7 +14,7 @@
           - /url: http://app.test/acme/projects/voices/revisions/1/videos/simple-interest/feature/add-docs
         - list:
           - listitem:
-            - button "3 chapters unchanged"
+            - button "Intro and 3 chapters unchanged"
   - region "Unchanged":
     - heading "Unchanged 2" [level=3]:
       - button "Unchanged 2"

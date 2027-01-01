@@ -150,14 +150,15 @@ test(
   },
 );
 
-/** A theme with a rule that has one finding for each chapter. The second line of its fix has the code of a colour. */
+/** A theme with a rule that has one finding for each chapter after the intro. The second line of its fix has the code of a colour. */
 const RULE_THEME = `export default {
   rules: {
     "head-rule": {
       summary: "A test rule.",
       options: {},
       create: () => ({
-        chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
+        chapter: ({ number }: { number: number }, report: (finding: { message: string; hint: string }) => void) => {
+          if (number === 0) return;
           report({ message: "the chapter is wrong", hint: "first line\\nsecond line \\u001b[31mred" });
         },
       }),
@@ -189,6 +190,9 @@ test(
         1:27 warning[import-outside]: "../size.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
       # The video one
+
+      ## intro
+      The video one  aula.json
                   - The video one (card)
 
       ## 1
@@ -229,7 +233,7 @@ test(
     `);
     const { code, stdout } = await written.run(["timeline", "--video", "one", "--json"]);
     const { errors, warnings, chapters } = JSON.parse(stdout);
-    expect({ code, errors, warnings, first: chapters[0].findings[0].location }).toMatchInlineSnapshot(`
+    expect({ code, errors, warnings, first: chapters[1].findings[0].location }).toMatchInlineSnapshot(`
       {
         "code": 1,
         "errors": 3,
@@ -461,6 +465,9 @@ test(
       "# The video one
                     kit/box.ts
                       1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
+
+      ## intro
+      The video one  aula.json
                   - The video one (card)
 
       ## 1
@@ -713,8 +720,8 @@ test(
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
-        2:16 error[api-error]: AulaChapter: the chapter has no metaphor
-             fix: give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"
+        2:16 error[api-error]: AulaChapter: there is no metaphor
+             fix: give a metaphor: metaphor: "the one picture that it is built on"
       option.ts
         11:9 warning[test-warning]: a warning of a move
       name.ts
@@ -738,8 +745,8 @@ test(
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
-        2:16 error[api-error]: AulaChapter: the chapter has no metaphor
-             fix: give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"
+        2:16 error[api-error]: AulaChapter: there is no metaphor
+             fix: give a metaphor: metaphor: "the one picture that it is built on"
       option.ts
         11:9 warning[test-warning]: a warning of a move
       name.ts
@@ -920,7 +927,7 @@ test(
 );
 
 test(
-  "a type error of the theme is above the error of its code, and a command of the title card shows it",
+  "a type error of the theme is above the error of its code, and a command of the intro shows it",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
@@ -935,7 +942,7 @@ test(
       exit 1
       "
     `);
-    // It throws nothing, and the title card loads no chapter.
+    // It throws nothing, and a command of the intro loads no chapter.
     await typed.write({ "theme.ts": `export const side: number = "wrong";\n${NO_THEME}` });
     expect(said(await typed.run(["check", "--video", "one", "0"]))).toMatchInlineSnapshot(`
       "theme.ts

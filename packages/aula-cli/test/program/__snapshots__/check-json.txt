@@ -332,7 +332,7 @@
         "col": 12
       },
       "stack": [],
-      "hint": "give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: \"breathe\", timeline }); see Ambient motion in the Chapters page",
+      "hint": "give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ …, ambientMotion: \"breathe\" }); see Ambient motion in the Chapters page",
       "related": []
     },
     {

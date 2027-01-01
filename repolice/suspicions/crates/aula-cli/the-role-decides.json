@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "8899df2a97f910f310a61d12c2a911b05af4021e",
+  "places": [
+    {
+      "file": "src/main.rs",
+      "line": 245,
+      "code": "        [\"--host\", name] => {",
+      "rule": "An export that only tests use.",
+      "fact": "`aula --host <function>` is called only by the Node tests: `packages/aula-engine/test/page-engine.ts` (line 57) runs `spawnSync(PROGRAM, [\"--host\", name])`, and test files such as `packages/aula-engine/test/number-gate.test.ts`, `packages/aula-method/test/codes.test.ts`, `packages/aula/test/api.test.ts`, `packages/aula-cli/test/program/sandbox.test.ts` and `packages/web-tests/tests/cloud.spec.ts` import that helper. A search for `--host` in the full repository finds no other file that calls the program with it; the other hits are Vite's `--host 127.0.0.1` in `packages/web-tests/playwright.config.ts`, README texts and comments. The argument is compiled into the release program directly in `main.rs`, with no feature or test entry around it."
+    }
+  ]
+}

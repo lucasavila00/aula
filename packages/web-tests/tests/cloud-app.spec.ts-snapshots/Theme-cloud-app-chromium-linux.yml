@@ -9,10 +9,14 @@
         - link "Compound interest":
           - /url: /acme/projects/theme/changes/MPKzW4ePZ9kYKv6Qx5cuiQ/feature/add-docs
         - button "Hide Compound interest" [expanded]
-        - text: Changed 3 chapters changed · Title card
+        - text: Changed Intro and 3 chapters changed
         - link "Watch":
           - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs
         - list:
+          - listitem "Chapter Compound interest":
+            - text: Compound interest Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=intro
           - listitem "Chapter What interest is":
             - text: What interest is Changed Picture
             - link "Watch the chapter":
@@ -29,10 +33,14 @@
         - link "Simple interest":
           - /url: /acme/projects/theme/changes/S8kzhhEl1UVw-ONqI0vfig/feature/add-docs
         - button "Hide Simple interest" [expanded]
-        - text: Changed 3 chapters changed · Title card
+        - text: Changed Intro and 3 chapters changed
         - link "Watch":
           - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs
         - list:
+          - listitem "Chapter Simple interest":
+            - text: Simple interest Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=intro
           - listitem "Chapter A fee for a loan":
             - text: A fee for a loan Changed Picture
             - link "Watch the chapter":
@@ -49,10 +57,14 @@
         - link "Your first budget":
           - /url: /acme/projects/theme/changes/yxy6aP_X3VhqKk2sncZiBg/feature/add-docs
         - button "Hide Your first budget" [expanded]
-        - text: Changed 2 chapters changed · Title card
+        - text: Changed Intro and 2 chapters changed
         - link "Watch":
           - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs
         - list:
+          - listitem "Chapter Your first budget":
+            - text: Your first budget Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=intro
           - listitem "Chapter What comes in":
             - text: What comes in Changed Picture
             - link "Watch the chapter":

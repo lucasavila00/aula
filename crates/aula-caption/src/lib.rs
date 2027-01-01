@@ -25,7 +25,7 @@
 //! | Concept | Why it is here |
 //! | --- | --- |
 //! | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
-//! | `picture`, with `Commands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
+//! | `picture`, with `CaptionCommands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 //! | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
 //! | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
 //!
@@ -74,7 +74,7 @@ use words::{EM, Span, fill_lines, width};
 /// The draw commands of a caption, and the outlines that they name (path id 0), as the
 /// sampler's: `u32` words, a number as the bits of an `f32`.
 #[derive(Debug, Default, PartialEq)]
-pub struct Commands {
+pub struct CaptionCommands {
     /// The commands.
     pub commands: Vec<u32>,
     /// The outlines.
@@ -117,14 +117,14 @@ fn inks(colors: CaptionColors) -> (Color, Color) {
     (Color::hex(text), Color::hex(spoken))
 }
 
-impl Commands {
+impl CaptionCommands {
     /// Fills the outline at word `at` of the geometry with `color`: its origin is at `origin` (units
     /// of the frame, y up, from the centre), and one of its units is `unit` units of the frame.
     fn fill(&mut self, at: u32, unit: f64, origin: P, color: Color, opacity: f64) {
         self.shape(op::FILL, at, unit, origin, color, opacity);
     }
 
-    /// Strokes the outline as [`Commands::fill`] fills it, with a round line `width` units of the
+    /// Strokes the outline as [`CaptionCommands::fill`] fills it, with a round line `width` units of the
     /// outline wide.
     fn stroke(&mut self, at: u32, unit: f64, origin: P, color: Color, width: f64) {
         self.shape(op::STROKE, at, unit, origin, color, 1.0);
@@ -181,9 +181,9 @@ pub fn picture(
     colors: CaptionColors,
     mark: Option<u32>,
     height: f64,
-) -> Commands {
+) -> CaptionCommands {
     let block = words::read(shape);
-    let mut out = Commands::default();
+    let mut out = CaptionCommands::default();
     let px = match size {
         CaptionSize::Small => 15.0,
         CaptionSize::Medium => 18.0,
@@ -292,7 +292,7 @@ mod tests {
         colors: CaptionColors,
         mark: Option<u32>,
         height: f64,
-    ) -> Commands {
+    ) -> CaptionCommands {
         let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
         let shaped = shape(&words, house_normal());
         let mut rest = &shaped[..];
@@ -317,12 +317,12 @@ mod tests {
     }
 
     /// The FILLs of `c`: the outline word, the transform and the colour with its opacity.
-    fn fills(c: &Commands) -> Vec<(usize, [f64; 6], [f64; 4])> {
+    fn fills(c: &CaptionCommands) -> Vec<(usize, [f64; 6], [f64; 4])> {
         shapes(c, op::FILL)
     }
 
     /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as [`fills`].
-    fn shapes(c: &Commands, wanted: u32) -> Vec<(usize, [f64; 6], [f64; 4])> {
+    fn shapes(c: &CaptionCommands, wanted: u32) -> Vec<(usize, [f64; 6], [f64; 4])> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < c.commands.len() {
@@ -342,7 +342,7 @@ mod tests {
     }
 
     /// The x and y of the points of the outline at `at`, under the transform `m`.
-    fn points(c: &Commands, at: usize, m: [f64; 6]) -> Vec<(f64, f64)> {
+    fn points(c: &CaptionCommands, at: usize, m: [f64; 6]) -> Vec<(f64, f64)> {
         let g = &c.geometry;
         let mut out = Vec::new();
         let mut i = at + 1;
@@ -358,7 +358,7 @@ mod tests {
     }
 
     /// The left, top, right and bottom of the points of the FILL `f`.
-    fn bounds(c: &Commands, f: &(usize, [f64; 6], [f64; 4])) -> [f64; 4] {
+    fn bounds(c: &CaptionCommands, f: &(usize, [f64; 6], [f64; 4])) -> [f64; 4] {
         points(c, f.0, f.1)
             .iter()
             .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[l, t, r, b], &(x, y)| {
@@ -416,7 +416,7 @@ mod tests {
         // No text, no commands.
         assert_eq!(
             picture(&[], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, REFERENCE_HEIGHT),
-            Commands::default()
+            CaptionCommands::default()
         );
     }
 

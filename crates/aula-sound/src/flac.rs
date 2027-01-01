@@ -12,8 +12,9 @@
 
 use aula_timing::SAMPLE_RATE;
 
-/// The samples of a frame of FLAC.
-const BLOCK: usize = 4096;
+/// The samples of a frame of FLAC. The pieces of a video have a multiple of it, so each of their frames has this size: Safari
+/// plays wrong samples after a frame of another size than the header says, and refuses a header with two sizes (#4232).
+const BLOCK: usize = 1920;
 /// The fewest samples of a frame.
 const SHORTEST: usize = 16;
 /// The bits of a sample.
@@ -188,8 +189,9 @@ pub fn header() -> Vec<u8> {
     let handler = mp4(b"hdlr", &[&words(&[0, 0]), b"soun", &words(&[0, 0, 0]), &[0]]);
     let mut info = Bits::default();
     info.put(0x8000_0022, 32);
-    info.put(SHORTEST as u32, 16);
-    info.put((BLOCK + SHORTEST) as u32, 16);
+    // The fewest and the most samples of a frame.
+    info.put(BLOCK as u32, 16);
+    info.put(BLOCK as u32, 16);
     // The sizes of the frames, the samples and the MD5 of the sound are not known.
     info.put(0, 24);
     info.put(0, 24);
@@ -229,8 +231,9 @@ pub fn piece(samples: &[f32], start: u64) -> Vec<u8> {
     let mut at = 0;
     while at < samples.len() {
         let rest = samples.len() - at;
-        // A last frame that is too short goes into the one before it.
-        let length = if rest < BLOCK + SHORTEST { rest } else { BLOCK };
+        // A last frame that is too short takes samples from the one before it: no frame has more samples than the header says.
+        let is_short_end = (BLOCK + 1..BLOCK + SHORTEST).contains(&rest);
+        let length = if is_short_end { BLOCK - SHORTEST } else { rest.min(BLOCK) };
         let bytes = frame(&samples[at..at + length], start + at as u64);
         lengths.extend([length as u32, bytes.len() as u32]);
         frames.extend(bytes);
@@ -279,6 +282,25 @@ mod tests {
         })
         .take(length)
         .collect()
+    }
+
+    /// The samples of each frame in the piece of `length` samples, from its box `trun`.
+    fn frames(length: usize) -> Vec<u32> {
+        let piece = piece(&noise(length, 0.5), 0);
+        let run = content(&piece, b"trun");
+        let word = |at: usize| u32::from_be_bytes(run[at..at + 4].try_into().expect("4 bytes"));
+        (0..word(4) as usize).map(|index| word(12 + 8 * index)).collect()
+    }
+
+    /// Safari needs it (#4232). A piece of a video at 48 kHz has 16 blocks of 15 ms (saved.rs of aula-sampler).
+    #[test]
+    fn each_frame_of_a_video_has_the_size_of_the_header() {
+        let header = header();
+        let info = &content(&header, b"dfLa")[8..12];
+        assert_eq!(info, [(BLOCK as u16).to_be_bytes(); 2].concat());
+        assert_eq!(frames(16 * 720), [BLOCK as u32; 6]);
+        let block = BLOCK as u32;
+        assert_eq!(frames(2 * BLOCK + 1), [block, block - 16, 17]);
     }
 
     #[test]

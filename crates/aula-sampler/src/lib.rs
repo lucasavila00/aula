@@ -121,9 +121,9 @@ use std::cell::RefCell;
 
 use crate::saved::{CLOCK, Piece, SavedVideo};
 use crate::spoken::Sentence;
-use aula_caption::Commands;
+use aula_caption::CaptionCommands;
 use aula_contract::{CaptionColors, CaptionSize};
-use aula_scene::texture::{Plan, Source, Texture};
+use aula_scene::texture::{PictureSource, Plan, Texture};
 use aula_scene::{Behind, Sampler};
 use aula_sound::flac;
 use aula_sound::music::{Ducks, Mix};
@@ -146,7 +146,7 @@ struct State {
     plan: Vec<Option<Plan>>,
     texture: Option<Texture>,
     outlines: Vec<i32>,
-    caption: Commands,
+    caption: CaptionCommands,
     /// The saved video of the page, and what its last calls gave.
     saved: Option<Video>,
     words: Vec<u32>,
@@ -394,7 +394,7 @@ pub extern "C" fn texture(width: u32, height: u32) -> i32 {
     with(|s| {
         s.texture = None;
         let file = std::mem::take(&mut s.staged);
-        let source = match Source::decode(&file) {
+        let source = match PictureSource::decode(&file) {
             Ok(source) => source,
             Err(error) => {
                 s.error = error;

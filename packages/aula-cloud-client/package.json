@@ -13,7 +13,7 @@
     "./test-data/explainer-changes.json": "./src/generated/test-data/explainer-changes.json",
     "./test-data/explainers.json": "./src/generated/test-data/explainers.json",
     "./app": "./src/app.ts",
-    "./root": "./src/root.tsx",
+    "./app-crash-screen": "./src/app-crash-screen.tsx",
     "./capabilities": "./src/capabilities.ts",
     "./page-texts": "./src/page-texts.ts",
     "./player-messages": "./src/player-messages.ts",

@@ -6,7 +6,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 
 - The project is the current folder. Its `aula.json` is [the project file](#the-project-file).
 - `--project <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
-- `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
+- `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the intro. A command loads only the chapters that it names.
 - `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`: the `localId` of the video.
 
 When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
@@ -32,6 +32,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
           "title": "Compound Interest",
           "music": { "seed": "compound-interest" },
           "thumbnail": "compound-interest/thumbnail.ts",
+          "intro": "compound-interest/intro.ts",
           "chapters": ["compound-interest/what-interest-is.ts", "compound-interest/interest-on-interest.ts"]
         }
       ]
@@ -69,13 +70,14 @@ A playlist:
 | `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
 | `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaDrawing`](./api.md#the-thumbnail). |
+| `intro` | No | The path of the module of its intro. The default export is an [`AulaIntro`](./chapters.md#the-intro). Without it, the intro is only the title. |
 | `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
 | `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
 - The `id` of a playlist and the `localId` of a video have lowercase letters and digits, in words joined by one `-`. Each one is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
-- `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
-- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal names (the `id` of a playlist or the `localId` of a video), or one chapter two times in a video, are `id-duplicate`.
-- A path with no file, or a module of a chapter or a theme with the wrong default export, is `bad-module`. For the module of `thumbnail`, a wrong default export is [`drawing-invalid`](./api.md#a-drawing).
+- `theme`, `thumbnail`, `intro` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
+- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal names (the `id` of a playlist or the `localId` of a video), or one module two times in a video, are `id-duplicate`.
+- A path with no file, or a module of an intro, a chapter or a theme with the wrong default export, is `bad-module`. For the module of `thumbnail`, a wrong default export is [`drawing-invalid`](./api.md#a-drawing).
 
 ### What a command needs
 
@@ -86,7 +88,7 @@ A command stops only for an error in a part that it uses. So you can check a cha
 | `aula.json`: its fields and its names | Each command that runs the code of a project |
 | The theme of the project | The same commands, `draw` too |
 | The theme of the playlist and of the video | Each command on the video |
-| A chapter | A command on this chapter, or on the whole video |
+| A chapter, or the intro | A command on this chapter, or on the whole video |
 | The thumbnail | `check`, `preview`, `export` and `build` of the whole video, and `preview <out> thumbnail` |
 | `linkId` | `check` and `export` of the whole video, and `build` |
 
@@ -216,17 +218,17 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
-- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The title card is the first row of the video. A card that the narrator speaks has only `(card)`.
+- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card and no silent card. A video of one chapter does not print the pace of the video.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title and no silent card. A video with one chapter and no hook does not print the pace of the video: it is that of the chapter.
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
-- `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
+- `Length: 4 min 52 s (intro 15 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
 - With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning, note or open move of another paragraph. `check` and `preview` do the same.
 - An error in a file that more than one chapter imports is one error, below the title of the video.
-- `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
+- `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `intro`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 - An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
 - `--words` prints only the spoken words, to read the script as a story: each paragraph of each chapter. A line before each chapter gives its number and its heading: `--- 2. Words become times (card, not spoken) ---`. A card that the narrator speaks has only `(card)`. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
@@ -234,10 +236,10 @@ finance/
 ## preview
 
 - It runs the order pass of `check` first, and draws nothing after an error. It prints the findings, then one line for each chapter folder and the thumbnail, then the count line.
-- It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
+- It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter (`intro` for chapter 0), and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move, and `stills/card.png` is the card of the chapter with its heading. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.
-- `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move. The title card has no lines: `0:<line>` is an error.
+- `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move. In `0:<line>`, the line is one of the module of the intro.
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
 - The stills show the safe area (blue dashed line) and the top of the caption band (amber dashed line). `--no-guides` removes them.
 
@@ -253,7 +255,7 @@ npx aula speak ../speech --video banks 2:131                # the sentences of l
 npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no project
 ```
 
-- With no `<chapter>`, it speaks the whole video: the title card too.
+- With no `<chapter>`, it speaks the whole video, with the intro.
 - It speaks at once. An open move or a finding of a picture does not stop it.
 - An error of the text of a chapter stops only that chapter. The command speaks the others, then prints the error, and the exit code is 1.
 - When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.

@@ -1,0 +1,41 @@
+{
+  "rule": "25271cb2049f8ef961846153c299cc3b30114380",
+  "package": "da564b74b5866bc819e776e06140130d6d63fca0",
+  "places": [
+    {
+      "file": "src/maths.rs",
+      "line": 335,
+      "code": "        if number(before) && !equation || quantity && !relation {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "fact": "The author writes `With x = 12, a 3 × 4 m rectangle fits.` and means a rectangle that measures 3 by 4 metres; the video shows that rectangle and the relation x = 12. `sign()` finds the `=` in the six words before the cross (`equation` and `relation` on lines 329-332) and reads `3 × 4 m` as \"three times four metres\", with no error."
+    },
+    {
+      "file": "src/gender.rs",
+      "line": 32,
+      "code": "        .and_then(|(_, gender)| *gender)",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "fact": "The author writes `A loja contratou 200 caixas.` and means 200 cashiers, as the video shows at the checkout; `caixas` is not in `src/nouns-pt.txt`. `of_noun` takes the longest matching ending from `src/pt.rs` lines 232-239: for `caixas` the only match is the feminine `as a`, so line 32 returns `Feminine` and the number is read \"duzentas caixas\" (the boxes reading), with no error."
+    },
+    {
+      "file": "src/marks.rs",
+      "line": 101,
+      "code": "    let starter = has(facts.starters, word) && !without_closing(next).ends_with('.');",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "fact": "The author writes `M. La Rosa llegó ayer.` and means the surname of the person M. La Rosa; the video shows that person. `is_other` finds `La` in the Spanish `starters` list, so it drops the error for the point of `M.`, and `starts_sentence(\"La\")` with `is_short_word(\"M.\", \"La\") == false` cuts the sentence after `M.`, with no error."
+    },
+    {
+      "file": "src/forms.rs",
+      "line": 1152,
+      "code": "        find(found.facts.titles, found.text).filter(|_| name)",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "fact": "The author writes `He rose to the rank of Gen. Then he retired.` and means the rank of general, followed by the sentence `Then he retired.`; the video shows the general and then his retirement. `abbreviation` sees that the next word `Then` starts with a capital letter, so it finds `Gen.` in the English `titles` list and reads it as `General`, and `is_short_word` keeps its point attached, so the text becomes `He rose to the rank of General Then he retired.` with no error."
+    },
+    {
+      "file": "src/forms.rs",
+      "line": 825,
+      "code": "        quantity_unit(symbol, number_after || has(one, &before), facts).ok_or(OtherForm)?;",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "fact": "The author writes `The kg is the base unit of mass.` and means the kilogram in the singular; the video shows the kilogram prototype and the symbol kg. `unit_alone` does not find `the` in its list `per a an one each` before `kg` and finds no digit after it, so `number_after || has(one, &before)` is false and the unit is read \"kilograms\", with no error."
+    }
+  ]
+}

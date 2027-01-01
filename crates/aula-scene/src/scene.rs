@@ -16,7 +16,7 @@
 //!   layer has the segments of the rectangle of the picture: the picture is on its
 //!   corners, with the opacity of its fill;
 //! - the outline pool ([`Scene::outlines`]): each outline of the chapter one time;
-//! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
+//! - the clocks ([`RateClock`]) and the tables of the rates that are not built in;
 //! - the pictures: the size and the hash of each file (PNG, JPEG, WebP, GIF or SVG), one time
 //!   each. The files are not in the bytes of the scene: who draws it gets them by their hash.
 //!
@@ -267,7 +267,7 @@ pub struct Segment {
 
 /// A shape layer: its segments, and the ends and joins of its stroke.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Shape {
+pub struct ShapeLayer {
     /// The segments, in time order.
     pub segments: Vec<Segment>,
     /// The ends of the stroke.
@@ -316,7 +316,7 @@ pub struct AreaLayer {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
     /// An outline, filled and stroked.
-    Shape(Shape),
+    Shape(ShapeLayer),
     /// A picture.
     Picture(PictureLayer),
     /// The place of a loop.
@@ -486,7 +486,7 @@ pub const TIME: u32 = u32::MAX;
 /// clock `parent`, or the time ([`TIME`]). The clock of a loop has the rate
 /// `RATE_LOOP` and the parent [`TIME`], also in another loop: a round is real time.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Clock {
+pub struct RateClock {
     /// The clock that it follows, or [`TIME`].
     pub parent: u32,
     /// The factor.
@@ -522,7 +522,7 @@ pub struct Scene {
     /// The outline pool: each outline of the chapter one time, relative to its first point.
     pub outlines: Vec<Outline>,
     /// The clocks.
-    pub clocks: Vec<Clock>,
+    pub clocks: Vec<RateClock>,
     /// The tables of the rates that are not built in ([`aula_mobject::rate::TABLE`] values each).
     pub rates: Vec<Vec<f32>>,
     /// The pictures.
@@ -872,7 +872,7 @@ impl Recording {
                 Content::Picture(PictureLayer { picture: picture_of(pictures, file), segments })
             }
             (None, Some(run)) => Content::Loop(LoopLayer { clock: self.runs[run].clock, segments }),
-            (None, None) => Content::Shape(Shape { segments, cap, join }),
+            (None, None) => Content::Shape(ShapeLayer { segments, cap, join }),
         }
     }
 
@@ -1010,19 +1010,19 @@ impl Recording {
 
     /// The clocks of the scene: a root clock goes from 0 to 1 over the output times of the
     /// steps of its animation.
-    fn scene_clocks(&self) -> Vec<Clock> {
+    fn scene_clocks(&self) -> Vec<RateClock> {
         use crate::record::ClockParent;
         self.clocks
             .iter()
             .map(|c| match c.parent {
-                ClockParent::Clock(parent) => Clock { parent, a: c.a, b: c.b, rate: c.rate },
+                ClockParent::Clock(parent) => RateClock { parent, a: c.a, b: c.b, rate: c.rate },
                 ClockParent::Loop { first, seconds, start_at } => {
                     // The loop comes onto the screen at the end of the step before, or at the start
                     // of the chapter: output frame 0 shows the end of the first 1/60 second.
                     let start = first.checked_sub(1).map_or(-1.0, |before| self.times[before]);
                     let frames = seconds * FPS;
                     let b = start / frames - start_at;
-                    Clock { parent: TIME, a: 1.0 / seconds, b, rate: RATE_LOOP }
+                    RateClock { parent: TIME, a: 1.0 / seconds, b, rate: RATE_LOOP }
                 }
                 ClockParent::Root { first, count } => {
                     // Step `first + k` shows the progress `(k + 1) / count`, and the times of
@@ -1038,10 +1038,10 @@ impl Recording {
                     };
                     let span = last - before;
                     if span.is_finite() && span > 0.0 {
-                        Clock { parent: TIME, a: FPS / span, b: before / span, rate: c.rate }
+                        RateClock { parent: TIME, a: FPS / span, b: before / span, rate: c.rate }
                     } else {
                         // A play that drew no frame: it is at its end.
-                        Clock { parent: TIME, a: 0.0, b: -1.0, rate: c.rate }
+                        RateClock { parent: TIME, a: 0.0, b: -1.0, rate: c.rate }
                     }
                 }
             })

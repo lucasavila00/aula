@@ -8,7 +8,7 @@ import { AulaChapter, m, paragraph, pronounce, say, show } from "../src/index.ts
 import { checkChapter, readChapter, videoRun } from "../src/commands.ts";
 import type { Card } from "../src/engine.ts";
 import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -37,7 +37,7 @@ async function written(chapter: AulaChapter, title: string) {
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
   if (text == null) throw new Error("the chapter did not read");
-  return { project, text, video: videoText(project, [text], host) };
+  return { project, text, video: videoText(project, [textOf(project, 0), text], host) };
 }
 
 test("a heading with pronounce shows the written text and keeps the reading, at the line of its say", async () => {
@@ -55,17 +55,17 @@ test("a heading with pronounce shows the written text and keeps the reading, at 
   expect(chapter.heading).toBe("Why lead pipes failed");
   expect(text.heading).toBe("Why lead pipes failed");
   // The narrator gets the readings.
-  expect(video.title).toMatchObject({
-    place: { file: "aula.json", line: 1 },
-    parts: [{ text: "The GB story" }],
-  });
   expect(video.chapters[0]).toMatchObject({
+    place: { file: "aula.json", line: 1 },
+    headingParts: [{ text: "The GB story" }],
+  });
+  expect(video.chapters[1]).toMatchObject({
     place: { file: "spoken-titles.test.ts", line },
     headingParts: [{ text: "Why " }, { text: "lead", ipa: "ˈlɛd" }, { text: " pipes failed" }],
   });
 });
 
-test("the title card and the chapter card draw the written text", async () => {
+test("the card of the intro and the card of a chapter draw the written text", async () => {
   await using _run = await videoRun(await pageEngine());
   const drawn: string[] = [];
   const card: Card = (_s, heading) => {
@@ -98,8 +98,8 @@ test("a say with no pronounce is one part with no reading", async () => {
     timeline,
   });
   const { video } = await written(chapter, "Pipes");
-  expect(video.title.parts).toEqual([{ text: "Pipes" }]);
-  expect(video.chapters[0]?.headingParts).toEqual([{ text: "Summary" }]);
+  expect(video.chapters[0]?.headingParts).toEqual([{ text: "Pipes" }]);
+  expect(video.chapters[1]?.headingParts).toEqual([{ text: "Summary" }]);
 });
 
 test("a heading that is not a say does not compile, and is an error with the fix", async () => {

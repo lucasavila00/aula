@@ -502,7 +502,7 @@ mod tests {
         let options = ExportOptions {
             work: "/w",
             out: "/o/v.mp4",
-            chapters: &["00-title".into(), "01-one".into()],
+            chapters: &["00-intro".into(), "01-one".into()],
             captions,
             theme: ThemeCaptions { on: false, size, colors },
             notice: Some("CC BY"),

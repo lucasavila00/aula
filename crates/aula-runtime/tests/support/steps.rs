@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use aula_runtime::Module;
 
-/// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. `ids` are videos of `aula.json`, each with one
-/// chapter, or with `chapters` ones. `task` gets the `localId` of a video and the number of a
+/// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. `ids` are videos of `aula.json`, each with only
+/// its intro, or with `chapters` chapters, the intro too. `task` gets the `localId` of a video and the number of a
 /// chapter, and does the step of the chapter in another isolate. It gives `{ value, last }`, and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
 const STEPS: &str = r#"
     export const provided = {};
@@ -18,7 +18,7 @@ const STEPS: &str = r#"
         last: last ?? false,
     });
     const loaded = {
-        title: '', names: ['0', '1'], ambientMotions: ['off', 'off'], chapters: [], findings: [],
+        title: '', names: ['0'], ambientMotions: ['off'], chapters: [], findings: [],
         text: { title: { place, parts: [] }, lexicon: { place, entries: [] }, speakTitle: true, speakHeadings: true, paragraphPauseSeconds: 2, sentencePauseSeconds: 1, chapters: [] },
         look: { narrator: 'aula/george', captions: { on: false, size: 'medium', colors: 'white-on-dark' } },
         background: '#000000',
@@ -28,7 +28,7 @@ const STEPS: &str = r#"
             list: () => right(ids.map((localId) => ({ _tag: 'Right', right: { localId, narrator: 'aula/george' } }))),
             load: ({ localIds }) => right(localIds.map(() => ({
                 _tag: 'Right',
-                right: { ...loaded, names: Array.from({ length: chapters + 1 }, (_, at) => `${at}`), ambientMotions: Array(chapters + 1).fill('off') },
+                right: { ...loaded, names: Array.from({ length: chapters }, (_, at) => `${at}`), ambientMotions: Array(chapters).fill('off') },
             }))),
             thumbnail: () => ({ ...right({ diagnostics: [], pictures: [] }), bytes: [new Uint8Array()] }),
             rules: () => right({ playlist: [], project: [] }),

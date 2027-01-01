@@ -72,6 +72,7 @@ import {
   MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
   LARGE_BUFF as ENGINE_LARGE_BUFF,
   type SceneFile,
+  type FilePlace,
 } from "aula-engine";
 import { parseJson } from "aula-contract/either";
 import type { TransformOptions } from "./animations.ts";
@@ -3092,7 +3093,7 @@ export interface ImageOptions {
  * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
  * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
  * that is too large at the line of this call. Make it in a move, in the timeline, in a card (the
- * title card too) or in the function of an `AulaDrawing`. A picture has no stroke. */
+ * card of the intro too) or in the function of an `AulaDrawing`. A picture has no stroke. */
 export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
@@ -3706,7 +3707,7 @@ type AmbientMotion = "breathe" | "drift" | "off";
 /** The fields of `AulaChapter`: one chapter of a project. */
 interface AulaChapterFields {
   /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
-   * its project, and not `title` (the name of the title card). It is the chapter name of the
+   * its project, and not `intro` (the name of chapter 0). It is the chapter name of the
    * commands. aula never makes or changes an id. */
   id: string;
   /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
@@ -3725,6 +3726,17 @@ interface AulaChapterFields {
   timeline: () => TimelineItem[];
 }
 
+/** The fields of `AulaIntro`: those of a chapter but its `id` and its `heading`. */
+type AulaIntroFields = Omit<AulaChapterFields, "id" | "heading">;
+
+/** What `AulaIntro` returns: a plain object with the tag `"AulaIntro"`. */
+export interface AulaIntro extends Readonly<AulaIntroFields> {
+  /** The kind of the value: aula recognizes an intro only by this tag (`isAulaIntro`). */
+  readonly _tag: "AulaIntro";
+  /** The AulaIntro call: its second frame is the file of the intro. */
+  readonly call: Error;
+}
+
 /** What `AulaChapter` returns: a plain object with the tag `"AulaChapter"`. */
 export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">> {
   /** The kind of the value: aula recognizes a chapter only by this tag (`isAulaChapter`). */
@@ -3734,31 +3746,54 @@ export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">
   /** The parts of the heading's `say`. */
   readonly headingParts: readonly SayPart[];
   /** The call of the heading's `say` (its line). */
-  readonly headingCall: Error;
+  readonly headingCall: Error | FilePlace;
   /** The AulaChapter call: its second frame is the chapter file (`definedAt` in
-   * the run helpers). */
-  readonly call: Error;
+   * the run helpers). An intro with no module has the place of the title in `aula.json`. */
+  readonly call: Error | FilePlace;
 }
 
+/** The fields that an intro has. */
+const INTRO_KEYS: readonly (keyof AulaIntroFields)[] = ["metaphor", "ambientMotion", "timeline"];
+
 /** The fields that a chapter has. */
-const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", "metaphor", "ambientMotion", "timeline"];
+const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", ...INTRO_KEYS];
+
+/** Throws when `fields`, given to `name`, has another field than `keys`. */
+function checkKeys(name: string, fields: object, keys: readonly string[]): void {
+  for (const key of Object.keys(fields)) {
+    if (!keys.includes(key)) fault(`${name}: no field ${key}`, `give only ${keys.join(", ")}`);
+  }
+}
+
+/** Throws when the fields that the intro and each chapter have are not right. */
+function checkContent(name: string, fields: AulaIntroFields, call: Error): void {
+  checkField(name, "metaphor", fields.metaphor, "string", 'metaphor: "the one picture that it is built on"', call);
+  checkField(name, "timeline", fields.timeline, "function", "timeline: () => [ … ]", call);
+}
+
+/** `export default AulaIntro({ metaphor, ambientMotion, timeline: () => [ … ] })`: what the video says and shows after its
+ * title and before chapter 1. `intro` of the video in `aula.json` names its module. It is a chapter with no `id` and no
+ * `heading`: its card shows the title of the video. The first paragraph starts 1 second after the title. Makes no engine
+ * call. */
+export function AulaIntro(fields: AulaIntroFields): AulaIntro {
+  const call = new Error("AulaIntro");
+  checkKeys("AulaIntro", fields, INTRO_KEYS);
+  checkContent("AulaIntro", fields, call);
+  return { ...fields, _tag: "AulaIntro", call };
+}
 
 /** `export default AulaChapter({ heading, metaphor, ambientMotion, timeline: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   const call = new Error("AulaChapter");
   checkId("AulaChapter", fields.id, call);
-  for (const key of Object.keys(fields)) {
-    if (!(CHAPTER_KEYS as readonly string[]).includes(key)) {
-      fault(`AulaChapter: a chapter has no field ${key}`, `give only ${CHAPTER_KEYS.join(", ")}`);
-    }
-  }
-  if (fields.id === TITLE_ID) {
+  checkKeys("AulaChapter", fields, CHAPTER_KEYS);
+  if (fields.id === INTRO_ID) {
     throw new AulaError(
       {
         severity: "error",
         code: "id-invalid",
-        message: `AulaChapter: the id "${TITLE_ID}" is the name of the title card`,
+        message: `AulaChapter: the id "${INTRO_ID}" is the name of chapter 0`,
         hint: "give the chapter another id",
         stack: [],
         related: [],
@@ -3767,8 +3802,7 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
     );
   }
   const heading = spokenHeading(fields.heading, call);
-  checkField("metaphor", fields.metaphor, "string", 'metaphor: "the one picture that the chapter is built on"', call);
-  checkField("timeline", fields.timeline, "function", "timeline: () => [ … ]", call);
+  checkContent("AulaChapter", fields, call);
   return {
     ...fields,
     _tag: "AulaChapter",
@@ -3779,18 +3813,24 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   };
 }
 
-/** Throws `api-error` at the define call `call` when the value of the chapter field `field` is not a
- * `type`: a chapter of plain JavaScript can leave the field out, or give another value. `example` is
+/** Throws `api-error` at the define call `call` of `name` when the value of the field `field` is not a
+ * `type`: a module of plain JavaScript can leave the field out, or give another value. `example` is
  * the field as the author writes it. */
-function checkField(field: string, value: unknown, type: "string" | "function", example: string, call: Error): void {
+function checkField(
+  name: string,
+  field: string,
+  value: unknown,
+  type: "string" | "function",
+  example: string,
+  call: Error,
+): void {
   if (typeof value === type) return;
   throw new AulaError(
     {
       severity: "error",
       code: "api-error",
-      message:
-        value == null ? `AulaChapter: the chapter has no ${field}` : `AulaChapter: the ${field} is not a ${type}`,
-      hint: `give the chapter a ${field}: ${example}`,
+      message: value == null ? `${name}: there is no ${field}` : `${name}: the ${field} is not a ${type}`,
+      hint: `give a ${field}: ${example}`,
       stack: [],
       related: [],
     },
@@ -3808,6 +3848,11 @@ export function hasTag(v: unknown, tag: string): boolean {
 /** True for an `AulaChapter`: an object with the tag `"AulaChapter"`. */
 export function isAulaChapter(v: unknown): v is AulaChapter {
   return hasTag(v, "AulaChapter");
+}
+
+/** True for an `AulaIntro`: an object with the tag `"AulaIntro"`. */
+export function isAulaIntro(v: unknown): v is AulaIntro {
+  return hasTag(v, "AulaIntro");
 }
 
 /** The written text, the parts and the call of a `heading`: a `say` (its
@@ -3834,8 +3879,8 @@ function spokenHeading(value: unknown, call: Error): { text: string; parts: read
 /** An id: lowercase letters and digits, in words joined by one `-`. */
 const ID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The name of the title card in the commands: no chapter has this id. */
-const TITLE_ID = "title";
+/** The id of the intro, chapter 0: no other chapter has it. */
+export const INTRO_ID = "intro";
 
 /** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
  * in words joined by one `-`. */
@@ -4079,11 +4124,11 @@ export function embed(
 
 /** The heading cue that a card draws: the input of the hook of the chapter card. */
 export interface Heading {
-  /** The heading of the chapter, or the project title on the title card. */
+  /** The heading of the chapter, or the title of the video on the card of the intro. */
   readonly title: string;
-  /** The number of the chapter, from 1, or 0 for the title card. */
+  /** The number of the chapter, from 1, or 0 for the intro. */
   readonly chapter: number;
-  /** The number of chapters, without the title card. */
+  /** The number of chapters, without the intro. */
   readonly count: number;
   /** The language of the project: the language of the narration and of the words of the card. */
   readonly language: NarrationLanguage;
@@ -4108,7 +4153,7 @@ export function noticeText(notice: Notice): string | undefined | null {
 }
 
 /** The chapter card: it plays before the first words of the chapter, while the heading is spoken or in silence, and its objects are ordinary objects. aula
- * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
+ * calls it at the start of each chapter, the intro too, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a kit, a playlist or a video gives its own in
  * `theme.picture.card`. */
 export type Card = (s: Scene, heading: Heading) => void;
@@ -4669,14 +4714,15 @@ export class Scene {
   }
 }
 
-/** The place of `call` in the chapter file: its first frame in that file. */
-export function placeIn(call: Error, slot: ChapterSlot): Location {
+/** The place of `call` in the chapter file: its first frame in that file. A place of the file stays. */
+export function placeIn(call: Error | FilePlace, slot: ChapterSlot): Location {
+  if (!(call instanceof Error)) return { file: slot.file, line: call.line, col: call.col };
   const frame = slot.frames(call).find((f) => f.id === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
 
-/** Where a chapter runs: its number (from 1, 0 for the title card), the number of chapters of
- * the project, its file (the project file for the title card), how the host reads the frames of
+/** Where a chapter runs: its number (from 1, 0 for the intro), the number of chapters of
+ * the project without the intro, its file, how the host reads the frames of
  * a call, and how it finds the files of the calls. `projectSlot` (chapter-run.ts) makes it. */
 export interface ChapterSlot {
   number: number;
@@ -4913,27 +4959,13 @@ export function checkTimeline(
   };
 }
 
-/** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
- * project file, and `at` the place of the video in `aula.json`. */
-export function checkTitleCard(
-  title: string,
-  theme: Theme,
-  slot: ChapterSlot,
-  at: Location,
-): { diagnostics: Diagnostic[] } {
-  const handle = ofRun(engine().ChapterHandle.orderPass(0, slot.count + 1, theme.picture.background));
-  const rules = new OrderRules(theme.rules, handle, at, slot.language);
-  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
-  return { diagnostics: [...finished(handle).problems(), ...scene.warnings, ...rules.findings] };
-}
-
 /** How a chapter is drawn against a narration. */
 export interface Drawing {
   /** The narration. */
   narration: Narration;
   /** Give the scene. */
   scene: boolean;
-  /** The number of chapters with the title card. */
+  /** The number of chapters with the intro. */
   count: number;
   /** Keep every look and every key, and take no description of an animation. */
   oracle: boolean;
@@ -4952,7 +4984,7 @@ export interface ChapterRun {
    * wait, the narration on the clock of the picture, the place of the speech of each cue, the
    * clips and the frame where each move starts. */
   timeline: DrawnTimeline;
-  /** The pace of the chapter on the narrator's clock: undefined for the title card and
+  /** The pace of the chapter on the narrator's clock: undefined for an intro with only the title and
    * for a narration that the narrator did not count (an estimate). */
   pace: Pace | undefined | null;
 }
@@ -4964,8 +4996,8 @@ function drawnRun(
   files: readonly Diagnostic[],
   language: NarrationLanguage,
   drawing: Pick<Drawing, "scene">,
-  /** The facts of the chapter for the rules, from its text: none for the title card. */
-  facts: (text: ChapterText) => ChapterFacts | null | undefined,
+  /** The facts of the chapter for the rules, from its text. */
+  facts: (text: ChapterText) => ChapterFacts,
 ): ChapterRun {
   const done = finished(handle);
   const pace = done.pace();
@@ -4973,7 +5005,7 @@ function drawnRun(
   if (Object.keys(theme.rules).length > 0) {
     const chapter = facts(done.text());
     const scene = done.sceneWeight();
-    const clock = chapter == null ? undefined : { ...chapter, pace, timed: done.timedParagraphs(), scene };
+    const clock = { ...chapter, pace, timed: done.timedParagraphs(), scene };
     timed = timedFindings(theme.rules, done.timedMoves(), clock, language);
   }
   return {
@@ -5006,16 +5038,6 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
   return drawnRun(handle, theme, files, slot.language, drawing, (text) => chapterFacts(text, slot, () => true));
-}
-
-/** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
- * slot of the project file, and `at` the place of the video in `aula.json`. */
-export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
-  const handle = ofRun(
-    engine().ChapterHandle.render(drawing.narration, theme.picture.background, 0, drawing.count, drawing.oracle),
-  );
-  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return drawnRun(handle, theme, [], slot.language, drawing, () => undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

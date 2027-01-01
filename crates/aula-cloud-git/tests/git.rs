@@ -13,7 +13,7 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_cloud_git::{FileLimit, GitHttp, Host, Person, Publish, Push, Repositories, Version};
+use aula_cloud_git::{FileLimit, GitHost, GitHttp, Person, Publish, Push, Repositories, Version};
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId};
 use axum::extract::Request;
 use axum::{Router, routing};
@@ -89,7 +89,7 @@ struct Pushes {
 
 struct Drafts(Arc<Pushes>);
 
-impl Host for Drafts {
+impl GitHost for Drafts {
     async fn pushed(&self, push: Push) -> Vec<String> {
         let told = vec![format!("Got {}.", push.commit), "  The next line".to_owned()];
         self.0.all.lock().unwrap().push(push);

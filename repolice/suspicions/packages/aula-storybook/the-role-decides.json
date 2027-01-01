@@ -1,0 +1,62 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "445d159811453561c5ef889a91e92b3d0018be46",
+  "places": [
+    {
+      "file": "src/cloud/issues.stories.tsx",
+      "line": 23,
+      "code": "export const Open: Story = { args: projectIssues };",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" This story renders the `Issues` page with the happy path `projectIssues` props (and `storyCapabilities` from the meta args), exactly what the happy path story `Issues` at `src/happy-path/cloud.stories.tsx:148` renders with `pages.Issues`, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/activity.stories.tsx",
+      "line": 19,
+      "code": "export const Mine: Story = { render: () => <ActivityPage view=\"mine\" from={0} /> };",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" This story renders `<ActivityPage view=\"mine\" from={0} />`, exactly the render of the happy path story `Activity` at `src/happy-path/cloud.stories.tsx:164`, so it is a second story of the first page of Mine that the happy path shows."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 66,
+      "code": "export const Comments = comments();",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `comments()` renders `pages.Branch` with the happy path `draftInReview` and clicks the `Comments` tab, exactly the happy path story `DraftComments` at `src/happy-path/cloud.stories.tsx:107`, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 83,
+      "code": "export const History = versions();",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `versions()` renders `pages.History` with the happy path `history` of `src/happy-path/data.ts`, exactly the happy path story `History` at `src/happy-path/cloud.stories.tsx:152`, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 98,
+      "code": "export const People = peopleOf();",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `peopleOf()` renders `pages.People` with the happy path `people` of `src/happy-path/data.ts` and the URL `/?`, the same first page as the happy path story `People` at `src/happy-path/cloud.stories.tsx:172`, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 112,
+      "code": "export const Activity = activityOf(\"mine\");",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `activityOf(\"mine\")` renders `pages.Activity` with `activityFrom(\"mine\", 0)` for the view `mine`, the same first page of Mine that the happy path story `Activity` at `src/happy-path/cloud.stories.tsx:164` renders, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 158,
+      "code": "export const Issues = issuesOf(projectIssues);",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `issuesOf(projectIssues)` renders `pages.Issues` with the happy path `projectIssues` and the URL `/?`, the same open-issues page that the happy path story `Issues` at `src/happy-path/cloud.stories.tsx:148` renders, so it is a second story of that state."
+    },
+    {
+      "file": "src/cloud/list-head.stories.tsx",
+      "line": 172,
+      "code": "export const VideoIssues = belowVideo(video);",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"**A second story of one state.** `src/cloud/` has no story for a state that a happy path shows.\" `belowVideo(video)` renders `VideoPage` with the happy path `video` of `src/happy-path/data.ts` and the URL `/?`, the same Video page with its issues that the happy path story `Video` at `src/happy-path/cloud.stories.tsx:134` renders, so it is a second story of that state."
+    }
+  ]
+}

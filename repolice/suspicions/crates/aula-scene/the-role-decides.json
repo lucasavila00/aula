@@ -1,0 +1,20 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "a8860a2f5b65682dc5dc940fc302fa62a88082b8",
+  "places": [
+    {
+      "file": "src/record.rs",
+      "line": 548,
+      "code": "    pub fn frame(&mut self, mobjects: &[Mob]) {",
+      "rule": "An export that only tests use.",
+      "fact": "The test-only calls are in test modules of crates/aula-scene/src/record.rs, crates/aula-scene/src/sample.rs and crates/aula-scene/src/scene.rs, in crates/aula-render/src/picture.rs, player.rs and manim.rs, in crates/aula-runtime/src/peaks.rs (cfg(test)), in crates/aula-sampler/src/lib.rs, and in crates/aula-bench/tests/alloc_peak.rs. A full-repository search for this one-argument `.frame(` call finds only those test modules; product code calls `FrameSink::frame(&[...], Some(...))` on `Recorder`, never this inherent method."
+    },
+    {
+      "file": "src/scene.rs",
+      "line": 1072,
+      "code": "    pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {",
+      "rule": "An export that only tests use.",
+      "fact": "The only caller in the repository is crates/aula-scene/tests/lifetime_memory.rs:59 (`recording.borrow().scene_bytes([0.0; 3]).len()`). A search for `scene_bytes` across crates/ and packages/ finds only that test file and this definition, and product code uses `scene_file` instead."
+    }
+  ]
+}

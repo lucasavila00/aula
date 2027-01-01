@@ -9,12 +9,16 @@
         - link "Interest with an easy sum":
           - /url: /acme/projects/title-and-narrator/changes/mxQFAfXY2z3WYA2z4rbWnA/feature/add-docs
         - button "Hide Interest with an easy sum" [expanded]
-        - text: Changed Title, narrator
+        - text: Changed Intro changed · Narrator
         - link "Watch":
           - /url: http://app.test/acme/projects/title-and-narrator/revisions/1/videos/simple-interest/feature/add-docs
-        - paragraph: "Title: Simple interest → Interest with an easy sum"
         - paragraph: "Narrator: aula/george → aula/dora"
         - list:
+          - listitem "Chapter Interest with an easy sum":
+            - text: Interest with an easy sum Changed Heading
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/title-and-narrator/revisions/1/videos/simple-interest/feature/add-docs?at=intro
+            - paragraph: "Heading: Simple interest → Interest with an easy sum"
           - listitem:
             - button "3 chapters unchanged"
   - region "Unchanged":

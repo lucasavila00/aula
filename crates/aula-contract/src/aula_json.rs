@@ -59,7 +59,7 @@ pub struct DeclaredVideo {
     pub local_id: String,
     /// The end of its link on aula-cloud, as written.
     pub link_id: Option<String>,
-    /// Its title: the narrator speaks it on the title card.
+    /// Its title: the card of its intro shows it.
     pub title: String,
     /// The seed that picks the take of each instrument of its music. `None` for `false`: no music.
     #[serde(deserialize_with = "seed")]
@@ -68,6 +68,8 @@ pub struct DeclaredVideo {
     pub theme: Option<String>,
     /// The path of the module of its thumbnail, as written.
     pub thumbnail: String,
+    /// The path of the module of its intro, as written: what comes after its title. `None`: the intro is only the title.
+    pub intro: Option<String>,
     /// The path of the module of each chapter, in order, as written.
     pub chapters: Vec<String>,
 }
@@ -182,8 +184,10 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
         id(format!("{path}/localId"), &video.local_id, &mut problems);
         titles.push((format!("{path}/title"), &video.title));
         let mut chapters: BTreeMap<&str, String> = BTreeMap::new();
-        for (at, chapter) in video.chapters.iter().enumerate() {
-            let path = format!("{path}/chapters/{at}");
+        let intro = video.intro.iter().map(|intro| (format!("{path}/intro"), intro));
+        let own = video.chapters.iter().enumerate();
+        let own = own.map(|(at, chapter)| (format!("{path}/chapters/{at}"), chapter));
+        for (path, chapter) in intro.chain(own) {
             if let Some(first) = chapters.get(chapter.trim_start_matches("./")) {
                 let message =
                     format!("the video {} has the chapter {chapter:?} two times", video.local_id);
@@ -247,7 +251,7 @@ fn at(shown: &str, error: &serde_json::Error, message: String) -> Diagnostic {
 fn bad(place: Location, message: String) -> Diagnostic {
     let languages = NarrationLanguage::ALL.map(|language| format!("\"{}\"", language.tag()));
     Diagnostic::error(message).code("bad-aula-json").at(place).hint(format!(
-        r#"write {EXAMPLE}. "language" is one of {}. The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video"#,
+        r#"write {EXAMPLE}. "language" is one of {}. The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId", "theme" and "intro" of a video"#,
         languages.join(", ")
     ))
 }

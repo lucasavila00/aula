@@ -39,12 +39,8 @@ export default AulaChapter({
       paragraph`entre o pedido e a tela, o agente trabalha em cinco etapas, e cada uma tem o seu resultado.`({
         sources: [METHOD],
       }),
-      say`Este vídeo acompanha o trabalho entre o pedido e a tela.`,
-      show`a pessoa some; o laptop encolhe e vai para a borda direita, o balão com a Lua sai do lugar da pessoa na borda esquerda, e o robô encolhe e vai para o alto, no centro, entre os dois``50%`(
-        moves.openTheGap,
-      ),
       say`O agente trabalha em cinco etapas:`,
-      show`o balão e o laptop saem pelas duas bordas, e o robô fica no alto, no centro``60%`(moves.clearTheRow),
+      show`a pessoa e o laptop somem, e o robô encolhe e vai para o alto, no centro``60%`(moves.clearTheRow),
       say`as fontes,`,
       show`uma página sai do robô para o primeiro lugar da fileira, com o nome Fontes embaixo``80%`(moves.sources),
       say`o plano,`,

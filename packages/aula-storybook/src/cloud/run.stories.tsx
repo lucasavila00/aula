@@ -2,7 +2,7 @@
 // the run of a download.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Run } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import {
@@ -34,11 +34,11 @@ import {
 
 const meta = {
   title: "Cloud/Run",
-  component: Run,
+  component: pages.Run,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Run} name="Run" props={args} http={logHttp(args.run)} />,
-} satisfies Meta<typeof Run>;
+  render: (args) => <PageStory component={pages.Run} name="Run" props={args} http={logHttp(args.run)} />,
+} satisfies Meta<typeof pages.Run>;
 
 export default meta;
 
@@ -50,7 +50,9 @@ export const ManyWarnings: Story = { args: runManyWarnings };
 /** The first group of its warnings. */
 export const WarningsOpen: Story = {
   args: runWarningsOpen,
-  render: (args) => <PageStory component={Run} name="Run" url="/?group=0" props={args} http={logHttp(args.run)} />,
+  render: (args) => (
+    <PageStory component={pages.Run} name="Run" url="/?group=0" props={args} http={logHttp(args.run)} />
+  ),
 };
 /** Errors in four videos, and four warnings. */
 export const FailedInCheck: Story = { args: runFailedInCheck };

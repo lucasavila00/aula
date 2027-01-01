@@ -3,7 +3,7 @@
 // (runs.ts, with code mode on) are the states of its build. changes.stories.tsx has each kind of change. Design is the frame of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Version } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   versionNotBuilt,
@@ -21,11 +21,11 @@ import { realVersionFirst, realVersionLater } from "./real.ts";
 
 const meta = {
   title: "Cloud/Version",
-  component: Version,
+  component: pages.Version,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Version} name="Version" props={args} />,
-} satisfies Meta<typeof Version>;
+  render: (args) => <PageStory component={pages.Version} name="Version" props={args} />,
+} satisfies Meta<typeof pages.Version>;
 
 export default meta;
 

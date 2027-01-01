@@ -232,6 +232,18 @@
           "chapters": [
             "server-voice/two-voices.ts"
           ]
+        },
+        {
+          "localId": "video-intro",
+          "linkId": "TN2Y40itNYrgs2KfW1allw",
+          "title": "A Bank in One Day",
+          "music": false,
+          "thumbnail": "video-intro/thumbnail.ts",
+          "intro": "video-intro/intro.ts",
+          "chapters": [
+            "video-intro/the-vault.ts",
+            "video-intro/the-door.ts"
+          ]
         }
       ]
     },

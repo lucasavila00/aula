@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { ActivityView } from "aula-cloud-client/contract";
-import { Activity } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { activityFrom } from "./activity.ts";
 
@@ -17,7 +17,7 @@ export function ActivityPage({ view, from }: { readonly view: ActivityView; read
   return (
     <PageStory
       key={`${shown.view} ${String(shown.from)}`}
-      component={Activity}
+      component={pages.Activity}
       name="Activity"
       props={{ ...activityFrom(shown.view, shown.from), capabilities: storyCapabilities }}
       url={shown.view === "all" ? "/?view=all" : "/"}

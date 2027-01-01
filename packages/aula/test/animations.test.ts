@@ -6,7 +6,7 @@ import { m } from "../src/index.ts";
 import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { KEY_ERROR, sceneOf } from "./scene.ts";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -24,7 +24,7 @@ async function run(move: (s: m.Scene, log: (line: string) => void) => void): Pro
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
-  const narration = estimateNarration(tested, project, [], 0);
+  const narration = estimateNarration(tested, project, [textOf(project, 0)], 0);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;

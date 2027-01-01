@@ -19,7 +19,7 @@ use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, lock};
 use aula_cloud_store::records::{DraftRow, draft};
-use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
+use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing, chapter_number};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
@@ -417,6 +417,7 @@ pub fn paragraph<'a>(
 
 /// The paragraphs of `video`, in order.
 pub fn paragraphs_of(video: &Said) -> Vec<VideoParagraph> {
+    let ids = || video.video.chapters.iter().map(|chapter| &*chapter.id);
     let paragraph = |(place, text): (Place, String)| {
         let chapter = &video.video.chapters[place.chapter];
         let start = |(voice, starts): (&String, &Starts)| {
@@ -424,7 +425,7 @@ pub fn paragraphs_of(video: &Said) -> Vec<VideoParagraph> {
         };
         VideoParagraph {
             chapter: chapter.id.clone(),
-            chapter_number: place.chapter + 1,
+            chapter_number: chapter_number(ids(), &chapter.id).unwrap_or_default(),
             title: chapter.heading.clone(),
             number: place.number,
             starts: video.voices.iter().map(start).collect(),

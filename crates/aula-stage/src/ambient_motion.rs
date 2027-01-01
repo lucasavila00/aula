@@ -128,15 +128,18 @@ impl AmbientMotion {
     }
 
     /// The view at `amount` of the most (-1 to 1).
-    fn at(&self, amount: f64) -> View {
-        View { zoom: amount * self.zoom, shift: [amount * self.shift[0], amount * self.shift[1]] }
+    fn at(&self, amount: f64) -> AmbientView {
+        AmbientView {
+            zoom: amount * self.zoom,
+            shift: [amount * self.shift[0], amount * self.shift[1]],
+        }
     }
 }
 
 /// What the ambient motion does to the content: `p` goes to `(1 + zoom) p + shift`, in frame units
 /// from the centre of the frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct View {
+pub struct AmbientView {
     /// The scale above 1.
     pub zoom: f64,
     /// The shift, in frame units (y up).
@@ -149,7 +152,7 @@ pub struct Key {
     /// The output frame.
     pub frame: i64,
     /// The view there.
-    pub view: View,
+    pub view: AmbientView,
     /// The ease from this key to the next ([`EASE`], `EASE_OUT` or `EASE_IN`).
     pub ease: [f64; 4],
 }
@@ -171,7 +174,7 @@ pub(crate) fn keys(ambient_motion: &AmbientMotion, end: i64, fps: f64) -> Vec<Ke
         Shape::Pulse => {
             for k in 0.. {
                 let at = clock.frames(k as f64 * half);
-                let view = if k % 2 == 0 { View::default() } else { ambient_motion.at(1.0) };
+                let view = if k % 2 == 0 { AmbientView::default() } else { ambient_motion.at(1.0) };
                 keys.push(Key { frame: at, view, ease: EASE });
                 if at >= end {
                     break;
@@ -182,7 +185,7 @@ pub(crate) fn keys(ambient_motion: &AmbientMotion, end: i64, fps: f64) -> Vec<Ke
             // From rest to the first side on a half cosine, then a key at each quarter: the
             // side, rest, the other side, rest.
             let start = clock.frames(ambient_motion.start());
-            keys.push(Key { frame: 0, view: View::default(), ease: EASE });
+            keys.push(Key { frame: 0, view: AmbientView::default(), ease: EASE });
             for k in 0.. {
                 let at = start + clock.frames(k as f64 * half / 2.0);
                 let (amount, ease) = match k % 4 {
@@ -239,7 +242,7 @@ mod tests {
 
     /// The views at the most of a motion: one for a pulse, the two sides for a sway, none
     /// for an ambient motion with no motion.
-    fn most(m: &AmbientMotion) -> Vec<View> {
+    fn most(m: &AmbientMotion) -> Vec<AmbientView> {
         match m.shape {
             Shape::Still => vec![],
             Shape::Pulse => vec![m.at(1.0)],
@@ -249,11 +252,11 @@ mod tests {
 
     /// The view of `ambient_motion`, `seconds` after the chapter starts: the exact curve that
     /// the keys of [`keys`] follow.
-    fn pulse(ambient_motion: &AmbientMotion, seconds: f64) -> View {
+    fn pulse(ambient_motion: &AmbientMotion, seconds: f64) -> AmbientView {
         let phase = 2.0 * PI * seconds / ambient_motion.period;
         let start = ambient_motion.start();
         match ambient_motion.shape {
-            Shape::Still => View::default(),
+            Shape::Still => AmbientView::default(),
             Shape::Pulse => ambient_motion.at((1.0 - phase.cos()) / 2.0),
             Shape::Sway if seconds < start => {
                 ambient_motion.at((1.0 - (PI * seconds / start).cos()) / 2.0)
@@ -265,9 +268,9 @@ mod tests {
     }
 
     /// The view at share `e` of the way from one view to another.
-    fn lerp(from: &View, to: &View, e: f64) -> View {
+    fn lerp(from: &AmbientView, to: &AmbientView, e: f64) -> AmbientView {
         let mix = |a: f64, b: f64| a + (b - a) * e;
-        View {
+        AmbientView {
             zoom: mix(from.zoom, to.zoom),
             shift: [mix(from.shift[0], to.shift[0]), mix(from.shift[1], to.shift[1])],
         }
@@ -275,8 +278,8 @@ mod tests {
 
     /// The view of the ambient motion of `keys` at output frame `frame` (not always whole), as a player
     /// draws it.
-    fn view_at(keys: &[Key], frame: f64) -> View {
-        let Some(first) = keys.first() else { return View::default() };
+    fn view_at(keys: &[Key], frame: f64) -> AmbientView {
+        let Some(first) = keys.first() else { return AmbientView::default() };
         if frame <= first.frame as f64 {
             return first.view;
         }
@@ -294,11 +297,11 @@ mod tests {
     /// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
     /// quarter of a frame of two minutes at 60 fps (full cycles of a pulse, and both sides of a
     /// sway), and the view of each key and of each most.
-    fn reach(ambient_motion: &AmbientMotion) -> Vec<View> {
+    fn reach(ambient_motion: &AmbientMotion) -> Vec<AmbientView> {
         let fps = 60.0;
         let end = (120.0 * fps) as i64;
         let keys = keys(ambient_motion, end, fps);
-        let mut views = vec![View::default()];
+        let mut views = vec![AmbientView::default()];
         views.extend(most(ambient_motion));
         views.extend(keys.iter().map(|k| k.view));
         for q in 0..=end * 4 {
@@ -347,12 +350,12 @@ mod tests {
     }
 
     /// Where ambient motion view `view` puts point `p`: `(1 + zoom) p + shift`.
-    fn apply(view: &View, p: [f64; 2]) -> [f64; 2] {
+    fn apply(view: &AmbientView, p: [f64; 2]) -> [f64; 2] {
         [(1.0 + view.zoom) * p[0] + view.shift[0], (1.0 + view.zoom) * p[1] + view.shift[1]]
     }
 
     /// The sum of the differences of two views.
-    fn gap(a: View, b: View) -> f64 {
+    fn gap(a: AmbientView, b: AmbientView) -> f64 {
         (a.zoom - b.zoom).abs() + (a.shift[0] - b.shift[0]).abs() + (a.shift[1] - b.shift[1]).abs()
     }
 
@@ -391,7 +394,7 @@ mod tests {
         let end = (150.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
-            assert_eq!((keys[0].frame, keys[0].view), (0, View::default()), "{}", m.name);
+            assert_eq!((keys[0].frame, keys[0].view), (0, AmbientView::default()), "{}", m.name);
             for q in 0..=end * 4 {
                 let frame = q as f64 / 4.0;
                 let drawn = view_at(&keys, frame);
@@ -441,11 +444,11 @@ mod tests {
     fn each_ambient_motion_starts_at_rest_with_no_speed() {
         for m in moving() {
             let keys = keys(m, 600, FPS);
-            assert_eq!(view_at(&keys, 0.0), View::default(), "{}", m.name);
+            assert_eq!(view_at(&keys, 0.0), AmbientView::default(), "{}", m.name);
             // A quarter of a frame after the start, the ambient motion has moved by almost nothing.
-            let moved = gap(view_at(&keys, 0.25), View::default());
+            let moved = gap(view_at(&keys, 0.25), AmbientView::default());
             assert!(moved <= 1e-5 * range(m), "{}: {moved}", m.name);
-            let exact = gap(pulse(m, 0.25 / FPS), View::default());
+            let exact = gap(pulse(m, 0.25 / FPS), AmbientView::default());
             assert!(exact <= 1e-5 * range(m), "{}: {exact}", m.name);
         }
     }
@@ -527,7 +530,7 @@ mod tests {
 
     /// The views that a player draws for each ambient motion, at each quarter of a frame of a chapter of
     /// 20 s and of 120 s (both sides of a sway).
-    fn every_view(m: &AmbientMotion) -> Vec<View> {
+    fn every_view(m: &AmbientMotion) -> Vec<AmbientView> {
         let mut all = vec![];
         for seconds in [20.0, 120.0] {
             let end = (seconds * FPS) as i64;
@@ -558,7 +561,7 @@ mod tests {
         let [mx, my] = SAFE_AREA.margin;
         assert!(mx > 0.0 && my > 0.0);
         let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
-        let views: Vec<View> = AMBIENT_MOTIONS.iter().flat_map(every_view).collect();
+        let views: Vec<AmbientView> = AMBIENT_MOTIONS.iter().flat_map(every_view).collect();
         let out = |p: [f64; 2]| {
             views.iter().any(|v| {
                 let [x, y] = apply(v, p);

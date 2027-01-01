@@ -43,7 +43,7 @@
 //! | Concept | Why it is here | The same in |
 //! | --- | --- | --- |
 //! | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
-//! | `Spoken` | A written word, or a group of them (`R$ 20`), and its words | |
+//! | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
 //! | `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
 //! | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 //! | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
@@ -234,7 +234,7 @@ pub enum Language {
 
 /// A written word, or a group of them such as `R$ 20`, and its words.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Spoken {
+pub struct SpokenForm {
     /// Its place in the text, in bytes.
     pub written: Range<usize>,
     /// Its words, with the marks of the sentence around them.
@@ -264,7 +264,7 @@ pub fn text_to_words(
     text: &str,
     language: Language,
     given: &[Range<usize>],
-) -> Result<Vec<Spoken>, Vec<Unclear>> {
+) -> Result<Vec<SpokenForm>, Vec<Unclear>> {
     let table = Table::of(language);
     let mut places = vec![];
     let mut written = vec![];
@@ -293,7 +293,7 @@ pub fn text_to_words(
             count = answer.count;
             let place = places[at].start..places[at + count - 1].end;
             match answer.words {
-                Ok(words) => spoken.push(Spoken { written: place, words }),
+                Ok(words) => spoken.push(SpokenForm { written: place, words }),
                 Err(Why { reason, fix }) => {
                     let from = place.start + text[place.clone()].len()
                         - text[place.clone()].trim_start_matches(|c| OPENING.contains(c)).len();

@@ -13,7 +13,7 @@
 // (run-storage.ts).
 
 /** The lazies of one scope. Close it with `await using`. */
-export interface LazyScope extends AsyncDisposable {
+interface LazyScope extends AsyncDisposable {
   /** One promise, made on the first call. */
   async<T>(make: () => Promise<T>): () => Promise<T>;
   /** One promise for each key: a `string`, a `number` or a `symbol`. */

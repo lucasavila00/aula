@@ -29,7 +29,7 @@ Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 | Concept | Why it is here |
 | --- | --- |
 | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
-| `picture`, with `Commands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
+| `picture`, with `CaptionCommands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
 | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
 

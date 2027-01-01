@@ -65,8 +65,9 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
     await setImmediate();
     memory.push(getEngine(tested).memoryBytes());
   });
-  expect(memory).toHaveLength(20);
-  const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
+  // The intro is the first one.
+  expect(memory).toHaveLength(21);
+  const [second, last] = [memory[2] ?? 0, memory[20] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);
 });
 

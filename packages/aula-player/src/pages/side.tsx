@@ -155,7 +155,7 @@ interface ChapterRow {
   readonly control: ReactElement;
 }
 
-/** The list of the chapters: the number of each (the number of its card: the title card is 0), its
+/** The list of the chapters: the number of each (the number of its card: the intro is 0), its
  * title and its start. The row at `current` is the current one, and `currentRef` gets it. */
 function ChapterList({
   label,

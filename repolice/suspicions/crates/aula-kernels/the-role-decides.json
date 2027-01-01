@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "02563212911c377f0cb6bc717ad61bce0e36ed91",
+  "places": [
+    {
+      "file": "src/transformer.rs",
+      "line": 38,
+      "code": "pub fn tensors(self, prefix: &str, layers: usize, add: &mut dyn FnMut(String, &[usize])) {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "The kernel crate's kind is loops on slices of float32 numbers and the safetensors reader, while `README.md` puts `Know which tensor is which part of a model` under `What it does not do` for `aula-voice-tts` and `aula-voice-g2p`, and `What it refuses` names `The name of a tensor, and a layer that only one model has.` `Shape::tensors` formats the names and shapes of each block's tensors (`{p}.norm1.weight`, `{p}.attention.qkv.weight`, `{p}.depthwise.weight`, ...), so it gives model tensor names that no loop on slices has. Only the model crates use it: `crates/aula-voice-tts/src/weights.rs` lines 99, 104, 108, 145 and 146, and `crates/aula-voice-g2p/src/neural.rs` lines 469 and 470; no file of `aula-kernels` calls it."
+    }
+  ]
+}

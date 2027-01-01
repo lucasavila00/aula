@@ -3,18 +3,18 @@
 // the same page.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Error } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { errorConflict, errorNoPerson, errorNotFound, errorUnexpected } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Error",
-  component: Error,
+  component: pages.Error,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Error} name="Error" props={args} />,
-} satisfies Meta<typeof Error>;
+  render: (args) => <PageStory component={pages.Error} name="Error" props={args} />,
+} satisfies Meta<typeof pages.Error>;
 
 export default meta;
 

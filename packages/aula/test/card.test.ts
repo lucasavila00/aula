@@ -7,7 +7,7 @@ import { readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration, readScene } from "aula-engine";
 
 import { LAYER } from "./scene.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, textOf } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -48,7 +48,7 @@ test("the card fades out before the first word, and a logo in screen space stays
   });
   const read = readChapter(project, 1, {}).value;
   if (read == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, project, [read], 1);
+  const narration = estimateNarration(tested, project, [textOf(project, 0), read], 1);
   const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   if (drawn.value?.scene == null) throw new Error("the chapter did not draw");

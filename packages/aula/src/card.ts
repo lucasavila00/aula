@@ -1,5 +1,5 @@
 // The chapter card: the default `card` of a project (`card`). While the heading is spoken, or for 1.4 seconds when nobody speaks it, the
-// heading is big in the middle, with "Chapter 2" above it. Then the card fades out. The title card
+// heading is big in the middle, with "Chapter 2" above it. Then the card fades out. The card of the intro
 // (chapter 0) has only the title.
 //
 // The engine gives the times of the heading cue (`Heading`); all the layout and the motion are
@@ -62,8 +62,8 @@ export function chapterCard(title: string, kicker: string, { picture: theme }: T
 
 /** The default card: on the first word of the heading cue the kicker fades in, then the heading
  * (0.8 seconds in all). 0.3 seconds after the cue ends, the card fades out (0.7 seconds), and
- * nothing stays. The title card starts to go after 0.1 seconds: its speech has 0.2 seconds of silence at its end, so the card is
- * gone 1 second after the last sound, at the end of its chapter. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
+ * nothing stays. The card of the intro starts to go after 0.1 seconds: its speech has 0.2 seconds of silence at its end, so the card is
+ * gone 1 second after the last sound, at the end of the intro or when its first paragraph starts. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
  * `engine.ts`, before this module runs. */
 export function card(s: Scene, heading: Heading): void {
   const kicker = heading.chapter > 0 ? `${CHAPTER[heading.language]} ${String(heading.chapter)}` : "";

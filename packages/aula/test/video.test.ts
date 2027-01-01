@@ -120,15 +120,15 @@ test("a pause that is below the smallest one or not a finite number is pause-inv
   }
 });
 
-test("an id is lowercase letters and digits in words joined by one -, for a chapter; a chapter is not title", async () => {
+test("an id is lowercase letters and digits in words joined by one -, for a chapter; a chapter is not intro", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>
     AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [] }),
   ).toThrow("AulaChapter: the id");
-  const title = runUserCode(() =>
-    AulaChapter({ id: "title", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
+  const intro = runUserCode(() =>
+    AulaChapter({ id: "intro", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
   );
-  const thrown = title._tag === "Left" ? title.left : undefined;
+  const thrown = intro._tag === "Left" ? intro.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(tested, thrown, "", {
     frames: (made: Error) => stackFrames(tested, made),
@@ -136,7 +136,7 @@ test("an id is lowercase letters and digits in words joined by one -, for a chap
     exists: () => true,
   });
   expect(diagnostic.code).toBe("id-invalid");
-  expect(diagnostic.message).toBe('AulaChapter: the id "title" is the name of the title card');
+  expect(diagnostic.message).toBe('AulaChapter: the id "intro" is the name of chapter 0');
 });
 
 test("a chapter has no field but its own: `rows` is not accepted (#1419)", async () => {
@@ -145,21 +145,21 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
     Reflect.apply(AulaChapter, undefined, [
       { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [], rows: () => [] },
     ]),
-  ).toThrow("AulaChapter: a chapter has no field rows");
+  ).toThrow("AulaChapter: no field rows");
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
       { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", bogus: true },
     ]),
-  ).toThrow("AulaChapter: a chapter has no field bogus");
+  ).toThrow("AulaChapter: no field bogus");
 });
 
 test("a chapter with no metaphor or no timeline, or with a bad one, is an error that names the field (#2730)", async () => {
   await using _run = await videoRun(await pageEngine());
   const fields = { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline };
   const chapter = (more: object) => () => Reflect.apply(AulaChapter, undefined, [{ ...fields, ...more }]);
-  expect(chapter({ metaphor: undefined })).toThrow("AulaChapter: the chapter has no metaphor");
+  expect(chapter({ metaphor: undefined })).toThrow("AulaChapter: there is no metaphor");
   expect(chapter({ metaphor: 3 })).toThrow("AulaChapter: the metaphor is not a string");
-  expect(chapter({ timeline: undefined })).toThrow("AulaChapter: the chapter has no timeline");
+  expect(chapter({ timeline: undefined })).toThrow("AulaChapter: there is no timeline");
   expect(chapter({ timeline: [] })).toThrow("AulaChapter: the timeline is not a function");
 });
 
@@ -194,11 +194,11 @@ test("resolveChapters loads only the chapters that it is asked for; a chapter th
   };
   const fourth = await resolveChapters(video, [4]);
   expect(called).toEqual([4]);
-  expect(fourth.chapters.map((c) => c.id)).toEqual(["1", "2", "3", "c4"]);
-  expect([...fourth.unloaded]).toEqual([1, 2, 3]);
+  expect(fourth.chapters.map((c) => c.id)).toEqual(["intro", "1", "2", "3", "c4"]);
+  expect([...fourth.unloaded]).toEqual([0, 1, 2, 3]);
   const all = await resolveChapters(video);
-  expect(all.chapters.map((c) => c.id)).toEqual(["c1", "2", "3", "c4"]);
+  expect(all.chapters.map((c) => c.id)).toEqual(["intro", "c1", "2", "3", "c4"]);
   expect([...all.unloaded]).toEqual([2, 3]);
-  expect(() => all.chapters[1]?.timeline()).toThrow(broken);
-  expect(() => all.chapters[2]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
+  expect(() => all.chapters[2]?.timeline()).toThrow(broken);
+  expect(() => all.chapters[3]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
 });

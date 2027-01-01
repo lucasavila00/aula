@@ -1,26 +1,24 @@
-// The list of the slides of a video, and the move between two of them. A slide is the title card (`c0`), a chapter card
-// (`c<n>`) or a paragraph (`c<n>p<m>`). The last one is the end screen (`end`), when something comes after the video.
+// The list of the slides of a video, and the move between two of them. A slide is the card of a chapter (`c<n>`: `c0`
+// is the title) or a paragraph (`c<n>p<m>`). The last one is the end screen (`end`), when something comes after the video.
 
 import type { SideState } from "./shell.ts";
 
 /** The id of the slide of the end screen (pages/end-screen.tsx). */
 export const END_SLIDE = "end";
 
-/** One slide of a video: its id, its timeline chapter (0 is the title card), and
- * its paragraph in the chapter (null: the title or chapter card). */
+/** One slide of a video: its id, its chapter (0 is the intro), and
+ * its paragraph in the chapter (null: the card). */
 export interface SlideRef {
   id: string;
   chapter: number;
   paragraph: number | null | undefined;
 }
 
-/** The slides of a video, in order: the title slide, then for each chapter its card slide
- * and one slide for each paragraph. `paragraphs` counts the paragraphs of each timeline
- * chapter (the title card first, with none). */
+/** The slides of a video, in order: for each chapter its card slide and one slide for each paragraph. `paragraphs` counts
+ * the paragraphs of each chapter (the intro first). */
 function slideRefs(paragraphs: readonly number[]): SlideRef[] {
-  const slides: SlideRef[] = [{ id: "c0", chapter: 0, paragraph: null }];
+  const slides: SlideRef[] = [];
   paragraphs.forEach((count, chapter) => {
-    if (chapter === 0) return;
     slides.push({ id: `c${String(chapter)}`, chapter, paragraph: null });
     for (let p = 0; p < count; p++) {
       slides.push({ id: `c${String(chapter)}p${String(p + 1)}`, chapter, paragraph: p });

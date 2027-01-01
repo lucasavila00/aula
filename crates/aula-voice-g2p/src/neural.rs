@@ -8,7 +8,7 @@
 //!    file. A word whose phonemes the caller gives ([`Given`]) has them: the model still reads
 //!    the letters of the written word, so the words around it keep their context. A space of the text
 //!    beside it is always in the phonemes.
-//! 4. The slots also say which word of the text each phoneme comes from ([`Reading::words`]): a voice can have a model
+//! 4. The slots also say which word of the text each phoneme comes from ([`TextReading::words`]): a voice can have a model
 //!    that knows the words.
 //! 5. A word that the training does not have, or whose phonemes the model is not sure of, is a
 //!    [`Guess`]: its phonemes are often wrong.
@@ -57,7 +57,7 @@ const MAX_SLOTS: usize = 4096;
 
 /// A sentence is too large for the work space of the model. It has more phonemes than a voice speaks in one call too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TooLarge;
+pub struct SentenceTooLarge;
 
 /// How many symbols a character can give, as the model was trained: "7" is "seven", "W" is
 /// "double-u", and a point can be " dot " and the names of the letters after it.
@@ -214,12 +214,12 @@ fn has_words(text: &str) -> bool {
 }
 
 /// The reading of a text that has only marks.
-fn marks(text: &str, language: Language) -> Reading {
+fn marks(text: &str, language: Language) -> TextReading {
     let mut marks = clean(text);
     // A hyphen is only between two words.
     marks.retain(|c| c != '-' && is_mark(language, c));
     let words = marks.chars().map(|_| 0).collect();
-    Reading { phonemes: marks, words, ..Reading::default() }
+    TextReading { phonemes: marks, words, ..TextReading::default() }
 }
 
 /// The texts that the model of `language` gets for `text`, with no lexicon: its words, with one way to write each mark,
@@ -279,7 +279,7 @@ pub struct Guess {
 
 /// What the G2P reads for a text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Reading {
+pub struct TextReading {
     /// The phonemes of the text.
     pub phonemes: String,
     /// The text that the model read: its words, its marks and its hyphens, each with one space before the next one.
@@ -399,7 +399,7 @@ struct Model {
     tensors: Vec<Vec<f32>>,
     /// The reading of each sentence of the run: the checks, the clock and the voice read the same
     /// texts.
-    kept: Mutex<HashMap<(Vec<char>, Vec<Placed>), Reading>>,
+    kept: Mutex<HashMap<(Vec<char>, Vec<Placed>), TextReading>>,
 }
 
 impl NeuralG2p {
@@ -534,11 +534,11 @@ impl NeuralG2p {
 
     /// The phonemes of `text`, and its words whose phonemes can be wrong. A word of `given`, which is in the order of the
     /// text, has the phonemes of it. A text with no letter, no digit and no given word has only its marks.
-    pub fn read(&mut self, text: &str, given: &[Given]) -> Result<Reading, TooLarge> {
+    pub fn read(&mut self, text: &str, given: &[Given]) -> Result<TextReading, SentenceTooLarge> {
         if !has_words(text) && given.is_empty() {
             return Ok(marks(text, self.model.language));
         }
-        let mut out = Reading::default();
+        let mut out = TextReading::default();
         for key in cut(text, given, self.model.language) {
             let kept = self.model.kept().get(&key).cloned();
             let reading = if let Some(kept) = kept {
@@ -566,9 +566,13 @@ impl NeuralG2p {
 
     /// The reading of the characters of one sentence, with the given phonemes of some of its
     /// characters: `[first, last)` of each.
-    fn sentence(&mut self, chars: &[char], given: &[Placed]) -> Result<Reading, TooLarge> {
+    fn sentence(
+        &mut self,
+        chars: &[char],
+        given: &[Placed],
+    ) -> Result<TextReading, SentenceTooLarge> {
         if chars.is_empty() {
-            return Ok(Reading::default());
+            return Ok(TextReading::default());
         }
         self.infer(chars)?;
         let mut choices: Vec<Choice> = given
@@ -599,20 +603,20 @@ impl NeuralG2p {
 
     /// One inference alone, for the test of its allocations.
     #[cfg(feature = "test-support")]
-    pub fn inference(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
+    pub fn inference(&mut self, chars: &[char]) -> Result<&[f32], SentenceTooLarge> {
         self.infer(chars)
     }
 
     /// One inference: the log chance of each symbol in each slot of the sentence `chars`, in the work
     /// space. It allocates nothing. A sentence with too many slots for the work space is an error.
-    fn infer(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
+    fn infer(&mut self, chars: &[char]) -> Result<&[f32], SentenceTooLarge> {
         let model = &*self.model;
         let Work { stack: work, ids, edges, x, hidden, scores, .. } = &mut self.work;
         let id = |c: &char| model.characters.get(c).copied().unwrap_or(BLANK);
         let width = |c: &char| if id(c) == BLANK { 1 } else { slots(*c) };
         let total: usize = chars.iter().map(width).sum();
         if total > MAX_SLOTS {
-            return Err(TooLarge);
+            return Err(SentenceTooLarge);
         }
         ids.clear();
         ids.extend(chars.iter().map(id));
@@ -648,7 +652,7 @@ impl NeuralG2p {
 }
 
 impl Model {
-    fn kept(&self) -> MutexGuard<'_, HashMap<(Vec<char>, Vec<Placed>), Reading>> {
+    fn kept(&self) -> MutexGuard<'_, HashMap<(Vec<char>, Vec<Placed>), TextReading>> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -705,7 +709,7 @@ impl Model {
         edges: &[usize],
         scores: &[f32],
         choices: &[Choice],
-    ) -> Reading {
+    ) -> TextReading {
         let n = self.symbols.len() + 1;
         let best: Vec<usize> = scores
             .chunks_exact(n)
@@ -836,7 +840,7 @@ impl Model {
             }
         }
         let (text, words) = out.words(chars, edges);
-        Reading { phonemes: out.text, text, words, guesses }
+        TextReading { phonemes: out.text, text, words, guesses }
     }
 }
 
@@ -869,7 +873,7 @@ impl Phonemes {
         }
     }
 
-    /// `Reading::text` and `Reading::words` of the sentence `chars`, whose character i has the slots from `edges[i]` to
+    /// `TextReading::text` and `TextReading::words` of the sentence `chars`, whose character i has the slots from `edges[i]` to
     /// `edges[i + 1]`. A word of the phonemes has the word of the text that has most of its slots. A mark or a hyphen has
     /// the same one of the text, near its slots.
     fn words(&self, chars: &[char], edges: &[usize]) -> (String, Vec<u32>) {

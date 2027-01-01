@@ -11,7 +11,7 @@ const THUMBNAIL: &str = "thumbnail";
 /// One job of `aula preview`.
 #[derive(Clone, Debug)]
 pub struct PreviewJob {
-    /// The index of the chapter: 0 is the title card.
+    /// The index of the chapter: 0 is the intro.
     pub chapter: u32,
     /// The folder of its pictures.
     pub folder: String,
@@ -80,7 +80,7 @@ pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), 
 }
 
 /// The jobs of `aula preview`: each of `targets` with its folder and the cue of its paragraph. `names` has the name of each
-/// chapter, the title card first, and `text` gives the text of a chapter.
+/// chapter, the intro first, and `text` gives the text of a chapter.
 ///
 /// # Errors
 ///
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(plan(&["thumbnail", "0"]), ((vec![(0, None)], Some(vec![0])), true));
         assert_eq!(plan(&["1"]), ((vec![(1, None)], Some(vec![1])), false));
         assert!(preview_targets(2, &given(&["x:3"])).is_err());
-        assert!(preview_targets(2, &given(&["1", "0:14"])).is_err());
+        assert!(preview_targets(2, &given(&["1", "3:14"])).is_err());
     }
 
     #[test]

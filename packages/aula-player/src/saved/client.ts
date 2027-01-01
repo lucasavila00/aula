@@ -36,10 +36,10 @@ export interface Videos {
   speed(speed: number): void;
   /** The mix of the music of the viewer (#1115). */
   mix(mix: BedMix): void;
-  /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card) of the video
+  /** The still of paragraph `paragraph` of chapter `chapter` (0: the intro) of the video
    * `name`, for its article (#1265). */
   still(name: string, chapter: number, paragraph: number): Promise<ParagraphStill>;
-  /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
+  /** What the page shows of the slides of timeline chapter `chapter` (0: the intro) of
    * the video `name`, for its slides page (#1262), under `key` in the render task. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
   /** The thumbnail `thumbnail` of the next video, whose files are in the folder `files`, `width` pixels wide.

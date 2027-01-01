@@ -148,37 +148,29 @@ fn chapter_fingerprint(chapter: &DrawnChapter, clips: &[ClipHash], card: Option<
     format!("{:x}", hash.finalize())
 }
 
-/// The head of a video: the SHA-256 of its manifest data (its title, description, narrator,
-/// language, notice, captions and music), the scene and the narration script of its title card and
-/// the scene of its thumbnail.
+/// The head of a video: the SHA-256 of its manifest data (its description, narrator,
+/// language, notice, captions and music) and the scene of its thumbnail. Its title is the heading of its intro.
 fn head_fingerprint(v: &CheckedSnapshot, thumbnail: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"head");
-    hash_str(&mut hash, &v.checked.title);
     hash_opt_str(&mut hash, v.description.as_deref());
     hash_str(&mut hash, &v.look.narrator);
     hash_str(&mut hash, v.language.tag());
     hash_opt_str(&mut hash, v.look.notice.as_deref());
     hash_captions(&mut hash, v.look.captions);
     hash_music(&mut hash, v.look.music.as_ref());
-    hash_bytes(&mut hash, &v.title_card);
-    hash_script(&mut hash, &v.title_script);
     hash_bytes(&mut hash, thumbnail);
     format!("{:x}", hash.finalize())
 }
 
-/// The hash of each setting of a video. The title is not one: the hash of the default title card does not have it.
-fn settings(v: &CheckedSnapshot, card: Option<&[u8]>) -> SiteSettings {
+/// The hash of each setting of a video.
+fn settings(v: &CheckedSnapshot) -> SiteSettings {
     let hash_of = |add: &dyn Fn(&mut Sha256)| {
         let mut hash = Sha256::new();
         add(&mut hash);
         format!("{:x}", hash.finalize())
     };
     SiteSettings {
-        // The title card has no move.
-        title_card: hash_of(&|hash| {
-            hash_carded(hash, &v.title_card, card, f64::MAX, Hashed::Picture);
-        }),
         music: hash_of(&|hash| hash_music(hash, v.look.music.as_ref())),
         captions: hash_of(&|hash| hash_captions(hash, v.look.captions)),
     }
@@ -221,15 +213,16 @@ impl CheckedSnapshot {
         hashes: &[Vec<ClipHash>],
     ) -> (SnapshotVideo, SiteSettings) {
         let chapters = self.checked.chapters.iter().zip(&self.chapters).zip(hashes);
-        let of_chapter = card.map(|card| &*card.chapter);
+        let card_of =
+            |number: u32| card.map(|card| if number == 0 { &*card.intro } else { &*card.chapter });
         let video = SnapshotVideo {
             id: self.checked.local_id.clone(),
             title: self.checked.title.clone(),
             head: head_fingerprint(self, thumbnail),
             chapters: chapters
-                .map(|((c, chapter), clips)| snapshot_chapter(c, chapter, clips, of_chapter))
+                .map(|((c, chapter), clips)| snapshot_chapter(c, chapter, clips, card_of(c.number)))
                 .collect(),
         };
-        (video, settings(self, card.map(|card| &*card.title)))
+        (video, settings(self))
     }
 }

@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "4f7f5289337a80c540638d38a912f8d4c8f7fe02",
+  "places": [
+    {
+      "file": "package.json",
+      "line": 27,
+      "code": "    \"./npm-licenses\": \"./scripts/npm-licenses.ts\"",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "aula-ui is a design system, but its README says \"It also has the parts of a build that each of these pages has in the same way\"; this export and its neighbour exports give build functions to other packages: \"./stylesheet\" (line 23: stylesheet, earlyStyles), \"./browsers\" (line 25: BROWSERS, BROWSER_TARGETS) and \"./npm-licenses\" (inlinedPackages). They belong in a package for builds, not a design system. Files that use them: stylesheet by packages/aula-homepage/build.ts, packages/aula-cloud-client/classes.ts, packages/aula-cloud-client/scripts/build.ts, packages/aula-cloud-client/vite.config.ts, packages/aula-player/classes.ts, packages/aula-player/vite.ts and packages/aula-storybook/vite.config.ts; BROWSERS/BROWSER_TARGETS by packages/aula-player/vite.ts, packages/aula-voice/scripts/bundle.ts and packages/dev-scripts/check-bundles.ts; inlinedPackages by packages/aula-cli/scripts/program-licenses.ts and packages/aula-cloud-client/scripts/licenses.ts."
+    }
+  ]
+}

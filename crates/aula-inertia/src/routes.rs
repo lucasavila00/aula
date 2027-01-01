@@ -209,12 +209,12 @@ macro_rules! routes {
                 $crate::routes! { @refused $name
                     $(query: $query)? $(-> $props)? $(max_body: $max_body)? }
                 #[doc = concat!("`", $path, "`")]
-                pub const $name: $crate::Action<
+                pub const $name: $crate::PageAction<
                     $crate::routes!(@type $($params)?),
                     $crate::routes!(@required $name, "`(body: …)`" $(, $body)?),
                     who::$who,
                 > =
-                    $crate::Action::new($path, who::$who $(($needs))?);
+                    $crate::PageAction::new($path, who::$who $(($needs))?);
             }
             {
                 $crate::routes! { @refused $name $(query: $query)? $(body: $body)? $(-> $props)? }

@@ -126,10 +126,28 @@ pub fn file_name(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+/// The id of the intro of a video, which is its chapter 0: the title, and then the hook. No other chapter can have it.
+pub const INTRO: &str = "intro";
+
+/// The number of the chapter `id` of a video whose chapters have `ids`: the intro is 0, and the others count from 1. `None`:
+/// the video does not have it.
+pub fn chapter_number<'a>(ids: impl IntoIterator<Item = &'a str>, id: &str) -> Option<usize> {
+    let mut number = 0;
+    ids.into_iter().find_map(|one| {
+        number += usize::from(one != INTRO);
+        (one == id).then_some(if one == INTRO { 0 } else { number })
+    })
+}
+
+/// How many chapters a video whose chapters have `ids` has, for a person: the intro is not one of them.
+pub fn chapter_count<'a>(ids: impl IntoIterator<Item = &'a str>) -> usize {
+    ids.into_iter().filter(|id| *id != INTRO).count()
+}
+
 /// When the parts of a video start with one voice, in seconds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct Starts {
-    /// The start of each chapter. The title card is before the first one.
+    /// The start of each chapter. The first one is the intro.
     pub chapters: Vec<f64>,
     /// For each chapter: the start of each paragraph.
     pub paragraphs: Vec<Vec<f64>>,
@@ -177,7 +195,7 @@ pub struct VideoTimes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub music: Option<VideoMusic>,
-    /// Each chapter of the video, in order. The first one is the title card.
+    /// Each chapter of the video, in order. The first one is the intro.
     pub chapters: Vec<ChapterTimes>,
 }
 
@@ -236,7 +254,7 @@ pub enum CaptionColors {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterTimes {
-    /// Its title.
+    /// Its heading. That of the intro is the title of the video.
     pub title: String,
     /// The number of its samples: the narration and each wait for the picture. The next chapter starts after them.
     pub samples: u32,
@@ -252,9 +270,9 @@ pub struct ChapterTimes {
     pub background: String,
     /// The second of the scene that shows the card of the chapter.
     pub card_seconds: f64,
-    /// Its paragraphs. The title card has none.
+    /// Its paragraphs. An intro that is only the title has none.
     pub paragraphs: Vec<ParagraphTimes>,
-    /// The scene of the texts of its slides. The title card has none.
+    /// The scene of the texts of its slides. None when it has no paragraph.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub slide_texts: Option<SavedScene>,
@@ -539,7 +557,7 @@ pub struct SiteVideo {
     pub voices: Vec<String>,
     /// The name of its picture in [`FILES`].
     pub picture: String,
-    /// Its chapters, in order.
+    /// Its chapters, in order. The first one is the intro ([`INTRO`]).
     pub chapters: Vec<SiteChapter>,
     /// The name of what it says and shows, in [`TEXTS`]. When it is the same in two builds, the video did not change.
     pub text: String,
@@ -560,8 +578,6 @@ pub struct SiteVideo {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSettings {
-    /// That of its title card, without its title when the card is the default one.
-    pub title_card: String,
     /// That of its music.
     pub music: String,
     /// That of its captions.
@@ -610,7 +626,7 @@ pub struct Finding {
     /// The `localId` of the video. `null`: it is of the project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
-    /// The number of the chapter; the title card is 0. `null`: it is of the video or of the project.
+    /// The number of the chapter; the intro is 0. `null`: it is of the video or of the project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter_number: Option<u32>,
     /// What is wrong.
@@ -727,9 +743,9 @@ pub struct SnapshotVideo {
     pub id: String,
     /// Its title.
     pub title: String,
-    /// The hash of what is not in a chapter: its title card, its thumbnail and its settings.
+    /// The hash of what is not in a chapter: its thumbnail and its settings.
     pub head: String,
-    /// Each chapter.
+    /// Each chapter. The first one is the intro ([`INTRO`]).
     pub chapters: Vec<SnapshotChapter>,
 }
 
@@ -971,7 +987,7 @@ pub enum ShownView {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Paragraph {
-    /// The number of its chapter. The first is 1: the title card is 0, and it has no paragraph.
+    /// The number of its chapter. The intro is 0.
     pub chapter_number: u32,
     /// Its number in the chapter. The first is 1.
     pub number: u32,
@@ -1011,7 +1027,7 @@ pub enum PageMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
         chapter: Option<String>,
-        /// The number of the chapter. The first is 1, and the title card is 0.
+        /// The number of the chapter. The intro is 0.
         #[serde(default, rename = "chapterNumber", skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
         chapter_number: Option<u32>,

@@ -14,7 +14,7 @@ use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::{iso, time_of};
-use aula_contract::SiteVideo;
+use aula_contract::{SiteChapter, SiteVideo, chapter_count, chapter_number};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
@@ -287,6 +287,11 @@ impl Server {
     }
 }
 
+/// The number of the chapter `id` of `chapters`, which have it.
+pub fn number_in(chapters: &[SiteChapter], id: &str) -> usize {
+    chapter_number(chapters.iter().map(|chapter| &*chapter.id), id).unwrap_or_default()
+}
+
 /// The videos of the build `passed` of `project`, for the tab Videos. `link` gives the link of a video.
 pub fn tab_videos(
     project: &Project,
@@ -297,6 +302,7 @@ pub fn tab_videos(
         let link = link(&video.id);
         let chapters = video.chapters.iter().map(|chapter| TabChapter {
             id: chapter.id.clone(),
+            number: number_in(&video.chapters, &chapter.id),
             heading: chapter.heading.clone(),
             start: chapter.start,
             link: video_at(&link, &chapter.id, None),
@@ -348,7 +354,7 @@ pub fn video_of(video: &SiteVideo, link: String, still: String) -> Video {
     Video {
         local_id: video.id.clone(),
         title: video.title.clone(),
-        chapters: video.chapters.len(),
+        chapters: chapter_count(video.chapters.iter().map(|chapter| &*chapter.id)),
         seconds: video.seconds,
         link,
         still,

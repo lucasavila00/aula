@@ -203,7 +203,7 @@ The page of another site can choose the chapter of the video: when the player lo
 | Name | Value | The chapter |
 | --- | --- | --- |
 | `chapter` | The id of a chapter, for example `loans` | The chapter with this id. It stays correct when a new version of the video adds, removes or moves other chapters. |
-| `chapterNumber` | A whole number, for example `3` | The chapter with this number. The first chapter is 1, and the title card is 0. |
+| `chapterNumber` | A whole number, for example `3` | The chapter with this number. The first chapter is 1, and the intro is 0. |
 
 | When | How | What occurs |
 | --- | --- | --- |
@@ -219,7 +219,7 @@ frame.contentWindow.postMessage({ type: "aula-chapter", chapterNumber: 3 }, "*")
 
 - With `chapter` and `chapterNumber` together, the player reads only `chapter`.
 - A chapter that the video does not have changes nothing: at load, the video starts at its beginning. A number that is not whole, or that is text in a message, is such a chapter too.
-- The title card has no id. `chapterNumber` 0 is the title card.
+- The id of the intro is `intro`. No other chapter can have this id.
 - A message before the `load` event can be lost. The last message wins, also over the query.
 - The player accepts the message only from the window that shows the frame. The message has no secret: it only moves the video.
 - The API has no paragraph and no time ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)): a time is different for each narrator.

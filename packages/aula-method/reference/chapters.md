@@ -36,6 +36,36 @@ export default AulaChapter({
 - aula draws the card of the chapter (`m.card`): the heading, in silence, for the first 2.5 seconds of the chapter. The card fades out before the first word of the first paragraph, and the stage is then empty. With [`speakHeadings`](./narration.md#the-cards), the narrator says the heading, and the card stays until the end of its words.
 - An object is in world space or in screen space. The ambient motion moves world space. An object in screen space, such as a logo, stays at its place on the screen: `s.addFixedInFrameMobjects(logo)`. `s.fadeAll`, `s.clear` and the fade at the end of the chapter leave it.
 
+## The intro
+
+The intro is chapter 0: the title of the video, and then the hook. It is a module of the video, and `intro` of the video in `aula.json` names it:
+
+```ts
+import { m, AulaIntro, say, show } from "@beff/aula";
+import { paragraph } from "@beff/aula-method";
+
+export default AulaIntro({
+  metaphor: "a square that grows.",
+  ambientMotion: "breathe",
+  timeline: () => {
+    const square = m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 });
+    return [
+      paragraph`two times the side gives four times the area.`({ sources: ["notes/squares/areas.md"] }),
+      say`This square gets a side that is two times longer, and its area is four times larger.`,
+      show`a yellow square fades in, and then it grows``50%`((s) => {
+        s.play(m.FadeIn(square));
+        s.play(square.animate.scale(2));
+      }),
+    ];
+  },
+});
+```
+
+- It is a chapter with no `id` and no `heading`. Its card shows the `title` of `aula.json`, and its name is `intro`. No other chapter can have this `id`.
+- The first word of the hook comes 1 second after the last word of the title. The card fades out before it.
+- With no `intro`, chapter 0 is only the title, and chapter 1 comes directly after it. The method then gives the warning `no-intro` for a video with more than one chapter.
+- [RULES.md](../RULES.md#scripts) (Scripts 9) says what a good hook is.
+
 ## The calls
 
 | Item | Rule |

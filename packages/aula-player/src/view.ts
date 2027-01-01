@@ -108,8 +108,8 @@ interface ShownClip {
 export function waitText(wait: WaitReason, { waits }: UiStrings): string {
   if (wait.kind === "video") return waits.video;
   const { chapter } = wait;
-  if (wait.kind === "picture") return chapter === 0 ? waits.pictureTitleCard : fill(waits.pictureChapter, { chapter });
-  return chapter === 0 ? waits.soundTitleCard : fill(waits.soundChapter, { chapter });
+  if (wait.kind === "picture") return chapter === 0 ? waits.pictureIntro : fill(waits.pictureChapter, { chapter });
+  return chapter === 0 ? waits.soundIntro : fill(waits.soundChapter, { chapter });
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready

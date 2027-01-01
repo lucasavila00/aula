@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
 import type { TextErrors } from "aula-cloud-client/contract";
-import { Branch } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   draftAtStart,
@@ -59,11 +59,11 @@ import { realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
   title: "Cloud/Branch",
-  component: Branch,
+  component: pages.Branch,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Branch} name="Branch" props={args} />,
-} satisfies Meta<typeof Branch>;
+  render: (args) => <PageStory component={pages.Branch} name="Branch" props={args} />,
+} satisfies Meta<typeof pages.Branch>;
 
 export default meta;
 
@@ -232,7 +232,7 @@ export const PlainRetryOverLimit: Story = {
   args: draftStoppedPlain,
   render: (args) => (
     <PageStory
-      component={Branch}
+      component={pages.Branch}
       name="Branch"
       props={args}
       post={async (_action, _params, _body, options) => {

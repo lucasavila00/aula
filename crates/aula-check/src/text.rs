@@ -95,7 +95,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
-/// The card with the text `text`: the card of a chapter or of the video.
+/// The card of a chapter, with the text `text`.
 fn card_text(text: &str, card: CheckedCard) -> String {
     format!("{text} ({})", if card.spoken { "card" } else { "card, not spoken" })
 }
@@ -106,7 +106,7 @@ fn card_row(text: &str, card: CheckedCard, timed: bool) -> String {
     format!("{line:>5} {} {}", seconds_text(timed.then_some(0.0)), card_text(text, card))
 }
 
-/// The view of one chapter: `## name`, its metaphor, its ambient motion, the chapter line (its
+/// The view of one chapter: `## name`, its metaphor, its ambient motion (not for an intro that is only the title), the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, the row of its card, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
@@ -116,8 +116,10 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     if loaded {
         let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
         let length = c.seconds.map_or(String::new(), |s| format!(" ({s:.1} s{start})"));
-        lines.push(format!("Metaphor: {}", c.metaphor));
-        lines.push(format!("Ambient motion: {}", c.ambient_motion));
+        if !title_only(c) {
+            lines.push(format!("Metaphor: {}", c.metaphor));
+            lines.push(format!("Ambient motion: {}", c.ambient_motion));
+        }
         lines.push(format!("{}{length}  {}", c.heading, c.file));
     }
     // A chapter that did not load names no file.
@@ -151,8 +153,8 @@ fn stretch_text(stretch: Option<&PaceStretch>) -> String {
 /// The line of the length of the video: whole seconds from a minute, as `duration_text`.
 fn length_text(length: &VideoLength) -> String {
     let digits = if length.seconds < 60.0 { 1 } else { 0 };
-    let title_card = length.title_card;
-    format!("Length: {} (title card {title_card:.digits$} s)\n", duration_text(length.seconds))
+    let intro = length.intro;
+    format!("Length: {} (intro {intro:.digits$} s)\n", duration_text(length.seconds))
 }
 
 /// The pace report of a chapter or of the video.
@@ -181,13 +183,12 @@ fn pace_text(pace: Option<&Pace>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// `aula timeline --words`: a line for the title card, and a line with the number and the heading of each chapter, then the
+/// `aula timeline --words`: a line with the number and the heading of each chapter (the title for the intro, which is 0), then the
 /// text of each of its paragraphs, with an empty line between. None when the text of a chapter was not read.
 pub fn words_text(v: &CheckedVideo) -> Option<String> {
     let line =
         |number: u32, text: &str, card| format!("--- {number}. {} ---", card_text(text, card));
     let mut blocks = Vec::new();
-    blocks.extend(v.title_card.map(|card| line(0, &v.title, card)));
     for c in &v.chapters {
         if !loaded(c) {
             return None;
@@ -207,12 +208,17 @@ pub fn words_text(v: &CheckedVideo) -> Option<String> {
     Some(blocks.join("\n\n"))
 }
 
+/// Whether the chapter is an intro that is only the title.
+fn title_only(c: &ChapterCheck) -> bool {
+    c.number == 0 && c.items.is_empty()
+}
+
 /// Whether the chapter of the model has its text.
 fn loaded(c: &ChapterCheck) -> bool {
     !c.file.is_empty() || !c.items.is_empty()
 }
 
-/// `aula timeline`: the title with the findings and notes of the video and the row of its card, then each
+/// `aula timeline`: the title with the findings and notes of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
 /// when the video has more than one timed chapter, the length of the video, and `count_line`. With no timing or with
 /// only one paragraph, there is no pace. `types` are the findings of the types of the command: they are first.
@@ -222,9 +228,8 @@ pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: 
     head.push(format!("# {}", v.title));
     let under = Under { indent: UNDER, ..Under::default() };
     head.extend(printer.lines(&entries(&v.findings, &v.notes), under, None));
-    head.extend(v.title_card.map(|card| card_row(&v.title, card, v.length.is_some())));
     let mut out = format!("{}\n", head.join("\n"));
-    let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none();
+    let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none() && !title_only(c);
     for c in &v.chapters {
         out.push('\n');
         out.push_str(&chapter_text(c, &mut printer));

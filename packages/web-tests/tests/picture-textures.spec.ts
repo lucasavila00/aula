@@ -12,7 +12,7 @@ import { waitForPage } from "../test.ts";
 
 const canvas = (page: Page) => page.locator(".stage > canvas.frame");
 
-/** Opens the example image-scene: it has pictures in each chapter, and none in the title card. */
+/** Opens the example image-scene: it has pictures in each chapter, and none in the intro. */
 async function open(page: Page): Promise<void> {
   await fakeVoice(page, quietVoice, 20);
   await page.goto("image-scene/");
@@ -67,7 +67,7 @@ test("a chapter is ready on the seek bar, and plays, only when its bitmaps are t
     await route.fallback();
   });
   await open(page);
-  // Each chapter is loaded with its sound, and only the title card, which has no picture, is ready.
+  // Each chapter is loaded with its sound, and only the intro, which has no picture, is ready.
   await expect(canvas(page)).toHaveAttribute("data-scenes", /(^| )1:/u);
   await expect(canvas(page)).toHaveAttribute("data-prepared", /^0:\d+$/u);
   const start = await chapterStart(page);
