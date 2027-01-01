@@ -59,7 +59,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     stdout: `<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/a-bank-in-two-columns: stills/sheet-00.png, motion/sheet-00..01.png
 <out>/thumbnail.png
-two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
+two-columns: 0 errors, 0 warnings, 0 open moves
 `,
     stderr: "",
     files: null,
@@ -108,7 +108,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     code: 1,
     stdout: `a-bank-in-two-columns.ts
   26:24 error[asset-file]: m.Image: "photo.png" is cut short: it is not a complete PNG file
-two-columns: 1 error, 0 warnings, 0 open moves, 0 notes
+two-columns: 1 error, 0 warnings, 0 open moves
 `,
     stderr: "",
     files: new Map(),
@@ -164,7 +164,7 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_
   expect((await preview()).stdout).toBe(`thumbnail.ts
   3:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
       fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
-image-scene: 1 error, 0 warnings, 0 open moves, 0 notes
+image-scene: 1 error, 0 warnings, 0 open moves
 `);
 });
 

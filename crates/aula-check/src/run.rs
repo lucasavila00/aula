@@ -1,14 +1,15 @@
-//! What a command shows of a check. A [`Report`] has all its findings and notes. The text, the counts, the JSON, the exit code
+//! What a command shows of a check. A [`Report`] has all its findings. The text, the counts, the JSON, the exit code
 //! and the line `next:` all come from its blocks, so they cannot say different things.
 
 use aula_contract::{Finding, ItemKind};
-use aula_diagnostic::report::{Limit, Printer, Under};
+use aula_diagnostic::report::{Limit, Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Severity, plural};
+use aula_narration::unclear::SOUND_CODE;
 use aula_timing::pace::Pace;
 use serde::Serialize;
 
-use crate::text::{entries, timeline_text};
-use crate::types::{ChapterCheck, CheckRun, CheckedVideo, VideoLength, WordNote};
+use crate::text::timeline_text;
+use crate::types::{ChapterCheck, CheckRun, CheckedVideo, VideoLength};
 
 /// The most findings of one code that a command prints of a video.
 const MOST_OF_A_CODE: usize = 5;
@@ -46,7 +47,7 @@ impl CheckEnd {
     }
 }
 
-/// The findings and the notes that a command shows. Each warning is an error here when the project asks for it.
+/// The findings that a command shows. Each warning is an error here when the project asks for it (`as_errors`).
 #[derive(Clone, Debug)]
 pub struct Report {
     name: String,
@@ -56,44 +57,41 @@ pub struct Report {
     project: Vec<Diagnostic>,
 }
 
-/// The findings and the notes of one video, or those that no video has.
+/// The findings of one video, or those that no video has.
 struct Block<'a> {
     local_id: Option<&'a str>,
     /// Each finding, with the number of the chapter that has it.
     findings: Vec<(Option<u32>, &'a Diagnostic)>,
-    notes: Vec<&'a WordNote>,
 }
 
 impl<'a> Block<'a> {
     fn of_no_video(findings: &'a [Diagnostic]) -> Self {
         let findings = findings.iter().map(|one| (None, one)).collect();
-        Self { local_id: None, findings, notes: vec![] }
+        Self { local_id: None, findings }
     }
 
     /// Those of `video`, in the order of its timeline: its own, then for each chapter its own and those of its items.
     fn of_video(video: &'a CheckedVideo) -> Self {
         let mut findings: Vec<_> = video.findings.iter().map(|one| (None, one)).collect();
-        let mut notes: Vec<_> = video.notes.iter().collect();
         for chapter in &video.chapters {
             let items = chapter.items.iter().flat_map(|item| &item.findings);
             let own = chapter.findings.iter().chain(items);
             findings.extend(own.map(|one| (Some(chapter.number), one)));
-            notes.extend(chapter.notes.iter().chain(chapter.items.iter().flat_map(|i| &i.unclear)));
         }
-        Self { local_id: Some(&video.local_id), findings, notes }
+        Self { local_id: Some(&video.local_id), findings }
     }
 
     /// Its lines. Those of a video have a limit for each code, and the JSON of its check gives all.
     fn lines(&self, printer: &mut Printer) -> Vec<String> {
-        let found = self.findings.iter().map(|(_, one)| *one);
-        let entries = entries(found, self.notes.iter().copied());
+        let found = self.findings.iter().map(|(_, one)| ReportEntry::from(*one));
+        let entries: Vec<_> = found.collect();
         let all = self.local_id.map(|local_id| format!("aula check --video {local_id} --json"));
         let limit = all.as_deref().map(|all| Limit { of_a_code: MOST_OF_A_CODE, all });
         printer.lines(&entries, Under::default(), limit)
     }
 
     fn is_empty(&self) -> bool {
-        self.findings.is_empty() && self.notes.is_empty()
+        self.findings.is_empty()
     }
 
     fn has_error(&self) -> bool {
@@ -101,11 +99,10 @@ impl<'a> Block<'a> {
     }
 }
 
-/// How many errors, warnings and notes a command shows.
+/// How many errors and warnings a command shows.
 struct Counts {
     errors: usize,
     warnings: usize,
-    notes: usize,
 }
 
 impl Counts {
@@ -113,18 +110,16 @@ impl Counts {
         let all = blocks.iter().map(|block| block.findings.len()).sum::<usize>();
         let errors = blocks.iter().flat_map(|block| &block.findings);
         let errors = errors.filter(|(_, one)| one.is_error()).count();
-        let notes = blocks.iter().map(|block| block.notes.len()).sum();
-        Self { errors, warnings: all - errors, notes }
+        Self { errors, warnings: all - errors }
     }
 
-    /// `1 error, 2 warnings, 3 notes`, with `open_moves` before the notes when the command shows them.
+    /// `1 error, 2 warnings`, with `open_moves` when the command shows them.
     fn text(&self, open_moves: Option<usize>) -> String {
         let mut all = vec![
             plural(self.errors, "error", "errors"),
             plural(self.warnings, "warning", "warnings"),
         ];
         all.extend(open_moves.map(|count| plural(count, "open move", "open moves")));
-        all.push(plural(self.notes, "note", "notes"));
         all.join(", ")
     }
 }
@@ -141,28 +136,27 @@ fn open_moves(video: &CheckedVideo) -> usize {
     items.filter(|item| matches!(item.kind, ItemKind::Open)).count()
 }
 
-/// `aula check --json`: the counts, and all the findings and the notes of the run.
+/// `aula check --json`: the counts, and all the findings of the run.
 #[derive(Serialize)]
 struct CheckJson<'a> {
     /// The name of the project.
     name: &'a str,
     errors: usize,
     warnings: usize,
-    findings: Vec<InVideo<'a, &'a Diagnostic>>,
-    notes: Vec<InVideo<'a, &'a WordNote>>,
+    findings: Vec<InVideo<'a>>,
 }
 
-/// A finding or a note, with the `localId` of its video. A finding of the project has none.
+/// A finding, with the `localId` of its video. A finding of the project has none.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct InVideo<'a, T> {
+struct InVideo<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     local_id: Option<&'a str>,
     #[serde(flatten)]
-    of: T,
+    of: &'a Diagnostic,
 }
 
-/// `aula timeline --json`: the video, and the counts of what it shows. `findings` and `notes` are those that no chapter owns.
+/// `aula timeline --json`: the video, and the counts of what it shows. `findings` are those that no chapter owns.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TimelineJson<'a> {
@@ -172,15 +166,15 @@ struct TimelineJson<'a> {
     warnings: usize,
     open_moves: usize,
     findings: Vec<&'a Diagnostic>,
-    notes: &'a [WordNote],
     chapters: &'a [ChapterCheck],
     video: Option<&'a Pace>,
     length: Option<&'a VideoLength>,
 }
 
-/// `findings` with each warning as an error.
+/// `findings` with each warning as an error. A sound that is not sure stays a warning: another voice can say it right, so it is
+/// not a fact about the video.
 fn as_errors(findings: &mut [Diagnostic]) {
-    for one in findings {
+    for one in findings.iter_mut().filter(|one| one.code.as_deref() != Some(SOUND_CODE)) {
         one.severity = Severity::Error;
     }
 }
@@ -241,19 +235,12 @@ impl Report {
     #[must_use]
     pub fn check_json(&self) -> CheckEnd {
         let blocks = self.blocks();
-        let Counts { errors, warnings, .. } = Counts::of(&blocks);
-        let (mut findings, mut notes) = (vec![], vec![]);
-        for Block { local_id, findings: found, notes: of_block } in blocks {
+        let Counts { errors, warnings } = Counts::of(&blocks);
+        let mut findings = vec![];
+        for Block { local_id, findings: found } in blocks {
             findings.extend(found.into_iter().map(|(_, of)| InVideo { local_id, of }));
-            notes.extend(of_block.into_iter().map(|of| InVideo { local_id, of }));
         }
-        self.end(vec![json_text(&CheckJson {
-            name: &self.name,
-            errors,
-            warnings,
-            findings,
-            notes,
-        })])
+        self.end(vec![json_text(&CheckJson { name: &self.name, errors, warnings, findings })])
     }
 
     /// `aula check`. A clean video prints no line, and the last count line gives the totals of the project. With `next`, a run
@@ -314,7 +301,7 @@ impl Report {
     }
 
     fn timeline_json(&self, video: &CheckedVideo) -> String {
-        let Counts { errors, warnings, .. } = Counts::of(&self.blocks());
+        let Counts { errors, warnings } = Counts::of(&self.blocks());
         json_text(&TimelineJson {
             local_id: &video.local_id,
             title: &video.title,
@@ -322,14 +309,13 @@ impl Report {
             warnings,
             open_moves: open_moves(video),
             findings: self.types.iter().chain(&video.findings).collect(),
-            notes: &video.notes,
             chapters: &video.chapters,
             video: video.video.as_ref(),
             length: video.length.as_ref(),
         })
     }
 
-    /// `aula preview`: the findings and the notes, `written` (one line for each chapter folder, and the thumbnail), and the
+    /// `aula preview`: the findings, `written` (one line for each chapter folder, and the thumbnail), and the
     /// count line.
     #[must_use]
     pub fn preview(&self, written: Vec<String>) -> CheckEnd {
@@ -347,7 +333,7 @@ impl Report {
     #[must_use]
     pub fn findings(&self) -> (Vec<Finding>, Vec<Finding>) {
         let (mut errors, mut warnings) = (vec![], vec![]);
-        for Block { local_id, findings, .. } in self.blocks() {
+        for Block { local_id, findings } in self.blocks() {
             for (chapter, one) in findings {
                 let mut finding = Finding::from(one.clone());
                 finding.video = local_id.map(str::to_owned);

@@ -13,7 +13,7 @@ import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, startAula, temporary, 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
 const PROXIED = "http://cloud.test";
 
-const CHECKED = "good: 1 video, 0 errors, 0 warnings, 0 notes\n";
+const CHECKED = "good: 1 video, 0 errors, 0 warnings\n";
 
 /** A project whose voices come from `server`, and an asset cache that is empty at the start of each command (`cold`). */
 async function online() {

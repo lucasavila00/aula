@@ -298,6 +298,8 @@ The only cost is what an agent reads into its context: each picture that it open
 
 `aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that does the step fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
+The warning `sound-unclear` is of a word whose sounds the voice can have wrong, such as a name. Listen to its sentence with `aula speak`. Then copy the line of the warning into the script, or correct its sounds first ([A sound that is not sure](reference/narration.md#a-sound-that-is-not-sure)).
+
 aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. Read them, and correct those that are right.
 
 ## Rewrites

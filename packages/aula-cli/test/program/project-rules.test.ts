@@ -39,13 +39,13 @@ test(
       "one/OldDrafts/WhatInterestIs.ts
         1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to what-interest-is.ts
-      project: 2 videos, 0 errors, 1 warning, 0 notes
+      project: 2 videos, 0 errors, 1 warning
       exit 0
       "
     `);
     // One video: its files, and no file of another video.
     expect(said(await files.run(["check", "--video", "one"]))).toMatchInlineSnapshot(`
-      "project: 1 video, 0 errors, 0 warnings, 0 notes
+      "project: 1 video, 0 errors, 0 warnings
       exit 0
       "
     `);
@@ -61,7 +61,7 @@ test(
       "one/Chart Final (2).svg
         1:1 error[file-names]: the file name Chart Final (2).svg is not snake_case (the pattern one/**)
             fix: rename it to chart_final_2.svg
-      project: 2 videos, 1 error, 0 warnings, 0 notes
+      project: 2 videos, 1 error, 0 warnings
       next: fix the first error of each file, then run aula check
       exit 1
       "
@@ -75,7 +75,7 @@ test(
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
       "warning[file-names]: the pattern **/*.ts has the style "kebab", which is not a style
       fix: give the pattern one of these: kebab-case, camelCase, PascalCase, snake_case, any
-      project: 2 videos, 0 errors, 1 warning, 0 notes
+      project: 2 videos, 0 errors, 1 warning
       exit 0
       "
     `);

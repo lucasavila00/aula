@@ -55,8 +55,7 @@ mod tests {
             ("  12:3 warning[layout-overlap]: the label", Some(LogLevel::Warning)),
             ("  12 error[js]: a broken chapter", Some(LogLevel::Error)),
             ("error: no scene", Some(LogLevel::Error)),
-            ("  24 note[unknown]: \"insured\"", None),
-            ("one: 1 video, 0 errors, 2 warnings, 0 notes", None),
+            ("one: 1 video, 0 errors, 2 warnings", None),
             ("a warning of the code", None),
         ] {
             assert_eq!(level(line), expected, "{line}");

@@ -28,7 +28,7 @@
 //! | `steps` | The steps that run the code of a project, for all its videos or for one chapter, and what each one gives. The program and the JavaScript of the project share these types |
 //! | `video` | The check of one video: what it asks of the passes of its chapters, and the model that it makes of their answers. The model has each finding one time: on its item, on its chapter or on the video |
 //! | `types` | What a check takes and gives. A `CheckedSnapshot` makes the hashes of what each chapter of a build shows and says, to find what changed between two builds |
-//! | `text` | The text of a note, and the view of `aula timeline` |
+//! | `text` | The view of `aula timeline` |
 //! | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
 //! | `project` | The facts of a project that a rule of a theme reads |
 //! | `numbers` | A length of time as the commands print it |

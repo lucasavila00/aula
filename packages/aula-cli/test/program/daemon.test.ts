@@ -190,7 +190,7 @@ test("the commands of all projects share one daemon", LIMITS, async () => {
     folders.flatMap((cwd) => [AULA, AULA, AULA, other.program].map((of) => daemon.runOf(of, cwd, ["check"]))),
   );
   for (const [at, one] of ran.entries()) {
-    const stdout = `${names[Math.floor(at / 4)] ?? ""}: 1 video, 0 errors, 0 warnings, 0 notes\n`;
+    const stdout = `${names[Math.floor(at / 4)] ?? ""}: 1 video, 0 errors, 0 warnings\n`;
     expect(one).toEqual({ ...ran[0], code: 0, stdout });
   }
   const logs = await daemon.filesOf(".log");

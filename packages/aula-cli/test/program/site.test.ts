@@ -298,7 +298,7 @@ test(
         1:216 error[id-duplicate]: two parts of the site have the name "one"
       exit 1
 
-      project: 2 videos, 0 errors, 0 warnings, 0 notes
+      project: 2 videos, 0 errors, 0 warnings
       error[wrong-argument]: the output folder and the project folder hold each other
       fix: give an output folder that is outside the project folder
       exit 1
@@ -315,15 +315,15 @@ test(
                    For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
       exit 1
 
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       error[site-bundle]: the site list in the output folder does not list its files
       fix: remove the output folder, then run \`aula build\` again
       exit 1
 
       one/thumbnail.ts
         2:36 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
-      one: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
+      one: 1 error, 0 warnings
+      project: 1 video, 1 error, 0 warnings
       exit 1"
     `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
