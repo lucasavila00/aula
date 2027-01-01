@@ -55,7 +55,7 @@ rmSync(CLOUD, { recursive: true, force: true });
 rmSync(PROJECT, { recursive: true, force: true });
 await installedProject(VIDEOS, PROJECT);
 // The voice of the videos is of aula: the command needs no speech server.
-aula("build-cloud", CLOUD, "--language", "en", "--cloud", HOSTED_ORIGIN);
+aula("build-cloud", CLOUD, "--cloud", HOSTED_ORIGIN);
 aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
 const built: BuildJson = JSON.parse(readFileSync(path.join(CLOUD, BUILD_JSON), "utf8"));

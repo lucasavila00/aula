@@ -129,7 +129,7 @@ async function spokenBy(voice: string) {
     cache,
     /** Starts a build that writes the folder `name`, and waits until it writes `text`. */
     start: (name: string, text: string) => {
-      const to = ["--speech-server", server.url, "--language", "en", "--cloud", server.url];
+      const to = ["--speech-server", server.url, "--cloud", server.url];
       const env = { ...NO_PROGRAMS, AULA_CACHE: cache };
       const args = ["build-cloud", path.join(path.dirname(out), name), ...to];
       return startAula(args, { cwd: made.cwd, env, text });

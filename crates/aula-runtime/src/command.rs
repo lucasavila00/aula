@@ -125,8 +125,6 @@ pub struct Command {
     pub track: Option<String>,
     /// Each `--seed <text>`.
     pub seeds: Vec<String>,
-    /// `--language <tag>`.
-    pub language: Option<String>,
     /// `--dry-run`.
     pub dry_run: bool,
     /// `--no-guides`.
@@ -167,7 +165,6 @@ impl Command {
             speech_server: None,
             track: None,
             seeds: Vec::new(),
-            language: None,
             dry_run: false,
             no_guides: false,
             captions: None,

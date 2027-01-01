@@ -426,14 +426,13 @@ A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a v
 A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in the project. An author does not need it.
 
 ```sh
-aula build-cloud <out> --language <language> --cloud <origin> --speech-server <url>
+aula build-cloud <out> --cloud <origin> --speech-server <url>
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `<out>` | A new or an empty folder outside the project. |
 | `--speech-server <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
-| `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
 | `--cloud <origin>` | The address of the server. The files that aula downloads come from it, also when `aula.json` has no `cloud`. |
 
 - It always runs in the sandbox.

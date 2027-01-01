@@ -59,8 +59,7 @@
 //! A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
 //! runs them.
 //!
-//! `example/aula-cloud-bff.jsonc` has each value. aula-cloud supports only English for now: the server does
-//! not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
+//! `example/aula-cloud-bff.jsonc` has each value. `appUrl` is the one origin of the install: the web app, the videos,
 //! MCP and git. A proxy in front of the server must keep the `Host` header.
 //!
 //! # The builds and the downloads

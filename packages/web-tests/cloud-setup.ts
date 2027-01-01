@@ -248,7 +248,6 @@ export async function installImages(
   const databaseUrl = `postgres://aula@127.0.0.1:5432/${DATABASE}`;
   const bffConfig = {
     appUrl: APP,
-    videoLanguage: "en",
     databaseUrl,
     s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
     oidcIssuerUrl: issuer,

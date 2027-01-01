@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readdirSync } from "node:fs";
-import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { mkdtempDisposable } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,14 +42,6 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
   const installed = await installImages(temp.path, ISSUER, LOW_LIMITS, null);
   await cloud.issuer;
-  // The server does not start in another language.
-  const config = join(temp.path, "aula-cloud-bff.jsonc");
-  const english = await readFile(config, "utf8");
-  await writeFile(config, english.replace('"videoLanguage": "en"', '"videoLanguage": "pt-BR"'));
-  await expect(installed.start()).rejects.toThrow(
-    'videoLanguage: it is "pt-BR", but aula-cloud supports only English for now: set "videoLanguage": "en"',
-  );
-  await writeFile(config, english);
   let session = "";
   {
     await using _stopped = await installed.start();

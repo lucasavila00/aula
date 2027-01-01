@@ -20,7 +20,7 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES};
-use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
+use aula_contract::{PLAYS, TEXTS};
 use axum::body::{Body, to_bytes};
 use axum::extract;
 use axum::http::{Request, Response, StatusCode, header};
@@ -110,7 +110,6 @@ fn config(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Config 
         client_secret: "secret".to_owned(),
         install_admins: vec![MARIA.to_owned(), CARL.to_owned()],
         token_signing_secret: "the signing secret of the tests!".to_owned(),
-        video_language: NarrationLanguage::En,
         database_url,
         s3: place(&bucket.0),
         secrets: secrets(),

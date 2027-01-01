@@ -138,7 +138,7 @@ export async function buildCloud(
   },
 ) {
   const speech = silent === true ? [] : ["--speech-server", cloud.url];
-  const args = ["build-cloud", out, ...speech, "--language", "en", "--cloud", cloud.url];
+  const args = ["build-cloud", out, ...speech, "--cloud", cloud.url];
   const env = { ...NO_PROGRAMS, ...(cache == null ? {} : { AULA_CACHE: cache }) };
   const ran = await aula(args, { cwd, out, input: "", env, program });
   const text = ran.files.get("build.json");

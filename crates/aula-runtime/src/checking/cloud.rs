@@ -125,18 +125,6 @@ pub(super) fn refused(
 }
 
 impl Checking {
-    /// Refuses a project whose language is not `expected`, that of the install.
-    fn right_language(&self, expected: &str) -> Result<(), Diagnostic> {
-        let language = self.project.declared.json.language.tag();
-        if language == expected {
-            return Ok(());
-        }
-        let message = format!(
-            "the project is in {language}: this install builds projects in {expected}. Set \"language\": \"{expected}\" in aula.json"
-        );
-        Err(Diagnostic::error(message).code("wrong-language"))
-    }
-
     /// The end of a build whose sentences are not all spoken: `found` has the reason. A sentence that is spoken stays in the
     /// asset cache.
     async fn unspoken(
@@ -162,30 +150,28 @@ impl Checking {
         out: Out,
     ) -> Result<CheckEnd, Failed> {
         let folder = async || Ok(Folder::new(Arc::clone(&out.files), out.path.join(FILES))?);
-        let ran = match self.right_language(command.language.as_deref().unwrap_or_default()) {
-            Ok(()) => self.run(command, folder).await,
-            Err(problem) => Err(NotSaved::Refused(vec![problem])),
-        };
-        let (ProjectChecked { report, videos, texts, .. }, saved) = match ran {
-            Ok(ran) => ran,
-            Err(NotSaved::Refused(problems)) => {
-                let problems: Vec<_> = self.types().await?.into_iter().chain(problems).collect();
-                let printed = self.take_printed();
-                let refused = self
-                    .first
-                    .ask(move |scope| refused(State::of(scope), printed, &out, &problems));
-                return Ok(refused.await?);
-            }
-            Err(NotSaved::Wrong(checked)) => {
-                let (errors, warnings) = checked.report.findings();
-                out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
-                return Ok(CheckEnd::done(vec![]));
-            }
-            Err(NotSaved::Unspoken(checked, problems)) => {
-                return self.unspoken(&out, checked.report.findings().1, problems).await;
-            }
-            Err(NotSaved::Failed(failed)) => return Err(failed),
-        };
+        let (ProjectChecked { report, videos, texts, .. }, saved) =
+            match self.run(command, folder).await {
+                Ok(ran) => ran,
+                Err(NotSaved::Refused(problems)) => {
+                    let problems: Vec<_> =
+                        self.types().await?.into_iter().chain(problems).collect();
+                    let printed = self.take_printed();
+                    let refused = self
+                        .first
+                        .ask(move |scope| refused(State::of(scope), printed, &out, &problems));
+                    return Ok(refused.await?);
+                }
+                Err(NotSaved::Wrong(checked)) => {
+                    let (errors, warnings) = checked.report.findings();
+                    out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
+                    return Ok(CheckEnd::done(vec![]));
+                }
+                Err(NotSaved::Unspoken(checked, problems)) => {
+                    return self.unspoken(&out, checked.report.findings().1, problems).await;
+                }
+                Err(NotSaved::Failed(failed)) => return Err(failed),
+            };
         let (_, warnings) = report.findings();
         for folder in [TEXTS, PLAYS] {
             make_folder(&*out.files, &out.path.join(folder))?;

@@ -44,14 +44,7 @@ pub async fn build(
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
     let app = install.app.origin().ascii_serialization();
     let speech = speech.into_iter().flat_map(|url| ["--speech-server".into(), url.as_str().into()]);
-    let args = [
-        "build-cloud".into(),
-        out.clone().into_os_string(),
-        "--language".into(),
-        install.language.tag().into(),
-        "--cloud".into(),
-        app.into(),
-    ];
+    let args = ["build-cloud".into(), out.clone().into_os_string(), "--cloud".into(), app.into()];
     let args = args.into_iter().chain(speech);
     let started =
         Program { name: "aula build-cloud", program, folder: project, temp: &temp, install };

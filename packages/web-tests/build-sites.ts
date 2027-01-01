@@ -24,6 +24,7 @@ import {
   HOSTED_SITE,
   OFFLINE_SITE,
   PAGES_SITE,
+  PORTUGUESE_SITE,
   PREBUILT_SITE,
   SPANISH_SITE,
 } from "./sites.ts";
@@ -31,13 +32,14 @@ import {
 /** A project with a music bed. */
 const OFFLINE_PROJECT = path.join(import.meta.dirname, "offline-site");
 
-type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
+type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "portuguese" | "base" | "offline" | "prebuilt";
 
 /** The project of each static site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", path.join(FIXTURES, "pages"), [PAGES_SITE, "--copy-cdn"]],
   ["fixtures", FIXTURES, [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", path.join(FIXTURES, "language-es"), [SPANISH_SITE, "--copy-cdn"]],
+  ["portuguese", path.join(FIXTURES, "language-pt-br"), [PORTUGUESE_SITE, "--copy-cdn"]],
   ["base", path.join(FIXTURES, "playlist"), [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
   ["offline", OFFLINE_PROJECT, [OFFLINE_SITE, "--copy-cdn"]],
   ["prebuilt", OFFLINE_PROJECT, [PREBUILT_SITE, "--copy-cdn", "--prebuilt"]],
@@ -51,8 +53,9 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   player: ["fixtures", "spanish"],
   base: ["base"],
   offline: ["offline", "prebuilt", "hosted"],
-  // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
-  cloud: ["fixtures", "pages"],
+  // The pages site puts the music stems in the asset cache, and the sites of the other languages their voice files: the fake
+  // aula host of the cloud tests serves them.
+  cloud: ["fixtures", "pages", "spanish", "portuguese"],
   // Only for the voice files, which its build puts in the asset cache.
   "one-vm": ["base"],
   "cloud-app": ["hosted"],

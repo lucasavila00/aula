@@ -145,7 +145,7 @@ An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or 
 
 The owner changes the name and the address on the page **Settings** of the organization. Each old address continues to work.
 
-The language, the limits, the speech servers and the queue of the builds are of the whole install.
+The limits, the speech servers and the queue of the builds are of the whole install.
 
 ## The OIDC issuer
 
@@ -262,14 +262,13 @@ Each value is necessary, but not `speechServers`. A server does not start when a
 
 `databaseUrl` is in the two files: give it the same value. With two different databases, [what needs git does not work](#install-it).
 
-The git + build server gets `appUrl`, `videoLanguage` and `s3` from the frontend server, through the database. When you change one of them, start the frontend server again. In one minute at most, the git + build server sees the change. It stops in 30 seconds at most, and `--restart` starts it with the new values.
+The git + build server gets `appUrl` and `s3` from the frontend server, through the database. When you change one of them, start the frontend server again. In one minute at most, the git + build server sees the change. It stops in 30 seconds at most, and `--restart` starts it with the new values.
 
 Before you change `s3`, stop the git + build server. Start it again after the frontend server. If it runs, a build that ends before it sees the change writes its files to the old bucket.
 
 | Value | Which file has it | What it is |
 | --- | --- | --- |
 | `appUrl` | The frontend server | The URL of the app. |
-| `videoLanguage` | The frontend server | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
 | `databaseUrl` | The two | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
 | `s3.endpointUrl` | The frontend server | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The frontend server | The region of the bucket. |

@@ -13,9 +13,7 @@ use std::time::{Duration, Instant};
 
 use aula_cloud_git::NewVersion;
 use aula_cloud_store::projects::ProjectId;
-use aula_contract::{
-    MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
-};
+use aula_contract::{MaxMemoryGigabytes, SPEECH_COST, ServerVoices, SpeechRequest};
 use axum::Router;
 use axum::extract::State;
 use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
@@ -223,7 +221,6 @@ impl Server {
             programs,
             app: app.clone(),
             cache: temp.path().join("cache"),
-            language: NarrationLanguage::En,
             max_memory: MaxMemoryGigabytes::try_from(4.0).unwrap(),
             speech_requests_at_once: 8.try_into().unwrap(),
         };

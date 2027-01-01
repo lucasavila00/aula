@@ -33,7 +33,7 @@ use aula_cloud_store::tasks::{NoRetry, Task, TaskInput};
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
 use aula_contract::asset_cache::BUILT_IN;
-use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
+use aula_contract::{PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
@@ -258,7 +258,6 @@ impl Install {
             client_secret: "secret".to_owned(),
             install_admins: vec![MARIA.to_owned()],
             token_signing_secret: "the signing secret of the tests!".to_owned(),
-            video_language: NarrationLanguage::En,
             database_url: database.clone(),
             s3: place(&bucket.0),
             secrets: secrets(),
@@ -932,6 +931,9 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
         "dollarsPerMinute": 0.072,
     });
     assert_eq!((of(GEORGE), of(VOICE)), (vec![&george], vec![&zoey]));
+    for (id, language) in [("aula/dora-pt", "pt-BR"), ("aula/jorge", "es")] {
+        assert_eq!(of(id)[0]["languages"], json!([language]));
+    }
     install.fakes.shared.voices.lock().unwrap().take();
     // After a start, the server has no last list.
     install.stop().await;
