@@ -37,7 +37,6 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::activity::duration_text;
 use crate::answer::Failure;
 use crate::comments::{CommentOn, Write};
 use crate::downloads::size_text;
@@ -926,6 +925,7 @@ impl Tools {
             )));
         }
         if let Some(why) = &download.why {
+            let why = why.to_string();
             let why = why.trim_end_matches('.');
             return Ok(Err(format!(
                 "download {id} has no file: run {run} {}: {why}. {again}",
@@ -940,7 +940,7 @@ impl Tools {
             "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, call download again: the file is there until {} UTC.\n{link}",
             download.title,
             download.version,
-            download.options.text(),
+            download.options.shown(),
             size_text(size),
             DOWNLOAD.num_minutes(),
             until.format("%Y-%m-%d %H:%M"),
@@ -1363,4 +1363,12 @@ fn double_quote(value: &str) -> String {
     }
     quoted.push('"');
     quoted
+}
+
+/// A time for a person: `45 s`, or `2 min 5 s`.
+fn duration_text(seconds: i64) -> String {
+    match (seconds / 60, seconds % 60) {
+        (0, seconds) => format!("{seconds} s"),
+        (minutes, seconds) => format!("{minutes} min {seconds} s"),
+    }
 }

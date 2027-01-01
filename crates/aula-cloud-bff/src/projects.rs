@@ -11,9 +11,9 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{AddressRefusal, Refusal};
-use aula_cloud_rules::Visibility;
 use aula_cloud_rules::s2s::MakeRepository;
-use aula_cloud_store::activity::{Action, Actor, record};
+use aula_cloud_rules::{Action, Visibility};
+use aula_cloud_store::activity::{Actor, record};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Address, NotAnAddress, Project, ProjectId};
 use sqlx::Result;

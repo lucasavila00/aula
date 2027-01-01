@@ -9,6 +9,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { useSyncExternalStore } from "react";
 
 import type { AppearanceCapability, CalendarCapability } from "./capabilities.ts";
+import { colourOfOthers } from "./chart-colours.ts";
 import type { NarrationProps } from "./generated/contract.ts";
 import { day as dayText, dollars } from "./page-texts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
@@ -48,7 +49,11 @@ export function NarrationChart({
   }));
   const others = people.slice(COLOURS);
   if (others.length > 0) {
-    parts.push({ name: "Other people", people: others, color: ChartPalette.semantic("Disabled", isDark) });
+    parts.push({
+      name: strings.narrationUse.otherPeople,
+      people: others,
+      color: colourOfOthers(isDark),
+    });
   }
   const starts = days.map(({ day }) => ({ day, start: capabilities.calendar.startOf(day) }));
   /** The day of a place on the axis. */
@@ -75,7 +80,7 @@ export function NarrationChart({
         yAxisTickCount={4}
         tooltipTimestampFormat={dayAt}
         tooltipValueFormat={dollars}
-        ariaDescription="The cost of each of the last 30 days."
+        ariaDescription={strings.narrationUse.chart}
         // With fewer people than before, the old parts go away.
         optionUpdateBehavior={{ notMerge: true }}
       />

@@ -4,17 +4,18 @@ import type { Capabilities } from "@beff/diy";
 import { Combobox, LayerCard, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Face } from "./face.tsx";
+import { Filled } from "./filled.tsx";
 import type { InstallOrgRow, InstallPersonRow, PersonChoice } from "./generated/contract.ts";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageLink } from "./page-link.tsx";
-import { plural } from "./page-texts.ts";
-import type { CloudStrings } from "./ui-catalog/index.ts";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** A cell of a fact. A phone has the fact below the name. */
 const FACT = "upto640:hidden";
@@ -51,17 +52,17 @@ function OwnerPicker({
         isItemEqualToValue={(one: PersonChoice, other: PersonChoice) => one.id === other.id}
       >
         <Combobox.TriggerValue
-          aria-label={`Owner of ${name}`}
-          placeholder="No owner"
+          aria-label={fill(strings.panel.ownerOf, { org: name })}
+          placeholder={strings.panel.noOwner}
           className="h-auto min-h-9 w-full py-1.5"
         >
           {(shown: PersonChoice | null | undefined) => (
-            <span className="text-left whitespace-normal wrap-anywhere">{shown?.email ?? "No owner"}</span>
+            <span className="text-left whitespace-normal wrap-anywhere">{shown?.email ?? strings.panel.noOwner}</span>
           )}
         </Combobox.TriggerValue>
         <Combobox.Content>
-          <Combobox.Input aria-label="Search people" placeholder="Search people" />
-          <Combobox.Empty>No person found</Combobox.Empty>
+          <Combobox.Input aria-label={strings.people.search} placeholder={strings.people.search} />
+          <Combobox.Empty>{strings.panel.noPersonFound}</Combobox.Empty>
           <Combobox.List>
             {(person: PersonChoice) => (
               <Combobox.Item key={person.id} value={person}>
@@ -73,8 +74,8 @@ function OwnerPicker({
       </Combobox>
       <AskDialog
         strings={strings}
-        title={`Change the owner of ${name}?`}
-        action="Change owner"
+        title={fill(strings.panel.changeOwnerTitle, { org: name })}
+        action={strings.panel.changeOwner}
         tone="destructive"
         pending={change.pending}
         open={asks}
@@ -88,7 +89,9 @@ function OwnerPicker({
         }}
       >
         <span className="wrap-anywhere">
-          {chosen?.email} becomes the owner{owner == null ? "." : `, and ${owner.email} becomes an admin.`}
+          {owner == null
+            ? fill(strings.panel.firstOwner, { email: chosen?.email ?? "" })
+            : fill(strings.panel.nextOwner, { email: chosen?.email ?? "", was: owner.email })}
         </span>
       </AskDialog>
     </>
@@ -124,11 +127,11 @@ export function OrgsTable({
         </colgroup>
         <Table.Header className={FACT}>
           <Table.Row>
-            <Table.Head>Name</Table.Head>
-            <Table.Head>Address</Table.Head>
-            <Table.Head>Owner</Table.Head>
-            <Table.Head className="text-right">Members</Table.Head>
-            <Table.Head className="text-right">Projects</Table.Head>
+            <Table.Head>{strings.names.name}</Table.Head>
+            <Table.Head>{strings.names.address}</Table.Head>
+            <Table.Head>{strings.panel.owner}</Table.Head>
+            <Table.Head className="text-right">{strings.panel.members}</Table.Head>
+            <Table.Head className="text-right">{strings.home.projects}</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -149,9 +152,10 @@ export function OrgsTable({
                   <div className={`${BELOW} font-normal text-kumo-default`}>
                     <Marked text={address} words={words} />
                     <span>
-                      {plural(members, "member", "members")} · {plural(projects, "project", "projects")}
+                      {counted(strings.panel.memberCount, members, strings)} ·{" "}
+                      {counted(strings.panel.projectCount, projects, strings)}
                     </span>
-                    <span className="mt-2 font-semibold text-kumo-strong">Owner</span>
+                    <span className="mt-2 font-semibold text-kumo-strong">{strings.panel.owner}</span>
                     {owner}
                   </div>
                 </Table.Cell>
@@ -159,8 +163,12 @@ export function OrgsTable({
                   <Marked text={address} words={words} />
                 </Table.Cell>
                 <Table.Cell className={FACT}>{owner}</Table.Cell>
-                <Table.Cell className={`text-right tabular-nums ${FACT}`}>{members.toLocaleString("en")}</Table.Cell>
-                <Table.Cell className={`text-right tabular-nums ${FACT}`}>{projects.toLocaleString("en")}</Table.Cell>
+                <Table.Cell className={`text-right tabular-nums ${FACT}`}>
+                  {members.toLocaleString(strings.language)}
+                </Table.Cell>
+                <Table.Cell className={`text-right tabular-nums ${FACT}`}>
+                  {projects.toLocaleString(strings.language)}
+                </Table.Cell>
               </Table.Row>
             );
           })}
@@ -192,17 +200,18 @@ export function PeopleTable({
         </colgroup>
         <Table.Header className={FACT}>
           <Table.Row>
-            <Table.Head>Email</Table.Head>
-            <Table.Head>Organizations</Table.Head>
-            <Table.Head>Last sign-in</Table.Head>
+            <Table.Head>{strings.people.email}</Table.Head>
+            <Table.Head>{strings.panel.orgs}</Table.Head>
+            <Table.Head>{strings.panel.lastSignIn}</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
           {people.map(({ id, email, orgs, lastSignIn }) => {
-            const names = orgs.length === 0 ? "None" : <Marked text={orgs.join(", ")} words={words} />;
+            const names =
+              orgs.length === 0 ? strings.panel.noneOfOrgs : <Marked text={orgs.join(", ")} words={words} />;
             const last =
               lastSignIn == null ? (
-                "Not known"
+                strings.panel.notKnown
               ) : (
                 <LocalTime capabilities={capabilities} strings={strings} time={lastSignIn} />
               );
@@ -216,8 +225,12 @@ export function PeopleTable({
                         <Marked text={email} words={words} />
                       </span>
                       <div className={BELOW}>
-                        <span>Organizations: {names}</span>
-                        <span>Last sign-in: {last}</span>
+                        <span>
+                          <Filled text={strings.panel.fact} parts={{ name: strings.panel.orgs, value: names }} />
+                        </span>
+                        <span>
+                          <Filled text={strings.panel.fact} parts={{ name: strings.panel.lastSignIn, value: last }} />
+                        </span>
                       </div>
                     </div>
                   </div>

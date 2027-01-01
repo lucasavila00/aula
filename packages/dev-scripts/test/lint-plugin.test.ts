@@ -925,6 +925,7 @@ export const texts = (strings, name: Name) => [
   <p title={\`Rename \${name}\`}>{name} · {strings.saved}</p>,
   <p className="flex" title={\`\${name}: \${strings.saved}\`} />,
   name === "other" ? "Other people" : strings.other,
+  name === "Settings" ? strings.settings : strings.other,
 ];
 `;
   expect((await problems("aula/no-own-text", source)).map(({ line }) => line)).toEqual([3, 4, 5, 6, 8]);

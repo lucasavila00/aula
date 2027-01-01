@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT projects.id AS project, projects.name AS project_name, $2 AS \"branch!\",\n                 COALESCE(drafts.name, $2) AS \"draft_name!\"\n               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = $2\n               WHERE projects.id = $1",
+  "query": "SELECT projects.id AS project, projects.name AS project_name, $2 AS \"branch!\",\n             COALESCE(drafts.name, $2) AS \"draft_name!\"\n           FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = $2\n           WHERE projects.id = $1",
   "describe": {
     "columns": [
       {
@@ -51,5 +51,5 @@
       null
     ]
   },
-  "hash": "35efb3a15f486c604504e8e94a23cf908df5f954d32920f70758cdcf89900f92"
+  "hash": "b13bda49bc3a17e893e4846af7f082354c3427a5b7d3cc578a8a7d22cf5d3818"
 }

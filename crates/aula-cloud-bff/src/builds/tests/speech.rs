@@ -219,7 +219,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     // A build has the name of its project, and the number of its run with code mode on.
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
     let of_project =
-        json!({ "kind": "build", "name": "finance", "href": "/acme/projects/finance" });
+        json!({ "kind": "project", "name": "finance", "href": "/acme/projects/finance" });
     assert_eq!((calls.as_array().unwrap().len(), &calls[0]["from"]), (3, &of_project));
     install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
@@ -227,7 +227,8 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         .fetch_one(&install.server.store.database)
         .await
         .unwrap();
-    let of_run = json!({ "kind": "build", "name": format!("Run {run}"), "href": format!("/acme/projects/finance/runs/{run}") });
+    let of_run =
+        json!({ "kind": "run", "run": run, "href": format!("/acme/projects/finance/runs/{run}") });
     assert_eq!(calls[0]["from"], of_run);
     install.sql("UPDATE person_settings SET code_mode = FALSE").await;
 

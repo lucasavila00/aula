@@ -6,6 +6,10 @@ import type { NarrationLanguage, PlayerVideo } from "aula-contract";
 import type {
   ActivityProps,
   ActivityView,
+  InstallActivityProps,
+  InstallOrgsProps,
+  InstallPeopleProps,
+  InstallSettingsProps,
   BranchesProps,
   BranchProps,
   Comment,
@@ -2652,7 +2656,7 @@ const LISTS: readonly ListPage[] = [
       ...noActivity,
       activity: pageFor(query, (text) => ({
         ...firstOf(activityFrom("mine", 0).activity.items),
-        text: { before: text, link: null, after: "" },
+        action: { kind: "projectCreated", project: "a-project", name: text },
       })),
     }),
     search: searchOf("Search activity"),
@@ -3534,7 +3538,9 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
         items: times.map((time) => ({
           person: "ana@acme.test",
           platform: "web",
-          text: { before: "created the project Finance", link: null, after: "" },
+          action: { kind: "projectCreated", project: "finance", name: "Finance" },
+          href: null,
+          outcome: null,
           times: 1,
           time: `2026-12-${time}:00.000Z`,
         })),
@@ -3921,7 +3927,7 @@ test("a person changes the language in Settings: the bar, the menu and each page
       },
       [PANEL]: {
         component: "InstallOrgs",
-        props: () => ({ bar: { ...orgs.bar, language: "en", user: USER }, head: orgs.head, orgs: none, people: [] }),
+        props: () => ({ ...inLanguage({ bar: orgs.bar, head: orgs.head }), orgs: none, people: [] }),
       },
       [SETTINGS]: { component: "PersonSettings", props: settings },
       [CHANGE]: {
@@ -3952,7 +3958,7 @@ test("a person changes the language in Settings: the bar, the menu and each page
   await expect(page.getByRole("combobox")).toHaveText(["Português", "Automático"]);
   await person.click();
   const menu = page.getByRole("menu", { name: "Perfil" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Configurações", "Install Admin Panel", "Sobre", "Sair"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Configurações", "Painel da instalação", "Sobre", "Sair"]);
   await page.keyboard.press("Escape");
 
   await page.goBack();
@@ -3979,13 +3985,10 @@ test("a person changes the language in Settings: the bar, the menu and each page
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configuración");
   await expect(html).toHaveAttribute("lang", "es");
 
-  // The Install Admin Panel is in English for each person.
   await person.click();
-  await page.getByRole("menuitem", { name: "Install Admin Panel" }).click();
-  await expect(html).toHaveAttribute("lang", "en");
-  await person.click();
-  await expect(page.getByRole("menu", { name: "Profile" }).getByRole("menuitem", { name: "Settings" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Panel de la instalación" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Panel de la instalación");
+  await expect(html).toHaveAttribute("lang", "es");
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configuración");
   await expect(html).toHaveAttribute("lang", "es");
@@ -4097,6 +4100,174 @@ for (const language of ["pt-BR", "es"] as const)
     await page.getByRole("menuitem", { name: menu[1] }).click();
     await expect(page.getByRole("dialog")).toContainText(menu[3]);
     await expect(page.getByRole("dialog").getByRole("button", { name: menu[2] })).toBeVisible();
+  });
+
+/** Texts of the pages of an organization and of the Install Admin Panel. */
+const ORG_TEXTS = {
+  "pt-BR": {
+    people: ["Papel", /^Papel de ben@acme\.test/, ["Leitor", "Editor", "Admin"], "Remover ben@acme.test?"],
+    settings: ["Todos que entram no app participam", "Transferir a organização"],
+    narration: ["Seu plano", "Custo de cada dia", "Execução 418", "Em cache"],
+    activity: [
+      "fechou uma issue no vídeo Equity in One Line em Explainer videos: “The next video says it.”",
+      "O agente de clara@acme.test mudou o rascunho Show the date of each event em Explainer videos · 6 vezes",
+    ],
+    panel: ["Painel da instalação", ["Configurações", "Organizações", "Pessoas", "Atividade"]],
+    form: ["Fala por dia", "Salvar", "Digite um valor de 0.01 a 1000000, com ponto decimal."],
+    owner: ["Proprietário de Design team", "Mudar o proprietário de Design team?", "ben@acme.test passa a ser"],
+    lastSignIn: "Último acesso",
+    did: [
+      "ben@acme.test mudou a configuração “Fala por dia” de $10 para $12.5",
+      "ben@acme.test tornou clara@acme.test admin da instalação",
+    ],
+  },
+  es: {
+    people: ["Rol", /^Rol de ben@acme\.test/, ["Lector", "Editor", "Admin"], "¿Quitar a ben@acme.test?"],
+    settings: ["Todos los que inician sesión entran", "Transferir la organización"],
+    narration: ["Tu plan", "Costo de cada día", "Ejecución 418", "En caché"],
+    activity: [
+      "cerró una incidencia en el video Equity in One Line en Explainer videos: “The next video says it.”",
+      "El agente de clara@acme.test cambió el borrador Show the date of each event en Explainer videos · 6 veces",
+    ],
+    panel: ["Panel de la instalación", ["Configuración", "Organizaciones", "Personas", "Actividad"]],
+    form: ["Voz por día", "Guardar", "Escribe un monto de 0.01 a 1000000, con punto decimal."],
+    owner: ["Propietario de Design team", "¿Cambiar el propietario de Design team?", "ben@acme.test pasa a ser"],
+    lastSignIn: "Último acceso",
+    did: [
+      "ben@acme.test cambió la configuración “Voz por día” de $10 a $12.5",
+      "ben@acme.test hizo a clara@acme.test admin de la instalación",
+    ],
+  },
+} as const;
+
+for (const language of ["pt-BR", "es"] as const)
+  test(`the pages of an organization and the Install Admin Panel are in the language of the person: ${language}`, async ({
+    page,
+  }) => {
+    const texts = ORG_TEXTS[language];
+    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+      ...props,
+      bar: { ...props.bar, language },
+    });
+    const PANEL = "/-/install-admin-panel";
+    const time = "2026-12-22T14:20:00.000Z";
+    const one = { total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
+    const panel = inLanguage({ bar: orgs.bar, head: orgs.head });
+    const settings: InstallSettingsProps = {
+      ...panel,
+      settings: {
+        buildsPerPersonPerHour: "30",
+        gitTokensPerPersonPerHour: "30",
+        mcpToolCallsPerPersonPerHour: "600",
+        speechCallsPerPersonPerHour: "3000",
+        speechDollarsPerPersonPerHour: "4",
+        speechDollarsPerPersonPerDay: "10",
+        speechDollarsPerPersonPerWeek: "30",
+        maxFileMegabytes: "50",
+        maxProjectMediaMegabytes: "500",
+        canCreateOrgs: false,
+        canAutoJoin: true,
+        agentSetups: ["claude"],
+      },
+    };
+    const installOrgs: InstallOrgsProps = {
+      ...panel,
+      orgs: {
+        ...one,
+        items: [{ name: "Design team", address: "design", owner: null, members: 2, projects: 3, href: null }],
+      },
+      people: [{ id: "ben", email: "ben@acme.test" }],
+    };
+    const installPeople: InstallPeopleProps = {
+      ...panel,
+      people: { ...one, items: [{ id: "ben", email: "ben@acme.test", orgs: [], lastSignIn: time }] },
+    };
+    const installActivity: InstallActivityProps = {
+      ...panel,
+      activity: {
+        items: [
+          {
+            person: "ben@acme.test",
+            time,
+            action: {
+              kind: "settingChanged",
+              setting: "speechDollarsPerPersonPerDay",
+              was: { kind: "dollars", value: 10 },
+              became: { kind: "dollars", value: 12.5 },
+            },
+          },
+          { person: "ben@acme.test", time, action: { kind: "adminAdded", email: "clara@acme.test" } },
+        ],
+        previousCursor: null,
+        nextCursor: null,
+      },
+    };
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/acme/people": { component: "People", props: () => inLanguage(people) },
+        "/acme/settings": { component: "OrgSettings", props: () => inLanguage(orgSettings) },
+        "/acme/narration": { component: "Narration", props: () => inLanguage(narration) },
+        "/acme/activity": { component: "Activity", props: () => inLanguage(activityFrom("all", 0)) },
+        [PANEL]: { component: "InstallSettings", props: () => settings },
+        [`${PANEL}/actions/settings/save`]: {
+          component: "InstallSettings",
+          url: PANEL,
+          props: () => ({ ...settings, errors: { speechDollarsPerPersonPerDay: "dollars" } }),
+        },
+        [`${PANEL}/organizations`]: { component: "InstallOrgs", props: () => installOrgs },
+        [`${PANEL}/people`]: { component: "InstallPeople", props: () => installPeople },
+        [`${PANEL}/activity`]: { component: "InstallActivity", props: () => installActivity },
+      },
+      () => true,
+    );
+    const main = page.getByRole("main");
+    const dialog = page.getByRole("alertdialog");
+    const open = (path: string) => page.goto(new URL(path, server.url).href);
+
+    const [role, roleOfBen, roles, remove] = texts.people;
+    await open("/acme/people");
+    await expect(main.getByRole("columnheader", { name: role })).toBeVisible();
+    await main.getByRole("combobox", { name: roleOfBen }).click();
+    await expect(page.getByRole("option")).toHaveText([...roles]);
+    await page.keyboard.press("Escape");
+    await main.getByRole("button", { name: /^(Mais|Más) sobre ben@/ }).click();
+    await page.getByRole("menuitem").click();
+    await expect(dialog.getByRole("heading")).toHaveText(remove);
+
+    await open("/acme/settings");
+    for (const title of texts.settings) await expect(main.getByText(title, { exact: true }).first()).toBeVisible();
+
+    const [plan, costs, run, cached] = texts.narration;
+    await open("/acme/narration");
+    await expect(main.getByRole("heading", { name: plan })).toBeVisible();
+    await expect(main.getByRole("heading", { name: costs })).toBeVisible();
+    await expect(main.getByRole("link", { name: run }).first()).toBeVisible();
+    await expect(main.getByText(cached, { exact: true }).first()).toBeVisible();
+
+    await open("/acme/activity");
+    for (const did of texts.activity) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
+
+    const [title, tabs] = texts.panel;
+    const [field, save, wrong] = texts.form;
+    await open(PANEL);
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(main.getByRole("tab")).toHaveText([...tabs]);
+    await main.getByRole("textbox", { name: field }).fill("ten");
+    await main.getByRole("button", { name: save }).click();
+    await expect(main.getByRole("textbox", { name: field })).toHaveAccessibleDescription(wrong);
+
+    const [ownerOf, change, becomes] = texts.owner;
+    await open(`${PANEL}/organizations`);
+    await main.getByRole("combobox", { name: ownerOf }).click();
+    await page.getByRole("option", { name: "ben@acme.test" }).click();
+    await expect(dialog.filter({ hasText: change })).toContainText(becomes);
+
+    await open(`${PANEL}/people`);
+    await expect(main.getByRole("columnheader", { name: texts.lastSignIn })).toBeVisible();
+
+    await open(`${PANEL}/activity`);
+    for (const did of texts.did) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
   });
 
 /** Texts of the project, its settings and its drafts. */
@@ -4275,6 +4446,11 @@ for (const language of ["pt-BR", "es"] as const)
       .boundingBox();
     const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
     expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
+    const more = await page
+      .getByRole("button", { name: /^(Mais|Más) sobre / })
+      .first()
+      .boundingBox();
+    expect(Math.abs(more!.y + more!.height / 2 - publish!.y - publish!.height / 2)).toBeLessThan(2);
     await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: button }).click();
     const writing = page.getByRole("dialog", { name: newComment });

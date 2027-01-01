@@ -104,7 +104,7 @@
 //
 // `aula/no-own-text` (#2589): a page of the web app of aula-cloud has the language of the person, so its texts are in the catalogs
 // (`packages/aula-cloud-client/src/ui-catalog/`). The rule reports a letter between the tags of JSX, and a string or a template
-// that starts as a text does: a capital letter, then a small one.
+// that starts as a text does: a capital letter, then a small one. A string of a comparison (`got._tag === "Left"`) is no text.
 
 import { existsSync, readFileSync } from "node:fs";
 import path, { sep } from "node:path";
@@ -961,9 +961,10 @@ const plugin = {
     "no-own-text": {
       create: (context: Context) => {
         const report = (node: Node, text: unknown, form: RegExp): void => {
-          if (typeof text === "string" && form.test(text) && node.parent?.type !== "TSLiteralType")
+          if (typeof text === "string" && form.test(text) && !NO_TEXT.has(node.parent?.type ?? ""))
             context.report({ node, message: OWN_TEXT });
         };
+        const NO_TEXT = new Set(["TSLiteralType", "BinaryExpression"]);
         const START = /^\s*\p{Lu}\p{Ll}/u;
         return {
           JSXText: (node: Node) => report(node, node.value, /\p{L}/u),

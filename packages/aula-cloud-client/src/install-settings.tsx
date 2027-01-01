@@ -5,23 +5,20 @@ import { Button, InputGroup, Select, Switch, Text } from "@cloudflare/kumo";
 import { useAction } from "aula-inertia/react";
 import { type FormEvent, type ReactNode, useState } from "react";
 
-import { SETUPS as AGENTS } from "./agent-steps.tsx";
+import { setupsText } from "./activity-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import {
   type AgentSetup,
-  INSTALL_SETTING_LABELS as LABELS,
   type InstallSettingsErrors,
   type InstallSettingsForm as Settings,
   installSettingsErrorsParser,
   type InstallSettingsProps,
 } from "./generated/contract.ts";
 import { Part } from "./part.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The settings whose field is a text. */
 type Typed = { [Name in keyof Settings]: Settings[Name] extends string ? Name : never }[keyof Settings];
-
-/** The unit of a cost. */
-const DOLLARS = "US dollars";
 
 /** Each list of the ways to connect an agent. The web app shows them in this order. */
 const SETUPS: readonly (readonly AgentSetup[])[] = [
@@ -30,9 +27,6 @@ const SETUPS: readonly (readonly AgentSetup[])[] = [
   ["claude", "claudeTeam"],
   ["claudeTeam", "claude"],
 ];
-const SETUP_ITEMS = Object.fromEntries(
-  SETUPS.map((setups) => [setups.join(" "), setups.map((setup) => AGENTS[setup].name).join(", then ")]),
-);
 
 /** Four fields beside each other, two on a small screen, and one on a phone. */
 function Fields({ children }: { readonly children: ReactNode }) {
@@ -45,8 +39,10 @@ function Fields({ children }: { readonly children: ReactNode }) {
 
 export function InstallSettingsForm({
   capabilities,
+  strings,
   settings,
 }: Pick<InstallSettingsProps, "settings"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   const save = useAction(capabilities, "/-/install-admin-panel/actions/settings/save", {});
@@ -55,6 +51,7 @@ export function InstallSettingsForm({
   const [errors, setErrors] = useState<InstallSettingsErrors>({});
   const [saved, setSaved] = useState(false);
   const form = changed ?? settings;
+  const { settings: labels, wrong: why, dollars, ...texts } = strings.panel;
 
   const change = (part: Partial<Settings>): void => {
     setChanged({ ...form, ...part });
@@ -82,15 +79,15 @@ export function InstallSettingsForm({
   /** A field with a number. `unit` is after it, when its label does not say it. */
   const field = (name: Typed, unit?: string | null | undefined): ReactNode => (
     <InputGroup
-      label={LABELS[name]}
+      label={labels[name]}
       className="w-full"
-      {...(errors[name] == null ? {} : { error: { message: errors[name], match: true } })}
+      {...(errors[name] == null ? {} : { error: { message: why[errors[name]], match: true } })}
     >
       <InputGroup.Input
         name={name}
         value={form[name]}
         onChange={(event) => change({ [name]: event.target.value })}
-        inputMode={unit === DOLLARS ? "decimal" : "numeric"}
+        inputMode={unit === dollars ? "decimal" : "numeric"}
         autoComplete="off"
         readOnly={save.pending}
       />
@@ -99,59 +96,59 @@ export function InstallSettingsForm({
   );
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-6 upto640:gap-4">
-      <Part title="Limits of each person">
+      <Part title={texts.limitsOfPerson}>
         <Fields>
-          {field("speechDollarsPerPersonPerHour", DOLLARS)}
-          {field("speechDollarsPerPersonPerDay", DOLLARS)}
-          {field("speechDollarsPerPersonPerWeek", DOLLARS)}
+          {field("speechDollarsPerPersonPerHour", dollars)}
+          {field("speechDollarsPerPersonPerDay", dollars)}
+          {field("speechDollarsPerPersonPerWeek", dollars)}
           {field("speechCallsPerPersonPerHour")}
           {field("buildsPerPersonPerHour")}
           {field("gitTokensPerPersonPerHour")}
           {field("mcpToolCallsPerPersonPerHour")}
         </Fields>
       </Part>
-      <Part title="Limits of a project">
+      <Part title={texts.limitsOfProject}>
         <Fields>
           {field("maxFileMegabytes", "MB")}
           {field("maxProjectMediaMegabytes", "MB")}
         </Fields>
       </Part>
-      <Part title="Organizations">
+      <Part title={texts.orgs}>
         <div className="flex flex-col gap-4">
           <Switch
-            label={LABELS.canCreateOrgs}
+            label={labels.canCreateOrgs}
             checked={form.canCreateOrgs}
             disabled={save.pending}
             onCheckedChange={(canCreateOrgs) => change({ canCreateOrgs })}
           />
           <Switch
-            label={LABELS.canAutoJoin}
+            label={labels.canAutoJoin}
             checked={form.canAutoJoin}
             disabled={save.pending}
             onCheckedChange={(canAutoJoin) => change({ canAutoJoin })}
           />
         </div>
       </Part>
-      <Part title="Agents">
+      <Part title={texts.agents}>
         <Select
-          label={LABELS.agentSetups}
+          label={labels.agentSetups}
           className="w-full"
-          items={SETUP_ITEMS}
+          items={Object.fromEntries(SETUPS.map((setups) => [setups.join(" "), setupsText(strings, setups)]))}
           value={form.agentSetups.join(" ")}
           disabled={save.pending}
           onValueChange={(id) => {
             const agentSetups = SETUPS.find((setups) => setups.join(" ") === id);
             if (agentSetups != null) change({ agentSetups: [...agentSetups] });
           }}
-          {...(errors.agentSetups == null ? {} : { error: errors.agentSetups })}
+          {...(errors.agentSetups == null ? {} : { error: why[errors.agentSetups] })}
         />
       </Part>
       <div className="flex items-center gap-3">
         <Button type="submit" variant="primary" disabled={changed == null} loading={save.pending}>
-          Save
+          {strings.projectSettings.save}
         </Button>
         <Text variant="secondary" as="span" role="status">
-          {saved && "Saved."}
+          {saved && strings.projectSettings.saved}
         </Text>
       </div>
     </form>

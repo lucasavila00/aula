@@ -42,7 +42,7 @@ it, and git does not keep it. It has:
 | The types | Each type that the web app can get or send, with its comment |
 | The parsers | One for the props of each component, the path and the query of each page, the body of each action, the answer of `watch`, the lines of a log, and the errors of each form. Beff makes their code from the types. |
 | `EMBED_HEADERS` | The headers of the embed page: the web tests serve their embed page with them |
-| `INSTALL_SETTING_LABELS`, `ROLE_RIGHTS` | Two tables of `aula-cloud-rules`: the name of each setting, and the rights of each role |
+| `ROLE_RIGHTS` | A table of `aula-cloud-rules`: the rights of each role |
 | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 
 ## What it does not do

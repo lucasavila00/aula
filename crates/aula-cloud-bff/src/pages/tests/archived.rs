@@ -154,7 +154,7 @@ async fn only_an_admin_opens_the_pages() {
         .await;
     assert_eq!(props["commit"]["build"]["retryable"], json!(false));
     let activity = install.activity_of("ana", "all").await;
-    assert_eq!(activity["activity"]["items"][0]["text"]["link"]["href"], "/acme/projects/finance");
+    assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
     // A person with no sign-in sees no project, also when an admin sees it. (`closed` compares with a project
     // that does not exist.)
@@ -462,15 +462,14 @@ async fn an_archived_project_refuses_only_new_work() {
     // The sentences of its builds stay. Only an admin gets the project and the run of them.
     let page = "/acme/projects/finance";
     let of_ana = [
-        ("finance".to_owned(), page.to_owned()),
-        (format!("Run {build}"), format!("{page}/runs/{build}")),
+        json!({ "kind": "project", "name": "finance", "href": page }),
+        json!({ "kind": "run", "run": build, "href": format!("{page}/runs/{build}") }),
     ];
-    for (code_mode, (name, href)) in [false, true].into_iter().zip(of_ana) {
+    for (code_mode, from) in [false, true].into_iter().zip(of_ana) {
         for person in ["ana", "bruno"] {
             install.turns_code_mode(person, code_mode).await;
         }
         let (_, all) = install.page_of("ana", "/acme/narration").await;
-        let from = json!({ "kind": "build", "name": name, "href": href });
         let calls = all["calls"]["items"].as_array().unwrap();
         assert_eq!((calls.len(), &calls[0]["from"], &calls[1]["from"]), (2, &from, &from));
         let (_, own) = install.page_of("bruno", "/acme/narration").await;

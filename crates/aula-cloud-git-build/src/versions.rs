@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_git::Version;
+use aula_cloud_rules::Action;
 use aula_cloud_rules::publish::{DraftRefusal, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::{ChangeCounts, SiteFile};
-use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current_site, open_comments};
 use aula_cloud_store::stored::SITES;
@@ -122,7 +123,7 @@ impl GitBuild {
         drafts: &mut DraftLinkIds,
     ) -> Result<Result<bool, String>, Failure> {
         let Version { number, source, commit: main, draft, published_by, .. } = version;
-        let of_draft = Draft::of(&mut *change, project, draft).await?;
+        let of_draft = draft_of(&mut *change, project, draft).await?;
         let site = sqlx::query_scalar!(
             r#"SELECT site AS "site!" FROM builds JOIN tasks ON tasks.id = task
                WHERE project = $1 AND "commit" = $2 AND site IS NOT NULL"#,

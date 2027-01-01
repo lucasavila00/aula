@@ -38,7 +38,7 @@
 //! | The types | Each type that the web app can get or send, with its comment |
 //! | The parsers | One for the props of each component, the path and the query of each page, the body of each action, the answer of `watch`, the lines of a log, and the errors of each form. Beff makes their code from the types. |
 //! | `EMBED_HEADERS` | The headers of the embed page: the web tests serve their embed page with them |
-//! | `INSTALL_SETTING_LABELS`, `ROLE_RIGHTS` | Two tables of `aula-cloud-rules`: the name of each setting, and the rights of each role |
+//! | `ROLE_RIGHTS` | A table of `aula-cloud-rules`: the rights of each role |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
 //! # What it does not do
@@ -65,13 +65,14 @@
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
 use std::collections::BTreeMap;
+use std::fmt::{self, Display, Formatter};
 
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
-    AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
-    Visibility,
+    Action, AgentSetup, DoneBy, DraftState, InstallAction, InstallSetting, Platform, Right, Role,
+    RunState, SpeechResult, Visibility,
 };
 use aula_contract::{
     Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
@@ -92,6 +93,16 @@ pub use paths::*;
 pub use refusal::Refusal;
 pub use routes::*;
 pub use typescript::typescript;
+
+/// For an agent.
+impl Display for NotPassed {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::StoppedBy { person } => write!(text, "stopped by {person}"),
+            Self::Failed { error } => text.write_str(error),
+        }
+    }
+}
 
 /// The headers of the page of the route [`EMBED`], each with its name and its value.
 pub const EMBED_HEADERS: [(&str, &str); 2] = [
@@ -867,8 +878,7 @@ data! {
         pub install_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
-        /// The language of the texts of the page: that of the signed-in person, or that of the browser. The pages of the Install
-        /// Admin Panel are always in English.
+        /// The language of the texts of the page: that of the signed-in person, or that of the browser.
         pub language: NarrationLanguage,
         /// Whether the page is of an archived project: it has no New issue, no New comment, no Answer and no Settings.
         pub archived: bool,
@@ -1197,8 +1207,17 @@ data! {
     pub struct AddMemberErrors {
         pub email: Refusal,
     }
-    /// Why the server refused the settings of the install: a text for each wrong field.
-    pub struct InstallSettingsErrors(pub BTreeMap<InstallSetting, String>);
+    /// Why the server refused the settings of the install: what is wrong in each wrong field.
+    pub struct InstallSettingsErrors(pub BTreeMap<InstallSetting, WrongSetting>);
+    /// What a field of the settings wants, when its value is wrong.
+    pub enum WrongSetting {
+        /// A whole number from 1 to 1,000,000.
+        Count,
+        /// An amount from 0.01 to 1,000,000.
+        Dollars,
+        /// One or more ways to connect an agent, each of them one time.
+        Setups,
+    }
     /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
         pub text: Refusal,
@@ -2114,25 +2133,43 @@ data! {
         /// The email of the person.
         pub person: String,
         pub platform: Platform,
-        /// What the person or their agent did, for example "created the project Finance".
-        pub text: ActivityText,
+        /// What the person or their agent did.
+        pub action: Action,
+        /// The page of the project, the draft, the video, the build, the download or the run that the action is about. Null when
+        /// it has no page now, or when there is no such thing.
+        pub href: Option<String>,
+        /// How a request for a file ended. Null for each other action, and while it is not known.
+        pub outcome: Option<DownloadOutcome>,
         /// How many times in a row they did it.
         pub times: usize,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
     }
-    /// The sentence of an action. Its three parts together are the text.
-    pub struct ActivityText {
-        pub before: String,
-        /// The project, the draft, the video, the build, the download or the run that the action is about. Null when it has
-        /// no page now, or when there is no such thing: `before` then has all of the sentence.
-        pub link: Option<ActivityLink>,
-        pub after: String,
+    /// How a request for a file ended.
+    #[serde(tag = "kind")]
+    pub enum DownloadOutcome {
+        Made {
+            /// How long it took.
+            milliseconds: i64,
+            /// The bytes of the file.
+            size: i64,
+        },
+        NotMade {
+            /// Null with code mode off.
+            why: Option<NotPassed>,
+        },
     }
-    /// The name of a thing in the text of an action, and its page.
-    pub struct ActivityLink {
-        pub name: String,
-        pub href: String,
+    /// Why a run did not pass.
+    #[serde(tag = "kind")]
+    pub enum NotPassed {
+        StoppedBy {
+            /// The email of the person.
+            person: String,
+        },
+        Failed {
+            /// The first line of its error, in English.
+            error: String,
+        },
     }
     /// The page Narration: the use of the voices that cost money. A person sees their own use, and an organization admin that of all the
     /// people of the organization.
@@ -2212,9 +2249,13 @@ data! {
     pub enum SpeechFrom {
         /// A narration URL.
         Computer,
-        /// A build. With code mode on, `Run 418` and the page of the run. With code mode off, the name and the page of the
-        /// project.
-        Build { name: String, href: String },
+        /// A build, for a person with code mode on: the number of its run, and the page of the run.
+        Run {
+            run: i64,
+            href: String,
+        },
+        /// A build, for a person with code mode off: the name and the page of its project.
+        Project { name: String, href: String },
         /// A build of an archived project that the person cannot read.
         Hidden,
     }
@@ -2329,7 +2370,15 @@ data! {
     pub struct InstallActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub activity: PageAfter<ActivityRow>,
+        pub activity: PageAfter<InstallActivityRow>,
+    }
+    /// One action of an install admin.
+    pub struct InstallActivityRow {
+        /// The email of the install admin.
+        pub person: String,
+        pub action: InstallAction,
+        /// As [`ActivityRow::time`].
+        pub time: String,
     }
     /// The settings of the install in the form of the page, and what the form sends. A number is the text of its field: the
     /// server reads it, and says why it is wrong.

@@ -1,10 +1,11 @@
 //! The rows of a branch from git, the first build of a draft, and its close.
 
+use aula_cloud_rules::Action;
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON, first_build, is_draft};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_store::Failure;
-use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow};
@@ -131,7 +132,7 @@ impl GitBuild {
             if !matches!(by, By::Close(_))
                 && let Some(person) = &person
             {
-                let draft = Draft::of(&mut *change, project, branch).await?;
+                let draft = draft_of(&mut *change, project, branch).await?;
                 let action = match row {
                     Some(_) => Action::DraftPushed(draft),
                     None => Action::DraftCreated(draft),
@@ -154,7 +155,7 @@ impl GitBuild {
             .await?;
         }
         if let Some(person) = closer {
-            let draft = Draft::of(&mut *change, project, branch).await?;
+            let draft = draft_of(&mut *change, project, branch).await?;
             record(change, Actor::web(person), &Action::DraftClosed(draft)).await?;
         }
         let written = records::draft(change, project, branch).await?;

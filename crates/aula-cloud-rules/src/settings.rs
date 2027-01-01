@@ -14,7 +14,7 @@ pub enum AgentSetup {
 }
 
 /// The name of a setting of the install.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum InstallSetting {
     BuildsPerPersonPerHour,
@@ -48,7 +48,7 @@ impl InstallSetting {
         Self::AgentSetups,
     ];
 
-    /// The name that people read: on the page, in the activity and in the error of a limit.
+    /// The name that an agent reads, in the error of a limit. The web app has the name in the language of the person.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

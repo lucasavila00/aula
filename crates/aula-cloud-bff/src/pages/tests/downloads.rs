@@ -131,16 +131,10 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(files, [row]);
     assert_eq!(install.get(&format!("{DOWNLOADS}/{id}")).await.0, StatusCode::NOT_FOUND);
     let asked = install.newest_action().await;
-    // The number of the download is only in code mode.
-    let file = of.strip_prefix("MP4").unwrap();
-    let request = format!("asked for the MP4{file} in finance");
+    let file = "Bonds, v1, Nova, 1080, 60, track";
+    let request = format!("downloadRequested: {file}, finance");
     let href = format!("{DOWNLOADS}?download={id}");
-    let shown = json!([
-        text_of_action(&asked),
-        asked["text"]["link"]["href"],
-        asked["person"],
-        asked["platform"]
-    ]);
+    let shown = json!([action_of(&asked), asked["href"], asked["person"], asked["platform"]]);
     assert_eq!(shown, json!([request, href, ANA, "mcp"]));
 
     install.sql("UPDATE runs SET state = 'running', started_at = now(), step = 'mp4', percent = 40 WHERE state = 'queued'").await;
@@ -183,7 +177,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     });
     assert_eq!(install.files("").await[0]["state"], ready);
     let made = install.newest_action().await;
-    assert_eq!(text_of_action(&made), format!("{request}: made in 2 min 5 s, 84 MB"));
+    assert_eq!(action_of(&made), request);
+    let outcome = json!({ "kind": "made", "milliseconds": 125_000, "size": 84_000_000 });
+    assert_eq!((&made["outcome"], &asked["outcome"]), (&outcome, &json!(null)));
 
     // Another person downloads it.
     install.sign_in("bruno").await;
@@ -194,8 +190,8 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(film.headers()["content-disposition"], "attachment; filename=\"bonds.mp4\"");
     assert_eq!(&to_bytes(film.into_body(), usize::MAX).await.unwrap()[..], b"the film");
     let downloaded = install.newest_action().await;
-    let shown = json!([text_of_action(&downloaded), downloaded["person"], downloaded["platform"]]);
-    let download = format!("downloaded the MP4{file} in finance: 84 MB");
+    let shown = json!([action_of(&downloaded), downloaded["person"], downloaded["platform"]]);
+    let download = format!("fileDownloaded: {file}, finance");
     assert_eq!(shown, json!([download, BRUNO, "web"]));
 
     // A file after its last day.
@@ -399,8 +395,8 @@ async fn equal_requests_have_one_download() {
     assert_eq!(runs().await, 1);
     // The activity shows the five requests as one row, because they are the same action.
     let asked = install.newest_action().await;
-    let text = text_of_action(&asked);
-    assert!(text.starts_with("asked for the MP4 of Bonds, "), "{text}");
+    let text = action_of(&asked);
+    assert!(text.starts_with("downloadRequested: Bonds, "), "{text}");
     assert_eq!(asked["times"], 5);
 
     // Each option, another video and another version of aula make another download.
@@ -534,8 +530,8 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
 
     // The stop of a run is only in code mode. The request says what became of the file.
     let asked = install.newest_action().await;
-    let says = "asked for the MP4 of Bonds, v1, Nova, 1080p, 60 fps in finance: it was not made";
-    assert_eq!(text_of_action(&asked), says);
+    let why = json!({ "kind": "notMade", "why": null });
+    assert_eq!(asked["outcome"], why);
 
     let (status, link) = install.act("run/retry", retry).await;
     let next = install.asks().await.run;

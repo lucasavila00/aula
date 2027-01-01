@@ -107,7 +107,7 @@ function RunItem({
     <>
       <LocalTime capabilities={capabilities} strings={strings} time={run.createdAt} /> ·{" "}
       <span className="inline-block max-w-full">
-        <Marked text={actorOf(run)} words={words} />
+        <Marked text={actorOf(strings, run)} words={words} />
       </span>
     </>
   );

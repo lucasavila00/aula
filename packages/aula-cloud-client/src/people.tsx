@@ -3,6 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Autocomplete, Button, DropdownMenu, LayerCard, Select, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useRef, useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
@@ -24,8 +25,8 @@ type OrgProps = {
   readonly org: string;
 };
 
-/** The names of the roles that an organization admin gives, in the order of the select. */
-const GIVEN = { reader: "Reader", writer: "Writer", admin: "Admin" } as const satisfies Partial<Record<Role, string>>;
+/** The roles that an organization admin gives, in the order of the select. */
+const given = ({ roles: { reader, writer, admin } }: CloudStrings) => ({ reader, writer, admin });
 
 /** The role has its own column, and is below the email on a phone. */
 const BESIDE = "upto640:hidden";
@@ -50,7 +51,7 @@ export function AddPerson({
   const [listOpen, setListOpen] = useState(false);
   /** The text of the newest question for emails: an answer to an older one changes nothing. */
   const asked = useRef("");
-  const [role, setRole] = useState<keyof typeof GIVEN>("reader");
+  const [role, setRole] = useState<keyof ReturnType<typeof given>>("reader");
   const [error, setError] = useState<string | null | undefined>(null);
 
   /** Suggests the emails that have `text`. The field works with no suggestion too, so a failed question shows nothing. */
@@ -89,12 +90,12 @@ export function AddPerson({
   return (
     <>
       <Button variant="primary" size="lg" onClick={() => change(true)}>
-        Add person
+        {strings.people.addPerson}
       </Button>
       <FormDialog
         strings={strings}
-        title="Add a person"
-        action="Add"
+        title={strings.people.addTitle}
+        action={strings.people.add}
         pending={add.pending}
         open={open}
         onOpenChange={change}
@@ -102,7 +103,7 @@ export function AddPerson({
         onSubmit={submit}
       >
         <Autocomplete
-          label="Email"
+          label={strings.people.email}
           items={suggested}
           // The server finds the emails.
           filter={null}
@@ -137,9 +138,9 @@ export function AddPerson({
           </Autocomplete.Content>
         </Autocomplete>
         <Select
-          label="Role"
+          label={strings.people.role}
           className="w-full"
-          items={GIVEN}
+          items={given(strings)}
           value={role}
           disabled={add.pending}
           onValueChange={(next) => {
@@ -173,15 +174,15 @@ function RemoveDialog({
   return (
     <AskDialog
       strings={strings}
-      title={`Remove ${email}?`}
-      action="Remove"
+      title={fill(strings.people.removeTitle, { email })}
+      action={strings.people.remove}
       tone="destructive"
       pending={remove.pending}
       open={open}
       onOpenChange={onOpenChange}
       onConfirm={() => void remove.submit({ person: id, back: url }, { preserveScroll: true })}
     >
-      They can no longer open {orgName}. What they made and wrote stays.
+      {fill(strings.people.removeMeans, { org: orgName })}
     </AskDialog>
   );
 }
@@ -213,13 +214,13 @@ function PersonItem({
     <>
       <div className="flex items-start gap-2">
         {role === "owner" ? (
-          <span className="font-medium">Owner</span>
+          <span className="font-medium">{strings.roles.owner}</span>
         ) : (
           <div className="min-w-0 flex-1">
             <SaveSelect
-              label={`Role of ${email}`}
+              label={fill(strings.people.roleOf, { email })}
               width="w-28"
-              items={GIVEN}
+              items={given(strings)}
               value={role}
               pending={change.pending}
               onSave={give}
@@ -228,9 +229,9 @@ function PersonItem({
         )}
         {removable && (
           <span className="ml-auto flex-none">
-            <MoreMenu label={`More about ${email}`}>
+            <MoreMenu label={fill(strings.people.more, { email })}>
               <DropdownMenu.Item variant="danger" onClick={() => setAsks(true)}>
-                Remove
+                {strings.people.remove}
               </DropdownMenu.Item>
             </MoreMenu>
           </span>
@@ -296,8 +297,8 @@ export function MembersTable({
         </colgroup>
         <Table.Header className={BESIDE}>
           <Table.Row>
-            <Table.Head>Email</Table.Head>
-            <Table.Head>Role</Table.Head>
+            <Table.Head>{strings.people.email}</Table.Head>
+            <Table.Head>{strings.people.role}</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>

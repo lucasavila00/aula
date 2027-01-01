@@ -93,8 +93,8 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     let of_activity = async || {
         let mut rows = install.activity_of("ana", "all").await["activity"]["items"].take();
         let mut rows = rows.as_array_mut().unwrap().iter_mut();
-        let row = rows.find(|row| text_of_action(row).starts_with("wrote an issue"));
-        row.unwrap()["text"]["link"]["href"].take()
+        let row = rows.find(|row| action_of(row).starts_with("issueCreated"));
+        row.unwrap()["href"].take()
     };
     let lost = async || {
         let (_, page) = install.page("/acme/projects/finance").await;

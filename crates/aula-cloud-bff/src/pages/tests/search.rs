@@ -358,27 +358,24 @@ async fn the_activity_by_the_names_in_a_row() {
         let (_, props) = install.page(&at(&page, cursor)).await;
         let rows = props["activity"]["items"].as_array().unwrap().iter();
         let rows: Vec<_> =
-            rows.map(|row| (text_of_action(row), row["times"].as_u64().unwrap())).collect();
+            rows.map(|row| (action_of(row), row["times"].as_u64().unwrap())).collect();
         (rows, props["activity"]["nextCursor"].clone())
     };
     let row = |text: &str, times| (text.to_owned(), times);
     let first = json!(null);
-    let pushes = row("changed the draft Intro in finance", 3);
-    let created = row("created the draft Intro in finance", 1);
-    let renamed = row("renamed the draft Intro to Início in finance", 1);
+    let pushes = row("draftPushed: Intro, finance", 3);
+    let created = row("draftCreated: Intro, finance", 1);
+    let renamed = row("draftRenamed: Intro, Início, finance", 1);
 
     // The actions of Bruno do not have the words, so the three pushes are one row, also in the list of all.
     let all = [renamed.clone(), pushes, created];
     assert_eq!(shown("all", "INTRO%20finance", &first).await.0, all);
     // The old and the new names, with and without the accent.
     assert_eq!(shown("mine", "inicio", &first).await.0, [renamed]);
-    let project = row("renamed the project finance to Money", 1);
+    let project = row("projectRenamed: finance, Money", 1);
     assert_eq!(shown("mine", "money%20finance", &first).await.0.last(), Some(&project));
     // The person. Mine has no action of another one.
-    assert_eq!(
-        shown("all", "bruno%20second", &first).await.0,
-        [row("created the project second", 1)]
-    );
+    assert_eq!(shown("all", "bruno%20second", &first).await.0, [row("projectCreated: second", 1)]);
     assert_eq!(shown("mine", "bruno", &first).await.0, []);
     // The words of aula are not a name.
     assert_eq!(shown("all", "renamed", &first).await.0, []);
@@ -403,9 +400,9 @@ async fn the_activity_by_the_names_in_a_row() {
         .await;
     }
     let (rows, next) = shown("all", "row", &first).await;
-    assert_eq!((rows.len(), &rows[9].0), (10, &"created the project Row 2".to_owned()));
+    assert_eq!((rows.len(), &rows[9].0), (10, &"projectCreated: Row 2".to_owned()));
     let (rows, next) = shown("all", "row", &next).await;
-    let last = [row("created the project Row 1", 1), row("created the project Row 0", 1)];
+    let last = [row("projectCreated: Row 1", 1), row("projectCreated: Row 0", 1)];
     assert_eq!((rows, next), (last.to_vec(), json!(null)));
 }
 

@@ -78,8 +78,7 @@ async fn only_the_person_changes_their_settings() {
     assert_eq!(none.status, StatusCode::BAD_REQUEST);
 }
 
-/// Each page has the language of the person, and the Install Admin Panel is in English. With no sign-in, a page has the language of the
-/// browser.
+/// Each page has the language of the person, the Install Admin Panel too. With no sign-in, a page has the language of the browser.
 #[tokio::test(flavor = "multi_thread")]
 async fn each_page_has_the_language_of_who_reads_it() {
     let finance = Finance::new().await;
@@ -109,7 +108,7 @@ async fn each_page_has_the_language_of_who_reads_it() {
         assert_eq!(language_of(path, "ana").await, "pt-BR", "{path}");
     }
     for path in ["/-/install-admin-panel", "/-/install-admin-panel/people"] {
-        assert_eq!(language_of(path, "maria").await, "en", "{path}");
+        assert_eq!(language_of(path, "maria").await, "pt-BR", "{path}");
     }
     for path in ["/", "/acme", "/acme/projects/finance", &video] {
         assert_eq!(language_of(path, "none").await, "es", "{path}");

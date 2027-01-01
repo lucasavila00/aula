@@ -3,8 +3,8 @@
 
 use crate::answer::Reply;
 use aula_cloud_contract::{PageOf, PersonRow, Refusal};
-use aula_cloud_rules::Role;
-use aula_cloud_store::activity::{Action, record_of_org};
+use aula_cloud_rules::{Action, Role};
+use aula_cloud_store::activity::record_of_org;
 use aula_cloud_store::projects::done_by;
 use aula_inertia::failure;
 use axum::http::StatusCode;

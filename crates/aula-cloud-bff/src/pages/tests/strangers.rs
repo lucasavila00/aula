@@ -1326,14 +1326,14 @@ async fn only_an_admin_makes_a_project_public() {
     }
     let props = install.activity_of("ana", "all").await;
     let rows = props["activity"]["items"].as_array().unwrap();
-    let texts: Vec<_> = rows.iter().map(text_of_action).collect();
+    let texts: Vec<_> = rows.iter().map(action_of).collect();
     assert_eq!(
         texts,
         [
-            "made the project finance private",
-            "made the project finance public",
-            "made the project finance unlisted",
-            "created the project finance"
+            "projectVisibilityChanged: finance, private",
+            "projectVisibilityChanged: finance, public-listed",
+            "projectVisibilityChanged: finance, public-unlisted",
+            "projectCreated: finance"
         ]
     );
 }

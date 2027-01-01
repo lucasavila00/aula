@@ -138,11 +138,10 @@ impl Server {
             let from = match (row.run, project) {
                 (None, _) => SpeechFrom::Computer,
                 (Some(_), None) => SpeechFrom::Hidden,
-                (Some(run), Some(project)) if seen.member.person.code_mode => SpeechFrom::Build {
-                    name: format!("Run {}", run.key()),
-                    href: run_href(project, run),
-                },
-                (Some(_), Some(project)) => SpeechFrom::Build {
+                (Some(run), Some(project)) if seen.member.person.code_mode => {
+                    SpeechFrom::Run { run: run.key(), href: run_href(project, run) }
+                }
+                (Some(_), Some(project)) => SpeechFrom::Project {
                     name: project.name.clone(),
                     href: PROJECT.href(&path_of(project), &()),
                 },

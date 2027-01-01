@@ -8,10 +8,11 @@
 use std::fmt::{self, Display, Formatter};
 
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::{Action, FileOf, Makes};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, Result};
 
-use crate::activity::{Action, Actor, OnTask, record};
+use crate::activity::{Actor, on_task, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, DownloadOptions};
 use crate::projects::{self, Project, ProjectId};
@@ -51,8 +52,8 @@ pub struct Task {
     pub project: ProjectId,
     /// What somebody wants.
     pub kind: TaskInput,
-    /// The same for a person: `commit 3f2a9c1`, or `MP4 of Bonds, v12, George, 1080p, 60 fps`.
-    title: String,
+    /// The same for a person.
+    pub makes: Makes,
 }
 
 /// What somebody wants, with all that its work needs.
@@ -85,10 +86,15 @@ pub struct DownloadInput {
     pub content: String,
 }
 
-/// `build 122 (commit 3f2a9c1)`.
+/// `build 122 (commit 3f2a9c1)`, or `download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)`.
 impl Display for Task {
     fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
-        write!(text, "{} ({})", self.name(), self.title)
+        match &self.makes {
+            Makes::Build { commit } => {
+                write!(text, "{} (commit {})", self.name(), &commit.as_str()[..7])
+            }
+            Makes::Download(file) => write!(text, "{} (MP4 of {file})", self.name()),
+        }
     }
 }
 
@@ -109,13 +115,13 @@ impl TaskInput {
         }
     }
 
-    /// Reads the row of the task `id` in the table of its kind `kind`: what somebody wants, and its title.
+    /// Reads the row of the task `id` in the table of its kind `kind`: what somebody wants, and the same for a person.
     async fn read(
         database: &mut PgConnection,
         id: TaskId,
         kind: &str,
         key: String,
-    ) -> Result<(Self, String), Failure> {
+    ) -> Result<(Self, Makes), Failure> {
         match kind {
             "build" => {
                 let row = sqlx::query!(
@@ -124,9 +130,9 @@ impl TaskInput {
                 );
                 let row = row.fetch_one(database).await?;
                 let commit = CommitId::from(row.commit);
-                let title = format!("commit {}", &commit.as_str()[..7]);
+                let makes = Makes::Build { commit: commit.clone() };
                 let build = BuildInput { commit, subject: row.subject };
-                Ok((Self::Build(build), title))
+                Ok((Self::Build(build), makes))
             }
             "download" => {
                 let row = sqlx::query!(
@@ -142,7 +148,11 @@ impl TaskInput {
                     fps: row.fps,
                     captions: downloads::captions(&row.captions),
                 };
-                let title = format!("MP4 of {}, {}, {}", row.title, row.of, options.text());
+                let makes = Makes::Download(FileOf {
+                    title: row.title.clone(),
+                    version: row.of,
+                    options: options.shown(),
+                });
                 let download = DownloadInput {
                     build: row.build,
                     local_id: row.local_id,
@@ -150,7 +160,7 @@ impl TaskInput {
                     options,
                     content: key,
                 };
-                Ok((Self::Download(download), title))
+                Ok((Self::Download(download), makes))
             }
             _ => Err(format!("the task {id} has the kind {kind}").into()),
         }
@@ -231,8 +241,8 @@ impl Task {
             id.key(),
         );
         let Some(row) = row.fetch_optional(&mut *database).await? else { return Ok(None) };
-        let (kind, title) = TaskInput::read(database, id, &row.kind, row.key).await?;
-        Ok(Some(Self { id, project: row.project, kind, title }))
+        let (kind, makes) = TaskInput::read(database, id, &row.kind, row.key).await?;
+        Ok(Some(Self { id, project: row.project, kind, makes }))
     }
 
     /// `build 122`, or `download 123`.
@@ -338,7 +348,7 @@ impl Store {
             return Ok(Err(why));
         }
         let run = start(&mut change, task.id, by, New::Asked).await?;
-        let on = OnTask::of(&mut *change, task).await?;
+        let on = on_task(&mut *change, task).await?;
         record(&mut change, by, &Action::TaskRetried(on)).await?;
         change.commit().await?;
         Ok(Ok(run))

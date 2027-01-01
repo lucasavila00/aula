@@ -20,11 +20,12 @@ import { useAction } from "aula-inertia/react";
 import { fill } from "aula-ui/ui-catalog";
 import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { ActivityDays } from "./activity.tsx";
+import { saidOf, saidOfAdmin } from "./activity-texts.ts";
 import { cloudApp } from "./app.ts";
 import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
-  ActivityRow,
   ActivityView,
   BranchProps,
   BranchesProps,
@@ -68,17 +69,7 @@ import type {
   Right,
   VersionRow,
 } from "./generated/contract.ts";
-import {
-  actorOf,
-  buildState,
-  codeLink,
-  dayName,
-  isActive,
-  levelName,
-  plural,
-  versionLine,
-  videoRowLine,
-} from "./page-texts.ts";
+import { actorOf, buildState, codeLink, isActive, levelName, plural, versionLine, videoRowLine } from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
@@ -125,13 +116,13 @@ import { ErrorPage } from "./error-page.tsx";
 import { HomeShell } from "./home-shell.tsx";
 import { ListedHome, Videos, Welcome } from "./home.tsx";
 import { ItemHead } from "./item-head.tsx";
-import { LocalHour, LocalTime } from "./local-time.tsx";
+import { LocalTime } from "./local-time.tsx";
 import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
 import { RunReport } from "./run-report.tsx";
 import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
-import { LinkRow, ListRow, RowLink, RowPart } from "./link-row.tsx";
+import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { notReadyPrompt, type NotReadyOf, promptProject, promptVideo, runPrompt } from "./prompts.ts";
@@ -970,31 +961,34 @@ function DraftActions({
           {counted(strings.draft.openComments, openComments, strings)}
         </PageButton>
       )}
-      {state !== "published" && rights.includes("publishDraft") && (
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={notPublishable != null}
-          loading={publish.pending}
-          onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
-        >
-          {fill(strings.draft.publish, { number: newest.number })}
-        </Button>
-      )}
-      <InfoMenu strings={strings} name={name} info={info}>
-        {rights.includes("renameDraft") && (
-          <DropdownMenu.Item onClick={() => setRenaming(true)}>{strings.draft.rename}</DropdownMenu.Item>
-        )}
-        {state === "open" && rights.includes("closeDraft") && (
-          <DropdownMenu.Item
-            variant="danger"
-            disabled={close.pending}
-            onClick={() => void close.submit({ address, branch, commit, back: url })}
+      {/* One group: with no space for it, the two take the next line together. */}
+      <div className="flex items-center gap-2">
+        {state !== "published" && rights.includes("publishDraft") && (
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={notPublishable != null}
+            loading={publish.pending}
+            onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
           >
-            {strings.draft.close}
-          </DropdownMenu.Item>
+            {fill(strings.draft.publish, { number: newest.number })}
+          </Button>
         )}
-      </InfoMenu>
+        <InfoMenu strings={strings} name={name} info={info}>
+          {rights.includes("renameDraft") && (
+            <DropdownMenu.Item onClick={() => setRenaming(true)}>{strings.draft.rename}</DropdownMenu.Item>
+          )}
+          {state === "open" && rights.includes("closeDraft") && (
+            <DropdownMenu.Item
+              variant="danger"
+              disabled={close.pending}
+              onClick={() => void close.submit({ address, branch, commit, back: url })}
+            >
+              {strings.draft.close}
+            </DropdownMenu.Item>
+          )}
+        </InfoMenu>
+      </div>
       <RenameDialog
         capabilities={capabilities}
         strings={strings}
@@ -1511,81 +1505,6 @@ function Commit({
   );
 }
 
-/** One action of the activity: the hour, who did what, and how many times in a row. The name of a thing
- * that has a page is its link. */
-function ActivityItem({
-  capabilities,
-  row,
-  words,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
-  readonly row: ActivityRow;
-  readonly words: readonly string[];
-}) {
-  const { before, link, after } = row.text;
-  return (
-    <ListRow className="wrap-anywhere">
-      <span className="mr-2 text-kumo-subtle tabular-nums">
-        <LocalHour capabilities={capabilities} time={row.time} />
-      </span>{" "}
-      <strong className="font-semibold text-kumo-strong">
-        <Marked text={actorOf(row)} words={words} />
-      </strong>{" "}
-      <Marked text={before} words={words} />
-      {link != null && (
-        <PageLink capabilities={capabilities} href={link.href}>
-          <Marked text={link.name} words={words} />
-        </PageLink>
-      )}
-      <Marked text={after} words={words} />
-      {row.times > 1 && (
-        <>
-          {" "}
-          <span className="whitespace-nowrap text-kumo-subtle">· {String(row.times)} times</span>
-        </>
-      )}
-    </ListRow>
-  );
-}
-
-/** The actions of a page of the activity, newest first, with a list for each day. */
-function ActivityDays({
-  capabilities,
-  strings,
-  rows,
-  words,
-}: {
-  readonly strings: CloudStrings;
-  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
-  readonly rows: readonly ActivityRow[];
-  readonly words: readonly string[];
-}) {
-  const items = rows.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
-  const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
-  // Each new page of the list reads the day of now again.
-  const lists = dates.map((date) => ({ date, name: dayName(strings, date, capabilities.calendar.days()) }));
-  return lists.map(({ date, name }) => (
-    <section key={date} className="flex flex-col gap-2">
-      <Text variant="heading" as="h2">
-        {name}
-      </Text>
-      <LayerCard render={<ul aria-label={`Activity, ${name}`} />}>
-        {items
-          .filter(({ local }) => local.startsWith(date))
-          .map(({ row }, at) => (
-            <ActivityItem key={at} capabilities={capabilities} row={row} words={words} />
-          ))}
-      </LayerCard>
-    </section>
-  ));
-}
-
-/** The list with no action, for each choice. */
-const NO_ACTIVITY: Readonly<Record<ActivityView, string>> = {
-  mine: "You have no activity yet",
-  all: "No activity yet",
-};
-
 /** The page of the activity: what the person and their agent did in the projects, or what each person or agent did, newest
  * first, with a list for each day. */
 function Activity({
@@ -1600,28 +1519,39 @@ function Activity({
     onCursor,
     ...choice
   } = useServerList<ActivityView>(capabilities, {
-    name: "Search activity",
+    name: strings.activity.search,
     views: ["mine", "all"],
     only: ["activity"],
   });
   return (
-    <HomeShell capabilities={capabilities} page={page} tab="activity" title="Activity">
+    <HomeShell capabilities={capabilities} page={page} tab="activity" title={strings.home.activity}>
       <ListHead
         strings={strings}
         search={search}
         choice={{
           ...choice,
-          name: "Whose activity",
+          name: strings.activity.whose,
           options: [
-            { id: "mine", word: "Mine" },
-            { id: "all", word: "All" },
+            { id: "mine", word: strings.activity.views.mine },
+            { id: "all", word: strings.activity.views.all },
           ],
         }}
       />
       {activity.items.length === 0 ? (
-        <EmptyList strings={strings} search={search} title={NO_ACTIVITY[view]} />
+        <EmptyList strings={strings} search={search} title={strings.activity.none[view]} />
       ) : (
-        <ActivityDays capabilities={capabilities} strings={strings} rows={activity.items} words={search.words} />
+        <ActivityDays
+          capabilities={capabilities}
+          strings={strings}
+          rows={activity.items.map((row) => ({
+            actor: actorOf(strings, row),
+            said: saidOf(strings, row, page.bar.codeMode),
+            href: row.href,
+            times: row.times,
+            time: row.time,
+          }))}
+          words={search.words}
+        />
       )}
       <PageAfterControls strings={strings} page={activity} onCursor={onCursor} />
     </HomeShell>
@@ -1652,7 +1582,7 @@ function Narration({
     onChange: choose,
     onCursor,
   } = useServerList<string>(capabilities, {
-    name: "Search sentences",
+    name: strings.narrationUse.search,
     views: people == null ? [EVERYONE] : [EVERYONE, people.me, ...others.map(({ id }) => id)],
     names: { view: "person" },
     only: ["days", "voices", "calls"],
@@ -1662,7 +1592,7 @@ function Narration({
       capabilities={capabilities}
       page={page}
       tab="narration"
-      title="Narration"
+      title={strings.home.narration}
       actions={
         page.bar.rights.includes("useNarrationUrl") && (
           <AskAboutSounds capabilities={capabilities} strings={strings} org={page.org} />
@@ -1674,12 +1604,12 @@ function Narration({
         <ListHead
           strings={strings}
           choice={{
-            name: "Whose use",
+            name: strings.narrationUse.whose,
             long: true,
             value: chosen,
             options: [
-              { id: EVERYONE, word: "Everyone" },
-              { id: people.me, word: "Mine" },
+              { id: EVERYONE, word: strings.narrationUse.everyone },
+              { id: people.me, word: strings.narrationUse.mine },
               ...others.map(({ id, email }) => ({ id, word: email })),
             ],
             onChange: choose,
@@ -1687,10 +1617,10 @@ function Narration({
         />
       )}
       {voices.length > 0 && <CostOfDays capabilities={capabilities} strings={strings} days={days} voices={voices} />}
-      <section aria-label="Sentences" className="flex flex-col gap-3">
-        <ListHead strings={strings} heading="Sentences" search={search} />
+      <section aria-label={strings.narrationUse.sentences} className="flex flex-col gap-3">
+        <ListHead strings={strings} heading={strings.narrationUse.sentences} search={search} />
         {calls.items.length === 0 ? (
-          <EmptyList strings={strings} search={search} title="No sentence yet" />
+          <EmptyList strings={strings} search={search} title={strings.narrationUse.none} />
         ) : (
           <CallsTable
             capabilities={capabilities}
@@ -1726,17 +1656,17 @@ function PanelShell({
   const strings = cloudStrings(bar.language);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Install Admin Panel" />
+      <PageHeader title={strings.profile.installAdminPanel} />
       <PageTabs<PanelTab>
         capabilities={capabilities}
         strings={strings}
-        label="Install Admin Panel tabs"
+        label={strings.panel.tabs}
         current={tab}
         tabs={[
-          { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.projectTabs.settings },
-          { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: "Organizations" },
-          { id: "people", link: { to: "/-/install-admin-panel/people" }, label: "People" },
-          { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: "Activity" },
+          { id: "settings", link: { to: "/-/install-admin-panel" }, label: strings.home.settings },
+          { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: strings.panel.orgs },
+          { id: "people", link: { to: "/-/install-admin-panel/people" }, label: strings.home.people },
+          { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: strings.home.activity },
         ]}
       />
       {children}
@@ -1752,7 +1682,7 @@ function InstallSettings({
 }: InstallSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="settings">
-      <InstallSettingsForm capabilities={capabilities} settings={settings} />
+      <InstallSettingsForm capabilities={capabilities} strings={cloudStrings(bar.language)} settings={settings} />
     </PanelShell>
   );
 }
@@ -1767,7 +1697,7 @@ function InstallOrgs({
 }: InstallOrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
-    name: "Search organizations",
+    name: strings.panel.searchOrgs,
     views: ONE_VIEW,
     only: ["orgs"],
   });
@@ -1775,7 +1705,7 @@ function InstallOrgs({
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="orgs">
       <ListHead strings={strings} search={search} />
       {orgs.items.length === 0 ? (
-        <EmptyList strings={strings} search={search} title="No organization yet" />
+        <EmptyList strings={strings} search={search} title={strings.panel.noOrg} />
       ) : (
         <OrgsTable
           capabilities={capabilities}
@@ -1799,7 +1729,7 @@ function InstallPeople({
 }: InstallPeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
-    name: "Search people",
+    name: strings.people.search,
     views: ONE_VIEW,
     only: ["people"],
   });
@@ -1807,7 +1737,7 @@ function InstallPeople({
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="people">
       <ListHead strings={strings} search={search} />
       {people.items.length === 0 ? (
-        <EmptyList strings={strings} search={search} title="No person yet" />
+        <EmptyList strings={strings} search={search} title={strings.people.none} />
       ) : (
         <PeopleTable capabilities={capabilities} strings={strings} people={people.items} words={search.words} />
       )}
@@ -1827,16 +1757,27 @@ function InstallActivity({
 }) {
   const strings = cloudStrings(bar.language);
   const { search, onCursor } = useServerList(capabilities, {
-    name: "Search activity",
+    name: strings.activity.search,
     views: ONE_VIEW,
     only: ["activity"],
   });
   return (
     <PanelShell capabilities={capabilities} bar={bar} head={head} tab="activity">
       {activity.items.length === 0 ? (
-        <EmptyList strings={strings} search={search} title="No activity yet" />
+        <EmptyList strings={strings} search={search} title={strings.activity.none.all} />
       ) : (
-        <ActivityDays capabilities={capabilities} strings={strings} rows={activity.items} words={[]} />
+        <ActivityDays
+          capabilities={capabilities}
+          strings={strings}
+          rows={activity.items.map(({ person, action, time }) => ({
+            actor: person,
+            said: saidOfAdmin(strings, action),
+            href: null,
+            times: 1,
+            time,
+          }))}
+          words={[]}
+        />
       )}
       <PageAfterControls strings={strings} page={activity} onCursor={onCursor} />
     </PanelShell>
@@ -1853,7 +1794,7 @@ function People({
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability> }) {
   const strings = cloudStrings(page.bar.language);
   const { search, onCursor } = useServerList(capabilities, {
-    name: "Search people",
+    name: strings.people.search,
     views: ONE_VIEW,
     only: ["people"],
   });
@@ -1862,13 +1803,13 @@ function People({
       capabilities={capabilities}
       page={page}
       tab="people"
-      title="People"
+      title={strings.home.people}
       tag={<PageTag strings={strings} kind={PAGE_KIND["/{org}/people"]} place="title" />}
       actions={<AddPerson capabilities={capabilities} strings={strings} org={page.org} knownEmails={knownEmails} />}
     >
       <ListHead strings={strings} search={search} />
       {people.items.length === 0 ? (
-        <EmptyList strings={strings} search={search} title="No person yet" />
+        <EmptyList strings={strings} search={search} title={strings.people.none} />
       ) : (
         <MembersTable
           capabilities={capabilities}
@@ -1900,7 +1841,7 @@ function OrgSettings({
       capabilities={capabilities}
       page={{ bar, head, org, orgName, openItems }}
       tab="settings"
-      title="Settings"
+      title={strings.home.settings}
     >
       <OrgSettingsSections
         capabilities={capabilities}
@@ -2080,7 +2021,7 @@ function Run({
                   },
                 ]
               : []),
-            { id: "person", fact: actorOf(run) },
+            { id: "person", fact: actorOf(strings, run) },
             {
               id: "commit",
               fact: (

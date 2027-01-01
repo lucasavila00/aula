@@ -1,37 +1,11 @@
 //! The actions of the install admins: the rows of the table `install_activity`. Those in an organization are
 //! in [`activity`](crate::activity).
 
-use serde::{Deserialize, Serialize};
+use aula_cloud_rules::InstallAction;
 use sqlx::types::Json;
 use sqlx::{PgConnection, Result};
 
 use crate::people::PersonId;
-
-/// One action, as the column `action` has it in JSON. It has the names of the time of the action.
-///
-/// Rows have each variant and its fields, with the rule of [`Action`](crate::activity::Action).
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum InstallAction {
-    /// A new value of a setting.
-    SettingChanged {
-        /// What people read of it, for example `Speech per day`.
-        setting: String,
-        /// The old value, for example `$10`.
-        was: String,
-        /// The new value.
-        became: String,
-    },
-    /// A new owner of an organization.
-    OwnerChanged {
-        /// The name of the organization.
-        org: String,
-        /// The email of the old owner. `None`: it had none.
-        was: Option<String>,
-        /// The email of the new owner.
-        became: String,
-    },
-}
 
 /// Writes the row of an action of `by` on a page. `connection` is the transaction of the action.
 pub async fn record(

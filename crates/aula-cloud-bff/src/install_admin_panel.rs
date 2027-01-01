@@ -5,11 +5,10 @@
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    ActivityRow, ActivityText, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice,
-    Refusal,
+    InstallActivityRow, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice, Refusal,
 };
-use aula_cloud_rules::Platform;
-use aula_cloud_store::install_activity::{InstallAction, record};
+use aula_cloud_rules::InstallAction;
+use aula_cloud_store::install_activity::record;
 use aula_cloud_store::iso;
 use aula_cloud_store::orgs::{OrgAddress, OrgId};
 use aula_inertia::failure;
@@ -219,7 +218,7 @@ impl Server {
         &self,
         _: &InstallAdmin,
         cursor: Option<&str>,
-    ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
+    ) -> Result<Result<PageAfter<InstallActivityRow>, String>, Failure> {
         let after =
             match asked::<i64>(cursor) {
                 Ok(Asked::First) => None,
@@ -245,11 +244,9 @@ impl Server {
         .fetch_all(&self.store.database)
         .await?;
         let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.id);
-        let items = page.items.into_iter().map(|row| ActivityRow {
+        let items = page.items.into_iter().map(|row| InstallActivityRow {
             person: row.email,
-            platform: Platform::Web,
-            text: ActivityText { before: text(row.action.0), link: None, after: String::new() },
-            times: 1,
+            action: row.action.0,
             time: iso(row.at),
         });
         Ok(Ok(PageAfter {
@@ -257,20 +254,5 @@ impl Server {
             previous_cursor: page.previous_cursor,
             next_cursor: page.next_cursor,
         }))
-    }
-}
-
-/// What the page shows after the person.
-fn text(action: InstallAction) -> String {
-    match action {
-        InstallAction::SettingChanged { setting, was, became } => {
-            format!("changed the setting \u{201c}{setting}\u{201d} from {was} to {became}")
-        }
-        InstallAction::OwnerChanged { org, was: Some(was), became } => {
-            format!("changed the owner of {org} from {was} to {became}")
-        }
-        InstallAction::OwnerChanged { org, was: None, became } => {
-            format!("made {became} the owner of {org}")
-        }
     }
 }
