@@ -1,0 +1,34 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "0987949b6aa8bf8ecad0383ae16fc6a52fa99d86",
+  "places": [
+    {
+      "file": "src/facts.rs",
+      "line": 216,
+      "code": "    pub fn near(&self, bounds: &Bounds, gap: f64) -> Vec<usize> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A spatial query over boxes is not a fact of the stage that the run of a chapter produces; it exists so that the layout rule of @beff/aula-method can ask it, and the rule reads the numbers."
+    },
+    {
+      "file": "src/facts.rs",
+      "line": 229,
+      "code": "    pub fn text_pairs(&self, gap: f64) -> Vec<(usize, usize)> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This query for pairs of texts nearer than a gap serves the layout rule of @beff/aula-method, not the run of a chapter, and the README says the crate gives only the facts that the rule reads."
+    },
+    {
+      "file": "src/ambient_motion.rs",
+      "line": 206,
+      "code": "pub fn ease(curve: [f64; 4], t: f64) -> f64 {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Evaluating a cubic Bezier for a key is sampling of the scene, which the crate refuses as the form of a scene; the caller aula-scene calls it to draw the keys."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 664,
+      "code": "    pub fn problems(&self) -> impl Iterator<Item = &Diagnostic> {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "This export gives out the slide-empty diagnostic, which is a rule of style from @beff/aula-method, and What it refuses says a problem of this crate is only a chapter that cannot run as it is written."
+    }
+  ]
+}

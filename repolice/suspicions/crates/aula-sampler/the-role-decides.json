@@ -1,0 +1,27 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "cd279916a3f44e603cb3dbabf634c48a0fc5107b",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 390,
+      "code": "pub extern \"C\" fn texture(width: u32, height: u32) -> i32 {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This export converts each texture level from premultiplied to straight alpha with the sampler's own `straight` code, a picture rule that aula-render also has as `straight_alpha`. It is therefore a rule about the picture that another package has too, not only a call into aula-scene."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 237,
+      "code": "pub extern \"C\" fn seconds(handle: u32) -> f64 {",
+      "rule": "An export that only tests use.",
+      "reason": "Its result is stored only in `SceneInfo.seconds`, and no product code reads that field; only tests read it, so this export is only used by tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 338,
+      "code": "pub extern \"C\" fn slide(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This export exists for the player's slides page: it composes a scene scaled into the top part, a solid bottom band and a text scene in the band. That slide picture-layout rule belongs to aula-scene, and a sampler module has this export only because that caller needs it."
+    }
+  ]
+}

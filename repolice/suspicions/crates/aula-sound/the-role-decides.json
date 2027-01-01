@@ -1,0 +1,48 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "b9afc7bcfca35ebd7a4a48377659ce5ed4eb69fa",
+  "places": [
+    {
+      "file": "src/library.rs",
+      "line": 193,
+      "code": "pub const LICENSE: &str = \"Apache-2.0\";",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "A license identifier is a legal attribution fact, not a sound word, and it is exported only for the `aula music` command of another package."
+    },
+    {
+      "file": "src/library.rs",
+      "line": 195,
+      "code": "pub const CREDIT: &str = \"Music made with Magenta RealTime 2 (Google)\";",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "A credit line is attribution text, not something the sound crate knows, and it is exported only so another package can print it."
+    },
+    {
+      "file": "src/library.rs",
+      "line": 204,
+      "code": "pub fn license_url() -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This builds the hosted URL of the license file, a URL and license concern rather than a sound operation, and it exists for the `aula music` caller."
+    },
+    {
+      "file": "src/library.rs",
+      "line": 210,
+      "code": "pub fn notice_url() -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This builds the hosted URL of the notice file, a URL and license concern rather than a sound operation, and it exists for the `aula music` caller."
+    },
+    {
+      "file": "src/library.rs",
+      "line": 187,
+      "code": "pub fn words(&self) -> String {",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "This formats presentation text for the track listing, which is not a sound operation, and it is needed only by the CLI caller that prints the music list."
+    },
+    {
+      "file": "src/library.rs",
+      "line": 231,
+      "code": "pub fn name(&self, track_id: &str) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This formats the label of a picked mix for a caller, a naming/presentation detail rather than a sound operation."
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 55,
+      "code": "pub mod declare;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The declaration outbox with clocks and segments is a protocol for the aula-scene recorder to store an animation once; no Manim geometry crate has this recorder contract, and it is here only because the recorder needs it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 62,
+      "code": "pub mod ids;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Maps and sets with a custom hash over node serial numbers are a performance data structure of the aula-scene recorder, not a Manim geometry word or type, and exist here only because the recorder looks nodes up."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 64,
+      "code": "pub mod limits;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The memory and time limits of the wasm engine and the Breach diagnostic with stable error codes belong to the engine that runs a chapter, not to Manim geometry, and are exported only because callers check them."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 72,
+      "code": "pub mod random;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The mulberry32 generator and shuffle are a host utility shared with the JavaScript engine for deterministic runs, not a shape, text, colour or animation of Manim, and are here only because the engine calls them."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 84,
+      "code": "    CapStyle, ImageFile, JointType, Mob, Style, close_run, drains, structure, take_written,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The incremental list of written nodes, its call count, the structure counter and the run cleanup are bookkeeping for the aula-scene recorder and the host chapter run, not Manim object geometry, and those four names exist only because those callers need them."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 93,
+      "code": "pub const EXPORT_HEIGHT: u32 = 1080;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The default pixel height of an MP4 export with no --resolution is a setting of the aula export plans, not a Manim geometry or frame size, and is in this crate only because the export planner and facts read it."
+    },
+    {
+      "file": "src/color.rs",
+      "line": 220,
+      "code": "pub fn ink() -> Color {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This reads the theme's picture.ink state that the host sets before a chapter run; a theme field of the video is not a Manim colour operation, and the export exists only for the host to supply the theme ink."
+    },
+    {
+      "file": "src/color.rs",
+      "line": 226,
+      "code": "pub fn set_ink(c: Color) {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This setter stores the theme's picture.ink of the video that runs and is called by the host before each chapter; a global theme-ink state is not part of Manim's colour kind and exists only because the caller needs to set it."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 377,
+      "code": "pub struct FaceStyle {",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "FaceStyle carries a Role of body, heading or mono, which are the theme's text roles rather than Manim text attributes, and it names a theme field that the kind of Manim geometry does not know."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 189,
+      "code": "pub struct Defaults {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This type holds the theme's bodyFont, headingFont and monoFont with their weights; theme font defaults are not a Manim geometry type and are here only because the engine passes the project's theme to the text resolver."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 225,
+      "code": "pub fn fonts_id() -> u64 {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The identity of the project's font set exists so a chapter can refuse a text made with another set; that per-chapter font-set check is an engine need, not Manim geometry."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 231,
+      "code": "pub enum Role {",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "Body, Heading and Mono are the video theme's text roles (bodyFont, headingFont, monoFont), not Manim text attributes, so the enum uses words of the theme rather than the Manim geometry kind."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 340,
+      "code": "pub fn set_fonts(files: Vec<FontFile>, defaults: Defaults) -> Vec<String> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This global per-run setter installs the project's font files and theme role defaults before a chapter run; keeping project state in the geometry crate exists only because the engine needs to pass the project's fonts."
+    }
+  ]
+}

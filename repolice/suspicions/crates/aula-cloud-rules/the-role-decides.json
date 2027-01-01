@@ -1,0 +1,41 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "5feb63466704c86c75aea0d00600412e51520ed1",
+  "places": [
+    {
+      "file": "src/roles.rs",
+      "line": 123,
+      "code": "pub fn refusal(self) -> String {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README's What it refuses says a sentence is here only when both servers say it, but this refusal sentence is used only by aula-cloud-bff (roles.rs), so it is a sentence of one program."
+    },
+    {
+      "file": "src/sites.rs",
+      "line": 100,
+      "code": "pub fn is_reordered<T: PartialEq>(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This generic list-order helper is exported for aula-cloud-bff to compare chapter ids, not a shared policy value or rule of a site, so it is here only because a caller needs it."
+    },
+    {
+      "file": "src/s2s.rs",
+      "line": 28,
+      "code": "pub use speech::{ASK_SPEECH, AskSpeech, SpeechAnswer, SpeechRefusal, answered};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The answered function builds HTTP responses with status, headers and body, transport code that the README assigns to the two servers, not a plain policy rule or value of the shared library, so it exists here only for its callers."
+    },
+    {
+      "file": "src/git.rs",
+      "line": 23,
+      "code": "pub use exchange::{Exchange, Service, Step};",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "These exports parse HTTP methods, paths and query strings and build Content-Type headers for git requests, words of an HTTP request handler rather than the repository data the kind knows."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 63,
+      "code": "pub use runs::{Captions, RunState, SpeechResult};",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "aula-runtime also defines a public Captions enum for the captions of an MP4 with the same Track, Picture and Off choices (and Srt), so this is a list another package has too."
+    }
+  ]
+}

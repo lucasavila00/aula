@@ -1,0 +1,20 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "4b80ad5eac69e1356b35798e014228f77469d424",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 171,
+      "code": "pub use routes::{ANY, Cache, Kind, Needs, NeedsNothing, Route, UNLIMITED, needs, needs_nothing};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The Cache export is a per-route CDN/browser cache policy whose CdnAndBrowser and BrowserOnly variants match the Cache-Control rules of aula-cloud-bff and aula-cdn. A generic web framework route table has no such CDN-specific enum; it is exported so the app server can map each row to its cache header."
+    },
+    {
+      "file": "src/server.rs",
+      "line": 75,
+      "code": "pub main: Option<(&'static str, String)>,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This public field makes a guard return a main value for a path parameter so that a page redirects to the canonical link. That canonical old-address redirect is needed by aula-cloud's renamed organizations and projects; other web frameworks do not have this guard return value."
+    }
+  ]
+}

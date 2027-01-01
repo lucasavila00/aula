@@ -1,0 +1,48 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "8ab22844414713a3dd0e20fcf0bf743c6da3c97a",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 58,
+      "code": "pub use site_list::{BedMix, SiteList};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A static site generator has no music mix type. `BedMix` is exported here because the player's TypeScript build needs the type, not because a site has it."
+    },
+    {
+      "file": "src/site_list.rs",
+      "line": 80,
+      "code": "pub struct BedMix {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This type copies the fields and default of `Mix` in `aula-sound` as the player's settings shape, so the same mix type exists in another package."
+    },
+    {
+      "file": "src/site_list.rs",
+      "line": 66,
+      "code": "pub struct BedDucks {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This type copies the fields and default of `Ducks` in `aula-sound` for the player's settings shape."
+    },
+    {
+      "file": "src/site_list.rs",
+      "line": 99,
+      "code": "    pub const DEFAULT: BedMix = {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The default mix rule is copied from `Mix::DEFAULT` and `Ducks::DEFAULT` of `aula-sound` into this package for the player."
+    },
+    {
+      "file": "src/bin/typescript.rs",
+      "line": 20,
+      "code": "    file.add::<BedMix>();",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This program of the site crate writes the player's music mix type as TypeScript, a thing a site generator does not own."
+    },
+    {
+      "file": "src/bin/typescript.rs",
+      "line": 50,
+      "code": "        &BedMix::DEFAULT,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This program of the site crate gives the player the default music mix, which is not a fact or output of a site."
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "41d4d287033bffdba8962260d2cbc13f137eb80c",
+  "places": [
+    {
+      "file": "src/lexicon.rs",
+      "line": 252,
+      "code": "        let any = || self.any.iter().find(|(w, _)| w.eq_ignore_ascii_case(word));",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "This uses the hand-written table of names with a case-insensitive pattern to pick the reading of an author's word, choosing a reading rather than asking the author."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 253,
+      "code": "        exact.or_else(any).map(|(_, sounds)| *sounds)",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A word found in the name list silently gets the table's reading as its meaning; when it is absent the code falls back to another reading instead of reporting an error."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 260,
+      "code": "                word.strip_suffix('s').filter(|w| w.ends_with(|c: char| c.is_uppercase()))?;",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "This treats an uppercase word ending in s as the plural of another table word by a pattern, choosing a reading the author did not write an entry for."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 263,
+      "code": "        self.find(word).map(str::to_owned).or_else(plural)",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "When the word itself is not in the table, the code falls back to the guessed plural form and silently gives it the table reading instead of an error."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 342,
+      "code": "        let sounds = words.sounds(core).filter(|_| whole);",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "Whether the table's reading applies to a word depends on the surrounding-mark and hyphen pattern in `whole`, so context chooses what the author's word means."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 356,
+      "code": "    let later = |p: &&str| words.sounds(p.trim_end_matches(is_end_mark)).is_some();",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "This checks the name table to decide whether a hyphenated token is split into separate words, using the list to infer how the author meant the token to be read."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 410,
+      "code": "        Words::of(front_end).sounds(core).filter(|_| !core.chars().all(char::is_alphabetic));",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The name table silently supplies the reading of a word with a sign or digit, choosing its sounds from the list instead of asking the author."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 797,
+      "code": "        Lexicon { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }",
+      "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
+      "reason": "Reversing and searching the entries makes a later duplicate lexicon key silently win over an earlier one with a different reading, with no error to the author."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 807,
+      "code": "                .find(|(w, _)| w.starts_with(|c: char| c.is_lowercase()) && capital(w) == word)",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A lowercase lexicon key is applied to any capitalised word by a first-letter pattern, silently choosing the key's reading for a word that can be a different name."
+    },
+    {
+      "file": "src/lexicon.rs",
+      "line": 952,
+      "code": "            Ok(sounds) => words.push((word.clone(), sounds)),",
+      "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
+      "reason": "Two lexicon entries with the same word and different readings are both accepted here without an error, leaving the code to choose one of the author's two meanings."
+    }
+  ]
+}

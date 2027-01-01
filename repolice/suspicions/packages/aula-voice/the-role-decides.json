@@ -1,0 +1,55 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "fee7ad253703b166c553520480d10b9d7c3575e5",
+  "places": [
+    {
+      "file": "src/prepared.ts",
+      "line": 63,
+      "code": "export { compiledWasm } from \"./compiled-wasm.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "compiledWasm is a general WebAssembly compiler from an HTTP response that no voice or sound output has; it is exported so the player can compile its own WebAssembly files."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 65,
+      "code": "export { openVoice } from \"./open-voice.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "openVoice takes a worker and the path of its script, so the export gives callers a worker and a path that `## What it refuses` says the package does not have."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 66,
+      "code": "export { PreparedVoice } from \"./prepared-voice.ts\";",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Outside this package its only callers are tests, and it is exported from the `./prepared` entry rather than the `./test` entry; it is also the voice with no worker for a program that is no page."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 67,
+      "code": "export { keepRunning, placeOfSound, soundOutput } from \"./sound-output.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "placeOfSound computes a sample place from a time and a `speed`, so the output knows the speed of a sound that belongs to another timeline, and soundOutput takes the path of the worklet script; `## What it refuses` names a field for the speed and a path."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 73,
+      "code": "export type { SoundOutput } from \"./sound-output.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "SoundOutput has `heard(time)`, which takes the page's animation-frame time so a picture can follow the output, and `made(listener)`, which lets the player learn the sample rate when the context is made; a voice in a web page has no picture."
+    },
+    {
+      "file": "src/prepared.ts",
+      "line": 74,
+      "code": "export type { FromOutput, SoundPiece, ToOutput } from \"./sound-worklet.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The exported ToOutput message type has a `from` field with `scale` and `shift`, a field for the speed and the shift of a longer timeline in the messages of the output, which `## What it refuses` names."
+    },
+    {
+      "file": "package.json",
+      "line": 28,
+      "code": "    \"./prepared\": \"./src/prepared.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The `./prepared` entry gives the player low-level exports such as worker and path setup, the file cache and output speed that a voice in a web page does not have; only the player needs them."
+    }
+  ]
+}

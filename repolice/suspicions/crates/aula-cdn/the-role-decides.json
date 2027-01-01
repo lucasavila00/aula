@@ -1,0 +1,13 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "f01b2c66896ebce7491e46f4dfff7f3e4596adfc",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 88,
+      "code": "pub use download::Download;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A list of hosted files has no download state machine: Download gives a concurrency lock and a hash check to the two programs and two builds that need the same file, and its rationale is those callers. The kind of this package is the manifest and its URLs and paths, so this export is here only because callers need it."
+    }
+  ]
+}

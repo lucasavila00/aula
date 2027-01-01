@@ -1,0 +1,34 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "0987949b6aa8bf8ecad0383ae16fc6a52fa99d86",
+  "places": [
+    {
+      "file": "src/chapter.rs",
+      "line": 1773,
+      "code": "        if c == '\\\\' && next.is_some_and(|n| n.is_ascii_alphabetic()) {",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A backslash followed by letters is matched as a LaTeX command by a pattern, guessing that the author wrote math instead of prose, and the author only gets a problem in the problems list rather than a refused choice."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 809,
+      "code": "        } else if let Some(found) = latex_in(text) {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The text of a say is classified as LaTeX or prose by a heuristic over its characters, and the chapter continues with the text spoken as written while only recording a problem."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 1779,
+      "code": "            && next.is_some_and(|n| !n.is_whitespace() && !n.is_ascii_digit() && n != '$')",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "Whether a dollar sign opens math is decided from the next character (whitespace, digit or dollar excluded), so the code guesses between a math delimiter and prose by the surrounding characters instead of asking the author."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 1780,
+      "code": "            && let Some(end) = chars[i + 1..].iter().position(|&n| n == '$')",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A math span is inferred by searching for the next dollar sign as a pattern match, choosing the author's meaning from the text rather than refusing the ambiguous form."
+    }
+  ]
+}

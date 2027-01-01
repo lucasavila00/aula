@@ -1,0 +1,104 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "041f1b0276632f8145ac078120d22ca39278720a",
+  "places": [
+    {
+      "file": "wit/engine.wit",
+      "line": 1492,
+      "code": "  read-scene: func(scene: list<u8>) -> result<list<scene-layer>, diagnostic>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The interface comment says read-scene is for tests and it allocates, and the README says it is only for tests, yet it is an unconditional export of the engine with no test feature or test entry. Only test helpers call it."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1497,
+      "code": "  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The interface comment says it is for the tests and the README says only the tests of the TypeScript packages use it, yet the engine exports it unconditionally with no test feature or test entry. No product code calls it."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1520,
+      "code": "  ends-sentence: func(text: string) -> bool;",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "This export is a question of the rules of a project, a word that a drawing-library engine does not know; it is a rule that crates/aula-script already has and owns. The engine only forwards aula_script::sentences::ends_sentence for the authoring API."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1523,
+      "code": "  matches-glob: func(pattern: string, path: string) -> bool;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Glob matching of project paths is not a thing a drawing library has; it is exported here only because the rules of a caller need it. It forwards the general-purpose glob-match crate and knows neither a drawing nor a chapter."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1356,
+      "code": "    traced: static func(background: color) -> result<chapter-handle, diagnostic>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "This constructor records the leaves of every frame for the trace test helper; only tests use it, and the interface has no test feature or test entry behind which it is placed."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1464,
+      "code": "    trace: func() -> string;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The trace is read only by the traceScene test helper and the Manim parity test; no product code asks for the leaves of each frame, and the export is not behind a test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 491,
+      "code": "  slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The engine's README says a step of a command is refused, and this computes one size and line breaks for all the paragraph slides of a whole video using aula-caption and aula-timing. That is a video-level step of the aula command, not a drawing or chapter drawing operation; it exists only because the aula-project caller needs it."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 248,
+      "code": "    to-edge: func(edge: point, buff: f64) -> result<_, diagnostic>;",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README refuses a function that another one gives, and to-edge has the same direction-and-buff move as to-corner. Its implementation only calls the same placement as to-corner, so the edge name belongs to the authoring API."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 263,
+      "code": "    align-on-border: func(direction: point, buff: f64) -> result<_, diagnostic>;",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README refuses a function that another one gives, and the comment on this export itself says it is the same move as to-corner. It is a duplicate name for the placement that to-corner already exports."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1286,
+      "code": "  check-file: func(used: string, path: string, size: option<u64>) -> option<diagnostic>;",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The rule of the extensions and size limits of a file use is the rule of aula-media's FileUse, and the asset-kind and asset-file checks are also formed in aula-runtime's clips. The engine exports a wrapper of that foreign rule because the asset caller needs the diagnostic during a run."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1351,
+      "code": "    render: static func(narration: narration, background: color, chapter: u32, count: u32, oracle: bool) -> result<chapter-handle, diagnostic>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "The oracle argument turns on the test-only recording mode that only the frame-comparison tests use, as its interface comment says. It is exposed in the unconditional production export with no test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1481,
+      "code": "  record scene-key { at: f64, step: bool, x: f32, y: f32, paint: list<f32> }",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "This exported record is used only by the test-only read-scene layers and their tests. No product code reads these key shapes through the interface, and there is no test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1486,
+      "code": "  record scene-segment { %from: f64, kind: u32, paint: list<f32>, keys: list<scene-key> }",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "This exported record is part only of the test-only read-scene result that tests inspect. No product code uses it, and it is not behind a test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1489,
+      "code": "  record scene-layer { start: f64, stop: f64, %flags: u32, segments: list<scene-segment> }",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "This exported record is the result type of the test-only read-scene export and only tests read its layers. No product code uses it, and it is not behind a test feature or test entry."
+    }
+  ]
+}

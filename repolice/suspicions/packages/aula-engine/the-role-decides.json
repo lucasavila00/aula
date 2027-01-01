@@ -1,0 +1,363 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "aeaa9423753a570365f6c9d652bff96cae5ad20e",
+  "places": [
+    {
+      "file": "src/index.ts",
+      "line": 28,
+      "code": "  BLACK,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "BLACK is a colour name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 29,
+      "code": "  DEFAULT_ARROW_TIP_LENGTH,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_ARROW_TIP_LENGTH is a default value of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 30,
+      "code": "  DEFAULT_DOT_RADIUS,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_DOT_RADIUS is a default value of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 31,
+      "code": "  DEFAULT_FONT_SIZE,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_FONT_SIZE is a default value of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 32,
+      "code": "  DEFAULT_STROKE_WIDTH,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_STROKE_WIDTH is a default value of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 33,
+      "code": "  DL,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DL is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 34,
+      "code": "  DOWN,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DOWN is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 35,
+      "code": "  DR,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DR is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 36,
+      "code": "  FRAME_HEIGHT,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "FRAME_HEIGHT is a frame constant name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 37,
+      "code": "  FRAME_WIDTH,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "FRAME_WIDTH is a frame constant name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 39,
+      "code": "  LARGE_BUFF,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "LARGE_BUFF is a spacing name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 41,
+      "code": "  LEFT,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "LEFT is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 42,
+      "code": "  MED_LARGE_BUFF,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "MED_LARGE_BUFF is a spacing name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 43,
+      "code": "  MED_SMALL_BUFF,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "MED_SMALL_BUFF is a spacing name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 46,
+      "code": "  ORIGIN,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "ORIGIN is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 47,
+      "code": "  PIXEL_WIDTH,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "PIXEL_WIDTH is a frame constant name used by the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 48,
+      "code": "  PURE_YELLOW,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "PURE_YELLOW is a colour name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 49,
+      "code": "  RIGHT,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "RIGHT is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 43,
+      "code": "  SMALL_BUFF,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "SMALL_BUFF is a spacing name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 51,
+      "code": "  UL,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "UL is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 52,
+      "code": "  UP,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "UP is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 53,
+      "code": "  UR,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "UR is a vector name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 54,
+      "code": "  WHITE,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "WHITE is a colour name of the authoring API; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 56,
+      "code": "export { DEFAULT_PAUSES, SMALLEST_PAUSE } from \"./generated/narration.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_PAUSES is a default of the authoring API's narration theme; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 59,
+      "code": "  DEFAULT_MIX,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_MIX is a default of the authoring API's music theme; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 60,
+      "code": "  DEFAULT_TRACK,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_TRACK is a default of the authoring API's music theme; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 61,
+      "code": "  DEFAULT_VOICES,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "DEFAULT_VOICES is a default of the authoring API's narration theme; `## What it refuses` says the package must not have a name or a default of the authoring API, because the player also uses this package. Exporting it from the main entry gives the player that API."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 4,
+      "code": "export { ASSET_EXTENSIONS, assetName, fileAsset, isAsset, notAsset, ownModule, resolveAsset } from \"./asset.ts\";",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "fileAsset is only used by tests (its own comment says a test makes an asset with it), but the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 26,
+      "code": "export { readScene } from \"./scene.ts\";",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "readScene is only used by tests, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 38,
+      "code": "  KIND,",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "KIND is only used by tests, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 40,
+      "code": "  LAYER,",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "LAYER is only used by tests, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 67,
+      "code": "export { estimateNarration, videoText } from \"./text.ts\";",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "estimateNarration is only used by tests, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 108,
+      "code": "  SceneLayer,",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "SceneLayer is a type that only tests use, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 121,
+      "code": "export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability } from \"./files.ts\";",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "FileUrl is a type that only tests import from this package, yet the main entry exports it rather than the test entry."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 5,
+      "code": "export { type CaptionBlock, captionAt } from \"./caption.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "`## What it refuses` names a decision about a video: it is in Rust, and a function here only changes the form of a value. captionAt is the TypeScript rule that picks the caption block and word at a second, deciding what the video shows at a time."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 9,
+      "code": "export { READING_FORM, badReadings, readingProblem } from \"./lexicon.ts\";",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "`## What it refuses` names a decision about a video: it is in Rust, and a function here only changes the form of a value. badReadings and readingProblem are TypeScript rules that decide whether a lexicon reading has a valid form."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 16,
+      "code": "  chapterNames,",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "`## What it refuses` names a decision about a video: it is in Rust, and a function here only changes the form of a value. chapterNames decides in TypeScript that chapter names are the title card followed by each chapter id."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 127,
+      "code": "  ListedVideo,",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "ListedVideo is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 139,
+      "code": "  CaptionColors,",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "CaptionColors is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 140,
+      "code": "  CaptionSize,",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "CaptionSize is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 144,
+      "code": "  NarrationLanguage,",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "NarrationLanguage is also declared in aula-contract (src/generated/contract.ts), so this type exists in two packages."
+    },
+    {
+      "file": "src/capability.ts",
+      "line": 30,
+      "code": "export type HttpCapability = Capability<\"http\", Http>;",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "HttpCapability is also declared in aula-cloud-client (src/capabilities.ts), so this type exists in two packages."
+    },
+    {
+      "file": "package.json",
+      "line": 17,
+      "code": "    \"./site\": \"./src/generated/site.ts\",",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The ./site entry gives src/generated/site.ts to others, and that file declares AfterVideo, Gender, PlayerVideo, PlayerVoice, SavedFile and SavedScene, which are also declared in aula-contract (src/generated/contract.ts)."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 8,
+      "code": "export { PAGE_DATA_ID } from \"./site.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "PAGE_DATA_ID is the id of an element of a site page, a page/site word that no binding of the engine or sampler has; it is here only because the player's page needs it."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 10,
+      "code": "export { Lazy } from \"./lazy.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Lazy is a generic lazy-service scope that no other thing of this binding kind has; it is here only because callers such as the player need it."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 72,
+      "code": "export type { Listing } from \"./site.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Listing is the shape of a site list, a site word that no binding of the engine or sampler has; it is here only because the player needs the site list."
+    },
+    {
+      "file": "package.json",
+      "line": 16,
+      "code": "    \"./parsers\": \"./src/parsers.ts\",",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The ./parsers entry gives the validators of site data written by aula-site, a site part that is not a binding of the engine or sampler; the bindings package takes a second kind."
+    },
+    {
+      "file": "package.json",
+      "line": 19,
+      "code": "    \"./lazy\": \"./src/lazy.ts\",",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The ./lazy entry gives a generic lazy-service scope, a second kind that is not a binding of the engine or sampler."
+    },
+    {
+      "file": "package.json",
+      "line": 24,
+      "code": "    \"./built-files\": \"./scripts/built-files.ts\",",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The ./built-files entry gives paths of generated files for builds and tests of other packages, parts of a build that are not bindings of the engine or sampler."
+    },
+    {
+      "file": "package.json",
+      "line": 32,
+      "code": "    \"core-module\": \"node scripts/core-module-build.ts\",",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The core-module command builds a WebAssembly module and its TypeScript types from a crate for other packages' builds, a build tool that is not a binding of the engine or sampler."
+    },
+    {
+      "file": "package.json",
+      "line": 33,
+      "code": "    \"rust-licenses\": \"node scripts/rust-licenses.ts\"",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The rust-licenses command writes the licenses of Rust crates for a release, a release build tool that is not a binding of the engine or sampler."
+    }
+  ]
+}

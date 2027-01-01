@@ -1,0 +1,20 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "aeaa9423753a570365f6c9d652bff96cae5ad20e",
+  "places": [
+    {
+      "file": "src/tex-mathjax.ts",
+      "line": 308,
+      "code": "  if (pieces.length % 2 === 0) fail(host, \"Tex\", `\"${s}\" has an odd number of $ signs`);",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The Tex rule refuses an odd number of $ signs but sends the generic LaTeX-parsing hint from fail, so the error never gives the forms that make the choice clear: an escaped literal dollar, or a pair of $ signs around math."
+    },
+    {
+      "file": "src/lexicon.ts",
+      "line": 42,
+      "code": "  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, ipa: reading.ipa }] : []));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "lexiconEntries silently leaves out an author's reading with the wrong shape; videoText uses that filtered list without reporting the omission, so the narrator can receive a lexicon different from the one the author wrote unless a separate badReadings check is run."
+    }
+  ]
+}
