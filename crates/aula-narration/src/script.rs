@@ -16,8 +16,8 @@ use aula_script::narration::{
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
 use aula_timing::{SAMPLE_RATE, SayPart};
-use aula_voice_g2p::first_word::TwoReadings;
-use aula_voice_g2p::neural::{Guess, clean};
+use aula_voice_g2p::capital::{TextKind, TwoReadings};
+use aula_voice_g2p::neural::Guess;
 use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -375,15 +375,20 @@ impl Read {
         let mut unread = vec![];
         let mut guesses = vec![];
         let mut names = vec![];
+        let kind = match source {
+            Source::Heading | Source::Title => TextKind::Title,
+            Source::Say | Source::Request => TextKind::Sentence,
+        };
         let mut unsaid = vec![];
         for sentence in line.sentence_words() {
             let start = sentence.start;
             let errors = unread_words(&words[sentence.clone()], reader.front_end);
             // A sentence with an error has no sound.
             if errors.is_empty() {
-                let text = words[sentence].join(" ");
-                match hear(&text, &mut guesses, reader) {
-                    Ok(name) => names.extend(name.map(|two| (start, two))),
+                match hear(&words[sentence], kind, &mut guesses, reader) {
+                    Ok(hidden) => {
+                        names.extend(hidden.into_iter().map(|(at, two)| (start + at, two)))
+                    }
                     Err(problem) => unsaid.push((start, problem)),
                 }
             }
@@ -396,6 +401,8 @@ impl Read {
         let front_end = reader.front_end;
         let mut doubts =
             unclear(&self.spoken().words, &guesses, source, front_end, |word| reader.sounds(word));
+        // A word has one warning.
+        doubts.retain(|(word, _)| names.iter().all(|(name, _)| name != word));
         let name = |(word, two)| (word, UnclearWord::name(&two, source, front_end));
         doubts.extend(names.into_iter().map(name));
         doubts.sort_by_key(|(word, _)| *word);
@@ -418,26 +425,36 @@ impl Read {
     }
 }
 
-/// Reads the sentence `text` and adds its guesses to `guesses`. Gives its first word when it has two readings: that word is not
-/// in `guesses`.
+/// Reads the sentence or the title, as `kind` says, with the words `words`, and adds its guesses to `guesses`. Gives the words whose capital letter hides which
+/// word each one is, with the number of each.
 ///
 /// # Errors
 ///
 /// The sentence is too long for one call of the voice.
 fn hear(
-    text: &str,
+    words: &[&str],
+    kind: TextKind,
     guesses: &mut Vec<Guess>,
     reader: &mut Reader<'_>,
-) -> Result<Option<TwoReadings>, Diagnostic> {
-    let (reading, first) = reader.check(text)?;
+) -> Result<Vec<(usize, TwoReadings)>, Diagnostic> {
+    let text = words.join(" ");
+    let (reading, hidden) = reader.check(&text, kind)?;
     // The author writes the sounds of a written word. The words that aula says for a number are others.
-    let first = first.filter(|one| text.contains(&one.word));
-    let has = |guess: &Guess| {
-        first.as_ref().is_some_and(|one| clean(&one.word).split('-').any(|word| word == guess.word))
+    let mut next = 0;
+    let place = |one: TwoReadings| {
+        let at = next + words[next..].iter().position(|word| has_word(word, &one.word))?;
+        next = at + 1;
+        Some((at, one))
     };
-    guesses.extend(reading.guesses.into_iter().skip_while(has));
-    let long = speech::over_limit(text, &Tokens::of(&reading.phonemes).phonemes);
-    long.map_or(Ok(first), Err)
+    let hidden = hidden.into_iter().filter_map(place).collect();
+    guesses.extend(reading.guesses);
+    let long = speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes);
+    long.map_or(Ok(hidden), Err)
+}
+
+/// True when `word` is in the written word `written`, which can have marks, and another word at a dash.
+fn has_word(written: &str, word: &str) -> bool {
+    written.split('—').any(|part| part.trim_matches(|c: char| !c.is_alphanumeric()) == word)
 }
 
 impl SpokenParagraph {

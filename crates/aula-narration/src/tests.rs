@@ -101,7 +101,7 @@ impl Model {
 fn unclear(script: Script) -> Vec<Vec<String>> {
     let line = |UnclearWord { word, warning }: UnclearWord| {
         assert_eq!((warning.is_error(), warning.code.as_deref()), (false, Some("sound-unclear")));
-        let kinds = [("unknown", "not know"), ("unsure", "not sure"), ("name", "be a name")];
+        let kinds = [("unknown", "not know"), ("unsure", "not sure"), ("name", "can be a name")];
         let kind = kinds.iter().find(|(_, why)| warning.message.contains(why));
         format!("{} {word}", kind.unwrap().0)
     };
@@ -1142,7 +1142,7 @@ fn a_first_word_that_can_be_a_name_is_a_warning() {
             panic!("{sentence}: {:?}", script.unclear)
         };
         let message = format!(
-            "{word:?} is the first word, and can be a name: the voice of aula says {first}; the name is {name}"
+            "{word:?} can be a name or another word, and its capital letter does not say which one: the voice of aula says {first}; the name is {name}"
         );
         assert_eq!((&warning.message, warning.location.as_ref().unwrap().line), (&message, 6));
         for line in [first, name] {
@@ -1161,6 +1161,56 @@ fn a_first_word_that_can_be_a_name_is_a_warning() {
             );
         }
     }
+}
+
+/// A capital letter says nothing after a colon, a dash or an opening quotation mark, and in a heading or a title where each word
+/// has one.
+#[test]
+fn a_capital_letter_is_checked_at_each_place_where_it_says_nothing() {
+    let mut wrong = vec![];
+    let mut check = |script: Script, text: &'static str, words: &[&str]| {
+        assert_eq!(errors(&script.texts[1]), []);
+        let found = unclear(script).concat();
+        let names: Vec<_> = found.iter().filter_map(|one| one.strip_prefix("name ")).collect();
+        if names != words {
+            wrong.push((text, names.join(" ")));
+        }
+    };
+    for (language, text, words) in [
+        (ES, "Ana pregunta: Lee llegó tarde.", &["Lee"][..]),
+        (ES, "Ana sale — Lee llegó tarde.", &["Lee"]),
+        (ES, "Ana sale—Lee llegó tarde.", &["Lee"]),
+        (ES, "Ana dijo: “Lee llegó tarde”.", &["Lee"]),
+        (ES, "Ana dijo «Lee llegó tarde».", &["Lee"]),
+        (EN, "He said \"Nice is a city in France\".", &["Nice"]),
+        (EN, "One place is best: Nice is a city in France.", &["Nice"]),
+        // Inside a sentence, a capital letter is a name.
+        (ES, "Ayer Lee llegó tarde.", &[]),
+        (EN, "We like Nice and the sea.", &[]),
+        (EN, "He is Polish.", &[]),
+        (EN, "I am in Nice.", &[]),
+        (EN, "He said: \"Open the file.\"", &[]),
+        (ES, "La nota dice: “Abre la puerta”.", &[]),
+    ] {
+        let script = Model::of(language).script(video("A", &[], "A", &["Uno.", text]));
+        check(script, text, words);
+    }
+    for (language, heading, words) in [
+        (EN, "How to Polish the Table", &["Polish"][..]),
+        (EN, "How to polish the table", &[]),
+        (EN, "The Price of Money and the Cost of Time", &[]),
+        (EN, "Rules That Work with Your Data and for Us", &[]),
+        (PT, "O Preço do Dinheiro Para Você", &[]),
+    ] {
+        let script = Model::of(language).script(video("A", &[], heading, &["Uno."]));
+        check(script, heading, words);
+    }
+    assert_eq!(wrong, []);
+    let script = Model::of(EN).script(video("A", &[], "How to Polish the Table", &["Uno."]));
+    assert_eq!(
+        script.unclear[1][0].warning.message,
+        r#""Polish" can be a name or another word, and its capital letter does not say which one: the voice of aula says pronounce("Polish", { ipa: "ˈpəʊlɪʃ" }); the other word is pronounce("Polish", { ipa: "ˈpɒlɪʃ" })"#
+    );
 }
 
 /// The capital letter of these first words hides nothing.
