@@ -2,7 +2,6 @@ import type { ServerResponse } from "node:http";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import type { PlayerVideo } from "aula-contract";
-import { PAGE_TOKENS } from "aula-ui/page-tokens";
 
 import type {
   ActivityProps,
@@ -801,14 +800,18 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
   );
   for (const width of [1280, 320]) {
     for (const colorScheme of ["light", "dark"] as const) {
-      const accent = [...Buffer.from(PAGE_TOKENS[colorScheme]["--aula-accent"].slice(1), "hex")];
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto(new URL(draft, server.url).href);
+      const color = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--aula-accent"),
+      );
+      const accent = [...Buffer.from(color.slice(1), "hex")];
+      expect(accent).toHaveLength(3);
       // Each channel is less than 50 from the accent. A row that scrolls fades at its ends, and the ring is up to 2 px in
       // the 24 px of the fade: that changes a channel by 25 or less. A side that is cut has the colour of the page, whose
       // red and green are more than 125 from the accent.
       const ring = accent.map((channel) => expect.closeTo(channel, -2));
-      await page.setViewportSize({ width, height: 800 });
-      await page.emulateMedia({ colorScheme });
-      await page.goto(new URL(draft, server.url).href);
       const tabs = page.getByRole("tablist", { name: "Draft views" }).getByRole("tab");
       await tabs.first().focus();
       await page.keyboard.press("End");

@@ -11,12 +11,12 @@ import {
   type Rule,
 } from "@beff/aula";
 import { checkChapter, readChapter, renderChapter, videoRun } from "@beff/aula/commands";
-import { estimateNarration, stackFrames, videoText } from "aula-engine";
+import { stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";
 import { resolvedVideo, textOf } from "@beff/aula/test";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { estimateNarration, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

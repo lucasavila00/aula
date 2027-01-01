@@ -358,7 +358,7 @@ export function siteRouter(
 export type SiteRouter = ReturnType<typeof siteRouter>;
 
 /** The place of the URL that `router` shows. */
-export const placeOf = (router: SiteRouter): Place => placeAt(router.history.location.pathname, router.basepath);
+const placeOf = (router: SiteRouter): Place => placeAt(router.history.location.pathname, router.basepath);
 
 /** The router of the app (route.ts) on `router`. */
 export const appRouter = (router: SiteRouter): Router => ({

@@ -121,7 +121,7 @@ export function pageView(state: Open): PageView {
 /** The title of the page in `state` (`viewTitle`, as `aula build` writes it in the page): the
  * title of the view of the video of the URL, of the playlist of the URL, or the site's title. Null
  * while the site's title or the list is not known: the page keeps its title. */
-export function title(state: ProjectState, labelOf: ViewLabel): string | null | undefined {
+function title(state: ProjectState, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const shown = shownAt(state.list.listing, state.url);
   if (shown?.kind === "playlist") return shown.playlist.title;

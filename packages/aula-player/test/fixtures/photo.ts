@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter } from "@beff/aula/commands";
 import { resolvedVideo, textOf } from "@beff/aula/test";
-import { estimateNarration, fileAsset, type Host, type SceneFile, stackFrames } from "aula-engine";
-import { pageEngine } from "aula-engine/test";
+import { type Host, type SceneFile, stackFrames } from "aula-engine";
+import { estimateNarration, fileAsset, pageEngine } from "aula-engine/test";
 
 const tested = await pageEngine();
 

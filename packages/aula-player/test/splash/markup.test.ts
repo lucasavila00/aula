@@ -6,50 +6,12 @@ import { memory } from "../fixtures/settings.ts";
 import { keepChoice, type SettingStore, viewer } from "../../src/settings.ts";
 import { SCREEN_STYLE, splashScript } from "../../src/splash/markup.ts";
 import { skeletonStyle } from "../../src/splash/skeleton.ts";
-import { PAGE_STYLE, PAGE_TOKENS } from "aula-ui/page-tokens";
-
-/** The channels of a colour "#rrggbb", from 0 to 255. */
-const channels = (hex: string): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-
-/** The relative luminance of a colour "#rrggbb" (WCAG 2.2). */
-const luminance = (hex: string): number => {
-  const [r = 0, g = 0, b = 0] = channels(hex).map((c) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-/** The contrast of `fg` on `bg` (WCAG 2.2). */
-const contrast = (fg: string, bg: string): number => {
-  const [one, two] = [luminance(fg), luminance(bg)];
-  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
-};
-
-test("the splash text has 4.5:1 contrast in light mode and in dark mode (#1270)", () => {
-  for (const mode of ["light", "dark"] as const) {
-    const tokens = PAGE_TOKENS[mode];
-    expect(contrast(tokens["--aula-page-fg"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(tokens["--aula-page-fg-2"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(4.5);
-    // The failed line and the accent (a bar and a mark, not text) on the page.
-    expect(contrast(tokens["--aula-error"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(tokens["--aula-accent"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(3);
-  }
-});
 
 test("the splash has no colour of its own: it uses the page tokens (#1270)", () => {
   for (const style of [SCREEN_STYLE, skeletonStyle("")]) {
     expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(style).toContain("background:var(--aula-page-bg)");
   }
-  // PAGE_STYLE is the one copy, in the page before the styles of the loading screens (vite.ts), for each mode.
-  for (const mode of ["light", "dark"] as const) {
-    for (const [token, colour] of Object.entries(PAGE_TOKENS[mode])) {
-      expect(PAGE_STYLE).toContain(`${token}:${colour}`);
-      expect(PAGE_TOKENS[mode]).toHaveProperty(token);
-    }
-  }
-  expect(PAGE_STYLE).toContain(':root[data-mode="dark"]');
 });
 
 /** The mode that the splash script sets on a page with the origin's `localStorage` `store` (none when

@@ -3,11 +3,11 @@
 // a value that a theme does not have is an error at the call that takes it.
 import { expect, test } from "vitest";
 
-import { fileAsset, AulaError, runUserCode } from "aula-engine";
+import { AulaError, runUserCode } from "aula-engine";
 import { m, type Rule } from "../src/index.ts";
 import { videoRun } from "../src/commands.ts";
 import { lazyVideo } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { fileAsset, pageEngine } from "aula-engine/test";
 
 test("m.theme gives every field of every group", async () => {
   await using _run = await videoRun(await pageEngine());

@@ -3,12 +3,11 @@ import { expect, test } from "vitest";
 
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../../src/settings.ts";
 import {
-  AWAKE_MS,
   COUNTDOWN,
   controlsShown,
   type UiEffect,
+  isItem,
   type ItemId,
-  items,
   pageMode,
   reduce,
   rowShown,
@@ -44,6 +43,22 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
   key: name,
   at,
 });
+
+/** The milliseconds that the controls show after the last move, touch or key. */
+const AWAKE_MS = 3000;
+
+/** The items of the panel of the menu that shows, in order: those that the Down key moves the focus to, from the first to
+ * the last. None while the menu is closed. */
+const items = (state: UiState): ItemId[] => {
+  const found: ItemId[] = [];
+  /** The item that the Down key gives the focus from `at`; nothing: the menu is closed, or the first item is next. */
+  const below = (at: ItemId | null | undefined): ItemId | null | undefined => {
+    const effect = reduce(state, key("ArrowDown", at)).effects.find(({ kind }) => kind === "focus");
+    return effect?.kind === "focus" && isItem(effect.target) && effect.target !== found[0] ? effect.target : null;
+  };
+  for (let at = below(null); at != null; at = below(at)) found.push(at);
+  return found;
+};
 
 /** The voices of a video that starts with Maeve, with the kept choice `narrator`. */
 const offerMaeve = (narrator: Choice<string>): UiEvent => ({

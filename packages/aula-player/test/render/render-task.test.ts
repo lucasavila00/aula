@@ -2,11 +2,11 @@
 // picture does not decode fails with the decode message (#1326), not with the picture missing.
 
 import { videoRun } from "@beff/aula/commands";
-import { type FileUrl, memoryStorage, type SceneFile } from "aula-engine";
+import { memoryStorage, type SceneFile } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { pageEngine } from "aula-engine/test";
-import type { BitmapJob } from "../../src/render/bitmaps.ts";
+import type { MakeBitmaps } from "../../src/render/bitmaps.ts";
 import type { ToRender } from "../../src/render/protocol.ts";
 import { photoScenes } from "../fixtures/photo.ts";
 import { unused } from "../fixtures/page-bag.ts";
@@ -34,7 +34,7 @@ const taskCapabilities = {
   bitmaps: { make: unused },
   assets: {
     ...tested.assets,
-    wasm: (url: FileUrl) => {
+    wasm: (url: { readonly href: string }) => {
       if (url.href === SAMPLER.href) samplerMakes += 1;
       return tested.assets.wasm(url);
     },
@@ -87,7 +87,7 @@ async function paintWorker(scenes: Readonly<Record<number, SceneFile>>, width: n
     runStorage: memoryStorage(),
     assets: tested.assets,
     bitmaps: {
-      make: (job: BitmapJob) => {
+      make: (job: Parameters<MakeBitmaps>[0]) => {
         const size = `${String(job.width)}x${String(job.height)}`;
         jobs.push(size);
         return new Promise<ImageBitmap[]>((resolve) => {

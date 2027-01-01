@@ -20,8 +20,6 @@ import { m, type ResolvedVideo } from "@beff/aula";
 import { checkChapter, checkFonts, renderChapter, withProjectFonts, videoRun } from "@beff/aula/commands";
 import {
   chapterNames,
-  estimateNarration,
-  fileAsset,
   type Host,
   type Narration,
   type TexCapability,
@@ -33,7 +31,7 @@ import { expect, test } from "vitest";
 
 import { texts } from "./texts.ts";
 import { FIXTURES, loadFixture } from "./loaded-fixture.ts";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, fileAsset, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();

@@ -14,10 +14,9 @@ import {
   type TimelineItem,
 } from "../src/index.ts";
 import { checkChapter, readChapter, renderChapter, playlistFindings, videoRun } from "../src/commands.ts";
-import { estimateNarration } from "aula-engine";
 import { resolvedVideo, textOf, type TestVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

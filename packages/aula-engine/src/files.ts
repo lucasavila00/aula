@@ -11,7 +11,7 @@ import type { CoreModule } from "./load.ts";
 
 /** The URL of a file of an aula package (a `URL` of `import.meta.url`). Only its `href` is named:
  * the published types of @beff/aula name no type of the platform. */
-export interface FileUrl {
+interface FileUrl {
   readonly href: string;
 }
 

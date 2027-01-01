@@ -1,5 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Knip runs two times (the scripts `knip` and `knip:product` of package.json):
+  // - `knip` finds what nothing uses. It reads all the code.
+  // - `knip:product` finds an export that only tests, stories or scripts of a developer use. It reads only the code of the
+  //   product: the entries with the mark `!` and what they import.
+  // So an entry has the mark when it is code of the product, or a script that builds the product. `includeEntryExports` is on
+  // each private package: knip then also reports an export of a file that the `exports` of its package.json name. The packages
+  // on npm do not have it, because other people import them.
+  // `vitest` names the files of the entries `./test` of a package.json: they are code of the tests.
+  //
   // Only entry points that knip cannot see. Each has its reason.
   "ignoreBinaries": [
     // The Manim comparison starts uv; it is not an npm package.
@@ -13,25 +22,29 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
   ],
+  // The code of the stories and of the browser tests is not code of the product.
+  "ignoreWorkspaces": ["packages/aula-storybook!", "packages/web-tests!"],
   "workspaces": {
     // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so
     // knip reports no unused export or file there. A command loads a video by its folder path,
     // and a test reads a fixture's export by name; dead code in a video breaks nothing. Knip still
     // checks the dependencies of these packages.
     "projects/*": {
-      "entry": ["**/*.ts"],
+      "entry": ["**/*.ts!"],
     },
     "fixtures": {
       "entry": ["**/*.ts"],
     },
     "examples": {
-      "entry": ["**/*.ts"],
+      "entry": ["**/*.ts!"],
     },
     "packages/dev-scripts": {
       // pack-check.sh and pack-program.sh run these files by their paths, and a person runs
       // cloud-sample.ts, which copies the video of sample/. Knip finds the files that the root
-      // package.json and oxlint.config.ts run.
+      // package.json and oxlint.config.ts run. Only build-cloud-images.ts, with
+      // program-target.ts, builds the product.
       "entry": [
+        "{build-cloud-images,program-target}.ts!",
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
@@ -43,7 +56,8 @@
     "packages/aula-cloud-client": {
       // scripts/build.ts bundles the view of show by its path, and vite.config.ts names the web
       // app's entry (src/main.tsx). Its Kumo block is a `kumo add` copy with aula's patches.
-      "entry": ["src/card.ts"],
+      "entry": ["src/card.ts!", "src/main.tsx!", "scripts/*.ts!"],
+      "includeEntryExports": true,
       "ignore": ["src/kumo/**"],
       // The parsers that Beff makes import it.
       "ignoreDependencies": ["@beff/client"],
@@ -59,43 +73,67 @@
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them.
-      "entry": ["test/fixture/fixture/*.ts", "test/fixture/theme.ts"],
+      "entry": ["scripts/*.ts!", "test/fixture/fixture/*.ts", "test/fixture/theme.ts"],
     },
     "packages/aula": {
       // The build scripts. Knip finds the public entries in the exports of package.json.
-      "entry": ["scripts/*.ts"],
+      "entry": ["scripts/*.ts!"],
+      "vitest": { "entry": ["**/*.test.ts", "test/test-inputs.ts"] },
     },
     "packages/aula-engine": {
-      // The generated engine component imports it for the WIT interface `aula:engine/host`.
-      "entry": ["src/host.ts"],
+      // The generated engine component imports src/host.ts for the WIT interface `aula:engine/host`.
+      "entry": ["src/host.ts!", "scripts/*.ts!"],
+      "includeEntryExports": true,
+      "vitest": { "entry": ["**/*.test.ts", "test/page-engine.ts"] },
       // The parsers that Beff makes import it.
       "ignoreDependencies": ["@beff/client"],
     },
     "packages/aula-voice": {
-      // scripts/bundle.ts bundles them by their paths.
-      "entry": ["src/{index,worker-file}.ts"],
+      // scripts/bundle.ts bundles the files of src/ by their paths.
+      "entry": ["src/{index,worker-file}.ts!", "scripts/*.ts!"],
+      "vitest": { "entry": ["**/*.test.ts", "test/program-text-voice.ts"] },
     },
     "packages/aula-player": {
-      // The head script's request for the weight
-      // file: early.ts bundles it by its path into the page's head.
-      // The build (`importHelper` of vite.ts) puts the function of player-file.ts around each `import()`, by its path.
-      "entry": ["src/voice-request.ts", "src/player-file.ts"],
+      // The pages (index.html, lite.html, sounds.html) and the build (vite.ts) name the files of src/ by their paths.
+      "entry": ["src/main.ts!", "src/main-lite.ts!", "src/main-sounds.tsx!", "src/workers/*-worker.ts!", "scripts/*.ts!"],
+      "includeEntryExports": true,
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
       "ignoreDependencies": ["core-js"],
     },
     "packages/aula-cli": {
       "entry": [
         // The `aula` command of the npm package: scripts/bundle.ts writes it by its path.
-        "src/proxy.ts",
+        "src/proxy.ts!",
         // The JavaScript of the aula program: scripts/build-bare.ts bundles these by their paths.
-        "src/bare/{drawing,serve}.ts",
+        "src/bare/{drawing,serve}.ts!",
+        // The builds.
+        "scripts/*.ts!",
         // A person runs it by its path, on the model file of a new release of the voice.
         "scripts/onnx-output.ts",
         // The projects that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/**/*.ts",
       ],
+      "vitest": { "entry": ["**/*.test.ts", "test/support/*.ts"] },
       // scripts/typescript.ts copies the files of the package of a system.
       "ignoreDependencies": ["@typescript/typescript-*"],
+    },
+    "packages/aula-contract": {
+      "entry": ["scripts/*.ts!"],
+      "includeEntryExports": true,
+    },
+    "packages/aula-homepage": {
+      "entry": ["build.ts!"],
+      "includeEntryExports": true,
+    },
+    "packages/aula-inertia": {
+      "includeEntryExports": true,
+    },
+    "packages/aula-project": {
+      "includeEntryExports": true,
+      "vitest": { "entry": ["**/*.test.ts", "test/loaded-fixture.ts", "test/texts.ts"] },
+    },
+    "packages/aula-ui": {
+      "includeEntryExports": true,
     },
   },
 }

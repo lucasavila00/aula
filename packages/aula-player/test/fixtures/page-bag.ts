@@ -9,7 +9,8 @@ import { memoryStorage } from "aula-engine";
 import type { ParagraphTimes } from "aula-contract";
 
 import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
-import type { ToSlide } from "../../src/render/protocol.ts";
+import { pageRenderer, type RenderLike } from "../../src/render/client.ts";
+import type { Prepared, ToRender, ToSlide } from "../../src/render/protocol.ts";
 import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "../../src/saved/protocol.ts";
 import type { FromWorker, ToWorker } from "../../src/workers/calls.ts";
 
@@ -42,9 +43,11 @@ interface FakeVideos {
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
 }
 
-/** The answers of the fake paint worker to the calls of the views. */
+/** The answers of the fake paint worker to the calls of the page. */
 interface FakeRender {
   slide(message: ToSlide): Promise<void>;
+  /** The render task; none: it answers each message with nothing. */
+  take?: ((message: ToRender) => Promise<Prepared | null | undefined>) | null | undefined;
 }
 
 /** The videos' end of a port of the page: it answers the stills and the
@@ -70,7 +73,9 @@ function answerVideos(port: MessagePort, videos: FakeVideos): void {
  * `open` does nothing; the render tasks are `render`'s. */
 function runCall(render: FakeRender, name: string, arg: unknown): Promise<unknown> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page writes the argument of each call in the same run
-  return name === "slide" ? render.slide(arg as ToSlide) : Promise.resolve(undefined);
+  if (name === "slide") return render.slide(arg as ToSlide);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above
+  return name === "take" && render.take != null ? render.take(arg as ToRender) : Promise.resolve(undefined);
 }
 
 /** A paint worker that runs each call with `render`: it listens at once. */
@@ -90,9 +95,7 @@ function paintWorker(render: FakeRender): Worker {
     addEventListener: (type: string, listen: (event: MessageEvent<FromWorker>) => void): void => {
       if (type !== "message") return;
       listener = listen;
-      queueMicrotask(() => {
-        reply({ kind: "ready" });
-      });
+      reply({ kind: "ready" });
     },
     terminate: () => undefined,
   };
@@ -178,6 +181,16 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     },
   });
 }
+
+/** The render client of a page whose paint worker answers the render task with `take`. */
+export const fakeRenderer = (take: (message: ToRender) => Promise<Prepared | null | undefined>): RenderLike =>
+  pageRenderer(
+    fakePageBag({
+      document: emptyDocument(),
+      videos: { still: unused, slides: unused },
+      render: { slide: unused, take },
+    }),
+  );
 
 /** A paragraph of a chapter with the fields `given`. */
 export const paragraphTimes = (given: Partial<ParagraphTimes>): ParagraphTimes => ({

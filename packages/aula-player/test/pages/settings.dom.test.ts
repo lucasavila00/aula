@@ -6,7 +6,7 @@ import { openPage, showSync, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, VIDEO, viewer } from "../../src/settings.ts";
 import type { Offered } from "../../src/page-start.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
-import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
+import { isItem, type Panel, setting } from "../../src/ui/state.ts";
 
 // The settings menu, the dialog of the voices and the Info dialog (src/pages/settings.tsx, dialogs.tsx) in
 // happy-dom: their roles, accessible names, checked and current states, and their keyboard
@@ -69,7 +69,9 @@ const settingsButton = (): HTMLElement => {
 
 /** The ids of the checked items of the menu. */
 const checked = (): string[] =>
-  ITEMS.filter((id) => document.querySelector(`[data-item="${id}"]`)?.getAttribute("aria-checked") === "true");
+  [...document.querySelectorAll<HTMLElement>('[data-item][aria-checked="true"]')].map(
+    ({ dataset }) => dataset["item"] ?? "",
+  );
 
 /** Clicks `element`, with the new state shown at once. */
 const click = (element: HTMLElement): void => {

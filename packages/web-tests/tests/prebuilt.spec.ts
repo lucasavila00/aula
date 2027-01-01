@@ -5,7 +5,6 @@ import { gzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-contract";
 
-import { SPINNER_DELAY_MS } from "@beff/aula-player/skeleton";
 import { press, twiceSpeed } from "../controls.ts";
 import { FIRST_LOAD, FULL_PLAYER, playerChunk, pageDataIn, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, sendFile, siteServer } from "../site-server.ts";
@@ -152,7 +151,7 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
   // A screen reader gets one word.
   await expect(skeleton.getByRole("status")).toHaveText("Loading", { useInnerText: true });
 
-  // The spinner is not visible before its delay, and is visible after its fade.
+  // The spinner is not visible for 500 ms, and then fades in for 200 ms.
   const opacityAt = (ms: number) =>
     skeleton.locator(".splash-spinner").evaluate((spinner, at) => {
       for (const animation of spinner.getAnimations()) {
@@ -162,8 +161,8 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
       return Number(getComputedStyle(spinner).opacity);
     }, ms);
   expect(await opacityAt(0)).toBe(0);
-  expect(await opacityAt(SPINNER_DELAY_MS - 1)).toBe(0);
-  expect(await opacityAt(SPINNER_DELAY_MS + 200)).toBe(1);
+  expect(await opacityAt(499)).toBe(0);
+  expect(await opacityAt(700)).toBe(1);
 
   stylesheet.resolve(undefined);
   const player = page.locator("main .player");

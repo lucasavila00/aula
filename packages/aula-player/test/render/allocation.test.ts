@@ -6,10 +6,10 @@ import { type HeapProfiler, Session } from "node:inspector/promises";
 
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
-import { estimateNarration, fileAsset, getSamplerMemoized, type SceneFile } from "aula-engine";
+import { getSamplerMemoized, type SceneFile } from "aula-engine";
 import { expect, test } from "vitest";
 import { resolvedVideo, textOf } from "@beff/aula/test";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, fileAsset, pageEngine } from "aula-engine/test";
 
 import { photoHost } from "../fixtures/photo.ts";
 import { fitOf } from "../../src/render/paint.ts";

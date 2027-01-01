@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
-import { AULA_URL, markup } from "../../src/markup.ts";
+import { markup } from "../../src/markup.ts";
 import { type Choices, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
@@ -171,8 +171,7 @@ test("the aula link of the bar is aula's mark, named aula, and opens the homepag
   expect(links).toHaveLength(1);
   const link = aulaLink();
   expect(links[0]).toBe(link);
-  expect(link.getAttribute("href")).toBe(AULA_URL);
-  expect(AULA_URL).toBe("https://lucasavila00.github.io/aula/");
+  expect(link.getAttribute("href")).toBe("https://lucasavila00.github.io/aula/");
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
   expect(link.getAttribute("aria-label")).toBe(AULA_LINK_NAME);

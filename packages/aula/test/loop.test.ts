@@ -9,20 +9,17 @@ import { checkChapter, readChapter, renderChapter, videoRun } from "../src/comma
 import type { TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {
-  estimateNarration,
   FPS,
   FRAME_WIDTH,
   type FrameCommands,
-  fileAsset,
   getSamplerMemoized,
   type Host,
-  readScene,
   type SceneInfo,
   stackFrames,
 } from "aula-engine";
 import * as engineConstants from "aula-engine";
-import { pageEngine } from "aula-engine/test";
-import { KIND, outlinePoints, sceneOf } from "./scene.ts";
+import { estimateNarration, fileAsset, KIND, pageEngine, readScene } from "aula-engine/test";
+import { outlinePoints, sceneOf } from "./scene.ts";
 import { resolvedVideo, textOf } from "./test-inputs.ts";
 
 const { OP, OP_WORDS } = engineConstants;

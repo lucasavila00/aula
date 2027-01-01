@@ -1,7 +1,7 @@
 // aula-engine: the TypeScript side of the engine component: `engineClient`, the run of a chapter on the
 // engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules
 // of the engine, the lexicon and the voice ids. `@beff/aula` builds the authoring API on it.
-export { ASSET_EXTENSIONS, assetName, fileAsset, isAsset, notAsset, ownModule, resolveAsset } from "./asset.ts";
+export { assetName, isAsset, notAsset, ownModule, resolveAsset } from "./asset.ts";
 export { type CaptionBlock, captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
 export { AulaError, Problems, fault, isDiagnostic, placeOf } from "./errors.ts";
@@ -23,7 +23,6 @@ export {
   stackFrames,
 } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
-export { readScene } from "./scene.ts";
 export {
   BLACK,
   DEFAULT_ARROW_TIP_LENGTH,
@@ -35,9 +34,7 @@ export {
   DR,
   FRAME_HEIGHT,
   FRAME_WIDTH,
-  KIND,
   LARGE_BUFF,
-  LAYER,
   LEFT,
   MED_LARGE_BUFF,
   MED_SMALL_BUFF,
@@ -64,7 +61,7 @@ export {
   VIEWS,
 } from "./generated/site.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
-export { estimateNarration, videoText } from "./text.ts";
+export { videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 
 // The types that other packages of this repository import. The build of `@beff/aula` exports all the types.
@@ -105,7 +102,6 @@ export type {
   RoleFont,
   SayPart,
   SceneFile,
-  SceneLayer,
   SceneWeight,
   StageFacts,
   TextFact,
@@ -118,7 +114,7 @@ export type {
 export type { Lexicon, Reading } from "./lexicon.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
-export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability } from "./files.ts";
+export type { Assets, AssetsCapability, Highlight, HighlightCapability } from "./files.ts";
 export type {
   ChapterDrawing,
   ChapterDrawn,

@@ -7,8 +7,8 @@ import { videoRun } from "@beff/aula/commands";
 import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized, stackHost } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { SLIDE_MOVE_SECONDS, slideMoveTime, slideMoveShare } from "../src/slide-list.ts";
-import { slideTextScene } from "aula-project";
+import { SLIDE_MOVE_SECONDS, slideMoveTime } from "../src/slide-list.ts";
+import { slideTextScenes } from "aula-project";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -71,26 +71,24 @@ function fillBounds(frame: FrameCommands) {
   return out;
 }
 
-/** The white (ink) fills of the text scene of `lines` at `size`, with their bounds. */
-async function inkBounds(lines: readonly string[], size: number) {
-  const scene = slideTextScene([lines], plain, size, 0.1, stackHost(tested));
+/** The fills of the text of each slide of a video with the one chapter `paragraphs`, with their bounds. */
+async function slideFills(paragraphs: readonly string[]) {
+  const [scene] = slideTextScenes(tested, plain, [paragraphs], 1, stackHost(tested));
+  if (scene == null) throw new Error("the chapter has no scene of texts");
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);
-  return fillBounds(sampler.frame(0, 0, "world")).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
+  return paragraphs.map((_, index) => fillBounds(sampler.frame(index + 0.5, index + 0.5, "world")));
 }
+
+/** The white (ink) fills of `fills`. */
+const inkOf = (fills: ReturnType<typeof fillBounds>) =>
+  fills.filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 
 test("the text scene of a slide has the words and no shadow", async () => {
   await using _run = await videoRun(tested);
-  const text = "A gold dot appears at the centre.";
-  const layout = slideLayout([text]);
-  const lines = layout.lines[0] ?? [];
-  const ink = await inkBounds(lines, layout.size);
+  const [fills = []] = await slideFills(["A gold dot appears at the centre."]);
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
-  expect(ink.length).toBeGreaterThan(0);
-  const scene = slideTextScene([lines], plain, layout.size, 0.1, stackHost(tested));
-  const module = await getSamplerMemoized(tested);
-  using sampler = module.load(scene);
-  const fills = fillBounds(sampler.frame(0, 0, "world"));
+  expect(inkOf(fills).length).toBeGreaterThan(0);
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
 });
 
@@ -104,9 +102,8 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
   await using _run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // One size for the video, from its short and its longest paragraph together.
-  const layout = slideLayout([short, LONGEST]);
-  for (const lines of layout.lines) {
-    const ink = await inkBounds(lines, layout.size);
+  for (const fills of await slideFills([short, LONGEST])) {
+    const ink = inkOf(fills);
     expect(ink.length).toBeGreaterThan(0);
     // The band's inner box in the scene's pixels (854×480, 60.05 px a unit): 10.8 × 2.2 units,
     // centred on the frame (427, 240). The sampler moves that centre into the band.
@@ -131,19 +128,21 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
 test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", async () => {
   await using _run = await videoRun(tested);
   expect(SLIDE_MOVE_SECONDS).toBe(8);
-  expect(slideMoveShare(-1)).toBe(0);
-  expect(slideMoveShare(0)).toBe(0);
-  expect(slideMoveShare(0.6)).toBeCloseTo(0.9, 3);
-  expect(slideMoveShare(1)).toBeCloseTo(0.941, 3);
-  expect(slideMoveShare(2)).toBeCloseTo(0.974, 3);
-  expect(slideMoveShare(4)).toBeCloseTo(0.991, 3);
-  expect(slideMoveShare(8)).toBe(1);
-  expect(slideMoveShare(9)).toBe(1);
+  /** The share of the move that is done after `seconds`. */
+  const moved = (seconds: number): number => slideMoveTime(0, 1, seconds);
+  expect(moved(-1)).toBe(0);
+  expect(moved(0)).toBe(0);
+  expect(moved(0.6)).toBeCloseTo(0.9, 3);
+  expect(moved(1)).toBeCloseTo(0.941, 3);
+  expect(moved(2)).toBeCloseTo(0.974, 3);
+  expect(moved(4)).toBeCloseTo(0.991, 3);
+  expect(moved(8)).toBe(1);
+  expect(moved(9)).toBe(1);
   // It only goes forward, and it has no corner: the speed falls smoothly.
   let last = 0;
   let lastSpeed = Infinity;
   for (let t = 0.01; t <= 8; t += 0.01) {
-    const share = slideMoveShare(t);
+    const share = moved(t);
     const speed = (share - last) / 0.01;
     expect(share).toBeGreaterThanOrEqual(last);
     expect(speed).toBeLessThanOrEqual(lastSpeed);
@@ -166,14 +165,10 @@ test("all the paragraph slides of a video have the same text size", async () => 
   // Alone, the short paragraph is set at the largest size; with the long one in its video,
   // both slides use the one size the long one fits at.
   expect(slideLayout([short]).size).toBe(28);
-  const layout = slideLayout([short, long]);
-  expect(layout.size).toBeLessThan(28);
-  const tallest = (ink: Awaited<ReturnType<typeof inkBounds>>): number =>
-    Math.max(...ink.map((f) => f.hi[1] - f.lo[1]));
-  expect(
-    Math.abs(
-      tallest(await inkBounds(layout.lines[0] ?? [], layout.size)) -
-        tallest(await inkBounds(layout.lines[1] ?? [], layout.size)),
-    ),
-  ).toBeLessThanOrEqual(1);
+  expect(slideLayout([short, long]).size).toBeLessThan(28);
+  const [one = 0, other = 0] = (await slideFills([short, long])).map((fills) =>
+    Math.max(...inkOf(fills).map((f) => f.hi[1] - f.lo[1])),
+  );
+  expect(one).toBeGreaterThan(0);
+  expect(Math.abs(one - other)).toBeLessThanOrEqual(1);
 });

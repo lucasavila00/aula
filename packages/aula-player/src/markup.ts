@@ -22,7 +22,7 @@ import type { UiStrings } from "./ui-catalog/index.ts";
 
 /** The homepage of aula, where the aula link of the bar goes in a full player: the one URL that the viewer UI has
  * (#1550). */
-export const AULA_URL = "https://lucasavila00.github.io/aula/";
+const AULA_URL = "https://lucasavila00.github.io/aula/";
 /** The classes of a button of the control bar over the picture. */
 const CONTROL_BUTTON =
   "grid size-control flex-none cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:enabled:bg-menu-hover disabled:cursor-default disabled:opacity-40";

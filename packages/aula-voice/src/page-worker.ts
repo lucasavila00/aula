@@ -4,7 +4,7 @@
 import { type Crash, CrashError, type ErrorScope, onWorkerError, workerCrash } from "aula-ui/crash";
 
 /** Worker to page: its code runs, or an error stopped it. */
-export type FromAnyWorker = { readonly kind: "listens" } | { readonly kind: "crash"; readonly crash: Crash };
+type FromAnyWorker = { readonly kind: "listens" } | { readonly kind: "crash"; readonly crash: Crash };
 
 /** The part of a Web Worker that the page uses: it gets the messages `To`, and gives the messages `From`. */
 export interface PageWorker<To, From> {

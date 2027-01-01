@@ -71,7 +71,7 @@ function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): 
  * of the menu, the next video of the end screen, or the first item of the context menu. The UI state asks for it right after it sets the
  * new state, in the event that changed it: `commit` commits React's render of that state first, so
  * the element is in the DOM. */
-export function focusPlayer(player: HTMLElement, target: FocusTarget, commit: () => void): void {
+function focusPlayer(player: HTMLElement, target: FocusTarget, commit: () => void): void {
   commit();
   if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
   else if (target === "next") focusOn(player.querySelector<HTMLElement>(".end-screen a"), target);
@@ -114,7 +114,7 @@ export function waitText(wait: WaitReason, { waits }: UiStrings): string {
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
  * part, what loads in the part that loads now, else "Not ready yet". */
-export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
+function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
   if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
@@ -147,7 +147,7 @@ const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch";
 
 /** The label of the seek bar for video second `at`: its time, the title of its chapter and its
  * state in words ("2:14 · The bundle · Ready"). */
-export function placeLabel(
+function placeLabel(
   moment: Pick<Moment, "ready" | "making">,
   chapters: readonly TimelineChapter[],
   at: number,
@@ -162,7 +162,7 @@ const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixe
 
 /** The text of the seek slider for a screen reader: the position, the length, and how far the
  * ready sound goes from the position. */
-export function seekText(now: number, duration: number, ready: number, strings: UiStrings): string {
+function seekText(now: number, duration: number, ready: number, strings: UiStrings): string {
   const state = ready > now ? fill(strings.place.readyTo, { clock: clockOf(ready) }) : strings.place.notReady;
   return fill(strings.place.seek, { now: clockOf(now), duration: clockOf(duration), state });
 }

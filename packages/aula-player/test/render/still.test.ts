@@ -1,14 +1,14 @@
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, renderScene, videoRun } from "@beff/aula/commands";
-import { FPS, estimateNarration, type SceneInfo, getSamplerMemoized, type SceneFile, stackHost } from "aula-engine";
-import { slideTextScene } from "aula-project";
+import { FPS, type SceneInfo, getSamplerMemoized, type SceneFile, stackHost } from "aula-engine";
+import { slideTextScenes } from "aula-project";
 import { expect, test } from "vitest";
 
 import { photoScenes } from "../fixtures/photo.ts";
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
 import { resolvedVideo, textOf } from "@beff/aula/test";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -190,12 +190,19 @@ test("a still of a video with a notice paints the notice, in its colour, with th
   expect(text).toContain("fill rgb(255 0 0)");
 });
 
+/** The scene of the text of the one slide of a video with the paragraph `text`. */
+function textScene(text: string): SceneFile {
+  const [scene] = slideTextScenes(tested, plain, [[text]], 0.1, stackHost(tested));
+  if (scene == null) throw new Error("the chapter has no scene of texts");
+  return scene;
+}
+
 test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
   await using _run = await videoRun(await pageEngine());
   const scene = await dotScene(true);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], plain, 28, 0.1, stackHost(tested)));
+  using words = module.load(textScene("A red dot appears."));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
@@ -231,7 +238,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const scene = await dotScene(false);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], plain, 28, 0.1, stackHost(tested)));
+  using words = module.load(textScene("A red dot appears."));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;

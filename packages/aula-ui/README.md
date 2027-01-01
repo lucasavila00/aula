@@ -35,7 +35,7 @@ The colours and the mark. These entries import no React, so a build script can u
 
 | Export | Why a design system has it |
 | --- | --- |
-| `./page-tokens`: `PAGE_TOKENS`, `PAGE_STYLE`, `PAGE_STYLE_MEDIA` | The colours in light and in dark mode, and the same as CSS: for a page that chooses its mode, and for a page in the mode of the computer |
+| `./page-tokens`: `PAGE_STYLE`, `PAGE_STYLE_MEDIA` | The colours in light and in dark mode, as CSS: for a page that chooses its mode, and for a page in the mode of the computer |
 | `./kumo`: `KUMO_BODY` | The classes of the `<body>` that give Kumo the colours of aula |
 | `./mark.svg`, `./mark` | The mark of aula, and its forms: the icon of the page and an inline SVG |
 | `./tailwind.css` | The one Tailwind file of the repository. A test reads it. A page gets its styles from `./stylesheet` |
