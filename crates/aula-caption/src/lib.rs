@@ -28,6 +28,7 @@
 //! | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
 //! | `picture`, with `CaptionCommands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 //! | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
+//! | `two_lines` | A text in one or two lines, with the line break of a caption block. The title on a chapter card breaks with it |
 //! | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
 //!
 //! # What it does not do
@@ -67,7 +68,7 @@ mod captions;
 mod grammar;
 mod words;
 
-pub use captions::{Block, CaptionedVideo, captioned};
+pub use captions::{Block, CaptionedVideo, captioned, two_lines};
 pub use words::WordWidths;
 
 use words::{EM, Span, fill_lines, width};

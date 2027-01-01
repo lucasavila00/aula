@@ -18,4 +18,5 @@ Two copies of the same arithmetic can round in different ways.
 
 - [One function](../../crates/aula-caption/src/captions.rs) puts the words in blocks, with their times. The player, the export and the SRT file show the same words at the same time.
 - [One drawing](../../crates/aula-caption/README.md) of a block is for the player and for the export.
+- The title on a chapter card breaks into two lines with the line break of the captions.
 - The captions are not in the scene of a chapter. So a viewer can change their look.

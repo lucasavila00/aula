@@ -109,6 +109,13 @@ pub fn shape(words: &[&str], face: Chosen) -> Vec<Word> {
     words.iter().enumerate().map(word).collect()
 }
 
+/// The widths of the words `words` of a text in `face`.
+pub fn spans(words: &[&str], face: Chosen) -> Vec<Span> {
+    let span =
+        |(i, word): (usize, &&str)| span(word, text_width(word, face), words.get(i + 1), face);
+    words.iter().enumerate().map(span).collect()
+}
+
 /// The widths of the words of a text, for its line break at any size.
 pub struct WordWidths {
     spans: Vec<Span>,
@@ -118,9 +125,7 @@ impl WordWidths {
     /// The widths of the words `words` of a text in `face`.
     #[must_use]
     pub fn of(words: &[&str], face: Chosen) -> Self {
-        let span =
-            |(i, word): (usize, &&str)| span(word, text_width(word, face), words.get(i + 1), face);
-        Self { spans: words.iter().enumerate().map(span).collect() }
+        Self { spans: spans(words, face) }
     }
 
     /// The words of each line of at most `limit` ems: the longest line that fits while the rest does

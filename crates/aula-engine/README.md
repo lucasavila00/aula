@@ -34,6 +34,7 @@ The crate has no Rust API. Its interface is `wit/engine.wit`, and the TypeScript
 | The functions on points, curves and colours | The helper functions of Manim |
 | `chapter-handle`, `finished-chapter` | The run of one chapter: its text, its moves on the clock of the narration, its problems, its timeline and its scene file |
 | `slide-layout` | The text of the slides of a chapter in lines, at one size |
+| `title-lines` | The title of a chapter card in one or two lines |
 | `check-file` | The error of a file that a chapter gives to a picture, a clip or a font |
 | `thrown-diagnostic`, `stack-frames` | An error that the code of a chapter throws, as a problem at its line |
 | `ends-sentence`, `matches-glob` | Two questions of the rules of a project |

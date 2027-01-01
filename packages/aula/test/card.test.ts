@@ -2,7 +2,7 @@
 // is on the stage when the first move starts.
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { AulaChapter, m, paragraph, pronounce, say, show } from "../src/index.ts";
 import { readChapter, renderChapter, videoRun } from "../src/commands.ts";
 
 import { resolvedVideo, textOf } from "./test-inputs.ts";
@@ -63,4 +63,40 @@ test("the card fades out before the first word, and a logo in screen space stays
   const card = layers.filter((layer) => layer.start < 1 && layer !== logo[0]);
   expect(card.length).toBeGreaterThan(20);
   for (const layer of card) expect(layer.stop).toBeLessThan(gone + 0.05);
+});
+
+test("a title that is too wide for one line is in two lines, broken as a caption, and a longer one shrinks", async () => {
+  await using _run = await videoRun(await pageEngine());
+  /** The number of letters and the width of each line of the title on the card of a chapter with the heading `heading`. */
+  const linesOf = async (heading: ReturnType<typeof say>) => {
+    let lines: { letters: number; width: number }[] = [];
+    const chapter = AulaChapter({
+      id: "one",
+      heading,
+      metaphor: "a sheet",
+      ambientMotion: "breathe",
+      timeline: () => [paragraph({}, {}), say`Una hoja.`, show`a dot``50%`((s) => s.add(m.Dot()))],
+    });
+    const card: m.Card = (s, heading) => {
+      const picture = m.chapterCard(heading.title, "Capítulo 1", heading.theme, heading.language);
+      const title = picture.submobjects[0]?.submobjects ?? [];
+      lines = title.map((line) => ({ letters: line.submobjects.length, width: line.width }));
+      s.add(picture);
+      s.remove(picture);
+    };
+    const project = await resolvedVideo({ language: "es", theme: { picture: { card } }, chapters: [chapter] });
+    const narration = estimateNarration(tested, project, [textOf(project, 0), textOf(project, 1)], 1);
+    expect(renderChapter(project, 1, { narration }).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    return lines;
+  };
+  const letters = async (heading: ReturnType<typeof say>) => (await linesOf(heading)).map((line) => line.letters);
+  expect(await letters(say`La voz es el reloj`)).toEqual([14]);
+  // "Una petición", then "se convierte en un video".
+  const title = say`Una ${pronounce("petición", { ipa: "petiˈsjon" })} se convierte en un video`;
+  expect(await letters(title)).toEqual([11, 20]);
+  const long = await linesOf(
+    say`Una petición muy larga de una persona se convierte en un video con una voz y muchas imágenes`,
+  );
+  expect(long).toHaveLength(2);
+  expect(Math.max(...long.map((line) => line.width))).toBeCloseTo(9.5);
 });

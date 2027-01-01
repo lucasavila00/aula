@@ -30,6 +30,7 @@
 //! | The functions on points, curves and colours | The helper functions of Manim |
 //! | `chapter-handle`, `finished-chapter` | The run of one chapter: its text, its moves on the clock of the narration, its problems, its timeline and its scene file |
 //! | `slide-layout` | The text of the slides of a chapter in lines, at one size |
+//! | `title-lines` | The title of a chapter card in one or two lines |
 //! | `check-file` | The error of a file that a chapter gives to a picture, a clip or a font |
 //! | `thrown-diagnostic`, `stack-frames` | An error that the code of a chapter throws, as a problem at its line |
 //! | `ends-sentence`, `matches-glob` | Two questions of the rules of a project |
@@ -589,6 +590,15 @@ impl Guest for Component {
         face: bindings::exports::aula::engine::engine::FaceStyle,
     ) -> Result<bindings::exports::aula::engine::engine::SlideText, Diagnostic> {
         plan::slides::slide_layout(paragraphs, face)
+    }
+    fn title_lines(
+        text: String,
+        language: bindings::aula::engine::types::NarrationLanguage,
+        face: bindings::exports::aula::engine::engine::FaceStyle,
+        size: f64,
+        width: f64,
+    ) -> Result<Vec<String>, Diagnostic> {
+        plan::titles::title_lines(&text, language.into(), face, width / size)
     }
     fn shape_text(
         content: String,
