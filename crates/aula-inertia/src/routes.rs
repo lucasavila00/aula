@@ -98,22 +98,21 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 /// | `needs: …` | The value in the `who` of the scope, for example the plan that a person must have. A `who` with no value has none. |
 /// | `max_body: …` | The most bytes of the body that the handler of an endpoint reads. Without it, the handler gets no body. |
 ///
-/// The module of the table has these three names in scope:
+/// The module of the table has these two names in scope:
 ///
 /// | Name | What it is |
 /// | --- | --- |
 /// | `who` | A module with a type for each `who` of the scopes. The server has the guard of each one ([`Lets`](crate::Lets)). |
 /// | `Who` | The same as an enum, with `const fn needs_no_sign_in(&self) -> bool` |
-/// | `Declaration` | It writes the declaration of the client: `page::<Path, Query>(path, component)` and `action::<Body>(path)` |
 ///
 /// The table makes a constant for each row, for its links. It also makes `Name`, `ROUTES`, `Handlers`, `is_page`, `cache`,
-/// `declare_pages` and `declare_actions`.
+/// `declare_pages` and `declare_actions`. These two write the tables of a [`Declaration`](crate::typescript::Declaration), so
+/// the type of a path, of a query and of a body has `#[derive(TS)]` of `ts-rs`.
 ///
 /// A CDN gives the file that it got for one person to each other person. So a scope that needs a sign-in cannot have
 /// `cache: CdnAndBrowser`:
 ///
 /// ```compile_fail,E0080
-/// # pub struct Declaration;
 /// # pub mod who { pub struct Person; }
 /// # pub enum Who { Person }
 /// # impl Who { const fn needs_no_sign_in(&self) -> bool { false } }
@@ -296,7 +295,7 @@ macro_rules! routes {
             $crate::Cache::Nobody
         }
 
-        pub(crate) fn declare_pages(declaration: &mut Declaration) {
+        pub(crate) fn declare_pages(declaration: &mut $crate::typescript::Declaration) {
             $($($crate::routes! { @kind $($verb)|+:
                 { declaration.page::<
                     $crate::routes!(@type $($params)?),
@@ -305,7 +304,7 @@ macro_rules! routes {
             })*)*
         }
 
-        pub(crate) fn declare_actions(declaration: &mut Declaration) {
+        pub(crate) fn declare_actions(declaration: &mut $crate::typescript::Declaration) {
             $($($crate::routes! { @kind $($verb)|+:
                 {} { declaration.action::<$crate::routes!(@required $name, "`(body: …)`" $(, $body)?)>($path); } {}
             })*)*

@@ -47,11 +47,18 @@ A part with a look, or a rule that only one product needs. A link that looks as 
 | `useAction` | It sends an action, and says when the action ends | `useForm` of `@inertiajs/react` |
 | `resolve` | It gives the component of a page, and refuses data of the wrong type | `resolve` of `createInertiaApp` |
 
+| Export of `./new-version` and `./missing-chunks` | Why a web framework has it | The same in |
+| --- | --- | --- |
+| `keepVersion` | The server has a new version: the tab loads the URL of the page in full, and the old code never reads the page | The asset version of Inertia, which checks only a visit |
+| `versionCheck`, `AskVersion` | It asks the server if it has a new version | `router.reload` |
+| `missingChunks`, `MissingChunks` | A file of the app that does not load is an error only when the server has no new version | The event `vite:preloadError` of Vite |
+
 ## What it does not do
 
 | Work | Who does it |
 | --- | --- |
-| Write the declaration from the types of the server | The app |
+| Write the declaration from the types of the server | The crate `aula-inertia`, in `typescript` |
+| Read the JSON of a page for `keepVersion` | The app gives the function |
 | Say who can open a page | The guards of the server |
 | Draw a page, a button or an error screen | The app and its design system |
 | Send the requests, and keep the history of the browser | `@inertiajs/core`. It also says which clicks of a link are for the browser. |

@@ -1,6 +1,6 @@
 [package]
 name = "aula-inertia"
-description = "Inertia for axum: typed pages and actions, and the protocol of Inertia."
+description = "Inertia for axum: typed pages and actions, the protocol of Inertia, and the declaration of the client in TypeScript."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,11 +8,13 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-typescript.workspace = true
 axum = { version = "0.8", default-features = false }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
 serde_urlencoded = "0.7"
+ts-rs = "12"
 url = "2"
 
 [dev-dependencies]

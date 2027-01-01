@@ -16,8 +16,7 @@ import {
   type VideoPlaylist,
   type Writing,
 } from "aula-contract";
-
-import type { AskVersion } from "./new-version.ts";
+import type { AskVersion } from "aula-inertia/new-version";
 
 /** The attribute of the frame of the player. */
 export const PLAYER_FRAME = "data-player";

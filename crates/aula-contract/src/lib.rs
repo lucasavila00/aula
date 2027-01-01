@@ -36,8 +36,8 @@
 //! | `settings_file`, and the setting `MaxMemoryGigabytes`, which a computer and aula-cloud have | A person | `aula` and the two servers of aula-cloud |
 //! | `asset_cache`: the name and the limits of each folder where aula keeps a result | `aula` and the build server of a host | The same two: each one also cleans the folders |
 //!
-//! `typescript::File` is not a part of the contract. It writes Rust types as a TypeScript file, here and in each other crate that
-//! shares types with TypeScript.
+//! `typescript` is not a part of the contract. It starts the TypeScript file of each crate of aula that shares types with
+//! TypeScript: a file that uses the types of the contract imports them, and does not declare them again.
 //!
 //! # What it does not do
 //!
@@ -47,6 +47,7 @@
 //! | The bytes and the name of a stored speech, and the text that a voice gets | `aula-narration` |
 //! | The pages and the actions of aula-cloud, and what a commit changes | `aula-cloud-contract` |
 //! | The calls between the two servers of aula-cloud | `aula-cloud-rules`, in `s2s` |
+//! | Write a Rust type as TypeScript | `aula-typescript` |
 //! | Read a record in TypeScript, and refuse a wrong one | The package `aula-contract` |
 //! | Clean the folders of the asset cache | `cached-dag` |
 //!

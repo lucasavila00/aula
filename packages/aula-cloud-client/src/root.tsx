@@ -13,7 +13,7 @@ import { AppCrashScreen, type AppFacts } from "./app-crash-screen.tsx";
 /** The page: its URL now (a visit of Inertia changes it), and the other facts. */
 export type AppPage = Omit<AppFacts, "url"> & {
   url: () => string;
-  /** Whether `error` is of a file that did not load, and waits for the answer of the server (missing-chunks.ts). A component that
+  /** Whether `error` is of a file that did not load, and waits for the answer of the server (`missingChunks` of aula-inertia). A component that
    * loads its file later (`lazy`) gives React this error. */
   waits: (error: unknown) => boolean;
 };

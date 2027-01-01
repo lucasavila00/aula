@@ -1,17 +1,18 @@
 // The web app in the browser: Inertia shows the component of each page that the server sends,
 // with its props. `resolve` of aula-inertia/react checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
-// the first page that an open tab gets from the server loads in full (new-version.ts, ADR 43).
+// the first page that an open tab gets from the server loads in full (`keepVersion` of aula-inertia/new-version, ADR 43).
 import { Capabilities } from "@beff/diy";
 import { createInertiaApp, http, router } from "@inertiajs/react";
+import { parseJson } from "aula-contract/either";
+import { missingChunks } from "aula-inertia/missing-chunks";
+import { keepVersion, versionCheck } from "aula-inertia/new-version";
 import { inertia, resolve } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
 import { appearance } from "./appearance.ts";
 import { calendar } from "./calendar.ts";
 import type { CloudAppCapability } from "./capabilities.ts";
-import { missingChunks } from "./missing-chunks.ts";
-import { keepVersion, versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
@@ -21,6 +22,13 @@ import { namesOf, withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
+
+/** The JSON of a page of the server. A text that is no JSON is an error of the server: it goes up. */
+function pageJson(text: string): unknown {
+  const page = parseJson(text);
+  if (page._tag === "Left") throw page.left;
+  return page.right;
+}
 
 /** The path that the server sends a visit to when the sign-in ended. */
 const SIGN_IN = "/login";
@@ -143,7 +151,7 @@ void createInertiaApp({
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
     // The document names the files of its own version, so its version is that of the code of this tab.
-    keepVersion(http, props.initialPage.version, (url, refused) => {
+    keepVersion(http, props.initialPage.version, pageJson, (url, refused) => {
       if (refused) capabilities.texts.keepSent();
       window.location.assign(url);
     });

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use aula_inertia::typescript::Declaration;
 use aula_inertia::{
     App, Cache, Fault, Inertia, Let, Lets, Method, Page, Params, Props, Reply, Request,
     action_handler, away, endpoint_handler, failure, page_again, page_handler, page_here, redirect,
@@ -14,6 +15,7 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
+use ts_rs::TS;
 use url::Url;
 
 const ORIGIN: &str = "https://app.example";
@@ -28,20 +30,20 @@ struct HomeErrors {
     id: &'static str,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, TS)]
 struct Recipe {
     kitchen: String,
     recipe: String,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 enum View {
     Notes,
     Photos,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, TS)]
 struct ReviewsSearch {
     offset: Option<usize>,
     view: Option<View>,
@@ -56,7 +58,7 @@ struct ReviewsProps {
     view: Option<View>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, TS)]
 struct Print {
     kitchen: String,
     edition: String,
@@ -64,7 +66,7 @@ struct Print {
     n: i64,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, TS)]
 struct Step {
     kitchen: String,
     recipe: String,
@@ -106,7 +108,7 @@ impl Props for ErrorProps {
     const COMPONENT: &str = "Error";
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 struct PublishRecipe {
     kitchen: String,
     recipe: String,
@@ -114,14 +116,14 @@ struct PublishRecipe {
     edition: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 enum After {
     Paper,
     Screen,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 struct RetryPrint {
     big_print: bool,
@@ -129,7 +131,7 @@ struct RetryPrint {
     redirect: After,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 struct Leave {}
 
 /// Who can ask for a path.
@@ -154,24 +156,6 @@ impl Who {
     const fn needs_no_sign_in(&self) -> bool {
         matches!(self, Self::Anyone)
     }
-}
-
-/// The paths of the client, with the names of the types.
-#[derive(Default)]
-pub struct Declaration(Vec<String>);
-
-impl Declaration {
-    fn page<P, S>(&mut self, path: &str, component: &str) {
-        self.0.push(format!("{path} {component} {} {}", name_of::<P>(), name_of::<S>()));
-    }
-
-    fn action<B>(&mut self, path: &str) {
-        self.0.push(format!("{path} {}", name_of::<B>()));
-    }
-}
-
-fn name_of<T>() -> &'static str {
-    std::any::type_name::<T>().rsplit("::").next().unwrap()
 }
 
 aula_inertia::routes! {
@@ -444,18 +428,25 @@ fn a_table_has_the_data_of_its_rows() {
         assert_eq!(cache(path), Cache::Nobody, "{path}");
     }
 
-    let mut client = Declaration::default();
-    declare_pages(&mut client);
-    declare_actions(&mut client);
-    let expected = [
-        "/ Home () ()",
-        "/kitchens/{kitchen}/recipes/{...recipe}/{step} Step Step ()",
-        "/kitchens/{kitchen}/recipes/{...recipe} Recipe Recipe ()",
-        "/kitchens/{kitchen}/reviews/{...recipe} Reviews Recipe ReviewsSearch",
-        "/kitchens/{kitchen}/prints/{edition}/{kind}/{n} Print Print ()",
-        "/actions/recipe/publish PublishRecipe",
-        "/actions/print/retry RetryPrint",
-        "/{kitchen}/actions/leave Leave",
-    ];
-    assert_eq!(client.0, expected);
+    let mut client = Declaration::new(aula_typescript::File::new("Written by a test."));
+    client.table("pages", declare_pages);
+    client.table("actions", declare_actions);
+    let text = client.text("");
+    let (_, declaration) = text.split_once("export const declaration = ").unwrap();
+    let expected = r#"{
+  pages: {
+    "/": { component: "Home" },
+    "/kitchens/{kitchen}/recipes/{...recipe}/{step}": { component: "Step", params: parsers.Step },
+    "/kitchens/{kitchen}/recipes/{...recipe}": { component: "Recipe", params: parsers.Recipe },
+    "/kitchens/{kitchen}/reviews/{...recipe}": { component: "Reviews", params: parsers.Recipe, search: parsers.ReviewsSearch },
+    "/kitchens/{kitchen}/prints/{edition}/{kind}/{n}": { component: "Print", params: parsers.Print },
+  },
+  actions: {
+    "/actions/recipe/publish": parsers.PublishRecipe,
+    "/actions/print/retry": parsers.RetryPrint,
+    "/{kitchen}/actions/leave": parsers.Leave,
+  },
+} as const;
+"#;
+    assert_eq!(declaration, expected);
 }
