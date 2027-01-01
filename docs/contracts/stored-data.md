@@ -486,7 +486,6 @@ One row: the config of the frontend server that the git + build server needs too
 | --- | --- | --- | --- |
 | `one` | `BOOLEAN`, primary key | No | Always `true`: the table has one row. |
 | `app_url` | `TEXT` | No | `appUrl` |
-| `video_language` | `TEXT` | No | `videoLanguage` |
 | `s3_endpoint_url`, `s3_region`, `s3_bucket_name` | `TEXT` | No | The three values of `s3` |
 
 ### `s2s`

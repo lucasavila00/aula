@@ -110,9 +110,9 @@ Only the git + build server asks it, also for a [narration URL](65-the-roles-in-
 
 The server gives the list of its voices and the sound of a sentence, and [aula finds the times of the words](59-speech-is-one-sentence.md#one-sentence-for-each-call).
 
-## One language
+## The language of a video
 
-An install has one language, `videoLanguage` of its config, for all its projects and voices. A company with videos in two languages has two installs.
+aula-cloud does not know the language of a video. The `aula` command reads `language` of the `aula.json` of each project, so one organization can have a project in English and one in Spanish. [A project has one language](24-one-unit-a-project.md#all-its-files-are-in-the-folder).
 
-- For now it can only be English: a server does not start with another value.
-- A build of a project in another language fails in its check, before a sentence is spoken.
+- The config of an install has no language, and an install offers its voices of each language that aula has.
+- A voice that does not speak the language of its project stops the build before a sentence is spoken.

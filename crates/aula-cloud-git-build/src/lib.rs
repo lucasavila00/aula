@@ -220,7 +220,6 @@ impl GitBuild {
             programs,
             app: shared.app_url.root.clone(),
             cache,
-            language: shared.video_language,
             max_memory: config.limits.max_memory_gigabytes,
             speech_requests_at_once: config.limits.speech_requests_at_once,
         };
@@ -330,7 +329,7 @@ pub async fn serve_until(
         () = too_late => {}
     }
     if *has_changed.borrow() {
-        return Err("aula-cloud-bff has other values of appUrl, videoLanguage or s3 now: this server stopped, and it must \
+        return Err("aula-cloud-bff has other values of appUrl or s3 now: this server stopped, and it must \
                     start again to use them"
             .into());
     }

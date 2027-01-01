@@ -24,7 +24,6 @@ pub const OF_BFF: Elsewhere = Elsewhere {
         "oidcClientId",
         "oidcIssuerUrl",
         "s3",
-        "videoLanguage",
     ],
 };
 

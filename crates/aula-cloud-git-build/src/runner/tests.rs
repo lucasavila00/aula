@@ -389,7 +389,7 @@ async fn a_build_has_the_memory_of_the_install() {
 async fn a_project_that_the_install_does_not_build_is_refused() {
     let id = r#""linkId":"b25lLW9uZS1vbmUtb25lLQ","#;
     for (file, from, to, rule) in [
-        ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
+        ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "voice-language"),
         ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
         ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-server"),
         ("aula.json", id, "", "link-id-missing"),

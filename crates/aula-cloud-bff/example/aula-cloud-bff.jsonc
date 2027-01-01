@@ -3,8 +3,6 @@
 {
   // The URL of the app: its host name reaches the frontend server.
   "appUrl": "https://videos.example.com",
-  // The language of the projects that the app builds. aula-cloud supports only English for now.
-  "videoLanguage": "en",
   // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. aula-cloud-git-build.jsonc
   // has the same database: the two servers find each other's rows and token there. They make a
   // database that is not there, when the user can make one.

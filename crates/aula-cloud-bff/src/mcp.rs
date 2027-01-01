@@ -18,7 +18,7 @@ use aula_cloud_store::records::{self, current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskInput};
-use aula_contract::{Dollars, Finding, ServerVoice};
+use aula_contract::{Dollars, Finding, NarrationLanguage, ServerVoice};
 use aula_diagnostic::plural;
 use axum::http::request::Parts;
 use chrono::Utc;
@@ -346,10 +346,8 @@ struct DraftComments {
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let config = &self.server.config;
-        let instructions = include_str!("mcp/instructions.txt")
-            .trim_end()
-            .replace("{app}", &config.app_url.url)
-            .replace("{language}", config.video_language.tag());
+        let instructions =
+            include_str!("mcp/instructions.txt").trim_end().replace("{app}", &config.app_url.url);
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -365,7 +363,7 @@ impl ServerHandler for Tools {
         Ok(ListToolsResult::with_all_items(vec![
             tool::<NoInput>(
                 "voices",
-                "List the voices that this install makes: the id, the name, the description, the languages and the estimated price of one minute of sound in US dollars (dollarsPerMinute) of each. 0 is free. A video names them in theme.narration.narrator and prebuiltVoices. dollarsLeft is what the person can still spend on new sentences: the rest of the limits of the last hour, 24 hours and 7 days (hour, day, week). When one is 0, a push, a retry of a build and a paid sentence of a narration URL are refused.",
+                "List the voices that this install makes: the id, the name, the description, the languages and the estimated price of one minute of sound in US dollars (dollarsPerMinute) of each. 0 is free. A video names them in theme.narration.narrator and prebuiltVoices, and each one must speak the language of aula.json. dollarsLeft is what the person can still spend on new sentences: the rest of the limits of the last hour, 24 hours and 7 days (hour, day, week). When one is 0, a push, a retry of a build and a paid sentence of a narration URL are refused.",
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<ProjectInput>("project", include_str!("mcp/project.txt")),
@@ -584,8 +582,8 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices of the list of the git + build server that speak the language of the install, and what `person` can still
-    /// spend.
+    /// The voices of the list of the git + build server, each with the language of its projects, and what `person` can still
+    /// spend. A voice in a language that aula does not have is not there: no video can name it.
     async fn voices(&self, person: &Person) -> Answer {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
@@ -608,25 +606,30 @@ impl Tools {
             languages: [&'a str; 1],
             dollars_per_minute: Dollars,
         }
-        let language = self.server.config.video_language;
         let list = match self.server.git.ask_speech(AskSpeech::Voices).await? {
             Ok(list) => list.body,
             Err(SpeechRefusal { why, .. }) => {
+                let own = NarrationLanguage::ALL.map(|language| {
+                    format!("{} ({})", aula_voices::live_voice(language).id, language.tag())
+                });
                 return Ok(Err(format!(
                     "aula-cloud has no list of the voices: {why}. A video with no theme.narration needs no speech server: \
-                     its voice is {}",
-                    aula_voices::live_voice(language).id
+                     its voice is that of aula for the language of its project: {}",
+                    own.join(", ")
                 )));
             }
         };
-        let voices = aula_voices::speaking(language, aula_voices::server_voices(&list)?);
-        let offered = voices.iter().map(|ServerVoice { voice, dollars_per_minute, .. }| Offered {
-            id: &voice.id,
-            name: &voice.name,
-            description: &voice.description,
-            languages: [language.tag()],
-            dollars_per_minute: *dollars_per_minute,
-        });
+        let voices = aula_voices::server_voices(&list)?;
+        let offered =
+            voices.iter().filter_map(|ServerVoice { voice, dollars_per_minute, .. }| {
+                Some(Offered {
+                    id: &voice.id,
+                    name: &voice.name,
+                    description: &voice.description,
+                    languages: [aula_voices::language_of_locale(&voice.locale)?.tag()],
+                    dollars_per_minute: *dollars_per_minute,
+                })
+            });
         let settings = self.server.store.settings.now();
         let [hour, day, week] =
             limits::speech_use(&self.server, &settings, &person.id).await?.map(|of| of.left());

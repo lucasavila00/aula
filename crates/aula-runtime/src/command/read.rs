@@ -177,8 +177,6 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--track" => command.track = Some(value),
         "--seed" => command.seeds.push(value),
         "--speech-server" => command.speech_server = Some(value),
-        "--language" if option.choices.contains(&&*value) => command.language = Some(value),
-        "--language" => return Err(not_a_choice(option, &value)),
         "--dry-run" => command.dry_run = true,
         "--no-guides" => command.no_guides = true,
         "--captions" => {

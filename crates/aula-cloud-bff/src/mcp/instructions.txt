@@ -10,7 +10,7 @@ The work, in order. The text of each tool has its rules:
 7. Give the person the link of the draft page, and say which revision they see there: draft gives both. Only a person publishes, on that page.
 
 The rules that no tool and no refusal gives:
-- Set "cloud": "{app}" in aula.json: the commands on your computer then use the voices of this app. Each video needs a linkId: aula check gives a new one to copy. The app builds only a project with "language": "{language}". Two projects of an organization cannot have the same linkId: in a copy of a project, the build fails, and its errors give a new one for each video.
+- Set "cloud": "{app}" in aula.json: the commands on your computer then use the voices of this app. Each video needs a linkId: aula check gives a new one to copy. Two projects of an organization cannot have the same linkId: in a copy of a project, the build fails, and its errors give a new one for each video.
 - Never give a write token to the person, and never write it or a narration URL into a commit or a file.
 - Give the person only the links that project, draft, git push or download gave.
 - Write an issue (write_issue) or a comment on a draft (write_comment) only when the person asks. An issue asks for a change of a published video: never write praise as an issue.
@@ -22,7 +22,7 @@ To find a project, call list. For its published videos and its open drafts, call
 
 Each try to make a build or an MP4 file is a run with a number: run gives its state and its log. When a run does not end, stop ends it, and retry makes a new run.
 
-The voices. The install makes the audio of each voice of theme.narration.prebuiltVoices before a person watches, and the initial narrator (theme.narration.narrator) must be one of them. A video with no theme.narration starts with aula/george. To change the voices, edit theme.narration and push.
+The voices. The install makes the audio of each voice of theme.narration.prebuiltVoices before a person watches, and the initial narrator (theme.narration.narrator) must be one of them. A video with no theme.narration starts with the voice of aula for the language of aula.json. To change the voices, edit theme.narration and push.
 
 The name of a draft. The branch is the id of the draft, and its name is what people read. The first push names the draft from the subject of its first new commit: make it short and descriptive. For the branch, use the name of the person, what it changes and the date (month and day): lucas-video-01-edit-1219. A branch name is taken forever. After a publish, start a new draft from main.
 

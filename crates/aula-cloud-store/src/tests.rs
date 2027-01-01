@@ -14,7 +14,6 @@ use crate::start::Refused;
 use crate::stored::SITES;
 use crate::{Failure, LONGEST, Store, open_database};
 use aula_cloud_rules::AgentSetup;
-use aula_contract::NarrationLanguage;
 use serde_json::json;
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
@@ -535,7 +534,6 @@ async fn the_git_build_server_waits_for_the_config_of_the_frontend_server() {
     let database = open(&databases.url("054"), &password()).await.unwrap();
     let config = |url: &str| SharedConfig {
         app_url: Url::parse(url).unwrap().try_into().unwrap(),
-        video_language: NarrationLanguage::En,
         s3: place("aula-cloud"),
     };
     let first = config("https://videos.example.com");
