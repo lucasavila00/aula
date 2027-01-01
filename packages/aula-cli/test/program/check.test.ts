@@ -346,7 +346,7 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.4 s)  chapter.ts
+      Two dots (9.5 s)  chapter.ts
           8    2.2s paragraph
           9    2.4s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
@@ -411,7 +411,7 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.4 s)  dots.ts
+      Two dots (9.5 s)  dots.ts
                     4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
@@ -1419,7 +1419,7 @@ test(
     });
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
-        "at the end of a paragraph": "3.25",
+        "at the end of a paragraph": "3.23",
         "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }
