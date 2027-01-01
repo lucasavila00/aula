@@ -259,13 +259,13 @@ impl<'a> Found<'a> {
 }
 
 /// A number as it is written.
-pub(crate) struct Number {
-    pub(crate) whole: u64,
-    pub(crate) decimals: Option<String>,
+struct Number {
+    whole: u64,
+    decimals: Option<String>,
     /// "point", "coma".
     mark: &'static str,
     /// It has no groups and no decimals.
-    pub(crate) plain: bool,
+    plain: bool,
 }
 
 impl Number {
