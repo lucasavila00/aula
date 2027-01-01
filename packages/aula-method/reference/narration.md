@@ -258,6 +258,6 @@ To remove a note, give the word its reading in the video lexicon or with `pronou
 - aula measures the loudness of the narration and puts the music 28 LU under it, for each voice. In a long pause, the music is about 18 LU under it.
 - The balance of the music also fits the voice. When the mids or the highs of the music are less than 15 dB under the voice of a chapter, they go down, by 10 dB at most.
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
-- The music ducks under speech and rises in pauses of 4 s or more.
+- The music ducks under speech and rises in pauses of 4 s or more. It also rises under the silent card of each chapter, to 6 dB under its full level, and it is low again at the first word.
 - While the camera has a light or a focus ([The camera](./chapters.md#the-camera)), the music is 6 dB lower. It goes down in 4 s and comes back in 4 s.
 - A bed is 4 stems, about 6 to 8 MB. They download into the asset cache ([The model file](./site.md#the-model-file)).
