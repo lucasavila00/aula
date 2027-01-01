@@ -10,7 +10,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::stored::file_key;
-use aula_contract::{START_FILE, Start};
+use aula_contract::{NarrationLanguage, START_FILE, Start};
 use aula_site::{ViewName, content_type, video_page};
 use axum::Json;
 use axum::body::Body;
@@ -26,6 +26,7 @@ use crate::answer::{Failure, text};
 use crate::embed;
 use crate::grants::{self, Access};
 use crate::pages::WebApp;
+use crate::person_settings::language_of;
 use crate::players::{self, Still};
 use crate::server::Server;
 use crate::sign_in::Renewed;
@@ -72,11 +73,13 @@ pub fn guard(path: &str, answer: &mut Response) {
 pub async fn embed(
     app: WebApp,
     org: Option<Org>,
-    _: Request,
+    request: Request,
     WatchPath { link_id, .. }: WatchPath,
 ) -> Result<Response, Failure> {
     let Some(org) = org else { return Ok(not_found()) };
-    Ok(embed::page(&app.server, &org, &link_id).await?.unwrap_or_else(not_found))
+    let (Parts { headers, .. }, _) = request.into_parts();
+    let language = language_of(&app.server.person(&headers).await?, &headers);
+    Ok(embed::page(&app.server, &org, &link_id, language).await?.unwrap_or_else(not_found))
 }
 
 /// A file of a site, for anyone with the link id of one of its videos.
@@ -96,12 +99,15 @@ pub async fn watch_file(
         Some(OpenedFile::Page(view, played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            return player_page(&app.server, &folder, view, played).await;
+            let language = language_of(&app.server.person(&headers).await?, &headers);
+            return player_page(&app.server, &folder, view, language, played).await;
         }
         Some(OpenedFile::Start(played)) => {
             let folder =
                 WATCH_FILE.href(&LinkFilePath { org: address, link_id, site, path: String::new() });
-            return Ok(Json(start_of(&app.server, &folder, played.player)).into_response());
+            let language = language_of(&app.server.person(&headers).await?, &headers);
+            let start = start_of(&app.server, &folder, language, played.player);
+            return Ok(Json(start).into_response());
         }
         Some(OpenedFile::File(file)) => {
             stored(&app.server.store.bucket, &headers, &path, file).await?
@@ -136,6 +142,7 @@ pub async fn site_file(
     let server = &app.server;
     let person = server.person(&headers).await?;
     let signed_in = matches!(person, Renewed::Signed(_));
+    let language = language_of(&person, &headers);
     let access = grants::access(server, person, org.as_ref(), &site).await?;
     if signed_in && matches!(access, Access::Denied) {
         // As a site that does not exist.
@@ -150,6 +157,7 @@ pub async fn site_file(
             server,
             &SITE_FILE.href(&SiteFilePath { org: address, site, path: folder }),
             view,
+            language,
             played,
         )
         .await;
@@ -160,7 +168,7 @@ pub async fn site_file(
         let player = server.play(of).await?.player;
         let folder =
             SITE_FILE.href(&SiteFilePath { org: address, site, path: format!("{video}/") });
-        return Ok(Json(start_of(server, &folder, player)).into_response());
+        return Ok(Json(start_of(server, &folder, language, player)).into_response());
     }
     with_access(server, &headers, &site, &path, access, "sign in to watch this video").await
 }
@@ -226,21 +234,22 @@ pub fn not_found() -> Response {
 }
 
 /// The start of the full player with the video `player`. `folder` is the path of its files.
-fn start_of(server: &Server, folder: &str, player: Value) -> Start {
+fn start_of(server: &Server, folder: &str, language: NarrationLanguage, player: Value) -> Start {
     let app = server.config.app_url.url.clone();
     let files = format!("{app}{folder}");
-    Start { files, app, player, takes: None, fills: None, page: None, chapters: None }
+    Start { app, files, language, player, takes: None, fills: None, page: None, chapters: None }
 }
 
 /// The page of a video: the full player of the aula version of its build. `folder` is the path of its files, and `view` what
-/// the page shows.
+/// the page shows. `language` is that of its controls.
 async fn player_page(
     server: &Server,
     folder: &str,
     view: ViewName,
+    language: NarrationLanguage,
     Played { aula, player, picture, title }: Played,
 ) -> Result<Response, Failure> {
-    let start = start_of(server, folder, player);
+    let start = start_of(server, folder, language, player);
     // The article and the slides have another loading screen.
     let still = (view == ViewName::Video).then_some(Still { picture: &picture, title: &title });
     let full = players::player(&server.store.bucket, &aula).await?.full;

@@ -110,7 +110,16 @@ pub async fn watch(
     let files = card_url(server, &linked.member, &id, &format!("{local_id}/"))?;
     let text = format!("{files}\n{page}");
     let still = format!("{files}{picture}");
-    let start = Start { app, files, player, takes, fills: None, page: None, chapters: None };
+    let start = Start {
+        app,
+        files,
+        language: person.language,
+        player,
+        takes,
+        fills: None,
+        page: None,
+        chapters: None,
+    };
     let ready = Watched::Ready { player: page, start: Box::new(start), still, paragraphs };
     Ok(Ok(Told { text, data: serde_json::to_value(ready)? }))
 }

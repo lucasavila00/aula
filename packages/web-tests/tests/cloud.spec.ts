@@ -2069,6 +2069,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
     // Alice is the install admin.
     const panel = menu.getByRole("menuitem", { name: "Install Admin Panel" });
+    const settings = menu.getByRole("menuitem", { name: "Settings", exact: true });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2077,11 +2078,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.keyboard.press("ArrowDown");
     }
     await expect(codeMode).toBeFocused();
-    for (const item of [panel, about, signOut]) {
+    for (const item of [settings, panel, about, signOut]) {
       await page.keyboard.press("ArrowDown");
       await expect(item).toBeFocused();
     }
-    for (const item of [about, panel, codeMode]) {
+    for (const item of [about, panel, settings, codeMode]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }

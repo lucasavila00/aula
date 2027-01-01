@@ -11,7 +11,7 @@ This is for the web app of aula-cloud and for the player.
 | The tab of a draft and of a version, and the open group of warnings of a run | The query |
 | The text of an issue, of a comment, of an answer, and the reason to close one or to open it again | `localStorage` |
 | Appearance, and the settings of the player | `localStorage` |
-| Code mode | The server, for the person |
+| Code mode and Language | The server, for the person |
 | The scroll place | The history of the browser |
 | The time of the video, its view, the open slide, the chapter of an article | The open page |
 | An open dialog, menu or folded part, and the fields of a short form | The open page |

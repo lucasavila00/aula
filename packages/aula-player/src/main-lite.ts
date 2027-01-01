@@ -92,7 +92,7 @@ addEventListener("unhandledrejection", earlyRejection);
 /** What the card wrote in the page. */
 const start = hostStart(document) ?? fault("the page has no start of the player", "report it");
 const { player } = start;
-document.documentElement.lang = player.language;
+document.documentElement.lang = start.language;
 /** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
 const download = async (url: URL): Promise<Response> => {
   const got = await settled(fetch(url));

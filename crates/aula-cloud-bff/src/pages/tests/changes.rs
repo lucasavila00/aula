@@ -665,7 +665,7 @@ async fn install() -> Install {
     })
     .await;
     install.sign_in(CODER).await;
-    install.sql("UPDATE people SET code_mode = TRUE WHERE id = 'coder'").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE WHERE person = 'coder'").await;
     install
 }
 

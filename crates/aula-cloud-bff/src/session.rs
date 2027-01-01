@@ -24,6 +24,7 @@ use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::oauth;
 use crate::pages::WebApp;
 use crate::pages::view::root;
+use crate::person_settings::language_of_browser;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::sign_in::{Person, Renewed};
@@ -101,7 +102,8 @@ pub async fn callback(
     if let Some(old) = cookie(&headers, SESSION).map(id_of) {
         sqlx::query!("DELETE FROM sign_ins WHERE cookie = $1", old).execute(&mut *change).await?;
     }
-    started.write(&server, &mut change, Some(&id_of(&session))).await?;
+    let language = language_of_browser(&headers);
+    started.write(&server, &mut change, Some(&id_of(&session)), language).await?;
     change.commit().await?;
     let mut answer = found(&login.next)?;
     set_cookie(&server, answer.headers_mut(), SESSION, &session, &root(), SESSION_SECONDS)?;

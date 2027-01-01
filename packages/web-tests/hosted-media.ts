@@ -96,7 +96,7 @@ export function playerPagePath(name: "full" | "lite", site: string): string {
 function startOf(site: string, files: string, id: string, app: string): Start {
   const player = hostedVideos(site)[id];
   if (player == null) throw new Error(`the host has no video ${id}`);
-  return { app: new URL(app).origin, files, player };
+  return { app: new URL(app).origin, files, language: player.language, player };
 }
 export const videoStart = (media: string, id: string): Start =>
   startOf(HOSTED_SITE, `${media}${id}/`, id, "http://127.0.0.1/");
@@ -141,7 +141,7 @@ const hostedServer = async (
   app: () => string,
   has: Has,
   heard: Heard | null | undefined,
-  voiced?: ((player: PlayerVideo) => PlayerVideo) | null | undefined,
+  changed?: ((start: Start) => Start) | null | undefined,
 ) => {
   const sounds = new Set(ids.flatMap((id) => soundsOf(site, id)));
   return siteServer(site, (path, response, request) => {
@@ -163,7 +163,7 @@ const hostedServer = async (
     const start = (): Start => {
       const files = `http://${request.headers.host ?? ""}${root}${key == null ? `${id}/` : ""}`;
       const of = startOf(site, files, id, app());
-      return voiced == null ? of : { ...of, player: voiced(of.player) };
+      return changed == null ? of : changed(of);
     };
     if (inFolder && name === START_FILE) {
       response.writeHead(200, { ...mediaHeaders(path), "Content-Type": "application/json" });
@@ -207,13 +207,13 @@ const hostedServer = async (
   });
 };
 
-/** The server of the site of `HOSTED_SITE`, for the web app at `app`. The page of a video has the voices of `voiced`. */
+/** The server of the site of `HOSTED_SITE`, for the web app at `app`. `changed` changes the start of the player. */
 export const mediaServer = (
   app: () => string,
   has: Has,
   heard: Heard | null | undefined,
-  voiced?: ((player: PlayerVideo) => PlayerVideo) | null | undefined,
-) => hostedServer(HOSTED_SITE, [VIDEO, SECOND, THIRD], app, has, heard, voiced);
+  changed?: ((start: Start) => Start) | null | undefined,
+) => hostedServer(HOSTED_SITE, [VIDEO, SECOND, THIRD], app, has, heard, changed);
 
 /** The server of the videos `ids` on the clock of the golden frames. */
 export const goldenServer = (ids: readonly string[]) =>

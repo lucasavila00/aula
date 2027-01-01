@@ -200,12 +200,4 @@ impl Server {
         change.commit().await?;
         Ok(true)
     }
-
-    /// Turns the code mode of a person on or off.
-    pub async fn set_code_mode(&self, person: &PersonId, on: bool) -> Result<()> {
-        sqlx::query!("UPDATE people SET code_mode = $1 WHERE id = $2", on, person.key())
-            .execute(&self.store.database)
-            .await?;
-        Ok(())
-    }
 }

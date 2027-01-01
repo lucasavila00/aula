@@ -89,7 +89,7 @@ export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 /** The fields of the theme of a video that give the video's value of a setting
  * (`theme.captions`). */
 export interface VideoTheme {
-  /** The language of the narration of the video (#1429), when the theme gives it. */
+  /** The language of the text and of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: ThemeCaptions;
 }

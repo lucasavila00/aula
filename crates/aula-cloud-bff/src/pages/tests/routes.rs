@@ -182,6 +182,8 @@ impl Examples<'_> {
             Name::INSTALL_ACTIVITY => page!(INSTALL_ACTIVITY, ()),
             Name::SAVE_INSTALL_SETTINGS => action_of_app!(SAVE_INSTALL_SETTINGS),
             Name::SET_OWNER => action_of_app!(SET_OWNER),
+            Name::PERSON_SETTINGS => page!(PERSON_SETTINGS, ()),
+            Name::SET_LANGUAGE => action_of_app!(SET_LANGUAGE),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),

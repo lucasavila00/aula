@@ -47,6 +47,7 @@ import type {
   NarrationProps,
   PageTab,
   PeopleProps,
+  PersonSettingsProps,
   ProjectHead,
   Base,
   RunProps,
@@ -132,6 +133,7 @@ import { useField } from "./reason-dialog.tsx";
 import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendPlaylist, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
+import { PersonSettingsSections } from "./person-settings.tsx";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
 import { ProjectSearch } from "./project-search.tsx";
 import { SettingsSections } from "./project-settings.tsx";
@@ -1858,6 +1860,21 @@ function OrgSettings({
   );
 }
 
+/** The page Settings of the signed-in person, which is in no organization. */
+function PersonSettings({
+  capabilities,
+  bar,
+  head,
+  language,
+}: PersonSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <PageHeader title="Settings" />
+      <PersonSettingsSections capabilities={capabilities} language={language} />
+    </Shell>
+  );
+}
+
 /** The page of the runs of all the projects: the queue, then those that ended, newest first. A page of code mode: it is the
  * same with code mode off. */
 function Runs({
@@ -2740,6 +2757,7 @@ export const pages = {
   InstallSettings,
   People,
   OrgSettings,
+  PersonSettings,
   Issues,
   Run,
   History,

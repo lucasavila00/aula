@@ -10,7 +10,7 @@ async fn two_drafts_with_one_commit_share_its_build() {
     const PROJECT: &str = "/acme/projects/finance";
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
 
     // The second draft comes while the build waits, and the third one after it passed: one run.
     install.stop_queue().await;

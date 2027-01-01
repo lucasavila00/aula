@@ -221,7 +221,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let of_project =
         json!({ "kind": "build", "name": "finance", "href": "/acme/projects/finance" });
     assert_eq!((calls.as_array().unwrap().len(), &calls[0]["from"]), (3, &of_project));
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
     let run: i64 = sqlx::query_scalar("SELECT run FROM speech_calls LIMIT 1")
         .fetch_one(&install.server.store.database)
@@ -229,7 +229,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         .unwrap();
     let of_run = json!({ "kind": "build", "name": format!("Run {run}"), "href": format!("/acme/projects/finance/runs/{run}") });
     assert_eq!(calls[0]["from"], of_run);
-    install.sql("UPDATE people SET code_mode = FALSE").await;
+    install.sql("UPDATE person_settings SET code_mode = FALSE").await;
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();

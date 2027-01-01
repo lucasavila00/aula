@@ -427,6 +427,6 @@ pub async fn code_mode(
     _: Request,
     body: SetCodeMode,
 ) -> Result<Reply, Reply> {
-    app.server.set_code_mode(&view.member.person.id, body.code_mode).await?;
+    app.server.set_code_mode(&view.member.person, body.code_mode).await?;
     Ok(redirect(page_of(&app, &body.back)?))
 }

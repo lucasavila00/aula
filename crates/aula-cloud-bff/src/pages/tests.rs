@@ -67,6 +67,7 @@ mod narration_urls;
 mod newest_version;
 mod orgs;
 mod parents;
+mod person_settings;
 mod rollout;
 mod root_page;
 mod routes;
@@ -920,7 +921,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (of_second, of_main) = (run(&second).await, run(main).await);
     for code_mode in [false, true] {
         if code_mode {
-            install.sql("UPDATE people SET code_mode = TRUE").await;
+            install.sql("UPDATE person_settings SET code_mode = TRUE").await;
         }
         for (path, up) in [
             ("/acme/projects/finance/commits/ana/more-bonds".to_owned(), &of_draft),
@@ -2595,7 +2596,7 @@ async fn the_activity_of_all_projects() {
             "renamed the draft Intro to Fix the intro in Finance course",
         ]
     );
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let props = install.activity_of("ana", "all").await;
     let first = [
         "archived the project Other",

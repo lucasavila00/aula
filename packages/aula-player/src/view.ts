@@ -433,6 +433,7 @@ export class Page implements View {
   /** Shows the theme and the notice of the video `name`. */
   watched(name: string, state: VideoState): void {
     this.send({ type: "video", name, theme: state.theme });
+    if (state.theme != null) this.writes.attribute(this.captionText, "lang", state.theme.language);
     this.notice(state.theme?.notice);
   }
 

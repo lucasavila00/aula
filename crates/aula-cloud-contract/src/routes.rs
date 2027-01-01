@@ -50,6 +50,9 @@ aula_inertia::routes! {
     }
 
     scope who: SignedIn, cache: Nobody {
+        // The settings of the person who asks. No path names another person.
+        page "/-/settings" => PERSON_SETTINGS() -> PersonSettingsProps;
+        action "/-/settings/actions/language" => SET_LANGUAGE(body: SetLanguage);
         action "/actions/org/create" => CREATE_ORG(body: CreateOrg);
         action "/actions/sign-out" => SIGN_OUT(body: SignOut);
     }

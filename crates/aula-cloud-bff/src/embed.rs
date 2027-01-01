@@ -9,7 +9,7 @@
 
 use aula_cloud_contract::{EMBED, EMBED_HEADERS, LinkFilePath, WATCH_FILE, WatchPath};
 use aula_cloud_store::projects::Project;
-use aula_contract::Start;
+use aula_contract::{NarrationLanguage, Start};
 use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse as _, Response};
 use html_escape::encode_double_quoted_attribute;
@@ -22,8 +22,13 @@ use crate::sites::Played;
 use crate::strangers::Opened;
 use aula_cloud_store::orgs::Org;
 
-/// The page of `link_id` in `org`, or `None` when it is closed.
-pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Response>, Failure> {
+/// The page of `link_id` in `org` with the controls in `language`, or `None` when it is closed.
+pub async fn page(
+    server: &Server,
+    org: &Org,
+    link_id: &str,
+    language: NarrationLanguage,
+) -> Result<Option<Response>, Failure> {
     let Some(Opened { project, hash, site, video }) = server.opens(&org.id, link_id).await? else {
         return Ok(None);
     };
@@ -39,6 +44,7 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
     let start = Start {
         files: format!("{app}{}", WATCH_FILE.href(&folder)),
         app,
+        language,
         player,
         takes: None,
         fills: Some(true),

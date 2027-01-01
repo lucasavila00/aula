@@ -198,7 +198,7 @@ async fn the_downloads_by_what_a_row_shows() {
     assert_eq!(asked.finds("bonds%20720p").await, [ANA]);
     let number = format!("download%20{}", film.id);
     assert_eq!(asked.finds(&number).await, NONE);
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     assert_eq!(asked.finds(&number).await, [ANA]);
 
     install

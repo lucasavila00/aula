@@ -25,6 +25,7 @@ import type {
   NarrationProps,
   OrgSettingsProps,
   PeopleProps,
+  PersonSettingsProps,
   Role,
   TopBarData,
   ProjectProps,
@@ -166,6 +167,7 @@ const { orgs }: { orgs: OrgsProps } = await happyPath("data");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const { orgSettings, orgSettingsOfAdmin }: Record<"orgSettings" | "orgSettingsOfAdmin", OrgSettingsProps> =
   await happyPath("org-settings");
+const { personSettings }: { personSettings: PersonSettingsProps } = await happyPath("person-settings");
 const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights"> } = await happyPath("roles");
 const {
   homeOfBen,
@@ -1831,6 +1833,7 @@ const OPENED: Record<string, [component: string, props: object]> = {
   [`${PROJECT}/history/1`]: ["Version", versionTypicalWriter],
   [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
   [`${PROJECT}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
+  "/-/settings": ["PersonSettings", personSettings],
 };
 
 test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
@@ -3708,6 +3711,70 @@ test("the player in its frame has the mode of the web app: from the first paint,
   expect(await modes(frame())).toEqual(["light", "dark", "light", "dark"]);
 });
 
+test("a person selects Português in Settings: the player of an English video has its controls in Portuguese, and the text stays English", async ({
+  page,
+}) => {
+  const [SETTINGS, CHANGE] = ["/-/settings", "/-/settings/actions/language"];
+  let language: PersonSettingsProps["language"] = "en";
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+    (start) => ({ ...start, language }),
+  );
+  const settings = (): PersonSettingsProps => ({ ...personSettings, language });
+  const video = { component: "Video", props: videoProps(media.url, videoTypical) };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [VIDEO_PAGE]: video,
+      [SETTINGS]: { component: "PersonSettings", props: settings },
+      [CHANGE]: {
+        component: "PersonSettings",
+        url: SETTINGS,
+        props: (_, body) => {
+          expect(body).toEqual({ language: "pt-BR" });
+          language = "pt-BR";
+          return settings();
+        },
+      },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  const player = page.frameLocator("iframe");
+  const main = player.locator("main");
+  const root = player.locator("html");
+  const openVideo = async (): Promise<void> => {
+    await page.goto(new URL(VIDEO_PAGE, server.url).href);
+    await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+  };
+  await openVideo();
+  await expect(root).toHaveAttribute("lang", "en");
+  await expect(main.locator(".play")).toHaveAccessibleName("Play");
+
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.waitForURL(`**${SETTINGS}`);
+  const select = page.getByRole("combobox", { name: "Language" });
+  await expect(select).toHaveText("English");
+  await select.click();
+  await expect(page.getByRole("option")).toHaveText(["English", "Português", "Español"]);
+  await page.getByRole("option", { name: "Português" }).click();
+  await expect(select).toHaveText("Português");
+  await expect(select).not.toHaveAttribute("aria-readonly", "true");
+
+  await openVideo();
+  await expect(root).toHaveAttribute("lang", "pt-BR");
+  await expect(main.locator(".play")).toHaveAccessibleName("Reproduzir");
+  await expect(main.locator(".settings-button")).toHaveAccessibleName("Configurações");
+  await press(main.locator(".play"), player);
+  const caption = main.locator(".caption-text");
+  await expect(caption).toHaveText(/\S/u, { timeout: 60_000 });
+  await expect(caption).toHaveAttribute("lang", "en");
+});
+
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
  * the frame. */
 function inPlayer(media: string, props: VideoProps, place: string): VideoProps {
@@ -5199,7 +5266,7 @@ test("Info has the facts of the selected voice in a card and on the page of a vi
     () => appUrl,
     () => true,
     ALL_SOUNDS,
-    withMaeve,
+    (start) => ({ ...start, player: withMaeve(start.player) }),
   );
   const start = videoStart(media.url, VIDEO);
   const { card } = await openChat(page, media.url, () => ({

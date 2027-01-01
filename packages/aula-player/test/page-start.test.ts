@@ -23,6 +23,7 @@ const FILES = "https://videos.example/s/abc/first-week/";
 
 const START: Start = {
   app: "https://videos.example",
+  language: "es",
   files: FILES,
   player: VIDEO,
 };
@@ -48,7 +49,7 @@ test("a start that is not of the type is refused with one line", () => {
 test("both hosts give a start of one form: the page of a host has one video, a static page has those of the site", () => {
   const hosted = hostedPage(START);
   expect(hosted).toEqual({
-    language: "pt-BR",
+    language: "es",
     root: null,
     videos: new Map([["first-week", { files: FILES, player: VIDEO }]]),
     live: null,
@@ -57,6 +58,7 @@ test("both hosts give a start of one form: the page of a host has one video, a s
   const page = { baseURI: "https://videos.example/site/index.html" };
   expect(staticPage({ ...data, videos: { "first-week": VIDEO } }, page)).toEqual({
     ...hosted,
+    language: "pt-BR",
     videos: new Map([["first-week", { files: "https://videos.example/site/aula-mix/", player: VIDEO }]]),
     root: "https://videos.example/site/",
     live: undefined,
