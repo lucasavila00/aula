@@ -7,7 +7,7 @@ import photoWebp from "./pictures/photo.webp";
 
 export default AulaChapter({
   id: "pictures-in-a-scene",
-  heading: "Pictures in a scene",
+  heading: say`Pictures in a scene`,
   metaphor: "a photo that moves like a shape.",
   ambientMotion: "drift",
   timeline: () => {

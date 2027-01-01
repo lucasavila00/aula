@@ -18,6 +18,7 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
+  type SayTimelineItem,
   type TexCapability,
 } from "@beff/aula";
 import { checkChapter, readChapter, renderScene, videoRun } from "@beff/aula/commands";
@@ -40,7 +41,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
     chapters: Array.from({ length: 20 }, (_, i) =>
       AulaChapter({
         id: `chapter-${String(i)}`,
-        heading: "A chapter",
+        heading: say`A chapter`,
         metaphor: "a text in a box",
         ambientMotion: "off",
         timeline: () => {
@@ -90,7 +91,7 @@ test("the engine frees a scene when it ends, before JavaScript collects its obje
 test("an object of a run that ended is an error", async () => {
   await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
-  const chapter = (id: string, heading: string) =>
+  const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
       id,
       heading,
@@ -109,7 +110,7 @@ test("an object of a run that ended is an error", async () => {
     });
   const project = await resolvedVideo({
     title: "Runs",
-    chapters: [chapter("first", "First"), chapter("second", "Second")],
+    chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
   });
   expect(readChapter(project, 1, {}).ok).toBe(true);
   const second = readChapter(project, 2, {});
@@ -126,7 +127,7 @@ test("an object of a run that ended is an error", async () => {
 test("a run that an error stops also frees its objects", async () => {
   await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
-  const chapter = (id: string, heading: string, fail: boolean) =>
+  const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
       id,
       heading,
@@ -145,7 +146,7 @@ test("a run that an error stops also frees its objects", async () => {
     });
   const project = await resolvedVideo({
     title: "Runs",
-    chapters: [chapter("first", "First", true), chapter("second", "Second", false)],
+    chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
   });
   const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);

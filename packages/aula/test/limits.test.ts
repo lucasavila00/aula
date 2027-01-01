@@ -25,7 +25,7 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = await resolvedVideo({
     title: "Limits",
     theme,
-    chapters: [AulaChapter({ id: "limits", heading: "Limits", metaphor: "a wall", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", ambientMotion: "off", timeline })],
   });
   const read = readChapter(project, 1, {});
   const errors = read.diagnostics.filter((d) => d.severity === "error");

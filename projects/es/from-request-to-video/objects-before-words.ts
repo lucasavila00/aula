@@ -8,7 +8,7 @@ const MOON = "notes/from-request-to-video/nasa-fases-de-la-luna.md";
 
 export default AulaChapter({
   id: "objects-before-words",
-  heading: "Los objetos antes que las palabras",
+  heading: say`Los objetos antes que las palabras`,
   metaphor:
     "la Luna: un boceto en el plan se convierte en un dibujo terminado, y la página muestra si el dibujo es verdadero.",
   ambientMotion: "drift",
@@ -18,7 +18,7 @@ export default AulaChapter({
       paragraph`el plan enumera los capítulos y los objetos: las cosas que el video muestra más de una vez.`({
         sources: [METHOD],
       }),
-      say`Luego el agente hace un plan, con los capítulos y los objetos que el video muestra más de una vez.`,
+      say`El plan enumera los capítulos, y los objetos que el video muestra más de una vez.`,
       show`el robot aparece en el borde izquierdo, y el plan, un portapapeles vacío, sale de él y crece en el centro``50%`(
         moves.openPlan,
       ),

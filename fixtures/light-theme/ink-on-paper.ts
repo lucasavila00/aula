@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "ink-on-paper",
-  heading: "Ink on paper",
+  heading: say`Ink on paper`,
   metaphor: "dark ink on a light page.",
   ambientMotion: "off",
   timeline: () => {

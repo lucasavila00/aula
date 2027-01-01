@@ -8,7 +8,7 @@ import toneWav from "./samples/tone.wav";
 
 export default AulaChapter({
   id: "a-clip-between-says",
-  heading: "A clip between says",
+  heading: say`A clip between says`,
   metaphor: "a square that waits while a clip plays.",
   ambientMotion: "breathe",
   timeline: () => {

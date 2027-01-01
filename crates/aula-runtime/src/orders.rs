@@ -127,7 +127,7 @@ export default AulaDrawing(() => m.Dot(m.ORIGIN, { radius: 1 }));
 "#,
         );
         let chapter = r#"import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
-export default AulaChapter({ id: "a-dot", heading: "Dot", metaphor: "a dot", ambientMotion: "off",
+export default AulaChapter({ id: "a-dot", heading: say`Dot`, metaphor: "a dot", ambientMotion: "off",
   timeline: () => (console.log("VIDEO"), [paragraph(), say`VIDEO.`,
     show`a dot fades in``25%`((s) => { s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }))); })]) });
 "#;

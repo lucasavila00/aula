@@ -7,7 +7,7 @@ const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "the-voice-is-the-clock",
-  heading: "A voz é o relógio",
+  heading: say`A voz é o relógio`,
   metaphor:
     "a voz como uma fileira de barras verdes da esquerda para a direita, com uma linha branca que corre sobre ela como o tempo.",
   ambientMotion: "drift",
@@ -15,7 +15,7 @@ export default AulaChapter({
     const moves = theVoiceIsTheClock();
     return [
       paragraph`cada imagem começa a se mover com as suas palavras.`({ sources: [CHAPTERS, CLOCKS] }),
-      say`A voz que fala essas palavras marca o tempo de cada imagem.`,
+      say`A voz marca o tempo de cada imagem.`,
       show`o alto-falante aparece à esquerda, e dois grupos de barras verdes, um para cada frase, saem dele para a direita; um painel pronto aparece acima deles``60%`(
         moves.showVoice,
       ),

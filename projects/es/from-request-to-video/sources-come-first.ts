@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/nasa-fases-de-la-luna.md";
 
 export default AulaChapter({
   id: "sources-come-first",
-  heading: "Las fuentes van primero",
+  heading: say`Las fuentes van primero`,
   metaphor:
     "la página: los datos salen de ella como fragmentos, y un hilo une cada frase con la página de donde viene.",
   ambientMotion: "drift",
@@ -20,7 +20,7 @@ export default AulaChapter({
     const moves = sourcesComeFirst(PASSAGE);
     return [
       paragraph`la persona da las fuentes, o el agente las encuentra.`({ sources: [ASK, RESEARCH] }),
-      say`El primer paso necesita fuentes, y la persona puede dar archivos o enlaces.`,
+      say`La persona puede dar las fuentes, como archivos o enlaces.`,
       show`la persona aparece a la izquierda y el robot, a la derecha; una página sale de la persona y va hasta el robot``70%`(
         moves.givePage,
       ),

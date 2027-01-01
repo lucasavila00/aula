@@ -42,7 +42,7 @@ test("check names each file from the working directory", { tags: ["program"], ti
 const STORY = `import { AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "price",
-  heading: "The price of bread",
+  heading: say\`The price of bread\`,
   metaphor: "a price tag",
   ambientMotion: "off",
   timeline: () => [
@@ -68,11 +68,11 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     said(await written.run(["timeline", "--video", "one", "--words", ...args]));
   // An open move and a warning of a move do not change the words.
   expect(await words()).toMatchInlineSnapshot(`
-    "--- 1. One (card, not spoken) ---
+    "1. One
 
     Vello draws a square.
 
-    --- 2. The price of bread (card, not spoken) ---
+    2. The price of bread
 
     Bread has two prices. The POS can use only one.
 
@@ -81,7 +81,7 @@ test("timeline --words prints only the spoken words, by chapter", { tags: ["prog
     "
   `);
   expect(await words("2")).toMatchInlineSnapshot(`
-    "--- 2. The price of bread (card, not spoken) ---
+    "2. The price of bread
 
     Bread has two prices. The POS can use only one.
 
@@ -196,10 +196,10 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  imports.ts
-                    4:16 warning[head-rule]: the chapter is wrong
+                    6:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
-          4       - One (card, not spoken)
+          6       - One (card)
          10       - paragraph
          11       -   say  Vello draws a square.
          12       -   show a square fades in (25%)
@@ -209,7 +209,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  throws.ts
-          2       - One (card, not spoken)
+          4       - One (card)
           8       - paragraph
           9       -   say  Vello draws a square.
          10       -   show a square fades in (25%)
@@ -245,7 +245,7 @@ test(
 const TWO_PARAGRAPHS = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "two-dots",
-  heading: "Two dots",
+  heading: say\`Two dots\`,
   metaphor: "a dot",
   ambientMotion: "off",
   timeline: () => [
@@ -340,12 +340,12 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.6 s)  chapter.ts
-          8    2.4s paragraph
+      Two dots (9.4 s)  chapter.ts
+          8    2.2s paragraph
                     note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
                     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
-          9    2.5s   say  A dot named Vrelkin comes in.
-         10    2.5s   show a dot comes in (25%)
+          9    2.4s   say  A dot named Vrelkin comes in.
+         10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 1 warning, 0 open moves, 1 note
@@ -405,22 +405,22 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.6 s)  dots.ts
-                    2:16 warning[head-rule]: the chapter is wrong
+      Two dots (9.4 s)  dots.ts
+                    4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
-          8    2.4s paragraph
+          8    2.2s paragraph
                     note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
                     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
-          9    2.5s   say  A dot named Vrelkin comes in.
-         10    2.5s   show a dot comes in (25%)
+          9    2.4s   say  A dot named Vrelkin comes in.
+         10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
-         11    6.2s paragraph
-         12    6.3s   say  Then a square comes in.
-         13    6.3s   show a square comes in (25%)
+         11    6.0s paragraph
+         12    6.2s   say  Then a square comes in.
+         13    6.2s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.6s   say  It stays.
-         15    8.6s   open it stays (25%)
+         14    8.5s   say  It stays.
+         15    8.5s   open it stays (25%)
 
       one: 0 errors, 3 warnings, 1 open move, 1 note
       exit 0
@@ -705,7 +705,7 @@ test(
       name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: string; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
@@ -730,7 +730,7 @@ test(
       "name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: string; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
@@ -887,7 +887,7 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  bridge.ts
-          3       - One (card, not spoken)
+          5       - One (card)
           9       - paragraph
          10       -   say  Vello draws a square.
          11       -   show a square fades in (25%)
@@ -1364,7 +1364,7 @@ const SOUNDS = `import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 import tone from "./tone.wav";
 export default AulaChapter({
   id: "tones",
-  heading: "Three tones",
+  heading: say\`Three tones\`,
   metaphor: "a tone",
   ambientMotion: "off",
   timeline: () => [
@@ -1405,7 +1405,7 @@ test(
     });
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
-        "at the end of a paragraph": "3.27",
+        "at the end of a paragraph": "3.25",
         "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }

@@ -44,7 +44,7 @@ async function draw(timeline: () => TimelineItem[]) {
   const project = await resolvedVideo({
     title: "Sync",
     theme: { ...theme, rules: { clock } },
-    chapters: [AulaChapter({ id: "sync", heading: "Sync", metaphor: "a clock", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })],
   });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
@@ -141,7 +141,7 @@ async function readTimeline(timeline: () => TimelineItem[]) {
   const project = await resolvedVideo({
     title: "Sync",
     theme,
-    chapters: [AulaChapter({ id: "sync", heading: "Sync", metaphor: "a clock", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })],
   });
   return readChapter(project, 1, {}).diagnostics;
 }
@@ -224,7 +224,7 @@ async function first(move: (s: m.Scene) => void): Promise<string | null | undefi
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         ambientMotion: "off",
         timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
@@ -277,7 +277,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         ambientMotion: "off",
         timeline: () => [

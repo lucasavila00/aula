@@ -373,7 +373,7 @@ for (const colors of ["white-on-dark", "yellow-on-dark"]) {
       );
       await using server = await goldenServer(["two-columns"]);
       await openStage(page, server.url, "two-columns", 854, 480);
-      await showFrame(page, 1, 611);
+      await showFrame(page, 1, 620);
       await expect(page.locator("main .caption-text")).toHaveText(/\S/u);
       const caption = page.locator(".stage > canvas.caption");
       await expect(caption).toBeVisible();

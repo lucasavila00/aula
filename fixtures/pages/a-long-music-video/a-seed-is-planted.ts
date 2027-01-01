@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-seed-is-planted",
-  heading: "A seed is planted",
+  heading: say`A seed is planted`,
   metaphor: "a seed taking root in prepared soil, with a row of squares above a growing bar.",
   ambientMotion: "breathe",
   timeline: () => {

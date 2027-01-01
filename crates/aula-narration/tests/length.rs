@@ -13,9 +13,9 @@ fn video(text: &str, count: usize, apart: bool) -> VideoText {
         if apart { vec![text.to_owned(); count] } else { vec![vec![text; count].join(" ")] };
     let says: Vec<Value> =
         says.iter().map(|text| json!({ "place": place, "parts": parts(text) })).collect();
-    let chapter = json!({ "heading": "One", "paragraphs": [{ "says": says }] });
+    let chapter = json!({ "headingParts": parts("One"), "paragraphs": [{ "says": says }] });
     // The last chapter did not load.
-    let empty = json!({ "heading": "", "paragraphs": [] });
+    let empty = json!({ "headingParts": [], "paragraphs": [] });
     let text = json!({
         "title": { "place": place, "parts": parts("Long") },
         "lexicon": { "place": place, "entries": [] },

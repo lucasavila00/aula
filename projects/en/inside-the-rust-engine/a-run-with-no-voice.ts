@@ -12,7 +12,7 @@ const LAYOUT = "../../packages/aula-method/src/rules/layout.ts";
 
 export default AulaChapter({
   id: "a-run-with-no-voice",
-  heading: "A run with no voice",
+  heading: say`A run with no voice`,
   metaphor:
     "the chapter file at the left, and the picture that its code makes at the right, with a white box around each word.",
   ambientMotion: "off",
@@ -59,7 +59,7 @@ export default AulaChapter({
 
     return [
       paragraph`the engine can run the code of a chapter with no voice and no clock.`({ sources: [CHAPTER] }),
-      say`Before the engine makes these pictures, it runs the code of a chapter as a test, to find mistakes.`,
+      say`First, the engine runs the code of a chapter as a test, to find mistakes.`,
       show`the chapter file fades in at the left, and the panel comes out of it to the right``50%`((s) => {
         s.play(m.FadeIn(file), { runTime: 0.8 });
         s.play(comeOut(shown, file), { runTime: 1 });

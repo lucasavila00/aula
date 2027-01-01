@@ -12,14 +12,14 @@ const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "watch-then-ask",
-  heading: "Primeiro assistir, depois pedir",
+  heading: say`Primeiro assistir, depois pedir`,
   metaphor: "o laptop e a fileira das cinco etapas: um pedido de mudança vai para uma etapa, e o resto fica.",
   ambientMotion: "drift",
   timeline: () => {
     const moves = watchThenAsk(STEP_NAMES);
     return [
       paragraph`a pessoa assiste ao vídeo, e pede uma mudança com palavras simples.`({ sources: [WATCH, METHOD] }),
-      say`A pessoa assiste ao vídeo pronto, e pede uma mudança com palavras simples.`,
+      say`A pessoa assiste ao vídeo, e pede uma mudança com palavras simples.`,
       show`o laptop aparece no centro com a Lua no seu caminho, e a pessoa, à esquerda; um balão sai da pessoa``70%`(
         moves.askForChange,
       ),

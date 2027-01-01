@@ -34,7 +34,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
     chapters: [
       AulaChapter({
         id: "wave",
-        heading: "A wave that is drawn again on each frame",
+        heading: say`A wave that is drawn again on each frame`,
         metaphor: "a wave",
         ambientMotion: "off",
         timeline: () => {

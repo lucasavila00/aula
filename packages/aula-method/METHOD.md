@@ -70,14 +70,6 @@ The plan says what the video explains, and with which objects. Its two parts are
 
 - Read the sources. List the claims, numbers and examples that the video can use.
 - Choose the chapters. The recap is the last paragraph of the last chapter, not one more chapter (Scripts 9). Write a module for each one, with its `heading` and its `metaphor`: the central object, and how it shows the idea of the chapter (Storyboards 1).
-- Give each chapter its `heading`: the name of the chapter. A viewer uses it to find the chapter, to go to it with a click, and to talk about it. It is not a part of the story.
-
-  | | |
-  | --- | --- |
-  | The viewer | Reads it on the card while the narrator is silent: about 3.5 seconds from the last word of a chapter to the first word of the next one, with the card for 2.5 of them |
-  | The story | Is complete without the headings. No sentence needs one, points to one or answers one (Scripts 9) |
-  | A good heading | Says what the chapter is about in a few words, also alone in a list |
-
 - In `asset-examples.ts`, write a comment for each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. If its name is on the screen, write the name here, and again in the note that shows it. At the top of the file, write what each symbol and colour means (Storyboards 5).
 
 **Check**: each chapter has its central object, and the object can show the idea of the chapter with no text (Storyboards 1 and 4).
@@ -129,7 +121,7 @@ The script and the storyboard are written together (Scripts 6), in the chapter m
 
 **Listen**: speak the sentences with a name, a number or a term, and open the page of the sounds for the person: [`aula speak <out> --video <id> <chapter>:<line>`](reference/cli.md#speak). When a word sounds wrong, change the words of the sentence, or give the word a reading ([Pronunciation](reference/narration.md#pronunciation), Scripts 12). Then speak the sentence again. The final video uses the same sound, so a sentence is never paid two times.
 
-When the project skill has a text gate, the person approves the text here: give the person the script and the notes of each chapter, as `aula timeline` prints them. `aula timeline --words` prints only the spoken words, to read the script as a story. A line between two chapters gives the name of the chapter, which is not spoken.
+When the project skill has a text gate, the person approves the text here: give the person the script and the notes of each chapter, as `aula timeline` prints them. `aula timeline --words` prints only the spoken words, to read the script as a story.
 
 ### Animation
 

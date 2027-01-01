@@ -11,7 +11,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "rules-first-then-eyes",
-  heading: "Rules first, then eyes",
+  heading: say`Rules first, then eyes`,
   metaphor:
     "the contact sheet: many small pictures of the chapter. A ruler measures before it exists, and a magnifier looks at it.",
   ambientMotion: "off",
@@ -62,7 +62,7 @@ export default AulaChapter({
 
     return [
       paragraph`aula checks its rules by itself, and nobody has to look.`({ sources: [CLI, RULES, NARR] }),
-      say`A scene can still show a mistake, so aula first measures the chapter against its rules.`,
+      say`First, aula measures the chapter against its rules.`,
       show`the chapter file fades in at the left; its three rows of words come out of it, large, the third with twice as many words as the others, and a white ruler comes in from the right and stops below the first row``60%`(
         (s) => {
           s.play(m.FadeIn(file), { runTime: 0.6 });

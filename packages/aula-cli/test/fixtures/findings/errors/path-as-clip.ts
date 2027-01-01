@@ -2,7 +2,7 @@ import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 
 export default AulaChapter({
   id: "path-as-clip",
-  heading: "Path as a clip",
+  heading: say`Path as a clip`,
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

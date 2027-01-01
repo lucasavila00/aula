@@ -33,7 +33,7 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
     chapters: [
       AulaChapter({
         id: "camera",
-        heading: "Camera",
+        heading: say`Camera`,
         metaphor: "a map",
         ambientMotion: "off",
         timeline: () => [

@@ -2,7 +2,7 @@ import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "item-in-a-move",
-  heading: "Item in a move",
+  heading: say`Item in a move`,
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

@@ -68,7 +68,7 @@ async function movingScene(effects: boolean): Promise<SceneFile> {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "move",
-    heading: "All moves",
+    heading: say`All moves`,
     metaphor: "a move",
     ambientMotion: "off",
     timeline: () => [

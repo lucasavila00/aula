@@ -258,7 +258,7 @@ pub struct ChapterTimes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub slide_texts: Option<SavedScene>,
-    /// The time of each cue: the title, or the heading and then each paragraph.
+    /// The speech of each cue: the title, or the heading and then each paragraph.
     pub cues: Vec<CueTimes>,
     /// The clips that play in it.
     pub clips: Vec<ClipTimes>,
@@ -291,7 +291,7 @@ pub enum ChapterSound {
 /// The speech of a cue that the browser speaks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct SpokenCue {
-    /// The places of its speech in the chapter, in order: a picture that needs more time parts it. None when nobody speaks it.
+    /// The places of its speech in the chapter, in order: a picture that needs more time parts it.
     pub pieces: Vec<SpeechPiece>,
     /// The samples of silence between two sentences.
     pub gap: u32,
@@ -372,14 +372,14 @@ impl VideoSample {
     }
 }
 
-/// The time of a cue: that of its speech.
+/// The speech of a cue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CueTimes {
     /// Its first sample.
     pub start: VideoSample,
     /// The sample after its last one.
     pub end: VideoSample,
-    /// The number of its sentences: 0 when nobody speaks it.
+    /// The number of its sentences.
     pub sentences: u32,
 }
 

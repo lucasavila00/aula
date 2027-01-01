@@ -5,7 +5,7 @@ import logo from "./pictures/logo.svg";
 // second time and larger, and the camera is close.
 export default AulaChapter({
   id: "zoomed-camera-on-a-part",
-  heading: "Zoom on a small part",
+  heading: say`Zoom on a small part`,
   metaphor: "a magnifying glass over a map.",
   ambientMotion: "breathe",
   timeline: () => {

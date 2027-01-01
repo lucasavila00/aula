@@ -6,7 +6,7 @@ import logo from "./pictures/logo.svg";
 // 2 seconds, with the ambient motion "breathe".
 export default AulaChapter({
   id: "a-picture-that-zooms",
-  heading: "A picture that zooms",
+  heading: say`A picture that zooms`,
   metaphor: "a magnifying glass over a logo.",
   ambientMotion: "breathe",
   timeline: () => {

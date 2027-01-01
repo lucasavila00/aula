@@ -24,7 +24,7 @@ const NARR = "../../packages/aula-method/reference/narration.md";
 
 export default AulaChapter({
   id: "the-page-plays-the-scenes",
-  heading: "The page plays the scenes",
+  heading: say`The page plays the scenes`,
   metaphor: "the site: a folder that takes the scenes in, and the laptop that plays them.",
   ambientMotion: "drift",
   timeline: () => {
@@ -65,7 +65,7 @@ export default AulaChapter({
 
     return [
       paragraph`the site has the scenes and a player, and no code of the video.`({ sources: [SITE, PLAYER] }),
-      say`When the chapters are correct, aula puts all their scenes into one folder.`,
+      say`aula puts the scenes of all the chapters into one folder.`,
       show`an empty grey folder fades in at the centre; three violet scenes come in from the left, one after the other, and go into it``90%`(
         (s) => {
           s.play(m.FadeIn(site.back), m.FadeIn(site.front), { runTime: 0.6 });

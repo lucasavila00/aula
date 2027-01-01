@@ -689,16 +689,17 @@ impl Chapter {
 
     // --- the items ------------------------------------------------------------
 
-    /// The chapter header: its heading and its metaphor. The runner calls it
+    /// The chapter header: its heading (spoken first) and its metaphor. The runner calls it
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
     /// draws it after this header, with [`Chapter::heading_cue`].
     ///
+    /// The heading is a `say`: the cards show the written text, and the narrator reads the parts.
     /// `ambient_motion` is the name of the ambient motion: none, or a name that aula does not
     /// know, is a problem, and the chapter has no ambient motion.
     pub fn header(
         &mut self,
         place: &Location,
-        heading: &str,
+        heading: Vec<SayPart>,
         metaphor: &str,
         ambient_motion: Option<&str>,
     ) {
@@ -722,16 +723,18 @@ impl Chapter {
             ),
             Some((_, Some(ambient_motion))) => self.ambient_motion = ambient_motion,
         }
-        if heading.trim().is_empty() {
+        let text = aula_timing::written(&heading);
+        if text.trim().is_empty() {
             self.problem(
                 "empty-heading",
                 "AulaChapter: empty heading".into(),
                 &place,
-                "the card of the chapter shows the heading: give it a few words",
+                "the heading is spoken first: give it a few words",
             );
         }
         self.written.place = Some(place);
-        self.written.heading = heading.to_string();
+        self.written.heading = text;
+        self.written.heading_parts = heading;
         self.written.metaphor = metaphor.to_string();
     }
 
@@ -1642,7 +1645,7 @@ impl Chapter {
         }
     }
 
-    /// The hook of the chapter card: the seconds from the chapter start where
+    /// The hook of the chapter card: the seconds from the chapter start where the speech of
     /// cue 0 starts and ends, on the frame grid. Cue 0 is the heading of a chapter, or the
     /// project title on the title card. `None` in the text pass, which has no narration.
     pub fn heading_cue(&self) -> Option<(f64, f64)> {
@@ -1694,10 +1697,9 @@ impl Chapter {
     }
 
     /// The frames of the fade of the last picture ([`LAST_FADE`]): none in the last chapter of the
-    /// video, which keeps its picture, and none on the title card, whose card takes itself off the screen.
+    /// video, which keeps its picture.
     fn fade_frames(&self) -> i64 {
-        let fades = !self.is_title() && self.chapter + 1 < self.chapter_count;
-        if fades { self.clock.frames(LAST_FADE) } else { 0 }
+        if self.chapter + 1 < self.chapter_count { self.clock.frames(LAST_FADE) } else { 0 }
     }
 
     /// The frames of the chapter before the fade of its last picture (the render pass, after

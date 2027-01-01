@@ -104,7 +104,7 @@ function cssRgb(hex: string): string {
 async function dotScene(notice: boolean): Promise<SceneFile> {
   const chapter = AulaChapter({
     id: "bank",
-    heading: "A bank in two columns",
+    heading: say`A bank in two columns`,
     metaphor: "two columns",
     ambientMotion: "off",
     timeline: () => [

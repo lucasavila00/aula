@@ -64,7 +64,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 }
 
 /** The frames of an export at 30 frames each second. The voice gives the length of the video. */
-const FRAMES = 284;
+const FRAMES = 312;
 /** The streams of that export. */
 const VIDEO = {
   video: {
@@ -142,11 +142,15 @@ test(
       One Frame Streak.
 
       2
-      00:00:04,800 --> 00:00:07,440
-      A cup appears and waits.
+      00:00:03,283 --> 00:00:04,453
+      A cup shrinks.
 
       3
-      00:00:07,440 --> 00:00:09,440
+      00:00:05,753 --> 00:00:08,393
+      A cup appears and waits.
+
+      4
+      00:00:08,393 --> 00:00:10,393
       Then it shrinks to the upper right.
 
       "
@@ -193,8 +197,8 @@ test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, asy
   const args = ["--resolution", "720"];
   const done = await made.export(...args);
   expect(done).toMatchObject({ code: 0, stderr: "" });
-  // The first one is the title.
-  const shown = subtitlesOf(await made.video(done)).slice(1);
+  // The first one is the title, and the second one is the heading.
+  const shown = subtitlesOf(await made.video(done)).slice(2);
   // An invisible character (U+2060) keeps `<` and `{\` from ffmpeg.
   expect(shown.map((one) => one.replaceAll("\u2060", ""))).toEqual(said);
   // Only the subtitles in the MP4 file have it.

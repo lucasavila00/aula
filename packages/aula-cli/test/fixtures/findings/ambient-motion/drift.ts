@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "ambient-motion-drift",
-  heading: "Ambient motion drift",
+  heading: say`Ambient motion drift`,
   metaphor: "a square for drift",
   ambientMotion: "drift",
   timeline: () => [

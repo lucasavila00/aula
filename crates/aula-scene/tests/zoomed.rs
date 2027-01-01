@@ -47,7 +47,7 @@ fn chapter(
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Some(sink));
-    s.header(&here!(), "A heading", "a sheet", Some(mode));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(mode));
     let part = rectangle(0.4, 0.2).set_fill(Color::hex(RED), 1.0).shift(PART);
     let logo = rectangle(1.0, 0.5).set_fill(Color::hex(GREEN), 1.0).shift(PART);
     s.add(&part);

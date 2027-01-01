@@ -14,7 +14,7 @@ import { pageEngine } from "aula-engine/test";
 async function project() {
   const chapter = AulaChapter({
     id: "bank",
-    heading: "A bank",
+    heading: say`A bank`,
     metaphor: "two columns",
     ambientMotion: "off",
     timeline: () => {

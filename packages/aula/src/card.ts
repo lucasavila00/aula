@@ -1,7 +1,8 @@
-// The chapter card: the default `card` of a project (`card`). The heading is big in the middle, with "Chapter 2" above it, and
-// nobody speaks it. Then the card fades out. The title card (chapter 0) has only the title, and shows it while it is spoken.
+// The chapter card: the default `card` of a project (`card`). While the heading cue is spoken, the
+// heading is big in the middle, with "Chapter 2" above it. Then the card fades out. The title card
+// (chapter 0) has only the title.
 //
-// The engine gives the times of the card (`Heading`); all the layout and the motion are
+// The engine gives the times of the heading cue (`Heading`); all the layout and the motion are
 // here, with the same API as a chapter (`m`).
 import type { NarrationLanguage, Point } from "aula-engine";
 
@@ -59,10 +60,9 @@ export function chapterCard(title: string, kicker: string, { picture: theme }: T
   return VGroup(big.text, small.text);
 }
 
-/** The default card: at `start` the kicker fades in, then the heading
- * (0.8 seconds in all). Then the card fades out (0.7 seconds), and nothing stays. The card of a chapter is gone 0.1 seconds
- * before the first word, so the first move can start before its word. The title card is gone 1 second after the last sound of the
- * title: its speech has 0.2 seconds of silence before `end`. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
+/** The default card: on the first word of the heading cue the kicker fades in, then the heading
+ * (0.8 seconds in all). 0.3 seconds after the cue ends, the card fades out (0.7 seconds), and
+ * nothing stays. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
  * `engine.ts`, before this module runs. */
 export function card(s: Scene, heading: Heading): void {
   const kicker = heading.chapter > 0 ? `${CHAPTER[heading.language]} ${String(heading.chapter)}` : "";
@@ -73,6 +73,6 @@ export function card(s: Scene, heading: Heading): void {
     ...(kicker === "" ? [] : [FadeIn(small, { runTime: 0.4 })]),
     Succession(Wait(0.2), FadeIn(title, { shift: RISE, runTime: 0.6 })),
   );
-  s.wait(Math.max(0, heading.end + (heading.chapter > 0 ? 0.2 : 0.1) - s.time));
+  s.wait(Math.max(0, heading.end + 0.3 - s.time));
   s.play(FadeOut(picture, { shift: RISE }), { runTime: 0.7 });
 }

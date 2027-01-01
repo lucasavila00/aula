@@ -23,7 +23,7 @@ function boxed(width: number, at: m.Point, held: { picture: m.Mobject }) {
 
 export default AulaChapter({
   id: "the-engine-is-in-a-closed-box",
-  heading: "The engine is in a closed box",
+  heading: say`The engine is in a closed box`,
   metaphor: "a thick wall around the engine, with one door.",
   ambientMotion: "breathe",
   timeline: () => {

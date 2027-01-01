@@ -21,7 +21,7 @@ fn label(content: &str) -> Mob {
 fn the_facts_of_the_stage_do_not_depend_on_the_ambient_motion() {
     let facts = |ambient_motion: &str| {
         let mut s = Chapter::order_pass(1, 3, BLACK);
-        s.header(&here!(), "A heading", "a sheet", Some(ambient_motion));
+        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(ambient_motion));
         s.paragraph(&here!(), vec![], 0.0, None).unwrap();
         s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
         s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -51,7 +51,7 @@ fn render(chapter: usize, ambient_motion: &str) -> (Vec<aula_stage::ambient_moti
     let keys = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
     let sink = Box::new(Keys(keys.clone()));
     let mut s = Chapter::new(&narration(), chapter, 3, aula_mobject::color::BLACK, Some(sink));
-    s.header(&here!(), "A heading", "a sheet", Some(ambient_motion));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(ambient_motion));
     s.paragraph(&here!(), vec![], 0.5, None).unwrap();
     s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&here!(), "a label fades in", Some("25%")).unwrap();

@@ -50,7 +50,7 @@ async function run(
   const project = await resolvedVideo({
     title: "Clock",
     theme,
-    chapters: [AulaChapter({ id: "clock", heading: "Clock", metaphor: "a clock", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", ambientMotion: "off", timeline })],
     language: language ?? "en",
   });
   const read = readChapter(project, 1, {});
@@ -67,16 +67,14 @@ const drawn = async (
   language?: NarrationLanguage | null | undefined,
 ): Promise<string[]> => (await run(timeline, language)).map((d) => `${String(d.code)}: ${d.message}`);
 
-/** The `slow-move` findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
+/** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
-  (
-    await drawn(() => [
-      paragraph({}, {}),
-      say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-      item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
-      say`It stays.`,
-    ])
-  ).filter((found) => found.startsWith("slow-move"));
+  await drawn(() => [
+    paragraph({}, {}),
+    say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
+    item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+    say`It stays.`,
+  ]);
 
 test("a move much slower than its Manim length is a warning", async () => {
   await using _run = await videoRun(await pageEngine());
@@ -100,6 +98,7 @@ function timedChapter(
   return {
     place: at(1),
     heading: "Clock",
+    headingParts: [{ text: "Clock" }],
     metaphor: "a clock",
     number: 1,
     count: 1,

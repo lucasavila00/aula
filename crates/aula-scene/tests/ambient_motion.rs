@@ -60,7 +60,7 @@ fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, count, BLACK, Some(sink));
-    s.header(&here!(), "A heading", "a sheet", Some(ambient_motion));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(ambient_motion));
     let logo = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let logo = if late { aula_mobject::Mob::group([logo]) } else { logo };
     s.add_fixed_in_frame(std::slice::from_ref(&logo)).unwrap();

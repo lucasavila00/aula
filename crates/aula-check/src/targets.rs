@@ -233,6 +233,7 @@ mod tests {
         let text = |lines: &[u32]| ChapterText {
             place: None,
             heading: String::new(),
+            heading_parts: vec![],
             metaphor: String::new(),
             paragraphs: lines.iter().map(|&l| paragraph(l)).collect(),
         };

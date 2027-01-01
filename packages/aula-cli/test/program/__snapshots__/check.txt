@@ -7,13 +7,14 @@ errors/empty-paragraph.ts
 errors/show-first.ts
   8:39 error[show-before-say]: show: called before the first say of its paragraph
        fix: a move starts on the first word of the say above it: put this show below the first say
-errors/bad-pronounce.ts
-  10:5 error[pronounce-ipa]: pronounce: the reading of "GB": British English has no sound "ɑ". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː
+errors/bad-heading.ts
+  5:12 error[pronounce-ipa]: pronounce: the reading of "GB": British English has no sound "ɑ". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː
        fix: give all the sounds of the word in the International Phonetic Alphabet: { ipa: "…" }
-  10:5 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
+  5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
-  9 note[unknown]: "GB": aula does not know it, and guesses how it sounds
+  5 note[unsure]: "lead": aula is not sure how it sounds here
     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+  5 note[unknown]: "GB": aula does not know it, and guesses how it sounds
 errors/picture-as-clip.ts
   10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound
         fix: a picture goes with a sound: embed`note`(sound, { image: picture })
@@ -25,7 +26,7 @@ errors/silent-paragraph.ts
        fix: give the say items words that the narrator can say
   8:68 error[say-unread]: say: "Ca2+" is not clear: it is not a form that aula reads aloud
        fix: write the words that a person says; or, to keep "Ca2+" in the captions, give its sounds: ${pronounce("Ca2+", { ipa: "…" })}
-errors: 9 errors, 0 warnings, 1 note
+errors: 9 errors, 0 warnings, 2 notes
 move-errors/not-finite.ts
   12:15 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
@@ -62,11 +63,11 @@ notes/words.ts
   16 note[unknown]: "GB": aula does not know it, and guesses how it sounds
 notes: 1 error, 0 warnings, 2 notes
 ambient-motion/none.ts
-  4:16 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
+  6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
        fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: "breathe", timeline }); see Ambient motion in the Chapters page
 ambient-motion: 1 error, 0 warnings, 0 notes
 held-picture/held.ts
-  3:16 warning[test-clock]: the chapter speaks 22 words
+  5:12 warning[test-clock]: the chapter speaks 24 words
   9:5 warning[test-clock]: 22 words in 10 s, word times true, says at 2.5 7.7 12.1
   13:5 warning[test-clock]: the move runs 1.3 s, 1.0 s in Manim
 held-picture: 0 errors, 3 warnings, 0 notes
@@ -96,6 +97,6 @@ open: 1 error, 0 warnings, 0 notes
 bad-rule/theme.ts
   1 error[api-error]: theme.rules: unknown rule id "no-such-rule"
     fix: give a rule in the theme, or correct the id
-findings: 13 videos, 28 errors, 4 warnings, 3 notes
+findings: 13 videos, 28 errors, 4 warnings, 4 notes
 next: fix the first error of each file, then run aula check
 exit 1

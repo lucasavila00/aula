@@ -3,7 +3,7 @@ import tone from "./samples/tone-16k.wav";
 
 export default AulaChapter({
   id: "a-high-tone",
-  heading: "A high tone",
+  heading: say`A high tone`,
   metaphor: "a square that waits while a high tone plays.",
   ambientMotion: "off",
   timeline: () => {

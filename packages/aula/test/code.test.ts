@@ -81,7 +81,7 @@ test("a language with no grammar is an error at the Code call", async () => {
   let call: Error | undefined | null;
   const chapter = AulaChapter({
     id: "code",
-    heading: "Code",
+    heading: say`Code`,
     metaphor: "a listing",
     ambientMotion: "off",
     timeline: () => {

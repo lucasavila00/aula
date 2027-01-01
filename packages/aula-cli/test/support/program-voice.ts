@@ -19,7 +19,7 @@ const project = (language: NarrationLanguage, texts: readonly string[], lexicon:
   "thumbnail.ts": `import { AulaDrawing, m } from "@beff/aula";
 export default AulaDrawing(() => m.Square());`,
   "chapter.ts": `import { AulaChapter, m, paragraph, pronounce, say, show } from "@beff/aula";
-export default AulaChapter({ id: "chapter", heading: "One", metaphor: "a square", ambientMotion: "off",
+export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", ambientMotion: "off",
   timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},
     show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
 });
@@ -102,6 +102,6 @@ export async function savedSentences(language: NarrationLanguage, texts: readonl
   const sentences = chapters.flatMap(({ sound }) =>
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
   );
-  // The first sentence is the title.
+  // The first sentence is the heading.
   return sentences.slice(-texts.length);
 }

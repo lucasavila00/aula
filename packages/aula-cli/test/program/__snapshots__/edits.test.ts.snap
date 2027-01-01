@@ -17,7 +17,7 @@ exit 1
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -119,7 +119,7 @@ exit 1
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -405,7 +405,7 @@ exit 1
 [draft: timeline]
 # Draft
 
-Length: 1.7 s (title card 1.7 s)
+Length: 1.9 s (title card 1.9 s)
 draft: 0 errors, 0 warnings, 0 open moves, 0 notes
 exit 0
 
@@ -1034,7 +1034,7 @@ exit 1
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1130,7 +1130,7 @@ exit 1
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1240,7 +1240,7 @@ exit 1
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1340,7 +1340,7 @@ exports[`kit/side.ts has a syntax error 1`] = `
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1411,7 +1411,7 @@ draft/two.ts
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1486,7 +1486,7 @@ exports[`kit/side.ts is not there 1`] = `
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)
@@ -1559,7 +1559,7 @@ exports[`kit/side.ts throws 1`] = `
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    2       - One (card, not spoken)
+    4       - One (card)
     8       - paragraph
     9       -   say  Vello draws a square.
    10       -   show a square fades in (25%)

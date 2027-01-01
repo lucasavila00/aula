@@ -196,12 +196,13 @@ impl GuestChapterHandle for ChapterRes {
     fn header(
         &self,
         at: Location,
-        heading: String,
+        heading: Vec<SayPart>,
         metaphor: String,
         ambient_motion: Option<String>,
     ) -> Result<(), Diagnostic> {
+        let heading = heading.into_iter().map(say_part).collect();
         self.step("header", |s| {
-            s.header(&place(&at), &heading, &metaphor, ambient_motion.as_deref());
+            s.header(&place(&at), heading, &metaphor, ambient_motion.as_deref());
             Ok(())
         })
     }

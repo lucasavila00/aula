@@ -9,7 +9,7 @@ const CLI = "../../packages/aula-method/reference/cli.md";
 
 export default AulaChapter({
   id: "the-words-come-first",
-  heading: "The words come first",
+  heading: say`The words come first`,
   metaphor: "the chapter file with dim code tiles: a white frame reads only the rows of words.",
   ambientMotion: "breathe",
   timeline: () => {
@@ -31,7 +31,7 @@ export default AulaChapter({
 
     return [
       paragraph`aula reads the words and runs no move.`({ sources: [CLI, CH] }),
-      say`aula can read the words in this file before the code draws anything.`,
+      say`aula can read the words before the code draws anything.`,
       show`the chapter file fades in at the centre with bright code tiles; the three tiles become dim``50%`((s) => {
         s.play(m.FadeIn(file), { runTime: 0.7 });
         s.play(...file.shows.map((tile) => tile.animate.setOpacity(0.25)), { runTime: 0.7 });

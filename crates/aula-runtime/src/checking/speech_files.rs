@@ -165,18 +165,20 @@ impl Speaker {
     }
 }
 
-/// Which words of the `cues` of a chapter the line `line` gives: the cue of its paragraph, and its words. `text` and `name` are
-/// those of the chapter.
+/// Which words of the `cues` of a chapter the line `line` gives: a cue, and its words. `text` and `name` are those of the
+/// chapter.
 fn at_line(
     cues: &[Cue],
     line: u32,
     text: &ChapterText,
     name: &str,
 ) -> Result<(usize, Range<usize>), Diagnostic> {
-    let cue = paragraph_cue(text, name, line).map_err(|error| {
-        error.hint("nobody speaks the heading: give a line of a paragraph, or only the chapter for all its sentences")
-    })?;
-    let cue = cue as usize;
+    let heading = cues.first().and_then(|cue| cue.place.as_ref());
+    let cue = match heading {
+        Some(heading) if heading.line == line => 0,
+        // The heading is before the paragraphs.
+        _ => paragraph_cue(text, name, line)? as usize,
+    };
     Ok((cue, cues.get(cue).map_or(0..0, |cue| cue.say_at(line))))
 }
 

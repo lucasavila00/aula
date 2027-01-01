@@ -8,7 +8,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "objects-before-words",
-  heading: "Objects before words",
+  heading: say`Objects before words`,
   metaphor: "the Moon: a sketch on the plan becomes a finished drawing, and the page shows if the drawing is true.",
   ambientMotion: "drift",
   timeline: () => {
@@ -17,7 +17,7 @@ export default AulaChapter({
       paragraph`the plan lists the chapters and the objects: the things that the video shows more than one time.`({
         sources: [METHOD],
       }),
-      say`Then the agent makes a plan, with the chapters and the objects that the video shows more than once.`,
+      say`The plan lists the chapters, and the objects that the video shows more than once.`,
       show`the robot fades in at the left edge, and the plan, an empty clipboard, comes out of it and grows in the centre``50%`(
         moves.openPlan,
       ),

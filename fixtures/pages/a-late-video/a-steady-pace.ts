@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-steady-pace",
-  heading: "A steady pace",
+  heading: say`A steady pace`,
   metaphor: "a steady pace through the middle of the work.",
   ambientMotion: "breathe",
   timeline: () => {

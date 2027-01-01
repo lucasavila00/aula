@@ -223,7 +223,7 @@ export default AulaDrawing((theme) => m.Circle({ radius: 2, color: theme.picture
   "a-circle/the-circle.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "the-circle",
-  heading: "The circle",
+  heading: say\`The circle\`,
   metaphor: "a circle",
   ambientMotion: "off",
   timeline: () => [

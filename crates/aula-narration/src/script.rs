@@ -64,14 +64,15 @@ struct LexiconText {
     entries: Vec<LexiconEntry>,
 }
 
-/// The text of a chapter: its heading, and the paragraphs that the narrator says. The default is that of a chapter that did not load.
+/// What the narrator says in a chapter: the heading and the paragraphs of its text. The default is that of a chapter that did not load.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SpokenChapter {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
-    /// The heading. Nobody speaks it.
-    heading: String,
+    /// The parts of the heading, in order.
+    #[ts(type = "Array<SayPart>")]
+    heading_parts: Vec<SayPart>,
     paragraphs: Vec<SpokenParagraph>,
 }
 
@@ -107,7 +108,7 @@ pub struct Script {
 pub struct Cue {
     /// The text as written.
     pub text: String,
-    /// The words that the narrator speaks: one for each word of `text`, and none for a heading. A word with a reading has the form
+    /// The words that the narrator speaks: one for each word of `text`. A word with a reading has the form
     /// `[word](/sounds/)`, with the sounds in the International Phonetic Alphabet.
     pub words: Vec<String>,
     /// What it is.
@@ -415,7 +416,7 @@ impl VideoText {
     /// The written heading of each chapter.
     #[must_use]
     pub fn headings(&self) -> Vec<String> {
-        self.chapters.iter().map(|chapter| chapter.heading.clone()).collect()
+        self.chapters.iter().map(|chapter| written(&chapter.heading_parts)).collect()
     }
 
     /// The written text of each paragraph of each chapter.
@@ -460,9 +461,9 @@ impl VideoText {
     pub fn check_length(&self, language: NarrationLanguage) -> Result<(), Diagnostic> {
         let paragraph =
             |one: &SpokenParagraph| Text { pause: one.pause, ..Text::written(&one.text()) };
-        let loaded = self.chapters.iter().filter(|chapter| !chapter.heading.is_empty());
+        let loaded = self.chapters.iter().filter(|chapter| !chapter.heading_parts.is_empty());
         let chapters = loaded.map(|chapter| Texts {
-            heading: Text::written(&chapter.heading),
+            heading: Text::written(&written(&chapter.heading_parts)),
             paragraphs: chapter.paragraphs.iter().map(paragraph).collect(),
         });
         let title = Text::written(&written(&self.title.parts));
@@ -581,7 +582,7 @@ pub fn one_sentence(
     }
 }
 
-/// The cues of a chapter with the heading and the paragraphs `texts`, to look at their words: their pauses are not used.
+/// The cues of `texts`, to look at their words: their pauses are not used.
 fn lines(texts: &[Read]) -> Vec<Line> {
     let mut texts = texts.iter().map(Read::spoken);
     let heading = texts.next().unwrap_or_default();
@@ -601,10 +602,10 @@ impl SayText {
         let error = |code: &str, message: String, hint: &str| {
             vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
         };
-        // The cue of the title, to look at its words.
-        let script = narration::script(title.spoken(), vec![], Pauses::DEFAULT);
-        let line = script.iter().flatten().next();
-        let (long, unclear) = line.map(|line| title.listen(line, reader)).unwrap_or_default();
+        let texts = vec![title];
+        let title = &texts[0];
+        let (long, unclear) =
+            lines(&texts).iter().map(|line| title.listen(line, reader)).next().unwrap_or_default();
         if problems.is_empty() {
             problems = if !title.has_sound(reader) {
                 error(
@@ -617,7 +618,7 @@ impl SayText {
             };
         }
         // The place of a cue is the line of a chapter: the title has none.
-        let texts = vec![Read { place: None, ..title }];
+        let texts = texts.into_iter().map(|title| Read { place: None, ..title }).collect();
         Part { lexicon: vec![], texts, problems, unclear: vec![unclear] }
     }
 }
@@ -627,9 +628,9 @@ impl SpokenChapter {
     fn read(&self, project: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let front_end = reader.front_end;
-        // Nobody speaks the heading: it has a text and no spoken words.
-        let said = SayTexts { text: self.heading.clone(), ..SayTexts::default() };
-        let mut texts = vec![Read { said, place: self.place.clone(), pause: None, says: vec![] }];
+        let place = self.place.as_ref();
+        let said = say(&self.heading_parts, place, project, front_end, &mut problems);
+        let mut texts = vec![Read { said, place: place.cloned(), pause: None, says: vec![] }];
         for SpokenParagraph { place, pause, says } in &self.paragraphs {
             let mut read = Read {
                 said: SayTexts::default(),
@@ -648,14 +649,26 @@ impl SpokenChapter {
             }
             texts.push(read);
         }
-        for text in &texts[1..] {
+        for (i, text) in texts.iter().enumerate() {
             let written = &text.said.text;
             if written.trim().is_empty() || text.has_sound(reader) {
                 continue;
             }
-            let problem = Diagnostic::error(format!("paragraph {written:?} has no spoken words"))
-                .code("paragraph-no-spoken")
-                .hint("give the say items words that the narrator can say");
+            let (what, code, hint) = if i == 0 {
+                (
+                    "AulaChapter: heading",
+                    "heading-no-spoken",
+                    "give the heading words that the narrator can say",
+                )
+            } else {
+                (
+                    "paragraph",
+                    "paragraph-no-spoken",
+                    "give the say items words that the narrator can say",
+                )
+            };
+            let message = format!("{what} {written:?} has no spoken words");
+            let problem = Diagnostic::error(message).code(code).hint(hint);
             problems.push(problem.at_opt(text.place.clone()));
         }
         let mut unclear = Vec::new();

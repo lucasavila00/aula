@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/nasa-fases-de-la-luna.md";
 
 export default AulaChapter({
   id: "words-and-pictures-together",
-  heading: "Palabras e imágenes juntas",
+  heading: say`Palabras e imágenes juntas`,
   metaphor:
     "el guion gráfico: un cuadro con un boceto adentro y su frase debajo, que luego se convierte en una fila de tres.",
   ambientMotion: "drift",

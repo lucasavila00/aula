@@ -4,7 +4,7 @@ import shot from "./shot.png";
 
 export default AulaChapter({
   id: "picture-as-clip",
-  heading: "Picture as a clip",
+  heading: say`Picture as a clip`,
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [paragraph({}, {}), say`Words.`, embed`a picture`(shot)],

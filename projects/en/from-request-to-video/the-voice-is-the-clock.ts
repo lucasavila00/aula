@@ -7,14 +7,14 @@ const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "the-voice-is-the-clock",
-  heading: "The voice is the clock",
+  heading: say`The voice is the clock`,
   metaphor: "the voice as a row of green bars from left to right, with a white line that runs over it as the time.",
   ambientMotion: "drift",
   timeline: () => {
     const moves = theVoiceIsTheClock();
     return [
       paragraph`each picture starts to move with its words.`({ sources: [CHAPTERS, CLOCKS] }),
-      say`The voice that speaks these words sets the time of every picture.`,
+      say`The voice sets the time of every picture.`,
       show`the speaker appears at the left, and two groups of green bars, one for each sentence, come out of it to the right; a finished panel fades in above them``60%`(
         moves.showVoice,
       ),

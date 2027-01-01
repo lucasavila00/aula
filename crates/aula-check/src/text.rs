@@ -5,7 +5,6 @@ use aula_contract::ItemKind;
 use aula_diagnostic::report::{Entry, Printer, Under};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::unclear::UnclearKind;
-use aula_script::narration::Kind;
 use aula_timing::pace::{Pace, PaceStretch};
 
 use crate::types::{ChapterCheck, CheckedItem, CheckedVideo, VideoLength, WordNote};
@@ -96,13 +95,6 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
-/// The heading `heading` of a chapter in the views of an agent, with what its card is. It is the name of the chapter, and no
-/// sentence of the narration.
-fn card_text(heading: &str) -> String {
-    let card = if Kind::Heading.silence().is_some() { "card, not spoken" } else { "card" };
-    format!("{heading} ({card})")
-}
-
 /// The view of one chapter: `## name`, its metaphor, its ambient motion, the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, the row of its card, and each item with its findings and notes under it. A
@@ -124,7 +116,7 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
         // The targets of a line have only the items of their paragraphs.
         if let Some(line) = c.card_line.filter(|_| c.line.is_none()) {
             let seconds = seconds_text(c.seconds.map(|_| 0.0));
-            lines.push(format!("{line:>5} {seconds} {}", card_text(&c.heading)));
+            lines.push(format!("{line:>5} {seconds} {} (card)", c.heading));
         }
         for item in &c.items {
             lines.extend(item_lines(item));
@@ -179,15 +171,15 @@ fn pace_text(pace: Option<&Pace>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// `aula timeline --words`: for each chapter, a line with its number and its heading, which nobody speaks. Then the text of
-/// each of its paragraphs, with an empty line between. None when the text of a chapter was not read.
+/// `aula timeline --words`: the number and the heading of each chapter, then the text of each of its paragraphs, with an
+/// empty line between. None when the text of a chapter was not read.
 pub fn words_text(v: &CheckedVideo) -> Option<String> {
     let mut blocks = Vec::new();
     for c in &v.chapters {
         if !loaded(c) {
             return None;
         }
-        blocks.push(format!("--- {}. {} ---", c.number, card_text(&c.heading)));
+        blocks.push(format!("{}. {}", c.number, c.heading).trim_end().to_string());
         let mut says: Vec<&str> = Vec::new();
         // An empty item after the last one ends the last paragraph.
         for item in c.items.iter().map(Some).chain([None]) {

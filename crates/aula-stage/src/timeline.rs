@@ -82,7 +82,7 @@ pub(crate) fn wait_sample(cue: &Cue, word: usize) -> i64 {
 
 /// The place of each cue of `narration` (before the waits) with the waits `waits` (`(sample,
 /// samples)`). A wait at the first sample of a speech is before it; a wait at or after its end is
-/// after it. A cue with no speech has its time and no piece.
+/// after it.
 fn places(narration: &Narration, waits: &[(i64, i64)]) -> Vec<CuePlace> {
     let mut waits = waits.to_vec();
     waits.sort_by_key(|w| w.0);
@@ -93,9 +93,6 @@ fn places(narration: &Narration, waits: &[(i64, i64)]) -> Vec<CuePlace> {
             let (start, end) = (cue.speech_start, cue.end);
             let before: i64 = waits.iter().filter(|w| w.0 <= start).map(|w| w.1).sum();
             let at = start + before;
-            if !cue.has_speech() {
-                return CuePlace { at, samples: end - start, pieces: vec![] };
-            }
             let mut pieces = vec![];
             let (mut from, mut to) = (0, at);
             for &(sample, samples) in waits.iter().filter(|w| w.0 > start && w.0 < end) {

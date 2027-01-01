@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "words-and-pictures-together",
-  heading: "Palavras e imagens juntas",
+  heading: say`Palavras e imagens juntas`,
   metaphor: "o storyboard: um quadro com um esboço dentro e a sua frase embaixo, que depois vira uma fileira de três.",
   ambientMotion: "drift",
   timeline: () => {

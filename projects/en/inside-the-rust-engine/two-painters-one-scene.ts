@@ -43,7 +43,7 @@ const tipAt = (tool: m.Mobject, point: m.Point): m.Point => [
 
 export default AulaChapter({
   id: "two-painters-one-scene",
-  heading: "Two painters, one scene",
+  heading: say`Two painters, one scene`,
   metaphor: "one scene between two brushes: one brush is in the aula program, and one is in the browser.",
   ambientMotion: "drift",
   timeline: () => {

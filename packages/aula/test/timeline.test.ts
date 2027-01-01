@@ -37,7 +37,7 @@ const host = {
 const read = async (timeline: () => TimelineItem[]) => {
   const chapter = AulaChapter({
     id: "timeline",
-    heading: "Timeline",
+    heading: say`Timeline`,
     metaphor: "a sheet",
     ambientMotion: "off",
     timeline,

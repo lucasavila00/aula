@@ -8,7 +8,7 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "objects-before-words",
-  heading: "Os objetos antes das palavras",
+  heading: say`Os objetos antes das palavras`,
   metaphor: "a Lua: um esboço no plano vira um desenho pronto, e a página mostra se o desenho é verdadeiro.",
   ambientMotion: "drift",
   timeline: () => {
@@ -17,7 +17,7 @@ export default AulaChapter({
       paragraph`o plano lista os capítulos e os objetos: as coisas que o vídeo mostra mais de uma vez.`({
         sources: [METHOD],
       }),
-      say`Depois o agente faz um plano, com os capítulos e os objetos que o vídeo mostra mais de uma vez.`,
+      say`O plano lista os capítulos, e os objetos que o vídeo mostra mais de uma vez.`,
       show`o robô aparece na borda esquerda, e o plano, uma prancheta vazia, sai dele e cresce no centro``50%`(
         moves.openPlan,
       ),

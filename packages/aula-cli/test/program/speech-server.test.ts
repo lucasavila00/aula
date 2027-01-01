@@ -70,8 +70,8 @@ test(
     expect(String(built.files.get(`site/${SHORT}/index.html`))).toContain('"name":"Maeve"');
     const [list, ...sentences] = built.asked;
     expect(list).toBe(LIST);
-    expect(sentences).toHaveLength(3);
-    expect(built.stdout).toMatch(/\n3 new sentences, \$0\.01\n$/);
+    expect(sentences).toHaveLength(4);
+    expect(built.stdout).toMatch(/\n4 new sentences, \$0\.02\n$/);
     for (const one of sentences) expect(one).toContain(`POST ${SECRET}/speech application/json {"voice":"acme/maeve"`);
     // The name of a kept sentence has the version of the voice, which is in the list.
     const again = await made.build(made.url);
@@ -95,16 +95,17 @@ test(
     expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
     expect(spoken.stdout).toMatchInlineSnapshot(`
       "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      <out>/a-cup-shrinks/L0021.wav  a-cup-shrinks.ts:21  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0028.wav  a-cup-shrinks.ts:28  0.7 s  Look.
       <out>/a-cup-shrinks/L0028-2.wav  a-cup-shrinks.ts:28  0.5 s  Go.
       <out>/index.html
-      3 new sentences, $0.01
+      4 new sentences, $0.02
       "
     `);
-    expect(spoken.asked).toHaveLength(4);
+    expect(spoken.asked).toHaveLength(5);
     const wavs = [...files].filter(([file]) => file.endsWith(".wav"));
     expect(wavs.map(([file]) => file).toSorted()).toEqual(
-      ["a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "title/title.wav"].toSorted(),
+      ["a-cup-shrinks/L0021.wav", "a-cup-shrinks/L0028.wav", "a-cup-shrinks/L0028-2.wav", "title/title.wav"].toSorted(),
     );
     for (const [, wav] of wavs) expect(wav.readUInt32LE(24)).toBe(48_000);
     // Each sentence is in the asset cache, by the name that a build and an export look for.
@@ -147,10 +148,6 @@ test(
     expect(second.stdout).toContain("  A cup waits here.\n");
     // Only the sentence that is new.
     expect(second.asked).toHaveLength(2);
-    // Nobody speaks the heading.
-    const heading = await made.speak(made.url, line("AulaChapter({"), "--video", SHORT, ...voices);
-    expect([heading.code, heading.files.size]).toEqual([1, 0]);
-    expect(heading.stderr).toContain("nobody speaks the heading");
   },
 );
 
@@ -175,7 +172,7 @@ test(
     await changeChapter(chapter, 'import clip from "./no.mp4";\n', clip);
     const spoken = await made.speak(made.url, "1", "--video", SHORT);
     expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
-    expect([...spoken.files.keys()].toSorted()).toEqual(["L0029-2.wav", "L0029.wav", "index.html"]);
+    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029-2.wav", "L0029.wav", "index.html"]);
     // A chapter whose text cannot be read, and one with a sentence that cannot be spoken, next to the good one.
     const source = await fs.readFile(chapter, "utf8");
     const other = (id: string, code: string) =>
@@ -192,6 +189,7 @@ test(
     const some = await made.speak(made.url, "--video", SHORT);
     expect(said(some)).toMatchInlineSnapshot(`
       "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      <out>/a-cup-shrinks/L0022.wav  a-cup-shrinks.ts:22  1.2 s  A cup shrinks.
       <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.7 s  Look.
       <out>/a-cup-shrinks/L0029-2.wav  a-cup-shrinks.ts:29  0.5 s  Go.
       <out>/index.html
@@ -212,18 +210,18 @@ test(
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
-    // The first request gets this answer when the other two requests run too.
-    made.server.together = 3;
+    // The first request gets this answer when the other three requests run too.
+    made.server.together = 4;
     made.server.answers = [[422, {}, "this voice cannot say it"]];
     const voices = ["--narrator", SERVER_VOICE, "--narrator", "aula/george"];
     const spoken = await made.speak(made.url, "--video", SHORT, ...voices);
     expect(spoken.code).toBe(1);
     expect(spoken.stderr).toMatch(
-      /^error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": this voice cannot say it\nfix: [^\n]+\n2 new sentences, \$0\.0082\n$/,
+      /^error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": this voice cannot say it\nfix: [^\n]+\n3 new sentences, \$0\.01\n$/,
     );
     const wavs = [...spoken.files.keys()].filter((file) => file.endsWith(".wav"));
-    expect(wavs.filter((file) => file.startsWith("aula/george/"))).toHaveLength(3);
-    expect(wavs.filter((file) => file.startsWith(`${SERVER_VOICE}/`))).toHaveLength(2);
+    expect(wavs.filter((file) => file.startsWith("aula/george/"))).toHaveLength(4);
+    expect(wavs.filter((file) => file.startsWith(`${SERVER_VOICE}/`))).toHaveLength(3);
     const page = String(spoken.files.get("index.html"));
     for (const file of wavs) {
       expect(spoken.stdout).toContain(`<out>/${file}  `);
@@ -237,9 +235,9 @@ test("speak shows a type error as a warning, and speaks", { tags: ["program"], t
   await using made = await speaking(SERVER_VOICE);
   await changeChapter(made.at("project/a-cup-shrinks.ts"), "export const wrong: string = 1;\n", "");
   const { code, stdout, stderr, files, asked } = await made.speak(made.url, "--video", SHORT);
-  expect([code, files.size, asked.length]).toEqual([0, 4, 4]);
+  expect([code, files.size, asked.length]).toEqual([0, 5, 5]);
   expect(stderr).toMatch(/^a-cup-shrinks\.ts\n {2}1:14 warning\[TS2322\]: [^\n]+\n$/);
-  expect(stdout).toMatch(/\n3 new sentences, \$0\.01\n$/);
+  expect(stdout).toMatch(/\n4 new sentences, \$0\.02\n$/);
 });
 
 test(
@@ -391,7 +389,7 @@ test("the requests use the proxy of the person", { tags: ["program"], timeout: 2
   const far = "http://cloud.test";
   const proxied = await made.build(far + SECRET, { HTTP_PROXY: made.server.url });
   expect([proxied.code, proxied.stderr]).toEqual([0, ""]);
-  expect(proxied.asked).toHaveLength(4);
+  expect(proxied.asked).toHaveLength(5);
   for (const one of proxied.asked) expect(one).toContain(` ${far}${SECRET}/`);
   // An address of `NO_PROXY` gets the request itself.
   const direct = await made.build(made.url, { HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1" });
@@ -407,7 +405,7 @@ test("export gives the video the voice of --narrator", { tags: ["program"], time
   const done = await made.export(made.url, "--narrator", SERVER_VOICE);
   expect([done.code, done.stderr]).toEqual([0, ""]);
   expect(done.stdout).toContain(", voice acme/maeve");
-  expect(done.asked).toHaveLength(4);
+  expect(done.asked).toHaveLength(5);
   const unknown = await made.export(made.url, "--narrator", "acme/nobody");
   expect([unknown.code, unknown.stderr]).toEqual([
     1,
@@ -541,14 +539,14 @@ test(
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
-    // The first request gets this answer when the other two requests run too.
-    made.server.together = 3;
+    // The first request gets this answer when the other three requests run too.
+    made.server.together = 4;
     // The service took money for the sentence.
     made.server.answers = [[500, { "Speech-Cost-Dollars": "1.5" }, "no voice today"]];
     const failed = await made.export(made.url);
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
-    expect(failed.stderr).toMatch(/\n2 new sentences, \$1\.51\n$/);
-    expect(failed.asked).toHaveLength(4);
+    expect(failed.stderr).toMatch(/\n3 new sentences, \$1\.51\n$/);
+    expect(failed.asked).toHaveLength(5);
     const again = await made.export(made.url);
     expect([again.code, again.stderr]).toEqual([0, ""]);
     // The list of the voices, and the sentence that failed.

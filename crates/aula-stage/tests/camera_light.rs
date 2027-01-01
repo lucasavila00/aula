@@ -50,7 +50,7 @@ fn narration() -> Narration {
 /// it: one span, from the start of the third move to the end of the fifth one.
 fn check_one_span(second: CameraEffect) {
     let mut s = Chapter::new(&narration(), 1, 3, BLACK, None);
-    s.header(&here!(), "A heading", "a sheet", Some("off"));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     let (one, two) = (label("one"), label("two"));
     let frame = s.camera_frame();

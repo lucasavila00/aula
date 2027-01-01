@@ -108,7 +108,7 @@ const projectOf = async (
     chapters: [
       AulaChapter({
         id: "loops",
-        heading: "Loops",
+        heading: say`Loops`,
         metaphor: "a loop",
         ambientMotion: ambientMotion ?? "off",
         timeline,
@@ -608,7 +608,7 @@ test("aula check reads the texts, the regions and the arrows of a loop at the st
     chapters: [
       AulaChapter({
         id: "facts",
-        heading: "Facts",
+        heading: say`Facts`,
         metaphor: "a loop",
         ambientMotion: "off",
         timeline: () => [

@@ -12,7 +12,7 @@ const AULA = 'import { AulaChapter, embed, paragraph, say } from "@beff/aula";\n
 
 /** A chapter that plays the sounds `sounds`: names in the code. */
 const chapterWith = (...sounds: string[]): string =>
-  `AulaChapter({ id: "one", heading: "One", metaphor: "a sound", ambientMotion: "off", timeline: () => [paragraph({}, {}), say\`A sound.\`, ${sounds.map((one) => `embed\`it\`(${one}), say\`It ends.\``).join(", ")}] })`;
+  `AulaChapter({ id: "one", heading: say\`One\`, metaphor: "a sound", ambientMotion: "off", timeline: () => [paragraph({}, {}), say\`A sound.\`, ${sounds.map((one) => `embed\`it\`(${one}), say\`It ends.\``).join(", ")}] })`;
 
 /** A sound of the tone of `speechWav`, as loud as `loud`. All have one length. */
 function sound(loud: number): Uint8Array {

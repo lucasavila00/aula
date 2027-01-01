@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-river-onward",
-  heading: "A river onward",
+  heading: say`A river onward`,
   metaphor: "a river carrying water onward past the fields.",
   ambientMotion: "breathe",
   timeline: () => {

@@ -11,7 +11,7 @@ const RATE = "../../crates/aula-mobject/src/rate.rs";
 
 export default AulaChapter({
   id: "only-the-start-and-the-end",
-  heading: "Only the start and the end",
+  heading: say`Only the start and the end`,
   metaphor: "the outline of the Moon between two forms: a full circle at the left, and a crescent at the right.",
   ambientMotion: "breathe",
   timeline: () => {

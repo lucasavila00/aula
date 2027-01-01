@@ -1,12 +1,5 @@
 [
-  { "name": "title-card", "example": "first-video", "chapter": 0, "frame": 48, "shows": "the title card of the video" },
-  {
-    "name": "chapter-card",
-    "example": "first-video",
-    "chapter": 1,
-    "frame": 60,
-    "shows": "the card of a chapter, which nobody speaks: its number and its heading"
-  },
+  { "name": "title-card", "example": "first-video", "chapter": 0, "frame": 60, "shows": "the title card of the video" },
   {
     "name": "text",
     "example": "video-fonts",
@@ -18,28 +11,28 @@
     "name": "pictures",
     "example": "image-scene",
     "chapter": 1,
-    "frame": 1250,
+    "frame": 1270,
     "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the ambient motion drift"
   },
   {
     "name": "chart",
     "example": "two-columns",
     "chapter": 1,
-    "frame": 611,
+    "frame": 620,
     "shows": "a balance sheet as two columns of blocks with labels"
   },
   {
     "name": "morph",
     "example": "equity-formula",
     "chapter": 1,
-    "frame": 477,
+    "frame": 468,
     "shows": "a formula in the middle of TransformMatchingTex"
   },
   {
     "name": "picture-zoom-middle",
     "example": "image-scene",
     "chapter": 2,
-    "frame": 417,
+    "frame": 408,
     "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the ambient motion breathe"
   },
   {
@@ -60,28 +53,28 @@
     "name": "zoomed-camera",
     "example": "zoomed-camera",
     "chapter": 1,
-    "frame": 771,
+    "frame": 780,
     "shows": "the zoomed display on a part with a picture file, a text and a circle that its edge cuts, with the camera close and the ambient motion breathe"
   },
   {
     "name": "camera-light",
     "example": "camera-light",
     "chapter": 1,
-    "frame": 601,
+    "frame": 610,
     "shows": "the light between two parts: it goes out on the tank while it comes in on the wheel and its label, with a text on the screen"
   },
   {
     "name": "camera-focus",
     "example": "camera-light",
     "chapter": 2,
-    "frame": 531,
+    "frame": 540,
     "shows": "the focus on the wheel: the tank, its label, a thin line and the pipe are blurred, with a text on the screen"
   },
   {
     "name": "camera-focus-light",
     "example": "camera-light",
     "chapter": 2,
-    "frame": 651,
+    "frame": 660,
     "shows": "the focus and the light on the wheel"
   },
   {
@@ -95,14 +88,14 @@
     "name": "end-fade",
     "example": "talk",
     "chapter": 1,
-    "frame": 564,
+    "frame": 624,
     "shows": "the middle of the fade at the end of a chapter: the text fades, and the logo and the notice stay"
   },
   {
     "name": "each-layer",
     "example": "talk",
     "chapter": 2,
-    "frame": 969,
+    "frame": 1029,
     "shows": "the start of the fade at the end of a chapter over the focus, the light and the zoomed display: a bar in screen space, the logo and the notice stay"
   }
 ]

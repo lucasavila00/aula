@@ -11,7 +11,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "a-request-becomes-a-video",
-  heading: "A request becomes a video",
+  heading: say`A request becomes a video`,
   metaphor:
     "a row of five things between the request and the laptop: the result of each step, from the page to the picture that moves.",
   ambientMotion: "drift",

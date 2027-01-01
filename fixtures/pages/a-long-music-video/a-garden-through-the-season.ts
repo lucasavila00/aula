@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-garden-through-the-season",
-  heading: "A garden through the season",
+  heading: say`A garden through the season`,
   metaphor: "a garden growing through the turning season.",
   ambientMotion: "drift",
   timeline: () => {

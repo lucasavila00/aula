@@ -12,7 +12,7 @@ const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "one",
-  heading: "One",
+  heading: say\`One\`,
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

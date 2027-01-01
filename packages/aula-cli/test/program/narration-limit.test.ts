@@ -15,7 +15,7 @@ const chapter = (items: string): string => `import { AulaChapter, m, paragraph, 
 
 export default AulaChapter({
   id: "long",
-  heading: "Long",
+  heading: say\`Long\`,
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

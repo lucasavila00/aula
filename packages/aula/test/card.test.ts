@@ -1,4 +1,4 @@
-// The default card (`m.card`): it shows before the first words of a chapter, then it goes, so nothing of it
+// The default card (`m.card`): it shows while the heading is spoken, then it goes, so nothing of it
 // is on the stage when the first move starts.
 import { expect, test } from "vitest";
 
@@ -19,7 +19,7 @@ test("the card fades out before the first word, and a logo in screen space stays
   const found: number[] = [];
   const chapter = AulaChapter({
     id: "one",
-    heading: "A buffer for each column set",
+    heading: say`A buffer for each column set`,
     metaphor: "a sheet",
     ambientMotion: "breathe",
     timeline: () => [
@@ -58,7 +58,7 @@ test("the card fades out before the first word, and a logo in screen space stays
   expect(logo).toHaveLength(1);
   const end = Math.max(...layers.map((layer) => layer.stop));
   expect([logo[0]?.start, logo[0]?.stop]).toEqual([0, end]);
-  // The letters of the card are gone 1 second after the end of the cue of the heading.
+  // The letters of the card are gone 1 second after the last word of the heading.
   const words = narration.cues[0];
   if (words == null) throw new Error("the heading has no cue");
   const gone = words.end / narration.sampleRate + 1;

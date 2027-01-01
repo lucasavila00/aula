@@ -32,7 +32,7 @@ async function video(
 ): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "rules",
-    heading: "Rules",
+    heading: say`Rules`,
     metaphor: "a sheet",
     ambientMotion: "off",
     timeline: () => [
@@ -78,7 +78,7 @@ test("aula check calls play after each animation, paragraph after its last move 
   const found = lines(checkChapter(await video({ "every-hook": every }), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
     "warning every-hook 14: paragraph 0 of chapter 1: a label",
-    "warning every-hook 8: chapter Rules",
+    "warning every-hook 10: chapter Rules",
   ]);
   expect(found.at(-3)).toBe("warning every-hook 17: play label");
 });
@@ -91,7 +91,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const narration = estimateNarration(tested, project, [text], 1);
   expect(lines(renderChapter(project, 1, { narration }).diagnostics)).toEqual([
     "warning every-hook 16: move timed",
-    "warning every-hook 8: timed chapter 1",
+    "warning every-hook 10: timed chapter 1",
   ]);
 });
 
@@ -125,7 +125,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
   };
   const found = lines(checkChapter(await video({ throws, "every-hook": every }), 1, {}).diagnostics);
   expect(found).toContain("error rule-threw 14: the rule throws threw in its paragraph hook: no notes");
-  expect(found).toContain("warning every-hook 8: chapter Rules");
+  expect(found).toContain("warning every-hook 10: chapter Rules");
 });
 
 test("the options of a rule go to create", async () => {
@@ -204,7 +204,7 @@ function severityVideo(severity: "off" | "warn" | "error"): TestVideo {
     chapters: [
       AulaChapter({
         id: "rules",
-        heading: "Rules",
+        heading: say`Rules`,
         metaphor: "a sheet",
         ambientMotion: "off",
         timeline: offChapter,

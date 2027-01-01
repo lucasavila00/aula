@@ -66,8 +66,10 @@ interface types {
   /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
     place: option<location>,
-    /// The heading as written: the card shows it.
+    /// The heading as written: the cards and the script show it.
     heading: string,
+    /// The parts of `heading`, which the narrator reads.
+    heading-parts: list<say-part>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -1224,8 +1226,7 @@ interface engine {
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its speech starts and ends, its words (none in an estimate), `spoken`, the number of words that the narrator
   /// spoke after its text normalization (none in an estimate), and where each sentence starts
-  /// (an estimate has its first sentence only). A cue that nobody speaks (a chapter heading) has its time, a `spoken` of 0, no
-  /// words and no sentences.
+  /// (an estimate has its first sentence only).
   record narration-cue {
     text: string,
     speech-start: u32,
@@ -1323,7 +1324,7 @@ interface engine {
   record still-embed { path: string, image: option<string>, kind: embed-kind, length: string }
   /// One review still: `L<line>` of a move (the end state of the move: the last frame before the
   /// next move starts, or before the last picture of the chapter fades out), `E<line>` of an `embed` (the first frame of its clip),
-  /// `card` of the card of a chapter or `title` of the title card (the card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
+  /// `card` of the card of a chapter or `title` of the title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
   /// the frame of the chapter's scene.
   record still { name: string, cue: u32, note: string, frame: u32, embed: option<still-embed> }
   /// One paragraph of a chapter: its frames `[from, to)` (from its cue, or from its first move
@@ -1353,10 +1354,10 @@ interface engine {
     scene: static func(background: color) -> result<chapter-handle, diagnostic>;
     /// The construct of `scene`, for the leaves of each frame (`trace`): it records no scene.
     traced: static func(background: color) -> result<chapter-handle, diagnostic>;
-    /// The chapter header: its heading, metaphor and ambient motion, before the body. `place` is the line of the
-    /// chapter. `ambient-motion` is the name of the ambient motion: none, or a name that aula does not know, is
+    /// The chapter header: its heading, metaphor and ambient motion, before the body. The heading is
+    /// the parts of a `say`. `place` is the line of the heading's `say`. `ambient-motion` is the name of the ambient motion: none, or a name that aula does not know, is
     /// a problem of the chapter.
-    header: func(place: location, heading: string, metaphor: string, ambient-motion: option<string>) -> result<_, diagnostic>;
+    header: func(place: location, heading: list<say-part>, metaphor: string, ambient-motion: option<string>) -> result<_, diagnostic>;
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.
@@ -1394,8 +1395,8 @@ interface engine {
     /// Manim `Scene.replace(old, new)`: an error when `old` is not on the stage.
     replace: func(old: borrow<mobject-handle>, new: borrow<mobject-handle>) -> result<_, diagnostic>;
     time: func() -> result<f64, diagnostic>;
-    /// The hook of the chapter card (render pass): the seconds from the chapter start where
-    /// cue 0 (the heading, which nobody speaks, or the speech of the title) starts and ends,
+    /// The hook of the chapter card (render pass): the seconds from the chapter start where the
+    /// speech of cue 0 (the heading, or the project title on the title card) starts and ends,
     /// on the frame grid.
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
     /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim

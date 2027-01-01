@@ -10,7 +10,7 @@ const NARR = "../../packages/aula-method/reference/narration.md";
 
 export default AulaChapter({
   id: "the-picture-waits-for-its-words",
-  heading: "The picture waits for its words",
+  heading: say`The picture waits for its words`,
   metaphor: "two rows with one time: the bars of the voice, and above them the amber bar of the picture that moves.",
   ambientMotion: "drift",
   timeline: () => {

@@ -49,7 +49,7 @@ fn draw(lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
 /// [`draw`] on the narration `n`.
 fn draw_on(n: &Narration, lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
     let mut s = Chapter::new(n, 1, 2, BLACK, None);
-    s.header(&here!(), "A heading", "a sheet", Some("off"));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
     s.wait(&here!(), Some(card))?;
     s.paragraph(&here!(), vec![], lead, None)?;
     s.say(&here!(), vec![SayPart::plain("A line ends there.")])?;

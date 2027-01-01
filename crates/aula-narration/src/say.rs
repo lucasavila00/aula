@@ -19,7 +19,7 @@ pub(crate) enum SpokenPart {
     },
 }
 
-/// The texts of the parts of a `say` (a `say` item or the title).
+/// The texts of the parts of a `say` (a `say` item, the title or a heading).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct SayTexts {
     /// The text as written: each part, with the written word of each `pronounce`.
@@ -32,8 +32,8 @@ pub(crate) struct SayTexts {
     pub(crate) problems: Vec<(&'static str, String, &'static str)>,
 }
 
-/// The written text, the spoken text and the problems of `parts`. A `say` item and the title
-/// use it, so a `say` has the same rules in each place. A `pronounce` word must be one
+/// The written text, the spoken text and the problems of `parts`. A `say` item, the title and a
+/// heading use it, so a `say` has the same rules in each place. A `pronounce` word must be one
 /// word, with no letter or digit joined to it.
 pub(crate) fn say_texts(parts: &[SpokenPart]) -> SayTexts {
     let mut out = SayTexts::default();

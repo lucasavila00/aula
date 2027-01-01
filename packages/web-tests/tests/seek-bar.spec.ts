@@ -134,12 +134,9 @@ const settled = async (): Promise<Awaited<ReturnType<typeof bar>>> => {
 const readyFrom = (parts: Span[], at: number): number =>
   parts.find((part) => part.start <= at + 1e-6 && at < part.end)?.end ?? at;
 
-/** Seconds from the start of a chapter to a place in its first word: its card is before it. */
-const CARD = 2.55;
-
-/** The first word of a chapter after the farthest place that was ever ready: the voice spoke none
- * of its sentences, so a seek there waits for the voice. The card before it is silent, so it is ready with no
- * voice. The last such chapter with `last`, else the first. */
+/** The start of a chapter after the farthest place that was ever ready: the voice spoke none
+ * of its sentences, so a seek there waits for the voice. The last such chapter with `last`, else the
+ * first. */
 const fresh = async (last: boolean): Promise<number> => {
   const { starts, farthest } = await page.evaluate(() => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
@@ -153,7 +150,7 @@ const fresh = async (last: boolean): Promise<number> => {
   const after = starts.filter((start) => start > farthest + 0.5);
   const found = last ? after.at(-1) : after[0];
   if (found == null) throw new Error(`no chapter after ${String(farthest)} s: ${JSON.stringify(starts)}`);
-  return found + CARD;
+  return found + 0.05;
 };
 
 /** Seeks to `seconds`, as the viewer does when they let go of the seek bar. */

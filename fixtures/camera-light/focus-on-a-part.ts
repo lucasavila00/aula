@@ -3,7 +3,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 // The golden frames camera-focus (only the focus) and camera-focus-light (the focus with the light).
 export default AulaChapter({
   id: "focus-on-a-part",
-  heading: "The focus on a part",
+  heading: say`The focus on a part`,
   metaphor: "a camera that looks at one thing.",
   ambientMotion: "breathe",
   timeline: () => {

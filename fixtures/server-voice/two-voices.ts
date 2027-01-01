@@ -10,7 +10,7 @@ const bar = (width: number) =>
 
 export default AulaChapter({
   id: "a-voice-of-a-speech-server",
-  heading: "A voice of a speech server",
+  heading: say`A voice of a speech server`,
   metaphor: "a bar that grows with the words.",
   ambientMotion: "off",
   timeline: () => {

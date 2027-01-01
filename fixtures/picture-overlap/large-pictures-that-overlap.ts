@@ -7,7 +7,7 @@ import logo from "./pictures/logo.svg";
 // circle is between two of them.
 export default AulaChapter({
   id: "large-pictures-that-overlap",
-  heading: "Large pictures that overlap",
+  heading: say`Large pictures that overlap`,
   metaphor: "a heap of photos on a table.",
   ambientMotion: "breathe",
   timeline: () => {

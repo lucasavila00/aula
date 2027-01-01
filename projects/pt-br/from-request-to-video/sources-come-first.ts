@@ -12,14 +12,14 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "sources-come-first",
-  heading: "As fontes vêm primeiro",
+  heading: say`As fontes vêm primeiro`,
   metaphor: "a página: os fatos saem dela como trechos, e um fio liga cada frase à página de onde ela vem.",
   ambientMotion: "drift",
   timeline: () => {
     const moves = sourcesComeFirst(PASSAGE);
     return [
       paragraph`a pessoa dá as fontes, ou o agente as encontra.`({ sources: [ASK, RESEARCH] }),
-      say`A primeira etapa precisa de fontes, e a pessoa pode dar arquivos ou links.`,
+      say`A pessoa pode dar as fontes, como arquivos ou links.`,
       show`a pessoa aparece à esquerda e o robô, à direita; uma página sai da pessoa e vai até o robô``70%`(
         moves.givePage,
       ),

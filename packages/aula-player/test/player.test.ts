@@ -488,7 +488,9 @@ async function arrowScene(): Promise<SceneFile> {
   const project = await resolvedVideo({
     title: "Move",
     theme: { picture: { card: arrowMove } },
-    chapters: [AulaChapter({ id: "move", heading: "Move", metaphor: "a move", ambientMotion: "off", timeline: quiet })],
+    chapters: [
+      AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline: quiet }),
+    ],
   });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");

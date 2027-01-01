@@ -6,7 +6,7 @@ const gone: Asset = file;
 
 export default AulaChapter({
   id: "gone-picture",
-  heading: "Gone picture",
+  heading: say`Gone picture`,
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [
