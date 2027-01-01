@@ -54,7 +54,7 @@ export default AulaIntro({
       say`This square gets a side that is two times longer, and its area is four times larger.`,
       show`a yellow square fades in, and then it grows``50%`((s) => {
         s.play(m.FadeIn(square));
-        s.play(square.animate().scale(2));
+        s.play(square.animate.scale(2));
       }),
     ];
   },

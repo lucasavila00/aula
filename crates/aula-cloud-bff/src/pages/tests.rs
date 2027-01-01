@@ -406,18 +406,19 @@ impl Install {
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let project = self.id("finance").await;
-        // The voice dora says each thing in half of the time of nova. The intro of nova is 2.5 s.
+        let chapters = with_intro("Bonds", chapters);
+        // The voice dora says each thing in half of the time of nova.
         let starts = |speed: f64| {
-            let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
-            let ends = lengths.scan(2.5, |end, length| {
-                *end += length.unwrap();
+            let each = chapters.as_array().unwrap();
+            let ends = each.iter().scan(0.0, |end, one| {
+                *end += one["seconds"].as_f64().unwrap();
                 Some(*end)
             });
-            let mut chapters: Vec<_> = [0.0, 2.5].into_iter().chain(ends).collect();
+            let mut chapters: Vec<_> = iter::once(0.0).chain(ends).collect();
             let end = chapters.pop().unwrap();
-            // The intro has only the title.
-            let paragraphs = chapters.iter().enumerate().map(|(at, start)| {
-                (at > 0).then_some((start + 0.5) * speed).into_iter().collect::<Vec<_>>()
+            let paragraphs = chapters.iter().zip(each).map(|(start, one)| {
+                let says = one["items"].as_array().unwrap();
+                says.iter().map(|_| (start + 0.5) * speed).collect::<Vec<_>>()
             });
             json!({
                 "chapters": chapters.iter().map(|start| start * speed).collect::<Vec<_>>(),
@@ -426,9 +427,6 @@ impl Install {
             })
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
-        let mut chapters = chapters;
-        let intro = json!({ "id": "intro", "heading": "Bonds", "seconds": 2.5, "fingerprint": "i", "picture": "p", "items": [] });
-        chapters.as_array_mut().unwrap().insert(0, intro);
         let of_site = chapters.as_array().unwrap().iter().enumerate().map(|(at, chapter)| {
             let start = &starts["nova"]["chapters"][at];
             json!({ "id": chapter["id"], "heading": chapter["heading"], "start": start })
@@ -636,6 +634,18 @@ fn chapter(id: &str, text: &str) -> Value {
     })
 }
 
+/// The chapters `chapters` after the intro of a video with the title `title`: 2.5 s with no hook. They stay as they are when
+/// they have an intro.
+fn with_intro(title: &str, mut chapters: Value) -> Value {
+    if chapters[0]["id"] != "intro" {
+        let intro = json!({
+            "id": "intro", "heading": title, "fingerprint": "i", "picture": "p", "seconds": 2.5, "items": [],
+        });
+        chapters.as_array_mut().unwrap().insert(0, intro);
+    }
+    chapters
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_project_with_a_version_and_a_draft() {
     let install = Install::new().await;
@@ -723,16 +733,16 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["newest"]["check"], json!({ "state": "passed", "detail": null }));
     assert_eq!((&props["newest"]["number"], &props["newest"]["commit"]), (&json!(1), &json!(null)));
     let no_hash = json!({ "before": null, "after": null });
-    let hashes = |video: &Value| video["chapters"][0]["fingerprint"].clone();
+    let hashes = |video: &Value| video["chapters"][1]["fingerprint"].clone();
     assert_eq!(hashes(&props["changes"]["videos"][0]), no_hash);
     // The intro is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
-    assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
-    assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
+    assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 2.5);
+    assert_eq!(props["current"]["videos"][0]["chapters"][2]["start"], 7.0);
     assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
     let link =
         "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds".to_owned();
-    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?at=two"));
+    assert_eq!(props["current"]["videos"][0]["chapters"][2]["link"], format!("{link}?at=two"));
     let info = json!({
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
     });
@@ -740,10 +750,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["changes"]["line"], "1 video changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
-    let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
-    assert_eq!(states, ["changed", "added"]);
+    let states = [0, 1, 2].map(|at| &changed["chapters"][at]["state"]);
+    assert_eq!(states, ["same", "changed", "added"]);
     // Each time is of the video, not of the chapter.
-    for (at, id, said) in [(0, "one", 3.0), (1, "two", 7.5)] {
+    for (at, id, said) in [(1, "one", 3.0), (2, "two", 7.5)] {
         let chapter = &changed["chapters"][at];
         assert_eq!(chapter["link"], format!("{link}?at={id}"));
         let paragraph = &chapter["paragraphs"][0];
@@ -796,7 +806,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["info"], info);
     // A page of code mode is the same with code mode off.
     assert!(props["commit"]["check"]["detail"]["run"].is_i64());
-    assert!(props["changes"]["videos"][0]["chapters"][0]["fingerprint"]["after"].is_string());
+    assert!(props["changes"]["videos"][0]["chapters"][1]["fingerprint"]["after"].is_string());
     assert!(props["codeChanges"]["files"].is_array());
     let shown = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(shown, (&json!(first), &json!(null)));
@@ -823,6 +833,7 @@ async fn a_project_with_a_version_and_a_draft() {
         .1["frame"]
         .take();
     let texts = [
+        ("intro", "?chapterNumber=0"),
         ("one", "?chapterNumber=1"),
         ("two", "?chapterNumber=2"),
         ("two.1", "?chapterNumber=2&paragraph=1"),
@@ -950,7 +961,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(shown(&props), json!([[third, second], runs]));
     assert_eq!(props["commitCount"], 2);
     assert!(props["newest"]["check"]["detail"]["run"].is_i64());
-    assert!(props["changes"]["videos"][0]["chapters"][0]["fingerprint"]["before"].is_string());
+    assert!(props["changes"]["videos"][0]["chapters"][1]["fingerprint"]["before"].is_string());
     let props = install.page("/acme/projects/finance/drafts/ana/bonds").await.1;
     assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
@@ -1135,7 +1146,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(shown[0]["place"], json!({ "chapter": "two", "number": 1, "seconds": 7.5 }));
     // The changes have the same time for the paragraph, and a link to it.
     let (_, page) = install.page("/acme/projects/finance/history/1").await;
-    let changed = &page["changes"]["videos"][0]["chapters"][1]["paragraphs"][0];
+    let changed = &page["changes"]["videos"][0]["chapters"][2]["paragraphs"][0];
     assert_eq!(changed["after"]["seconds"], shown[0]["place"]["seconds"]);
     let link = changed["link"].as_str().unwrap();
     assert!(link.ends_with("/bonds?at=two.1"), "{link}");
@@ -1188,7 +1199,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(&lists().await, std::slice::from_ref(&ana));
     // The video of the draft has no chapter one: its time is of the base, and it has no link.
     let (_, page) = install.page(DRAFT).await;
-    let gone = &page["changes"]["videos"][0]["chapters"][2];
+    let gone = &page["changes"]["videos"][0]["chapters"][3];
     assert_eq!(json!([gone["id"], gone["state"], gone["link"]]), json!(["one", "removed", null]));
     let gone = &gone["paragraphs"][0];
     assert_eq!((&gone["before"]["seconds"], &gone["after"]), (&json!(3.0), &Value::Null));
@@ -1693,6 +1704,32 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
 
 /// A comment on a sentence has the sentence and the revision that the person watched, and only the words of the person as its
 /// text. A later revision changes the sentence and then removes it: the pages and the tools say so, and the comment stays open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_comment_on_the_hook_opens_at_its_sentence() {
+    const PAGE: &str = "/acme/projects/finance/drafts/ana/hook";
+    let install = Install::new().await;
+    install.finance().await;
+    let mut intro = chapter("intro", "A bank can close in one day.");
+    (intro["heading"], intro["seconds"]) = (json!("Bonds"), json!(6.5));
+    let first = install.commit("ana/hook", "first").await;
+    let chapters = json!([intro, chapter("one", "Hello.")]);
+    install.passed("ana/hook", &first, "2026-12-01T10:00:00.000Z", chapters).await;
+    let video = "/acme/projects/finance/revisions/1/videos/bonds/ana/hook";
+    let place = json!({ "localId": "bonds", "chapter": "intro", "number": 1 });
+    let body = json!({ "address": "finance", "branch": "ana/hook", "commit": first, "place": place,
+        "text": "One day?", "back": video });
+    let written = install.act("comment/write", body).await;
+    assert_eq!(written, (StatusCode::SEE_OTHER, json!(video)));
+    let comment = install.page(PAGE).await.1["comments"][0].take();
+    assert_eq!(comment["place"]["paragraph"], "A bank can close in one day.");
+    let says = &comment["place"]["says"];
+    assert_eq!((&says["chapter"], &says["seconds"]), (&json!("intro"), &json!(0.5)));
+    let link = says["link"].as_str().unwrap().strip_prefix("http://app.test").unwrap();
+    assert_eq!(link, format!("{video}?at=intro.1"));
+    let frame = install.page(link).await.1["frame"].take();
+    assert!(frame.as_str().unwrap().ends_with("?chapterNumber=0&paragraph=1"), "{frame}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/edit";

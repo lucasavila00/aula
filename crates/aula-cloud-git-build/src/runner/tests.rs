@@ -199,8 +199,8 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     assert_eq!(acme_of(&site), json!(["1", "Acme Voices"]));
     // The one chapter has one paragraph, after its heading.
     for starts in starts.values() {
-        let [chapter] = *starts.chapters else { panic!("{starts:?}") };
-        let [paragraph] = *starts.paragraphs[0] else { panic!("{starts:?}") };
+        let [0.0, chapter] = *starts.chapters else { panic!("{starts:?}") };
+        let [paragraph] = *starts.paragraphs[1] else { panic!("{starts:?}") };
         assert!(0.0 < chapter && chapter < paragraph && paragraph < starts.end, "{starts:?}");
     }
 

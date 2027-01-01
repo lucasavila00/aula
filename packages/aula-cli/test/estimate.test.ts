@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { AulaChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaIntro, paragraph, say, show } from "@beff/aula";
 import { readChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
@@ -60,6 +60,19 @@ test("the estimated narration pauses after each cue as the narration does", asyn
         ],
       ]
     `);
+});
+
+test("the hook of the intro comes 1 second after the last word of the title", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const intro = AulaIntro({
+    metaphor: "the sheet",
+    ambientMotion: "off",
+    timeline: () => [paragraph({}, {}), say`A bank can close in one day.`, show`the sheet appears``25%`(() => {})],
+  });
+  const project = await resolvedVideo({ title: "Banks", theme, intro });
+  const [title, hook] = estimateNarration(tested, project, [textOf(project, 0)], 0).cues;
+  expect([title?.text, hook?.text]).toEqual(["Banks.", "A bank can close in one day."]);
+  expect((hook?.speechStart ?? 0) - (title?.end ?? 0)).toBe(100);
 });
 
 // The estimate speaks at the rate of the cue's language: 17.6 characters a second in English,

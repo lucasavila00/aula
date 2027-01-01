@@ -42,6 +42,9 @@ test(
     expect(timeline).toEqual({
       status: 0,
       stdout: `# Two Columns
+
+## intro
+Two Columns (2.0 s, starts at 0.0 s)  aula.json
          0.0s Two Columns (card)
 
 ## a-bank-in-two-columns
@@ -76,7 +79,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
     expect(chapter.stdout).toBe(
       timeline.stdout
-        .replace(/^ +0\.0s Two Columns \(card\)\n/mu, "")
+        .replace(/^## intro\n.*\n.*\n\n/mu, "")
         .replace(", starts at 2.0 s", "")
         .replace(/^Length: .*\n/mu, ""),
     );
@@ -100,7 +103,8 @@ const ruleTheme = (findings: number): string => `export default {
       summary: "A test rule.",
       options: {},
       create: () => ({
-        chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
+        chapter: ({ number }: { number: number }, report: (finding: { message: string; hint: string }) => void) => {
+          if (number === 0) return;
           for (let i = 1; i <= ${String(findings)}; i++)
             report({ message: \`out of the safe area: dot \${String(i)}\`, hint: "move it into the safe area" });
         },

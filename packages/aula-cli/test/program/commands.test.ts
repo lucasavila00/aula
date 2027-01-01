@@ -56,7 +56,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
   const drawn = await good.run(["preview", good.out, "--video", GOOD], "");
   expect({ ...drawn, files: null }).toEqual({
     code: 0,
-    stdout: `<out>/title: stills/sheet-00.png, motion/sheet-00.png
+    stdout: `<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/a-bank-in-two-columns: stills/sheet-00.png, motion/sheet-00..01.png
 <out>/thumbnail.png
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
@@ -70,8 +70,8 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
       ...["sheet-00.png", "sheet-01.png", ...times(25)].map((name) => `${chapter}/motion/${name}`),
       ...["L0024.png", "L0029.png", "L0036.png", "card.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
       "thumbnail.png",
-      ...["sheet-00.png", ...times(4)].map((name) => `title/motion/${name}`),
-      ...["sheet-00.png", "title.png"].map((name) => `title/stills/${name}`),
+      ...["sheet-00.png", ...times(4)].map((name) => `intro/motion/${name}`),
+      ...["sheet-00.png", "card.png"].map((name) => `intro/stills/${name}`),
     ].toSorted(),
   );
   // A sheet has only the columns and rows that its pictures fill. A picture of a motion sheet is smaller.
@@ -80,8 +80,8 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     return [width, height];
   };
   expect({
-    oneStill: size("title/stills/sheet-00.png"),
-    fourTimes: size("title/motion/sheet-00.png"),
+    oneStill: size("intro/stills/sheet-00.png"),
+    fourTimes: size("intro/motion/sheet-00.png"),
     fourStills: size(`${chapter}/stills/sheet-00.png`),
     sixteenTimes: size(`${chapter}/motion/sheet-00.png`),
     nineTimes: size(`${chapter}/motion/sheet-01.png`),
@@ -436,7 +436,7 @@ test("build-cloud writes its result, and says the progress", { tags: ["program"]
       {
         id: "two-columns",
         title: "Two Columns",
-        chapters: [{ id: "a-bank-in-two-columns" }],
+        chapters: [{ id: "intro" }, { id: "a-bank-in-two-columns" }],
         narrator: "aula/george",
       },
     ],
@@ -465,7 +465,7 @@ test("build-cloud writes its result, and says the progress", { tags: ["program"]
     "theme.ts": `const pace = {
   summary: "A test rule.",
   options: {},
-  create: () => ({ chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => report({ message: "the chapter is slow", hint: "say less" }) }),
+  create: () => ({ chapter: ({ number }: { number: number }, report: (finding: { message: string; hint: string }) => void) => number > 0 && report({ message: "the chapter is slow", hint: "say less" }) }),
 };
 export default { rules: { "test-pace": pace } };
 `,

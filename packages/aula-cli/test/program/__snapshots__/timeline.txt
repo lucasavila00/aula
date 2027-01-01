@@ -1,4 +1,7 @@
 # Unloaded
+
+## intro
+Unloaded  aula.json
             - Unloaded (card)
 
 ## good
@@ -19,6 +22,9 @@ unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 # Ambient motions
+
+## intro
+Ambient motions  aula.json
             - Ambient motions (card)
 
 ## ambient-motion-breathe
@@ -53,7 +59,7 @@ Metaphor: a square with no ambient motion
 Ambient motion: off
 No ambient motion  ambient-motion/none.ts
               6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
-                   fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: "breathe", timeline }); see Ambient motion in the Chapters page
+                   fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ …, ambientMotion: "breathe" }); see Ambient motion in the Chapters page
     6       - No ambient motion (card)
     9       - paragraph
    10       -   say  A square comes in.
@@ -63,6 +69,9 @@ ambient-motion: 1 error, 0 warnings, 0 open moves, 0 notes
 exit 1
 
 # Held picture
+
+## intro
+Held picture (2.0 s, starts at 0.0 s)  aula.json
          0.0s Held picture (card)
 
 ## held-picture
@@ -86,6 +95,6 @@ Pace: 120 words a minute (24 words in 12.1 s of narration)
   Mean shot length: none
   Waits: 0 (0.0 s)
 
-Length: 14.1 s (title card 2.0 s)
+Length: 14.1 s (intro 2.0 s)
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 exit 0

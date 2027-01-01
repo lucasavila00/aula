@@ -152,15 +152,15 @@ test(
     if (title == null || said == null) throw new Error("the times have no chapter");
     expect(play.starts).toEqual({
       "aula/george": {
-        chapters: [seconds(title.samples)],
-        paragraphs: [said.cues.slice(1).map(({ start }) => seconds(start))],
+        chapters: [0, seconds(title.samples)],
+        paragraphs: [[], said.cues.slice(1).map(({ start }) => seconds(start))],
         end: seconds(title.samples + said.samples),
       },
     });
     expect(site).toMatchObject({
       id: "one-frame-streak",
       seconds: seconds(title.samples + said.samples),
-      chapters: [{ start: seconds(title.samples) }],
+      chapters: [{ start: 0 }, { start: seconds(title.samples) }],
     });
     // The list of the site and the host show the same PNG file of the thumbnail.
     expect(site.picture).toBe(first.thumbnail);
@@ -217,7 +217,7 @@ test(
     await using second = await narrating();
     const { files, times } = await first.build("--prebuilt");
     expect((await second.build("--prebuilt")).files).toEqual(files);
-    // The title card has only music. A change of the music, the mix or the encoder gives another name.
+    // The intro has only the title. A change of the music, the mix or the encoder gives another name.
     const [title] = times.chapters.map(({ sound }) => soundFile(sound));
     expect(title).toBe("7a8fa1e750b30f74a18e4d5ba1495d32033fcca9a64e8bef4f325e4bb5f727e2");
   },

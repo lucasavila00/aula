@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::MANY;
-use super::{ANA, Install, chapter};
+use super::{ANA, Install, chapter, with_intro};
 
 const DAY: &str = "2026-12-01T10:00:00.000Z";
 
@@ -16,7 +16,7 @@ impl Install {
         self.passed(branch, commit, DAY, json!([chapter("one", "Hello.")])).await;
         let mut texts = Vec::new();
         for (id, title, says) in [("loans", "Loans", "Hello."), ("rates", "Rates", says)] {
-            let chapters = json!([chapter("one", says)]);
+            let chapters = with_intro(title, json!([chapter("one", says)]));
             let text = json!({ "id": id, "title": title, "head": "h", "chapters": chapters });
             texts.push((id, title, self.keeps(TEXTS, &text).await));
         }
