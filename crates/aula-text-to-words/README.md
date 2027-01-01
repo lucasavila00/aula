@@ -40,7 +40,11 @@ sentence after `3.`. It needs no model.
 - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
-- **A short word with its point.** `Inc.` and `U.S.` are errors in each place, with the words to write: `Incorporated`, `US`.
+- **A short form.** `Mr`, `etc`, `ie` and `Gen` are errors in each place, with and without the point. The error has each full
+  word, and the letters themselves when people also say them: "General", or "Gen" as in "Gen Z". A short form that is also a word
+  of a dictionary is an error only with the point: `art.` is "article", or "art" at the end of a sentence. `src/short.rs` has the two
+  lists. Each other word is said as it is written.
+- **Initials with their points.** `U.S.` is an error in each place, with the word to write: `US`.
 - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
   also with a sign (`~40`, `-5`), a fraction (`½`) or a percent sign (`5%`), and so is the name of a Greek letter (`π`).
 - **A form that no row has.** The table is all that the step reads. Code, an address and a telephone number are errors.
@@ -118,9 +122,8 @@ each one.
 | version | all | `v1.4` | version one point four |
 | name with a dot | all | `package.json` | package dot json |
 | and | all | `R&D` | R and D |
-| abbreviation | all | `Mr Smith` | Mister Smith |
-| abbreviation | en | `St` | Saint; or Street |
-| abbreviation | en | `Dr` | Doctor; or Drive |
+| Latin words | all | `et al` | et al |
+| and, or | all | `and/or` | and or |
 | number sign | pt es | `nº` | número |
 | label | all | `§ 5–7` | section five to seven |
 | Roman number | all | `século XIX` | século dezenove |
@@ -146,7 +149,6 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 | `50000` | all | a number of five digits or more with no groups is a number or a code |
 | `10 000` | en pt | a space can be inside one number or between two |
-| `St.` | pt es | `St` is Saint or Street |
 | `No 5` | en | it is the word "no" or "number" |
 | `2020 $20` | all | the sign can belong to each of the two numbers |
 | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
@@ -158,9 +160,7 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
-| `etc.` | all | its point belongs to the short word, or it also ends the sentence |
 | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
-| `Fri.` | en | the short form of a day is also a word |
 
 There are eleven more cases:
 

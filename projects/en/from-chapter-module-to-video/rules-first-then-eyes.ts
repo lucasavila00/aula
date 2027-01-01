@@ -1,4 +1,4 @@
-import { AulaChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { chapterFile, contactSheet, longWords, ruler } from "example-kit/chapter-video";
 import { code, comeOut, magnifier, mark, robot, words } from "example-kit/request-video";
@@ -133,7 +133,7 @@ export default AulaChapter({
           });
         },
       ),
-      say`The bright half of the Moon must face the Sun.`,
+      say`The bright half of the Moon must face the ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`a thin yellow line grows from the Sun to the Moon and stops at the dark half``60%`((s) => {
         if (wrong == null) return;
         const light = m

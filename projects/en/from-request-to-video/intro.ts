@@ -1,4 +1,4 @@
-import { AulaIntro, say, show } from "@beff/aula";
+import { AulaIntro, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { intro } from "example-kit/request-video";
 
@@ -13,7 +13,7 @@ export default AulaIntro({
     const moves = intro();
     return [
       paragraph`a person gets a video from plain words, with no code.`({ sources: [README, METHOD, MOON] }),
-      say`The Moon goes around the Earth on this screen, with its bright half to the Sun.`,
+      say`The Moon goes around the Earth on this screen, with its bright half to the ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`a laptop fades in at the centre; on its screen, the Moon goes more than half of the way around the Earth, its lit half always to the Sun``20%`(
         moves.theMoonGoesAround,
       ),

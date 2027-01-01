@@ -389,13 +389,13 @@ impl Read {
             }
             unread.extend(errors.into_iter().map(|(words, one)| (start + words.start, one)));
         }
-        let mut error = |one| unclear::of_text(one, source, |words| reader.sounds(words));
+        let mut error = |one| unclear::of_text(one, source, Some(&mut *reader));
         let unread: Vec<_> = unread.into_iter().map(|(word, one)| (word, error(one))).collect();
         let problems = unread.into_iter().chain(unsaid);
         let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
         let front_end = reader.front_end;
         let mut doubts =
-            unclear(&line.words, &guesses, source, front_end, |word| reader.sounds(word));
+            unclear(&self.spoken().words, &guesses, source, front_end, |word| reader.sounds(word));
         let name = |(word, two)| (word, UnclearWord::name(&two, source, front_end));
         doubts.extend(names.into_iter().map(name));
         doubts.sort_by_key(|(word, _)| *word);
@@ -728,7 +728,7 @@ pub fn sentences_of(
     for words in &sentences {
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         if let Some((_, unread)) = unread_words(&words, front_end).into_iter().next() {
-            return Err(unclear::of_text(unread, source, |_| None));
+            return Err(unclear::of_text(unread, source, None));
         }
     }
     of_words(&sentences, front_end)

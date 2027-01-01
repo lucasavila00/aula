@@ -23,6 +23,9 @@ fn told(one: &Unclear) -> String {
     match &one.why {
         Why::Readings(readings) => readings.join(" | "),
         Why::Unread { reason, fix } => format!("{reason}\n{fix}"),
+        Why::Short { full, word, .. } => {
+            format!("short: {}", full.iter().chain(word).cloned().collect::<Vec<_>>().join(" | "))
+        }
         Why::InnerEnd => "a mark inside the sentence".to_string(),
     }
 }
@@ -79,7 +82,7 @@ fn each_number() {
     }
 }
 
-/// Each value of the rows with a list: a unit, a currency, a month, an hour, a short word, a letter, a sign.
+/// Each value of the rows with a list: a unit, a currency, a month, an hour, the full word of a short form, a letter, a sign.
 #[test]
 fn each_value_of_each_row() {
     for language in LANGUAGES {
@@ -118,9 +121,10 @@ fn each_value_of_each_row() {
                 [format!("{hour}:{minute:02} h"), format!("{hour}h{minute:02}")]
             });
         }
-        texts.extend(facts.abbreviations.iter().map(|(short, _)| (*short).to_string()));
-        // What the error of a short word proposes.
-        texts.extend(facts.short_words.iter().map(|(_, said)| (*said).to_string()));
+        texts.push(facts.joined.0.to_string());
+        // What the error of a short form proposes.
+        let short = facts.short.iter().chain(facts.pointed).flat_map(|(_, full)| full.split('|'));
+        texts.extend(short.filter(|full| facts.full(full).is_none()).map(str::to_owned));
         texts.extend(facts.labels.iter().map(|(label, _)| format!("{label} 105")));
         texts.extend(GREEK.iter().flat_map(|(letters, _)| letters.chars()).map(String::from));
         texts.extend(FRACTIONS.iter().flat_map(|(sign, slash, _)| {
@@ -221,7 +225,7 @@ fn two_rules_agree_on_a_text() {
                             let words = all.iter().map(|one| one.as_ref().ok());
                             Some((one.text, words.collect::<Vec<_>>()))
                         }
-                        Said::Message(_) => None,
+                        Said::Message(_) | Said::Short(_) => None,
                     })
                     .collect();
                 said.dedup_by(|a, b| a.1 == b.1);
@@ -394,9 +398,8 @@ fn a_dash_can_have_marks_beside_it() {
     }
 }
 
-/// A word of small letters has the same words alone and in each sentence. Two things are no words, and are not in this test:
-/// an abbreviation, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
-/// `9 am`).
+/// A word of small letters has the same words alone and in each sentence. The sign of a unit, a scale
+/// or an hour is no word, and is not in this test: it belongs to its number (`5 km`, `$5 bn`, `9 am`).
 #[test]
 fn a_word_is_the_same_in_each_sentence() {
     let sentences = |language| match language {
@@ -437,14 +440,13 @@ fn a_word_is_the_same_in_each_sentence() {
                 let said: Vec<_> = form.words.split_whitespace().map(plain).collect();
                 for raw in written.split(' ') {
                     let word = plain(raw);
-                    let short =
-                        facts.abbreviation(raw).or_else(|| find(facts.labels, raw)).is_some();
+                    let label = find(facts.labels, raw).is_some();
                     let sign = facts.scales.iter().any(|(scale, _)| *scale == word)
                         || units::unit(word, language).is_some()
                         || matches!(word, "am" | "pm");
                     if !word.chars().all(char::is_lowercase)
                         || word.is_empty()
-                        || short
+                        || label
                         || number && sign
                     {
                         continue;
@@ -458,6 +460,68 @@ fn a_word_is_the_same_in_each_sentence() {
             }
         }
     }
+}
+
+/// Each word of the tables, and each short form with no point: with no digit, it is said as it is written, or it is an error. The
+/// sign of a unit is said with the words of the unit.
+#[test]
+fn a_word_is_said_as_it_is_written() {
+    for language in LANGUAGES {
+        let facts = Facts::of(language);
+        let lists =
+            [facts.short_months, facts.numbered, facts.lettered, "am pm AM PM St ie eg Mrs Ms"];
+        let mut words: Vec<_> =
+            lists.iter().flat_map(|list| list.split_whitespace()).map(str::to_owned).collect();
+        let short = facts.short.iter().chain(facts.pointed).flat_map(|(ways, _)| ways.split(','));
+        words.extend(short.map(str::to_owned));
+        words.extend(facts.scales.iter().map(|(scale, _)| (*scale).to_owned()));
+        words.extend(facts.months.map(str::to_owned));
+        let money = facts.money.iter().flat_map(|money| [money.sign, money.one, money.many]);
+        words.extend(money.map(str::to_owned));
+        words.extend(units::symbols(language));
+        for word in words.iter().filter(|word| word.chars().all(|c| c.is_alphabetic() || c == ' '))
+        {
+            let unit = units::unit(word, language).map(|unit| unit.one);
+            for (before, after) in [("", ""), ("x ", " x"), ("", ", x"), ("x ", ".")] {
+                let text = format!("{before}{word}{after}");
+                let Ok(said) = read(&text, language) else { continue };
+                let of_unit = unit.as_ref().map(|unit| format!("{before}{unit}{after}"));
+                assert!(said == text || Some(&said) == of_unit.as_ref(), "{text}: {said}");
+            }
+        }
+    }
+}
+
+/// The sign of a unit that is also the sign of a scale: `5 m`, `5 K`.
+#[test]
+fn a_sign_of_two_tables_is_an_error() {
+    for language in LANGUAGES {
+        let facts = Facts::of(language);
+        for symbol in units::symbols(language) {
+            if find(facts.scales, &symbol).is_some() {
+                for text in [format!("5 {symbol}"), format!("x 5 {symbol} x")] {
+                    assert!(read(&text, language).is_err(), "{language:?} {text}");
+                }
+            }
+        }
+    }
+}
+
+/// The word of a scale is said as it is written. Its sign has the word of its number.
+#[test]
+fn a_scale_is_said_as_it_is_written() {
+    for (text, language, words) in [
+        ("R$ 1,5 milhões", Portuguese, "um vírgula cinco milhões de reais"),
+        ("R$ 1,5 milhão", Portuguese, "um vírgula cinco milhão de reais"),
+        ("R$ 1 mi", Portuguese, "um milhão de reais"),
+        ("R$ 2 mi", Portuguese, "dois milhões de reais"),
+        ("US$ 1,5 millones", Spanish, "uno coma cinco millones de dólares"),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+    let unclear = read("R$ 1,5 mi", Portuguese).unwrap_err();
+    let both = "um vírgula cinco milhão de reais | um vírgula cinco milhões de reais";
+    assert_eq!(told(&unclear[0]), both);
 }
 
 /// An English number of three or four digits is also said in pairs: a year, a room, a code. No word beside it says which one.
@@ -618,8 +682,8 @@ fn a_form_with_known_readings_has_their_words() {
             English,
             "May the second, twenty twenty | February the fifth, twenty twenty",
         ),
-        ("Dr. Lee.", English, "Doctor | Drive"),
-        ("St. Mary.", English, "Saint | Street"),
+        ("Dr. Lee.", English, "short: Doctor | Drive"),
+        ("St. Mary.", English, "short: Saint | Street"),
         ("It is 3 x 4.", English, "three times four | three by four"),
         // Two rules read it.
         ("Use v2 now.", English, "v two | version two"),
@@ -714,28 +778,77 @@ fn the_point_of_a_given_word_ends_nothing() {
     assert_eq!((&*unclear[0].text, &unclear[0].why), ("Dr.", &Why::InnerEnd));
 }
 
-/// Each short word with its point is an error in each place, with the word to write.
+/// The two ways to write the first letter of `form`.
+fn two_cases(form: &str) -> [String; 2] {
+    let (first, rest) = form.split_at(form.chars().next().unwrap().len_utf8());
+    [first.to_lowercase() + rest, first.to_uppercase() + rest]
+}
+
+/// Each form of the two lists, in each place. The error has each full word, and the step reads that word.
 #[test]
-fn a_short_word_with_its_point_is_an_error() {
+fn a_short_form_is_an_error_with_each_full_word() {
     for language in LANGUAGES {
-        for (short, said) in Facts::of(language).short_words {
-            for text in
-                [format!("{short} xyz"), format!("xyz ({short}), xyz"), format!("xyz {short}")]
+        let facts = Facts::of(language);
+        let lists = [(facts.short, false), (facts.pointed, true)];
+        for (list, is_pointed) in lists {
+            let forms =
+                list.iter().flat_map(|(ways, full)| ways.split(',').map(move |w| (w, full)));
+            for (form, full) in
+                forms.flat_map(|(way, full)| two_cases(way).map(|form| (form, full)))
             {
-                let unclear = read(&text, language).unwrap_err();
-                let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
-                assert_eq!(one.text, *short, "{text}");
-                assert!(told(one).ends_with(&format!("\nwrite {said:?}")), "{text}: {}", told(one));
+                let check = |written: &str, end: &str| {
+                    for (before, after) in [("", " xyz"), ("xyz (", "), xyz"), ("xyz ", "")] {
+                        let text = format!("{before}{written}{after}");
+                        let unclear = read(&text, language).expect_err(&text);
+                        let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+                        assert_eq!(one.text, format!("{form}{end}"), "{text}");
+                        let Why::Short { full: words, word, has_rest } = &one.why else {
+                            panic!("{text}: {one:?}")
+                        };
+                        assert_eq!(*has_rest, after.contains("xyz"), "{text}");
+                        let said = words.iter().chain(word).map(|word| word.to_lowercase());
+                        let mut said: Vec<_> = said.collect();
+                        said.dedup();
+                        let mut want: Vec<_> = full.split('|').map(str::to_lowercase).collect();
+                        if is_pointed && !want.contains(&form.to_lowercase()) {
+                            want.push(form.to_lowercase());
+                        }
+                        assert_eq!(said, want, "{text}");
+                        for word in words {
+                            assert_eq!(says(word, language), *word, "{text}");
+                        }
+                    }
+                };
+                check(&format!("{form}."), ".");
+                if is_pointed {
+                    // `ms` is also the sign of a unit.
+                    let text = format!("xyz {form} xyz");
+                    if units::unit(&form, language).is_none() {
+                        assert_eq!(says(&text, language), text);
+                    }
+                } else {
+                    check(&form, "");
+                }
             }
         }
+    }
+    for (text, language, why) in [
+        ("Mr Lee came.", English, "short: Mister"),
+        ("Ask Dr. Lee.", English, "short: Doctor | Drive"),
+        ("Gen. Lee came.", English, "short: General | Gen"),
+        ("This is modern art.", English, "short: article | art"),
+        ("chess-club dot ie", English, "short: that is | ie"),
+        ("O mar.", Portuguese, "short: março | mar"),
+        ("Son las 9 a. m. en punto.", Spanish, "short: AM"),
+        ("Vive en EE. UU. ahora.", Spanish, "short: Estados Unidos"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), why);
     }
     for (text, language, part, form) in [
         ("He joined the U.S. Army.", English, "U.S.", "US"),
         ("He lives in the U.S.", English, "U.S.", "US"),
         ("J.K. Rowling wrote it.", English, "J.K.", "JK"),
         ("Fica nos E.U.A. hoje.", Portuguese, "E.U.A.", "EUA"),
-        ("Son las 9 a. m. en punto.", Spanish, "a. m.", "AM"),
-        ("Vive en EE. UU. ahora.", Spanish, "EE. UU.", "Estados Unidos"),
     ] {
         let unclear = read(text, language).unwrap_err();
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
@@ -744,9 +857,6 @@ fn a_short_word_with_its_point_is_an_error() {
     }
     // A word or a letter of the language, at the end of its sentence.
     for (text, language) in [
-        ("He said no.", English),
-        ("No.", English),
-        ("This is modern art.", English),
         ("Eat vitamin C.", English),
         ("Ella dijo que no.", Spanish),
         ("Tome vitamina C.", Portuguese),

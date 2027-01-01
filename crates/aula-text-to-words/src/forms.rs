@@ -13,6 +13,7 @@ use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal, roman};
+use crate::short::Short;
 use crate::unclear::No::{self, OtherForm};
 use crate::unclear::{self, REFUSED, Refusal, Refused};
 use crate::units::{self, unit};
@@ -111,9 +112,8 @@ pub(crate) const FORMS: &[Form] = &[
     form("version", r"(?P<v>v?)(?P<n>[0-9]{1,2}(?:\.[0-9]{1,3}){0,3})", ALL, version, (English, "v1.4", "version one point four")),
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
     form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "R&D", "R and D")),
-    form("abbreviation", r"{ABBREVIATION}", ALL, abbreviation, (English, "Mr Smith", "Mister Smith")),
-    form("abbreviation", r"St\.?", EN, |_| either(["Saint", "Street"]), (English, "St", "Saint | Street")),
-    form("abbreviation", r"Dr\.?", EN, |_| either(["Doctor", "Drive"]), (English, "Dr", "Doctor | Drive")),
+    form("Latin words", r"[Ee]t al", ALL, |found| reading(found.text), (English, "et al", "et al")),
+    form("and, or", r"{AND_OR}", ALL, |found| reading(found.facts.joined.1), (English, "and/or", "and or")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| reading("número"), (Portuguese, "nº", "número")),
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
@@ -137,6 +137,8 @@ pub(crate) struct Row {
 pub(crate) enum Rule {
     Read(&'static Form),
     Refuse(&'static Refused),
+    /// The short forms of the language.
+    Short,
 }
 
 fn alternatives<'a>(words: impl Iterator<Item = &'a str>) -> String {
@@ -169,6 +171,20 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         .split(' ')
         .flat_map(|month| [format!("{month}."), capital(month), capital(month) + "."])
         .collect();
+    let ways_of = |list: &[Short]| {
+        let mut ways: Vec<_> = list.iter().flat_map(|(ways, _)| ways.split(',')).collect();
+        ways.sort_by_key(|way| std::cmp::Reverse(way.len()));
+        let either_case = |way: &&str| {
+            let (first, rest) = way.split_at(way.chars().next().map_or(0, char::len_utf8));
+            format!(
+                "[{}{}]{}",
+                first.to_lowercase(),
+                first.to_uppercase(),
+                regex_lite::escape(rest)
+            )
+        };
+        format!("(?:{})", ways.iter().map(either_case).collect::<Vec<_>>().join("|"))
+    };
     let greek: String = GREEK.iter().map(|(letters, _)| *letters).collect();
     let parts = [
         // A part of a formula, with no mark of the sentence at its end.
@@ -204,8 +220,9 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{MONTH}", months),
         ("{SHORT_MONTH}", alternatives(short.iter().map(String::as_str))),
         ("{YEAR_PREFIX}", alternatives(facts.prefixes_of_year.split(' '))),
-        ("{ABBREVIATION}", first(facts.abbreviations)),
-        ("{SHORT_WORD}", first(facts.short_words)),
+        ("{AND_OR}", facts.joined.0.to_string()),
+        ("{SHORT}", ways_of(facts.short)),
+        ("{POINTED}", ways_of(facts.pointed)),
         ("{LABEL}", first(facts.labels)),
         ("{LAW}", with_capitals(LAWS.split_whitespace().collect())),
         (
@@ -236,7 +253,8 @@ impl Table {
         let read = read.map(|form| row(form.pattern, Rule::Read(form)));
         let refused = REFUSED.iter().filter(|form| form.languages.contains(&facts.language));
         let refused = refused.map(|form| row(form.pattern, Rule::Refuse(form)));
-        Table { facts, rows: read.chain(refused).collect() }
+        let short = row(r"{SHORT}\.?|{POINTED}\.", Rule::Short);
+        Table { facts, rows: read.chain(refused).chain([short]).collect() }
     }
 }
 
@@ -380,12 +398,9 @@ fn words(found: &Found<'_>) -> Readings {
             part.trim_start_matches(|c| OPENING.contains(c) || c == '’').trim_end_matches(other)
         })
     };
-    // `Mr` and `km` have other words.
+    // `etc.` and `km` have other words.
     let is_sign = |part: &str| {
-        facts.abbreviation(part).is_some()
-            || find(facts.short_words, part).is_some()
-            || part == "St"
-            || part == "Dr" && facts.language == English
+        facts.full(part).is_some()
             || units::ALONE.contains(&part) && unit(part, facts.language).is_some()
     };
     if parts().any(is_sign) {
@@ -863,14 +878,14 @@ fn money(found: &Found<'_>) -> Readings {
     };
     let scale = find(facts.scales, found.part("scale"));
     // `singular` is the currency before a noun: "a five dollar bill".
-    let say = |singular: bool| match (scale, &number.decimals) {
+    // `R$ 1 mi` is "um milhão". `R$ 1,5 mi` is "milhão" or "milhões". A word of the author stays itself.
+    let one_scale =
+        scale.filter(|scale| single && *scale != found.part("scale")).and_then(|many| {
+            let stem = many.strip_suffix("ões").map(|stem| format!("{stem}ão"));
+            stem.or_else(|| many.strip_suffix("ones").map(|stem| format!("{stem}ón")))
+        });
+    let say = |singular: bool, scale: Option<&str>| match (scale, &number.decimals) {
         (Some(scale), _) => {
-            // "1,5 milhão de reais".
-            let scale = match scale.strip_suffix("ões").or_else(|| scale.strip_suffix("ones")) {
-                Some(stem) if single && facts.language == Portuguese => format!("{stem}ão"),
-                Some(stem) if single => format!("{stem}ón"),
-                _ => scale.to_string(),
-            };
             let of = if facts.language == English || scale == "mil" { "" } else { " de" };
             format!("{} {scale}{of} {}", to(Masculine), if singular { one } else { many })
         }
@@ -909,11 +924,18 @@ fn money(found: &Found<'_>) -> Readings {
             None => return Err(OtherForm),
         },
     };
-    let say = |singular| Some(facts.sign_before(found.part("sign")) + &say(singular) + &per);
+    let say =
+        |singular, scale| facts.sign_before(found.part("sign")) + &say(singular, scale) + &per;
     if facts.language == English {
-        return one_or_many(say);
+        return one_or_many(|singular| Some(say(singular, scale)));
     }
-    reading(say(false).ok_or(OtherForm)?)
+    match &one_scale {
+        Some(one) if number.decimals.is_some() => {
+            either([&say(false, Some(one)), &say(false, scale)])
+        }
+        Some(one) => reading(say(false, Some(one))),
+        None => reading(say(false, scale)),
+    }
 }
 
 fn cents(found: &Found<'_>) -> Readings {
@@ -1184,15 +1206,6 @@ fn and(found: &Found<'_>) -> Readings {
 fn greek(found: &Found<'_>) -> Readings {
     let letter = found.part("letter").chars().next().and_then(|c| found.facts.greek(c));
     reading(format!("{} {}", letter.ok_or(OtherForm)?, found.part("word")).trim_end().to_string())
-}
-
-fn abbreviation(found: &Found<'_>) -> Readings {
-    reading(found.facts.abbreviation(found.text).ok_or(OtherForm)?.to_string())
-}
-
-/// What to write for `Inc.`
-pub(crate) fn short_word(text: &str, facts: &Facts) -> Option<String> {
-    find(facts.short_words, text).map(str::to_owned)
 }
 
 /// What to write for `U.S.`

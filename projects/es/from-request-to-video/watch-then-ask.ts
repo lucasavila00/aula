@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { watchThenAsk } from "example-kit/request-video";
 
@@ -27,7 +27,7 @@ export default AulaChapter({
       show`en el globo, un Sol amarillo se vuelve naranja``50%`(moves.askForOrange),
 
       paragraph`un cambio vuelve al paso que rechaza, y el resto se queda.`({ sources: [METHOD, WATCH] }),
-      say`El cambio vuelve al paso donde se hizo el Sol.`,
+      say`El cambio vuelve al paso donde se hizo el ${pronounce("Sol", { ipa: "ˈsol" })}.`,
       show`la persona desaparece; la laptop se encoge y sube a la derecha; los cinco pasos salen de ella, cada uno con su marca; el globo va al tercer paso, Objetos, la marca de ese paso desaparece, y el enfoque va al globo y a ese paso``100%`(
         moves.goBackToStep,
       ),

@@ -24,7 +24,7 @@ use crate::script::{
     Lexicon, OnUnclear, Script, ScriptCue, Source, SpokenSentence, VideoText, page_sentences,
     sentences_of,
 };
-use crate::unclear::{UnclearWord, to_copy};
+use crate::unclear::{UnclearWord, of_text, to_copy};
 use crate::voice::{LiveVoice, Models};
 
 const EN: NarrationLanguage = NarrationLanguage::En;
@@ -182,7 +182,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1219);
+    assert_eq!(rows.len(), 1215);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -252,7 +252,6 @@ fn english_texts_have_their_phonemes() {
         // A file name is said with "dot" between its parts, and a full stop does not change.
         ("It ends here.", "ɪt ˈɛndz hˈɪə."),
         ("Node.js", "nˈəʊd dˈɒt ʤˌeɪˈɛs"),
-        ("eg this", "fə ɪɡzˈɑːmpəl ðˈɪs"),
         ("index.ts", "ˈɪndɛks dˈɒt tˌiːˈɛs"),
         ("join.wasm", "ʤˈɔɪn dˈɒt wˈɒzəm"),
         ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
@@ -379,10 +378,10 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
     let [title, heading, cue] =
         cues(en.script(video("Aula and GB", &LEXICON, "What aula's Mobject draws", &[text])));
     assert_eq!(title.text, "Aula and GB.");
-    assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/).")]);
+    assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/)\u{2060}.")]);
     assert_eq!(heading.text, "What aula's Mobject draws.");
     let object = format!("[Mobject](/{object}/)");
-    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws."]);
+    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws\u{2060}."]);
     assert_eq!(cue.text, text);
     assert_eq!(cue.words, ["So", "([aula's](/ˈaʊləz/))", &object, "is", "here."]);
     for (text, words) in [
@@ -420,9 +419,9 @@ fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
         "Why |lead=ˈlɛd| pipes failed",
         &[text],
     )));
-    assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story."]);
-    assert_eq!(heading.words, ["Why", led, "pipes", "failed."]);
-    assert_eq!((heading.text, heading.words), (cue.text, cue.words));
+    assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story\u{2060}."]);
+    assert_eq!(heading.words, ["Why", led, "pipes", "failed\u{2060}."]);
+    assert_eq!((heading.text, heading.plain), (cue.text, cue.plain));
 }
 
 /// `plain` is the text for a speech server, and `ipa` the sounds of its words that have a reading.
@@ -602,7 +601,7 @@ fn a_card_that_is_not_spoken_has_the_predicted_time_of_its_speech() {
     for (language, short, long) in [
         (EN, "Go", "The picture waits for its words, then it goes on"),
         (PT, "Ar", "Os objetos antes das palavras"),
-        (ES, "Sol", "Una petición se convierte en un video"),
+        (ES, "Luz", "Una petición se convierte en un video"),
     ] {
         let [short, long] = [short, long].map(|heading| {
             let silent = read_seconds(language, &[], heading);
@@ -701,11 +700,11 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let read = [
         (
             EN,
-            "On May 24, 2026, at 9:30am, Mr Lee (eg in § 5) paid $1 for 12× more. / It is 1 ms, 10–20%, C++, v1.4.2 and package.json.",
+            "On May 24, 2026, at 9:30am, Mister Lee (in § 5) paid $1 for 12× more. / It is 1 ms, 10–20%, C++, v1.4.2 and package.json.",
         ),
         (
             PT,
-            "Em 02/12/2026, às 9h30, o Dr Lee (na nº 5) pagou R$ 20. / São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9h30, o Lee (na nº 5) pagou R$ 20. / São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
         ),
         (
             ES,
@@ -847,22 +846,8 @@ fn each_reading_of_an_error_can_be_copied() {
                 r#"pronounce("2/5/2020", { ipa: "ˈfɛbɹʊəɹi ðə ˈfɪfθ ˈtwɛnti ˈtwɛnti" }) for "February the fifth, twenty twenty""#,
             ],
         ),
-        (
-            EN,
-            "Then Dr. Lee left.",
-            [
-                r#"pronounce("Dr.", { ipa: "ˈdɒktə" }) for "Doctor""#,
-                r#"pronounce("Dr.", { ipa: "ˈdɹaɪv" }) for "Drive""#,
-            ],
-        ),
-        (
-            EN,
-            "Then St Mary left.",
-            [
-                r#"pronounce("St", { ipa: "ˈseɪnt" }) for "Saint""#,
-                r#"pronounce("St", { ipa: "ˈstɹiːt" }) for "Street""#,
-            ],
-        ),
+        (EN, "Then Dr. Lee left.", [r#"write "Doctor""#, r#"write "Drive""#]),
+        (EN, "Then St Mary left.", [r#"write "Saint""#, r#"write "Street""#]),
         (
             EN,
             "The box is 3x4.",
@@ -977,6 +962,136 @@ fn each_reading_of_an_error_can_be_copied() {
     }
 }
 
+/// Each line of the error of a short form is correct as it is: the author copies it, and the text has no error. This goes over each
+/// form of the two lists of each language, with and without its point, in the middle and at the end, in a `say`, a heading and the title.
+#[test]
+fn each_line_of_a_short_form_can_be_copied() {
+    let mut count = 0;
+    for language in [EN, PT, ES] {
+        let front_end = FrontEnd::of(language);
+        let model = Model::of(language);
+        let of = aula_text_to_words::short_forms(front_end.language());
+        let forms: Vec<_> = of
+            .flat_map(|(form, is_pointed)| {
+                let forms = [form.to_owned() + ".", form.to_owned()];
+                forms.into_iter().take(if is_pointed { 1 } else { 2 })
+            })
+            .collect();
+        for form in &forms {
+            for rest in ["", " xyz"] {
+                for source in [Source::Say, Source::Heading, Source::Title] {
+                    let text = format!("Xyz {form}{rest}");
+                    let words = aula_timing::words(&text);
+                    let unread = lexicon::unread_words(&words, front_end).swap_remove(0).1;
+                    let error = model.0.reads(|model| {
+                        Ok(of_text(unread.clone(), source, Some(&mut model.reader())))
+                    });
+                    let error = error.unwrap();
+                    let message = &error.message;
+                    assert!(message.starts_with(&format!("{form:?} is a short form")), "{message}");
+                    assert_eq!(error.hint, None);
+                    let lines = match message.split_once(". Write ") {
+                        Some((_, full)) => vec![format!("write {full}")],
+                        None => lines_of(message).into_iter().map(str::to_owned).collect(),
+                    };
+                    assert!(message.contains("Pick one:") == (lines.len() > 1), "{message}");
+                    for line in lines {
+                        let fixed = match line.strip_prefix("write ") {
+                            Some(full) => text.replacen(form, full.trim_matches('"'), 1),
+                            None => with_letters(&line, form, &text),
+                        };
+                        // The text of the next `say` is after the line break.
+                        for text in fixed.lines() {
+                            let entry = copied(&line).filter(|_| matches!(source, Source::Title));
+                            let entry = entry.map(|(word, ipa)| lexicon::LexiconEntry {
+                                word: word.to_owned(),
+                                ipa: ipa.to_owned(),
+                            });
+                            let lexicon = Lexicon::of(entry.as_slice(), language).unwrap();
+                            let text = lexicon.read(text).unwrap();
+                            let said = lexicon::say(&text, front_end);
+                            assert!(said.is_ok(), "{message}\n{line}\n{text}: {said:?}");
+                        }
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    // Two cases at least for each form, in each place.
+    assert!(count > 9 * 800, "{count}");
+}
+
+/// `text` with the letters of the short form `form` as a word, as `line` says: with its sounds, and with the point where the line has
+/// it. A line break is the start of the next `say`.
+fn with_letters(line: &str, form: &str, text: &str) -> String {
+    let (word, sounds) = copied(line).unwrap();
+    assert_ne!(sounds, "…", "{line}");
+    let word = match line.starts_with("pronounce(") {
+        true => format!("[{word}](/{sounds}/)"),
+        false => word.to_owned(),
+    };
+    let point = if line.contains("and then the point") { "." } else { "" };
+    let text = text.replacen(form, &(word + point), 1);
+    if line.contains("write the rest in the next one") {
+        text.replacen(". ", ".\n", 1)
+    } else {
+        text
+    }
+}
+
+/// aula puts a point after a heading and a title with no final mark. That is not the point of a short form.
+#[test]
+fn the_end_of_a_card_is_not_the_point_of_a_short_form() {
+    for (language, card) in [(EN, "Modern art"), (PT, "Perto do mar"), (ES, "Cerca del mar")] {
+        let script = Model::of(language).script(video(card, &[], card, &["Uno."]));
+        let [title, heading, _] = cues(script);
+        for cue in [title, heading] {
+            assert_eq!(cue.plain.join(" "), format!("{card}."));
+            assert_eq!(cue.sentences().unwrap().len(), 1);
+        }
+        let point = Model::of(language).script(video("A", &[], &format!("{card}."), &["Uno."]));
+        assert_eq!(errors(&point.texts[1]).len(), 1);
+    }
+    let script = Model::of(EN).script(video("A", &[], "The Gen", &["Uno."]));
+    let message = errors(&script.texts[1])[0].2.to_owned();
+    assert!(
+        message.starts_with("\"Gen\" is a short form, or the word \"Gen\". Pick one:"),
+        "{message}"
+    );
+}
+
+/// What the author reads for a short form.
+#[test]
+fn the_error_of_a_short_form_asks_with_each_meaning() {
+    for (language, text, message) in [
+        (EN, "Mr Lee came.", "\"Mr\" is a short form. Write \"Mister\""),
+        (
+            EN,
+            "Ask Dr Lee.",
+            "\"Dr\" is a short form of more than one word. Pick one:\n  1. write \"Doctor\"\n  2. write \"Drive\"",
+        ),
+        (
+            EN,
+            "It is from the Gen.",
+            "\"Gen.\" is a short form, or the word \"Gen\" and the end of the sentence. Pick one:\n  1. write \"General\"\n  2. pronounce(\"Gen\", { ipa: \"ˈdʒɛn\" }) and then the point, for \"Gen\"",
+        ),
+        (
+            EN,
+            "Most Gen Z people agree.",
+            "\"Gen\" is a short form, or the word \"Gen\". Pick one:\n  1. write \"General\"\n  2. pronounce(\"Gen\", { ipa: \"ˈdʒɛn\" }) for \"Gen\"",
+        ),
+        (
+            EN,
+            "Gen. Lee came.",
+            "\"Gen.\" is a short form, or the word \"Gen\" and the end of the sentence. Pick one:\n  1. write \"General\"\n  2. pronounce(\"Gen\", { ipa: \"ˈdʒɛn\" }) and then the point, for \"Gen\": end the `say` there, and write the rest in the next one",
+        ),
+    ] {
+        let script = Model::of(language).script(video("A", &[], "A", &["Uno.", text]));
+        assert_eq!(errors(&script.texts[1]), [("say-unclear", 6, message)]);
+    }
+}
+
 /// A video with such a word has no error, and each of the two lines is a correct way to give the sounds.
 #[test]
 fn a_first_word_that_can_be_a_name_is_a_warning() {
@@ -1054,7 +1169,7 @@ fn a_first_word_with_one_reading_has_no_warning() {
     for (language, text) in [
         (
             EN,
-            "A bank lends money. / I see. / Read the docs. / Use the same key. / Objects fall. / Live data comes from the \
+            "A bank lends money. / I see. / Read the guide. / Use the same key. / Objects fall. / Live data comes from the \
              server. / Will it work? / It is Lee. / The Polish word is here. / JSON is a format. / 3 pipes failed. / May we?",
         ),
         (

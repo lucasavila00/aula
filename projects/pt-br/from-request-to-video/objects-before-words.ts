@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { objectsBeforeWords } from "example-kit/request-video";
 
@@ -45,7 +45,7 @@ export default AulaChapter({
       show`a lupa sai; o Sol e a Terra ficam um pouco menores, e a Lua cresce entre eles, com a metade escura voltada para o Sol; uma cruz vermelha aparece nela``60%`(
         moves.findMistake,
       ),
-      say`O agente desenha a Lua de novo, com o lado claro voltado para o Sol.`,
+      say`O agente desenha a Lua de novo, com o lado claro voltado para o ${pronounce("Sol", { ipa: "ˈsɔw" })}.`,
       show`a Lua com a metade esquerda clara toma o lugar da errada; a cruz vira um visto branco``40%`(moves.drawAgain),
 
       paragraph`cada objeto é desenhado uma vez, e todos os capítulos usam o mesmo desenho.`({

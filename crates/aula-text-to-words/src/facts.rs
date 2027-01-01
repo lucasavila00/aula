@@ -2,6 +2,7 @@
 
 use crate::Language;
 use crate::numbers::Gender;
+use crate::short::Short;
 
 /// The facts of one language. A list of words is one text with spaces.
 pub(crate) struct Facts {
@@ -14,11 +15,11 @@ pub(crate) struct Facts {
     pub(crate) scales: &'static [(&'static str, &'static str)],
     pub(crate) months: [&'static str; 12],
     pub(crate) short_months: &'static str,
-    /// The abbreviations with no point: `Mr`.
-    pub(crate) abbreviations: &'static [(&'static str, &'static str)],
-    /// The short words with a point, and what the author writes in their place: `Inc.`. Each one is refused. A short word that
-    /// is also a word or a letter of the language is not here: `No.`, `art.` and `p.` at the end of a sentence are that word.
-    pub(crate) short_words: &'static [(&'static str, &'static str)],
+    /// `and/or`, and its words.
+    pub(crate) joined: (&'static str, &'static str),
+    /// The short forms that are an error with and without their point, and those that are an error only with it (`short.rs`).
+    pub(crate) short: &'static [Short],
+    pub(crate) pointed: &'static [Short],
     /// A sign that is read only before a number: `§ 5`.
     pub(crate) labels: &'static [(&'static str, &'static str)],
     /// The nouns after which each Roman number is a number: "Chapter V".
@@ -101,6 +102,42 @@ pub(crate) const FRACTIONS: [(char, &str, [&str; 3]); 10] = [
     ('⅞', "7/8", ["seven eighths", "sete oitavos", "siete octavos"]),
 ];
 
+/// The full words of a short form, and the word that has the same letters.
+pub(crate) struct Full {
+    pub(crate) words: Vec<String>,
+    pub(crate) word: Option<String>,
+}
+
+impl Facts {
+    /// The full words of `text`, when it is a short form: each word that the author can mean.
+    pub(crate) fn full(&self, text: &str) -> Option<Full> {
+        let letters = text.strip_suffix('.').unwrap_or(text);
+        // The two cases of the first letter are one form.
+        let is_same = |one: &str, other: &str| {
+            let (mut one, mut other) = (one.chars(), other.chars());
+            one.next().map(|c| c.to_lowercase().to_string())
+                == other.next().map(|c| c.to_lowercase().to_string())
+                && one.as_str() == other.as_str()
+        };
+        let find = |list: &[Short]| {
+            let of = |(ways, _): &&Short| ways.split(',').any(|way| is_same(way, letters));
+            list.iter().find(of).map(|(_, full)| *full)
+        };
+        let pointed = || find(self.pointed).filter(|_| text.ends_with('.'));
+        let (full, is_word) = find(self.short)
+            .map(|full| (full, false))
+            .or_else(|| pointed().map(|full| (full, true)))?;
+        let (same, words): (Vec<_>, Vec<_>) =
+            full.split('|').partition(|word| is_same(word, letters));
+        // "Mrs" is the full word of `Mrs.`.
+        if words.is_empty() {
+            return Some(Full { words: same.into_iter().map(str::to_owned).collect(), word: None });
+        }
+        let word = (is_word || !same.is_empty()).then(|| letters.to_owned());
+        Some(Full { words: words.into_iter().map(str::to_owned).collect(), word })
+    }
+}
+
 /// True when `word` is one of the words of `list`.
 pub(crate) fn has(list: &str, word: &str) -> bool {
     !word.is_empty() && list.split_whitespace().any(|one| one == word)
@@ -118,11 +155,6 @@ impl Facts {
             Language::Portuguese => &crate::pt::FACTS,
             Language::Spanish => &crate::es::FACTS,
         }
-    }
-
-    /// The words of the abbreviation `text`.
-    pub(crate) fn abbreviation(&self, text: &str) -> Option<&'static str> {
-        find(self.abbreviations, text)
     }
 
     /// The words of the sign `sign` before a number, with a space. Empty with no sign.

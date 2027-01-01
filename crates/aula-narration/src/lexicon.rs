@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, plural};
-use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
+use aula_text_to_words::{CARD_END, Language, OPENING, Unclear, is_end_mark, text_to_words};
 use aula_timing::{SayPart, has_inline_form, inline_form};
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::Given;
@@ -414,6 +414,11 @@ fn given(word: &str, front_end: FrontEnd) -> Option<Said> {
     sounds.map(place)
 }
 
+/// The sounds of `word` in the tables of aula.
+pub(crate) fn known(word: &str, front_end: FrontEnd) -> Option<String> {
+    Words::of(front_end).sounds(word)
+}
+
 /// What is said for each of `words`, the written words of a sentence. A form of more than one written word has its words in
 /// [`shared`] places.
 ///
@@ -424,7 +429,9 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(Range<usi
     let mut out: Vec<Said> = Vec::with_capacity(words.len());
     let mut text = String::new();
     let (mut places, mut known) = (Vec::with_capacity(words.len()), vec![]);
+    let is_card = words.last().is_some_and(|word| word.ends_with(CARD_END));
     for word in words {
+        let word = word.strip_suffix(CARD_END).unwrap_or(word);
         let said = given(word, front_end);
         let start = text.len();
         text.push_str(said.as_ref().map_or(word, |said| &said.text));
@@ -448,6 +455,9 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(Range<usi
             let tokens = words.iter().map(|token| hyphens(token, Words::of(front_end)));
             *said = joined(tokens, " ");
         }
+    }
+    if let Some(last) = out.last_mut().filter(|_| is_card) {
+        last.text.push('.');
     }
     Ok(out)
 }
@@ -506,7 +516,7 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
     // The words of a request are clear here: `sentences_of` or `page_sentences` read them.
     said(words, front_end)
-        .map_err(|mut unread| unclear::of_text(unread.swap_remove(0).1, Source::Say, |_| None))
+        .map_err(|mut unread| unclear::of_text(unread.swap_remove(0).1, Source::Say, None))
 }
 
 fn for_g2p(said: Said, front_end: FrontEnd) -> Result<ForG2p, Diagnostic> {
@@ -1215,7 +1225,7 @@ mod tests {
                 has_symbols(word, front_end, phonemes, n < any.len());
             }
         }
-        // An ending of a file has one row, with its symbols in each language.
+        // An ending of a file has one row, with its symbols in each language. `md` alone is a short form.
         for (n, (word, _)) in ENDINGS.iter().chain(SMALL_ENDINGS).enumerate() {
             let row: Vec<_> = rows.next().unwrap_or_default().split('\t').collect();
             let [kept, en, pt, es] = row[..] else { panic!("{word}: {row:?}") };
@@ -1223,7 +1233,12 @@ mod tests {
             for (front_end, phonemes) in
                 [(FrontEnd::British, en), (FrontEnd::Portuguese, pt), (FrontEnd::Spanish, es)]
             {
-                has_symbols(word, front_end, phonemes, n < ENDINGS.len());
+                if n < ENDINGS.len() {
+                    has_symbols(word, front_end, phonemes, true);
+                } else {
+                    let said = say(&format!("name.{word}"), front_end);
+                    assert!(said.ends_with(&inline(word, phonemes)), "{said}");
+                }
             }
         }
         assert_eq!(rows.next(), None);

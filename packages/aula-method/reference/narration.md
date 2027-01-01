@@ -186,14 +186,33 @@ These forms are not read:
 | `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
-| `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
+| `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
+| `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
 | `4.000.000` in Portuguese and Spanish | "quatro milhões" or "quatro milhões de" | `4 milhões de livros` |
-| `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
+| `R$ 1,5 mi` in Portuguese | "milhão" or "milhões" | `R$ 1,5 milhão` or `R$ 1,5 milhões` |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
+
+#### A short form
+
+The short form of a word or of a phrase is an error. The error asks with each meaning that the letters can have:
+
+```text
+"Dr" is a short form of more than one word. Pick one:
+  1. write "Doctor"
+  2. write "Drive"
+"art." is a short form, or the word "art" and the end of the sentence. Pick one:
+  1. write "article"
+  2. pronounce("art", { ipa: "ˈɑːt" }) and then the point, for "art"
+```
+
+| The short form | It is an error |
+| --- | --- |
+| Not a word of a dictionary: `Mr`, `etc`, `ie`, `dept`, `Gen`, `min` | with and without its point |
+| Also a word of a dictionary: `art.`, `no.`, `fig.` | only with its point. `art` is the word "art" |
 
 aula's lexicon fixes words that the G2P reads badly. To hear how a voice says a word, speak its sentence alone: [`aula speak <out> --video <id> <chapter>:<line>`](./cli.md#speak). Give each other word its reading in one of these places:
 

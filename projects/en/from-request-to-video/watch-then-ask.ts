@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { watchThenAsk } from "example-kit/request-video";
 
@@ -23,11 +23,11 @@ export default AulaChapter({
       show`the laptop fades in at the centre with the Moon on its way, and the person at the left; a bubble comes out of the person``70%`(
         moves.askForChange,
       ),
-      say`This person wants an orange Sun.`,
+      say`This person wants an orange ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`in the bubble, a yellow Sun becomes orange``50%`(moves.askForOrange),
 
       paragraph`a change goes back to the step that it rejects, and the rest stays.`({ sources: [METHOD, WATCH] }),
-      say`The change goes back to the step that made the Sun.`,
+      say`The change goes back to the step that made the ${pronounce("Sun", { ipa: "ˈsʌn" })}.`,
       show`the person fades out; the laptop shrinks and goes up to the right; the five steps come out of it, each with its tick; the bubble goes to the third step, Objects, the tick of that step goes away, and the focus comes on the bubble and that step``100%`(
         moves.goBackToStep,
       ),

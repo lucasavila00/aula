@@ -1,4 +1,4 @@
-import { AulaChapter, say, show } from "@beff/aula";
+import { AulaChapter, pronounce, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { codeDrawsEachNote } from "example-kit/request-video";
 
@@ -50,7 +50,7 @@ export default AulaChapter({
       ),
       say`En la nota, la Luna gira alrededor de la Tierra.`,
       show`en el boceto, la Luna recorre una parte de su camino alrededor de la Tierra``90%`(moves.playNote),
-      say`En esta imagen, gira alrededor del Sol.`,
+      say`En esta imagen, gira alrededor del ${pronounce("Sol", { ipa: "ˈsol" })}.`,
       show`en el panel terminado, la Luna sale de su órbita y se balancea alrededor del lado derecho del Sol, con el lado claro siempre hacia él; una cruz roja aparece en ella``90%`(
         moves.playMistake,
       ),
