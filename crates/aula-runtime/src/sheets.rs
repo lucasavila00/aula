@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(plan(&["thumbnail", "0"]), ((vec![(0, None)], Some(vec![0])), true));
         assert_eq!(plan(&["1"]), ((vec![(1, None)], Some(vec![1])), false));
         assert!(preview_targets(2, &given(&["x:3"])).is_err());
-        assert!(preview_targets(2, &given(&["1", "0:14"])).is_err());
+        assert!(preview_targets(2, &given(&["1", "3:14"])).is_err());
     }
 
     #[test]

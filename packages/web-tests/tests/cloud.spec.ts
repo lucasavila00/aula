@@ -296,12 +296,13 @@ const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { nam
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
-/** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
+/** A theme module whose rule `test-pace` gives `count` warnings for each chapter after the intro. */
 const warningTheme = (count: number) => `const pace = {
   summary: "A test rule.",
   options: {},
   create: () => ({
-    chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
+    chapter: (chapter: { number: number }, report: (finding: { message: string; hint: string }) => void) => {
+      if (chapter.number === 0) return;
       for (let part = 1; part <= ${String(count)}; part++)
         report({ message: \`part \${String(part)} is slow\`, hint: "say it in fewer words" });
     },

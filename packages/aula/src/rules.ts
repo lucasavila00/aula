@@ -148,7 +148,7 @@ interface Hooks {
   play?: ((stage: Stage, report: Report) => void) | null | undefined;
   /** The order pass: after the last move of each paragraph. */
   paragraph?: ((paragraph: ParagraphFacts, chapter: ChapterFacts, report: Report) => void) | null | undefined;
-  /** The order pass: after the last paragraph of the chapter. */
+  /** The order pass: after the last paragraph of the chapter. Also for the intro (number 0), which has no paragraph when the video has no hook. */
   chapter?: ((chapter: ChapterFacts, report: Report) => void) | null | undefined;
   /** The narrator's clock (`aula check`, `timeline`, `preview`, `export`): one call for each move,
    * with its seconds. */
