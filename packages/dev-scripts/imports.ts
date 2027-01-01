@@ -119,7 +119,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-engine": {
-    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption breaks the texts of the slides into lines, as those of a caption. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
+    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption breaks the texts of the slides and the title of a chapter card into lines, as those of a caption. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",

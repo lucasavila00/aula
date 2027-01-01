@@ -9,11 +9,16 @@ import type { NarrationLanguage } from "aula-contract";
 
 import { FadeIn, FadeOut, Succession, Wait } from "./animations.ts";
 import { Text, VGroup, type Heading, type Mobject, type Scene, type TextOptions } from "./engine.ts";
+import { engine } from "./run-engine.ts";
 
 import type { Theme } from "./theme.ts";
 
-/** The widest heading of a card: a longer one shrinks to this width. */
-const CARD_WIDTH = 12.5;
+/** The widest line of a card, two thirds of the frame. A wider title breaks into two lines. A title that is too long for two
+ * lines shrinks to this width. */
+const CARD_WIDTH = 9.5;
+
+/** From the baseline of a line of the title to the baseline of the next one, in heights of its capitals. */
+const LINE_STEP = 1.75;
 
 /** From the baseline of the kicker to the top of the capitals of the heading. */
 const KICKER_GAP = 0.5;
@@ -24,40 +29,59 @@ const RISE: Point = [0, 0.15];
 /** The word before the number of a chapter, in each language of the narration. */
 const CHAPTER: Readonly<Record<NarrationLanguage, string>> = { en: "Chapter", "pt-BR": "Capítulo", es: "Capítulo" };
 
-/** A line of text that is placed by its capitals and its baseline, so a letter that goes below the
- * baseline ("p", "q") does not move it. */
-interface Line {
+/** Lines of text that are placed by their capitals and their baselines, so a letter that goes below the
+ * baseline ("p", "q") does not move them. */
+interface Lines {
   text: Mobject;
-  /** The height of its capitals. */
-  capital: number;
-  /** Puts it in the middle of the frame, with its baseline at `y`. */
+  /** From the top of the capitals of the first line to the baseline of the last one. */
+  height: number;
+  /** Puts the lines in the middle of the frame, with the baseline of the last one at `y`. */
   baselineAt: (y: number) => void;
 }
 
-/** The line `content`, not wider than `CARD_WIDTH`. The letter H stands on the baseline and has the
- * height of the capitals: a copy of the line with an H before it gives the two measures. */
-function lineOf(content: string, style: TextOptions): Line {
-  const text = Text(content, style);
-  const [h, ...letters] = Text(`H${content}`, style).submobjects;
-  const scale = Math.min(1, CARD_WIDTH / text.width);
-  text.scale(scale);
-  const capital = (h?.height ?? 0) * scale;
-  const below = ((h?.getBottom()[1] ?? 0) - VGroup(...letters).getBottom()[1]) * scale;
-  return { text, capital, baselineAt: (y) => void text.moveTo([0, y - below + text.height / 2]) };
+/** The lines `contents`, all at one size, and not wider than `CARD_WIDTH`. The letter H stands on the baseline and has the
+ * height of the capitals: a copy of a line with an H before it gives the two measures. */
+function linesOf(contents: readonly string[], style: TextOptions): Lines {
+  const lines = contents.map((content) => {
+    const text = Text(content, style);
+    const [h, ...letters] = Text(`H${content}`, style).submobjects;
+    return { text, capital: h?.height ?? 0, below: (h?.getBottom()[1] ?? 0) - VGroup(...letters).getBottom()[1] };
+  });
+  const scale = Math.min(1, CARD_WIDTH / Math.max(...lines.map(({ text }) => text.width)));
+  for (const { text } of lines) text.scale(scale);
+  const capital = (lines[0]?.capital ?? 0) * scale;
+  const step = capital * LINE_STEP;
+  return {
+    text: VGroup(...lines.map(({ text }) => text)),
+    height: capital + step * (lines.length - 1),
+    baselineAt: (y) => {
+      for (const [i, { text, below }] of lines.entries()) {
+        text.moveTo([0, y + step * (lines.length - 1 - i) - below * scale + text.height / 2]);
+      }
+    },
+  };
 }
 
 /** The picture of a card: a group of the heading and the kicker, a small text above it (an empty
- * group when `kicker` is ""). */
-export function chapterCard(title: string, kicker: string, { picture: theme }: Theme): Mobject {
-  const big = lineOf(title, { role: "heading", fontSize: theme.headingSize, color: theme.heading });
+ * group when `kicker` is ""). A title that is wider than two thirds of the frame is in two lines, with the line break of
+ * the captions in `language`. */
+export function chapterCard(
+  title: string,
+  kicker: string,
+  { picture: theme }: Theme,
+  language: NarrationLanguage,
+): Mobject {
+  const size = theme.headingSize;
+  const lines = engine().titleLines(title, language, { role: "heading", slant: "upright" }, size, CARD_WIDTH);
+  const big = linesOf(lines, { role: "heading", fontSize: size, color: theme.heading });
   if (kicker === "") {
-    big.baselineAt(0.2 - big.capital / 2);
+    big.baselineAt(0.2 - big.height / 2);
     return VGroup(big.text, VGroup());
   }
-  const small = lineOf(kicker, { fontSize: theme.kickerSize, color: theme.accent });
-  const baseline = 0.3 - (big.capital + KICKER_GAP + small.capital) / 2;
+  const small = linesOf([kicker], { fontSize: theme.kickerSize, color: theme.accent });
+  const baseline = 0.3 - (big.height + KICKER_GAP + small.height) / 2;
   big.baselineAt(baseline);
-  small.baselineAt(baseline + big.capital + KICKER_GAP);
+  small.baselineAt(baseline + big.height + KICKER_GAP);
   return VGroup(big.text, small.text);
 }
 
@@ -68,7 +92,7 @@ export function chapterCard(title: string, kicker: string, { picture: theme }: T
  * `engine.ts`, before this module runs. */
 export function card(s: Scene, heading: Heading): void {
   const kicker = heading.chapter > 0 ? `${CHAPTER[heading.language]} ${String(heading.chapter)}` : "";
-  const picture = chapterCard(heading.title, kicker, heading.theme);
+  const picture = chapterCard(heading.title, kicker, heading.theme, heading.language);
   const [title = VGroup(), small = VGroup()] = picture.submobjects;
   s.wait(Math.max(0, heading.start - s.time));
   s.play(

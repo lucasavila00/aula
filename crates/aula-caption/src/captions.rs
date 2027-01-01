@@ -15,14 +15,14 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use aula_contract::NarrationLanguage;
-use aula_mobject::fonts::house_normal;
+use aula_mobject::fonts::{Chosen, house_normal};
 use aula_text_to_words::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, Time, VideoChapter, VideoTimeline, video};
 
 use crate::grammar::{Grammar, grammar};
-use crate::words::{Outlines, Span, Word, longest, shape, width};
+use crate::words::{Outlines, Span, Word, longest, shape, spans, width};
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 const LINE_EMS: f64 = 21.0;
@@ -72,9 +72,30 @@ pub fn captioned(
     CaptionedVideo { video, captions, outlines: outlines.into_numbers() }
 }
 
-/// The number of words of the first line of `words`: all of them when they fit on one line, else
-/// those before the best split where both lines fit, else as many as fit. The only line-break
-/// rule of the captions.
+/// The text `text` in one or two lines: on one line when it is at most `limit` ems wide in `face`, else
+/// in two lines, with the line break of the captions. `language` is the language of the text.
+///
+/// A text that does not fit on two lines has the widest line that it needs for two: the caller makes
+/// its letters smaller.
+#[must_use]
+pub fn two_lines(text: &str, language: NarrationLanguage, face: Chosen, limit: f64) -> Vec<String> {
+    let words = aula_timing::words(text);
+    let spans = spans(&words, face);
+    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
+    let limit = if fits(&spans, limit) {
+        limit
+    } else {
+        let widest = |i| width(&spans[..i]).max(width(&spans[i..]));
+        limit.max((1..words.len()).map(widest).reduce(f64::min).unwrap_or(limit))
+    };
+    let (one, two) = words.split_at(first_line(&words, &spans, &grammar, limit));
+    let two = Some(two).filter(|line| !line.is_empty());
+    std::iter::once(one).chain(two).map(|line| line.join(" ")).collect()
+}
+
+/// The number of words of the first line of `words`: all of them when they fit on one line of `limit`
+/// ems, else those before the best split where both lines fit, else as many as fit. The only line-break
+/// rule of the captions and of the chapter cards.
 ///
 /// With the grammar of the words (`grammar`, indexed as `words`), the best split is the best
 /// grammatical boundary. A split is forbidden after a word that holds the next
@@ -84,8 +105,8 @@ pub fn captioned(
 /// shorter line has less than half of the characters of the longer. The best rank wins, then
 /// the smallest difference of the widths of the lines, then the shorter first line; a forbidden
 /// split only when each split that fits is forbidden.
-fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
-    if fits(spans) {
+fn first_line(words: &[&str], spans: &[Span], g: &[Grammar], limit: f64) -> usize {
+    if fits(spans, limit) {
         return words.len();
     }
     let capital =
@@ -98,7 +119,7 @@ fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
     let mut best: Option<((bool, u8, f64, f64), usize)> = None;
     for i in 1..words.len() {
         let (one, two) = spans.split_at(i);
-        if !fits(one) || !fits(two) {
+        if !fits(one, limit) || !fits(two, limit) {
             continue;
         }
         let mark = spans[i - 1].soft || dash(words[i - 1]);
@@ -127,19 +148,19 @@ fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
             best = Some((key, i));
         }
     }
-    best.map_or_else(|| longest(spans, LINE_EMS), |(_, i)| i)
+    best.map_or_else(|| longest(spans, limit), |(_, i)| i)
 }
 
-/// True when the words `spans` fit on one line.
-fn fits(spans: &[Span]) -> bool {
-    width(spans) <= LINE_EMS
+/// True when the words `spans` fit on one line of `limit` ems.
+fn fits(spans: &[Span], limit: f64) -> bool {
+    width(spans) <= limit
 }
 
 /// True when the words `spans` fit on one line, or on two: on two when the longest first line that
 /// fits leaves a second line that fits.
 fn fit_two(spans: &[Span]) -> bool {
     let (one, two) = spans.split_at(longest(spans, LINE_EMS));
-    fits(one) && fits(two)
+    fits(one, LINE_EMS) && fits(two, LINE_EMS)
 }
 
 /// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
@@ -198,7 +219,8 @@ fn layout(text: &str, words: &[&str], language: NarrationLanguage) -> Layout {
     let spans: Vec<Span> = shaped.iter().map(|word| word.span).collect();
     let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
     let lines = |block: Range<usize>| {
-        let one = first_line(&words[block.clone()], &spans[block.clone()], &grammar[block.clone()]);
+        let (words, spans) = (&words[block.clone()], &spans[block.clone()]);
+        let one = first_line(words, spans, &grammar[block.clone()], LINE_EMS);
         let at = block.start + one;
         let lines = [block.start..at, at..block.end];
         lines.into_iter().filter(|line| !line.is_empty()).collect()
@@ -327,17 +349,12 @@ mod tests {
         assert_eq!(alone[1].words[0].1, None);
     }
 
-    /// The widths of `words`.
-    fn spans(words: &[&str]) -> Vec<Span> {
-        shape(words, house_normal()).iter().map(|word| word.span).collect()
-    }
-
     /// The lines of `text` in `language`, as one block.
     fn broken(language: NarrationLanguage, text: &str) -> Vec<String> {
         let words = aula_timing::words(text);
         let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
-        let spans = spans(&words);
-        let (one, two) = words.split_at(first_line(&words, &spans, &grammar));
+        let spans = spans(&words, house_normal());
+        let (one, two) = words.split_at(first_line(&words, &spans, &grammar, LINE_EMS));
         vec![one.join(" "), two.join(" ")]
     }
 
@@ -367,7 +384,7 @@ mod tests {
     }
 
     #[test]
-    fn the_captions_of_a_video_break_with_the_grammar_of_its_language() {
+    fn the_captions_of_a_video_and_a_title_break_with_the_grammar_of_the_language() {
         for (language, one, two) in [
             // Before the verb `guarda`, and before the link `e` or `con`.
             (PtBr, "Em 2024, o coração da manhã", "guarda cada arquivo com carinho."),
@@ -388,6 +405,8 @@ mod tests {
             let video = captioned(&[chapter], 10.0, language);
             let lines: Vec<_> = video.captions[0].iter().map(|b| &b.lines).collect();
             assert_eq!(lines, [&[one, two]]);
+            let title = two_lines(&format!("{one} {two}"), language, house_normal(), LINE_EMS);
+            assert_eq!(title, [one, two]);
         }
     }
 
@@ -427,7 +446,10 @@ mod tests {
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
-                assert!(fits(&spans(&aula_timing::words(line))), "{line}");
+                assert!(
+                    fits(&spans(&aula_timing::words(line), house_normal()), LINE_EMS),
+                    "{line}"
+                );
             }
         }
         assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);
