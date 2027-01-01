@@ -153,10 +153,10 @@ refusals! {
         [r#"write the words"#, r#"write the words, for example "meia xícara" or "meio quilo""#, r#"write the words, for example "media taza" or "medio kilo""#];
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 km""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
-    FORMULA: "it has the form of mathematics or chemistry, and aula does not read them",
-        [r#"write the words, for example "x squared""#,
-         r#"write the words, for example "x ao quadrado""#,
-         r#"write the words, for example "x al cuadrado""#];
+    FORMULA: "it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it",
+        [r#"write the words, for example "x squared" or "Control C""#,
+         r#"write the words, for example "x ao quadrado" or "Control C""#,
+         r#"write the words, for example "x al cuadrado" or "Control C""#];
     DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
         [r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,

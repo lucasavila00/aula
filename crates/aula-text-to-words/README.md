@@ -151,9 +151,9 @@ These readings can be a surprise:
 | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
 | `10 – 20` | all | a hyphen or an en dash between spaces is a pause, a range or a minus |
-| `x = 5` | all | it has the form of mathematics or chemistry, and aula does not read them |
-| `x²` | all | it has the form of mathematics or chemistry, and aula does not read them |
-| `f(x)` | all | it has the form of mathematics or chemistry, and aula does not read them |
+| `x = 5` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
+| `x²` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
+| `f(x)` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
 | `Fri.` | en | the short form of a day is also a word |
 
 There are seven more cases:

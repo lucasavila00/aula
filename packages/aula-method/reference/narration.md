@@ -136,7 +136,7 @@ A form with more than one meaning, and a formula, is the error `say-unread` of `
 | `1024 files` in English | A year or a quantity | `1,024 files`, or a comma after a year: `By 1990, prices` |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
-| `y = 3x + 2`, `x²`, `f(x)`, `H₂O` | Mathematics or chemistry | the words: "x squared" |
+| `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+C` | A formula, or a text with a sign of a formula | the words: "x squared", "Control C" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |

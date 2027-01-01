@@ -276,12 +276,13 @@ fn a_formula_is_an_error() {
         ("It is O(n log n) here.", "O(n log n)"),
         ("Drink H₂O.", "H₂O"),
         ("The bond C=C is double.", "C=C"),
+        ("Press Ctrl+C here.", "Ctrl+C"),
     ] {
         for language in LANGUAGES {
             let unclear = read(text, language).unwrap_err();
             let unclear: Vec<_> = unclear.iter().filter(|one| one.text == part).collect();
             let [one] = unclear[..] else { panic!("{text}: {unclear:?}") };
-            assert!(one.reason.contains("mathematics or chemistry"), "{text}: {}", one.reason);
+            assert!(one.reason.contains("as a formula does"), "{text}: {}", one.reason);
         }
     }
     for (text, words) in [
