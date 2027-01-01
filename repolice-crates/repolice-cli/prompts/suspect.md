@@ -34,3 +34,9 @@ EOF
 - `fact` is the fact that the sentence of the rule asks for, in one to three sentences. Never write a text to change.
 - Copy each quote and each `code` exactly, with its Markdown signs. Only white space does not count. Use JSON escapes: `\"` for `"` and `\\` for `\`.
 - When something is missing in the code, `code` is the line where it must be.
+
+## Wall of shame
+
+Never report these:
+
+- **CAPTIONS ARE UNDER OUR CONTROL.**
