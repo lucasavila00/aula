@@ -155,7 +155,10 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   // A stop, a long time before the end. In WebKit the recorder gets no sound after the first end, so this reads the element.
   const time = (): Promise<number> => page.evaluate(() => window.elementTime());
   const first = await time();
-  await speak(page, Array.from({ length: 20 }, () => "A bank keeps a part of each deposit."));
+  await speak(
+    page,
+    Array.from({ length: 20 }, () => "A bank keeps a part of each deposit."),
+  );
   // Each text has its own part of the time of the element, far after the one before.
   await expect.poll(time).toBeGreaterThan(first + 10);
   const start = await time();

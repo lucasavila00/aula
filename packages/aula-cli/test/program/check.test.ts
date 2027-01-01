@@ -1165,7 +1165,10 @@ test(
     await using written = await writtenProject({
       "aula.json": aulaJson({ one: { title: long, ...videoIn(".", "chapter.ts") } }, {}),
       "theme.ts": 'export default { narration: { narrator: "acme/zoey" } };\n',
-      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square.\`,\n    say\`${long}\`,\n    say\`${capitals}`),
+      "chapter.ts": CHAPTER.replace(
+        "Vello draws a square.",
+        `Vello draws a square.\`,\n    say\`${long}\`,\n    say\`${capitals}`,
+      ),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
