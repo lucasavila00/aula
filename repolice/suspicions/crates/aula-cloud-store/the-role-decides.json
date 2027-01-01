@@ -1,0 +1,20 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "284554687c26f1186ef4603d1051741f358c5616",
+  "places": [
+    {
+      "file": "src/records.rs",
+      "line": 378,
+      "code": "    pub async fn revision_at(",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"A query with a form that only one page or one server needs. That server has it.\" Store::revision_at runs SELECT number FROM revisions WHERE project = $1 AND branch = $2 AND \"commit\" = $3 and returns one number, not a whole row of this crate; its only callers are crates/aula-cloud-bff/src/pages/downloads.rs:89 and crates/aula-cloud-bff/src/pages/drafts.rs:523, and a search of crates/ and packages/ finds no use in aula-cloud-git-build, so only the frontend server needs it."
+    },
+    {
+      "file": "src/projects.rs",
+      "line": 130,
+      "code": "    pub fn path(&self) -> String {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says: \"Its API has no data of a page, no path, no tool, no HTTP and no SQL text.\" Project::path returns format!(\"{}/{}\", self.org, self.address), for example acme/finance, the path that names a project in pages and tools; crates/aula-cloud-bff/src/card.rs:194, crates/aula-cloud-bff/src/mcp/results.rs:25 and crates/aula-cloud-git-build/src/pushes.rs:89 use it, while the row already gives the org and address fields it is formatted from."
+    }
+  ]
+}

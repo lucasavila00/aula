@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "5d35f6df344c6c968a232ecc7f83c43db8437286",
+  "places": [
+    {
+      "file": "src/theme.ts",
+      "line": 34,
+      "code": "export interface Captions {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "fact": "This line defines `Captions` with fields `on: boolean`, `size: \"small\" | \"medium\" | \"large\"` (line 38) and `colors: \"white-on-dark\" | \"yellow-on-dark\"` (line 41). Another package has the same type under the name `ThemeCaptions` at packages/aula-engine/src/generated/check.ts:366 (generated from crates/aula-contract/src/lib.rs:204; also packages/aula-contract/src/generated/contract.ts:926). A new caption size or colour in one needs the same change of the other (`ThemeCaptions`, `CaptionSize`, `CaptionColors`), because theme captions pass through that contract to the engine and the player."
+    }
+  ]
+}

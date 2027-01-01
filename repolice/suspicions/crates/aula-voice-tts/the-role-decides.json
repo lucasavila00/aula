@@ -1,0 +1,20 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "8840339a13a005f960cfc1e4ad62cbd427e53b7d",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 78,
+      "code": "pub use warp::{WARP_RATE, warp};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "warp and WARP_RATE align two sounds by DTW to give word starts; they belong to aula-narration, whose README says \"All that is between the text of a video and its speech: how each word sounds, what a voice gets for a sentence, the speech, and when each word starts in it.\" and whose exports table says of speech \"The speech and the time of one sentence, with the place of each word in it\". Only crates/aula-narration/src/speech.rs uses them (lines 26, 392, 394, 398, 400)."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 82,
+      "code": "pub use weights::weight_file;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "fact": "The test files crates/aula-voices/tests/voice_releases.rs (lines 27, 225, 232) and crates/aula-voice-tts/src/tests.rs (lines 560, 562, 579) use weight_file. A search of the full repository finds no other code file that calls it; only documentation in crates/aula-cdn/README.md and src/lib.rs names it."
+    }
+  ]
+}

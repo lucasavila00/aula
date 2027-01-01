@@ -1,0 +1,13 @@
+{
+  "rule": "25271cb2049f8ef961846153c299cc3b30114380",
+  "package": "d8da69ac590e15dfc769f8086ce31b3f7a79a8e9",
+  "places": [
+    {
+      "file": "src/picture.rs",
+      "line": 87,
+      "code": "        if matches!(kind, b\"acTL\" | b\"fcTL\" | b\"fdAT\") {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "fact": "An author writes m.Image(logo) where logo is an animated PNG (APNG, with acTL, fcTL and fdAT chunks), meaning an animated picture. Lines 87-106 set animated and rebuild the bytes without those chunks, so the video shows only the first still frame, with no error. The reference says \"PNG, JPEG and WebP: the file\" and refuses an animated WebP, but says nothing of an animated PNG."
+    }
+  ]
+}

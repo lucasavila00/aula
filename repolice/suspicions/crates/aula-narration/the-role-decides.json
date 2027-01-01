@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "27fba80e75ecade6e7c3197cf9e9ae09d8a741b6",
+  "places": [
+    {
+      "file": "src/cue.rs",
+      "line": 82,
+      "code": "pub fn default_gap() -> u32 {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "`default_gap` is the only cue export that takes no cue, text or pause: it computes the default-theme sentence pause in samples (pause minus the margins), and no code of aula-narration calls it; its only users are crates/aula-text-voice/src/lib.rs lines 59 and 242, a web page voice that pads each sentence with it. The rule belongs in aula-script, whose README says \"The rules of a narration that need no voice: which sentences a video says, how long the silence between them is, and when each word starts\", where `Options::DEFAULT`, `LEAD_MARGIN` and `TRAIL_MARGIN` already are."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "8ab22844414713a3dd0e20fcf0bf743c6da3c97a",
+  "places": [
+    {
+      "file": "src/site_list.rs",
+      "line": 80,
+      "code": "pub struct BedMix {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "The mix of the music belongs to crates/aula-sound, whose README says \"| `Take`, `Bed`, `Mix` and `Ducks` of `music` | The loaded music, and how loud it is. The loudness is measured one time, when the music loads. A viewer can change the values in the player, so they are not fixed in the mix |\" (line 26); there `Mix` (crates/aula-sound/src/music.rs:298) and `Ducks` (crates/aula-sound/src/music.rs:208) are the same data, and `BedMix` with `BedDucks` in `src/site_list.rs` only repeats `Mix::DEFAULT` and `Ducks::DEFAULT` field by field for the player (`src/lib.rs:58` re-exports it). The TypeScript/player callers that use it are crates/aula-site/src/bin/typescript.rs, packages/aula-engine/src/index.ts, packages/aula-engine/src/saved-video.ts, packages/aula-player/src/settings.ts, packages/aula-player/src/ui/state.ts, packages/aula-player/src/ui/edge.ts, packages/aula-player/src/pages/settings.tsx and packages/aula-player/src/saved/{protocol,client,loader,host}.ts."
+    },
+    {
+      "file": "src/files.rs",
+      "line": 433,
+      "code": "        return Err(Diagnostic::error(format!(\"--base {base} must start and end with /\"))",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "fact": "`## What it refuses` says \"- **A rule of the command.** Where the output folder can be, and the summary line, look right here because they are about a site. But only `aula build` and `aula build-cloud` have an output folder and a terminal: `aula-runtime` has them.\" (README.md lines 17-18). The exported `site_files` rejects the CLI option `--base` with `error[wrong-argument]: --base <value> must start and end with /` and hint `for example --base /aula/` (lines 433-435), a rule of the `aula build` command. The reason holds because `aula-runtime` parses that command (`crates/aula-runtime/src/command/read.rs:194`) and prints its diagnostics, while aula-site is the static site generator with no I/O."
+    }
+  ]
+}
