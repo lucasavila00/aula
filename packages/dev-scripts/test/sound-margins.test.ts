@@ -75,10 +75,18 @@ const SAID = {
     sayOf`La tasa sube.`,
   ],
 } as const satisfies Record<NarrationLanguage, readonly unknown[]>;
-/** The sentence that the program speaks for the heading of the chapter of the moves. */
-const HEADING = "Banks.";
+/** The heading of the chapter of the moves. */
+const HEADING = {
+  en: sayOf`Banks`,
+  "pt-BR": sayOf`Bancos`,
+  es: sayOf`Bancos`,
+} as const satisfies Record<NarrationLanguage, unknown>;
 /** The first sentence of the cues with a wait. */
-const BEFORE = "It runs.";
+const BEFORE = {
+  en: "It runs.",
+  "pt-BR": "Tudo funciona.",
+  es: "Todo funciona.",
+} as const satisfies Record<NarrationLanguage, string>;
 
 /** The samples a second of the sound of a video. */
 const RATE = 48_000;
@@ -157,7 +165,12 @@ const speeches = new Map<NarrationLanguage, Promise<Speak>>();
 
 /** The speech of all the sentences of this file in `language`. The first test that needs it runs the build. */
 function speechOf(language: NarrationLanguage): Promise<Speak> {
-  const texts = [HEADING, BEFORE, ...SENTENCES[language], ...SAID[language].map(({ plain }) => plain)];
+  const texts = [
+    `${HEADING[language].plain}.`,
+    BEFORE[language],
+    ...SENTENCES[language],
+    ...SAID[language].map(({ plain }) => plain),
+  ];
   const made =
     speeches.get(language) ??
     programSpeech(
@@ -211,7 +224,7 @@ test(
   async () => {
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
-    const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf([BEFORE, second]));
+    const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf([BEFORE.en, second]));
     const speak = await speechOf("en");
     const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(cue, speak)] }));
     for (const narrated of narratedChapters(await Promise.all(said))) {
@@ -258,7 +271,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     await using _lazies = Lazy.scope();
     const chapter = AulaChapter({
       id: "banks",
-      heading: say`Banks`,
+      heading: HEADING[language].item,
       metaphor: "a vault",
       ambientMotion: "off",
       timeline: () => [

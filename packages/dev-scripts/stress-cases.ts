@@ -320,7 +320,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [3, 6, 12],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`Axes and bars`, () => {
+      one(say`Bars and axes`, () => {
         const values = (k: number): number[] =>
           Array.from({ length: n }, (_, i) => 1 + Math.abs(Math.sin(i * 0.3 + k)) * 8);
         const axes = m
