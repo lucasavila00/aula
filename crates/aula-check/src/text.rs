@@ -1,65 +1,19 @@
-//! The texts of a check: a note, and the view of `aula timeline`.
+//! The view of `aula timeline`.
 
 use crate::numbers::duration_text;
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::unclear::{Source, UnclearKind, to_copy};
 use aula_timing::pace::{Pace, PaceStretch};
 
-use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength, WordNote};
+use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength};
 
-/// The fix of a note.
-const NOTE_FIX: &str = "correct the sounds, and give them with pronounce or in the video lexicon";
-
-/// The code of a note: its kind.
-fn note_kind_name(kind: UnclearKind) -> &'static str {
-    match kind {
-        UnclearKind::Unknown => "unknown",
-        UnclearKind::Unsure => "unsure",
-    }
-}
-
-/// The message of a note: the word, why its reading is not clear, and the line with the sounds that the voice gives it. A
-/// word of the title has no place, and only the video lexicon gives it a reading.
-fn note_message(note: &WordNote) -> String {
-    let why = match note.kind {
-        UnclearKind::Unknown => "aula does not know it, and guesses how it sounds",
-        UnclearKind::Unsure => "aula is not sure how it sounds here",
-    };
-    let source = if note.place.is_some() { Source::Say } else { Source::Title };
-    let line = note.ipa.as_ref().map(|ipa| format!(": {}", to_copy(source, &note.word, ipa)));
-    format!("{:?}: {why}{}", note.word, line.unwrap_or_default())
-}
-
-/// The line of a note as a finding of the severity `note`.
-fn note_text(note: &WordNote) -> String {
-    format!("note[{}]: {}", note_kind_name(note.kind), note_message(note))
-}
-
-/// The indent of a finding or a note under its item: the column of the text of the items.
+/// The indent of a finding under its item: the column of the text of the items.
 const UNDER: usize = 14;
 
-/// The entry of a note.
-fn note_entry(note: &WordNote) -> ReportEntry {
-    let place = note.place.as_ref();
-    let kind = note_kind_name(note.kind);
-    ReportEntry {
-        file: place.map(|at| at.file.clone()),
-        line: place.map_or(0, |at| at.line),
-        col: 0,
-        text: note_text(note),
-        code: Some(kind.to_string()),
-        fix: Some(NOTE_FIX.to_string()),
-    }
-}
-
-/// The entries of `findings`, then those of `notes`.
-pub(crate) fn entries<'a>(
-    findings: impl IntoIterator<Item = &'a Diagnostic>,
-    notes: impl IntoIterator<Item = &'a WordNote>,
-) -> Vec<ReportEntry> {
-    findings.into_iter().map(ReportEntry::from).chain(notes.into_iter().map(note_entry)).collect()
+/// The entries of `findings`.
+fn entries<'a>(findings: impl IntoIterator<Item = &'a Diagnostic>) -> Vec<ReportEntry> {
+    findings.into_iter().map(ReportEntry::from).collect()
 }
 
 /// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
@@ -110,7 +64,7 @@ fn card_row(text: &str, card: CheckedCard, timed: bool) -> String {
 
 /// The view of one chapter: `## name`, its metaphor, its ambient motion (not for an intro that is only the title), the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
-/// findings and notes of the chapter, the row of its card, and each item with its findings and notes under it. A
+/// findings of the chapter, the row of its card, and each item with its findings under it. A
 /// chapter that did not load has only its `##` line and its findings.
 fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let mut lines = vec![format!("## {}", c.name)];
@@ -126,7 +80,7 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     }
     // A chapter that did not load names no file.
     let under = Under { indent: UNDER, file: loaded.then_some(&c.file), line: None };
-    lines.extend(printer.lines(&entries(&c.findings, &c.notes), under, None));
+    lines.extend(printer.lines(&entries(&c.findings), under, None));
     if loaded {
         // The targets of a line have only the items of their paragraphs.
         if let Some(card) = c.card.filter(|_| c.line.is_none()) {
@@ -135,7 +89,7 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
         for item in &c.items {
             lines.extend(item_lines(item));
             let under = Under { line: Some(item.line), ..under };
-            lines.extend(printer.lines(&entries(&item.findings, &item.unclear), under, None));
+            lines.extend(printer.lines(&entries(&item.findings), under, None));
         }
     }
     format!("{}\n", lines.join("\n"))
@@ -220,16 +174,16 @@ fn loaded(c: &ChapterCheck) -> bool {
     !c.file.is_empty() || !c.items.is_empty()
 }
 
-/// `aula timeline`: the title with the findings and notes of the video, then each
+/// `aula timeline`: the title with the findings of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
 /// when the video has more than one timed chapter, the length of the video, and `count_line`. With no timing or with
 /// only one paragraph, there is no pace. `types` are the findings of the types of the command: they are first.
 pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: &str) -> String {
     let mut printer = Printer::default();
-    let mut head = printer.lines(&entries(types, []), Under::default(), None);
+    let mut head = printer.lines(&entries(types), Under::default(), None);
     head.push(format!("# {}", v.title));
     let under = Under { indent: UNDER, ..Under::default() };
-    head.extend(printer.lines(&entries(&v.findings, &v.notes), under, None));
+    head.extend(printer.lines(&entries(&v.findings), under, None));
     let mut out = format!("{}\n", head.join("\n"));
     let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none() && !title_only(c);
     for c in &v.chapters {

@@ -164,7 +164,6 @@ The first command starts the background process. It ends 10 minutes after the la
 - The three aula packages have different versions: each command stops with `version-mismatch`. `--help` and `--version` still print.
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `build` report each warning as an error.
-- A note (a word with an unclear reading) is a finding with the severity `note`. It does not change the exit code.
 
 ## install
 
@@ -209,11 +208,11 @@ finance/
 - It checks each video of the project, or the one that `--video` names.
 - With `--video`, aula reads only the files of that video and its themes. The rules of the project read only these files, and say nothing about another file. A check with no `--video` reads all of them.
 - With `--video` and chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- After the findings of a video comes its count line: `<localId>: N errors, M warnings, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, N notes`.
-- A run that is not clean ends with a `next:` line. With an error, it says to fix the first error of each file, and gives the command that shows all the errors again: `aula check --video <id>` when one video has all of them, and `aula check` when they are of more videos or of the project. With only warnings or notes, it gives `aula timeline --video <id>` for the first video that has one. When only the project has warnings, there is no `next:` line.
+- After the findings of a video comes its count line: `<localId>: N errors, M warnings`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings`.
+- A run that is not clean ends with a `next:` line. With an error, it says to fix the first error of each file, and gives the command that shows all the errors again: `aula check --video <id>` when one video has all of them, and `aula check` when they are of more videos or of the project. With only warnings, it gives `aula timeline --video <id>` for the first video that has one. When only the project has warnings, there is no `next:` line.
 - An open move (a `show` with no function) is the error `show-open-move`, also in `build` and `export`. Use `timeline` and `preview` until each move has its function.
-- The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
-- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `localId` is that of the video of a finding or a note. A finding of the project has no `localId`. An error of a theme is a finding of the project. Assert on `code`, never on `message`.
+- The core has only error rules and the warning `sound-unclear` ([A sound that is not sure](./narration.md#a-sound-that-is-not-sure)). The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
+- `--json` gives one JSON object with `findings`, also when an error stops the check. `localId` is that of the video of a finding. A finding of the project has no `localId`. An error of a theme is a finding of the project. Assert on `code`, never on `message`.
 
 ## timeline
 
@@ -226,11 +225,11 @@ finance/
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
 - `Length: 4 min 52 s (intro 15 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
-- With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning, note or open move of another paragraph. `check` and `preview` do the same.
+- With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning or open move of another paragraph. `check` and `preview` do the same.
 - An error in a file that more than one chapter imports is one error, below the title of the video.
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `intro`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
-- An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
+- An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves`. The count line of `preview` is the same.
 - `--words` prints only the spoken words, to read the script as a story: each paragraph of each chapter. A line before each chapter gives its number and its heading: `--- 2. Words become times (card, not spoken) ---`. A card that the narrator speaks has only `(card)`. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
 
 ## preview
@@ -513,8 +512,7 @@ double-the-side.ts
        fix: start the paragraph first: paragraph()
 ```
 
-- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[unsure]: …`).
-- A note is a finding with the severity `note`.
+- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`.
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
 - Fix the first error first. A later error can come from it. A type error is above the others, also when it is a warning, and it often gives the cause.
@@ -576,7 +574,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
+| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 

@@ -170,6 +170,6 @@ test("each case draws at a small size with no diagnostic", { tags: "program", ti
   const ran = spawnSync(AULA, ["check"], { cwd: folder.path, encoding: "utf8" });
   expect({ code: ran.status, output: ran.stdout + ran.stderr }).toEqual({
     code: 0,
-    output: `${path.basename(folder.path)}: 1 video, 0 errors, 0 warnings, 0 notes\n`,
+    output: `${path.basename(folder.path)}: 1 video, 0 errors, 0 warnings\n`,
   });
 });

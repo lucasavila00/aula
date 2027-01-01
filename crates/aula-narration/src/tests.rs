@@ -94,15 +94,15 @@ impl Model {
     }
 }
 
-/// The unclear words of each cue of a video with one chapter, as the note of `aula check` gives them: `kind word`.
+/// The words of each chapter of `script` with a warning: `unknown word`, `unsure word` or `name word`.
 fn unclear(script: Script) -> Vec<Vec<String>> {
-    let line = |word: UnclearWord| {
-        let word = serde_json::to_value(word).unwrap();
-        let [kind, word] = ["kind", "word"].map(|key| word[key].as_str().unwrap());
-        format!("{kind} {word}")
+    let line = |UnclearWord { word, warning }: UnclearWord| {
+        assert_eq!((warning.is_error(), warning.code.as_deref()), (false, Some("sound-unclear")));
+        let kinds = [("unknown", "not know"), ("unsure", "not sure"), ("name", "be a name")];
+        let kind = kinds.iter().find(|(_, why)| warning.message.contains(why));
+        format!("{} {word}", kind.unwrap().0)
     };
-    let lines = |words: Vec<UnclearWord>| words.into_iter().map(line).collect();
-    script.unclear.into_iter().flatten().map(lines).collect()
+    script.unclear.into_iter().map(|words| words.into_iter().map(line).collect()).collect()
 }
 
 /// The parts of a `say`: `written=sounds|text|…`, where a part with a `=` is a `pronounce` word.
@@ -565,7 +565,7 @@ fn a_card_that_is_not_spoken_has_its_text_and_no_words_and_no_problem() {
         text["speakTitle"] = json!(false);
         text["speakHeadings"] = json!(false);
         let script = en.script(text);
-        assert_eq!(script.unclear.concat().concat(), []);
+        assert_eq!(script.unclear.concat(), []);
         let [title, heading, paragraph] = cues(script);
         for card in [title, heading] {
             assert_eq!(card.text, bad.replace("=ˈlɛd ˈpaɪps", "").replace('|', ""));
@@ -753,43 +753,6 @@ fn copied(line: &str) -> Option<(&str, &str)> {
 #[test]
 fn each_reading_of_an_error_can_be_copied() {
     for (language, sentence, lines) in [
-        // A first word that is a name or another word.
-        (
-            EN,
-            "Nice is a city in France.",
-            [r#"pronounce("Nice", { ipa: "ˈnaɪs" })"#, r#"pronounce("Nice", { ipa: "ˈniːs" })"#],
-        ),
-        (
-            EN,
-            "Polish-speaking people live here.",
-            [
-                r#"pronounce("Polish-speaking", { ipa: "ˈpɒlɪʃ ˈspiːkɪŋ" })"#,
-                r#"pronounce("Polish-speaking", { ipa: "ˈpəʊlɪʃ ˈspiːkɪŋ" })"#,
-            ],
-        ),
-        (
-            EN,
-            "Job's house fell.",
-            [
-                r#"pronounce("Job's", { ipa: "ˈdʒɒbz" })"#,
-                r#"pronounce("Job's", { ipa: "ˈdʒəʊbz" })"#,
-            ],
-        ),
-        (
-            ES,
-            "Lee llegó tarde.",
-            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
-        ),
-        (
-            ES,
-            "¿Lee llegó a las 3h00?",
-            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
-        ),
-        (
-            ES,
-            "Pete abrió |nginx=ˈentʃin ˈekis|.",
-            [r#"pronounce("Pete", { ipa: "ˈpete" })"#, r#"pronounce("Pete", { ipa: "ˈpit" })"#],
-        ),
         // A year or a quantity, a date, a short word, a product or a size.
         (
             EN,
@@ -912,7 +875,7 @@ fn each_reading_of_an_error_can_be_copied() {
         };
         let message = message.to_owned();
         assert_eq!(lines_of(&message), lines, "{sentence}");
-        let notes = unclear(found).pop().unwrap();
+        let warnings = unclear(found).pop().unwrap();
         for line in lines {
             let Some((word, sounds)) = copied(line) else {
                 // `write "duzentos mil"`
@@ -922,8 +885,8 @@ fn each_reading_of_an_error_can_be_copied() {
                 assert_eq!(errors(&found.texts[1]), [], "{line}");
                 continue;
             };
-            // The error says all about the word, so it has no note.
-            assert!(notes.iter().all(|note| !note.contains(word)), "{notes:?}");
+            // The error says all about the word, so it has no warning.
+            assert!(warnings.iter().all(|one| !one.contains(word)), "{warnings:?}");
             let given = format!("[{word}](/{sounds}/)");
             let found =
                 script("A", &[], &sentence.replacen(word, &format!("|{word}={sounds}|"), 1));
@@ -940,9 +903,80 @@ fn each_reading_of_an_error_can_be_copied() {
     }
 }
 
+/// A video with such a word has no error, and each of the two lines is a correct way to give the sounds.
+#[test]
+fn a_first_word_that_can_be_a_name_is_a_warning() {
+    for (language, sentence, [first, name]) in [
+        (
+            EN,
+            "Nice is a city in France.",
+            [r#"pronounce("Nice", { ipa: "ˈnaɪs" })"#, r#"pronounce("Nice", { ipa: "ˈniːs" })"#],
+        ),
+        (
+            EN,
+            "Polish-speaking people live here.",
+            [
+                r#"pronounce("Polish-speaking", { ipa: "ˈpɒlɪʃ ˈspiːkɪŋ" })"#,
+                r#"pronounce("Polish-speaking", { ipa: "ˈpəʊlɪʃ ˈspiːkɪŋ" })"#,
+            ],
+        ),
+        (
+            EN,
+            "Job's house fell.",
+            [
+                r#"pronounce("Job's", { ipa: "ˈdʒɒbz" })"#,
+                r#"pronounce("Job's", { ipa: "ˈdʒəʊbz" })"#,
+            ],
+        ),
+        (
+            ES,
+            "Lee llegó tarde.",
+            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
+        ),
+        (
+            ES,
+            "¿Lee llegó a las 3h00?",
+            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
+        ),
+        (
+            ES,
+            "Pete abrió |nginx=ˈentʃin ˈekis|.",
+            [r#"pronounce("Pete", { ipa: "ˈpete" })"#, r#"pronounce("Pete", { ipa: "ˈpit" })"#],
+        ),
+    ] {
+        let model = Model::of(language);
+        let (word, _) = copied(first).unwrap();
+        let script = model.script(video("A", &[], "A", &["Uno.", sentence]));
+        assert_eq!(errors(&script.texts[1]), []);
+        let warnings = script.unclear[1].iter().filter(|one| one.word == word);
+        let [UnclearWord { warning, .. }] = warnings.collect::<Vec<_>>()[..] else {
+            panic!("{sentence}: {:?}", script.unclear)
+        };
+        let message = format!(
+            "{word:?} is the first word, and can be a name: the voice of aula says {first}; the name is {name}"
+        );
+        assert_eq!((&warning.message, warning.location.as_ref().unwrap().line), (&message, 6));
+        for line in [first, name] {
+            let (_, sounds) = copied(line).unwrap();
+            let given = sentence.replacen(word, &format!("|{word}={sounds}|"), 1);
+            let script = model.script(video("A", &[], "A", &["Uno.", &given]));
+            assert_eq!(errors(&script.texts[1]), [], "{line}");
+            assert!(script.unclear[1].iter().all(|one| one.word != word), "{line}");
+        }
+        // The title gives the lines of the video lexicon.
+        let script = model.script(video("Lee abre.", &[], "A", &[]));
+        if matches!(language, ES) {
+            let [one] = &script.unclear[0][..] else { panic!("{:?}", script.unclear) };
+            assert!(
+                one.warning.message.contains(r#"says "Lee": { ipa: "ˈlee" }; the name is "Lee""#)
+            );
+        }
+    }
+}
+
 /// The capital letter of these first words hides nothing.
 #[test]
-fn a_first_word_with_one_reading_is_no_error() {
+fn a_first_word_with_one_reading_has_no_warning() {
     for (language, text) in [
         (
             EN,
@@ -963,6 +997,8 @@ fn a_first_word_with_one_reading_is_no_error() {
         let says: Vec<_> = text.split(" / ").collect();
         let script = Model::of(language).script(video("A", &[], "A", &says));
         assert_eq!(errors(&script.texts[1]), []);
+        let found = unclear(script).concat();
+        assert!(found.iter().all(|one| !one.starts_with("name")), "{found:?}");
     }
 }
 
@@ -1017,9 +1053,9 @@ fn an_unclear_word_has_its_kind() {
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
 }
 
-/// The author copies the line of a note, in a `say` or in the lexicon, and the word has no note.
+/// The author copies the line of a warning, in a `say` or in the lexicon, and the word has no warning.
 #[test]
-fn the_sounds_of_a_note_can_be_copied() {
+fn the_sounds_of_a_warning_can_be_copied() {
     for (language, text, sounds) in [
         // The G2P guesses only a part of "Vrelkin.js", and the line has all the sounds. The `'s` is not a part of the word.
         (
@@ -1039,22 +1075,26 @@ fn the_sounds_of_a_note_can_be_copied() {
         ),
     ] {
         let model = Model::of(language);
-        let notes = |lexicon: &[(&str, &str)], text: &str| {
+        let found = |lexicon: &[(&str, &str)], text: &str| {
             let says: Vec<_> = text.split(" / ").collect();
             let script = model.script(video("A", lexicon, "A", &says));
             assert_eq!(errors(&script.texts[1]), []);
-            let words = script.unclear.concat().concat().into_iter();
-            words.map(|one| (one.word, one.ipa.unwrap())).collect::<Vec<_>>()
+            let sounds = |one: &UnclearWord| {
+                let (_, line) = one.warning.message.split_once("sounds").unwrap();
+                let (word, sounds) = copied(line.split_once(": ").unwrap().1).unwrap();
+                (word.to_owned(), sounds.to_owned())
+            };
+            script.unclear.concat().iter().map(sounds).collect::<Vec<_>>()
         };
         let all = sounds.map(|(word, sounds)| (word.to_owned(), sounds.to_owned()));
-        assert_eq!(notes(&[], text), all);
+        assert_eq!(found(&[], text), all);
         for (at, (word, ipa)) in sounds.into_iter().enumerate() {
             assert_eq!(copied(&to_copy(Source::Say, word, ipa)), Some((word, ipa)));
             assert_eq!(copied(&to_copy(Source::Title, word, ipa)), Some((word, ipa)));
             let other = [all[1 - at].clone()];
             let given = text.replacen(word, &format!("|{word}={ipa}|"), 1);
-            assert_eq!(notes(&[], &given), other);
-            assert_eq!(notes(&[(word, ipa)], text), other);
+            assert_eq!(found(&[], &given), other);
+            assert_eq!(found(&[(word, ipa)], text), other);
         }
     }
 }
@@ -1069,10 +1109,10 @@ fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
     // Only the use with no `pronounce`.
     let says =
         ["|Manim=ˈmæn ˈɪm| has |Vrelkin=ˈvɹɛl ˈkɪn| and 4 |GB=ˈɡɪɡəˌbaɪts|.", "Then Vrelkin."];
-    assert_eq!(found(&[], &says), ["unknown Vrelkin", "unknown GB", "unknown Vrelkin"]);
+    assert_eq!(found(&[], &says), ["unknown Vrelkin", "unknown GB, unknown Vrelkin"]);
     let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts")];
     let says = ["Vrelkin's GB and Lottie, with (Vrelkin)."];
-    assert_eq!(found(&lexicon, &says), ["", "", ""]);
+    assert_eq!(found(&lexicon, &says), ["", ""]);
 }
 
 #[test]

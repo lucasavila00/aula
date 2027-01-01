@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use aula_contract::{ItemKind, NarrationLanguage, ThemeCaptions};
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::Diagnostic;
 use aula_narration::script::ScriptCue;
-use aula_narration::unclear::{UnclearKind, UnclearWord};
+use aula_narration::unclear::UnclearWord;
 use aula_timing::ChapterText;
 use aula_timing::pace::Pace;
 use aula_timing::timeline::{ChapterClip, ChapterTimeline};
@@ -84,13 +84,13 @@ pub(crate) struct CheckOptions {
     pub script: Vec<Vec<ScriptCue>>,
     /// The chapters of the script that are checked: all when none.
     pub scope: Option<Vec<u32>>,
-    /// The words of each cue whose reading is not clear.
-    pub unclear: Vec<Vec<Vec<UnclearWord>>>,
+    /// The words of each chapter of the script whose sounds can be wrong: each use.
+    pub unclear: Vec<Vec<UnclearWord>>,
     /// Adds the error `show-open-move` for each open move.
     pub open_moves_are_errors: bool,
 }
 
-/// The model of a check. `findings` and `notes` are those that no chapter owns. It has no count: `run::Report` counts what it
+/// The model of a check. `findings` are those that no chapter owns. It has no count: `run::Report` counts what it
 /// has.
 #[derive(Clone, Debug)]
 pub struct CheckedVideo {
@@ -100,8 +100,6 @@ pub struct CheckedVideo {
     pub title: String,
     /// The findings of the video.
     pub findings: Vec<Diagnostic>,
-    /// The notes of the video.
-    pub notes: Vec<WordNote>,
     /// The chapters of the targets.
     pub chapters: Vec<ChapterCheck>,
     /// The pace of the video.
@@ -118,7 +116,6 @@ impl CheckedVideo {
             local_id,
             title: String::new(),
             findings,
-            notes: vec![],
             chapters: vec![],
             video: None,
             length: None,
@@ -145,7 +142,7 @@ pub struct CheckedCard {
     pub spoken: bool,
 }
 
-/// A chapter of the model, with the findings and the notes that no item owns.
+/// A chapter of the model, with the findings that no item owns.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
@@ -171,8 +168,6 @@ pub struct ChapterCheck {
     pub seconds: Option<f64>,
     /// Its findings.
     pub findings: Vec<Diagnostic>,
-    /// Its notes.
-    pub notes: Vec<WordNote>,
     /// Its items.
     pub items: Vec<CheckedItem>,
     /// Its pace.
@@ -182,7 +177,7 @@ pub struct ChapterCheck {
     pub line: Option<u32>,
 }
 
-/// An item of a chapter, with the findings and the notes that it owns.
+/// An item of a chapter, with the findings that it owns.
 #[derive(Clone, Debug, Serialize)]
 pub struct CheckedItem {
     /// What it is.
@@ -209,8 +204,6 @@ pub struct CheckedItem {
     pub still: Option<String>,
     /// Its findings.
     pub findings: Vec<Diagnostic>,
-    /// The notes of its words.
-    pub unclear: Vec<WordNote>,
 }
 
 /// The clip of an `embed`.
@@ -220,22 +213,6 @@ pub struct ItemClip {
     pub path: String,
     /// Its length (`2.0 s`).
     pub length: String,
-}
-
-/// A word whose reading is not clear.
-#[derive(Clone, Debug, Serialize)]
-pub struct WordNote {
-    /// The word.
-    pub word: String,
-    /// Why it is not clear.
-    pub kind: UnclearKind,
-    /// The sounds that the voice gives it at its first use, in the standard IPA.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ipa: Option<String>,
-    /// How many times the narration has it.
-    pub uses: u32,
-    /// Its first use: none for the title.
-    pub place: Option<Location>,
 }
 
 /// A check of videos.

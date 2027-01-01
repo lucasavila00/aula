@@ -511,8 +511,8 @@ test(
               fix: give a voice that speaks en: aula/george, or a voice of a speech server
         1:142 error[voice-unknown]: theme.narration.prebuiltVoices: aula has no voice "aula/nobody"
         1:142 error[voice-language]: theme.narration.prebuiltVoices: "aula/dora-pt" speaks pt-BR, and the project is in en
-      one-frame-streak: 4 errors, 0 warnings, 0 notes
-      project: 1 video, 4 errors, 0 warnings, 0 notes
+      one-frame-streak: 4 errors, 0 warnings
+      project: 1 video, 4 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one-frame-streak
 
       # build
@@ -543,14 +543,14 @@ test(
         fix: give aula/george, or ask the person who runs the install to add the server of the voice to speechServers
 
       # build, with a server
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       aula.json
         1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
               fix: give a voice that speaks en: aula/george, acme/maeve
         1:142 error[voice-not-on-server]: theme.narration.prebuiltVoices: the server of --speech-server does not have the voice "acme/nobody"
 
       # export, with a server
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       aula.json
         1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
               fix: give a voice that speaks en: aula/george, acme/maeve
@@ -572,7 +572,7 @@ test(
       error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
 
       # export --narrator
-      project: 1 video, 0 errors, 0 warnings, 0 notes
+      project: 1 video, 0 errors, 0 warnings
       error[voice-language]: --narrator: "acme/lia" speaks pt-BR, and the project is in en
       fix: give a voice that speaks en: aula/george, acme/maeve
       "
@@ -661,17 +661,17 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
   await server[Symbol.asyncDispose]();
   errors.push(said(await made.export(made.url)));
   expect(errors.join("\n").replaceAll(server.url, "<server>")).toMatchInlineSnapshot(`
-    "project: 1 video, 0 errors, 0 warnings, 0 notes
+    "project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: HTTP 404
     fix: ask for a new URL, then run the command again
     exit 1
@@ -680,7 +680,7 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     fix: give the whole URL of the speech server, with http:// or https://
     exit 1
 
-    project: 1 video, 0 errors, 0 warnings, 0 notes
+    project: 1 video, 0 errors, 0 warnings
     error[speech-server]: the speech server gave no list of its voices: error sending request for url (<server>/…/voices): client error (Connect): tcp connect error: Connection refused (os error 111)
     fix: correct the speech server, or ask the person who runs it, then run the command again
     exit 1

@@ -123,7 +123,7 @@ test(
     const done = await made.export();
     expect({ ...done, files: [...done.files.keys()] }).toEqual({
       code: 0,
-      stdout: `project: 1 video, 0 errors, 0 warnings, 0 notes\n<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`,
+      stdout: `project: 1 video, 0 errors, 0 warnings\n<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`,
       stderr: "",
       files: ["a.mp4"],
     });
@@ -351,7 +351,7 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
   await using made = await endless();
   const { at, env, started } = made;
   const cwd = await projectIn(at("project"), "short");
-  const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 notes" });
+  const { child, ended } = await startAula(["export", at("a.mp4"), "--video", SHORT], { cwd, env, text: "0 warnings" });
   // Two encode at the same time on a computer with two cores. With more cores, a third one can come.
   await expect.poll(async () => (await started()).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   child.kill("SIGINT");
@@ -373,7 +373,7 @@ test("an export with no end stops no other command, also when the process uses a
     "\nReflect.set(globalThis, 'held', new Uint8Array(1e9).fill(1));\n",
   );
   const args = ["export", at("a.mp4"), "--video", SHORT, "--resolution", "720"];
-  await startAula(args, { cwd: large, env, text: "0 notes" });
+  await startAula(args, { cwd: large, env, text: "0 warnings" });
   await expect.poll(started, { timeout: 5000 }).not.toEqual([]);
   expect((await run(other, "check")).code).toBe(0);
 });

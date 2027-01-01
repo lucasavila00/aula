@@ -12,9 +12,9 @@ errors/bad-heading.ts
        fix: give all the sounds of the word in the International Phonetic Alphabet: { ipa: "…" }
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
-  5 note[unsure]: "lead": aula is not sure how it sounds here: pronounce("lead", { ipa: "ˈlɛd" })
-    fix: correct the sounds, and give them with pronounce or in the video lexicon
-  5 note[unknown]: "GB": aula does not know it, and guesses how it sounds: pronounce("GB", { ipa: "ˌdʒiːˈbiː" })
+  5:12 warning[sound-unclear]: "lead": aula is not sure how it sounds here: pronounce("lead", { ipa: "ˈlɛd" })
+       fix: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon
+  5:12 warning[sound-unclear]: "GB": aula does not know it, and guesses how it sounds: pronounce("GB", { ipa: "ˌdʒiːˈbiː" })
 errors/picture-as-clip.ts
   10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound
         fix: a picture goes with a sound: embed`note`(sound, { image: picture })
@@ -26,7 +26,7 @@ errors/silent-paragraph.ts
        fix: give the say items words that the narrator can say
   8:68 error[say-unclear]: "Ca2+" is not clear: it is not a form that aula reads aloud
        fix: write the words that a person says; or keep it in the captions with pronounce("Ca2+", { ipa: "…" })
-errors: 9 errors, 0 warnings, 2 notes
+errors: 9 errors, 2 warnings
 move-errors/not-finite.ts
   12:15 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
@@ -50,53 +50,53 @@ move-errors/broken-picture.ts
 move-errors/gone-picture.ts
   16:15 error[asset-missing]: m.Image: no file "move-errors/gone.png"
         fix: add the file, or correct the path of its import
-move-errors: 9 errors, 0 warnings, 0 notes
+move-errors: 9 errors, 0 warnings
 unloaded/good.ts
   13:9 warning[fixture-good-ran]: the good chapter ran
 unloaded/broken.ts
   10:11 error[type-error]: m.Nothing is not a function
-unloaded: 1 error, 1 warning, 0 notes
+unloaded: 1 error, 1 warning
+notes/words.ts
+  12:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+  17:5 warning[sound-unclear]: "GB": aula does not know it, and guesses how it sounds: pronounce("GB", { ipa: "ˌdʒiːˈbiː" })
 notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
-notes/words.ts
-  10 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
-  16 note[unknown]: "GB": aula does not know it, and guesses how it sounds: pronounce("GB", { ipa: "ˌdʒiːˈbiː" })
-notes: 1 error, 0 warnings, 2 notes
+notes: 1 error, 2 warnings
 ambient-motion/none.ts
   6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
        fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ …, ambientMotion: "breathe" }); see Ambient motion in the Chapters page
-ambient-motion: 1 error, 0 warnings, 0 notes
+ambient-motion: 1 error, 0 warnings
 held-picture/held.ts
   5:12 warning[test-clock]: the chapter speaks 24 words
   9:5 warning[test-clock]: 22 words in 10 s, word times true, says at 2.5 7.7 12.1
   13:5 warning[test-clock]: the move runs 1.3 s, 1.0 s in Manim
-held-picture: 0 errors, 3 warnings, 0 notes
+held-picture: 0 errors, 3 warnings
 aula.json
   87:20 error[voice-language]: theme.narration.narrator: "aula/dora-pt" speaks pt-BR, and the project is in en
         fix: give a voice that speaks en: aula/george, or a voice of a speech server
-voice-language: 1 error, 0 warnings, 0 notes
+voice-language: 1 error, 0 warnings
 aula.json
   95:20 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
         fix: give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]
-bad-font: 1 error, 0 warnings, 0 notes
+bad-font: 1 error, 0 warnings
 aula.json
   103:20 error[title-no-spoken]: the title "…" has no spoken words
          fix: give the title words that the narrator can say
-bad-title: 1 error, 0 warnings, 0 notes
+bad-title: 1 error, 0 warnings
 aula.json
   110:20 error[lexicon-key]: lexicon: the key "two words" is not one word
          fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
 bad-lexicon/thumbnail.ts
   4:16 error[drawing-invalid]: the function of the drawing does not give an object of m
        fix: write `export default AulaDrawing((theme) => m.Circle())`: its function gives one object of m, and m.VGroup(a, b) for more
-bad-lexicon: 2 errors, 0 warnings, 0 notes
+bad-lexicon: 2 errors, 0 warnings
 open/move.ts
   8:52 error[show-open-move]: show: the move "a square fades in" has no animation yet
        fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
-open: 1 error, 0 warnings, 0 notes
+open: 1 error, 0 warnings
 bad-rule/theme.ts
   1 error[api-error]: theme.rules: unknown rule id "no-such-rule"
     fix: give a rule in the theme, or correct the id
-findings: 13 videos, 28 errors, 4 warnings, 4 notes
+findings: 13 videos, 28 errors, 8 warnings
 next: fix the first error of each file, then run aula check
 exit 1

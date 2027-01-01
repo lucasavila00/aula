@@ -20,8 +20,8 @@
 //!
 //! | Module | Why it is here |
 //! | --- | --- |
-//! | `script` | What a video says: the text that the project gives (`script::VideoText`), its paragraphs with their readings (`script::ScriptCue`), and the problems of the text: for example, a first word of a sentence that has two readings |
-//! | `unclear` | The doubts of the two steps before the voice: the one error for a text that is not clear, the words whose reading can be wrong, and the line with a reading that an author can copy |
+//! | `script` | What a video says: the text that the project gives (`script::VideoText`), its paragraphs with their readings (`script::ScriptCue`), and the problems of the text |
+//! | `unclear` | The doubts of the two steps before the voice ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)): the error for a text that is not clear, the warning for a word whose sounds can be wrong, and the line with a reading that an author can copy |
 //! | `speech` | The speech and the time of one sentence, with the place of each word in it ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)), and the speech in the sound that a server gave |
 //! | `cue` | The sentences of a paragraph one after the other, with their pauses |
 //! | `stored` | The key, the bytes and the time of a stored speech. The `aula` program and the build server of aula-cloud find the same file |

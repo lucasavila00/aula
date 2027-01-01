@@ -72,7 +72,7 @@ Pace: 120 words a minute (18 words in 9.0 s of narration)
   Waits: 0 (0.0 s)
 
 Length: 14.6 s (intro 2.0 s)
-two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
+two-columns: 0 errors, 0 warnings, 0 open moves
 `,
       stderr: "",
     });
@@ -132,8 +132,8 @@ test(
   5:12 warning[layout-frame]: out of the safe area: dot 4
   5:12 warning[layout-frame]: out of the safe area: dot 5
 … 1 more layout-frame: aula check --video one --json gives all
-one: 0 errors, 6 warnings, 0 notes
-${path.basename(folder)}: 1 video, 0 errors, 6 warnings, 0 notes
+one: 0 errors, 6 warnings
+${path.basename(folder)}: 1 video, 0 errors, 6 warnings
 next: aula timeline --video one
 `,
         stderr: "",

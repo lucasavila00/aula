@@ -106,8 +106,8 @@ pub struct Script {
     /// The problems of each chapter, the intro first.
     #[ts(type = "Array<Array<Diagnostic>>")]
     pub texts: Vec<Vec<Diagnostic>>,
-    /// The words of each cue whose reading is not clear, by chapter.
-    pub unclear: Vec<Vec<Vec<UnclearWord>>>,
+    /// The words of each chapter whose sounds can be wrong: each use.
+    pub unclear: Vec<Vec<UnclearWord>>,
 }
 
 /// One cue of the script.
@@ -320,8 +320,8 @@ pub struct ChapterScript {
     lexicon: Vec<Diagnostic>,
     texts: Vec<Read>,
     problems: Vec<Diagnostic>,
-    /// The words of each text whose reading is not clear.
-    unclear: Vec<Vec<UnclearWord>>,
+    /// The words whose sounds can be wrong: each use.
+    unclear: Vec<UnclearWord>,
     /// [`ScriptCue::read_seconds`] of its card.
     read_seconds: f64,
 }
@@ -363,8 +363,8 @@ impl Read {
     }
 
     /// The error of each part of the text with no clear words, the error of each sentence of `line`, the cue of this text,
-    /// that is too long for one call of the voice ([`speech::over_limit`]) or whose first word has two readings, and the
-    /// words of the cue whose reading is not clear. A word with an error is not one of them.
+    /// that is too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose sounds can be
+    /// wrong. A word with an error is not one of them.
     fn listen(
         &self,
         line: &ScriptLine,
@@ -374,6 +374,7 @@ impl Read {
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
         let mut unread = vec![];
         let mut guesses = vec![];
+        let mut names = vec![];
         let mut unsaid = vec![];
         for sentence in line.sentence_words() {
             let start = sentence.start;
@@ -381,8 +382,10 @@ impl Read {
             // A sentence with an error has no sound.
             if errors.is_empty() {
                 let text = words[sentence].join(" ");
-                let problem = hear(&text, source, &mut guesses, reader).err();
-                unsaid.extend(problem.map(|problem| (start, problem)));
+                match hear(&text, &mut guesses, reader) {
+                    Ok(name) => names.extend(name.map(|two| (start, two))),
+                    Err(problem) => unsaid.push((start, problem)),
+                }
             }
             unread.extend(errors.into_iter().map(|(word, one)| (start + word, one)));
         }
@@ -391,8 +394,16 @@ impl Read {
         let problems = unread.into_iter().chain(unsaid);
         let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
         let front_end = reader.front_end;
-        let notes = unclear(&line.words, &guesses, front_end, |word| reader.sounds(word));
-        (problems.collect(), notes)
+        let mut doubts =
+            unclear(&line.words, &guesses, source, front_end, |word| reader.sounds(word));
+        let name = |(word, two)| (word, UnclearWord::name(&two, source, front_end));
+        doubts.extend(names.into_iter().map(name));
+        doubts.sort_by_key(|(word, _)| *word);
+        let doubts = doubts.into_iter().map(|(word, one)| {
+            let warning = one.warning.at_opt(self.place_of(word));
+            UnclearWord { warning, ..one }
+        });
+        (problems.collect(), doubts.collect())
     }
 
     /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
@@ -407,17 +418,17 @@ impl Read {
     }
 }
 
-/// Reads the sentence `text` and adds its guesses to `guesses`.
+/// Reads the sentence `text` and adds its guesses to `guesses`. Gives its first word when it has two readings: that word is not
+/// in `guesses`.
 ///
 /// # Errors
 ///
-/// The sentence is too long for one call of the voice, or its first word has two readings.
+/// The sentence is too long for one call of the voice.
 fn hear(
     text: &str,
-    source: Source,
     guesses: &mut Vec<Guess>,
     reader: &mut Reader<'_>,
-) -> Result<(), Diagnostic> {
+) -> Result<Option<TwoReadings>, Diagnostic> {
     let (reading, first) = reader.check(text)?;
     // The author writes the sounds of a written word. The words that aula says for a number are others.
     let first = first.filter(|one| text.contains(&one.word));
@@ -426,8 +437,7 @@ fn hear(
     };
     guesses.extend(reading.guesses.into_iter().skip_while(has));
     let long = speech::over_limit(text, &Tokens::of(&reading.phonemes).phonemes);
-    let two = |one: TwoReadings| unclear::of_word(&one, source, reader.front_end);
-    long.or_else(|| first.map(two)).map_or(Ok(()), Err)
+    long.map_or(Ok(first), Err)
 }
 
 impl SpokenParagraph {
@@ -835,7 +845,7 @@ impl SpokenChapter {
             let source = if i == 0 { of_card.source } else { Source::Say };
             let (long, words) = text.listen(&line, source, reader);
             problems.extend(long);
-            unclear.push(words);
+            unclear.extend(words);
         }
         ChapterScript { lexicon: vec![], texts, problems, unclear, read_seconds: 0.0 }
     }

@@ -145,15 +145,9 @@ A pause is `—`.
 
 ### A text that is not clear
 
-aula never chooses between two readings. A word or a form with more than one reading, and a text that aula cannot read, is the error `say-unclear` of each command that reads the text.
+A form with more than one meaning, and a text that aula cannot read, is the error `say-unclear` of each command that reads the text. No voice has words to speak for it.
 
 When aula knows the readings, the error gives a line for each one. Copy a line into the `say` as `${…}`:
-
-```text
-error[say-unclear]: "Lee" has 2 readings
-  1. pronounce("Lee", { ipa: "ˈlee" })
-  2. pronounce("Lee", { ipa: "ˈli" })
-```
 
 ```text
 error[say-unclear]: "200" has 2 readings
@@ -219,25 +213,6 @@ heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
 - A word in square brackets with `(/…/)` after it is an error in a `say` (`say-inline-form`).
-
-### The first word of a sentence
-
-Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one. So a name that is also another word has two readings there, and it is the error `say-unclear`:
-
-```text
-error[say-unclear]: "Lee" has 2 readings
-  1. pronounce("Lee", { ipa: "ˈlee" })
-  2. pronounce("Lee", { ipa: "ˈli" })
-```
-
-The second reading is that of the name. You can also write the sentence so that it does not start with this word.
-
-| Language | The name | The other word |
-| --- | --- | --- |
-| English | "Nice is a city in France." | "Nice work." |
-| Spanish | "Lee llegó tarde." | "Lee la página." |
-
-The rule is the same in each language. A sentence of one word is not checked.
 
 ### The video lexicon
 
@@ -311,20 +286,27 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 | `Docker` | `ˈdɒkə` | `ˈdɔker` | `ˈdokeɾ` |
 | `Nguyen` | `ˈwɪn` | `ˈwĩ` | `ˈwin` |
 
-### Words whose reading is not clear
+### A sound that is not sure
 
-`aula check` gives a note (not an error) for each such word, once per video:
+The voice always has sounds for a word, and they can be wrong. `aula check` gives the warning `sound-unclear` for such a word, one time for each video, at its first use:
 
-- **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
-- **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
+| The doubt | Example |
+| --- | --- |
+| The first word of a sentence can be a name or another word. Inside a sentence, a capital letter says that a word is a name. The first word always has one. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página." |
+| aula does not know the word, and guesses. About half of these guesses are wrong. | `Vrelkin` |
+| aula knows the word, and is not sure how it sounds in this sentence | `bondholders` |
 
-The note has the line with the sounds that the voice gives the word:
+The warning has the sounds that the voice of aula gives the word:
 
 ```text
-note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+12:5 warning[sound-unclear]: "Lee" is the first word, and can be a name: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
+24:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
 ```
 
-To remove a note, correct the sounds, and give them with `pronounce` or in the video lexicon.
+1. Listen to the sentence with [`aula speak`](./cli.md#speak).
+2. Copy the line when its sounds are right. Correct the sounds first when they are wrong. A word that always sounds the same goes in the video lexicon.
+
+A word with `pronounce`, or with sounds in a lexicon, has no warning, and each voice speaks these sounds. A voice of a speech server finds the sounds of each other word with its own model. So it can say right a word that aula says wrong, or the opposite.
 
 ## The music bed
 
