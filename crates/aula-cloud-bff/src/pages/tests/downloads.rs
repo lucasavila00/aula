@@ -134,12 +134,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let file = "Bonds, v1, Nova, 1080, 60, track";
     let request = format!("downloadRequested: {file}, finance");
     let href = format!("{DOWNLOADS}?download={id}");
-    let shown = json!([
-        said(&asked),
-        asked["href"],
-        asked["person"],
-        asked["platform"]
-    ]);
+    let shown = json!([action_of(&asked), asked["href"], asked["person"], asked["platform"]]);
     assert_eq!(shown, json!([request, href, ANA, "mcp"]));
 
     install.sql("UPDATE runs SET state = 'running', started_at = now(), step = 'mp4', percent = 40 WHERE state = 'queued'").await;
@@ -182,7 +177,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     });
     assert_eq!(install.files("").await[0]["state"], ready);
     let made = install.newest_action().await;
-    assert_eq!(said(&made), request);
+    assert_eq!(action_of(&made), request);
     let outcome = json!({ "kind": "made", "milliseconds": 125_000, "size": 84_000_000 });
     assert_eq!((&made["outcome"], &asked["outcome"]), (&outcome, &json!(null)));
 
@@ -195,7 +190,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(film.headers()["content-disposition"], "attachment; filename=\"bonds.mp4\"");
     assert_eq!(&to_bytes(film.into_body(), usize::MAX).await.unwrap()[..], b"the film");
     let downloaded = install.newest_action().await;
-    let shown = json!([said(&downloaded), downloaded["person"], downloaded["platform"]]);
+    let shown = json!([action_of(&downloaded), downloaded["person"], downloaded["platform"]]);
     let download = format!("fileDownloaded: {file}, finance");
     assert_eq!(shown, json!([download, BRUNO, "web"]));
 
@@ -400,7 +395,7 @@ async fn equal_requests_have_one_download() {
     assert_eq!(runs().await, 1);
     // The activity shows the five requests as one row, because they are the same action.
     let asked = install.newest_action().await;
-    let text = said(&asked);
+    let text = action_of(&asked);
     assert!(text.starts_with("downloadRequested: Bonds, "), "{text}");
     assert_eq!(asked["times"], 5);
 

@@ -588,7 +588,7 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
       agentSetups: "Formas de conectar",
     },
     wrong: {
-      count: "Digite um número inteiro de 1 a 1.000.000.",
+      count: "Digite um número inteiro de 1 a 1000000.",
       dollars: "Digite um valor de 0.01 a 1000000, com ponto decimal.",
       setups: "Escolha pelo menos uma forma, e cada uma só uma vez.",
     },
@@ -612,7 +612,6 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     fact: "{name}: {value}",
   },
   narrationUse: {
-    narration: "Narração",
     search: "Buscar frases",
     plan: "Seu plano",
     periods: { hour: "Última hora", day: "Último dia", week: "Última semana" },
@@ -630,6 +629,7 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     none: "Nenhuma frase ainda",
     results: { new: "Nova", cached: "Em cache", failed: "Falhou" },
     computer: "Computador",
+    run: "Execução {run}",
     hiddenProject: "Projeto oculto",
     time: "Hora",
     person: "Pessoa",
@@ -640,13 +640,12 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     cost: "Custo",
   },
   activity: {
-    activity: "Atividade",
     search: "Buscar atividade",
     whose: "Atividade de quem",
     views: { mine: "Minha", all: "Toda" },
     none: { mine: "Você ainda não tem atividade", all: "Nenhuma atividade ainda" },
     ofDay: "Atividade, {day}",
-    agentOf: "Agente de {person}",
+    agentOf: "O agente de {person}",
     times: "{count} vezes",
     did: {
       projectCreated: "criou o projeto {name}",
@@ -696,6 +695,7 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     made: "{did}: pronto em {time}, {size}",
     notMade: "{did}: o arquivo não foi feito",
     notMadeWhy: "{did}: {why}",
+    stoppedBy: "{person} parou a execução",
   },
   file: {
     captions: { track: "{file}", picture: "{file}, legendas na imagem", off: "{file}, sem legendas" },

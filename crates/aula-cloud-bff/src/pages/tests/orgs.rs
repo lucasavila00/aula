@@ -891,7 +891,7 @@ async fn members(install: &Install, org: &str) -> Vec<String> {
 async fn done(install: &Install) -> Vec<String> {
     let (_, props) = install.page("/acme/activity?view=all").await;
     let items = props["activity"]["items"].as_array().unwrap();
-    let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), said(row));
+    let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), action_of(row));
     items.iter().map(text).collect()
 }
 
@@ -965,7 +965,7 @@ async fn an_admin_adds_a_person_who_signed_in() {
 
     assert_eq!(
         done(&install).await,
-        ["added dora@example.com as Writer", "added carl@example.com as Admin"]
+        ["memberAdded: dora@example.com, writer", "memberAdded: carl@example.com, admin"]
             .map(|text| format!("{ANA} {text}"))
     );
 }
@@ -1053,8 +1053,8 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
 
     let done = done(install).await;
     for text in [
-        "carl@example.com left the organization".to_owned(),
-        format!("{ANA} removed dora@example.com from the organization"),
+        "carl@example.com memberLeft: ".to_owned(),
+        format!("{ANA} memberRemoved: dora@example.com"),
     ] {
         assert!(done.contains(&text), "{done:?}");
     }
@@ -1091,7 +1091,7 @@ async fn a_rename_of_an_organization_is_in_the_activity() {
     rename("videos", "Videos").await;
     let (_, props) = install.page_of("bruno", "/videos/activity?view=all").await;
     let items = props["activity"]["items"].as_array().unwrap();
-    let rows: Vec<_> = items.iter().map(|row| (&row["person"], said(row))).collect();
+    let rows: Vec<_> = items.iter().map(|row| (&row["person"], action_of(row))).collect();
     let who = &json!(ANA);
     assert_eq!(
         rows,

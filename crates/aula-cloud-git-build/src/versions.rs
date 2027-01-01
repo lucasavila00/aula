@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_git::Version;
+use aula_cloud_rules::Action;
 use aula_cloud_rules::publish::{DraftRefusal, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::{ChangeCounts, SiteFile};
-use aula_cloud_rules::{Action};
 use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current_site, open_comments};

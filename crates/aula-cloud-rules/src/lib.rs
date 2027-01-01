@@ -62,8 +62,8 @@ pub mod sites;
 
 pub use actions::{DoneBy, Platform};
 pub use activity::{
-    Action, Draft, FileOf, FileOptions, InstallAction, Makes, OnDraft, OnNarrationUrl, OnRun, OnTask, OnVideo,
-    SettingValue,
+    Action, Draft, FileOf, FileOptions, InstallAction, Makes, OnDraft, OnNarrationUrl, OnRun,
+    OnTask, OnVideo, SettingValue,
 };
 pub use drafts::DraftState;
 pub use names::one_line;

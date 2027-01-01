@@ -616,7 +616,6 @@ export const ENGLISH_CATALOG = {
     fact: "{name}: {value}",
   },
   narrationUse: {
-    narration: "Narration",
     search: "Search sentences",
     plan: "Your plan",
     periods: { hour: "Last hour", day: "Last day", week: "Last week" },
@@ -634,6 +633,7 @@ export const ENGLISH_CATALOG = {
     none: "No sentence yet",
     results: { new: "New", cached: "Cached", failed: "Failed" },
     computer: "Computer",
+    run: "Run {run}",
     hiddenProject: "Hidden project",
     time: "Time",
     person: "Person",
@@ -644,7 +644,6 @@ export const ENGLISH_CATALOG = {
     cost: "Cost",
   },
   activity: {
-    activity: "Activity",
     search: "Search activity",
     whose: "Whose activity",
     views: { mine: "Mine", all: "All" },
@@ -696,13 +695,14 @@ export const ENGLISH_CATALOG = {
     },
     // What a run makes.
     build: "build {id} (commit {commit})",
-    download: "download {id} (the MP4 of {file})",
+    download: "download {id} (MP4 of {file})",
     file: "the MP4 of {file}",
     run: "run {run}",
     // How a request for a file ended, after the sentence.
     made: "{did}: made in {time}, {size}",
     notMade: "{did}: it was not made",
     notMadeWhy: "{did}: {why}",
+    stoppedBy: "stopped by {person}",
   },
   // The MP4 file of a video: "Bonds, v12, George, 1080p, 60 fps, no captions".
   file: {

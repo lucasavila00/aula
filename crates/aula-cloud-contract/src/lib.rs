@@ -71,8 +71,8 @@ use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
-    Action, AgentSetup, DoneBy, DraftState, InstallAction, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
-    Visibility,
+    Action, AgentSetup, DoneBy, DraftState, InstallAction, InstallSetting, Platform, Right, Role,
+    RunState, SpeechResult, Visibility,
 };
 use aula_contract::{
     Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
@@ -2249,9 +2249,13 @@ data! {
     pub enum SpeechFrom {
         /// A narration URL.
         Computer,
-        /// A build. With code mode on, `Run 418` and the page of the run. With code mode off, the name and the page of the
-        /// project.
-        Build { name: String, href: String },
+        /// A build, for a person with code mode on: the number of its run, and the page of the run.
+        Run {
+            run: i64,
+            href: String,
+        },
+        /// A build, for a person with code mode off: the name and the page of its project.
+        Project { name: String, href: String },
         /// A build of an archived project that the person cannot read.
         Hidden,
     }

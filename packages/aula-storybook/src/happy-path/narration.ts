@@ -40,8 +40,8 @@ const voicesOf = (days: readonly DayCost[]): readonly VoiceCost[] => {
 
 const COMPUTER = { kind: "computer" } as const;
 const runAt = (run: number): SpeechCall["from"] => ({
-  kind: "build",
-  name: `Run ${String(run)}`,
+  kind: "run",
+  run,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/runs/{run}",
     params: { org: "acme", address: ADDRESS, run },
@@ -145,9 +145,9 @@ export const narrationPlain: NarrationProps = {
     items: narration.calls.items.map((call) => ({
       ...call,
       from:
-        call.from.kind !== "build"
+        call.from.kind !== "run"
           ? call.from
-          : { kind: "build", name: PROJECT_NAME, href: `/acme/projects/${ADDRESS}` },
+          : { kind: "project", name: PROJECT_NAME, href: `/acme/projects/${ADDRESS}` },
     })),
   },
 };

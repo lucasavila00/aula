@@ -3,11 +3,13 @@ import type { Capabilities } from "@beff/diy";
 import { Button, Combobox } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { PersonChoice, OrgSettingsProps, Right, Role, SetAutoJoin } from "./generated/contract.ts";
+import { Filled } from "./filled.tsx";
+import type { PersonChoice, OrgSettingsProps, Right, SetAutoJoin } from "./generated/contract.ts";
 import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
@@ -18,14 +20,6 @@ type OrgProps = {
   /** The address of the organization. */
   readonly org: string;
 };
-
-/** The choices of the role of each person who signs in, in the order of the select. */
-const JOINS = {
-  off: "Off",
-  reader: "As Reader",
-  writer: "As Writer",
-  admin: "As Admin",
-} as const satisfies Partial<Record<Role | "off", string>>;
 
 function General({
   capabilities,
@@ -56,15 +50,20 @@ function General({
 
 function EveryoneJoins({
   capabilities,
+  strings,
   org,
   role,
-}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly role: SetAutoJoin["role"] }) {
+}: OrgProps & {
+  readonly strings: CloudStrings;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly role: SetAutoJoin["role"];
+}) {
   const change = useAction(capabilities, "/{org}/actions/org/auto-join", { org });
   return (
-    <Part title="Everyone who signs in joins">
+    <Part title={strings.orgSettings.everyoneJoins}>
       <SaveSelect
-        label="Everyone who signs in joins"
-        items={JOINS}
+        label={strings.orgSettings.everyoneJoins}
+        items={strings.orgSettings.joins}
         value={role ?? "off"}
         pending={change.pending}
         onSave={(next) =>
@@ -92,7 +91,7 @@ function Owner({
   const [chosen, setChosen] = useState<PersonChoice | null | undefined>(null);
   const [asks, setAsks] = useState(false);
   return (
-    <Part title="Transfer the organization">
+    <Part title={strings.orgSettings.transfer}>
       <Combobox
         items={members}
         value={chosen}
@@ -100,9 +99,13 @@ function Owner({
         itemToStringLabel={({ email }: PersonChoice) => email}
         isItemEqualToValue={(one: PersonChoice, other: PersonChoice) => one.id === other.id}
       >
-        <Combobox.TriggerInput aria-label="New owner" placeholder="Email of a member" className="w-full" />
+        <Combobox.TriggerInput
+          aria-label={strings.orgSettings.newOwner}
+          placeholder={strings.orgSettings.emailOfMember}
+          className="w-full"
+        />
         <Combobox.Content>
-          <Combobox.Empty>No member found</Combobox.Empty>
+          <Combobox.Empty>{strings.orgSettings.noMember}</Combobox.Empty>
           <Combobox.List>
             {(member: PersonChoice) => (
               <Combobox.Item key={member.id} value={member}>
@@ -114,13 +117,13 @@ function Owner({
       </Combobox>
       <div>
         <Button variant="secondary-destructive" disabled={chosen == null} onClick={() => setAsks(true)}>
-          Transfer
+          {strings.orgSettings.transferButton}
         </Button>
       </div>
       <AskDialog
         strings={strings}
-        title={`Transfer ${name}?`}
-        action="Transfer"
+        title={fill(strings.orgSettings.transferTitle, { org: name })}
+        action={strings.orgSettings.transferButton}
         tone="destructive"
         pending={transfer.pending}
         open={asks}
@@ -129,8 +132,10 @@ function Owner({
           if (chosen != null) void transfer.submit({ person: chosen.id });
         }}
       >
-        <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin. Only the new
-        owner can transfer it back.
+        <Filled
+          text={strings.orgSettings.transferMeans}
+          parts={{ email: <span className="wrap-anywhere">{chosen?.email}</span> }}
+        />
       </AskDialog>
     </Part>
   );
@@ -150,23 +155,23 @@ function Leave({
   const leave = useAction(capabilities, "/{org}/actions/org/leave", { org });
   const [asks, setAsks] = useState(false);
   return (
-    <Part title="Leave the organization">
+    <Part title={strings.orgSettings.leave}>
       <div>
         <Button variant="secondary-destructive" onClick={() => setAsks(true)}>
-          Leave
+          {strings.orgSettings.leaveButton}
         </Button>
       </div>
       <AskDialog
         strings={strings}
-        title={`Leave ${name}?`}
-        action="Leave"
+        title={fill(strings.orgSettings.leaveTitle, { org: name })}
+        action={strings.orgSettings.leaveButton}
         tone="destructive"
         pending={leave.pending}
         open={asks}
         onOpenChange={setAsks}
         onConfirm={() => void leave.submit({})}
       >
-        Only an organization admin can bring you back.
+        {strings.orgSettings.leaveMeans}
       </AskDialog>
     </Part>
   );
@@ -192,7 +197,9 @@ export function OrgSettingsSections({
       {rights.includes("renameOrg") && (
         <General capabilities={capabilities} strings={strings} org={org} name={orgName} app={app} />
       )}
-      {autoJoin != null && <EveryoneJoins capabilities={capabilities} org={org} role={autoJoin.role} />}
+      {autoJoin != null && (
+        <EveryoneJoins capabilities={capabilities} strings={strings} org={org} role={autoJoin.role} />
+      )}
       {members != null && (
         <Owner capabilities={capabilities} strings={strings} org={org} name={orgName} members={members} />
       )}

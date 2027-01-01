@@ -138,7 +138,7 @@ function DownloadItem({
   const time = <LocalTime capabilities={capabilities} strings={strings} time={row.askedAt} />;
   const version = <Marked text={row.version} words={words} />;
   const options = <Marked text={row.options} words={words} />;
-  const person = <Marked text={actorOf(row)} words={words} />;
+  const person = <Marked text={actorOf(strings, row)} words={words} />;
   return (
     <Table.Row className="align-top">
       <Table.Cell className="wrap-anywhere">

@@ -227,8 +227,10 @@ export function videoRowLine(strings: CloudStrings, video: VideoChange): string 
 }
 
 /** Who did something: the person on a page, or the agent of the person with a tool. */
-export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
-  platform === "mcp" ? `${person}'s agent` : person;
+export const actorOf = (
+  { activity }: CloudStrings,
+  { person, platform }: { readonly person: string; readonly platform: Platform },
+): string => (platform === "mcp" ? fill(activity.agentOf, { person }) : person);
 
 /** The name of a level between a project and a page. */
 export function levelName({ projectTabs, versions }: CloudStrings, { of }: TopBarLevel): string {

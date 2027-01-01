@@ -462,15 +462,14 @@ async fn an_archived_project_refuses_only_new_work() {
     // The sentences of its builds stay. Only an admin gets the project and the run of them.
     let page = "/acme/projects/finance";
     let of_ana = [
-        ("finance".to_owned(), page.to_owned()),
-        (format!("Run {build}"), format!("{page}/runs/{build}")),
+        json!({ "kind": "project", "name": "finance", "href": page }),
+        json!({ "kind": "run", "run": build, "href": format!("{page}/runs/{build}") }),
     ];
-    for (code_mode, (name, href)) in [false, true].into_iter().zip(of_ana) {
+    for (code_mode, from) in [false, true].into_iter().zip(of_ana) {
         for person in ["ana", "bruno"] {
             install.turns_code_mode(person, code_mode).await;
         }
         let (_, all) = install.page_of("ana", "/acme/narration").await;
-        let from = json!({ "kind": "build", "name": name, "href": href });
         let calls = all["calls"]["items"].as_array().unwrap();
         assert_eq!((calls.len(), &calls[0]["from"], &calls[1]["from"]), (2, &from, &from));
         let (_, own) = install.page_of("bruno", "/acme/narration").await;

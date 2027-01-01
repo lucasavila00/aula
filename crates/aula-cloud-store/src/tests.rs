@@ -3,19 +3,17 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use crate::activity::Action;
 use crate::bucket::{Bucket, BucketKey, BucketPlace};
 use crate::config::Secrets;
 use crate::database::open;
-use crate::install_activity::InstallAction;
 use crate::settings::Settings;
 use crate::shared_config::SharedConfig;
 use crate::start::Refused;
 use crate::stored::SITES;
 use crate::{Failure, LONGEST, Store, open_database};
-use aula_cloud_rules::AgentSetup;
 use aula_cloud_rules::sites::ChangeCounts;
-use serde_json::json;
+use aula_cloud_rules::{Action, AgentSetup, InstallAction};
+use serde_json::{Value, json};
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
 use tokio::time::{sleep, timeout};
@@ -395,19 +393,14 @@ async fn the_activity_of_the_install_keeps_the_admins_that_it_named() {
     let actions = "SELECT action FROM install_activity ORDER BY id";
     let actions: Vec<Json<InstallAction>> =
         sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
-    let text = |Json(action): &Json<InstallAction>| {
-        let InstallAction::SettingChanged { setting, was, became } = action else {
-            panic!("{action:?}")
-        };
-        format!("{setting}: {was}, {became}")
-    };
+    let count = |value: u32| json!({ "kind": "count", "value": value });
     assert_eq!(
-        actions.iter().map(text).collect::<Vec<_>>(),
-        [
-            "Builds per hour: 30, 40",
-            "bruno@example.com is an install admin: off, on",
-            "bruno@example.com is an install admin: on, off",
-        ]
+        json!(actions.iter().map(|Json(action)| action).collect::<Vec<_>>()),
+        json!([
+            { "kind": "settingChanged", "setting": "buildsPerPersonPerHour", "was": count(30), "became": count(40) },
+            { "kind": "adminAdded", "email": "bruno@example.com" },
+            { "kind": "adminRemoved", "email": "bruno@example.com" },
+        ])
     );
     // Nobody knows when Ana signed in.
     let known = "SELECT count(signed_in_at) FROM people";
@@ -584,4 +577,70 @@ async fn the_git_build_server_waits_for_the_config_of_the_frontend_server() {
     assert!(timeout(Duration::from_millis(200), &mut changed).await.is_err());
     config("https://films.example.com").write(&database).await.unwrap();
     timeout(Duration::from_secs(5), changed).await.unwrap();
+}
+
+/// The rows before the file `0021_activity_as_data.sql`.
+#[tokio::test]
+async fn the_activity_becomes_data_and_keeps_its_rows() {
+    let databases = Databases::new().await;
+    let url = databases.url("063");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(20, &mut old).await.unwrap();
+    let commit = "3f2a9c1".to_owned() + &"0".repeat(33);
+    let rows = r#"
+        INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+        INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+        INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance');
+        INSERT INTO tasks (id, project, kind, key) OVERRIDING SYSTEM VALUE VALUES (122, 'p', 'build', 'b'), (123, 'p', 'download', 'd');
+        INSERT INTO builds (task, commit, subject) VALUES (122, '$COMMIT', 'Add loans');
+        INSERT INTO downloads (task, build, local_id, title, narrator, height, fps, captions)
+          VALUES (123, 122, 'bonds', 'Bonds, and loans', 'george', 1080, 60, 'off');
+        INSERT INTO activity (org, at, person, platform, action) VALUES
+          ('acme', now(), 'ana', 'web', '{"kind":"projectCreated","project":"p","name":"Finance"}'),
+          ('acme', now(), 'ana', 'web', '{"kind":"runStopped","run":456,"project":"p","projectName":"Finance","task":122,"title":"build 122 (commit 3f2a9c1)"}'),
+          ('acme', now(), 'ana', 'web', '{"kind":"fileDownloaded","project":"p","projectName":"Finance","task":123,"size":84000000,"title":"download 123 (MP4 of Bonds, and loans, Fix, again, George, 1080p, 60 fps, no captions)"}');
+        INSERT INTO install_activity (at, person, action) VALUES
+          (now(), 'ana', '{"kind":"settingChanged","setting":"Speech per day","was":"$10","became":"$12.5"}'),
+          (now(), 'ana', '{"kind":"settingChanged","setting":"Largest file in a push","was":"25 MB","became":"50 MB"}'),
+          (now(), 'ana', '{"kind":"settingChanged","setting":"People can make organizations","was":"off","became":"on"}'),
+          (now(), 'ana', '{"kind":"settingChanged","setting":"Ways to connect","was":"Claude, then Claude Team","became":"Claude Team"}'),
+          (now(), 'ana', '{"kind":"settingChanged","setting":"New people join","was":"Acme (acme)","became":"No organization"}'),
+          (now(), 'ana', '{"kind":"ownerChanged","org":"Acme","was":null,"became":"ana@example.com"}');
+    "#;
+    sqlx::raw_sql(AssertSqlSafe(rows.replace("$COMMIT", &commit))).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let actions = "SELECT action FROM activity ORDER BY id";
+    let actions: Vec<Json<Action>> =
+        sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
+    let options = json!({ "voice": "George", "height": 1080, "fps": 60, "captions": "off" });
+    assert_eq!(
+        json!(actions.iter().map(|Json(action)| action).collect::<Vec<_>>()),
+        json!([
+            { "kind": "projectCreated", "project": "p", "name": "Finance" },
+            { "kind": "runStopped", "run": 456, "project": "p", "projectName": "Finance", "task": 122,
+              "makes": { "kind": "build", "commit": commit } },
+            { "kind": "fileDownloaded", "project": "p", "projectName": "Finance", "task": 123, "size": 84_000_000,
+              "makes": { "kind": "download", "title": "Bonds, and loans", "version": "Fix, again", "options": options } },
+        ])
+    );
+    let actions = "SELECT action FROM install_activity ORDER BY id";
+    let actions: Vec<Json<InstallAction>> =
+        sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
+    let changed = |setting: &str, kind: &str, was: Value, became: Value| {
+        let [was, became] = [was, became].map(|value| json!({ "kind": kind, "value": value }));
+        json!({ "kind": "settingChanged", "setting": setting, "was": was, "became": became })
+    };
+    assert_eq!(
+        json!(actions.iter().map(|Json(action)| action).collect::<Vec<_>>()),
+        json!([
+            changed("speechDollarsPerPersonPerDay", "dollars", json!(10.0), json!(12.5)),
+            changed("maxFileMegabytes", "megabytes", json!(25), json!(50)),
+            changed("canCreateOrgs", "switch", json!(false), json!(true)),
+            changed("agentSetups", "setups", json!(["claude", "claudeTeam"]), json!(["claudeTeam"])),
+            { "kind": "autoJoinOrgChanged", "was": "Acme (acme)", "became": null },
+            { "kind": "ownerChanged", "org": "Acme", "was": null, "became": "ana@example.com" },
+        ])
+    );
 }

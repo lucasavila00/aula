@@ -2,12 +2,12 @@
 // text of each code. The refusals of a name and of an address are those of their fields (name-fields.tsx).
 import { fill, plural } from "aula-ui/ui-catalog";
 
-import { type DraftRefusal, INSTALL_SETTING_LABELS, type Refusal } from "./generated/contract.ts";
+import type { DraftRefusal, Refusal } from "./generated/contract.ts";
 import { dollars, shortTime } from "./page-texts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** Why the server refused a request. */
-export function textOfRefusal({ language, refused, roles, rights }: CloudStrings, why: Refusal): string {
+export function textOfRefusal({ language, panel, refused, roles, rights }: CloudStrings, why: Refusal): string {
   switch (why.code) {
     case "noRight":
       return fill(why.role === "owner" ? refused.noRightOfOwner : refused.noRight, {
@@ -21,7 +21,7 @@ export function textOfRefusal({ language, refused, roles, rights }: CloudStrings
         most: why.most.toLocaleString(language),
         email: why.email,
         again: shortTime(why.again),
-        setting: INSTALL_SETTING_LABELS[why.setting],
+        setting: panel.settings[why.setting],
       });
     case "speechLimit":
       return fill(refused.speechLimit, {
@@ -30,7 +30,7 @@ export function textOfRefusal({ language, refused, roles, rights }: CloudStrings
         email: why.email,
         used: dollars(why.used),
         again: shortTime(why.again),
-        setting: INSTALL_SETTING_LABELS[why.setting],
+        setting: panel.settings[why.setting],
       });
     default:
       return fill(refused[why.code], why);

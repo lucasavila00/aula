@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_rules::{Role};
+use aula_cloud_rules::Role;
 use aula_contract::typescript::using_contract;
 use aula_inertia::typescript::Declaration;
 

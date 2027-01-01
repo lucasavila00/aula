@@ -5,8 +5,7 @@
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    InstallActivityRow, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice,
-    Refusal,
+    InstallActivityRow, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice, Refusal,
 };
 use aula_cloud_rules::InstallAction;
 use aula_cloud_store::install_activity::record;

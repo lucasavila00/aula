@@ -187,7 +187,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
-| `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
+| `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-rules/src/activity.rs), serde JSON, with the names of the time of the action. |
 | `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a new name (`orgRenamed`) or a new address (`orgAddressChanged`) of the organization, a member who was added (`memberAdded`), was removed (`memberRemoved`) or who left (`memberLeft`), and a narration URL that was made or expired. Only old rows have the two actions of a narration URL. |
 
 A kind and its fields are never removed, because rows have them, and a new name of one needs a migration of the rows. An action that needs other data gets a new kind, such as `projectRenamedV2`.
@@ -476,7 +476,7 @@ One row for each change of a setting. A row is never deleted.
 | `id` | `BIGINT`, primary key | No | A higher id is a newer action. |
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The install admin who did it. |
-| `action` | `JSONB` | No | An [`InstallAction`](../../crates/aula-cloud-store/src/install_activity.rs), serde JSON. |
+| `action` | `JSONB` | No | An [`InstallAction`](../../crates/aula-cloud-rules/src/activity.rs), serde JSON. |
 
 ### `shared_config`
 

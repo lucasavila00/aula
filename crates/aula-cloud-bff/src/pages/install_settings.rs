@@ -5,7 +5,8 @@ use std::num::NonZeroU32;
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps, WrongSetting,
+    INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps,
+    WrongSetting,
 };
 use aula_cloud_rules::{InstallAction, InstallSetting, SettingValue};
 use aula_cloud_store::install_activity::record;
@@ -141,7 +142,9 @@ fn value_of(settings: &Settings, setting: InstallSetting) -> SettingValue {
     use SettingValue as Value;
     match setting {
         Of::BuildsPerPersonPerHour => Value::Count(settings.builds_per_person_per_hour.get()),
-        Of::GitTokensPerPersonPerHour => Value::Count(settings.git_tokens_per_person_per_hour.get()),
+        Of::GitTokensPerPersonPerHour => {
+            Value::Count(settings.git_tokens_per_person_per_hour.get())
+        }
         Of::McpToolCallsPerPersonPerHour => {
             Value::Count(settings.mcp_tool_calls_per_person_per_hour.get())
         }
@@ -158,7 +161,9 @@ fn value_of(settings: &Settings, setting: InstallSetting) -> SettingValue {
             Value::Dollars(settings.speech_dollars_per_person_per_week)
         }
         Of::MaxFileMegabytes => Value::Megabytes(settings.max_file_megabytes.get()),
-        Of::MaxProjectMediaMegabytes => Value::Megabytes(settings.max_project_media_megabytes.get()),
+        Of::MaxProjectMediaMegabytes => {
+            Value::Megabytes(settings.max_project_media_megabytes.get())
+        }
         Of::CanCreateOrgs => Value::Switch(settings.can_create_orgs),
         Of::CanAutoJoin => Value::Switch(settings.can_auto_join),
         Of::AgentSetups => Value::Setups(settings.agent_setups.clone()),

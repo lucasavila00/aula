@@ -4,8 +4,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type {
-  ActivityRow,
   InstallActivityProps,
+  InstallActivityRow,
   InstallOrgRow,
   InstallOrgsProps,
   InstallPeopleProps,
@@ -120,11 +120,9 @@ const people: InstallPeopleProps = {
   },
 };
 const NO_ROWS = { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null };
-const did = (person: string, time: string, text: string): ActivityRow => ({
+const did = (person: string, time: string, action: InstallActivityRow["action"]): InstallActivityRow => ({
   person,
-  platform: "web",
-  text: { before: text, link: null, after: "" },
-  times: 1,
+  action,
   time,
 });
 const activity: InstallActivityProps = {
@@ -132,10 +130,20 @@ const activity: InstallActivityProps = {
   head: { title: "Activity · Install Admin Panel · aula-cloud", description: null },
   activity: {
     items: [
-      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “Speech per day” from $10 to $12"),
-      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “People can make organizations” from off to on"),
-      did(ANA, "2026-12-21T18:02:00.000Z", `changed the setting “${CLARA} is an install admin” from on to off`),
-      did(ANA, "2026-12-21T12:40:00.000Z", `changed the setting “${BEN} is an install admin” from off to on`),
+      did(BEN, "2026-12-22T14:20:00.000Z", {
+        kind: "settingChanged",
+        setting: "speechDollarsPerPersonPerDay",
+        was: { kind: "dollars", value: 10 },
+        became: { kind: "dollars", value: 12 },
+      }),
+      did(BEN, "2026-12-22T14:20:00.000Z", {
+        kind: "settingChanged",
+        setting: "canCreateOrgs",
+        was: { kind: "switch", value: false },
+        became: { kind: "switch", value: true },
+      }),
+      did(ANA, "2026-12-21T18:02:00.000Z", { kind: "adminRemoved", email: CLARA }),
+      did(ANA, "2026-12-21T12:40:00.000Z", { kind: "adminAdded", email: BEN }),
     ],
     previousCursor: null,
     nextCursor: null,
@@ -170,15 +178,15 @@ const save =
 export const Settings: Story = { render: settingsWith() };
 /** The error is at the field, which has the focus. */
 export const SettingsWrongField: Story = {
-  render: settingsWith(refuses({ speechDollarsPerPersonPerDay: "Type an amount from 0.01 to 1,000,000." })),
+  render: settingsWith(refuses({ speechDollarsPerPersonPerDay: "dollars" })),
   play: save("ten"),
 };
 export const SettingsSaving: Story = { render: settingsWith(() => new Promise(() => {})), play: save("12") };
 export const SettingsRefused: Story = {
   render: settingsWith(
     refuses({
-      speechDollarsPerPersonPerDay: "Type an amount from 0.01 to 1,000,000.",
-      maxFileMegabytes: "Type a whole number from 1 to 1,000,000.",
+      speechDollarsPerPersonPerDay: "dollars",
+      maxFileMegabytes: "count",
     }),
   ),
   play: save("12"),

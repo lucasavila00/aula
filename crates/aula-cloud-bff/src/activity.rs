@@ -46,7 +46,9 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         Action::TaskRetried(on)
         | Action::DownloadRequested(on)
         | Action::FileDownloaded { on, .. } => (&on.project, Target::Task(TaskId::of(on.task))),
-        Action::RunStopped(on) | Action::RunMovedToTop(on) => (&on.of.project, Target::Run(RunId::of(on.run))),
+        Action::RunStopped(on) | Action::RunMovedToTop(on) => {
+            (&on.of.project, Target::Run(RunId::of(on.run)))
+        }
         Action::DraftRenamed { project, branch, .. }
         | Action::DraftCreated(Draft { project, branch, .. })
         | Action::DraftPushed(Draft { project, branch, .. })
@@ -202,10 +204,9 @@ impl Server {
         let took = download.started_at.zip(download.ended_at);
         Ok(match (download.why, download.made, took) {
             (Some(why), ..) => Some(DownloadOutcome::NotMade { why: code_mode.then_some(why) }),
-            (None, Some((size, _)), Some((start, end))) => Some(DownloadOutcome::Made {
-                milliseconds: (end - start).num_milliseconds(),
-                size,
-            }),
+            (None, Some((size, _)), Some((start, end))) => {
+                Some(DownloadOutcome::Made { milliseconds: (end - start).num_milliseconds(), size })
+            }
             _ => None,
         })
     }

@@ -1,17 +1,19 @@
 -- The web app writes the sentence of an action in the language of the person, so a row has data and no English text.
 
--- What a run makes: the commit of a build, or the video, the version and the options of a file. The name of the voice is in no
--- table, so it comes from the old text: `download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)`.
+-- What a run makes: the commit of a build, or the video, the version and the options of a file. The names of the version and of
+-- the voice are those of the time of the action, so they come from the old text:
+-- `download 123 (MP4 of Bonds, v12, George, 1080p, 60 fps)`.
 UPDATE activity SET action = (action - 'title') || jsonb_build_object('makes', made.makes)
 FROM (
   SELECT activity.id, jsonb_build_object('kind', 'build', 'commit', builds."commit") AS makes
   FROM activity JOIN builds ON builds.task = (action ->> 'task')::BIGINT
   UNION ALL
-  SELECT activity.id, jsonb_build_object('kind', 'download', 'title', downloads.title, 'version', build_names.name,
-    'options', jsonb_build_object('height', height, 'fps', fps, 'captions', captions,
-      'voice', substring(action ->> 'title' FROM '.*, ([^,]+), \d+p, \d+ fps')))
+  SELECT activity.id, jsonb_build_object('kind', 'download', 'title', downloads.title, 'version', names[1],
+    'options', jsonb_build_object('height', height, 'fps', fps, 'captions', captions, 'voice', names[2]))
   FROM activity JOIN downloads ON downloads.task = (action ->> 'task')::BIGINT
-    JOIN build_names ON build_names.build = downloads.build
+    CROSS JOIN LATERAL regexp_match(
+      substr(action ->> 'title', length('download ' || downloads.task || ' (MP4 of ' || downloads.title || ', ') + 1),
+      '^(.*), ([^,]+), \d+p, \d+ fps') AS names
 ) AS made
 WHERE made.id = activity.id AND action ? 'title';
 

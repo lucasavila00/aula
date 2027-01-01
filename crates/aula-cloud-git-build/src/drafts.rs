@@ -1,10 +1,10 @@
 //! The rows of a branch from git, the first build of a draft, and its close.
 
+use aula_cloud_rules::Action;
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON, first_build, is_draft};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_store::Failure;
-use aula_cloud_rules::{Action};
 use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId};

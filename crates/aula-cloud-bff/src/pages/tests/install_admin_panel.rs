@@ -64,7 +64,7 @@ impl Install {
         let (_, props) = self.page_of("maria", ACTIVITY).await;
         let rows = props["activity"]["items"].as_array().unwrap();
         let text = |row: &Value, field: &str| row[field].as_str().unwrap().to_owned();
-        rows.iter().map(|row| (text(row, "person"), said(row))).collect()
+        rows.iter().map(|row| (text(row, "person"), action_of(row))).collect()
     }
 }
 
@@ -139,15 +139,11 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
     assert_eq!(
         install.log_rows().await,
         [
-            of_maria(
-                "changed the setting “Ways to connect” from Claude, then Claude Team to Claude Team"
-            ),
-            of_maria(
-                "changed the setting “Organizations can add everyone who signs in” from on to off"
-            ),
-            of_maria("changed the setting “People can make organizations” from off to on"),
-            of_maria("changed the setting “Tool calls per hour” from 1 to 2"),
-            of_maria("changed the setting “Speech per day” from $10 to $12.5"),
+            of_maria(r#"settingChanged: agentSetups, ["claude","claudeTeam"], ["claudeTeam"]"#),
+            of_maria("settingChanged: canAutoJoin, true, false"),
+            of_maria("settingChanged: canCreateOrgs, false, true"),
+            of_maria("settingChanged: mcpToolCallsPerPersonPerHour, 1, 2"),
+            of_maria("settingChanged: speechDollarsPerPersonPerDay, 10.0, 12.5"),
         ]
     );
     install.save("maria", &form).await;
@@ -159,9 +155,7 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
     let install = install().await;
     let before = install.server.store.settings.now();
     let form = install.form().await;
-    let count = "Type a whole number from 1 to 1,000,000.";
-    let dollars = "Type an amount from 0.01 to 1,000,000.";
-    let setups = "Choose each way one time, and one or more.";
+    let (count, dollars, setups) = ("count", "dollars", "setups");
     for (field, value, why) in [
         ("buildsPerPersonPerHour", json!("0"), count),
         ("gitTokensPerPersonPerHour", json!("-1"), count),
@@ -366,9 +360,9 @@ async fn an_install_admin_changes_the_owner_of_an_organization() {
     assert_eq!(
         install.log_rows().await,
         [
-            of_maria("made dora@example.com the owner of Empty"),
-            of_maria("changed the owner of ACME from bruno@example.com to dora@example.com"),
-            of_maria("changed the owner of ACME from ana@example.com to bruno@example.com"),
+            of_maria("ownerChanged: Empty, null, dora@example.com"),
+            of_maria("ownerChanged: ACME, bruno@example.com, dora@example.com"),
+            of_maria("ownerChanged: ACME, ana@example.com, bruno@example.com"),
         ]
     );
 }
@@ -402,7 +396,7 @@ async fn the_activity_of_the_install_is_in_pages() {
     }
     let texts = |props: &Value| {
         let rows = props["activity"]["items"].as_array().unwrap();
-        rows.iter().map(said).collect::<Vec<_>>()
+        rows.iter().map(action_of).collect::<Vec<_>>()
     };
     let (_, first) = install.page_of("maria", ACTIVITY).await;
     assert_eq!(texts(&first).len(), 10);

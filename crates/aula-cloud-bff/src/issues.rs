@@ -12,10 +12,10 @@ use aula_cloud_contract::{
     ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, Issue, IssueAnswer, IssueAt,
     IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, PageOf, Refusal, VideoParagraph,
 };
-use aula_cloud_rules::{Action, DraftState, OnVideo};
 use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
+use aula_cloud_rules::{Action, DraftState, OnVideo};
 use aula_cloud_store::activity::{Actor, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, lock};
