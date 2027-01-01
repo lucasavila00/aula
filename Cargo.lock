@@ -632,7 +632,6 @@ dependencies = [
  "aula-contract",
  "aula-kernels",
  "aula-media",
- "aula-script",
  "aula-timing",
  "aula-voices",
  "kodecs-opus",

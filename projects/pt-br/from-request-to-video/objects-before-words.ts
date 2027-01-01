@@ -17,7 +17,7 @@ export default AulaChapter({
       paragraph`o plano lista os capítulos e os objetos: as coisas que o vídeo mostra mais de uma vez.`({
         sources: [METHOD],
       }),
-      say`O plano lista os capítulos, e os objetos que o vídeo mostra mais de uma vez.`,
+      say`Depois o agente faz um plano, com os capítulos e os objetos que o vídeo mostra mais de uma vez.`,
       show`o robô aparece na borda esquerda, e o plano, uma prancheta vazia, sai dele e cresce no centro``50%`(
         moves.openPlan,
       ),

@@ -7,10 +7,11 @@ use std::f64::consts::PI;
 use std::slice;
 
 use aula_contract::NarrationLanguage;
+use aula_script::narration::{Pauses, Text, Texts, narration as placed, script};
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::levels;
 use aula_sound::mix::chapter_sound;
-use aula_sound::music::{Bed, Chapter, Ducks, Mix, Take};
+use aula_sound::music::{Bed, Chapter, Ducks, Mix, SILENT_CARD, Take};
 use aula_sound::resample::resampled;
 use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
@@ -23,18 +24,12 @@ use crate::script::{Cue, narration};
 use crate::speech::MeasuredSentence;
 use crate::stored;
 
-use super::{EN, ES, Model, PT, cached, parts, place, say};
+use super::{EN, ES, Model, PT, cached, place, say};
 
 /// The samples of a second of the measures of the bands.
 const BAND_RATE: f64 = 24_000.0;
 /// The seed of the takes.
 const SEED: &str = "warm-field";
-
-/// The root mean square of `samples`.
-fn rms(samples: &[f32]) -> f64 {
-    let sum: f64 = samples.iter().map(|&x| f64::from(x).powi(2)).sum();
-    (sum / samples.len() as f64).sqrt()
-}
 
 /// `samples` through a filter: its `b`, and its `a` after the 1.
 fn filtered(samples: &[f64], b: [f64; 3], a: [f64; 2]) -> Vec<f64> {
@@ -179,6 +174,20 @@ struct Levels {
     under: f64,
     /// The LU of the bed under the narration with no duck.
     full: f64,
+}
+
+/// The music knows the usual pauses at the silent card of a chapter.
+#[test]
+fn the_times_of_a_silent_card_are_those_of_a_narration() {
+    let text = || Texts { heading: Text::written("A"), paragraphs: vec![Text::written("Yes.")] };
+    let chapters = script(Text::written("A"), vec![text(), text()], Pauses::DEFAULT);
+    let words = Some(vec![7_200]);
+    let speech = Spoken { samples: 48_000, spoken: Some(1), words, sentences: Some(vec![0]) };
+    let made = placed(&chapters[1], &[speech.clone(), speech], SAMPLE_RATE).unwrap();
+    let paragraph = &made.cues[1];
+    let seconds =
+        [made.end - paragraph.end, paragraph.speech_start].map(|n| n as f64 / SAMPLE_RATE);
+    assert_eq!(seconds, SILENT_CARD);
 }
 
 /// A paragraph has no file: its times and its levels come from the measures of its sentences. They must be those of its sound,

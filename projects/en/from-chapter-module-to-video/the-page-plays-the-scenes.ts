@@ -65,7 +65,7 @@ export default AulaChapter({
 
     return [
       paragraph`the site has the scenes and a player, and no code of the video.`({ sources: [SITE, PLAYER] }),
-      say`aula puts the scenes of all the chapters into one folder.`,
+      say`When the chapters are correct, aula puts all their scenes into one folder.`,
       show`an empty grey folder fades in at the centre; three violet scenes come in from the left, one after the other, and go into it``90%`(
         (s) => {
           s.play(m.FadeIn(site.back), m.FadeIn(site.front), { runTime: 0.6 });

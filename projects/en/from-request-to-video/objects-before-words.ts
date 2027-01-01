@@ -17,7 +17,7 @@ export default AulaChapter({
       paragraph`the plan lists the chapters and the objects: the things that the video shows more than one time.`({
         sources: [METHOD],
       }),
-      say`The plan lists the chapters, and the objects that the video shows more than once.`,
+      say`Then the agent makes a plan, with the chapters and the objects that the video shows more than once.`,
       show`the robot fades in at the left edge, and the plan, an empty clipboard, comes out of it and grows in the centre``50%`(
         moves.openPlan,
       ),

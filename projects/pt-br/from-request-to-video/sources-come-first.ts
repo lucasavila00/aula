@@ -19,7 +19,7 @@ export default AulaChapter({
     const moves = sourcesComeFirst(PASSAGE);
     return [
       paragraph`a pessoa dá as fontes, ou o agente as encontra.`({ sources: [ASK, RESEARCH] }),
-      say`A pessoa pode dar as fontes, como arquivos ou links.`,
+      say`A primeira etapa precisa de fontes, e a pessoa pode dar arquivos ou links.`,
       show`a pessoa aparece à esquerda e o robô, à direita; uma página sai da pessoa e vai até o robô``70%`(
         moves.givePage,
       ),

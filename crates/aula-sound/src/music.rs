@@ -551,6 +551,10 @@ fn card_times() -> [u32; 2] {
     [CARD_RISE, CARD_TO_WORD].map(|seconds| CLOCK.samples(seconds) as u32)
 }
 
+/// `CARD_RISE` and `CARD_TO_WORD`: a test compares them with the pauses of `aula-script`.
+#[cfg(feature = "test-support")]
+pub const SILENT_CARD: [f64; 2] = [CARD_RISE, CARD_TO_WORD];
+
 /// The duck of a chapter at the silent cards on its two sides. The samples of each ramp are those of real time.
 struct SilentCards {
     /// From the start of the chapter to its first speech, under its own card. Empty with no silent card.
@@ -1353,24 +1357,6 @@ mod tests {
                 assert!(close(duck_of(&bed, two, word), -11.0), "{place}: the first word");
             }
         }
-    }
-
-    /// The pauses of a narration are those of `aula-script`.
-    #[test]
-    fn the_times_of_a_silent_card_are_those_of_a_narration() {
-        use aula_script::narration::{Pauses, Text, Texts, narration, script};
-        use aula_timing::narration::Spoken;
-        let text = |heading| Texts {
-            heading: Text::written(heading),
-            paragraphs: vec![Text::written("Yes.")],
-        };
-        let chapters = script(Text::written("A"), vec![text("B"), text("C")], Pauses::DEFAULT);
-        let words = Some(vec![7_200]);
-        let speech = Spoken { samples: 48_000, spoken: Some(1), words, sentences: Some(vec![0]) };
-        let made = narration(&chapters[1], &[speech.clone(), speech], SAMPLE_RATE).unwrap();
-        let [_, paragraph] = &made.cues[..] else { panic!("{:?}", made.cues) };
-        assert_eq!(paragraph.speech_start, CLOCK.samples(CARD_TO_WORD));
-        assert_eq!(made.end - paragraph.end, CLOCK.samples(CARD_RISE));
     }
 
     #[test]
