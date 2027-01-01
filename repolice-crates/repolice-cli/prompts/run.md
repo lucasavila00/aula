@@ -52,4 +52,5 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
    Read repolice-crates/repolice-cli/prompts/review.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.
    ```
 
-4. Each agent commits the files of `repolice/outcomes/` in its pull request. You commit nothing. Tell a person in one or two lines which pull requests are ready.
+4. **A wrong suspicion is a defect of repolice.** repolice is a tool that we can change. When an agent reports a wrong suspicion, start no other agent. Correct the rule or `suspect.md` first, so that the same wrong suspicion does not come back, and open a pull request for it. Then continue.
+5. Each agent commits the files of `repolice/outcomes/` in its pull request. You commit nothing. Tell a person in one or two lines which pull requests are ready.

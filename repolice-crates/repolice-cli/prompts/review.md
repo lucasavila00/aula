@@ -62,4 +62,4 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 
 `wrong` and `report` read the code of the last commit. You can use them before or after you commit the correction. Put `why` in single quotes: in double quotes, the shell runs a text between backticks.
 
-At the end, give one or two lines with the pull request. Never give a list of places, and never ask a person to decide about a place.
+At the end, give one or two lines with the pull request. When a suspicion was wrong, say also what in the rule or in `suspect.md` caused it: the run stops until that is corrected. Never give a list of places, and never ask a person to decide about a place.
