@@ -28,14 +28,14 @@ export { TRACKS } from "aula-engine";
 export { endsSentence, matchesGlob } from "./rules.ts";
 
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
-// all the modules, also those of aula-engine (scripts/build.ts).
+// all the modules, also those of aula-engine and of aula-contract (scripts/build.ts).
 export type { FontFile, LazyVideo, ResolvedVideo, VideoInputs, VideoPart } from "./video.ts";
+export type { NarrationLanguage } from "aula-contract";
 export type {
   Asset,
   AssetsCapability,
   HighlightCapability,
   Lexicon,
-  NarrationLanguage,
   ProjectFacts,
   Rect,
   RegionFact,

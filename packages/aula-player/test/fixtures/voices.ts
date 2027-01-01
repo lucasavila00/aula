@@ -1,6 +1,5 @@
 // The voices in the tests of the page.
-import type { NarrationLanguage } from "aula-engine";
-import type { PlayerVoice } from "aula-contract";
+import type { PlayerVoice, NarrationLanguage } from "aula-contract";
 
 import { startState, type UiState } from "../../src/ui/state.ts";
 

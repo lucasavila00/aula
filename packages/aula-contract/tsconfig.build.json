@@ -8,6 +8,6 @@
     "emitDeclarationOnly": true,
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/either.ts"],
+  "include": ["src/either.ts", "src/generated/contract.ts"],
   "exclude": ["node_modules"]
 }

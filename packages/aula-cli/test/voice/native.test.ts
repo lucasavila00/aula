@@ -4,7 +4,7 @@
 // of each sentence is exact.
 import { PreparedVoice } from "@beff/aula-voice/prepared";
 import { textVoice } from "@beff/aula-voice/test";
-import type { NarrationLanguage } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 

@@ -10,15 +10,15 @@ import type {
   ChapterChange,
   ChapterPart,
   Check,
-  Finding,
   OpenIssue,
   Platform,
   PlaylistChange,
   PlaylistPart,
   RunState,
   VideoChange,
-  VideoPart,
+  ChangedVideoPart,
 } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -131,7 +131,7 @@ export function dayName(local: string, days: ReturnType<Calendar["days"]>): stri
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
 /** The part of a video that is not the same. */
-export const VIDEO_PART: { readonly [Part in VideoPart]: string } = {
+export const VIDEO_PART: { readonly [Part in ChangedVideoPart]: string } = {
   description: "Description",
   narrator: "Narrator",
   voices: "Voices",

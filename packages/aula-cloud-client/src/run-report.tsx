@@ -5,8 +5,9 @@ import { useState, useSyncExternalStore } from "react";
 import { Annotations } from "./annotations.tsx";
 import { linesOfErrors, logStore, stepsOf } from "./run-log.ts";
 import { RunSteps, type LogTarget } from "./run-steps.tsx";
-import type { CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
-import type { RunDetail, Finding, ShownWarnings } from "./generated/contract.ts";
+import type { CloudInertiaCapability, FetchCapability } from "./capabilities.ts";
+import type { RunDetail, ShownWarnings } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 import { isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 
@@ -18,7 +19,7 @@ export function RunReport({
   errors,
   warnings,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | FetchCapability>;
   readonly run: RunDetail;
   /** Its commit, for the links to the files. */
   readonly commit: string;

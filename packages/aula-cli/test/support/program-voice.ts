@@ -2,8 +2,8 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { Lexicon, NarrationLanguage } from "aula-engine";
-import type { SpeechSentence, VideoTimes } from "aula-contract";
+import type { Lexicon } from "aula-engine";
+import type { SpeechSentence, VideoTimes, NarrationLanguage } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 

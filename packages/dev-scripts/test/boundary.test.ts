@@ -12,7 +12,8 @@
 // - no Rust file of a crate names a file of another crate or package by its path: `include_str!`, `#[path]`, a text with
 //   `..`, or a `.join` of a top folder. A crate gets a file of another one from that crate. A file in no package (`target/`,
 //   `deploy/`) is free. The check does not see a path that the code puts together from parts;
-// - one crate only exports a type with a given name (../rust-types.ts);
+// - one crate only exports a type with a given name (../rust-types.ts), and one package only (../typescript-types.ts). Each
+//   language has its own names: a type of Rust and the TypeScript type made from it have the same one;
 // - `env!("AULA_FIXTURES")` (.cargo/config.toml) is a use of `fixtures`, and only a test of a crate can have it;
 // - aula's host is in one place (ADR 38): only its constant, the links to the website and the settings name it, and only
 //   the manifest and the registry files name its files;
@@ -30,7 +31,16 @@
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
 // - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,8 +51,9 @@ import { ENGINE_WIT, HOSTED_LIST } from "aula-engine/built-files";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 
 import { IMPORTS } from "../imports.ts";
-import { exportedTypes } from "../rust-types.ts";
+import { exportedRustTypes } from "../rust-types.ts";
 import { AULA_CLOUD, SEPARATE } from "../separate.ts";
+import { exportedTypeScriptTypes } from "../typescript-types.ts";
 import { BY_NAME, edges, folderOf, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -424,25 +435,29 @@ test("no Rust file names a file of another crate or package by its path", () => 
   ).toEqual([]);
 });
 
-/** An error for each name of a type that more than one crate exports. */
-function sharedNames(files: ReadonlyMap<string, string>, crates: readonly string[]): string[] {
-  const owners = new Map<string, { crate: string; at: string }[]>();
-  for (const [crate, types] of exportedTypes(files, crates))
-    for (const [name, at] of types) owners.set(name, [...(owners.get(name) ?? []), { crate, at }]);
+/** An error for each name of a type that more than one `kind` exports. `exported` has the place of each type, by its name, for
+ * each crate or package. */
+function sharedNames(kind: "crate" | "package", exported: ReadonlyMap<string, ReadonlyMap<string, string>>): string[] {
+  const owners = new Map<string, string[]>();
+  for (const [owner, types] of exported)
+    for (const [name, at] of types) owners.set(name, [...(owners.get(name) ?? []), `${owner} (${at})`]);
+  const passes = kind === "crate" ? "pub use" : "export … from";
   return [...owners]
     .filter(([, all]) => all.length > 1)
     .map(
       ([name, all]) =>
-        `${all.map(({ crate, at }) => `${crate} (${at})`).join(" and ")} export a type with the name ${name}. If they are the same thing, keep it in one crate, and the other one imports it. If they are different things, give each one a name that says what it is, such as LogLine and ScriptLine. If one is a "pub use" of the other, delete it: the caller imports the type from its crate.`,
+        `${all.join(" and ")} export a type with the name ${name}. If they are the same thing, keep it in one ${kind}, and the other one imports it. If they are different things, give each one a name that says what it is, such as LogLine and ScriptLine. If one is the "${passes}" of the other, delete it: the caller imports the type from its ${kind}.`,
     );
 }
 
 test("one crate only exports a type with a given name", () => {
-  expect(sharedNames(RUST, [...CRATES.keys()])).toEqual([]);
+  expect(sharedNames("crate", exportedRustTypes(RUST, [...CRATES.keys()]))).toEqual([]);
 });
 
 test("the check of the names sees each type that another crate can reach", () => {
-  const own = [...(exportedTypes(RUST, [...CRATES.keys()]).get("crates/aula-cloud-rules") ?? [])].map(([name]) => name);
+  const own = [...(exportedRustTypes(RUST, [...CRATES.keys()]).get("crates/aula-cloud-rules") ?? [])].map(
+    ([name]) => name,
+  );
   // From a `pub mod`, a `pub use` of a private module, and a `macro_rules!`.
   expect(own).toEqual(expect.arrayContaining(["CommitId", "ChangesOf", "Right"]));
   const library = [
@@ -462,7 +477,7 @@ test("the check of the names sees each type that another crate can reach", () =>
     ["crates/one/src/log/inner.rs", "pub enum Kind { A }"],
     ["crates/two/src/lib.rs", "pub use one::Line;\npub use std::path::Path;\npub union Kind { a: u8 }"],
   ]);
-  const types = exportedTypes(files, ["crates/one", "crates/two"]);
+  const types = exportedRustTypes(files, ["crates/one", "crates/two"]);
   expect(types.get("crates/one")).toEqual(
     new Map([
       ["Alias", "crates/one/src/lib.rs:2"],
@@ -473,13 +488,53 @@ test("the check of the names sees each type that another crate can reach", () =>
       ["LogKind", "crates/one/src/log/inner.rs:1"],
     ]),
   );
-  const errors = sharedNames(files, ["crates/one", "crates/two"]);
+  const errors = sharedNames("crate", types);
   expect(errors).toHaveLength(2);
   expect(errors[1]).toContain(
     "crates/one (crates/one/src/log/inner.rs:1) and crates/two (crates/two/src/lib.rs:3) export a type with the name Kind.",
   );
   expect(errors[0]).toContain(
     "crates/one (crates/one/src/log.rs:2) and crates/two (crates/two/src/lib.rs:1) export a type with the name Line.",
+  );
+});
+
+test("one package only exports a type with a given name", { timeout: 10_000 }, () => {
+  const packages = FOLDERS.filter((folder) => folder.startsWith("packages/"));
+  expect(sharedNames("package", exportedTypeScriptTypes(ROOT, packages))).toEqual([]);
+});
+
+test("the check of the names sees each type that another package can import", { timeout: 10_000 }, () => {
+  using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-names-"));
+  const root = realpathSync(folder.path);
+  const files = {
+    "one/package.json":
+      '{ "name": "one", "private": true, "exports": { ".": "./index.ts", "./log": { "default": "./log.ts" } } }',
+    "one/index.ts": "interface Hidden { a: 1 }\nexport class Made { h: Hidden | null = null }\nexport const Value = 1;",
+    "one/log.ts": "\nexport type Line = string;\nexport interface Kind { a: 1 }",
+    "two/package.json": '{ "name": "two", "private": true, "exports": { ".": "./index.ts" } }',
+    "two/index.ts": 'export type { Line } from "one/log";\nexport type Value = 1;\nexport * from "one";',
+    "npm/package.json": '{ "name": "npm", "exports": { ".": "./index.ts", "./types": "./index.d.ts" } }',
+    "npm/index.ts": 'export type { Line } from "one/log";\nexport type Kind = 2;',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  mkdirSync(path.join(root, "node_modules"));
+  symlinkSync(path.join(root, "one"), path.join(root, "node_modules/one"));
+  const types = exportedTypeScriptTypes(root, ["one", "two", "npm"]);
+  expect(types).toEqual(
+    new Map([
+      ["one", new Map(Object.entries({ Made: "one/index.ts:2", Line: "one/log.ts:2", Kind: "one/log.ts:3" }))],
+      ["two", new Map(Object.entries({ Line: "two/index.ts:1", Value: "two/index.ts:2", Made: "two/index.ts" }))],
+      // A package on npm can pass a type along.
+      ["npm", new Map([["Kind", "npm/index.ts:2"]])],
+    ]),
+  );
+  const errors = sharedNames("package", types);
+  expect(errors).toHaveLength(3);
+  expect(errors[1]).toBe(
+    'one (one/log.ts:2) and two (two/index.ts:1) export a type with the name Line. If they are the same thing, keep it in one package, and the other one imports it. If they are different things, give each one a name that says what it is, such as LogLine and ScriptLine. If one is the "export … from" of the other, delete it: the caller imports the type from its package.',
   );
 });
 

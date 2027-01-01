@@ -8,7 +8,7 @@ import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
-import type { NarrationLanguage } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { onTestFinished } from "vitest";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 

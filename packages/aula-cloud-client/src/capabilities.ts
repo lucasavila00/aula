@@ -15,7 +15,7 @@ import type { Timer } from "./timer.ts";
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 
 /** The network: the `fetch` of the browser. The log of a build reads the server with it. */
-export type HttpCapability = Capability<"http", Window["fetch"]>;
+export type FetchCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */
 export type ClipboardCapability = Capability<"clipboard", { writeText(text: string): Promise<void> }>;
@@ -40,4 +40,4 @@ export type CloudShellCapability =
   | TextsCapability;
 
 /** The bag of the web app. */
-export type CloudAppCapability = CloudShellCapability | HttpCapability | CalendarCapability | TimerCapability;
+export type CloudAppCapability = CloudShellCapability | FetchCapability | CalendarCapability | TimerCapability;

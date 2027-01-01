@@ -131,17 +131,8 @@ export type {
   DrawingAnswer,
   FilePlace,
   RunProject,
-  CaptionColors,
-  CaptionSize,
 } from "./generated/check.ts";
-export type {
-  BedMix,
-  NarrationLanguage,
-  SiteList,
-  SiteListPlaylist,
-  SiteListVideo,
-  ViewName,
-} from "./generated/site.ts";
+export type { BedMix, SiteList, SiteListPlaylist, SiteListVideo, ViewName } from "./generated/site.ts";
 export type { ChapterResult, ClipSource, Host, StackFrame } from "./run.ts";
 export type { Time, VideoPiece } from "./saved-video.ts";
 export type { Behind, FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";

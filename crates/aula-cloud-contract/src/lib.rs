@@ -1252,12 +1252,12 @@ data! {
     }
     /// A part of a video that is not the same. A narrator, a playlist and a `localId` have the old and the new text.
     pub struct PartChange {
-        pub part: VideoPart,
+        pub part: ChangedVideoPart,
         #[serde(flatten)]
         pub sides: BeforeAfter,
     }
     /// A part of a video besides its chapters. Its title is the heading of its intro.
-    pub enum VideoPart {
+    pub enum ChangedVideoPart {
         Description,
         Narrator,
         Voices,
@@ -1663,7 +1663,7 @@ data! {
     // The cards of the videos in a chat.
     /// The `structuredContent` of the tool `show`: a card for each link.
     pub struct Shown {
-        pub cards: Vec<Card>,
+        pub cards: Vec<ChatCard>,
     }
     /// The `structuredContent` of the tool `watch`: the state of the build of a link. `player` is the URL of
     /// the page of the lite player, `start` what it plays, and `still` the URL of the picture of the video.
@@ -1687,7 +1687,7 @@ data! {
     }
     /// The card of a video: of a commit, or of the published video.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
-    pub enum Card {
+    pub enum ChatCard {
         Commit {
             /// The page of the video in the web app: the button opens it.
             link: String,

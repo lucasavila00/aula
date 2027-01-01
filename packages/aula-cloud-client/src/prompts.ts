@@ -1,7 +1,8 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
 // the prompt of each. Then what they ask about the voices and the music, about an issue, about a comment on a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, Comment, DownloadRow, Finding, ProjectPath, RunRow } from "./generated/contract.ts";
+import type { BranchProps, Comment, DownloadRow, ProjectPath, RunRow } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 import { textOfSpans } from "./sentence-cut.ts";
 

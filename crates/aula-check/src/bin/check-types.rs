@@ -11,7 +11,7 @@ use aula_check::types::ChapterDrawn;
 use aula_contract::typescript::File;
 
 fn main() {
-    let mut file = File::default();
+    let mut file = File::using_contract();
     file.add::<RunProject>();
     file.add::<ProjectFacts>();
     file.add::<ProjectStep<'static>>();

@@ -30,7 +30,7 @@ import type { AssetsCapability } from "./files.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
-import type { CaptionColors, CaptionSize } from "./generated/check.ts";
+import type { CaptionColors, CaptionSize } from "aula-contract";
 import type { SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 import { problemOf, stage } from "./core-module.ts";

@@ -10,7 +10,6 @@ import type {
   BranchProps,
   CodeChanges,
   Check,
-  Finding,
   CommitProps,
   Info,
   LogLine,
@@ -25,6 +24,7 @@ import type {
   TabVideos,
   VersionProps,
 } from "aula-cloud-client/contract";
+import type { Finding } from "aula-contract";
 import { plain, plainDraft, plainVersion } from "./plain.ts";
 import * as happyPath from "../happy-path/data.ts";
 import {

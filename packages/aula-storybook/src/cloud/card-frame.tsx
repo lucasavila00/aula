@@ -2,7 +2,7 @@
 // of the stylesheet of the Storybook. A chat gives the card its width: the viewports "Card in a
 // chat" of the toolbar have a card of 320, 480 and 720 px.
 
-import type { Card } from "aula-cloud-client/contract";
+import type { ChatCard } from "aula-cloud-client/contract";
 import { type CardActions, type CardPlay, CARD_CLASS, cardView } from "aula-cloud-client/card-view";
 import { type Timer, timer } from "aula-cloud-client/timer";
 import { playerFile } from "../happy-path/data.ts";
@@ -60,7 +60,7 @@ export function CardFrame({
   second,
   video,
 }: {
-  readonly cards: readonly Card[];
+  readonly cards: readonly ChatCard[];
   readonly chat?: keyof typeof CHAT | null | undefined;
   /** The second of the video at the press. */
   readonly second?: number | null | undefined;

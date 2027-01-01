@@ -1,7 +1,8 @@
 // The controls of a long list, which the server gives in pages (ADR 52).
 import { Pagination } from "@cloudflare/kumo";
 
-import type { Finding, PageOf, RunsProps } from "./generated/contract.ts";
+import type { PageOf, RunsProps } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 
 /** The controls of a list in pages: which items it shows, and the buttons to the other pages. A list of one
  * page has none. */

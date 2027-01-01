@@ -85,7 +85,7 @@ import type {
   CloudInertiaCapability,
   CloudShellCapability,
   TimerCapability,
-  HttpCapability,
+  FetchCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
@@ -1804,7 +1804,7 @@ function People({
   people,
   knownEmails,
   ...page
-}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | HttpCapability> }) {
+}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability> }) {
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
     views: ONE_VIEW,
@@ -1943,7 +1943,7 @@ function Run({
   commit,
   warnings,
   retryable,
-}: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+}: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | FetchCapability | CalendarCapability> }) {
   const { url } = usePage();
   const { state, org, address } = run;
   const errors = state === "failed" ? run.errors : [];

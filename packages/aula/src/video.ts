@@ -12,11 +12,11 @@ import {
   DEFAULT_VOICES,
   error,
   importUserModule,
-  type NarrationLanguage,
   ownModule,
   propertyOf,
   type FilePlace,
 } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { type AulaChapter, INTRO_ID, isAulaChapter, isAulaIntro, type Weight } from "./engine.ts";
 import type { Rule } from "./rules.ts";
 import { theme as defaultTheme, mergeTheme, mergeThemeFiles, type Theme, type ThemeFile, type Track } from "./theme.ts";

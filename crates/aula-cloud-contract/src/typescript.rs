@@ -16,7 +16,11 @@ use crate::{
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
 pub fn typescript() -> String {
-    let mut file = Declaration::default();
+    let mut file = Declaration {
+        types: aula_contract::typescript::File::using_contract(),
+        checked: BTreeSet::new(),
+        tables: String::new(),
+    };
     file.table("components", write_components);
     file.table("pages", declare_pages);
     file.table("actions", declare_actions);
@@ -72,7 +76,6 @@ pub fn typescript() -> String {
 }
 
 /// The parts of the file.
-#[derive(Default)]
 pub struct Declaration {
     types: aula_contract::typescript::File,
     /// The names of the types that need a parser.

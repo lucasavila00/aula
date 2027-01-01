@@ -8,7 +8,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
-import type { Listing, NarrationLanguage } from "aula-engine";
+import type { Listing } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";

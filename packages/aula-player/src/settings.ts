@@ -11,9 +11,9 @@
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
-import { type BedMix, type CaptionColors, type CaptionSize, DEFAULT_MIX, type NarrationLanguage } from "aula-engine";
+import { type BedMix, DEFAULT_MIX } from "aula-engine";
 import { parseJson } from "aula-contract/either";
-import type { PageMode, ThemeCaptions } from "aula-contract";
+import type { PageMode, ThemeCaptions, CaptionColors, CaptionSize, NarrationLanguage } from "aula-contract";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 

@@ -7,7 +7,7 @@ import type { PlayerMessage, Paragraph } from "aula-contract";
 import { iconHtml } from "aula-ui/icon-html";
 
 import { placeOf, startOf } from "./clock.ts";
-import type { Card, VideoParagraph } from "./generated/contract.ts";
+import type { ChatCard, VideoParagraph } from "./generated/contract.ts";
 import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
 import type { Timer } from "./timer.ts";
 
@@ -33,7 +33,7 @@ export interface CardActions {
   /** Tells the agent the place where a video paused, with no message in the chat. */
   tell(place: string): void;
   /** What plays the video of `card`. */
-  play(card: Card): Promise<CardPlay>;
+  play(card: ChatCard): Promise<CardPlay>;
   readonly after: Timer;
 }
 
@@ -50,7 +50,7 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** What the video of a card is: published, or its draft. */
-function whatOf(card: Card): string {
+function whatOf(card: ChatCard): string {
   if (card.kind === "main") return "Published";
   const { draft, version } = card;
   if (draft != null && draft.state !== "published") {
@@ -82,18 +82,18 @@ function timeOf({ paragraph, narrator }: Heard): string {
 }
 
 /** What the person writes in the card: an issue on a published video, or a comment on a draft. */
-const writingOf = (card: Card): "issue" | "comment" =>
+const writingOf = (card: ChatCard): "issue" | "comment" =>
   card.kind === "commit" && card.draft != null ? "comment" : "issue";
 
 /** The message of the person that asks the agent to write `text`: an issue, or a comment on a draft. */
-function writingMessage(card: Card, heard: Heard, text: string): string {
+function writingMessage(card: ChatCard, heard: Heard, text: string): string {
   const what = card.kind === "commit" && card.draft != null ? `comment on the draft "${card.draft.name}"` : "issue";
   const place = `"${card.title}", ${timeOf(heard)} ("${heard.paragraph.text}")`;
   return `Write this ${what} on ${place}:\n\n${text}\n\n${card.link}`;
 }
 
 /** The line that tells the agent where the video of `card` paused. */
-function pauseLine(card: Card, heard: Heard): string {
+function pauseLine(card: ChatCard, heard: Heard): string {
   const draft = card.kind === "commit" && card.draft != null ? ` (draft "${card.draft.name}")` : "";
   return `paused "${card.title}"${draft} ${timeOf(heard)}: "${heard.paragraph.text}" ${card.link}`;
 }
@@ -136,7 +136,7 @@ function whenVisible(run: () => void): void {
  * the box makes the player again, one time for each card that opens (ADR 43). `write` gets each press of the
  * write button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
  * words come from the server. */
-function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => void): HTMLElement {
+function playerBox(card: ChatCard, actions: CardActions, write: (heard: Heard) => void): HTMLElement {
   const box = element(
     "div",
     "player relative flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
@@ -236,7 +236,7 @@ const SENT_MS = 4000;
  * leaves 9rem for the draft: that shows that it is a draft, and the start of its name.
  * `sent` says for a moment, in the place of the text, that the chat has
  * the text. */
-function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; readonly sent: () => void } {
+function rowOf(card: ChatCard, actions: CardActions): { readonly root: HTMLElement; readonly sent: () => void } {
   const what = whatOf(card);
   const text = element("div", "flex min-w-0 flex-1 [&[hidden]]:hidden", "");
   text.title = `${card.title} · ${what} · ${card.projectName}`;
@@ -292,7 +292,7 @@ const FORM_BUTTON =
  * Send. The text box grows with the text, to five lines. A press on the time shows the paragraph above.
  * `close` puts the row back. `move` gives the text box another place, and keeps its text. */
 function writingBox(
-  card: Card,
+  card: ChatCard,
   actions: CardActions,
   close: (sent: boolean) => void,
 ): { readonly root: HTMLElement; readonly move: (heard: Heard) => void } {
@@ -390,7 +390,7 @@ function writingBox(
 }
 
 /** The article of one card: its player, then its row, or the text box. */
-export function cardView(card: Card, actions: CardActions): HTMLElement {
+export function cardView(card: ChatCard, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
   const row = rowOf(card, actions);
   let box: ReturnType<typeof writingBox> | null | undefined = null;
