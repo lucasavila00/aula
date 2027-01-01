@@ -389,13 +389,17 @@ async fn a_build_has_the_memory_of_the_install() {
 async fn a_project_that_the_install_does_not_build_is_refused() {
     let id = r#""linkId":"b25lLW9uZS1vbmUtb25lLQ","#;
     for (file, from, to, rule) in [
-        ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "voice-language"),
+        ("theme.ts", "acme/zoey", "acme/lia", "voice-language"),
         ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
         ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-server"),
         ("aula.json", id, "", "link-id-missing"),
     ] {
         let mut server = Server::start().await;
         server.keep_program();
+        // The project is in English, and the speech server also has a voice in Portuguese.
+        let mut lia = support::voices().voices.remove(0);
+        (lia.voice.id, lia.voice.locale) = ("acme/lia".to_owned(), "pt-BR".to_owned());
+        server.shared.voices.lock().unwrap().as_mut().unwrap().voices.push(lia);
         // The build needs no `cloud` in aula.json to give each of these errors.
         server.files.insert("aula.json".into(), support::project(None)["aula.json"].clone());
         let text = server.files[file].replace(from, to);

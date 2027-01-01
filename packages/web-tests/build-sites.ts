@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 
 import { FIXTURES } from "@beff/aula-cli/test/copied-fixture";
 import { AULA } from "@beff/aula-cli/test/program";
+import { narratorFiles } from "aula-engine/test";
 import { selectedGroups } from "./groups.ts";
 import { buildHosted } from "./hosted-site.ts";
 import {
@@ -24,7 +25,6 @@ import {
   HOSTED_SITE,
   OFFLINE_SITE,
   PAGES_SITE,
-  PORTUGUESE_SITE,
   PREBUILT_SITE,
   SPANISH_SITE,
 } from "./sites.ts";
@@ -32,14 +32,13 @@ import {
 /** A project with a music bed. */
 const OFFLINE_PROJECT = path.join(import.meta.dirname, "offline-site");
 
-type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "portuguese" | "base" | "offline" | "prebuilt";
+type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
 
 /** The project of each static site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", path.join(FIXTURES, "pages"), [PAGES_SITE, "--copy-cdn"]],
   ["fixtures", FIXTURES, [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", path.join(FIXTURES, "language-es"), [SPANISH_SITE, "--copy-cdn"]],
-  ["portuguese", path.join(FIXTURES, "language-pt-br"), [PORTUGUESE_SITE, "--copy-cdn"]],
   ["base", path.join(FIXTURES, "playlist"), [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
   ["offline", OFFLINE_PROJECT, [OFFLINE_SITE, "--copy-cdn"]],
   ["prebuilt", OFFLINE_PROJECT, [PREBUILT_SITE, "--copy-cdn", "--prebuilt"]],
@@ -53,9 +52,8 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   player: ["fixtures", "spanish"],
   base: ["base"],
   offline: ["offline", "prebuilt", "hosted"],
-  // The pages site puts the music stems in the asset cache, and the sites of the other languages their voice files: the fake
-  // aula host of the cloud tests serves them.
-  cloud: ["fixtures", "pages", "spanish", "portuguese"],
+  // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
+  cloud: ["fixtures", "pages"],
   // Only for the voice files, which its build puts in the asset cache.
   "one-vm": ["base"],
   "cloud-app": ["hosted"],
@@ -98,6 +96,9 @@ const statics = BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project,
   const reason = await aula(project, ["build", ...args]);
   return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;
 });
+// The cloud tests also build a project in Portuguese and one in Spanish: the fake aula host serves their voice files.
+if (groups == null || groups.has("cloud"))
+  for (const language of ["pt-BR", "es"] as const) await narratorFiles(language);
 const reasons = await Promise.all(statics);
 const hosts = HOSTED.filter(([site]) => isNeeded(site)).map(async ([, project, site, seconds]) => {
   const reason = await buildHosted(project, site, seconds, aula);
