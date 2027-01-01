@@ -747,6 +747,8 @@ fn a_page_can_ask_for_one_pause_in_the_place_of_a_part_that_is_not_clear() {
         (EN, "3/4, x² is the date.", "is the date."),
         (EN, "Is the date, or not, 3/4?", "Is the date, or not?"),
         (ES, "¿Es el día, o no, 3/4?", "¿Es el día, o no?"),
+        // The first part has the opening quotation mark, so the second one is not clear after it.
+        (EN, "He said \"3/4 was 12\" today.", "He said, was, today."),
         // The mark of a sentence inside the text.
         (EN, "It ends. It starts.", "It ends, It starts."),
         (EN, "He said \"go!\" Then 3/4.", "He said \"go\", Then."),

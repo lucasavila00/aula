@@ -228,7 +228,7 @@ pub struct Unclear {
 }
 
 /// The words that a person says for each written word of `text`, which is one sentence. `given` has the places of the words whose sound the
-/// caller has: they are not in the answer, and the words around them see them.
+/// caller has: they are not in the answer.
 ///
 /// # Errors
 ///

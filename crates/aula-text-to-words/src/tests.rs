@@ -657,7 +657,7 @@ fn a_law_has_its_name_beside_its_number() {
     }
 }
 
-/// The caller has the sound of a word: the step does not read it, and it reads the words beside it.
+/// The caller has the sound of a word: the step does not read it, and it reads the other words.
 #[test]
 fn a_given_word_has_no_answer() {
     let text = "As 43 tags usam C++ e 24/7";

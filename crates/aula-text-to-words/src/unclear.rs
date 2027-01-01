@@ -73,7 +73,7 @@ refusals! {
     DAY_FIRST: "the day before the month has \"the\" or not, or it counts what is after the month",
         [r#"write "May 2, 2020" or "May 2nd", or the words, for example "the second of May""#, "write the words", "write the words"];
     HYPHEN: "a hyphen between numbers has more than one meaning: a range, a score, a difference or a code",
-        [r#"write "10 to 20" (an en dash) or "ten to twenty" for a range, or the words, for example "ten minus twenty""#,
+        [r#"write "10 to 20" or "ten to twenty" for a range, or the words, for example "ten minus twenty""#,
          r#"write "10–20" (an en dash) or "dez a vinte" for a range, or the words, for example "dez menos vinte""#,
          r#"write "10–20" (an en dash) or "diez a veinte" for a range, or the words, for example "diez menos veinte""#];
     DOWN: "the second number of a range must be larger than the first one: this can be a score or a vote",
