@@ -71,13 +71,7 @@ pub(crate) const FACTS: Facts = Facts {
         "dezembro",
     ],
     short_months: "jan fev mar abr mai jun jul ago set out nov dez",
-    abbreviations: &[
-        ("etc", "et cetera"),
-        ("vs", "versus"),
-        ("Dr", "doutor"),
-        ("Sr", "senhor"),
-        ("e/ou", "e ou"),
-    ],
+    joined: ("e/ou", "e ou"),
     short_words: &[
         ("p. ex.", "por exemplo"),
         ("p.ex.", "por exemplo"),

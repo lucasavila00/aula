@@ -14,8 +14,8 @@ pub(crate) struct Facts {
     pub(crate) scales: &'static [(&'static str, &'static str)],
     pub(crate) months: [&'static str; 12],
     pub(crate) short_months: &'static str,
-    /// The abbreviations with no point: `Mr`.
-    pub(crate) abbreviations: &'static [(&'static str, &'static str)],
+    /// `and/or`, and its words.
+    pub(crate) joined: (&'static str, &'static str),
     /// The short words with a point, and what the author writes in their place: `Inc.`. Each one is refused. A short word that
     /// is also a word or a letter of the language is not here: `No.`, `art.` and `p.` at the end of a sentence are that word.
     pub(crate) short_words: &'static [(&'static str, &'static str)],
@@ -43,6 +43,9 @@ pub(crate) struct Facts {
     /// `bps` of an interest rate.
     pub(crate) basis_points: [&'static str; 2],
 }
+
+/// The short words with no point that are no word of a language. A voice says some of them wrong ("etc", "Dr"), so each one is refused.
+pub(crate) const NO_POINT: &str = "etc vs Jr Ltd Sgt Dr Dra Sr Sra Srs Sres Srta";
 
 /// A currency.
 pub(crate) struct Money {
@@ -118,11 +121,6 @@ impl Facts {
             Language::Portuguese => &crate::pt::FACTS,
             Language::Spanish => &crate::es::FACTS,
         }
-    }
-
-    /// The words of the abbreviation `text`.
-    pub(crate) fn abbreviation(&self, text: &str) -> Option<&'static str> {
-        find(self.abbreviations, text)
     }
 
     /// The words of the sign `sign` before a number, with a space. Empty with no sign.

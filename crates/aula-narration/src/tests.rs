@@ -252,7 +252,6 @@ fn english_texts_have_their_phonemes() {
         // A file name is said with "dot" between its parts, and a full stop does not change.
         ("It ends here.", "ɪt ˈɛndz hˈɪə."),
         ("Node.js", "nˈəʊd dˈɒt ʤˌeɪˈɛs"),
-        ("eg this", "fə ɪɡzˈɑːmpəl ðˈɪs"),
         ("index.ts", "ˈɪndɛks dˈɒt tˌiːˈɛs"),
         ("join.wasm", "ʤˈɔɪn dˈɒt wˈɒzəm"),
         ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
@@ -701,11 +700,11 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let read = [
         (
             EN,
-            "On May 24, 2026, at 9:30am, Mr Lee (eg in § 5) paid $1 for 12× more. / It is 1 ms, 10–20%, C++, v1.4.2 and package.json.",
+            "On May 24, 2026, at 9:30am, Mr Lee (in § 5) paid $1 for 12× more. / It is 1 ms, 10–20%, C++, v1.4.2 and package.json.",
         ),
         (
             PT,
-            "Em 02/12/2026, às 9h30, o Dr Lee (na nº 5) pagou R$ 20. / São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9h30, o Lee (na nº 5) pagou R$ 20. / São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
         ),
         (
             ES,

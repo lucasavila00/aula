@@ -187,10 +187,12 @@ These forms are not read:
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
+| `etc`, `vs`, `Dr`, `Sr`, `Jr` | A short word with no point, which a voice can say wrong | the full word. `Mr`, `Mt`, `Prof`, `ie` and `eg` are said as they are written |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
 | `4.000.000` in Portuguese and Spanish | "quatro milhões" or "quatro milhões de" | `4 milhões de livros` |
+| `R$ 1,5 mi` in Portuguese | "milhão" or "milhões" | `R$ 1,5 milhão` or `R$ 1,5 milhões` |
 | `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.

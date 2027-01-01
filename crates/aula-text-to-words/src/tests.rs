@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
+use crate::facts::{FRACTIONS, Facts, GREEK, NO_POINT, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table};
 use crate::marks::{CLOSING, OPENING, without_closing};
 use crate::unclear::{REFUSALS, REFUSED};
@@ -118,7 +118,7 @@ fn each_value_of_each_row() {
                 [format!("{hour}:{minute:02} h"), format!("{hour}h{minute:02}")]
             });
         }
-        texts.extend(facts.abbreviations.iter().map(|(short, _)| (*short).to_string()));
+        texts.push(facts.joined.0.to_string());
         // What the error of a short word proposes.
         texts.extend(facts.short_words.iter().map(|(_, said)| (*said).to_string()));
         texts.extend(facts.labels.iter().map(|(label, _)| format!("{label} 105")));
@@ -394,9 +394,8 @@ fn a_dash_can_have_marks_beside_it() {
     }
 }
 
-/// A word of small letters has the same words alone and in each sentence. Two things are no words, and are not in this test:
-/// an abbreviation, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
-/// `9 am`).
+/// A word of small letters has the same words alone and in each sentence. The sign of a unit, a scale
+/// or an hour is no word, and is not in this test: it belongs to its number (`5 km`, `$5 bn`, `9 am`).
 #[test]
 fn a_word_is_the_same_in_each_sentence() {
     let sentences = |language| match language {
@@ -437,14 +436,13 @@ fn a_word_is_the_same_in_each_sentence() {
                 let said: Vec<_> = form.words.split_whitespace().map(plain).collect();
                 for raw in written.split(' ') {
                     let word = plain(raw);
-                    let short =
-                        facts.abbreviation(raw).or_else(|| find(facts.labels, raw)).is_some();
+                    let label = find(facts.labels, raw).is_some();
                     let sign = facts.scales.iter().any(|(scale, _)| *scale == word)
                         || units::unit(word, language).is_some()
                         || matches!(word, "am" | "pm");
                     if !word.chars().all(char::is_lowercase)
                         || word.is_empty()
-                        || short
+                        || label
                         || number && sign
                     {
                         continue;
@@ -458,6 +456,89 @@ fn a_word_is_the_same_in_each_sentence() {
             }
         }
     }
+}
+
+/// Each word of the tables, and each short word with no point: with no digit, it is said as it is written, or it is an error. The
+/// sign of a unit is said with the words of the unit.
+#[test]
+fn a_word_is_said_as_it_is_written() {
+    for language in LANGUAGES {
+        let facts = Facts::of(language);
+        let lists =
+            [facts.short_months, facts.numbered, facts.lettered, NO_POINT, "am pm AM PM St ie eg"];
+        let mut words: Vec<_> =
+            lists.iter().flat_map(|list| list.split_whitespace()).map(str::to_owned).collect();
+        words.extend(facts.short_words.iter().map(|(short, _)| short.replace(['.', ' '], "")));
+        words.extend(facts.scales.iter().map(|(scale, _)| (*scale).to_owned()));
+        words.extend(facts.months.map(str::to_owned));
+        let money = facts.money.iter().flat_map(|money| [money.sign, money.one, money.many]);
+        words.extend(money.map(str::to_owned));
+        words.extend(units::symbols(language));
+        for word in words.iter().filter(|word| word.chars().all(|c| c.is_alphabetic() || c == ' '))
+        {
+            let unit = units::unit(word, language).map(|unit| unit.one);
+            for (before, after) in [("", ""), ("x ", " x"), ("", ", x"), ("x ", ".")] {
+                let text = format!("{before}{word}{after}");
+                let Ok(said) = read(&text, language) else { continue };
+                let of_unit = unit.as_ref().map(|unit| format!("{before}{unit}{after}"));
+                assert!(said == text || Some(&said) == of_unit.as_ref(), "{text}: {said}");
+            }
+        }
+    }
+}
+
+/// The sign of a unit that is also the sign of a scale: `5 m`, `5 K`.
+#[test]
+fn a_sign_of_two_tables_is_an_error() {
+    for language in LANGUAGES {
+        let facts = Facts::of(language);
+        for symbol in units::symbols(language) {
+            if find(facts.scales, &symbol).is_some() {
+                for text in [format!("5 {symbol}"), format!("x 5 {symbol} x")] {
+                    assert!(read(&text, language).is_err(), "{language:?} {text}");
+                }
+            }
+        }
+    }
+}
+
+/// A short word with no point: the word as it is written, or an error with its full word.
+#[test]
+fn a_short_word_with_no_point_has_no_other_words() {
+    for (text, language) in [
+        ("The ie suffix is common.", English),
+        ("chess-club dot ie", English),
+        ("Ask Prof Lee on Mt Everest, eg Mr Lee.", English),
+        ("O Prof Lee chegou.", Portuguese),
+    ] {
+        assert_eq!(says(text, language), text);
+    }
+    for (text, language, full) in [
+        ("We saw cats, etc", English, "et cetera"),
+        ("O Dr Lee chegou.", Portuguese, "doutor"),
+        ("El Sr Lee llegó.", Spanish, "señor"),
+    ] {
+        let unclear = read(text, language).unwrap_err();
+        let Why::Unread { fix, .. } = &unclear[0].why else { panic!("{text}") };
+        assert_eq!(*fix, format!("write \"{full}\""));
+    }
+}
+
+/// The word of a scale is said as it is written. Its sign has the word of its number.
+#[test]
+fn a_scale_is_said_as_it_is_written() {
+    for (text, language, words) in [
+        ("R$ 1,5 milhões", Portuguese, "um vírgula cinco milhões de reais"),
+        ("R$ 1,5 milhão", Portuguese, "um vírgula cinco milhão de reais"),
+        ("R$ 1 mi", Portuguese, "um milhão de reais"),
+        ("R$ 2 mi", Portuguese, "dois milhões de reais"),
+        ("US$ 1,5 millones", Spanish, "uno coma cinco millones de dólares"),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+    let unclear = read("R$ 1,5 mi", Portuguese).unwrap_err();
+    let both = "um vírgula cinco milhão de reais | um vírgula cinco milhões de reais";
+    assert_eq!(told(&unclear[0]), both);
 }
 
 /// An English number of three or four digits is also said in pairs: a year, a room, a code. No word beside it says which one.

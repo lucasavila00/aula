@@ -171,6 +171,8 @@ refusals! {
         [r#"write the words"#, r#"write "dois e dois" for a pair, or the words of the decimal"#, r#"write "dos y dos" for a pair, or the words of the decimal"#];
     SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
         ["write the full word", "write the full word", "write the full word"];
+    NO_POINT: "it is a short form, and a voice can say it wrong",
+        ["write the full word", "write the full word", "write the full word"];
 }
 
 /// A form that is not clear.
@@ -232,6 +234,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
     refused(r"{SHORT_WORD}", ALL, SHORT_WORD, "etc.").write(forms::short_word),
+    refused(r"{NO_POINT}", ALL, NO_POINT, "etc").write(forms::no_point),
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];
