@@ -263,7 +263,12 @@ export const SPANISH_CATALOG: CloudCatalog = {
       failed: "Falló",
       stopped: "Detenido",
     },
-    places: { other: "{state}, {place}.º" },
+    places: {
+      one: "{state}, {place}.º",
+      two: "{state}, {place}.º",
+      few: "{state}, {place}.º",
+      other: "{state}, {place}.º",
+    },
     percent: "{state}, {percent} %",
     run: "Ejecución {run}",
     runIs: "Ejecución {run}: {state}",
