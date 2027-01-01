@@ -4,7 +4,7 @@
 //!
 //! A picture goes through three steps, as in a game engine:
 //!
-//! 1. **The source** (`Source`) gives the pixels of a picture for a requested size, and has
+//! 1. **The source** (`PictureSource`) gives the pixels of a picture for a requested size, and has
 //!    no other job. An SVG file is drawn at that size (resvg). A raster file (PNG, JPEG, WebP,
 //!    the first frame of a GIF) gives its own pixels: its largest size is the size of the file,
 //!    and a smaller size is the file reduced in linear light. A new format adds only a source.
@@ -35,7 +35,7 @@ mod svg;
 
 pub use level::Level;
 pub use plan::{Plan, pick, plan};
-pub use source::Source;
+pub use source::PictureSource;
 pub use svg::svg_problem;
 
 /// The most pixels on a side of a texture. A picture that needs more is drawn at this size, and `aula check` says so.
@@ -51,7 +51,7 @@ pub struct Texture {
 impl Texture {
     /// The texture of `source` for the planned size `plan`: a raster source gives at most its
     /// own pixels on each side.
-    pub fn make(source: &Source, plan: Plan) -> Texture {
+    pub fn make(source: &PictureSource, plan: Plan) -> Texture {
         let (mut w, mut h) = (plan.width.clamp(1, MAX_SIDE), plan.height.clamp(1, MAX_SIDE));
         if let Some((fw, fh)) = source.largest() {
             (w, h) = (w.min(fw), h.min(fh));

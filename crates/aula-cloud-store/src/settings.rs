@@ -1,6 +1,6 @@
 //! The settings of the install that an install admin changes on the page Settings of the Install Admin Panel: the row of the table `settings`.
 //!
-//! Each server keeps them in its memory ([`Kept`]) and reads them again each minute. A read of them gives all of
+//! Each server keeps them in its memory ([`KeptSettings`]) and reads them again each minute. A read of them gives all of
 //! the settings of one moment, so it never sees a part of a change.
 
 use std::num::NonZeroU32;
@@ -128,9 +128,9 @@ impl Settings {
 
 /// The settings in the memory of a server.
 #[derive(Clone)]
-pub struct Kept(Arc<RwLock<Arc<Settings>>>);
+pub struct KeptSettings(Arc<RwLock<Arc<Settings>>>);
 
-impl Kept {
+impl KeptSettings {
     /// The settings that the database has now.
     pub(crate) async fn open(database: &PgPool) -> Result<Self, Failure> {
         Ok(Self(Arc::new(RwLock::new(Arc::new(Settings::read(database).await?)))))

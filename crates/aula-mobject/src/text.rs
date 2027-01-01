@@ -17,7 +17,7 @@ use rustybuzz::ttf_parser::OutlineBuilder;
 use rustybuzz::{Face, Feature, UnicodeBuffer};
 
 use crate::color::Color;
-pub use crate::fonts::{BOLD, FontError, HOUSE, Role, Slant};
+pub use crate::fonts::{BOLD, FontError, HOUSE, Slant, TextRole};
 use crate::fonts::{Chosen, choose, fonts_id};
 use crate::geometry::P;
 use crate::mobject::{Kind, Mob, Style, TextInfo};
@@ -355,7 +355,7 @@ pub struct TextStyle {
     /// The family (Manim's `font`); none for the family of `role`.
     pub font: Option<String>,
     /// The role of the text: the project family that it gets when `font` is none.
-    pub role: Role,
+    pub role: TextRole,
     /// The weight (400 normal, 700 bold) for every character that no `t2w` key selects; none
     /// for the weight of the role.
     pub weight: Option<u16>,
@@ -378,7 +378,7 @@ pub struct FaceStyle {
     /// The family; none for the family of `role`.
     pub font: Option<String>,
     /// The role of the text.
-    pub role: Role,
+    pub role: TextRole,
     /// The weight; none for the weight of the role.
     pub weight: Option<u16>,
     /// The slant.
@@ -388,7 +388,7 @@ pub struct FaceStyle {
 impl FaceStyle {
     /// The face of a text of `role` that names no family, weight or slant.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn of_role(role: Role) -> Self {
+    pub fn of_role(role: TextRole) -> Self {
         FaceStyle { role, ..FaceStyle::default() }
     }
     /// The face of this style, from the resolver.
@@ -418,7 +418,7 @@ impl Default for TextStyle {
     fn default() -> Self {
         TextStyle {
             font: None,
-            role: Role::Body,
+            role: TextRole::Body,
             weight: None,
             slant: Slant::Upright,
             line_spacing: None,
@@ -631,7 +631,8 @@ mod tests {
             );
             for bold in [false, true] {
                 let weight = if bold { BOLD } else { NORMAL };
-                let chosen = choose(None, Role::Body, Some(weight), Slant::Upright).ok().unwrap();
+                let chosen =
+                    choose(None, TextRole::Body, Some(weight), Slant::Upright).ok().unwrap();
                 let ps = pieces(chosen.face(), chosen.fallback(), content);
                 let drawn: usize = ps.iter().map(|&(a, b, _)| content[a..b].chars().count()).sum();
                 assert_eq!(drawn, content.chars().count());
@@ -699,7 +700,7 @@ mod tests {
             unit: None,
             edge_to_fix: [-1.0, 0.0],
         };
-        let mono = FaceStyle::of_role(Role::Mono);
+        let mono = FaceStyle::of_role(TextRole::Mono);
         let d = decimal_number(number(1.0), 24.0, WHITE, &mono).expect("the mono role");
         let fresh = decimal_number(number(11.0), 24.0, WHITE, &mono).expect("the mono role");
         d.set_value(11.0).expect("the mono role");

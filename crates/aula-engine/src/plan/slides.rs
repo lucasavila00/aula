@@ -71,12 +71,12 @@ fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontErro
 
 #[cfg(test)]
 mod tests {
-    use aula_mobject::text::Role;
+    use aula_mobject::text::TextRole;
 
     use super::*;
 
     fn body() -> FaceStyle {
-        FaceStyle::of_role(Role::Body)
+        FaceStyle::of_role(TextRole::Body)
     }
 
     fn drawn(text: &str, size: f64) -> aula_mobject::Mob {

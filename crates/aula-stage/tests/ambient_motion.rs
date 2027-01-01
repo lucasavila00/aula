@@ -9,7 +9,7 @@ use aula_mobject::anim::fade_in;
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
 use aula_stage::Chapter;
-use aula_stage::ambient_motion::View;
+use aula_stage::ambient_motion::AmbientView;
 use aula_timing::SayPart;
 use support::narration;
 
@@ -73,7 +73,7 @@ fn the_ambient_motion_pulses_with_its_keys_for_the_whole_chapter() {
         let places: Vec<i64> = keys.iter().map(|key| key.frame).collect();
         let side = (half * 60.0_f64).round() as i64;
         assert_eq!(places, [0, side], "{name}");
-        assert_eq!(keys[0].view, View::default(), "{name}");
+        assert_eq!(keys[0].view, AmbientView::default(), "{name}");
         assert!(side >= frames, "{name}");
     }
     // Each chapter starts at rest with the same keys, and on each run.

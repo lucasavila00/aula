@@ -12,7 +12,7 @@ use aula_voices::text_models::text_model;
 
 use crate::lexicon::FrontEnd;
 use crate::script::SpokenSentence;
-use crate::speech::{self, Call, Frames, Said, SentenceSpeech, g2p_of};
+use crate::speech::{self, Frames, ModelInput, Said, SentenceSpeech, g2p_of};
 use crate::text::{Reader, check_symbols};
 
 /// The model file of the G2P of `language`. `cloud` is the origin of the aula-cloud install that has it.
@@ -62,7 +62,7 @@ impl TextModel {
     pub fn speech(
         &mut self,
         sentence: &SpokenSentence,
-        voice: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
+        voice: impl FnOnce(&ModelInput) -> Result<Said, Diagnostic>,
     ) -> Result<SentenceSpeech, Diagnostic> {
         speech::speak(&mut self.reader(), sentence, voice)
     }
@@ -88,7 +88,11 @@ impl VoiceModel {
     /// # Errors
     ///
     /// The model cannot speak the call, or it gives no sound.
-    pub fn speak(&mut self, call: &Call, sentence: &SpokenSentence) -> Result<Said, Diagnostic> {
+    pub fn speak(
+        &mut self,
+        call: &ModelInput,
+        sentence: &SpokenSentence,
+    ) -> Result<Said, Diagnostic> {
         let Self(engine) = self;
         let spoken = engine.speak(&call.tokens, &call.options()).map_err(|error| failed(&error))?;
         let rate = engine.rate();

@@ -14,7 +14,7 @@ git + build server (`aula-cloud-git-build`), and no other product can use it.
 ## What it refuses
 
 - **What needs the database.** The rows of a draft look right here, but a push gets its rows, its build and its lines for
-  the person from the `Host`. The tests then need only a folder.
+  the person from the `GitHost`. The tests then need only a folder.
 - **Who can do something.** The caller checked it before, and gives the `Person`. This crate reads no token, and no header
   of the calls between the two servers.
 - **A repository that is not one of aula-cloud.** A commit of `main` that is no version is an error.
@@ -30,7 +30,7 @@ Its API has no project, address, role, build, run, page or speech.
 | `Merged`, `MergedSide` | The merge of a version into a draft, before a ref has it: the caller decides if it keeps each video | `git merge-tree` |
 | `Repository`, `Refs`, `Version` | The reads: the drafts, the versions, the commits, the files and the changes. `Version` is what the message of a commit of `main` says. The types of the other answers are in `aula_cloud_rules::git` | `Repository` of `gix` |
 | `GitHttp`, `Person` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
-| `Host`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
+| `GitHost`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
 | `pre_receive` | The check of a push. Git runs it as a program | The hook `pre-receive` |
 
 `Repositories::command` gives git to the caller: a build writes the files of a commit with it, and stops it with its other
@@ -91,7 +91,7 @@ git writes. It reads the refs under its lock, and git checks them again when it 
 The hook checks the push while git keeps its new objects apart, so a push that it refuses leaves
 nothing.
 
-The pushes of one repository run one at a time, from the hook to the end of `Host::pushed`. So the
+The pushes of one repository run one at a time, from the hook to the end of `GitHost::pushed`. So the
 hook sees each push before it. The server reads the
 whole request before the turn of the push: a slow client does not stop the others.
 

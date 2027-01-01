@@ -47,7 +47,7 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | Concept | Why it is here | The same in |
 | --- | --- | --- |
 | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
-| `Spoken` | A written word, or a group of them (`R$ 20`), and its words | |
+| `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
 | `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
 | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |

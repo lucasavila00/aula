@@ -20,9 +20,9 @@
 //! | Concept | Why it is here | The same in |
 //! | --- | --- | --- |
 //! | `neural::NeuralG2p` | The model of one language: `read` gives the phonemes of a text | `phonemize` of `phonemizer` |
-//! | `neural::Reading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
+//! | `neural::TextReading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
 //! | `neural::Given` | The phonemes that the caller has for a part of the text | |
-//! | `neural::TooLarge` | A sentence that is too long for the work space of the model | |
+//! | `neural::SentenceTooLarge` | A sentence that is too long for the work space of the model | |
 //! | `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 //! | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
 //! | `ipa::symbols` | A standard IPA text as the symbols of the model: the stress mark goes before the vowel | |

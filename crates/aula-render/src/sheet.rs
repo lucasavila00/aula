@@ -6,7 +6,7 @@ use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
-use crate::player::{Still, put};
+use crate::player::{ReviewStill, put};
 
 /// Fills `mob`'s outlines (pixel units, origin at `offset`) in its fill colour.
 pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f64, f64)) {
@@ -43,7 +43,7 @@ pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f6
 ///
 /// There is no tile, or the tiles do not fit.
 pub fn tile(
-    tiles: &[(&str, &Still)],
+    tiles: &[(&str, &ReviewStill)],
     (cols, rows): (u32, u32),
     (width, height): (u32, u32),
 ) -> Result<Vec<u8>, String> {
@@ -62,7 +62,7 @@ pub fn tile(
     let mut sheet = Pixmap::new(sw as u16, sh as u16);
     sheet.data_as_u8_slice_mut().chunks_mut(4).for_each(|p| p.copy_from_slice(&[0, 0, 0, 255]));
     let mut labels = RenderContext::new(sw as u16, sh as u16);
-    for (i, &(name, Still(image))) in tiles.iter().enumerate() {
+    for (i, &(name, ReviewStill(image))) in tiles.iter().enumerate() {
         let (x, y) = (i % cols as usize * w, i / cols as usize * h);
         let image = Level::new(
             u32::from(image.width()),
@@ -102,13 +102,13 @@ mod tests {
     use super::*;
 
     /// An opaque picture of `width`×`height`, different for each `seed`.
-    fn tile_of(width: u16, height: u16, seed: usize) -> Still {
+    fn tile_of(width: u16, height: u16, seed: usize) -> ReviewStill {
         let mut pixmap = Pixmap::new(width, height);
         for (i, p) in pixmap.data_as_u8_slice_mut().chunks_mut(4).enumerate() {
             let c = |k: usize| ((i + seed * 101) * (k + 5) * 13 % 256) as u8;
             p.copy_from_slice(&[c(0), c(1), c(2), 255]);
         }
-        Still(pixmap)
+        ReviewStill(pixmap)
     }
 
     fn decode(png: &[u8]) -> Pixmap {
@@ -119,11 +119,11 @@ mod tests {
     #[test]
     fn a_sheet_of_pictures_is_the_sheet_of_their_decoded_png_files() {
         let names = ["L0001", "L0002", "t001.5s"];
-        let pictures: Vec<Still> = (0..names.len()).map(|k| tile_of(160, 90, k)).collect();
-        let decoded: Vec<Still> =
-            pictures.iter().map(|p| Still(decode(&Still(p.0.clone()).png()))).collect();
-        let sheet = |tiles: &[Still]| {
-            let tiles: Vec<(&str, &Still)> = names.iter().copied().zip(tiles).collect();
+        let pictures: Vec<ReviewStill> = (0..names.len()).map(|k| tile_of(160, 90, k)).collect();
+        let decoded: Vec<ReviewStill> =
+            pictures.iter().map(|p| ReviewStill(decode(&ReviewStill(p.0.clone()).png()))).collect();
+        let sheet = |tiles: &[ReviewStill]| {
+            let tiles: Vec<(&str, &ReviewStill)> = names.iter().copied().zip(tiles).collect();
             decode(&tile(&tiles, (2, 2), (160, 90)).unwrap())
         };
         let (ours, theirs) = (sheet(&pictures), sheet(&decoded));

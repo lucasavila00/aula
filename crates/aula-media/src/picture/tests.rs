@@ -6,7 +6,7 @@ fn example(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-fn picture(bytes: &[u8]) -> Picture<'_> {
+fn picture(bytes: &[u8]) -> DrawablePicture<'_> {
     probe_picture(bytes).unwrap_or_else(|e| panic!("{e}"))
 }
 

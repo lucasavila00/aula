@@ -25,7 +25,7 @@ use cached_dag::{LockFiles, kept_file};
 
 use crate::models::{TextModel, VoiceModel, failed, g2p_file, weight_file};
 use crate::script::{Part, SpokenSentence, VideoText};
-use crate::speech::{Call, Frames, MeasuredSentence, SentenceSpeech, SentenceTime, predict};
+use crate::speech::{Frames, MeasuredSentence, ModelInput, SentenceSpeech, SentenceTime, predict};
 use crate::stored::{self, SpeechKey};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
@@ -245,7 +245,7 @@ impl Voice {
     ///
     /// As [`Self::speech`].
     pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let lengths = |call: &Call| {
+        let lengths = |call: &ModelInput| {
             self.runs(|VoiceModel(engine)| {
                 let rate = engine.rate();
                 let frames = engine.durations(&call.tokens, &call.options());

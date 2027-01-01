@@ -64,7 +64,7 @@ pub struct FileLimit {
 }
 
 /// What [`GitHttp`] asks of the server that uses it.
-pub trait Host: Send + Sync + 'static {
+pub trait GitHost: Send + Sync + 'static {
     /// A push moved a draft. The client gets its answer when this ends. It runs also when the
     /// client is gone. It gives the lines that git shows to who pushed, with `remote:` before each one.
     fn pushed(&self, push: Push) -> impl Future<Output = Vec<String>> + Send;
@@ -83,7 +83,7 @@ pub struct GitHttp<H> {
     turns: Mutex<HashMap<RepositoryId, Arc<tokio::sync::Mutex<()>>>>,
 }
 
-impl<H: Host> GitHttp<H> {
+impl<H: GitHost> GitHttp<H> {
     /// The answers for the repositories in `repositories`.
     pub fn new(repositories: Repositories, host: H) -> io::Result<Self> {
         let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;
@@ -205,7 +205,7 @@ async fn fetch(folder: &Path, headers: &HeaderMap, body: Body) -> io::Result<Bod
     streamed(start(&mut command, headers, body)?).await
 }
 
-async fn push<H: Host>(
+async fn push<H: GitHost>(
     server: Arc<GitHttp<H>>,
     repository: RepositoryId,
     folder: &Path,

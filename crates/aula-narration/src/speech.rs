@@ -21,7 +21,7 @@ use aula_script::pace::{LEAD_MARGIN, SentenceSound, TRAIL_MARGIN, speech_by_leve
 use aula_sound::loudness::Powers;
 use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
-use aula_voice_g2p::neural::Reading;
+use aula_voice_g2p::neural::TextReading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, Tokens};
 use aula_voice_tts::{G2p, Options, Rate, WARP_RATE};
 use serde::{Deserialize, Serialize};
@@ -77,18 +77,18 @@ impl MeasuredSentence {
 
 /// What a model reads for a sentence.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Call {
+pub struct ModelInput {
     /// The tokens, with the pads.
     pub(crate) tokens: Vec<u32>,
-    /// The words and the marks of the text, with a space between them (`Reading::text`).
+    /// The words and the marks of the text, with a space between them (`TextReading::text`).
     pub(crate) text: String,
     /// For each token, the number of its word or mark in `text`, from 1, or 0 for none.
     pub(crate) words: Vec<u32>,
 }
 
-impl Call {
+impl ModelInput {
     /// That of the reading of a text, and its phonemes that the voice knows.
-    fn of(reading: &Reading) -> (Self, String) {
+    fn of(reading: &TextReading) -> (Self, String) {
         let Tokens { ids, phonemes, places } = Tokens::of(&reading.phonemes);
         // A pad has no word.
         let mut words = vec![0; ids.len()];
@@ -165,7 +165,7 @@ pub(crate) fn g2p_of(language: NarrationLanguage) -> G2p {
 /// What the model reads of a sentence, and its phonemes: one for each token between the pads.
 struct Read {
     phonemes: String,
-    call: Call,
+    call: ModelInput,
 }
 
 /// The error of the sentence `text` when `phonemes`, those that the voice knows, are more than one call of the model takes
@@ -182,7 +182,7 @@ fn read(
     sentence: &SpokenSentence,
 ) -> Result<Result<Read, SentenceTime>, Diagnostic> {
     let text = sentence.words.join(" ");
-    let (call, phonemes) = Call::of(&reader.read(&text)?);
+    let (call, phonemes) = ModelInput::of(&reader.read(&text)?);
     if let Some(error) = over_limit(&text, &phonemes) {
         return Err(error);
     }
@@ -296,7 +296,7 @@ fn starts(rate: f64, words: Vec<i64>) -> Vec<u32> {
 pub(crate) fn speak(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
-    model: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
+    model: impl FnOnce(&ModelInput) -> Result<Said, Diagnostic>,
 ) -> Result<SentenceSpeech, Diagnostic> {
     let Ok(read) = read(reader, sentence)? else {
         let text = serde_json::Value::from(&*sentence.plain);
@@ -316,7 +316,7 @@ pub(crate) fn speak(
     let samples =
         resampled(samples, frames.rate.hertz(), SAMPLE_RATE as u32).map_err(Diagnostic::error)?;
     let to_video = |sample: i64| at_rate(rate, SAMPLE_RATE, sample) as u32;
-    let Call { tokens, text, words: words_of } = read.call;
+    let ModelInput { tokens, text, words: words_of } = read.call;
     let browser = SpeechSentence {
         samples: samples.len() as u32,
         sound: (to_video(sound.start), to_video(sound.end)),
@@ -337,7 +337,7 @@ pub(crate) fn speak(
 pub(crate) fn predict(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
-    model: impl FnOnce(&Call) -> Result<Frames, Diagnostic>,
+    model: impl FnOnce(&ModelInput) -> Result<Frames, Diagnostic>,
 ) -> Result<SentenceTime, Diagnostic> {
     let read = match read(reader, sentence)? {
         Ok(read) => read,
@@ -405,7 +405,7 @@ fn warped(
 mod tests {
     use super::*;
 
-    use aula_voice_g2p::neural::{Given, TooLarge};
+    use aula_voice_g2p::neural::{Given, SentenceTooLarge};
 
     use crate::lexicon::FrontEnd;
     use crate::text::G2p;
@@ -414,9 +414,14 @@ mod tests {
     struct Letters;
 
     impl G2p for Letters {
-        fn read(&mut self, text: &str, _: &[Given]) -> Result<Reading, TooLarge> {
+        fn read(&mut self, text: &str, _: &[Given]) -> Result<TextReading, SentenceTooLarge> {
             let words = text.chars().map(|c| u32::from(c != ' ')).collect();
-            Ok(Reading { phonemes: text.to_lowercase(), text: text.into(), words, guesses: vec![] })
+            Ok(TextReading {
+                phonemes: text.to_lowercase(),
+                text: text.into(),
+                words,
+                guesses: vec![],
+            })
         }
     }
 
@@ -430,7 +435,7 @@ mod tests {
     }
 
     /// Two frames for each token.
-    fn frames(call: &Call, rate: Rate) -> Frames {
+    fn frames(call: &ModelInput, rate: Rate) -> Frames {
         Frames { tokens: vec![2; call.tokens.len()], rate }
     }
 
@@ -452,7 +457,7 @@ mod tests {
             // The start mark, "hi", a space, "you", the period and the end mark.
             let hop = rate.hop() as i64;
             let sound = SentenceSound { start: 3 * hop, end: 15 * hop };
-            let model = |call: &Call| {
+            let model = |call: &ModelInput| {
                 Ok(Said { samples: vec![0.5; 100], sound, frames: frames(call, rate) })
             };
             let spoken = speak(&mut reader(&mut Letters), &sentence("Hi you."), model).unwrap();
@@ -501,7 +506,7 @@ mod tests {
     fn a_sentence_with_no_phonemes_or_no_sound_has_no_speech() {
         for (text, why) in [("", SentenceTime::NoPhonemes), ("...", SentenceTime::NoSpoken)] {
             assert_eq!(time(text).unwrap(), why);
-            let model = |_: &Call| panic!("the model speaks nothing");
+            let model = |_: &ModelInput| panic!("the model speaks nothing");
             let error = speak(&mut reader(&mut Letters), &sentence(text), model).err().unwrap();
             assert!(error.message.starts_with("Nothing to say: "), "{}", error.message);
         }
@@ -509,8 +514,8 @@ mod tests {
 
     #[test]
     fn a_call_keeps_the_phonemes_of_the_table() {
-        let made = Call::of(&reader(&mut Letters).read("Ab, gb.").unwrap());
-        let call = Call {
+        let made = ModelInput::of(&reader(&mut Letters).read("Ab, gb.").unwrap());
+        let call = ModelInput {
             tokens: vec![0, 43, 44, 3, 16, 44, 4, 0],
             text: "Ab, gb.".into(),
             words: vec![0, 1, 1, 1, 0, 1, 1, 0],

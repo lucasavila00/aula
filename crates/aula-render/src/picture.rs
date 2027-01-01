@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use aula_scene::SceneView;
-use aula_scene::texture::{Source, Texture, pick, plan};
+use aula_scene::texture::{PictureSource, Texture, pick, plan};
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{BlendMode, Compose, Extend, ImageQuality, ImageSampler, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
@@ -29,7 +29,7 @@ struct Levels(Vec<Arc<Pixmap>>);
 /// the output.
 #[derive(Default)]
 pub(crate) struct Pictures {
-    sources: Vec<Source>,
+    sources: Vec<PictureSource>,
     /// The size of each picture in its own pixels.
     own: Vec<(f64, f64)>,
     /// The scale of the output (its pixels for each pixel of the scene) of the textures.
@@ -49,8 +49,8 @@ impl Pictures {
         let mut pictures = Pictures::default();
         for i in 0..scene.pictures() {
             let p = scene.picture(i);
-            let source =
-                Source::decode(&file(&p.name())?).map_err(|e| format!("picture {i}: {e}"))?;
+            let source = PictureSource::decode(&file(&p.name())?)
+                .map_err(|e| format!("picture {i}: {e}"))?;
             pictures.sources.push(source);
             pictures.own.push((f64::from(p.width), f64::from(p.height)));
         }
@@ -144,10 +144,10 @@ mod tests {
 
     use aula_mobject::rate::Named;
     use aula_scene::scene::{
-        Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
-        Segment, Space, TIME, Timing,
+        Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, RateClock,
+        Scene, Segment, Space, TIME, Timing,
     };
-    use aula_scene::texture::{Plan, Source, Texture};
+    use aula_scene::texture::{PictureSource, Plan, Texture};
     use aula_timing::FPS;
     use vello_cpu::Pixmap;
 
@@ -178,9 +178,9 @@ mod tests {
     }
 
     /// A clock from 0 to 1 between two frames.
-    fn clock(from: f64, to: f64) -> Clock {
+    fn clock(from: f64, to: f64) -> RateClock {
         let span = to - from;
-        Clock { parent: TIME, a: FPS / span, b: from / span, rate: Named::Linear.id() }
+        RateClock { parent: TIME, a: FPS / span, b: from / span, rate: Named::Linear.id() }
     }
 
     /// A segment from frame `from` that moves outline 0 between two places on clock `clock`.
@@ -514,7 +514,7 @@ mod tests {
 
     /// The pixels of the SVG file `svg` at `width`×`height`.
     fn drawn(svg: &[u8], (width, height): (u32, u32)) -> Vec<u8> {
-        let source = Source::decode(svg).expect("decodes");
+        let source = PictureSource::decode(svg).expect("decodes");
         Texture::make(&source, Plan { width, height }).levels.swap_remove(0).pixels
     }
 

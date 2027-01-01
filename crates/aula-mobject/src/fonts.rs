@@ -4,7 +4,7 @@
 //! face, in this order:
 //!
 //! 1. the family that the text names (`font`);
-//! 2. else the family of the role of the text ([`Role`]: body, heading or mono, the theme's
+//! 2. else the family of the role of the text ([`TextRole`]: body, heading or mono, the theme's
 //!    `bodyFont`, `headingFont` and `monoFont`: the house font, the house font and JetBrains
 //!    Mono by default).
 //!
@@ -228,7 +228,7 @@ pub fn fonts_id() -> u64 {
 
 /// The role of a text: which project family and weight it gets when it names none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Role {
+pub enum TextRole {
     /// Every text but the headings and code: the theme's `bodyFont`.
     #[default]
     Body,
@@ -400,7 +400,9 @@ pub fn set_fonts(files: Vec<FontFile>, defaults: Defaults) -> Vec<String> {
     FONTS.with(|f| *f.borrow_mut() = Fonts { faces, defaults, broken, id });
     // Each role gives its own texts a face; a role whose family has a problem keeps the
     // family, so its texts are errors and never fall back to a built-in face.
-    for (label, role) in [("body", Role::Body), ("heading", Role::Heading), ("mono", Role::Mono)] {
+    for (label, role) in
+        [("body", TextRole::Body), ("heading", TextRole::Heading), ("mono", TextRole::Mono)]
+    {
         if let Err(e) = choose(None, role, None, Slant::Upright) {
             problems.push(format!("{label}Font: {e}"));
         }
@@ -517,24 +519,24 @@ impl Chosen {
 /// `weight` (none: the weight of its role) and `slant`: the resolver (see the module).
 pub fn choose(
     font: Option<&str>,
-    role: Role,
+    role: TextRole,
     weight: Option<u16>,
     slant: Slant,
 ) -> Result<Chosen, FontError> {
     FONTS.with(|fonts| {
         let fonts = fonts.borrow();
-        let of = |r: Role| match r {
-            Role::Body => &fonts.defaults.body,
-            Role::Heading => &fonts.defaults.heading,
-            Role::Mono => &fonts.defaults.mono,
+        let of = |r: TextRole| match r {
+            TextRole::Body => &fonts.defaults.body,
+            TextRole::Heading => &fonts.defaults.heading,
+            TextRole::Mono => &fonts.defaults.mono,
         };
         // A text that names `"Monospace"` and no weight has the weight of the mono role.
         let named_mono = font.is_some_and(|n| is(n, MONOSPACE));
-        let weight = weight.unwrap_or(of(if named_mono { Role::Mono } else { role }).weight);
+        let weight = weight.unwrap_or(of(if named_mono { TextRole::Mono } else { role }).weight);
         // The name `"Monospace"`, as a text's font or as a role's family, is the mono role.
         let mut name = font.map_or_else(|| of(role).family.clone(), str::to_string);
         if is(&name, MONOSPACE) {
-            name = of(Role::Mono).family.clone();
+            name = of(TextRole::Mono).family.clone();
             if is(&name, MONOSPACE) {
                 name = MONOSPACE_FONT.to_string();
             }
@@ -663,7 +665,7 @@ pub(crate) mod tests {
     }
 
     fn upright(font: &str, weight: u16) -> Result<Chosen, FontError> {
-        choose(Some(font), Role::Body, Some(weight), Slant::Upright)
+        choose(Some(font), TextRole::Body, Some(weight), Slant::Upright)
     }
 
     #[test]
@@ -679,8 +681,9 @@ pub(crate) mod tests {
         assert_eq!(problems, Vec::<String>::new());
         let regular = upright("serif", 400).ok().unwrap();
         let bold = upright("Serif", 700).ok().unwrap();
-        let italic = choose(Some("Serif"), Role::Body, Some(400), Slant::Italic).ok().unwrap();
-        let oblique = choose(Some("Serif"), Role::Body, Some(700), Slant::Oblique).ok().unwrap();
+        let italic = choose(Some("Serif"), TextRole::Body, Some(400), Slant::Italic).ok().unwrap();
+        let oblique =
+            choose(Some("Serif"), TextRole::Body, Some(700), Slant::Oblique).ok().unwrap();
         assert!(!std::ptr::eq(regular.face, bold.face));
         assert!(!std::ptr::eq(regular.face, italic.face));
         assert_eq!(italic.slant, 0.0);
@@ -692,7 +695,8 @@ pub(crate) mod tests {
             "the font family \"Serif\" has no face of weight 500 (upright: 400, 700; italic: 400)"
         );
         // A missing italic face is an error, not a faux italic.
-        let no_italic = choose(Some("Serif"), Role::Body, Some(700), Slant::Italic).err().unwrap();
+        let no_italic =
+            choose(Some("Serif"), TextRole::Body, Some(700), Slant::Italic).err().unwrap();
         assert_eq!(no_italic.code(), "missing-font-italic");
         assert_eq!(
             no_italic.to_string(),
@@ -726,7 +730,7 @@ pub(crate) mod tests {
             set_fonts(files.clone(), Defaults { heading, ..Defaults::default() }),
             Vec::<String>::new()
         );
-        let card = choose(None, Role::Heading, None, Slant::Upright).ok().unwrap().face;
+        let card = choose(None, TextRole::Heading, None, Slant::Upright).ok().unwrap().face;
         assert!(std::ptr::eq(card, upright("Serif", 400).ok().unwrap().face));
         let bold = RoleFont { family: "Serif".into(), weight: BOLD };
         assert_eq!(
@@ -736,7 +740,7 @@ pub(crate) mod tests {
             ]
         );
         // The role keeps its family: its texts are errors, not the house font.
-        assert!(choose(None, Role::Heading, None, Slant::Upright).is_err());
+        assert!(choose(None, TextRole::Heading, None, Slant::Upright).is_err());
         let mono_heading = RoleFont { family: MONOSPACE.into(), weight: BOLD };
         assert_eq!(
             set_fonts(vec![], Defaults { heading: mono_heading, ..Defaults::default() }),
@@ -753,17 +757,19 @@ pub(crate) mod tests {
     fn project_roles_never_reach_a_builtin_face() {
         assert_eq!(fixture_fonts(), Vec::<String>::new());
         without_builtin_faces(|| {
-            for role in [Role::Body, Role::Heading, Role::Mono] {
+            for role in [TextRole::Body, TextRole::Heading, TextRole::Mono] {
                 for font in [None, Some("Monospace")] {
                     assert!(choose(font, role, None, Slant::Upright).is_ok());
                 }
                 assert!(choose(None, role, None, Slant::Oblique).is_ok());
             }
-            assert!(choose(None, Role::Body, None, Slant::Italic).is_ok());
-            assert!(choose(None, Role::Body, Some(BOLD), Slant::Upright).is_ok());
+            assert!(choose(None, TextRole::Body, None, Slant::Italic).is_ok());
+            assert!(choose(None, TextRole::Body, Some(BOLD), Slant::Upright).is_ok());
         });
         let reached = std::panic::catch_unwind(|| {
-            without_builtin_faces(|| choose(Some(HOUSE), Role::Body, None, Slant::Upright).is_ok())
+            without_builtin_faces(|| {
+                choose(Some(HOUSE), TextRole::Body, None, Slant::Upright).is_ok()
+            })
         });
         assert!(reached.is_err());
         set_fonts(vec![], Defaults::default());

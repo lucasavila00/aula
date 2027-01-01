@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use url::{Position, Url};
 
 use crate::page::{Fields, Once, PageObject, Props, fields};
-use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
+use crate::path::{Endpoint, Page, PageAction, Params, READ, path_of};
 use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
 use crate::texts::{fields_of, read_texts};
 
@@ -307,7 +307,7 @@ impl<A: App> Inertia<A> {
     #[must_use]
     pub fn action<P, B, W>(
         mut self,
-        action: Action<P, B, W>,
+        action: PageAction<P, B, W>,
         handler: ActionHandler<A, A::Asker, B>,
     ) -> Self
     where
