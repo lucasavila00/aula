@@ -14,14 +14,11 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
-use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::house_normal;
-use aula_text_to_words::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, Time, Video, VideoChapter, video};
 
-use crate::grammar::{Grammar, grammar};
 use crate::words::{Outlines, Span, Word, longest, shape, width};
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
@@ -55,79 +52,23 @@ pub struct CaptionedVideo {
     pub outlines: Vec<i32>,
 }
 
-/// The timeline of a video of `chapters` at `fps` video frames a second, with its captions. `language` is the language
-/// of the narration.
+/// The timeline of a video of `chapters` at `fps` video frames a second, with its captions.
 #[must_use]
-pub fn captioned(
-    chapters: &[ChapterTimeline],
-    fps: f64,
-    language: NarrationLanguage,
-) -> CaptionedVideo {
+pub fn captioned(chapters: &[ChapterTimeline], fps: f64) -> CaptionedVideo {
     let video = video(chapters, fps);
     let mut outlines = Outlines::default();
     let of = |(chapter, place): (&ChapterTimeline, &VideoChapter)| {
-        blocks(&chapter.narration, place, &video.clock, language, &mut outlines)
+        blocks(&chapter.narration, place, &video.clock, &mut outlines)
     };
     let captions = chapters.iter().zip(&video.chapters).map(of).collect();
     CaptionedVideo { video, captions, outlines: outlines.into_numbers() }
 }
 
 /// The number of words of the first line of `words`: all of them when they fit on one line, else
-/// those before the best split where both lines fit, else as many as fit. The only line-break
-/// rule of the captions.
-///
-/// With the grammar of the words (`grammar`, indexed as `words`), the best split is the best
-/// grammatical boundary. A split is forbidden after a word that holds the next
-/// ([`Grammar::holds`]), and between two capitalized words of which none is the first of the
-/// block and that have no mark between them. The rank of a split: 1 after a mark (`,` `;` `:`
-/// or a dash); 2 before a verb or its negation; 3 before a link; 4 any other, and 2 or 3 whose
-/// shorter line has less than half of the characters of the longer. The best rank wins, then
-/// the smallest difference of the widths of the lines, then the shorter first line; a forbidden
-/// split only when each split that fits is forbidden.
-fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
-    if fits(spans) {
-        return words.len();
-    }
-    let capital =
-        |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
-    let dash = |word: &str| {
-        let word = without_closing(word);
-        word == "-" || word.ends_with(['—', '–'])
-    };
-    // The best split: (forbidden, rank, difference, first line) and its index.
-    let mut best: Option<((bool, u8, f64, f64), usize)> = None;
-    for i in 1..words.len() {
-        let (one, two) = spans.split_at(i);
-        if !fits(one) || !fits(two) {
-            continue;
-        }
-        let mark = spans[i - 1].soft || dash(words[i - 1]);
-        let names = i > 1 && capital(words[i - 1]) && capital(words[i]);
-        let forbidden = g[i - 1].holds(mark) || (names && !mark);
-        let (one, two) = (width(one), width(two));
-        let rank = if mark {
-            1
-        } else if g[i].starts_verb() {
-            2
-        } else if g[i].starts_link() {
-            3
-        } else {
-            4
-        };
-        // The half rule counts characters, as the line limit of the guidelines does.
-        let chars = |range: Range<usize>| words[range].join(" ").chars().count();
-        let (a, b) = (chars(0..i), chars(i..words.len()));
-        let rank = if (rank == 2 || rank == 3) && 2 * a.min(b) < a.max(b) { 4 } else { rank };
-        let key = (forbidden, rank, (one - two).abs(), one);
-        let better = best.is_none_or(|(b, _)| {
-            (key.0, key.1).cmp(&(b.0, b.1)).then(key.2.total_cmp(&b.2)).then(key.3.total_cmp(&b.3))
-                == std::cmp::Ordering::Less
-        });
-        if better {
-            best = Some((key, i));
-        }
-    }
-    best.map_or_else(|| longest(spans, LINE_EMS), |(_, i)| i)
+/// the longest line that fits, so that the rest fits on one line when it does. The width decides;
+/// it does not guess at the meaning of a word.
+fn first_line(spans: &[Span]) -> usize {
+    longest(spans, LINE_EMS)
 }
 
 /// True when the words `spans` fit on one line.
@@ -181,43 +122,38 @@ fn group(words: &[&str], spans: &[Span]) -> Vec<std::ops::Range<usize>> {
 type Layout = Rc<(Vec<Word>, Vec<Vec<Range<usize>>>)>;
 
 thread_local! {
-    /// The layout of each cue text in each language: the video timeline is made again on each
-    /// change of the build, and the text of most cues has not changed.
-    static LAYOUTS: RefCell<HashMap<(NarrationLanguage, String), Layout>> =
-        RefCell::new(HashMap::new());
+    /// The layout of each cue text: the video timeline is made again on each change of the
+    /// build, and the text of most cues has not changed.
+    static LAYOUTS: RefCell<HashMap<String, Layout>> = RefCell::new(HashMap::new());
 }
 
 /// The blocks of the words of the cue text `text` and their lines (`group`, `first_line`), laid
-/// out once for each text and language.
-fn layout(text: &str, words: &[&str], language: NarrationLanguage) -> Layout {
-    let key = (language, text.to_string());
-    if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(&key).cloned()) {
+/// out once for each text.
+fn layout(text: &str, words: &[&str]) -> Layout {
+    if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(text).cloned()) {
         return found;
     }
     let shaped = shape(words, house_normal());
     let spans: Vec<Span> = shaped.iter().map(|word| word.span).collect();
-    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
     let lines = |block: Range<usize>| {
-        let one = first_line(&words[block.clone()], &spans[block.clone()], &grammar[block.clone()]);
+        let one = first_line(&spans[block.clone()]);
         let at = block.start + one;
         let lines = [block.start..at, at..block.end];
         lines.into_iter().filter(|line| !line.is_empty()).collect()
     };
     let blocks = group(words, &spans).into_iter().map(lines).collect();
     let laid = Rc::new((shaped, blocks));
-    LAYOUTS.with(|cache| cache.borrow_mut().insert(key, laid.clone()));
+    LAYOUTS.with(|cache| cache.borrow_mut().insert(text.to_string(), laid.clone()));
     laid
 }
 
 /// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
-/// clock of the video. `language` is the language of the narration. The outlines of the glyphs go in
-/// `outlines`.
+/// clock of the video. The outlines of the glyphs go in `outlines`.
 fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
-    language: NarrationLanguage,
     outlines: &mut Outlines,
 ) -> Vec<Block> {
     let own = Clock { rate: narration.sample_rate, fps: clock.fps };
@@ -236,7 +172,7 @@ fn blocks(
             _ if k as i64 >= n => cue.end,
             _ => cue.speech_start + (cue.end - cue.speech_start) * k as i64 / n,
         };
-        let laid = layout(&cue.text, &words, language);
+        let laid = layout(&cue.text, &words);
         let (shaped, blocks) = &*laid;
         for lines in blocks {
             let range = lines[0].start..lines[lines.len() - 1].end;
@@ -265,8 +201,6 @@ fn blocks(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grammar::Class;
-    use NarrationLanguage::{En, Es, PtBr};
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
@@ -311,7 +245,7 @@ mod tests {
         // "e.g." before a small letter does not end a sentence; "…" does.
         let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
         let (c, clock) = chapter(100, 70);
-        let blocks = blocks(&n, &c, &clock, En, &mut Outlines::default());
+        let blocks = blocks(&n, &c, &clock, &mut Outlines::default());
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
         assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
         // On the video timeline, later by the start of the chapter.
@@ -321,7 +255,7 @@ mod tests {
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
         // An estimate has no word times: the same lines, the speech shared by the words.
         let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
-        let alone = super::blocks(&estimate, &c, &clock, En, &mut Outlines::default());
+        let alone = super::blocks(&estimate, &c, &clock, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
         assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
         assert_eq!(alone[1].words[0].1, None);
@@ -332,89 +266,27 @@ mod tests {
         shape(words, house_normal()).iter().map(|word| word.span).collect()
     }
 
-    /// The lines of `text` in `language`, as one block.
-    fn broken(language: NarrationLanguage, text: &str) -> Vec<String> {
+    #[test]
+    fn a_line_breaks_at_the_longest_line_that_fits() {
+        // The width decides where a line ends, not a guess at a word's meaning.
+        let text = "La suma de los ángulos es siempre ciento ochenta grados.";
+        let chapter = ChapterTimeline {
+            clock: Clock { rate: 10.0, fps: 10.0 },
+            samples: 80,
+            frames: 80,
+            narration: narration(&[(text, &[], 80)]),
+            cues: vec![],
+            clips: vec![],
+            moves: vec![],
+            lights: vec![],
+        };
+        let video = captioned(&[chapter], 10.0);
         let words = aula_timing::words(text);
-        let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
         let spans = spans(&words);
-        let (one, two) = words.split_at(first_line(&words, &spans, &grammar));
-        vec![one.join(" "), two.join(" ")]
-    }
-
-    #[test]
-    fn the_lines_break_at_the_best_grammatical_boundary() {
-        for (language, one, two) in [
-            // Before a verb, before a negation, before a link and after a comma.
-            (En, "A square with sides of one unit", "has an area of one."),
-            (En, "The area of the square", "never grows with its colour."),
-            (En, "The square has sides of one unit", "and an area of exactly one."),
-            (En, "When the angle grows,", "the opposite side grows with it."),
-            (PtBr, "Um quadrado com lados de uma unidade", "tem área igual a um."),
-            (PtBr, "O valor da área do quadrado", "não pode ser negativo."),
-            (PtBr, "O gráfico sobe sempre devagar", "e depois desce muito rápido."),
-            (PtBr, "Quando o ângulo cresce,", "o lado oposto cresce com ele."),
-            (Es, "La suma de los ángulos", "es siempre ciento ochenta grados."),
-            (Es, "El valor del área del cuadrado", "no puede ser negativo."),
-            (Es, "La derivada mide la rapidez", "con la que cambia una función."),
-            (Es, "Cuando el ángulo crece,", "el lado opuesto crece con él."),
-            // A mark ends the phrase of a word that holds the next.
-            (En, "When a square gets to it,", "the circle turns red slowly."),
-            // A first name and a last name stay on one line.
-            (En, "This whole program was written", "one winter by Ada Lovelace"),
-        ] {
-            assert_eq!(broken(language, &format!("{one} {two}")), [one, two]);
-        }
-    }
-
-    #[test]
-    fn the_captions_of_a_video_break_with_the_grammar_of_its_language() {
-        for (language, one, two) in [
-            // Before the verb `guarda`, and before the link `e` or `con`.
-            (PtBr, "Em 2024, o coração da manhã", "guarda cada arquivo com carinho."),
-            (PtBr, "O filho caminha pela terra", "e sonha com o ferro do carro."),
-            (Es, "En 2024, el corazón de la mañana", "guarda cada archivo con cariño."),
-            (Es, "La narración lee cada palabra", "con la voz de su idioma."),
-        ] {
-            let chapter = ChapterTimeline {
-                clock: Clock { rate: 10.0, fps: 10.0 },
-                samples: 60,
-                frames: 60,
-                narration: narration(&[(&format!("{one} {two}"), &[], 60)]),
-                cues: vec![],
-                clips: vec![],
-                moves: vec![],
-                lights: vec![],
-            };
-            let video = captioned(&[chapter], 10.0, language);
-            let lines: Vec<_> = video.captions[0].iter().map(|b| &b.lines).collect();
-            assert_eq!(lines, [&[one, two]]);
-        }
-    }
-
-    #[test]
-    fn no_line_ends_after_a_word_that_holds_the_next() {
-        for language in [En, PtBr, Es] {
-            let mut seen = std::collections::HashSet::new();
-            for (class, word) in crate::grammar::listed(language) {
-                assert!(seen.insert(word), "{word} is in two groups");
-                // The most even break is after the word.
-                let half = "xxxxxxxx ".repeat(3);
-                let lines = broken(language, &format!("{half}{word} {half}"));
-                let ends = lines[0].ends_with(&format!(" {word}"));
-                assert!(!ends || class == Class::Verb, "{lines:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_case_and_the_marks_of_a_word_do_not_count() {
-        let of = |word| grammar(En, word);
-        assert_eq!(of("“The"), of("the"));
-        assert_eq!(of("don’t,"), of("don't"));
-        assert!(of("don't").starts_verb() && of("don't").holds(false));
-        assert!(!of("it's").starts_verb() && of("it's").holds(false));
-        assert!(!of("circle's").holds(false));
-        assert!(of("3.5").holds(false));
+        let at = longest(&spans, LINE_EMS);
+        assert!(at > 0 && at < words.len());
+        let expected = vec![words[..at].join(" "), words[at..].join(" ")];
+        assert_eq!(video.captions[0][0].lines, expected);
     }
 
     #[test]
@@ -423,13 +295,13 @@ mod tests {
         let starts: Vec<i64> = (0..aula_timing::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);
         let blocks =
-            blocks(&narration(&[(text, &starts, 40)]), &c, &clock, En, &mut Outlines::default());
+            blocks(&narration(&[(text, &starts, 40)]), &c, &clock, &mut Outlines::default());
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
                 assert!(fits(&spans(&aula_timing::words(line))), "{line}");
             }
         }
-        assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);
+        assert!(blocks[0].words.last().unwrap().0.ends_with(','), "{:?}", blocks[0].lines);
     }
 }

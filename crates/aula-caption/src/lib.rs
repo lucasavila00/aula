@@ -6,9 +6,8 @@
 //!
 //! It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 //!
-//! `grammar` has a list of small words of each language, such as "the" and "of". It decides only where a line breaks, so that
-//! "the" is not alone at the end of a line. A wrong choice is a line that looks less good: it never changes a word, a time or
-//! the voice.
+//! A line breaks by its width: the first line takes the longest words that fit the widest line of a
+//! block, and the rest is the second. The width never changes a word, a time or the voice.
 //!
 //! # What it refuses
 //!
@@ -25,7 +24,6 @@
 //! | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
 //! | `picture`, with `Commands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 //! | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
-//! | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
 //!
 //! # What it does not do
 //!
@@ -61,11 +59,9 @@ use aula_mobject::{P, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_scene::sample::op;
 
 mod captions;
-mod grammar;
 mod words;
 
 pub use captions::{Block, CaptionedVideo, captioned};
-pub use words::WordWidths;
 
 use words::{EM, Span, fill_lines, width};
 
@@ -450,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn lines_with_no_grammar_break_at_the_first_fit() {
+    fn lines_break_at_the_first_fit() {
         assert_eq!(
             fill_lines(&spans("A square with sides of one unit has an area of one."), LINE_EMS),
             [0..2, 2..12]

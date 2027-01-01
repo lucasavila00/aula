@@ -430,7 +430,6 @@ dependencies = [
 name = "aula-engine"
 version = "0.1.0"
 dependencies = [
- "aula-caption",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
@@ -438,6 +437,7 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-stage",
+ "aula-text-to-words",
  "aula-timing",
  "glob-match",
  "serde_json",

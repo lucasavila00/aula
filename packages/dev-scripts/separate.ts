@@ -42,7 +42,7 @@ const AULA: Readonly<Record<string, Separate>> = {
   "crates/aula-caption": {
     kind: "logic",
     whySeparate:
-      "The engine, the page and the `aula` program use it. In aula-script, the module that speaks in the page and the git + build server of aula-cloud would get the shapes and the fonts. In aula-scene, each change of a record or of the tables that write numbers as words would compile the scene and the renderer again, about 10,000 lines that use neither.",
+      "The page and the `aula` program use it. In aula-script, the module that speaks in the page and the git + build server of aula-cloud would get the shapes and the fonts. In aula-scene, each change of a record or of the tables that write numbers as words would compile the scene and the renderer again, about 10,000 lines that use neither.",
     whyThisBoundary:
       "It has the two steps of a caption: the blocks with their times, and the picture of a block. The two share the form of a block, so they are together. The page needs only the second step, and its module contains only that. The frame below a caption is in aula-scene, because a scene is the same with captions and with none.",
   },

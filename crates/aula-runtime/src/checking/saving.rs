@@ -525,7 +525,7 @@ impl Checking {
             return Err(Failed::Problems(problems.concat()));
         }
         let timed: Vec<_> = made.iter().map(|(one, ..)| one.chapter.clone()).collect();
-        let timed = captioned(&timed, FPS, language);
+        let timed = captioned(&timed, FPS);
         let of_video = timed.video.chapters.iter().zip(timed.captions);
         let mut chapters = Vec::new();
         let made = made.into_iter().zip(of_video).enumerate();

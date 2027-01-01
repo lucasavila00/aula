@@ -11,7 +11,6 @@ license.workspace = true
 crate-type = ["rlib"]
 
 [dependencies]
-aula-caption.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
 aula-timing.workspace = true
@@ -20,6 +19,7 @@ aula-media.workspace = true
 aula-scene.workspace = true
 aula-script.workspace = true
 aula-contract.workspace = true
+aula-text-to-words.workspace = true
 serde_json.workspace = true
 wit-bindgen = "0.46"
 glob-match = "0.2.1"

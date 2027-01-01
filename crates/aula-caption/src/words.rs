@@ -109,29 +109,6 @@ pub fn shape(words: &[&str], face: Chosen) -> Vec<Word> {
     words.iter().enumerate().map(word).collect()
 }
 
-/// The widths of the words of a text, for its line break at any size.
-pub struct WordWidths {
-    spans: Vec<Span>,
-}
-
-impl WordWidths {
-    /// The widths of the words `words` of a text in `face`.
-    #[must_use]
-    pub fn of(words: &[&str], face: Chosen) -> Self {
-        let span =
-            |(i, word): (usize, &&str)| span(word, text_width(word, face), words.get(i + 1), face);
-        Self { spans: words.iter().enumerate().map(span).collect() }
-    }
-
-    /// The words of each line of at most `limit` ems: the longest line that fits while the rest does
-    /// not fit on two, then two lines, with the split after a comma, a semicolon or a colon when both
-    /// then fit. A word wider than the limit is a line alone.
-    #[must_use]
-    pub fn lines(&self, limit: f64) -> Vec<Range<usize>> {
-        fill_lines(&self.spans, limit)
-    }
-}
-
 /// The outlines of the glyphs of the captions of a video, each one time. [`Outlines::block`] gives the shape of a caption block,
 /// which names them.
 ///

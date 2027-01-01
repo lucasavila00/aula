@@ -34,7 +34,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-timing", "crates/aula-voice-tts"],
   },
   "crates/aula-caption": {
-    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, also when a quote closes after it, and aula-text-to-words has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
+    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A block splits after a comma or a colon, also when a quote closes after it, and aula-text-to-words has the one list of these marks. aula-contract has the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
     imports: [
       "crates/aula-contract",
       "crates/aula-mobject",
@@ -119,9 +119,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-engine": {
-    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-caption breaks the texts of the slides into lines, as those of a caption. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
+    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script says if a text ends its sentence, and gives the tests a narration with no voice, in a language of aula-contract, and aula-timing has the text and the times. aula-text-to-words has the marks that end a line of a slide. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
     imports: [
-      "crates/aula-caption",
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-media",
@@ -129,6 +128,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-scene",
       "crates/aula-script",
       "crates/aula-stage",
+      "crates/aula-text-to-words",
       "crates/aula-timing",
     ],
   },

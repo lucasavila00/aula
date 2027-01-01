@@ -10,9 +10,8 @@ and of a caption (block, line, outline). A block has one or two lines.
 
 It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 
-`grammar` has a list of small words of each language, such as "the" and "of". It decides only where a line breaks, so that
-"the" is not alone at the end of a line. A wrong choice is a line that looks less good: it never changes a word, a time or
-the voice.
+A line breaks by its width: the first line takes the longest words that fit the widest line of a
+block, and the rest is the second. The width never changes a word, a time or the voice.
 
 ## What it refuses
 
@@ -29,7 +28,6 @@ Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
 | `picture`, with `Commands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
-| `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
 
 ## What it does not do
 

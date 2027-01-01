@@ -1,13 +1,15 @@
 //! The layout of the paragraph slides of a video: one size for all its paragraph slides, the
 //! largest at which every paragraph fits the inner box of the slide band, the lines broken by
-//! measure with the line break of the captions ([`WordWidths`]). A short paragraph is shorter
-//! text, not larger text.
+//! measure. A short paragraph is shorter text, not larger text.
 
-use aula_caption::WordWidths;
+use std::ops::Range;
+
 use aula_mobject::FRAME_HEIGHT;
 use aula_mobject::color::BLACK;
-use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled};
+use aula_mobject::fonts::Chosen;
+use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled, text_width};
 use aula_scene::sample::SLIDE_BAND_SHARE;
+use aula_text_to_words::{CLAUSE, without_closing};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{self, SlideText};
@@ -36,6 +38,89 @@ pub(crate) fn slide_layout(
     let face = crate::mobject::face_style("slide", face)?;
     layout(&paragraphs, &face)
         .map_err(|e| crate::convert::err_code(format!("slide: {e}"), Some(&e.hint()), e.code()))
+}
+
+/// The units of one em of the shaped data. The house font has 1000 units in an em, and the
+/// handles of its curves are at thirds of them, so each of its numbers is whole.
+const EM: f64 = 3000.0;
+
+/// The width of a word, for the line break.
+#[derive(Clone, Copy)]
+struct Span {
+    /// The advance of the word, in units ([`EM`]).
+    width: i32,
+    /// From the end of the word to the start of the next word on the same line.
+    gap: i32,
+    /// True when the word ends with `,`, `;` or `:`, after a closing mark too.
+    soft: bool,
+}
+
+/// The width in ems of a line of the words `spans`.
+fn width(spans: &[Span]) -> f64 {
+    let Some((last, before)) = spans.split_last() else { return 0.0 };
+    let units: i32 = before.iter().map(|s| s.width + s.gap).sum();
+    f64::from(units + last.width) / EM
+}
+
+/// The number of words of the longest line of at most `limit` ems at the start of `spans`: one word
+/// at least.
+fn longest(spans: &[Span], limit: f64) -> usize {
+    (1..spans.len()).take_while(|&n| width(&spans[..=n]) <= limit).count() + 1
+}
+
+/// The words `spans` in lines of at most `limit` ems: the longest line that fits while the rest
+/// does not fit on two, then two lines: the split is at the last soft break (`,`, `;`, `:`) where
+/// both fit, else at the first place where both fit. A word wider than the line is a line alone.
+fn fill_lines(spans: &[Span], limit: f64) -> Vec<Range<usize>> {
+    let mut lines = Vec::new();
+    let mut from = 0;
+    while from < spans.len() {
+        let rest = &spans[from..];
+        let end = if width(rest) <= limit { rest.len() } else { split(rest, limit) };
+        lines.push(from..from + end);
+        from += end;
+    }
+    lines
+}
+
+/// The number of words of the first line of `spans`, which do not fit on one line.
+fn split(spans: &[Span], limit: f64) -> usize {
+    let fits = |i: &usize| width(&spans[..*i]) <= limit && width(&spans[*i..]) <= limit;
+    let soft = (1..spans.len()).rev().find(|i| spans[i - 1].soft && fits(i));
+    soft.or_else(|| (1..spans.len()).find(fits)).unwrap_or_else(|| longest(spans, limit))
+}
+
+/// `ems` in units.
+fn units(ems: f64) -> i32 {
+    (ems * EM).round() as i32
+}
+
+/// The width of `word`, which is `width` ems wide in `face`, before the word `next` of its text.
+fn span(word: &str, width: f64, next: Option<&&str>, face: Chosen) -> Span {
+    let gap = next.map_or(0.0, |next| {
+        text_width(&format!("{word} {next}"), face) - width - text_width(next, face)
+    });
+    let soft = without_closing(word).ends_with(|c| CLAUSE.contains(c));
+    Span { width: units(width), gap: units(gap), soft }
+}
+
+/// The widths of the words of a paragraph, for its line break at any size.
+struct WordWidths {
+    spans: Vec<Span>,
+}
+
+impl WordWidths {
+    /// The widths of the words `words` of a text in `face`.
+    fn of(words: &[&str], face: Chosen) -> Self {
+        let span =
+            |(i, word): (usize, &&str)| span(word, text_width(word, face), words.get(i + 1), face);
+        Self { spans: words.iter().enumerate().map(span).collect() }
+    }
+
+    /// The words of each line of at most `limit` ems.
+    fn lines(&self, limit: f64) -> Vec<Range<usize>> {
+        fill_lines(&self.spans, limit)
+    }
 }
 
 /// The largest whole size, from [`MAX_SIZE`] down, at which the tallest paragraph, its lines
