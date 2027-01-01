@@ -1,21 +1,21 @@
 - region "Changes":
-    - heading "Changes from version 1" [level=2]
-    - paragraph: 1 video changed, 2 unchanged.
-    - region "Changed":
-        - heading "Changed" [level=3]
-        - text: "1"
+  - heading "Changes from version 1" [level=2]
+  - paragraph: 1 video changed, 2 unchanged.
+  - region "Changed":
+    - heading "Changed" [level=3]
+    - text: "1"
+    - list:
+      - listitem "Simple interest":
+        - link "Simple interest":
+          - /url: /acme/projects/video-moved/changes/lugnDzgcgoPnDrWpIjQOMw/feature/add-docs
+        - button "Hide Simple interest" [expanded]
+        - text: Changed Playlist
+        - link "Watch":
+          - /url: http://app.test/acme/projects/video-moved/revisions/1/videos/simple-interest/feature/add-docs
+        - paragraph: "Playlist: Money → Saving"
         - list:
-            - listitem "Simple interest":
-                - link "Simple interest":
-                    - /url: /acme/projects/video-moved/changes/lugnDzgcgoPnDrWpIjQOMw/feature/add-docs
-                - button "Hide Simple interest" [expanded]
-                - text: Changed Playlist
-                - link "Watch":
-                    - /url: http://app.test/acme/projects/video-moved/revisions/1/videos/simple-interest/feature/add-docs
-                - paragraph: "Playlist: Money → Saving"
-                - list:
-                    - listitem:
-                        - button "3 chapters unchanged"
-    - region "Unchanged":
-        - heading "Unchanged 2" [level=3]:
-            - button "Unchanged 2"
+          - listitem:
+            - button "3 chapters unchanged"
+  - region "Unchanged":
+    - heading "Unchanged 2" [level=3]:
+      - button "Unchanged 2"

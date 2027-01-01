@@ -1,6 +1,6 @@
 - region "Changes":
-    - heading "Changes from version 1" [level=2]
-    - paragraph: No video changed.
-    - region "Unchanged":
-        - heading "Unchanged 3" [level=3]:
-            - button "Unchanged 3"
+  - heading "Changes from version 1" [level=2]
+  - paragraph: No video changed.
+  - region "Unchanged":
+    - heading "Unchanged 3" [level=3]:
+      - button "Unchanged 3"

@@ -14,7 +14,9 @@
             "seed": "offline"
           },
           "thumbnail": "thumbnail.ts",
-          "chapters": ["a-dot-appears.ts"]
+          "chapters": [
+            "a-dot-appears.ts"
+          ]
         }
       ]
     }

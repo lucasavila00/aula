@@ -1,63 +1,63 @@
 - region "Changes":
-    - heading "Changes from version 1" [level=2]
-    - paragraph: 3 videos changed.
-    - region "Changed":
-        - heading "Changed" [level=3]
-        - text: "3"
+  - heading "Changes from version 1" [level=2]
+  - paragraph: 3 videos changed.
+  - region "Changed":
+    - heading "Changed" [level=3]
+    - text: "3"
+    - list:
+      - listitem "Compound interest":
+        - link "Compound interest":
+          - /url: /acme/projects/theme/changes/MPKzW4ePZ9kYKv6Qx5cuiQ/feature/add-docs
+        - button "Hide Compound interest" [expanded]
+        - text: Changed 3 chapters changed · Title card
+        - link "Watch":
+          - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs
         - list:
-            - listitem "Compound interest":
-                - link "Compound interest":
-                    - /url: /acme/projects/theme/changes/MPKzW4ePZ9kYKv6Qx5cuiQ/feature/add-docs
-                - button "Hide Compound interest" [expanded]
-                - text: Changed 3 chapters changed · Title card
-                - link "Watch":
-                    - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs
-                - list:
-                    - listitem "Chapter What interest is":
-                        - text: What interest is Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is
-                    - listitem "Chapter The formula":
-                        - text: The formula Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
-                    - listitem "Chapter Doubling time":
-                        - text: Doubling time Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time
-            - listitem "Simple interest":
-                - link "Simple interest":
-                    - /url: /acme/projects/theme/changes/S8kzhhEl1UVw-ONqI0vfig/feature/add-docs
-                - button "Hide Simple interest" [expanded]
-                - text: Changed 3 chapters changed · Title card
-                - link "Watch":
-                    - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs
-                - list:
-                    - listitem "Chapter A fee for a loan":
-                        - text: A fee for a loan Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan
-                    - listitem "Chapter Ten years":
-                        - text: Ten years Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years
-                    - listitem "Chapter An easy sum":
-                        - text: An easy sum Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum
-            - listitem "Your first budget":
-                - link "Your first budget":
-                    - /url: /acme/projects/theme/changes/yxy6aP_X3VhqKk2sncZiBg/feature/add-docs
-                - button "Hide Your first budget" [expanded]
-                - text: Changed 2 chapters changed · Title card
-                - link "Watch":
-                    - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs
-                - list:
-                    - listitem "Chapter What comes in":
-                        - text: What comes in Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in
-                    - listitem "Chapter What goes out":
-                        - text: What goes out Changed Picture
-                        - link "Watch the chapter":
-                            - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out
+          - listitem "Chapter What interest is":
+            - text: What interest is Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is
+          - listitem "Chapter The formula":
+            - text: The formula Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
+          - listitem "Chapter Doubling time":
+            - text: Doubling time Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time
+      - listitem "Simple interest":
+        - link "Simple interest":
+          - /url: /acme/projects/theme/changes/S8kzhhEl1UVw-ONqI0vfig/feature/add-docs
+        - button "Hide Simple interest" [expanded]
+        - text: Changed 3 chapters changed · Title card
+        - link "Watch":
+          - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs
+        - list:
+          - listitem "Chapter A fee for a loan":
+            - text: A fee for a loan Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan
+          - listitem "Chapter Ten years":
+            - text: Ten years Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years
+          - listitem "Chapter An easy sum":
+            - text: An easy sum Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum
+      - listitem "Your first budget":
+        - link "Your first budget":
+          - /url: /acme/projects/theme/changes/yxy6aP_X3VhqKk2sncZiBg/feature/add-docs
+        - button "Hide Your first budget" [expanded]
+        - text: Changed 2 chapters changed · Title card
+        - link "Watch":
+          - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs
+        - list:
+          - listitem "Chapter What comes in":
+            - text: What comes in Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in
+          - listitem "Chapter What goes out":
+            - text: What goes out Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out
