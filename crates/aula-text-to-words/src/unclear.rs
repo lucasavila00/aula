@@ -21,20 +21,12 @@ pub enum Why {
     InnerEnd,
 }
 
-/// The answer of a row of the table that does not read the text.
+/// The answer of a row of the table with no reading.
 pub(crate) enum No {
     /// The text is not the form of this row.
     OtherForm,
-    Unclear(Why),
-}
-
-/// The words of a form that can have each of `readings`: an error when two of them are different.
-pub(crate) fn one_of(mut readings: Vec<String>) -> Result<String, No> {
-    readings.dedup();
-    if let [_, _, ..] = readings[..] {
-        return Err(No::Unclear(Why::Readings(readings)));
-    }
-    readings.pop().ok_or(No::OtherForm)
+    /// It is the form of this row, and it has a reading that the row cannot write.
+    Refused(Refusal),
 }
 
 /// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
@@ -52,8 +44,8 @@ impl Refusal {
         }
     }
 
-    pub(crate) fn refuse<T>(&self, language: Language) -> Result<T, No> {
-        Err(No::Unclear(self.why(language)))
+    pub(crate) fn refuse<T>(self) -> Result<T, No> {
+        Err(No::Refused(self))
     }
 }
 
@@ -105,13 +97,11 @@ refusals! {
         ["", "", r#"write "3000" for a thousand, or "3,14" for a decimal"#];
     ONE_THOUSAND: "a person says only the word of the thousand",
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
-    SAINT: "`St` is Saint or Street", [r#"write "Saint" or "Street""#, r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
-    DOCTOR: "`Dr` is Doctor or Drive", [r#"write "Doctor" or "Drive""#, r#"write "doutor""#, r#"write "doctor""#];
+    // English has the two readings.
+    SAINT: "`St` is Saint or Street", ["", r#"write "São" or the words of the name"#, r#"write "San" or the words of the name"#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
-    CROSS: "a cross between two numbers is \"times\" or \"by\"",
-        [r#"write "three times four" for a product, or "three by four" for a size"#,
-         r#"write "três vezes quatro" for a product, or "três por quatro" for a size"#,
-         r#"write "tres por cuatro""#];
+    // Only Spanish refuses it. The other languages have the two readings.
+    CROSS: "a cross between two numbers is \"times\" or \"by\"", ["", "", r#"write "tres por cuatro""#];
     MIDDLE_SIGN: "the sign can belong to each of the two numbers",
         [r#"write a comma or a word between them, for example "in 2020 it was $20""#,
          r#"write a comma or a word between them, for example "em 2020 custou US$ 20""#,
@@ -154,8 +144,6 @@ refusals! {
         [r#"write a correct one, for example "2 May 2020""#, r#"write a correct one, for example "2 de maio de 2020""#, r#"write a correct one, for example "2 de mayo de 2020""#];
     ENDING: "the ending is not the one of this number",
         [r#"write "21st", "22nd", "23rd" or "24th""#, r#"write "1º" or "1ª""#, r#"write "1.º" or "1.ª""#];
-    US_DATE: "it is the day or the month first",
-        [r#"write the month as a word, for example "2 May 2020""#, r#"write the month as a word, for example "2 de maio de 2020""#, r#"write the month as a word, for example "2 de mayo de 2020""#];
     VERSION_DATE: "it is a date or a version",
         [r#"write the month as a word, for example "19 December 1986", or "v19.12.86""#,
          r#"write the month as a word, for example "19 de dezembro de 1986", or "v19.12.86""#,
@@ -176,9 +164,6 @@ refusals! {
          r#"write "—" for a pause, "10–20" for a range, or the words"#];
     SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
         ["write the full word", "write the full word", "write the full word"];
-    // Only English refuses it.
-    YEAR_QUANTITY: "it is a year or a quantity",
-        [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, "", ""];
 }
 
 /// A form that is not clear.
@@ -186,8 +171,8 @@ pub(crate) struct Refused {
     pub(crate) pattern: &'static str,
     pub(crate) languages: &'static [Language],
     pub(crate) refusal: Refusal,
-    /// All the readings of the text. With none, the message is that of `refusal`. With one, it says to write that one.
-    pub(crate) readings: fn(&Found<'_>) -> Vec<String>,
+    /// What to write for this text, in place of the fix of `refusal`.
+    pub(crate) write: fn(&Found<'_>) -> Option<String>,
     /// Some written examples, with spaces between them when they are one word.
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) example: &'static str,
@@ -201,35 +186,27 @@ const fn refused(
     refusal: Refusal,
     example: &'static str,
 ) -> Refused {
-    Refused { pattern, languages, refusal, readings: |_| vec![], example }
+    Refused { pattern, languages, refusal, write: |_| None, example }
 }
 
 impl Refused {
-    /// The same form with its readings.
-    const fn with(self, readings: fn(&Found<'_>) -> Vec<String>) -> Refused {
-        Refused { readings, ..self }
+    const fn write(self, write: fn(&Found<'_>) -> Option<String>) -> Refused {
+        Refused { write, ..self }
     }
 }
 
-/// The forms with a message of their own.
+/// The forms with a message of their own. A row has no reading: when a rule reads the same text, its message is not used.
 pub(crate) const REFUSED: &[Refused] = &[
     refused(r"{N}-(?:{N}|0[0-9]+)(?:-[0-9]+)*", ALL, HYPHEN, "10-20"),
-    refused(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", &[English], US_DATE, "2/5/2020")
-        .with(forms::day_or_month_first),
     refused(r"[1-9]/[1-9][0-9]?", ALL, FRACTION, "1/3"),
     refused(r"[{A}0-9.,ªº%°'’-]+(?:/[{A}0-9.,'’-]+)*/[{A}0-9.,'’-]*[{A}0-9²³]", ALL, SLASH, "24/7"),
-    refused(r"{N}[{A}]+", ALL, TOUCHING, "5m"),
+    refused(r"[<>≤≥≈~±+−-]?{N}(?:[-–]{N})?[{A}Ωµμ]+", ALL, TOUCHING, "5m"),
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
-    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})?", &[English], YEAR_QUANTITY, "1024 bytes")
-        .with(forms::year_and_quantity),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
-    refused(r"St\.?", ALL, SAINT, "St.").with(forms::saint_or_street),
-    refused(r"Dr\.?", &[English], DOCTOR, "Dr.")
-        .with(|_| vec!["Doctor".to_owned(), "Drive".to_owned()]),
+    refused(r"St\.?", &[Portuguese, Spanish], SAINT, "St."),
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
-    refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4").with(forms::times_or_by),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
@@ -240,7 +217,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
-    refused(r"{SHORT_WORD}", ALL, SHORT_WORD, "etc.").with(forms::short_word),
-    refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").with(forms::initials),
+    refused(r"{SHORT_WORD}", ALL, SHORT_WORD, "etc.").write(forms::short_word),
+    refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];
