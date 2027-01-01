@@ -919,7 +919,7 @@ test("the name of a draft is in the bar of its video, and on a phone in the line
   const { bar } = videoOfOpenDraft;
   const { up } = bar;
   if (up?.level == null) throw new Error("the bar has no draft");
-  const level = { ...up.level, title: name };
+  const level = { ...up.level, of: { kind: "draft", name } };
   let revision: ShownRevision | null | undefined = bar.draft?.revision;
   const props = () => ({
     ...videoOfOpenDraft,
@@ -4267,6 +4267,15 @@ for (const language of ["pt-BR", "es"] as const)
 
     await open("/draft?tab=comments");
     const [button, newComment, label, save] = texts.newComment;
+    // On a phone the buttons of the draft take two lines: they do not cover the line above them.
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const closes = await page
+      .getByRole("link", { name: /^(A publicação fecha|La publicación cierra) 2 / })
+      .boundingBox();
+    const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
+    expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
+    await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: button }).click();
     const writing = page.getByRole("dialog", { name: newComment });
     await expect(writing.getByRole("textbox", { name: label })).toBeVisible();
