@@ -179,8 +179,8 @@ fn pace_text(pace: Option<&Pace>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// `aula timeline --words`: a line with the number and the heading of each chapter that nobody can read as a sentence, then the text of each of its paragraphs, with an
-/// empty line between. None when the text of a chapter was not read.
+/// `aula timeline --words`: for each chapter, a line with its number and its heading, which nobody speaks. Then the text of
+/// each of its paragraphs, with an empty line between. None when the text of a chapter was not read.
 pub fn words_text(v: &CheckedVideo) -> Option<String> {
     let mut blocks = Vec::new();
     for c in &v.chapters {

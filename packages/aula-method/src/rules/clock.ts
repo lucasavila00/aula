@@ -108,7 +108,7 @@ export const heavyObject: Rule<{ maxBytes: number }> = {
 };
 
 /** `fast-chapter`: a chapter that speaks more than `maxWordsAMinute` words a minute, over its
- * length on the narrator's clock (its heading, paragraphs, pauses and waits). */
+ * length on the narrator's clock (its paragraphs, with their pauses and waits). */
 export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
   summary: "A chapter speaks more words a minute than the maximum over its length on the narrator's clock.",
   options: { maxWordsAMinute: 185 },

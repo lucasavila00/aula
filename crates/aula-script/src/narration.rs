@@ -215,8 +215,8 @@ fn set_pauses(lines: &mut [Line], pauses: Pauses) {
 /// ([`Spoken::sentences`]: a voice) has its margins: [`LEAD_MARGIN`] before its
 /// first sound and [`TRAIL_MARGIN`] after its last sound. So the silence after the samples of a
 /// speech is the pause less the margins on each side of it, and never less than none. A speech
-/// with no sentence starts (an estimate, a fake narrator) has no margins. After the last cue, the
-/// next speech is of the same narrator: the first cue of the next chapter.
+/// with no sentence starts (an estimate, a fake narrator) has no margins. After the last cue comes
+/// the silent card of the next chapter, which has no margin: the whole pause is in this chapter.
 /// The caller puts the samples of each speech at its `speech_start`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
@@ -229,7 +229,6 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     // The end of the samples of the speech before, and the sample where the next first sound
     // comes after its pause.
     let mut before: Option<(i64, i64)> = None;
-    let mut last_lead = 0;
     let mut cues = Vec::new();
     for (line, speech) in lines.iter().zip(spoken) {
         let silence = line.kind.silence().map(|seconds| Spoken::silence(clock.samples(seconds)));
@@ -288,9 +287,8 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
             sentences,
         });
         before = Some((end, end - trail + clock.samples(line.pause)));
-        last_lead = lead;
     }
-    let end = before.map_or(0, |(end, sound)| end.max(sound - last_lead));
+    let end = before.map_or(0, |(end, sound)| end.max(sound));
     Ok(Narration { sample_rate, end, cues })
 }
 
@@ -516,14 +514,15 @@ mod tests {
         let n = narration(&lines, &spoken, 1000.0).unwrap();
         let starts: Vec<(i64, i64)> = n.cues.iter().map(|c| (c.speech_start, c.end)).collect();
         // Each speech has its two margins (150 and 200 samples at 1000 a second), so the silence
-        // after a speech is its pause less 350 samples: 1 s after the title.
+        // after a speech is its pause less 350 samples: 1 s after the title. Only the margin of the last speech is in its
+        // pause: a silent card comes after it.
         assert_eq!(starts, [(0, 1000), (1650, 3650)]);
         assert_eq!(n.cues[1].words[1].start, 2150);
-        assert_eq!(n.end, 3650 + 1650);
+        assert_eq!(n.end, 3650 + 1800);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);
-        assert_eq!(prefix.end, 1650);
+        assert_eq!(prefix.end, 1800);
         // A speech with no sentence starts has no margins: the whole pause is after it.
         let plain: Vec<Spoken> =
             spoken.iter().map(|s| Spoken { sentences: None, ..s.clone() }).collect();

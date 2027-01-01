@@ -181,8 +181,8 @@ const CARD_DUCK: f64 = -6.0;
 
 /// Seconds that the music takes to rise to `CARD_DUCK` at the end of a chapter, before a silent card. It is the time from
 /// the end of the last speech to the end of the chapter, when its last paragraph has no pause of its own: 1 second of silence
-/// less the margins of the speech on its two sides.
-const CARD_RISE: f64 = 0.65;
+/// less the margin after the speech.
+const CARD_RISE: f64 = 0.8;
 /// Seconds from the start of a chapter with a silent card to its first speech: the card, less the margin of the speech.
 const CARD_TO_WORD: f64 = 2.35;
 
@@ -1310,9 +1310,9 @@ mod tests {
             silent_card: true,
             ..chapter(at(length), index, 4, vec![speech(CARD_TO_WORD, end)])
         };
-        let title = chapter(at(2.65), 0, 4, vec![card(0.0, 2.0)]);
+        let title = chapter(at(2.8), 0, 4, vec![card(0.0, 2.0)]);
         // The last paragraph of chapter 2 has a pause of its own.
-        [title, silent(1, 12.65, 12.0), silent(2, 20.0, 12.0), silent(3, 12.65, 12.0)]
+        [title, silent(1, 12.8, 12.0), silent(2, 20.0, 12.0), silent(3, 12.8, 12.0)]
     }
 
     #[test]
@@ -1327,10 +1327,10 @@ mod tests {
         assert!(close(duck(&two, 1.85), (CARD_DUCK - 11.0) / 2.0), "half way down");
         assert!(close(duck(&two, CARD_TO_WORD), -11.0), "the first word");
         // A long pause at the end: the rise is its last part.
-        assert!(close(duck(&two, 19.35), -11.0));
+        assert!(close(duck(&two, 19.2), -11.0));
         assert!(close(duck(&two, 20.0), CARD_DUCK));
         // From the title to the first word of chapter 1, there is no step and no rise.
-        for seconds in [1.0, 2.0, 2.3, 2.65] {
+        for seconds in [1.0, 2.0, 2.3, 2.8] {
             assert!(close(duck(&title, seconds), CARD_DUCK), "the title, at {seconds}");
         }
         assert!(close(duck(&one, 0.0), CARD_DUCK));

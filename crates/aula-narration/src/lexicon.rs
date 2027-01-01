@@ -915,7 +915,7 @@ fn bad_reading(place: &str, word: &str, why: &str) -> Diagnostic {
         .hint("give all the sounds of the word in the International Phonetic Alphabet: { ipa: \"…\" }")
 }
 
-/// The spoken parts of one part of a `say` (a `say` item, the title or a heading). Plain text is split at
+/// The spoken parts of one part of a `say` (a `say` item or the title). Plain text is split at
 /// the words of the project lexicon: each is a `pronounce` word. A reading with a sound that the language does not have is
 /// the error.
 pub(crate) fn spoken_parts(
