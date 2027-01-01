@@ -77,7 +77,7 @@ async function project(make: () => Mobject, fonts: readonly FontFile[], projectT
       }),
     ];
   };
-  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", ambientMotion: "off", timeline });
+  const chapter = AulaChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", ambientMotion: "off", timeline });
   return await resolvedVideo({
     title: "Fonts",
     theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },

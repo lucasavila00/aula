@@ -182,7 +182,7 @@ writeFileSync(
 
 export default AulaChapter({
   id: "oldest",
-  heading: say\`Oldest\`,
+  heading: "Oldest",
   metaphor: "a square.",
   ambientMotion: "breathe",
   timeline: () => {

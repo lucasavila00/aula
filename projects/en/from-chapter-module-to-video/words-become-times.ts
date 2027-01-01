@@ -18,7 +18,7 @@ const FRAMES = EXAMPLE.seconds / 0.0125;
 
 export default AulaChapter({
   id: "words-become-times",
-  heading: say`Words become times`,
+  heading: "Words become times",
   metaphor:
     "the speech: a row of green bars that grows from the sounds of the words, with a white mark where each word starts.",
   ambientMotion: "drift",

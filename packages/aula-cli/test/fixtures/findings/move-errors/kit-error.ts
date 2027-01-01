@@ -4,7 +4,7 @@ import { thing } from "./thing.ts";
 
 export default AulaChapter({
   id: "kit-error",
-  heading: say`Kit error`,
+  heading: "Kit error",
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

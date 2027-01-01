@@ -29,7 +29,7 @@ async function findings(
 ): Promise<string[]> {
   const chapter = AulaChapter({
     id: "layout",
-    heading: say`Layout`,
+    heading: "Layout",
     metaphor: "a sheet",
     ambientMotion: options.ambientMotion ?? "off",
     timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],

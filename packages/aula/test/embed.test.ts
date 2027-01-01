@@ -75,7 +75,7 @@ const CLIP_LINE = here() - 2;
 async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
   const chapter = AulaChapter({
     id: "timeline",
-    heading: say`Timeline`,
+    heading: "Timeline",
     metaphor: "a sheet",
     ambientMotion: "off",
     timeline,

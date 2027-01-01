@@ -10,7 +10,7 @@ const SCENE = "../../crates/aula-scene/src/lib.rs";
 
 export default AulaChapter({
   id: "code-asks-the-engine-draws",
-  heading: say`Code asks, the engine draws`,
+  heading: "Code asks, the engine draws",
   metaphor:
     "the engine: a machine with a window. The file at its left sends instructions in, and the Moon stays inside.",
   ambientMotion: "drift",

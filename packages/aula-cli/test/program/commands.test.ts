@@ -270,7 +270,7 @@ export const object = () => ${object};
 import { object } from "./object.ts";
 export default AulaChapter({
   id: "chapter",
-  heading: say\`An object\`,
+  heading: "An object",
   metaphor: "an object",
   ambientMotion: "off",
   timeline: () => [

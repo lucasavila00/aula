@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "words-and-pictures-together",
-  heading: say`Words and pictures together`,
+  heading: "Words and pictures together",
   metaphor:
     "the storyboard: one frame with a sketch in it and its sentence under it, which then becomes a row of three.",
   ambientMotion: "drift",

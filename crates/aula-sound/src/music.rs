@@ -84,13 +84,12 @@
 //! [`Mix`] of the bed, which the caller gives (the player's settings can change them, #1115);
 //! `Mix::DEFAULT` has the values below (`UNDER_VOICE`, `HOLD`, `DUCK_LEAD`, `RELEASE_DELAY`,
 //! `DUCK_RELEASE` and `CARD_DUCK`):
-//! - under the speech of a paragraph or of a heading, and while a clip plays, the duck of the
+//! - under the speech of a paragraph, and while a clip plays, the duck of the
 //!   stem's instrument (`Stem::duck_db`): the instruments in the voice band go down more than
 //!   the bass;
 //! - a pause shorter than `HOLD` seconds between two spans keeps the duck. This joins the
-//!   sentences and the paragraphs, and it joins a card (a heading) with the speech after it, so
-//!   the music does not go up after a heading;
-//! - a card with no speech near it (the title card) has `CARD_DUCK` while it is spoken;
+//!   sentences and the paragraphs;
+//! - the title card has `CARD_DUCK` while it is spoken;
 //! - the duck starts `DUCK_LEAD` seconds before the speech and is full at its first word. It
 //!   stays full for `RELEASE_DELAY` seconds after the speech, then ends over `DUCK_RELEASE`
 //!   seconds. Both ramps follow the curve 3t² − 2t³ in decibels (`smooth`): they start and end
@@ -397,7 +396,7 @@ pub(crate) struct Stem {
 /// What a span of the timeline is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SpanKind {
-    /// The speech of the title or of a heading.
+    /// The speech of a card: the title.
     Card,
     /// The speech of a paragraph, or a clip that plays.
     Speech,
@@ -442,13 +441,13 @@ pub struct Chapter {
     spans: Vec<Span>,
     /// The spans in which the light or the focus of the camera is on.
     lights: Vec<Span>,
-    /// Each cue, in the order of their starts.
+    /// Each cue with speech, in the order of their starts.
     voices: Vec<Voice>,
 }
 
 impl Chapter {
     /// Chapter `index` of `count` of a video, with `length` samples. Each of `cues` has the pieces of its speech and the levels
-    /// of that speech ([`crate::loudness::levels`]); the first one is the title or the heading. Each of `clips` and of `lights`
+    /// of that speech ([`crate::loudness::levels`]), or no piece when nobody speaks it; the first one is the title or the heading. Each of `clips` and of `lights`
     /// has its first sample and the sample after its last one.
     pub fn new<'a>(
         length: u32,
@@ -466,8 +465,10 @@ impl Chapter {
                 end: (piece.at + piece.samples) as u32,
                 kind,
             }));
+            // The music does not change for a cue that nobody speaks.
+            let Some(first) = pieces.first() else { continue };
             voices.push(Voice {
-                at: pieces.first().map_or(0, |piece| piece.at) as u32,
+                at: first.at as u32,
                 samples: pieces.iter().map(|piece| piece.samples).sum::<i64>() as u32,
                 levels,
             });
@@ -1168,14 +1169,14 @@ mod tests {
     }
 
     #[test]
-    fn a_heading_and_its_paragraph_keep_the_duck() {
-        // The heading, a pause of 2.5 s, its paragraph: one span with the speech duck, and no
-        // swell in the pause. (After the crossfade in of the first 2 s.)
-        let out =
-            flat(-12.0).chapter(&chapter(at(14.0), 1, 3, vec![card(2.0, 3.5), speech(6.0, 10.0)]));
-        for n in at(2.0)..at(10.0) {
-            assert!(close(duck_at(&out, n as usize), -12.0), "{n}");
-        }
+    fn a_card_that_nobody_speaks_has_no_duck() {
+        let levels = crate::loudness::levels(&[0.1; 24_000]);
+        let speech = [Piece { from: 0, at: i64::from(at(5.0)), samples: i64::from(at(1.0)) }];
+        let cues = |card| [card, &speech[..]].map(|pieces: &[Piece]| (pieces, levels));
+        let silent = Chapter::new(at(16.0), (1, 3), cues(&[]), [], []);
+        let [span] = &silent.spans[..] else { panic!("{} spans", silent.spans.len()) };
+        assert_eq!((span.start, span.end, span.kind), (at(5.0), at(6.0), SpanKind::Speech));
+        assert_eq!(silent.voices.len(), 1);
     }
 
     #[test]

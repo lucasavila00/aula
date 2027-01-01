@@ -34,17 +34,18 @@ fn card_frame(timeline: &ChapterTimeline) -> i64 {
 /// The review stills of a chapter. A move's still is its end state: the last frame before the
 /// next move of the chapter starts, or the last frame of the chapter before its last picture fades
 /// (`full` frames: [`Chapter::full_frames`]). Each `embed` item that
-/// plays gets one at the first frame of its clip. The title card gets one at its card frame.
+/// plays gets one at the first frame of its clip. The card gets one at its card frame.
 fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Still> {
     let frames = timeline.frames;
+    let card = |name: &str, note: &str| Still {
+        name: name.into(),
+        cue: 0,
+        note: note.into(),
+        frame: card_frame(timeline) as u32,
+        embed: None,
+    };
     if title {
-        return vec![Still {
-            name: "title".into(),
-            cue: 0,
-            note: "title card".into(),
-            frame: card_frame(timeline) as u32,
-            embed: None,
-        }];
+        return vec![card("title", "title card")];
     }
     let narrated = paragraph_frames(&timeline.narration, text).len();
     let moves: Vec<_> = text.paragraphs[..narrated]
@@ -81,7 +82,8 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
                 length: format!("{:.1} s", clip.seconds),
             }),
         });
-    let mut all: Vec<Still> = of_moves.chain(of_embeds).collect();
+    let card = card("card", "chapter card");
+    let mut all: Vec<Still> = std::iter::once(card).chain(of_moves).chain(of_embeds).collect();
     all.sort_by_key(|s| s.frame);
     all
 }
@@ -297,9 +299,10 @@ mod tests {
         let t = text(vec![p]);
         let tl = timeline(300, vec![cue(0, 50), cue(60, 290)], vec![], vec![clip]);
         let s = stills(false, &t, &tl, tl.frames);
-        assert_eq!((s[0].name.as_str(), s[0].cue, s[0].frame), ("E0007", 1, 299));
-        assert_eq!(s[0].note, "embed: the demo plays");
-        assert_eq!(s[0].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
+        assert_eq!((s[0].name.as_str(), s[0].cue, s[0].note.as_str()), ("card", 0, "chapter card"));
+        assert_eq!((s[1].name.as_str(), s[1].cue, s[1].frame), ("E0007", 1, 299));
+        assert_eq!(s[1].note, "embed: the demo plays");
+        assert_eq!(s[1].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
         assert!(paragraphs(&t, &tl, tl.frames)[0].has_embed);
     }
 }

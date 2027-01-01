@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "not-finite",
-  heading: say`Not finite`,
+  heading: "Not finite",
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

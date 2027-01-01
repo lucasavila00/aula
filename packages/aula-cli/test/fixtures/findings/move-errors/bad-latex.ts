@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "bad-latex",
-  heading: say`Bad LaTeX`,
+  heading: "Bad LaTeX",
   metaphor: "a formula",
   ambientMotion: "off",
   timeline: () => [

@@ -5,7 +5,7 @@ import { paragraph } from "@beff/aula-method";
 /** One paragraph with an empty mechanism: `aula check` warns. */
 export default AulaChapter({
   id: "a-square",
-  heading: say`A square`,
+  heading: "A square",
   metaphor: "a yellow square",
   ambientMotion: "off",
   timeline: () => [

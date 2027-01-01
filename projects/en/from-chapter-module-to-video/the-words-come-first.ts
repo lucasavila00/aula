@@ -9,7 +9,7 @@ const CLI = "../../packages/aula-method/reference/cli.md";
 
 export default AulaChapter({
   id: "the-words-come-first",
-  heading: say`The words come first`,
+  heading: "The words come first",
   metaphor: "the chapter file with dim code tiles: a white frame reads only the rows of words.",
   ambientMotion: "breathe",
   timeline: () => {

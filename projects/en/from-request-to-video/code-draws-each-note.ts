@@ -9,7 +9,7 @@ const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 
 export default AulaChapter({
   id: "code-draws-each-note",
-  heading: say`Code draws each note`,
+  heading: "Code draws each note",
   metaphor: "the panel: code turns the white sketch in it into a finished picture that moves.",
   ambientMotion: "drift",
   timeline: () => {

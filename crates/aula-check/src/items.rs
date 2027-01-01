@@ -138,7 +138,6 @@ mod tests {
         ChapterText {
             place: Some(at()),
             heading: "Funding".into(),
-            heading_parts: vec![],
             metaphor: "the sheet".into(),
             paragraphs,
         }

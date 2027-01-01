@@ -11,7 +11,7 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "a-request-becomes-a-video",
-  heading: say`Um pedido vira um vídeo`,
+  heading: "Um pedido vira um vídeo",
   metaphor:
     "uma fileira de cinco coisas entre o pedido e o laptop: o resultado de cada etapa, da página até a imagem que se move.",
   ambientMotion: "drift",

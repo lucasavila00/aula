@@ -52,7 +52,7 @@ impl FrameSink for Tape {
 /// rows. `between` runs after the first `say` ("A line ends there.").
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
-    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&here!(), "A heading", "a sheet", Some("off"));
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&here!(), "something appears", Some("25%")).unwrap();
@@ -122,7 +122,7 @@ fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
 fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
-        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.header(&here!(), "A heading", "a sheet", Some("off"));
         s.paragraph(&here!(), vec![], 0.0, None).unwrap();
         s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
         s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
@@ -146,7 +146,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
         word.text = text.into();
     }
     let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
-    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&here!(), "A heading", "a sheet", Some("off"));
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     s.say(&here!(), vec![SayPart::plain("🙂 𝑥 ends there.")]).unwrap();
     s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
@@ -161,7 +161,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
 fn a_say_with_the_inline_form_is_an_error() {
     let problems = |says: &[&str]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
-        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.header(&here!(), "A heading", "a sheet", Some("off"));
         s.paragraph(&here!(), vec![], 0.0, None).unwrap();
         for say in says {
             s.say(&here!(), vec![SayPart::plain(say)]).unwrap();
@@ -203,7 +203,7 @@ fn tape_of(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
     let tapes = Rc::new(RefCell::new(vec![]));
     let s = drawn(
         &|s| {
-            s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+            s.header(&here!(), "A heading", "a sheet", Some("off"));
             s.paragraph(&here!(), vec![], 0.0, None).unwrap();
             s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
             s.show(&here!(), "labels appear", Some(timing)).unwrap();
@@ -280,7 +280,7 @@ fn the_move_clock_counts_manim_seconds() {
     let t = times.clone();
     two_passes(&move |s| {
         t.borrow_mut().clear();
-        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.header(&here!(), "A heading", "a sheet", Some("off"));
         s.paragraph(&here!(), vec![], 0.0, None).unwrap();
         s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
         s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -303,7 +303,7 @@ fn the_move_clock_counts_manim_seconds() {
 #[test]
 fn a_pronounce_word_is_written_on_the_screen() {
     let s = &mut Chapter::text_pass(1, 2);
-    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&here!(), "A heading", "a sheet", Some("off"));
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     let word = SayPart { text: "GB".into(), ipa: Some("ˈɡɪɡəbaɪts".into()) };
     let parts = vec![SayPart::plain("The file is 4 "), word, SayPart::plain(".")];

@@ -33,7 +33,7 @@ impl Chapter {
     }
 
     /// The render pass, at the end of the chapter: its pace. None for the title card and for
-    /// a narration that the narrator did not count.
+    /// a narration that the narrator did not count. A card that nobody speaks is not in it: the pace starts at the first word.
     pub(crate) fn measure_pace(&self) -> Option<Pace> {
         if self.is_title() {
             return None;
@@ -59,27 +59,34 @@ impl Chapter {
         };
         let speech_start =
             |k: usize| self.cues[k].words.first().map_or(self.cues[k].speech_start, |w| w.start);
-        // The silences between the speech of the cues, in audio samples, with their items.
+        // The silences between the speech of the cues, in audio samples, with their items. The first one is before the first
+        // word.
         let mut gaps: Vec<(i64, i64, Option<Location>)> = vec![];
-        if !self.cues.is_empty() {
-            gaps.push((0, speech_start(0), item(0)));
+        let (mut end, mut last) = (0, 0);
+        for k in (0..self.cues.len()).filter(|&k| self.cues[k].has_speech()) {
+            gaps.push((end, speech_start(k).max(end), item(last)));
+            (end, last) = (self.cues[k].end, k);
         }
-        for k in 0..self.cues.len() {
-            let end = self.cues[k].end;
-            let next =
-                if k + 1 < self.cues.len() { speech_start(k + 1) } else { self.narration.end };
-            gaps.push((end, next.max(end), item(k)));
+        if !self.cues.is_empty() {
+            gaps.push((end, self.narration.end.max(end), item(last)));
         }
         let mut silence = 0;
         let mut longest = None;
         let mut used = vec![false; self.waits.len()];
-        for (a, b, place) in gaps {
+        // The frames to the first word of a chapter whose card nobody speaks: they are no part of its pace.
+        let silent_card = self.cues.first().is_some_and(|cue| !cue.has_speech());
+        let mut card = 0;
+        for (n, (a, b, place)) in gaps.into_iter().enumerate() {
             let mut frames = self.frame_of(b) - self.frame_of(a);
             for (w, u) in self.waits.iter().zip(used.iter_mut()) {
                 if !w.clip && !*u && a <= w.at && w.at <= b {
                     frames += w.frames;
                     *u = true;
                 }
+            }
+            if silent_card && n == 0 {
+                card = frames;
+                continue;
             }
             if frames <= 0 {
                 continue;
@@ -116,7 +123,7 @@ impl Chapter {
         }
         let moves = self.starts.len();
         let waits: Vec<i64> = self.waits.iter().filter(|w| !w.clip).map(|w| w.frames).collect();
-        let length = seconds(total);
+        let length = seconds(total - card);
         let silence = seconds(silence);
         let shots = moves.saturating_sub(1);
         let shot_seconds = match (self.starts.first(), self.starts.last()) {

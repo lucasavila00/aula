@@ -132,7 +132,7 @@ fn video(title: &str, lexicon: &[(&str, &str)], heading: &str, says: &[&str]) ->
         "sentencePauseSeconds": 0.5,
         "chapters": [{
             "place": place(3),
-            "headingParts": parts(heading),
+            "heading": heading,
             "paragraphs": [{ "place": place(4), "says": says }],
         }],
     })
@@ -379,9 +379,10 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
         cues(en.script(video("Aula and GB", &LEXICON, "What aula's Mobject draws", &[text])));
     assert_eq!(title.text, "Aula and GB.");
     assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/).")]);
-    assert_eq!(heading.text, "What aula's Mobject draws.");
+    // Nobody speaks the heading.
+    assert_eq!(heading.text, "What aula's Mobject draws");
+    assert_eq!((heading.words.len(), heading.spoken_sentences().unwrap().len()), (0, 0));
     let object = format!("[Mobject](/{object}/)");
-    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws."]);
     assert_eq!(cue.text, text);
     assert_eq!(cue.words, ["So", "([aula's](/ˈaʊləz/))", &object, "is", "here."]);
     for (text, words) in [
@@ -409,19 +410,19 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
 }
 
 #[test]
-fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
+fn pronounce_gives_the_reading_of_a_word_in_the_title_and_a_say() {
     let en = Model::of(EN);
     let led = "[lead](/ˈlɛd/)";
     let text = "Why |lead=ˈlɛd| pipes failed.";
-    let [title, heading, cue] = cues(en.script(video(
+    let [title, _, cue] = cues(en.script(video(
         "The |GB=ˈɡɹeɪt ˈbɹɪtən| story",
         &[("GB", "ˈɡɪɡəˌbaɪts")],
-        "Why |lead=ˈlɛd| pipes failed",
+        "Why lead pipes failed",
         &[text],
     )));
     assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story."]);
-    assert_eq!(heading.words, ["Why", led, "pipes", "failed."]);
-    assert_eq!((heading.text, heading.words), (cue.text, cue.words));
+    assert_eq!(cue.text, "Why lead pipes failed.");
+    assert_eq!(cue.words, ["Why", led, "pipes", "failed."]);
 }
 
 /// `plain` is the text for a speech server, and `ipa` the sounds of its words that have a reading.
@@ -430,13 +431,12 @@ fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sen
     let en = Model::of(EN);
     let text =
         "It takes 50 ms. Then the |GB=ˈdʒiː ˈbiː| drive and the 2 |lead=ˈlɛd| pipes, as JSON, end.";
-    let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
+    let [_, _, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
     assert_eq!(
         cue.plain.join("|"),
         "It|takes||fifty milliseconds.|Then|the|GB|drive|and|the|two|lead|pipes,|as|JSON,|end."
     );
     assert_eq!(cue.sentences, [0, 4]);
-    assert_eq!(heading.plain, ["Units."]);
     // The place is that in the sentence.
     let sentences = serde_json::to_value(cue.spoken_sentences().unwrap()).unwrap();
     assert_eq!(sentences[0]["ipa"], json!([]));
@@ -524,7 +524,7 @@ const NO_SHORT_A: &str = "pronounce: the reading of \"run\": British English has
 fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let en = Model::of(EN);
     let bad = "The |lead pipes=ˈlɛd ˈpaɪps| |GB= | |run=ˈɹɑn";
-    let script = en.script(video(bad, &[], bad, &["Yes.", bad]));
+    let script = en.script(video(bad, &[], "Pipes", &["Yes.", bad]));
     let messages = |found: &[Diagnostic]| -> Vec<(u32, String)> {
         errors(found).into_iter().map(|(_, line, text)| (line, text.to_owned())).collect()
     };
@@ -537,7 +537,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
         .map(|text| (line, text.to_owned()))
     };
     assert_eq!(messages(&script.texts[0]), wanted(1));
-    assert_eq!(messages(&script.texts[1]), [wanted(3), wanted(6)].concat());
+    assert_eq!(messages(&script.texts[1]), wanted(6));
     let joined = en.script(video("Pipes", &[], "Pipes", &["It is 4|GB=ˈɡɪɡəˌbaɪts|."]));
     assert_eq!(
         messages(&joined.texts[1]),
@@ -547,10 +547,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let empty = en.script(video("Pipes", &[], "...", &["..."]));
     assert_eq!(
         errors(&empty.texts[1]),
-        [
-            ("heading-no-spoken", 3, "AulaChapter: heading \"...\" has no spoken words"),
-            ("paragraph-no-spoken", 4, "paragraph \"...\" has no spoken words"),
-        ]
+        [("paragraph-no-spoken", 4, "paragraph \"...\" has no spoken words")]
     );
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
     let message = "the title \"...\" has no spoken words";
@@ -578,13 +575,7 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     assert_eq!(found(&script.texts[0]), [error(1, "24/7"), error(1, "[sic]")]);
     assert_eq!(
         found(&script.texts[1]),
-        [
-            error(3, "10-20"),
-            error(6, "[Dr"),
-            error(6, "Lee]"),
-            error(6, "Ca2+"),
-            error(7, "a@b.com"),
-        ]
+        [error(6, "[Dr"), error(6, "Lee]"), error(6, "Ca2+"), error(7, "a@b.com"),]
     );
     // The errors of a request have the words of its caller.
     let request =

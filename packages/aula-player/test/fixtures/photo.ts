@@ -28,7 +28,7 @@ export const photoHost: Host = {
 export async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile; card: SceneFile }> {
   const chapter = AulaChapter({
     id: "bank",
-    heading: say`A bank in two columns`,
+    heading: "A bank in two columns",
     metaphor: "two columns",
     ambientMotion: "off",
     timeline: () => [

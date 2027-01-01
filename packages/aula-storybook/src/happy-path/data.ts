@@ -344,7 +344,7 @@ const scriptFile = (
 
 export default AulaChapter({
   id: "insured-up-to-a-line",
-  heading: say\`Insured up to a line\`,
+  heading: "Insured up to a line",
   timeline: () => [
     say\`The limit applied per depositor, per insured bank, per ownership category.\`,
     say\`Above that line, money was uninsured.\`,

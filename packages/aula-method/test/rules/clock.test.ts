@@ -50,7 +50,7 @@ async function run(
   const project = await resolvedVideo({
     title: "Clock",
     theme,
-    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "clock", heading: "Clock", metaphor: "a clock", ambientMotion: "off", timeline })],
     language: language ?? "en",
   });
   const read = readChapter(project, 1, {});
@@ -98,7 +98,6 @@ function timedChapter(
   return {
     place: at(1),
     heading: "Clock",
-    headingParts: [{ text: "Clock" }],
     metaphor: "a clock",
     number: 1,
     count: 1,

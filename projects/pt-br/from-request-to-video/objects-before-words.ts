@@ -8,7 +8,7 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "objects-before-words",
-  heading: say`Os objetos antes das palavras`,
+  heading: "Os objetos antes das palavras",
   metaphor: "a Lua: um esboço no plano vira um desenho pronto, e a página mostra se o desenho é verdadeiro.",
   ambientMotion: "drift",
   timeline: () => {

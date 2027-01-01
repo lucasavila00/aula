@@ -139,7 +139,7 @@ pub fn write(folder: &Path, files: &BTreeMap<String, String>) {
 const CHAPTER: &str = r#"import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "square",
-  heading: say`A square`,
+  heading: "A square",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

@@ -12,7 +12,7 @@ const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "watch-then-ask",
-  heading: say`Watch, then ask`,
+  heading: "Watch, then ask",
   metaphor: "the laptop, and the row of the five steps: a request for a change goes to one step, and the rest stays.",
   ambientMotion: "drift",
   timeline: () => {

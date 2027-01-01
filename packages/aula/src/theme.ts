@@ -122,7 +122,7 @@ export interface Theme {
     /** The words that have one reading in all of the video:
      * `{ GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" }, nginx: { ipa: "ˈɛndʒɪn ˈɛks" } }`.
      * Each key is a written word, and each value is the reading (as for `pronounce`) that the
-     * voices speak at each use of the word in a `say`, in the title and in a heading. The match is the whole word,
+     * voices speak at each use of the word in a `say` and in the title. The match is the whole word,
      * with marks around it and a possessive `'s`, in the same case; a key that starts with a
      * lowercase letter also matches the word with a capital first letter. `pronounce` comes
      * first, and aula's own lexicon and the G2P come after it. */

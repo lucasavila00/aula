@@ -43,7 +43,7 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
     let place = Location::new("chapter.ts", 3, 1);
-    s.header(&place, vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&place, "A heading", "a sheet", Some("off"));
     s.paragraph(&Location::new("chapter.ts", 7, 1), vec![], 0.0, None).unwrap();
     s.say(&Location::new("chapter.ts", 8, 1), vec![SayPart::plain(&text)]).unwrap();
     s.open(&Location::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
@@ -110,12 +110,7 @@ fn held(speech: f64) -> TimedParagraph {
         ],
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
-    s.header(
-        &Location::new("chapter.ts", 3, 1),
-        vec![SayPart::plain("A heading")],
-        "a sheet",
-        Some("off"),
-    );
+    s.header(&Location::new("chapter.ts", 3, 1), "A heading", "a sheet", Some("off"));
     s.paragraph(&Location::new("chapter.ts", 7, 1), vec![], 0.0, None).unwrap();
     s.say(&Location::new("chapter.ts", 8, 1), vec![SayPart::plain("One square.")]).unwrap();
     s.open(&Location::new("chapter.ts", 9, 1), "a square appears", Some("25%")).unwrap();

@@ -87,7 +87,7 @@ import { AulaChapter, embed, m, paragraph, say, show } from "@beff/aula";
 export const used = embed;
 export default AulaChapter({
   id: "${name}",
-  heading: say\`A part\`,
+  heading: "A part",
   metaphor: "shapes",
   ambientMotion: "off",
   timeline: () => [
@@ -317,7 +317,7 @@ test(
       return await Promise.all(folders);
     };
     const built = await run("build", path.join(out, "site"), "--prebuilt");
-    // The speech. The checks of one chapter and of the title card, their two scripts, and the times of three sentences. Their drawings, and that of the texts of the slides. Their sounds.
+    // The speech. The checks of one chapter and of the title card, their two scripts, and the times of two sentences. Their drawings, and that of the texts of the slides. Their sounds.
     expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
     const size = ["--resolution", "720", "--fps", "30"];
     expect(await run("export", path.join(out, "a.mp4"), "--video", "one", ...size)).toEqual(built);
@@ -333,7 +333,7 @@ test.runIf(process.platform === "linux")(
     await using temp = await temporary();
     const cwd = temp.at("project");
     await fs.mkdir(cwd);
-    // The title and the heading are one sentence each, and the paragraph has four.
+    // The title is one sentence, and the paragraph has four.
     const four = "It has four sides. Each side is straight. All of them are equal. So it is a square.";
     const says = (text: string, pause: number) =>
       writeFiles(cwd, {
@@ -352,8 +352,8 @@ test.runIf(process.platform === "linux")(
       return { code, spoken: Number(spoken), all: Number(all) };
     };
     await says(four, 1);
-    // Three sentences are spoken, so one or more of them is of the paragraph, and the paragraph is not complete.
-    const stopped = await startAula(script(""), { cwd, env, text: "spoke 3/6 sentences", program: "script" });
+    // Two sentences are spoken, so one or more of them is of the paragraph, and the paragraph is not complete.
+    const stopped = await startAula(script(""), { cwd, env, text: "spoke 2/5 sentences", program: "script" });
     stopped.child.kill("SIGKILL");
     await stopped.ended();
     const rest = await build("");
@@ -367,8 +367,8 @@ test.runIf(process.platform === "linux")(
     expect(await build("")).toEqual({ code: 0, spoken: 0, all: 0 });
 
     // The measures have no sound, so the first build with prebuilt voices speaks. A plain build measures its sound.
-    expect(await build(" --prebuilt")).toEqual({ code: 0, spoken: 6, all: 6 });
-    expect((await fs.readdir(path.join(cache, "aula-speech"))).length).toBe(6);
+    expect(await build(" --prebuilt")).toEqual({ code: 0, spoken: 5, all: 5 });
+    expect((await fs.readdir(path.join(cache, "aula-speech"))).length).toBe(5);
     const measured = path.join(cache, "aula-measured");
     const names = async () => (await fs.readdir(measured)).toSorted();
     const before = new Map(
@@ -409,13 +409,13 @@ test(
     const some: unknown = expect.any(Number);
     expect(await run("build", site)).toMatchObject({ code: 1, counted: [some, some, 0] });
     await writeFiles(cwd, { "chapter.ts": CHAPTER });
-    // The read of the chapter and the title card in order, from the build. Then two scripts and the times of three sentences.
-    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
-    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [7, some, 0] });
+    // The read of the chapter and the title card in order, from the build. Then two scripts and the times of two sentences.
+    expect(await run("check", "--video", "one")).toMatchObject({ code: 0, counted: [6, some, 0] });
+    expect(await run("check", "1", "--video", "one")).toMatchObject({ code: 0, counted: [6, some, 0] });
     // The three steps of the chapter, and the drawing of the title card.
     const checked = await run("check");
-    expect(checked).toMatchObject({ code: 0, counted: [11, some, 0] });
+    expect(checked).toMatchObject({ code: 0, counted: [10, some, 0] });
     expect(await run("check")).toEqual(checked);
-    expect(await run("build", site)).toMatchObject({ code: 0, counted: [11, 3, 0] });
+    expect(await run("build", site)).toMatchObject({ code: 0, counted: [10, 2, 0] });
   },
 );

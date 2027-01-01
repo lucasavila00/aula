@@ -4,7 +4,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 // light and the zoomed display, and keeps its look.
 export default AulaChapter({
   id: "each-layer",
-  heading: say`Each layer of a picture`,
+  heading: "Each layer of a picture",
   metaphor: "a label on a window.",
   ambientMotion: "breathe",
   timeline: () => {

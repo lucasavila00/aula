@@ -8,7 +8,7 @@ const MOON = "notes/from-request-to-video/nasa-fases-de-la-luna.md";
 
 export default AulaChapter({
   id: "objects-before-words",
-  heading: say`Los objetos antes que las palabras`,
+  heading: "Los objetos antes que las palabras",
   metaphor:
     "la Luna: un boceto en el plan se convierte en un dibujo terminado, y la página muestra si el dibujo es verdadero.",
   ambientMotion: "drift",

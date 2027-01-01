@@ -40,7 +40,7 @@ function drawn(layout: m.LayoutName): m.Mobject {
 
 export default AulaChapter({
   id: "graphs",
-  heading: say`Graphs`,
+  heading: "Graphs",
   metaphor: "one small tree in nine layouts.",
   ambientMotion: "off",
   timeline: () => {

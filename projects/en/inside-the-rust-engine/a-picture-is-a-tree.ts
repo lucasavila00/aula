@@ -11,7 +11,7 @@ const ANIM = "../../crates/aula-mobject/src/anim.rs";
 
 export default AulaChapter({
   id: "a-picture-is-a-tree",
-  heading: say`A picture is a tree`,
+  heading: "A picture is a tree",
   metaphor: "the tree: the whole picture is at the top, and each thing in it is a leaf.",
   ambientMotion: "breathe",
   timeline: () => {

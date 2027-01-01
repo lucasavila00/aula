@@ -66,7 +66,7 @@ async function check(given: string): Promise<string[]> {
   ];
   const chapter = AulaChapter({
     id: "pictures",
-    heading: say`Pictures`,
+    heading: "Pictures",
     metaphor: "a frame",
     ambientMotion: "off",
     timeline,
@@ -102,7 +102,7 @@ async function sized(move: (s: m.Scene, logo: m.Mobject) => void): Promise<strin
   ];
   const chapter = AulaChapter({
     id: "pictures",
-    heading: say`Pictures`,
+    heading: "Pictures",
     metaphor: "a frame",
     ambientMotion: "breathe",
     timeline,

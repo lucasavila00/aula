@@ -63,7 +63,7 @@ fn chapter(play: impl FnOnce(&mut Chapter) -> Result<(), Diagnostic>) -> Vec<u8>
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Some(sink));
-    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("drift"));
+    s.header(&here!(), "A heading", "a sheet", Some("drift"));
     s.add_fixed_in_frame(&[filled(1.0, 0.5, "#00FF00").shift([-5.0, 3.0])]).unwrap();
     let run = |s: &mut Chapter| {
         s.paragraph(&here!(), vec![], 0.0, None)?;

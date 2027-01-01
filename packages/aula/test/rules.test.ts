@@ -32,7 +32,7 @@ async function video(
 ): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "rules",
-    heading: say`Rules`,
+    heading: "Rules",
     metaphor: "a sheet",
     ambientMotion: "off",
     timeline: () => [
@@ -204,7 +204,7 @@ function severityVideo(severity: "off" | "warn" | "error"): TestVideo {
     chapters: [
       AulaChapter({
         id: "rules",
-        heading: say`Rules`,
+        heading: "Rules",
         metaphor: "a sheet",
         ambientMotion: "off",
         timeline: offChapter,

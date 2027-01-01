@@ -82,7 +82,7 @@ const CHAPTER = `import { AulaChapter, paragraph, say } from "@beff/aula";
 
 export default AulaChapter({
   id: "one",
-  heading: say\`One\`,
+  heading: "One",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [paragraph({}, {}), say\`A square appears.\`],

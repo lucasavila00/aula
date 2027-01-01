@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "good",
-  heading: say`Good`,
+  heading: "Good",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

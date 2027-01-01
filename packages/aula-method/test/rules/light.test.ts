@@ -14,7 +14,7 @@ async function findings(timeline: (valve: m.Mobject, pump: m.Mobject) => Timelin
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "light",
-    heading: say`Light`,
+    heading: "Light",
     metaphor: "a lamp",
     ambientMotion: "off",
     timeline: () => timeline(m.Text("Valve").shift([-3, 0]), m.Text("pump").shift([3, 0])),

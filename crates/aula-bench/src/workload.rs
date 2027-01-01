@@ -127,12 +127,7 @@ fn paragraph(s: &mut Chapter) {
 /// The chapter, on `sink`.
 fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
     let mut s = Chapter::new(&narration(paragraphs, stretch), 1, 2, BLACK, Some(sink));
-    s.header(
-        &here!(),
-        vec![SayPart::plain("A request reaches the server.")],
-        "a letter",
-        Some("off"),
-    );
+    s.header(&here!(), "A request reaches the server.", "a letter", Some("off"));
     for _ in 0..paragraphs {
         paragraph(&mut s);
     }
@@ -184,12 +179,7 @@ pub fn redraw(draw: Option<Draw>) -> usize {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording));
     let mut s = Chapter::new(&narration(1, 1.0), 1, 2, BLACK, Some(sink));
-    s.header(
-        &here!(),
-        vec![SayPart::plain("A request reaches the server.")],
-        "a letter",
-        Some("off"),
-    );
+    s.header(&here!(), "A request reaches the server.", "a letter", Some("off"));
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     s.say(&here!(), vec![SayPart::plain(SENTENCES[0])]).unwrap();
     s.show(&here!(), "a box moves", Some("4s")).unwrap();

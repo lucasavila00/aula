@@ -40,7 +40,7 @@ const host = {
 /** The codes of `aula check` on a chapter with this timeline. The moves of these tests draw nothing,
  * so `slide-empty` is not in the list. */
 const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
-  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, ambientMotion: "off", timeline });
+  const chapter = AulaChapter({ id: "sparse", heading: "Sparse", metaphor, ambientMotion: "off", timeline });
   const project = await resolvedVideo({ title: "Sparse", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.map((d) => d.code ?? "")
@@ -132,7 +132,6 @@ function embedFindings(p: ParagraphFacts): string[] {
   const out: string[] = [];
   const chapter: ChapterFacts = {
     heading: "Clips",
-    headingParts: [{ text: "Clips" }],
     metaphor: "a reel",
     paragraphs: [],
     number: 1,

@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "sources-come-first",
-  heading: say`As fontes vêm primeiro`,
+  heading: "As fontes vêm primeiro",
   metaphor: "a página: os fatos saem dela como trechos, e um fio liga cada frase à página de onde ela vem.",
   ambientMotion: "drift",
   timeline: () => {

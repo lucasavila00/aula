@@ -66,10 +66,8 @@ interface types {
   /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
     place: option<location>,
-    /// The heading as written: the cards and the script show it.
+    /// The heading as written: the card shows it.
     heading: string,
-    /// The parts of `heading`, which the narrator reads.
-    heading-parts: list<say-part>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -1226,7 +1224,8 @@ interface engine {
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its speech starts and ends, its words (none in an estimate), `spoken`, the number of words that the narrator
   /// spoke after its text normalization (none in an estimate), and where each sentence starts
-  /// (an estimate has its first sentence only).
+  /// (an estimate has its first sentence only). A cue that nobody speaks (a chapter heading) has its time, a `spoken` of 0, no
+  /// words and no sentences.
   record narration-cue {
     text: string,
     speech-start: u32,
@@ -1354,10 +1353,10 @@ interface engine {
     scene: static func(background: color) -> result<chapter-handle, diagnostic>;
     /// The construct of `scene`, for the leaves of each frame (`trace`): it records no scene.
     traced: static func(background: color) -> result<chapter-handle, diagnostic>;
-    /// The chapter header: its heading, metaphor and ambient motion, before the body. The heading is
-    /// the parts of a `say`. `place` is the line of the heading's `say`. `ambient-motion` is the name of the ambient motion: none, or a name that aula does not know, is
+    /// The chapter header: its heading, metaphor and ambient motion, before the body. `place` is the line of the
+    /// chapter. `ambient-motion` is the name of the ambient motion: none, or a name that aula does not know, is
     /// a problem of the chapter.
-    header: func(place: location, heading: list<say-part>, metaphor: string, ambient-motion: option<string>) -> result<_, diagnostic>;
+    header: func(place: location, heading: string, metaphor: string, ambient-motion: option<string>) -> result<_, diagnostic>;
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.

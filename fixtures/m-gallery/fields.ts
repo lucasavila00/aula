@@ -5,7 +5,7 @@ const swirl = ([x, y]: m.Point): m.Point => [-y - 0.3 * x, x - 0.3 * y];
 
 export default AulaChapter({
   id: "fields",
-  heading: say`Fields`,
+  heading: "Fields",
   metaphor: "a swirl drawn as arrows and as lines.",
   ambientMotion: "off",
   timeline: () => {

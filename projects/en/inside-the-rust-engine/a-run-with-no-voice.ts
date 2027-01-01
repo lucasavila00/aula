@@ -12,7 +12,7 @@ const LAYOUT = "../../packages/aula-method/src/rules/layout.ts";
 
 export default AulaChapter({
   id: "a-run-with-no-voice",
-  heading: say`A run with no voice`,
+  heading: "A run with no voice",
   metaphor:
     "the chapter file at the left, and the picture that its code makes at the right, with a white box around each word.",
   ambientMotion: "off",

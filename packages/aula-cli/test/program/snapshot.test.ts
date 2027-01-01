@@ -206,7 +206,7 @@ const pictureChapter = (id: string): string => `import { AulaChapter, m, paragra
 import picture from "./${id}.svg";
 export default AulaChapter({
   id: "${id}",
-  heading: say\`One\`,
+  heading: "One",
   metaphor: "a picture",
   ambientMotion: "off",
   timeline: () => [

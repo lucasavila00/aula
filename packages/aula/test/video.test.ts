@@ -123,10 +123,10 @@ test("a pause that is below the smallest one or not a finite number is pause-inv
 test("an id is lowercase letters and digits in words joined by one -, for a chapter; a chapter is not title", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>
-    AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [] }),
+    AulaChapter({ id: "-x", heading: "H", metaphor: "m", ambientMotion: "off", timeline: () => [] }),
   ).toThrow("AulaChapter: the id");
   const title = runUserCode(() =>
-    AulaChapter({ id: "title", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
+    AulaChapter({ id: "title", heading: "H", metaphor: "m", ambientMotion: "off", timeline }),
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
@@ -143,19 +143,19 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
   await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
-      { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [], rows: () => [] },
+      { id: "c", heading: "H", metaphor: "m", ambientMotion: "off", timeline: () => [], rows: () => [] },
     ]),
   ).toThrow("AulaChapter: a chapter has no field rows");
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
-      { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", bogus: true },
+      { id: "c", heading: "H", metaphor: "m", ambientMotion: "off", bogus: true },
     ]),
   ).toThrow("AulaChapter: a chapter has no field bogus");
 });
 
 test("a chapter with no metaphor or no timeline, or with a bad one, is an error that names the field (#2730)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const fields = { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline };
+  const fields = { id: "c", heading: "H", metaphor: "m", ambientMotion: "off", timeline };
   const chapter = (more: object) => () => Reflect.apply(AulaChapter, undefined, [{ ...fields, ...more }]);
   expect(chapter({ metaphor: undefined })).toThrow("AulaChapter: the chapter has no metaphor");
   expect(chapter({ metaphor: 3 })).toThrow("AulaChapter: the metaphor is not a string");
@@ -168,8 +168,8 @@ test("two chapters with one id are an error", async () => {
   await expect(
     resolvedVideo({
       chapters: [
-        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline }),
-        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", ambientMotion: "off", timeline }),
+        AulaChapter({ id: "same", heading: "One", metaphor: "m", ambientMotion: "off", timeline }),
+        AulaChapter({ id: "same", heading: "Two", metaphor: "m", ambientMotion: "off", timeline }),
       ],
     }),
   ).rejects.toThrow('two chapters of the video have the id "same": "One" and "Two"');
@@ -183,7 +183,7 @@ test("resolveChapters loads only the chapters that it is asked for; a chapter th
     load: () => {
       called.push(at);
       return Promise.resolve({
-        default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", ambientMotion: "off", timeline }),
+        default: AulaChapter({ id: `c${String(at)}`, heading: "C", metaphor: "m", ambientMotion: "off", timeline }),
       });
     },
   });

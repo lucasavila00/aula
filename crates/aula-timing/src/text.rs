@@ -199,10 +199,8 @@ impl ParagraphText {
 pub struct ChapterText {
     /// Where its `chapter` call is.
     pub place: Option<Location>,
-    /// The `##` heading, as written: the cards and the script show it.
+    /// The `##` heading, as written: the card shows it.
     pub heading: String,
-    /// The parts of `heading`: the narrator reads them.
-    pub heading_parts: Vec<SayPart>,
     /// The one recurring picture of the chapter.
     pub metaphor: String,
     /// The paragraphs, in order.

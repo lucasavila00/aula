@@ -31,7 +31,7 @@ const NOTICE = "Confidential — do not share";
 async function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture"]>): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "notes",
-    heading: say`Notes`,
+    heading: "Notes",
     metaphor: "a sheet",
     ambientMotion: "breathe",
     timeline: () => [

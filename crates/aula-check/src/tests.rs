@@ -118,6 +118,7 @@ fn model() -> CheckedVideo {
             name: "01-a".into(),
             heading: "Double the side".into(),
             file: "a.ts".into(),
+            card_line: Some(4),
             metaphor: "a square".into(),
             ambient_motion: "off".into(),
             start: Some(4.9),
@@ -150,6 +151,7 @@ fn the_text_of_a_timeline() {
 Metaphor: a square
 Ambient motion: off
 Double the side (75.2 s, starts at 4.9 s)  a.ts
+    4    0.0s Double the side (card, not spoken)
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
@@ -251,7 +253,6 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
         text: Some(ChapterText {
             place: Some(at("one.ts", 2, 1)),
             heading: "One".into(),
-            heading_parts: vec![],
             metaphor: String::new(),
             paragraphs: vec![paragraph],
         }),
@@ -634,7 +635,6 @@ fn sample_text() -> ChapterText {
     ChapterText {
         place: Some(at("chapter.ts", 1, 1)),
         heading: "The teacher".into(),
-        heading_parts: vec![SayPart::plain("The teacher")],
         metaphor: "a sentence of bars".into(),
         paragraphs: vec![
             paragraph(
@@ -700,6 +700,7 @@ fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
 Metaphor: a sentence of bars
 Ambient motion: drift
 The teacher  chapter.ts
+    1       - The teacher (card, not spoken)
    10       - paragraph
         mechanism: the sentence splits into sounds
         sources: notes.txt

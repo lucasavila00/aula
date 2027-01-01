@@ -218,7 +218,7 @@ writeFileSync(
 import photo from "./pictures/photo.png";
 export default AulaChapter({
 id: "one",
-heading: say\`One\`,
+heading: "One",
 metaphor: "a test",
 ambientMotion: "off",
 timeline: () => [

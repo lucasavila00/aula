@@ -4,7 +4,7 @@ import clip from "./clip.mp4";
 
 export default AulaChapter({
   id: "not-a-picture",
-  heading: say`Not a picture`,
+  heading: "Not a picture",
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

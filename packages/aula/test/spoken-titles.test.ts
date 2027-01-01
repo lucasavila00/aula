@@ -1,10 +1,10 @@
-// The title and the headings take a `say` (#499): the cards and the script show the written text,
-// and the narrator speaks the reading of each `pronounce`.
+// The narrator speaks the title of a video and does not read the heading of a chapter: the heading is a plain text, and its
+// card shows it.
 import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, pronounce, say, show } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
 import { checkChapter, readChapter, videoRun } from "../src/commands.ts";
 import type { Card } from "../src/engine.ts";
 import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
@@ -26,55 +26,17 @@ const host = {
 
 const timeline = () => [paragraph({}, {}), say`The pipes are old.`, show`a hold``25%`];
 
-/** The text of a one-chapter project, and what the narrator gets of it. */
-async function written(chapter: AulaChapter, title: string) {
-  const project = await resolvedVideo({
-    title,
-    theme,
-    chapters: [chapter],
-  });
-  const read = readChapter(project, 1, { host });
-  expect(read.diagnostics).toEqual([]);
-  const text = read.value;
-  if (text == null) throw new Error("the chapter did not read");
-  return { project, text, video: videoText(project, [text], host) };
-}
-
-test("a heading with pronounce shows the written text and keeps the reading, at the line of its say", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const line = here() + 1;
-  const heading = say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`;
-  const chapter = AulaChapter({
-    id: "why-lead-pipes-failed",
-    heading,
-    metaphor: "a pipe under a street",
-    ambientMotion: "off",
-    timeline,
-  });
-  const { text, video } = await written(chapter, "The GB story");
-  expect(chapter.heading).toBe("Why lead pipes failed");
-  expect(text.heading).toBe("Why lead pipes failed");
-  // The narrator gets the readings.
-  expect(video.title).toMatchObject({
-    place: { file: "aula.json", line: 1 },
-    parts: [{ text: "The GB story" }],
-  });
-  expect(video.chapters[0]).toMatchObject({
-    place: { file: "spoken-titles.test.ts", line },
-    headingParts: [{ text: "Why " }, { text: "lead", ipa: "ˈlɛd" }, { text: " pipes failed" }],
-  });
-});
-
-test("the title card and the chapter card draw the written text", async () => {
+test("the heading is the text of the card and of the script, at the line of its chapter", async () => {
   await using _run = await videoRun(await pageEngine());
   const drawn: string[] = [];
   const card: Card = (_s, heading) => {
     drawn.push(heading.title);
   };
+  const line = here() + 1;
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
-    metaphor: "a pipe",
+    heading: "Why lead pipes failed",
+    metaphor: "a pipe under a street",
     ambientMotion: "off",
     timeline,
   });
@@ -83,61 +45,33 @@ test("the title card and the chapter card draw the written text", async () => {
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [chapter],
   });
+  const read = readChapter(project, 1, { host });
+  expect(read.diagnostics).toEqual([]);
+  if (read.value == null) throw new Error("the chapter did not read");
+  const video = videoText(project, [read.value], host);
+  expect(video.title).toMatchObject({ place: { file: "aula.json", line: 1 }, parts: [{ text: "The GB story" }] });
+  expect(video.chapters[0]).toMatchObject({
+    place: { file: "spoken-titles.test.ts", line },
+    heading: "Why lead pipes failed",
+  });
   expect(checkChapter(project, 0, { host }).diagnostics).toEqual([]);
   expect(checkChapter(project, 1, { host }).diagnostics).toEqual([]);
   expect(drawn).toEqual(["The GB story", "Why lead pipes failed"]);
 });
 
-test("a say with no pronounce is one part with no reading", async () => {
+test("a say in heading does not compile, and is an error at the line of its chapter with the fix", async () => {
   await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({
-    id: "summary",
-    heading: say`Summary`,
-    metaphor: "a sheet",
-    ambientMotion: "off",
-    timeline,
+  let line = 0;
+  const thrown = runUserCode(() => {
+    line = here() + 2;
+    // @ts-expect-error The narrator does not read a heading, so it is no say.
+    return AulaChapter({ id: "summary", heading: say`Summary`, metaphor: "a sheet", ambientMotion: "off", timeline });
   });
-  const { video } = await written(chapter, "Pipes");
-  expect(video.title.parts).toEqual([{ text: "Pipes" }]);
-  expect(video.chapters[0]?.headingParts).toEqual([{ text: "Summary" }]);
-});
-
-test("a heading that is not a say does not compile, and is an error with the fix", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(() =>
-    AulaChapter({
-      id: "paragraph",
-      // @ts-expect-error A paragraph is not a heading.
-      heading: paragraph({}, {}),
-      metaphor: "a sheet",
-      ambientMotion: "off",
-      timeline,
-    }),
-  ).toThrow("AulaChapter: write heading: say`…`");
-});
-
-test("a plain string heading is an error at the line of its call, with the fix", async () => {
-  await using _run = await videoRun(await pageEngine());
-  let headingLine = 0;
-  const heading = diagnosticOfCall(() => {
-    headingLine = here() + 2;
-    // @ts-expect-error A heading is a say.
-    return AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", ambientMotion: "off", timeline });
-  });
-  expect([heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
-    [
-      "api-error",
-      "AulaChapter: write heading: say`…`, not a string",
-      "heading: say`Summary`",
-      "spoken-titles.test.ts",
-      headingLine,
-    ],
+  const found = diagnosticOf(tested, thrown._tag === "Left" ? thrown.left : undefined, "", host);
+  expect([found.code, found.hint, found.location?.file, found.location?.line]).toEqual([
+    "api-error",
+    'heading: "Double the side"',
+    "spoken-titles.test.ts",
+    line,
   ]);
 });
-
-/** The diagnostic of the error that `run` throws. It is at the end of the file, so the lines
- * that the tests above name do not move. */
-function diagnosticOfCall(run: () => unknown) {
-  const thrown = runUserCode(run);
-  return diagnosticOf(tested, thrown._tag === "Left" ? thrown.left : undefined, "", host);
-}

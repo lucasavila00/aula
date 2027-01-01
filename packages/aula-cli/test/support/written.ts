@@ -49,7 +49,7 @@ export async function writtenProject(files: Readonly<Record<string, string>>) {
 export const CHAPTER = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "one",
-  heading: say\`One\`,
+  heading: "One",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

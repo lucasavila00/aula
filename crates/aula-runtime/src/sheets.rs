@@ -122,7 +122,7 @@ fn motion_frames(from: i64, to: i64) -> Vec<(i64, f64)> {
         .collect()
 }
 
-/// The sheets of a chapter, or of its paragraph `paragraph` (1 is the first one): `stills/`, the still of each move and
+/// The sheets of a chapter, or of its paragraph `paragraph` (1 is the first one): `stills/`, the still of its card, of each move and of each
 /// `embed`, at most 3 by 3 on one sheet, and `motion/`, a still each half second, at most 4 by 4. A still has the size of the
 /// frame on its sheet, and a picture of `motion/` is smaller. A folder with no tiles has no sheet.
 #[must_use]
@@ -241,7 +241,6 @@ mod tests {
         let chapter = ChapterText {
             place: None,
             heading: String::new(),
-            heading_parts: vec![],
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(Location { file: "chapter.ts".into(), line: 5, col: 3 }),

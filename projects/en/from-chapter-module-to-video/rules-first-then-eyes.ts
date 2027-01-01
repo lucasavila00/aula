@@ -11,7 +11,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "rules-first-then-eyes",
-  heading: say`Rules first, then eyes`,
+  heading: "Rules first, then eyes",
   metaphor:
     "the contact sheet: many small pictures of the chapter. A ruler measures before it exists, and a magnifier looks at it.",
   ambientMotion: "off",

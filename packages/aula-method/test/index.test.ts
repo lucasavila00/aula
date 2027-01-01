@@ -61,7 +61,7 @@ async function diagnostics(
 const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
   AulaChapter({
     id: "two-squares",
-    heading: say`Two squares`,
+    heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     ambientMotion: "off",
     timeline: () => [
@@ -128,7 +128,7 @@ test("a kit adds its own rule beside the rules of the method", async () => {
 const onScreen = (move: (s: m.Scene) => void) =>
   AulaChapter({
     id: "two-squares",
-    heading: say`Two squares`,
+    heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     ambientMotion: "off",
     timeline: () => [
@@ -177,7 +177,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
     chapters: [
       AulaChapter({
         id: "two-squares",
-        heading: say`Two squares`,
+        heading: "Two squares",
         metaphor: "a square tiled with unit squares",
         ambientMotion: "off",
         timeline: () => [
@@ -217,7 +217,7 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
   const line = say`A square with sides of one unit has an area of one.`;
   const pausing = AulaChapter({
     id: "two-squares",
-    heading: say`Two squares`,
+    heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     ambientMotion: "off",
     timeline: () => [
@@ -239,14 +239,14 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
   if (text == null) throw new Error("the chapter did not read");
   const cues = narrationScript("en", videoText(project, [text], host))[1] ?? [];
   // The heading, then each paragraph. The last cue of the video has no pause.
-  expect(cues.map((cue) => cue.pause)).toEqual([1.5, 5, 3, 0]);
+  expect(cues.map((cue) => cue.pause)).toEqual([1, 5, 3, 0]);
 });
 
 /** The first diagnostic of reading a chapter with `timeline` (no errors: undefined). */
 const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
   const bad = AulaChapter({
     id: "two-squares",
-    heading: say`Two squares`,
+    heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     ambientMotion: "off",
     timeline,

@@ -22,7 +22,7 @@ const CODE = [
 
 export default AulaChapter({
   id: "a-chapter-is-one-file",
-  heading: say`A chapter is one file`,
+  heading: "A chapter is one file",
   metaphor: "the chapter file: a sheet with rows of words and tiles of code, read from top to bottom.",
   ambientMotion: "breathe",
   timeline: () => {

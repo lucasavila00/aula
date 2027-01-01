@@ -109,8 +109,6 @@ function unloadedChapter(index: number, thrown: unknown): AulaChapter {
     _tag: "AulaChapter",
     id: String(index),
     heading: "",
-    headingParts: [],
-    headingCall: call,
     call,
     metaphor: "",
     ambientMotion: "off",

@@ -216,10 +216,11 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
+- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The narrator does not read the heading.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card. A video of one chapter does not print the pace of the video.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no card. A video of one chapter does not print the pace of the video.
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
 - `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
@@ -228,13 +229,13 @@ finance/
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 - An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
-- `--words` prints only the spoken words, to read the script as a story: the number and the heading of each chapter, then each paragraph. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
+- `--words` prints only the spoken words, to read the script as a story: each paragraph of each chapter. A line between two chapters gives the number and the heading of the next one: `--- 2. Words become times (card, not spoken) ---`. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
 
 ## preview
 
 - It runs the order pass of `check` first, and draws nothing after an error. It prints the findings, then one line for each chapter folder and the thumbnail, then the count line.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
-- `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
+- `stills/L<line>.png` is the end state of each move, and `stills/card.png` is the card of the chapter with its heading. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.
 - `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move. The title card has no lines: `0:<line>` is an error.
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
@@ -252,7 +253,7 @@ npx aula speak ../speech --video banks 2:131                # the sentences of l
 npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no project
 ```
 
-- With no `<chapter>`, it speaks the whole video: the title card too.
+- With no `<chapter>`, it speaks the whole video: the title card too. Nobody speaks a heading: its line is an error.
 - It speaks at once. An open move or a finding of a picture does not stop it.
 - An error of the text of a chapter stops only that chapter. The command speaks the others, then prints the error, and the exit code is 1.
 - When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.
@@ -574,7 +575,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unread`, `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
+| Narration | `title-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unread`, `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 

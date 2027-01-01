@@ -44,7 +44,7 @@ export function everyKind() {
 
 export default AulaChapter({
   id: "every-kind-of-text",
-  heading: say`Every kind of text`,
+  heading: "Every kind of text",
   metaphor: "a page set in one family.",
   ambientMotion: "off",
   timeline: () => {

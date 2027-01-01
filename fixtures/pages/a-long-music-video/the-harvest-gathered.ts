@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "the-harvest-gathered",
-  heading: say`The harvest gathered`,
+  heading: "The harvest gathered",
   metaphor: "the harvest gathered in as the last chapter runs long.",
   ambientMotion: "breathe",
   timeline: () => {

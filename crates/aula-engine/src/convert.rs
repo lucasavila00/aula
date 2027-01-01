@@ -210,7 +210,6 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
     ChapterText {
         place: x.place.as_ref().map(location),
         heading: x.heading.clone(),
-        heading_parts: wit_parts(&x.heading_parts),
         metaphor: x.metaphor.clone(),
         paragraphs: x
             .paragraphs
@@ -266,7 +265,6 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
     t::ChapterText {
         place: x.place.as_ref().map(place),
         heading: x.heading,
-        heading_parts: x.heading_parts.into_iter().map(say_part).collect(),
         metaphor: x.metaphor,
         paragraphs: x
             .paragraphs

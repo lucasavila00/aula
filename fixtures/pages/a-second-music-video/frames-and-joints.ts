@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "frames-and-joints",
-  heading: say`Frames and joints`,
+  heading: "Frames and joints",
   metaphor: "frames and joints fitted together in order.",
   ambientMotion: "drift",
   timeline: () => {

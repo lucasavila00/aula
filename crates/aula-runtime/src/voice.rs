@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aula_cdn::HostedFile;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueTime, time};
+use aula_narration::cue::CueTime;
 use aula_narration::models::{g2p_file, weight_file};
 use aula_narration::script::{Cue, Script, SpokenSentence, VideoText};
 use aula_narration::speech::{MeasuredSentence, SentenceSpeech};
@@ -155,7 +155,7 @@ impl Narrator {
             let place = Place { sentence: at, ..place };
             let sentences = cue.spoken_sentences()?.into_iter();
             let times = sentences.map(async |sentence| run!(self.runner, place, Time { sentence }));
-            let time = time(in_order(times).await?, cue.sentence_pause);
+            let time = cue.time(in_order(times).await?);
             ends.set(ends.get() + 1);
             done(ends.get());
             Ok(time)

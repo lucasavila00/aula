@@ -2,7 +2,7 @@ import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "numbers-on-screen",
-  heading: say`Los números de la pantalla`,
+  heading: "Los números de la pantalla",
   metaphor: "los números escritos como se leen.",
   ambientMotion: "breathe",
   timeline: () => {

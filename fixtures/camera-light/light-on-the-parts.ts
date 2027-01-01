@@ -4,7 +4,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 // keeps its look.
 export default AulaChapter({
   id: "light-on-the-parts",
-  heading: say`The light on the parts`,
+  heading: "The light on the parts",
   metaphor: "a lamp over a table.",
   ambientMotion: "breathe",
   timeline: () => {

@@ -4,7 +4,7 @@ import broken from "./broken.png";
 
 export default AulaChapter({
   id: "broken-picture",
-  heading: say`Broken picture`,
+  heading: "Broken picture",
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

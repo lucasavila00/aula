@@ -12,7 +12,7 @@ const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, 
 
 export default AulaChapter({
   id: "double-the-side",
-  heading: say`Double the side`,
+  heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   ambientMotion: "breathe",
   timeline: () => {
@@ -33,7 +33,8 @@ export default AulaChapter({
 - [The runtime of a video](./runtime.md) gives what the code can use.
 - Make every object in `timeline`, not at the module top: the engine frees the objects of a pass when it ends.
 - An object that a move makes and a later move uses: `let x: T;` before `return [`.
-- aula draws the card of the chapter (`m.card`): the title, while the narrator says it. The card fades out before the first word of the first paragraph, and the stage is then empty.
+- `heading` is the name of the chapter: a plain text that the narrator does not read.
+- aula draws the card of the chapter (`m.card`), with the heading, for the first 2.5 seconds. Nobody speaks in that time. The card fades out before the first word of the first paragraph, and the stage is then empty.
 - An object is in world space or in screen space. The ambient motion moves world space. An object in screen space, such as a logo, stays at its place on the screen: `s.addFixedInFrameMobjects(logo)`. `s.fadeAll`, `s.clear` and the fade at the end of the chapter leave it.
 
 ## The calls

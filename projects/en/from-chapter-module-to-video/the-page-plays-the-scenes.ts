@@ -24,7 +24,7 @@ const NARR = "../../packages/aula-method/reference/narration.md";
 
 export default AulaChapter({
   id: "the-page-plays-the-scenes",
-  heading: say`The page plays the scenes`,
+  heading: "The page plays the scenes",
   metaphor: "the site: a folder that takes the scenes in, and the laptop that plays them.",
   ambientMotion: "drift",
   timeline: () => {

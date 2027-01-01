@@ -86,7 +86,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--words",
         value: None,
         choices: &[],
-        about: "print only the spoken words, by chapter: its heading, then its paragraphs (default: the whole timeline)",
+        about: "print only the spoken words, by chapter: the text of its paragraphs below its heading (default: the whole timeline)",
     },
     OptionRow {
         name: "--text",

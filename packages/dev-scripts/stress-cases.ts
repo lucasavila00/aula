@@ -5,7 +5,7 @@
 // error. Refer to README.md, "The stress bench".
 //
 // It is the code of a video: stress-project.ts copies it into the project of a point.
-import { type AulaChapter, embed, m, paragraph, say, show, type Asset, type SayTimelineItem } from "@beff/aula";
+import { type AulaChapter, embed, m, paragraph, say, show, type Asset } from "@beff/aula";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
@@ -19,7 +19,7 @@ export interface Files {
 
 /** A chapter of a case, without its id. */
 interface Built {
-  readonly heading: SayTimelineItem;
+  readonly heading: string;
   readonly timeline: () => TimelineItems;
 }
 
@@ -67,7 +67,7 @@ export const partsOf = (
 const SENTENCE = "The picture goes on.";
 
 /** A cue of about `t` seconds: `words`, then sentences up to that length. */
-const during = (t: number, words: string): SayTimelineItem => {
+const during = (t: number, words: string): TimelineItem => {
   const text = [words, ...Array.from({ length: Math.max(0, Math.round(t / 1.6) - 1) }, () => SENTENCE)].join(" ");
   return say(Object.assign([text], { raw: [text] }));
 };
@@ -97,7 +97,7 @@ const glyphs = (count: number, letters: string): m.Mobject => {
 };
 
 /** A chapter with `heading` and `timeline`. */
-const one = (heading: SayTimelineItem, timeline: () => TimelineItems): Built => ({ heading, timeline });
+const one = (heading: string, timeline: () => TimelineItems): Built => ({ heading, timeline });
 
 /** A small dot: the picture at the end of a paragraph whose other shapes are gone (`slide-empty`). */
 const last = (): m.Mobject => m.Dot(m.ORIGIN, { radius: 0.02 });
@@ -155,7 +155,7 @@ const dots = (count: number): m.Mobject[] => {
  * from 0 to 5 in `t` seconds (the chapter of #885). The recording keeps one outline for each
  * frame: the point above the recording limit of `redraw`. */
 const redrawnWave = (count: number, t: number): Built =>
-  one(say`A wave that is drawn again on each frame`, () => {
+  one("A wave that is drawn again on each frame", () => {
     const phase = m.ValueTracker(0);
     const curve = m.alwaysRedraw(() => wave(count, phase.getValue()));
     return [
@@ -178,7 +178,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [1, 1, 1],
     order: { n: 0 },
     build: () =>
-      one(say`Baseline`, () => [paragraph({}, {}), say`Nothing moves.`, show`a dot``25%`((s) => s.add(last()))]),
+      one("Baseline", () => [paragraph({}, {}), say`Nothing moves.`, show`a dot``25%`((s) => s.add(last()))]),
   },
   {
     name: "lines-to-path",
@@ -188,7 +188,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`Lines to a path`, () => {
+      one("Lines to a path", () => {
         const lines = m.VGroup(...column(n, -5, 1));
         const target = wave(600, 0);
         const ticks = m.VGroup(...column(n, 4, 0.2));
@@ -215,7 +215,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`Lines to a long path`, () => {
+      one("Lines to a long path", () => {
         const lines = m.VGroup(...column(300, -5, 1));
         const target = wave(n, 0);
         return [
@@ -235,7 +235,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [3, 6, 12],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`A group to a group`, () => {
+      one("A group to a group", () => {
         const many = m.VGroup(...column(2 * n, -5, 0.5));
         const few = m.VGroup(...column(n, 3, 1));
         const label = m.Text("half as many", { fontSize: 24 }).toEdge(m.DOWN);
@@ -259,7 +259,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [4, 8, 16],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`Bins as lines`, () => {
+      one("Bins as lines", () => {
         const bins = Array.from({ length: n }, (_, i) => {
           const x = -6 + (12 * i) / Math.max(n - 1, 1);
           return m.Line([x, -2], [x, -2 + 1 + Math.sin(i * 0.1)]).setStroke(m.GREEN, { width: 1 });
@@ -292,7 +292,7 @@ export const CASES: readonly StressCase[] = [
       message: "this move shows 20 001 shapes at one time; the limit is 20 000",
     },
     build: (n, t) =>
-      one(say`A grid of dots`, () => {
+      one("A grid of dots", () => {
         const grid = dots(n);
         const group = m.VGroup(...grid);
         return [
@@ -320,7 +320,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [3, 6, 12],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`Axes and bars`, () => {
+      one("Axes and bars", () => {
         const values = (k: number): number[] =>
           Array.from({ length: n }, (_, i) => 1 + Math.abs(Math.sin(i * 0.3 + k)) * 8);
         const axes = m
@@ -361,7 +361,7 @@ export const CASES: readonly StressCase[] = [
       message: "this VMobject has 100 001 curves; the limit is 100 000",
     },
     build: (n, t) =>
-      one(say`A waveform`, () => {
+      one("A waveform", () => {
         const first = wave(n, 0);
         const second = wave(n, 1.5);
         const dot = m.Dot([-6, 0], { color: m.YELLOW });
@@ -386,7 +386,7 @@ export const CASES: readonly StressCase[] = [
     lengths: [2, 4, 8],
     order: { n: 1, t: 0 },
     build: (n, t) =>
-      one(say`A text to a text`, () => {
+      one("A text to a text", () => {
         const first = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
         const second = glyphs(n, "packmyboxwithfivedozenliquorjugs");
         const back = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
@@ -410,7 +410,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [250, 500, 1000],
     order: { n: 1 },
     build: (n) =>
-      one(say`A long text`, () => {
+      one("A long text", () => {
         const words = Array.from({ length: n }, (_, i) =>
           m.Text(["one", "two", "three", "four"][i % 4] ?? "one", { fontSize: 14 }),
         );
@@ -440,7 +440,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [25, 50, 100],
     order: { n: 1 },
     build: (n) =>
-      one(say`A big table`, () => {
+      one("A big table", () => {
         const cells = Array.from({ length: n }, (_row, r) =>
           Array.from({ length: 8 }, (_cell, c) =>
             c === 7 ? m.MathTex(`x_{${String(r)}}^2`) : m.Text(`r${String(r)} c${String(c)}`, { fontSize: 20 }),
@@ -483,7 +483,7 @@ export const CASES: readonly StressCase[] = [
       build: redrawnWave,
     },
     build: (n, t) =>
-      one(say`Lines that follow dots`, () => {
+      one("Lines that follow dots", () => {
         const x = m.ValueTracker(-5);
         const chainOfDots = Array.from({ length: n + 1 }, () => m.Dot([0, 0], { radius: 0.03 }));
         chainOfDots.forEach((dot, i) => {
@@ -523,7 +523,7 @@ export const CASES: readonly StressCase[] = [
       message: "this VGroup is nested 501 levels deep; the limit is 500",
     },
     build: (n) =>
-      one(say`Nested groups`, () => {
+      one("Nested groups", () => {
         const first = chain(n, -4);
         const second = chain(n, 3);
         return [
@@ -558,7 +558,7 @@ export const CASES: readonly StressCase[] = [
       message: "these animations are nested 101 levels deep; the limit is 100",
     },
     build: (n) =>
-      one(say`Nested animations`, () => {
+      one("Nested animations", () => {
         const all = dots(n);
         return [
           paragraph({}, {}),
@@ -580,7 +580,7 @@ export const CASES: readonly StressCase[] = [
       "One chapter of n paragraphs. Each has 3 `say`s and the moves of the paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text morph, a shift, shapes, and all fade out.",
     sizes: [25, 50, 100],
     order: { n: 1 },
-    build: (n) => one(say`A long chapter`, () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
+    build: (n) => one("A long chapter", () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
   },
   {
     name: "many-cues",
@@ -588,7 +588,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [200, 400, 800],
     order: { n: 1 },
     build: (n) =>
-      one(say`Many cues`, () => {
+      one("Many cues", () => {
         const square = m.Square({ sideLength: 1 });
         return Array.from({ length: n }, (_, i): TimelineItem[] => [
           paragraph({}, {}),
@@ -605,7 +605,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [10, 20, 40],
     order: { n: 0 },
     chapters: true,
-    build: () => one(say`A chapter`, () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
+    build: () => one("A chapter", () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
   },
   {
     name: "embeds",
@@ -613,7 +613,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [10, 20, 40],
     order: { n: 1 },
     build: (n, _t, files) =>
-      one(say`Clips`, () => {
+      one("Clips", () => {
         const shapes = Array.from({ length: 20 }, (_, i) =>
           m.Square({ sideLength: 0.5 }).shift([-5 + (i % 10), i < 10 ? 1 : -1]),
         );

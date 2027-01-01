@@ -7,7 +7,7 @@ const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "the-voice-is-the-clock",
-  heading: say`A voz é o relógio`,
+  heading: "A voz é o relógio",
   metaphor:
     "a voz como uma fileira de barras verdes da esquerda para a direita, com uma linha branca que corre sobre ela como o tempo.",
   ambientMotion: "drift",

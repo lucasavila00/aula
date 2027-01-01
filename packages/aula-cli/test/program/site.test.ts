@@ -23,7 +23,7 @@ const logoChapter = (kit: string): string => `import { AulaChapter, m, paragraph
 import logo from "${kit}/index.ts";
 export default AulaChapter({
   id: "logo",
-  heading: say\`A logo\`,
+  heading: "A logo",
   metaphor: "a logo",
   ambientMotion: "off",
   timeline: () => [
@@ -186,7 +186,7 @@ test(
 const COUNTED = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "one",
-  heading: say\`One\`,
+  heading: "One",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => (console.log("#timeline"), 0) || [

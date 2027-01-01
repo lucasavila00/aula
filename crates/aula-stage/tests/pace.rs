@@ -37,7 +37,13 @@ fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
     }
 }
 
-/// The narration of the chapter: the heading speaks from 0 s to 1 s (2 words), then 1 s of
+/// The card of the chapter, to `end` in seconds: nobody speaks it.
+fn card(end: f64) -> Cue {
+    let text = "A heading".into();
+    Cue { sentences: vec![], text, spoken: Some(0), speech_start: 0, end: at(end), words: vec![] }
+}
+
+/// The narration of the chapter: the card is there from 0 s to 1 s, then 1 s of
 /// pause. Paragraph 1 speaks from 2 s to 5 s: "A line ends there." from 2 s, and "It then
 /// restarts." from 4 s. Then 1 s of pause. Paragraph 2 speaks "The end comes." from 6 s to 7 s,
 /// then 4 s of pause: the audio is 11 s. The narrator spoke `second` words for paragraph 2.
@@ -47,7 +53,7 @@ fn narration(spoken: bool, second: usize) -> Narration {
         sample_rate: RATE,
         end: at(11.0),
         cues: vec![
-            cue("A heading.", count(2), &[0.0, 0.5], 1.0),
+            card(1.0),
             cue(
                 "A line ends there. It then restarts.",
                 count(7),
@@ -65,7 +71,7 @@ fn narration(spoken: bool, second: usize) -> Narration {
 /// at 12 s.
 fn draw(chapter: usize, narration: &Narration) -> Chapter {
     let mut s = Chapter::new(narration, chapter, 2, BLACK, None);
-    s.header(&line(3), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&line(3), "A heading", "a sheet", Some("off"));
     s.paragraph(&line(7), vec![], 0.0, None).unwrap();
     s.say(&line(8), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&line(9), "a line appears", Some("3s")).unwrap();
@@ -92,19 +98,19 @@ fn the_pace_of_a_chapter_has_every_number() {
     // The narration waits 1 s before "It", which starts at 4 s.
     assert_eq!(s.timeline().cues[1].pieces[1].at, at(5.0));
     let pace = s.pace().expect("a counted narration has a pace");
-    // 12 spoken words (2 + 7 + 3) in 12 s: 11 s of audio and the wait of 1 s.
-    assert_eq!(pace.words, 12);
-    assert!(close(pace.seconds, 12.0));
+    // 10 spoken words (7 + 3) in 10 s: 11 s of audio and the wait of 1 s, less the 2 s before the first word.
+    assert_eq!(pace.words, 10);
+    assert!(close(pace.seconds, 10.0));
     assert!(close(pace.words_a_minute, 60.0));
     // The paragraph of 7 words speaks 3 s, at line 7.
     assert_eq!(
         pace.longest_paragraph,
         Some(PaceParagraph { words: 7, seconds: 3.0, place: Some(line(7)) })
     );
-    // Silence: 1 s after the heading, the wait of 1 s, 1 s after paragraph 1, and 4 s after
-    // paragraph 2. 7 s of 12 s.
-    assert!(close(pace.silence, 7.0));
-    assert!(close(pace.silence_share, 7.0 / 12.0));
+    // Silence: the wait of 1 s, 1 s after paragraph 1, and 4 s after
+    // paragraph 2. 6 s of 10 s. The card is not in it.
+    assert!(close(pace.silence, 6.0));
+    assert!(close(pace.silence_share, 6.0 / 10.0));
     // The longest: the 4 s after paragraph 2, from 8 s (7 s of audio, after the wait).
     assert_eq!(
         pace.longest_silence,
@@ -135,7 +141,7 @@ fn a_wait_in_the_speech_is_a_silence_at_its_move() {
     // longest silence.
     let mut n = narration(true, 3);
     n.end = at(7.0);
-    n.cues[0] = cue("A heading.", Some(2), &[0.0, 0.5], 1.5);
+    n.cues[0] = card(1.5);
     n.cues[2] = cue("The end comes.", Some(3), &[5.5, 5.75, 6.0], 6.5);
     let s = draw(1, &n);
     let pace = s.pace().unwrap();
@@ -143,8 +149,8 @@ fn a_wait_in_the_speech_is_a_silence_at_its_move() {
         pace.longest_silence,
         Some(PaceStretch { seconds: 1.0, at: 4.0, place: Some(line(9)) })
     );
-    // 0.5 s after the heading, the wait, 0.5 s after each paragraph.
-    assert!(close(pace.silence, 2.5));
+    // The wait, and 0.5 s after each paragraph.
+    assert!(close(pace.silence, 2.0));
 }
 
 #[test]
@@ -153,10 +159,10 @@ fn the_pace_of_a_video_adds_its_chapters() {
     // The narrator speaks paragraph 2 of the second chapter as 9 words (a number is its words).
     let b = draw(2, &narration(true, 9)).pace().cloned().unwrap();
     let video = Pace::video(&[a.clone(), b]);
-    assert_eq!(video.words, 30);
-    assert!(close(video.seconds, 24.0));
-    assert!(close(video.words_a_minute, 75.0));
-    assert!(close(video.silence_share, 14.0 / 24.0));
+    assert_eq!(video.words, 26);
+    assert!(close(video.seconds, 20.0));
+    assert!(close(video.words_a_minute, 78.0));
+    assert!(close(video.silence_share, 12.0 / 20.0));
     assert_eq!(
         video.longest_paragraph,
         Some(PaceParagraph { words: 9, seconds: 1.0, place: Some(line(13)) })

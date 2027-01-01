@@ -53,7 +53,7 @@ async function paragraphs() {
   };
   const chapter = AulaChapter({
     id: "banks",
-    heading: say`Banks`,
+    heading: "Banks",
     metaphor: "a vault",
     ambientMotion: "off",
     timeline: () => [

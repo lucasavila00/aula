@@ -3,7 +3,7 @@ import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 // A number that counts in a move is one text: it stays on screen while its value changes.
 export default AulaChapter({
   id: "a-number-counts",
-  heading: say`A number counts`,
+  heading: "A number counts",
   metaphor: "a counter",
   ambientMotion: "off",
   timeline: () => {

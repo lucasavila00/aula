@@ -22,15 +22,15 @@ const theme: ThemePart = {
   },
 };
 
-// The estimate keeps the narration's silences: a chapter starts with its first word, then a
-// pause after a heading (1.0 s) and a paragraph (1.0 s), at least 1.5 s at the end of a chapter
-// (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
+// The estimate keeps the narration's silences: a chapter starts with its card, which nobody
+// speaks (1.5 s, then 1 s), then comes a pause after each paragraph (2 s), 1 s at the end of a chapter, and none after the
+// last cue. Frames are
 // hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", async () => {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "a-bank",
-    heading: say`A bank`,
+    heading: "A bank",
     metaphor: "the sheet",
     ambientMotion: "off",
     timeline: () => [
@@ -54,9 +54,9 @@ test("the estimated narration pauses after each cue as the narration does", asyn
           "0-34 Banks.",
         ],
         [
-          "0-40 A bank.",
-          "190-292 A bank owns loans.",
-          "492-589 It owes deposits.",
+          "0-150 A bank",
+          "250-352 A bank owns loans.",
+          "552-649 It owes deposits.",
         ],
       ]
     `);
@@ -71,7 +71,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "a-bank",
-    heading: say`A bank`,
+    heading: "A bank",
     metaphor: "the sheet",
     ambientMotion: "off",
     timeline: () => [paragraph({}, {}), say`A bank owns loans.`, show`the sheet appears``25%`(() => {})],

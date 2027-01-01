@@ -48,7 +48,7 @@ fn chapter(count: usize) -> Player {
     let sink = Box::new(Recorder(recording.clone()));
     let black = Color::hex("#000000");
     let mut s = Chapter::new(&narration, 1, count, black, Some(sink));
-    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.header(&here!(), "A heading", "a sheet", Some("off"));
     let logo = rectangle(2.0, 1.0).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 0.0]);
     s.add_fixed_in_frame(&[logo]).unwrap();
     s.paragraph(&here!(), vec![], 0.0, None).unwrap();

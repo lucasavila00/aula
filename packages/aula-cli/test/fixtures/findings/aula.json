@@ -16,7 +16,7 @@
             "errors/say-first.ts",
             "errors/empty-paragraph.ts",
             "errors/show-first.ts",
-            "errors/bad-heading.ts",
+            "errors/bad-pronounce.ts",
             "errors/picture-as-clip.ts",
             "errors/path-as-clip.ts",
             "errors/silent-paragraph.ts"

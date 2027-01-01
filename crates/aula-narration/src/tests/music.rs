@@ -18,7 +18,7 @@ use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voices::live_voice;
 use serde_json::{Value, json};
 
-use crate::cue::{CueTime, joined, measured as measured_cue, time};
+use crate::cue::{CueTime, joined, measured as measured_cue};
 use crate::script::{Cue, narration};
 use crate::speech::MeasuredSentence;
 use crate::stored;
@@ -112,7 +112,7 @@ fn cues(model: &Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
         "sentencePauseSeconds": 1.0,
         "chapters": [{
             "place": place(3),
-            "headingParts": parts(heading),
+            "heading": heading,
             "paragraphs": paragraphs.iter().map(paragraph).collect::<Vec<_>>(),
         }],
     }));
@@ -133,7 +133,7 @@ fn spoken(model: &Model, cues: &[Cue]) -> Vec<CueSpeech> {
         let sentences = cue.spoken_sentences().unwrap().into_iter();
         let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap()).collect();
         let times = speeches.iter().map(|one| stored::time(&stored::bytes(one)).unwrap());
-        let time = time(times.collect(), cue.sentence_pause).unwrap();
+        let time = cue.time(times.collect()).unwrap();
         CueSpeech { samples: joined(speeches, cue.sentence_pause), time }
     };
     cues.iter().map(speech).collect()
@@ -145,7 +145,8 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     let narration = narration(&cues, &spoken, SAMPLE_RATE).unwrap();
     let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start, cue.end - cue.speech_start);
-        CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
+        let piece = cue.has_speech().then_some(Piece { from: 0, at, samples });
+        CuePlace { at, samples, pieces: piece.into_iter().collect() }
     };
     ChapterTimeline {
         clock: Clock { rate: SAMPLE_RATE, fps: FPS },
@@ -178,8 +179,6 @@ struct Levels {
     under: f64,
     /// The LU of the bed under the narration with no duck.
     full: f64,
-    /// The duck in the pause after the heading over the middle one of the ducks between two paragraphs, in dB.
-    swell: f64,
 }
 
 /// A paragraph has no file: its times and its levels come from the measures of its sentences. They must be those of its sound,
@@ -278,7 +277,8 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
         let speeches: Vec<Vec<f32>> =
             speeches.iter().map(|one| one.samples.iter().map(|x| x * factor).collect()).collect();
         let mut narration = vec![0.0; drawn.samples as usize];
-        for (span, speech) in spans.iter().zip(&speeches) {
+        // The heading has no speech.
+        for (span, speech) in spans.iter().zip(&speeches).skip(1) {
             narration[span.clone()].copy_from_slice(speech);
         }
         let voice = loudness(&said(&narration));
@@ -289,25 +289,16 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
                 let chapter = Chapter::new(drawn.samples as u32, (index, 8), cues, [], []);
                 let music = |bed: &Bed| bed.part(&chapter, 0..Bed::samples(&chapter));
                 let (ducked, full) = (music(bed), music(full));
-                let mut ducks = spans.windows(2).map(|pair| {
-                    let pause = pair[0].end..pair[1].start;
-                    20.0 * (rms(&ducked[pause.clone()]) / rms(&full[pause])).log10()
-                });
-                let heading = ducks.next().unwrap();
-                let mut between: Vec<f64> = ducks.collect();
-                between.sort_by(f64::total_cmp);
                 Levels {
                     under: voice - loudness(&said(&ducked)),
                     // The first 2 seconds are the crossfade.
                     full: voice - loudness(&full[2 * SAMPLE_RATE as usize..narration.len()]),
-                    swell: heading - between[between.len() / 2],
                 }
             });
             println!("{track}, a voice of {voice:.1} LUFS: {levels:.1?}");
             for one in &levels {
                 assert!((one.under - Mix::DEFAULT.under_voice).abs() <= 1.5, "{track}: {one:?}");
                 assert!(one.full < one.under, "{track}: {one:?}");
-                assert!(one.swell.abs() <= 1.5, "{track}: {one:?}");
             }
             // A chapter with more instruments has a louder bed.
             for pair in levels.windows(2) {
@@ -401,8 +392,7 @@ fn no_band_of_the_music_is_near_the_voice() {
             let music = |speech: &[f32]| {
                 let length = 40 * SAMPLE_RATE as u32;
                 let pieces = [Piece { from: 0, at: 0, samples: speech.len() as i64 }];
-                // The first cue is the heading: here it has no sound, and the level of the voice, so the level of the music
-                // does not move. A clip keeps the duck to the end.
+                // The first cue is the heading: it has no speech. A clip keeps the duck to the end.
                 let cues = [&[][..], &pieces[..]].map(|pieces| (pieces, levels(speech)));
                 let chapter = Chapter::new(length, (4, 8), cues, [(0, length)], []);
                 // The first 2 seconds are the crossfade.

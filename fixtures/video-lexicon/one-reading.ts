@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "how-a-mobject-is-read",
-  heading: say`How a Mobject is read`,
+  heading: "How a Mobject is read",
   metaphor: "a label that keeps its name.",
   ambientMotion: "breathe",
   timeline: () => {

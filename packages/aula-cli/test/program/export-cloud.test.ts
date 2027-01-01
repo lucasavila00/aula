@@ -22,7 +22,7 @@ import tone from "./clips/samples/tone.wav";
 
 export default AulaChapter({
   id: "clips",
-  heading: say\`Clips\`,
+  heading: "Clips",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
@@ -48,7 +48,7 @@ import demo from "./clips/clips/demo.mp4";
 
 export default AulaChapter({
   id: "clip",
-  heading: say\`Clip\`,
+  heading: "Clip",
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [

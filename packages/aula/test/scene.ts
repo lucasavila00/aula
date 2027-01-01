@@ -126,7 +126,7 @@ export async function sceneOf(
     title: "Move",
     // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.
     theme: { picture: { card: move } },
-    chapters: [AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline })],
+    chapters: [AulaChapter({ id: "move", heading: "Move", metaphor: "a move", ambientMotion: "off", timeline })],
   });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");

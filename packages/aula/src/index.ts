@@ -34,7 +34,7 @@ export type {
   TextFact,
   TimedParagraph,
 } from "aula-engine";
-export type { Card, Leaf, OpenMove, ParagraphOptions, Pronounce, SayTimelineItem, TimelineItem } from "./engine.ts";
+export type { Card, Leaf, OpenMove, ParagraphOptions, Pronounce, TimelineItem } from "./engine.ts";
 export type {
   ChapterFacts,
   NoOptions,

@@ -12,7 +12,7 @@ const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "sources-come-first",
-  heading: say`Sources come first`,
+  heading: "Sources come first",
   metaphor:
     "the page: facts come out of it as passages, and a thread joins each sentence to the page that it comes from.",
   ambientMotion: "drift",

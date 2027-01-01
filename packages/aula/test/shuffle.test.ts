@@ -20,7 +20,7 @@ test("shuffle gives the same order in each run of a chapter", async () => {
     chapters: [
       AulaChapter({
         id: "shuffle",
-        heading: say`Shuffle`,
+        heading: "Shuffle",
         metaphor: "a deck",
         ambientMotion: "off",
         timeline: () => [

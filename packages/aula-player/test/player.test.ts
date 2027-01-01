@@ -489,7 +489,7 @@ async function arrowScene(): Promise<SceneFile> {
     title: "Move",
     theme: { picture: { card: arrowMove } },
     chapters: [
-      AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline: quiet }),
+      AulaChapter({ id: "move", heading: "Move", metaphor: "a move", ambientMotion: "off", timeline: quiet }),
     ],
   });
   const read = readChapter(project, 1, {});

@@ -3709,9 +3709,9 @@ interface AulaChapterFields {
    * its project, and not `title` (the name of the title card). It is the chapter name of the
    * commands. aula never makes or changes an id. */
   id: string;
-  /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
-   * cards show the written text, and the narrator speaks the reading of each `pronounce`. */
-  heading: SayTimelineItem;
+  /** The name of the chapter, on its card and in the lists; the narrator does not read it. So no sentence of the story needs
+   * it. */
+  heading: string;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the picture moves slowly while the chapter plays. Each chapter chooses one: `"off"` is a
@@ -3726,15 +3726,9 @@ interface AulaChapterFields {
 }
 
 /** What `AulaChapter` returns: a plain object with the tag `"AulaChapter"`. */
-export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">> {
+export interface AulaChapter extends Readonly<AulaChapterFields> {
   /** The kind of the value: aula recognizes a chapter only by this tag (`isAulaChapter`). */
   readonly _tag: "AulaChapter";
-  /** The heading as written: the cards, the chapter names and `aula timeline` show it. */
-  readonly heading: string;
-  /** The parts of the heading's `say`. */
-  readonly headingParts: readonly SayPart[];
-  /** The call of the heading's `say` (its line). */
-  readonly headingCall: Error;
   /** The AulaChapter call: its second frame is the chapter file (`definedAt` in
    * the run helpers). */
   readonly call: Error;
@@ -3766,17 +3760,10 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
       call,
     );
   }
-  const heading = spokenHeading(fields.heading, call);
+  checkField("heading", fields.heading, "string", 'heading: "Double the side"', call);
   checkField("metaphor", fields.metaphor, "string", 'metaphor: "the one picture that the chapter is built on"', call);
   checkField("timeline", fields.timeline, "function", "timeline: () => [ … ]", call);
-  return {
-    ...fields,
-    _tag: "AulaChapter",
-    heading: heading.text,
-    headingParts: heading.parts,
-    headingCall: heading.call,
-    call,
-  };
+  return { ...fields, _tag: "AulaChapter", call };
 }
 
 /** Throws `api-error` at the define call `call` when the value of the chapter field `field` is not a
@@ -3808,27 +3795,6 @@ export function hasTag(v: unknown, tag: string): boolean {
 /** True for an `AulaChapter`: an object with the tag `"AulaChapter"`. */
 export function isAulaChapter(v: unknown): v is AulaChapter {
   return hasTag(v, "AulaChapter");
-}
-
-/** The written text, the parts and the call of a `heading`: a `say` (its
- * parts, at its own call). Any other value is an error at the define call `call`. */
-function spokenHeading(value: unknown, call: Error): { text: string; parts: readonly SayPart[]; call: Error } {
-  if (!isSay(value)) {
-    throw new AulaError(
-      {
-        severity: "error",
-        code: "api-error",
-        message: `AulaChapter: write heading: say\`…\`${typeof value === "string" ? ", not a string" : ""}`,
-        hint: `heading: say\`${typeof value === "string" ? value : "text"}\``,
-        stack: [],
-        related: [],
-      },
-      call,
-    );
-  }
-  const data = value[ITEM];
-  const parts = data.kind === "say" ? data.parts : [];
-  return { text: parts.map((p) => p.text).join(""), parts, call: data.call };
 }
 
 /** An id: lowercase letters and digits, in words joined by one `-`. */
@@ -3912,8 +3878,7 @@ export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Ti
 /** The mark of a value that `pronounce` made. */
 const PRONOUNCE = Symbol("aula.pronounce");
 
-/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
- * item, or a `say` that is the `heading` of `AulaChapter`. */
+/** What `pronounce` returns: one written word and its reading. Only a `say` takes it. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
@@ -3924,8 +3889,7 @@ export interface Pronounce {
  * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
  * its `ipa` is all the sounds of the word. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
- * context. It goes in a `say`: a `say` item or the `heading` of
- * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when
+ * context. It goes in a `say`. `aula check` gives an error when the written part is not one word, or when
  * the reading has a sound that the language of the project does not have. */
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
@@ -3978,28 +3942,12 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
     .join("");
 }
 
-/** The mark of a value that `say` made. */
-const SAY = Symbol("aula.say");
-
-/** What ``say`…` `` returns: an item of the narration, or the
- * `heading` of `AulaChapter`. */
-export interface SayTimelineItem extends TimelineItem {
-  readonly [SAY]: true;
-}
-
-/** True for a value that `say` made. */
-function isSay(v: unknown): v is SayTimelineItem {
-  return typeof v === "object" && v != null && SAY in v;
-}
-
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
  * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.` ``.
- * The written text is on the screen where aula shows the text (the cards, for a title or a
- * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
- * `say` is an item or the `heading` of `AulaChapter`. */
-export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayTimelineItem {
+ * The written text is in the word times, in the captions and in `aula timeline`, and the narrator speaks the reading. */
+export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): TimelineItem {
   const parts = tagParts("say", strings, words);
-  return { ...item("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
+  return item("say", (call) => ({ kind: "say", call, parts }));
 }
 
 /** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
@@ -4077,7 +4025,7 @@ export function embed(
   };
 }
 
-/** The heading cue that a card draws: the input of the hook of the chapter card. */
+/** The heading or the title that a card draws: the input of the hook of the chapter card. */
 export interface Heading {
   /** The heading of the chapter, or the project title on the title card. */
   readonly title: string;
@@ -4089,9 +4037,11 @@ export interface Heading {
   readonly language: NarrationLanguage;
   /** The complete theme of the video. */
   readonly theme: Theme;
-  /** Seconds from the chapter start where the speech of the heading starts, on the frame grid. */
+  /** Seconds from the start of the card to the speech of the title, on the frame grid. Nobody speaks the heading of a chapter:
+   * 0. */
   readonly start: number;
-  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
+  /** Seconds from the start of the card to the end of the speech of the title, on the frame grid. 1.5 for the heading of a
+   * chapter: the first words of the chapter come 1 second later, or when the card ends. */
   readonly end: number;
 }
 
@@ -4106,7 +4056,7 @@ export function noticeText(notice: Notice): string | undefined | null {
   return notice === false ? undefined : notice;
 }
 
-/** The chapter card: it plays while the heading is spoken, and its objects are ordinary objects. aula
+/** The chapter card: it plays before the first words of the chapter, and its objects are ordinary objects. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a kit, a playlist or a video gives its own in
  * `theme.picture.card`. */
@@ -4771,7 +4721,7 @@ function write(
   const ambientMotion: unknown = chapter.ambientMotion;
   const ambientMotionText =
     ambientMotion == null || typeof ambientMotion === "string" ? ambientMotion : JSON.stringify(ambientMotion);
-  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor, ambientMotionText);
+  handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor, ambientMotionText);
   card?.();
   let paragraphs = 0;
   for (const r of items) {

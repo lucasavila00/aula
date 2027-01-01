@@ -64,15 +64,14 @@ struct LexiconText {
     entries: Vec<LexiconEntry>,
 }
 
-/// What the narrator says in a chapter: the heading and the paragraphs of its text. The default is that of a chapter that did not load.
+/// The text of a chapter: its heading, and the paragraphs that the narrator says. The default is that of a chapter that did not load.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SpokenChapter {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
-    /// The parts of the heading, in order.
-    #[ts(type = "Array<SayPart>")]
-    heading_parts: Vec<SayPart>,
+    /// The heading. Nobody speaks it.
+    heading: String,
     paragraphs: Vec<SpokenParagraph>,
 }
 
@@ -108,7 +107,7 @@ pub struct Script {
 pub struct Cue {
     /// The text as written.
     pub text: String,
-    /// The words that the narrator speaks: one for each word of `text`. A word with a reading has the form
+    /// The words that the narrator speaks: one for each word of `text`, and none for a heading. A word with a reading has the form
     /// `[word](/sounds/)`, with the sounds in the International Phonetic Alphabet.
     pub words: Vec<String>,
     /// What it is.
@@ -416,7 +415,7 @@ impl VideoText {
     /// The written heading of each chapter.
     #[must_use]
     pub fn headings(&self) -> Vec<String> {
-        self.chapters.iter().map(|chapter| written(&chapter.heading_parts)).collect()
+        self.chapters.iter().map(|chapter| chapter.heading.clone()).collect()
     }
 
     /// The written text of each paragraph of each chapter.
@@ -461,9 +460,9 @@ impl VideoText {
     pub fn check_length(&self, language: NarrationLanguage) -> Result<(), Diagnostic> {
         let paragraph =
             |one: &SpokenParagraph| Text { pause: one.pause, ..Text::written(&one.text()) };
-        let loaded = self.chapters.iter().filter(|chapter| !chapter.heading_parts.is_empty());
+        let loaded = self.chapters.iter().filter(|chapter| !chapter.heading.is_empty());
         let chapters = loaded.map(|chapter| Texts {
-            heading: Text::written(&written(&chapter.heading_parts)),
+            heading: Text::written(&chapter.heading),
             paragraphs: chapter.paragraphs.iter().map(paragraph).collect(),
         });
         let title = Text::written(&written(&self.title.parts));
@@ -628,9 +627,9 @@ impl SpokenChapter {
     fn read(&self, project: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let front_end = reader.front_end;
-        let place = self.place.as_ref();
-        let said = say(&self.heading_parts, place, project, front_end, &mut problems);
-        let mut texts = vec![Read { said, place: place.cloned(), pause: None, says: vec![] }];
+        // Nobody speaks the heading: it has a text and no spoken words.
+        let said = SayTexts { text: self.heading.clone(), ..SayTexts::default() };
+        let mut texts = vec![Read { said, place: self.place.clone(), pause: None, says: vec![] }];
         for SpokenParagraph { place, pause, says } in &self.paragraphs {
             let mut read = Read {
                 said: SayTexts::default(),
@@ -649,26 +648,14 @@ impl SpokenChapter {
             }
             texts.push(read);
         }
-        for (i, text) in texts.iter().enumerate() {
+        for text in &texts[1..] {
             let written = &text.said.text;
             if written.trim().is_empty() || text.has_sound(reader) {
                 continue;
             }
-            let (what, code, hint) = if i == 0 {
-                (
-                    "AulaChapter: heading",
-                    "heading-no-spoken",
-                    "give the heading words that the narrator can say",
-                )
-            } else {
-                (
-                    "paragraph",
-                    "paragraph-no-spoken",
-                    "give the say items words that the narrator can say",
-                )
-            };
-            let message = format!("{what} {written:?} has no spoken words");
-            let problem = Diagnostic::error(message).code(code).hint(hint);
+            let problem = Diagnostic::error(format!("paragraph {written:?} has no spoken words"))
+                .code("paragraph-no-spoken")
+                .hint("give the say items words that the narrator can say");
             problems.push(problem.at_opt(text.place.clone()));
         }
         let mut unclear = Vec::new();

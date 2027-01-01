@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "not-a-file",
-  heading: say`Not a file`,
+  heading: "Not a file",
   metaphor: "a sheet",
   ambientMotion: "off",
   timeline: () => [

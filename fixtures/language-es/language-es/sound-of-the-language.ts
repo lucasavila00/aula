@@ -2,7 +2,7 @@ import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "sound-of-the-language",
-  heading: say`El sonido del idioma`,
+  heading: "El sonido del idioma",
   metaphor: "la voz que lee cada palabra en su idioma.",
   ambientMotion: "breathe",
   timeline: () => {

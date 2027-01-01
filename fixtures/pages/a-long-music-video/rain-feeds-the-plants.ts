@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "rain-feeds-the-plants",
-  heading: say`Rain feeds the plants`,
+  heading: "Rain feeds the plants",
   metaphor: "rain reaching the rows while a marker travels along a bar.",
   ambientMotion: "drift",
   timeline: () => {

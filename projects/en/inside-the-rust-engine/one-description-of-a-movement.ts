@@ -16,7 +16,7 @@ const API = "../../packages/aula-method/reference/api.md";
 
 export default AulaChapter({
   id: "one-description-of-a-movement",
-  heading: say`One description of a movement`,
+  heading: "One description of a movement",
   metaphor: "a violet card with the Moon, its path and its curve: what the scene keeps of a movement.",
   ambientMotion: "breathe",
   timeline: () => {

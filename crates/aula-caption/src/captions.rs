@@ -5,7 +5,7 @@
 //! or before a word that would not fit on two lines. A block is one or two lines
 //! (`first_line`). The times are on the video timeline: a block from the start of its first
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
-//! has no word times: the speech of a cue is shared by its words.
+//! has no word times: the speech of a cue is shared by its words. A cue with no speech has no block.
 //!
 //! The words of the blocks are shaped here ([`shape`]), and [`crate::picture`] draws a block from that.
 
@@ -226,7 +226,7 @@ fn blocks(
         Time { sample, seconds: clock.seconds(sample) }
     };
     let mut out: Vec<Block> = Vec::new();
-    for cue in &narration.cues {
+    for cue in narration.cues.iter().filter(|cue| cue.has_speech()) {
         let words = aula_timing::words(&cue.text);
         let n = words.len() as i64;
         // The start of each word: its time, or in an estimate the speech shared by the words.

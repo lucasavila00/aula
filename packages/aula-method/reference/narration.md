@@ -43,14 +43,17 @@ aula makes all the silence.
 | Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
 | After each paragraph | `theme.narration.paragraphPauseSeconds` (2.0) |
 | After one paragraph, in place of the value of the theme | `paragraphPauseSeconds` of the paragraph |
-| After the last paragraph of a chapter | The pause of the paragraph, and at least 2 seconds |
+| After the last paragraph of a chapter, and after the title | 1 second. A `paragraphPauseSeconds` of that paragraph itself wins |
+| The card of a chapter, from its start to the first word | 2.5 seconds |
 | After the last paragraph of a video | None: the video ends |
 
 The smallest pause between two sentences or two paragraphs is 0.35 seconds: each sentence keeps a short silence before and after its sound. A smaller value is the error `pause-invalid`.
 
 In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
-A pause is longer only when the narration waits for a move.
+So about 3.5 seconds pass from the last word of a chapter to the first word of the next one.
+
+A pause is longer only when the narration waits for a move, or for a card of the project that is longer than `m.card`.
 
 To give the viewer more time after one difficult paragraph, give that paragraph its own pause. Its last picture stays still in the pause.
 
@@ -60,7 +63,9 @@ paragraph`the bank owes more than it holds.`({ sources: [REPORT], paragraphPause
 
 ## The script
 
-The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
+The narration speaks the title, then the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. A title with no mark at its end is read with a period.
+
+The narrator does not read the headings: the card of a chapter shows its heading in silence. A heading is a plain text, and it has no word times and no captions.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
@@ -132,15 +137,14 @@ A reading is `{ ipa: "…" }`: all the sounds of the word, in the International 
 
 ### A reading that depends on the context
 
-Use `pronounce` in a `say`. A heading is a `say` too. The title is a text in `aula.json`: give its words a reading in the video lexicon.
+Use `pronounce` in a `say`. The title is a text in `aula.json`: give its words a reading in the video lexicon.
 
 ```ts
 say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.`,
 say`The base class is ${pronounce("Mobject", { ipa: "ˈɛm ˈɒbdʒɛkt" })}.`,
-heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 ```
 
-- The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
+- The first argument is one written word: no space, no square bracket. Captions and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
 - A word in square brackets with `(/…/)` after it is an error in a `say` (`say-inline-form`).
 
@@ -159,7 +163,7 @@ theme: {
 },
 ```
 
-- It applies to every `say`, the title and the headings.
+- It applies to every `say` and to the title.
 - The match is the whole word, with the same case. A lowercase key also matches the word with a capital first letter.
 - Plain data only: no patterns. A key is one word.
 - A plural is its own key.

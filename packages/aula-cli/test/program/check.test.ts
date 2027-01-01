@@ -42,7 +42,7 @@ test("check names each file from the working directory", { tags: ["program"], ti
 const STORY = `import { AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "price",
-  heading: say\`The price of bread\`,
+  heading: "The price of bread",
   metaphor: "a price tag",
   ambientMotion: "off",
   timeline: () => [
@@ -243,7 +243,7 @@ test(
 const TWO_PARAGRAPHS = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "two-dots",
-  heading: say\`Two dots\`,
+  heading: "Two dots",
   metaphor: "a dot",
   ambientMotion: "off",
   timeline: () => [
@@ -703,7 +703,7 @@ test(
       name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: string; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
@@ -728,7 +728,7 @@ test(
       "name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: string; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       no-metaphor.ts
@@ -1361,7 +1361,7 @@ const SOUNDS = `import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 import tone from "./tone.wav";
 export default AulaChapter({
   id: "tones",
-  heading: say\`Three tones\`,
+  heading: "Three tones",
   metaphor: "a tone",
   ambientMotion: "off",
   timeline: () => [
