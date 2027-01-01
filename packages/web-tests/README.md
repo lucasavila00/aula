@@ -45,7 +45,7 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 `groups.ts` lists the groups: their spec files, their browsers and the packages that each group tests. The comment at the top of `playwright.config.ts` says what each group tests. Firefox and WebKit run only the files where the browser engine changes the result (`BROWSERS_OF`). Each other file runs only in Chromium.
 
-On a pull request, CI runs only the groups that the change can affect: a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run. The groups are in 3 jobs (`WEB_SHARDS`), and a job with no selected group does not run. The groups `cloud` and `one-vm` have a job each, which builds the Docker images of the servers.
+On a pull request, CI runs only the groups that the change can affect: a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run. The groups are in 4 jobs (`WEB_SHARDS`), and a job with no selected group does not run. The groups `cloud` and `one-vm` have a job each, which builds the Docker images of the servers.
 
 A failed job keeps its pictures and its traces as the artifact `web-results-<shard>`. `pnpm exec playwright show-trace trace.zip` shows a trace.
 

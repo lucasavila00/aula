@@ -19,7 +19,7 @@ concurrency:
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the aula program of Linux x64, Linux arm64 and macOS, the servers of aula-cloud, the Rust tests in
 # 2 jobs, the static checks of Rust, the Vitest tests (the narration tests too), the lint and `aula check` with the npm
-# packages from their tarballs, the web player in 3 jobs of mixed browsers, the Docker images of aula-cloud, and its
+# packages from their tarballs, the web player in 4 jobs of mixed browsers, the Docker images of aula-cloud, and its
 # install on one VM.
 # Each job pays a fixed cost before its work (the runner, the setup, the browser: about 1 minute with Rust), so
 # a short suite is a step of a job, not a job of its own (#1177).
@@ -399,8 +399,8 @@ jobs:
   # spec file; Firefox and WebKit run only the files where the browser engine changes the result
   # (packages/web-tests/groups.ts). Each job has its own runner and servers.
   # The matrix is the `webJobs` output of the job `changes` (packages/dev-scripts/ci-jobs.ts): the
-  # Playwright projects of the selected groups (`--project`), in 3 jobs of about the same time
-  # (`WEB_SHARDS` of groups.ts). A shard with no selected group has no job. On main, the 3 jobs run.
+  # Playwright projects of the selected groups (`--project`), in 4 jobs
+  # (`WEB_SHARDS` of groups.ts). A shard with no selected group has no job. On main, the 4 jobs run.
   # Each job runs two tests at a time (`--workers=2` in its select): most of a test's
   # time is waiting on builds and playback, so the runner's other cores are idle then (measured on
   # 4 cores: a shard's wall time falls by about a third, its CPU time unchanged). A group runs one
