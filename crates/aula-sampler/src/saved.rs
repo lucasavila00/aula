@@ -626,7 +626,7 @@ mod tests {
                 let mut after = 0;
                 for (last, period) in [2, 40, 100]
                     .into_iter()
-                    .flat_map(|last| [302.0, 668.0, 682.0].map(|period| (last, period)))
+                    .flat_map(|last| [302.0, 668.0, 682.0, 770.0].map(|period| (last, period)))
                 {
                     let samples = (2.0 * own).ceil() as u32 + last;
                     let wave = |n: u32| (n as f32 * std::f32::consts::TAU / period).sin() * 0.4;
