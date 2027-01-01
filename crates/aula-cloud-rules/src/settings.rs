@@ -50,7 +50,7 @@ impl InstallSetting {
 
     /// The name that an agent reads, in the error of a limit. The web app has the name in the language of the person.
     #[must_use]
-    pub(crate) const fn label(self) -> &'static str {
+    const fn label(self) -> &'static str {
         match self {
             Self::SpeechDollarsPerPersonPerHour => "Speech per hour",
             Self::SpeechDollarsPerPersonPerDay => "Speech per day",
