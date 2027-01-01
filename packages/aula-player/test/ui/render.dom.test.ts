@@ -30,7 +30,7 @@ const state = (change: Partial<UiState>): UiState => ({ ...started("en"), ...cha
 const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...started("en").settings, ...choices }, ...change });
 
-test("a click on a control of the bar is an event; a click out of the settings button is an 'outside click'", () => {
+test("a click on a control of the bar is one event; a click on the backdrop of a menu or out of the player is an 'outside click'", () => {
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -41,13 +41,14 @@ test("a click on a control of the bar is an event; a click out of the settings b
   dom.captions.click();
   dom.mute.click();
   dom.fullscreen.click();
+  dom.backdrop.click();
+  document.body.click();
   expect(events).toEqual([
     { type: "settings click" },
     { type: "captions click" },
-    { type: "outside click" },
     { type: "mute click" },
-    { type: "outside click" },
     { type: "fullscreen click" },
+    { type: "outside click" },
     { type: "outside click" },
   ]);
 });
@@ -201,8 +202,6 @@ test("a click, a key and a right-click on the aula link are the link's own", () 
   // happy-dom opens no page.
   link.addEventListener("click", (event) => event.preventDefault());
   link.click();
-  expect(events).toEqual([{ type: "outside click" }]);
-  events.length = 0;
   expect(press(link, " ")).toBe(false);
   expect(press(link, "k")).toBe(false);
   expect(events).toEqual([]);
@@ -230,7 +229,7 @@ test("a click on the picture or on a center button is an event", () => {
   dom.centerPlay.click();
   dom.back.click();
   dom.forward.click();
-  expect(events.filter((event) => event.type !== "outside click")).toEqual([
+  expect(events).toEqual([
     { type: "stage click", at: 7 },
     { type: "center play click" },
     { type: "jump click", seconds: -10 },

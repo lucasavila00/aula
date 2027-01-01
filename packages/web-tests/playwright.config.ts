@@ -21,7 +21,7 @@ const offline = 8769;
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   voice that the test controls; seek-bar.spec.ts checks the ready parts of the seek bar;
 //   no-dispose.spec.ts loads a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
-//   plays a video at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
+//   plays a video at 3× and at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
 //   breaks the answer for the weight file (#1530); player-package.spec.ts plays two
 //   videos, one with clips, from files at other paths, as a host of players serves them;
 //   library.spec.ts the page of a playlist and the link "All videos" (#1642).

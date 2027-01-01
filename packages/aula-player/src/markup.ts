@@ -134,6 +134,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             </button>
           </div>
         </div>
+        <div class="menu-backdrop absolute inset-0 z-9" hidden></div>
         <div class="context-menu absolute left-[clamp(var(--aula-space-2),var(--aula-context-x,0px),100%_-_168px)] top-[clamp(var(--aula-space-2),var(--aula-context-y,0px),100%_-_60px)] z-10 w-40 rounded-lg bg-menu py-aula-2 text-[14px] text-fg" role="menu" aria-label="${controls.player}" hidden>
           <button class="block min-h-control w-full cursor-pointer border-0 bg-transparent px-aula-4 text-left text-inherit hover:bg-menu-hover focus-visible:-outline-offset-2 focus-visible:bg-menu-hover" type="button" role="menuitem" aria-haspopup="dialog">${controls.info}</button>
         </div>

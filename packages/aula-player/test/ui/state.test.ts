@@ -237,6 +237,8 @@ test("items: none while the menu is closed; the rows of the main panel; the Adva
     "speed:1.5",
     "speed:1.75",
     "speed:2",
+    "speed:2.5",
+    "speed:3",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "mix" }).state)).toEqual([
     "back:mix",

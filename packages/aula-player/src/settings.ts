@@ -42,7 +42,7 @@ export interface Setting<T> {
 /** The speeds of the player, in the order of the menu (#1151): the video plays this many times
  * faster, with the pitch of the voice kept. The menu has one option for each, so a new speed is
  * one edit here. */
-export const SPEEDS = [1, 1.25, 1.5, 1.75, 2] as const;
+export const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 /** True when `speed` is one of the speeds of the player. */

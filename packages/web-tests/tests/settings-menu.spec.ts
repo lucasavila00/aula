@@ -296,3 +296,51 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
     await page.evaluate(() => document.exitFullscreen());
   });
 });
+
+test("while a menu is open, a click or a tap in the player beside it only closes the menu", async ({ browser }) => {
+  for (const touch of [false, true]) {
+    await test.step(touch ? "a finger on a phone" : "a mouse", async () => {
+      await using context = await browser.newContext({
+        hasTouch: touch,
+        isMobile: touch,
+        viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+      });
+      const own = await context.newPage();
+      await clickToHear(own);
+      await own.goto("/bank-funding-and-solvency/");
+      await ready(own);
+      const main = own.locator("main");
+      const player = own.locator("main .player");
+      const menu = own.locator("main [role=menu]").filter({ visible: true });
+      const box = async () => (await player.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      /** Clicks or taps the point of the player at the share `x` of its width and `y` of its height. */
+      const hit = async (x: number, y: number): Promise<void> => {
+        const { width, height } = await box();
+        const position = { x: width * x, y: height * y };
+        await (touch ? player.tap({ position }) : player.click({ position }));
+      };
+      await hit(0.5, 0.5);
+      await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+      const settings = own.getByRole("button", { name: "Settings" });
+      // The picture, and the button in the middle of it, which a finger has.
+      for (const x of [0.1, 0.5]) {
+        if (touch && (await player.getAttribute("data-controls")) === "hidden") await hit(0.1, 0.2);
+        await (touch ? settings.tap() : press(settings));
+        await expect(menu).toBeVisible();
+        await hit(x, x === 0.5 ? 0.5 : 0.2);
+        await expect(menu).toHaveCount(0);
+        await expect(main).toHaveAttribute("data-playback", "playing");
+      }
+      if (touch) return;
+      // The player's own menu, and a control of the bar.
+      await player.click({ button: "right", position: { x: 200, y: 100 } });
+      await expect(menu).toBeVisible();
+      const { x, y } = (await own.locator("main .play").boundingBox()) ?? { x: 0, y: 0 };
+      await own.mouse.click(x + 5, y + 5);
+      await expect(menu).toHaveCount(0);
+      await expect(main).toHaveAttribute("data-playback", "playing");
+      await hit(0.1, 0.2);
+      await expect(main).toHaveAttribute("data-playback", "paused");
+    });
+  }
+});

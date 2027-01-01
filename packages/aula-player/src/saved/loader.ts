@@ -21,7 +21,7 @@ import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import { readFile, type TimesFile, unpacked } from "./files.ts";
 import type { HeardPiece } from "./state.ts";
 
-/** The pieces that the loader makes before it tells it: 2.4 seconds at speed 1. The player starts when 2 seconds are ready. */
+/** The pieces that the loader makes before it tells it: 2.4 seconds of sound. The player starts when 2 seconds are ready. */
 const PIECES = 10;
 
 /** The loaded and the spoken part of a video. */

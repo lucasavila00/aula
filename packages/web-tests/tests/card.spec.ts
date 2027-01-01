@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { openChat, watched } from "../card-chat.ts";
 import { clickToHear } from "../click-browser.ts";
+import { press } from "../controls.ts";
 import { ALL_SOUNDS, mediaServer } from "../hosted-media.ts";
 import { test } from "../test.ts";
 
@@ -34,6 +35,34 @@ test("the card opens with the player of its video, and one click plays it", asyn
   await expect.poll(() => player.locator("main").evaluate(() => window.sounds.length)).toBe(1);
   expect(sounds).toBeGreaterThan(0);
   expect(watches()).toBe(1);
+});
+
+test("a click on the picture beside the open menu only closes the menu, and the next click pauses", async ({
+  page,
+}) => {
+  await clickToHear(page);
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    ALL_SOUNDS,
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("iframe");
+  const main = player.locator("main");
+  await player.locator(".center-play").click({ timeout: 15_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
+  await press(player.getByRole("button", { name: "Settings" }), player);
+  await player.getByRole("menuitem", { name: /^Speed/ }).click();
+  // The last speed is there too: the menu of a small card scrolls.
+  await player.getByRole("menuitemradio", { name: "3×", exact: true }).click();
+  await expect(player.getByRole("menuitemradio", { name: "3×", exact: true })).toBeChecked();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 10_000 });
+  const picture = player.locator("main .player");
+  await picture.click({ position: { x: 20, y: 60 } });
+  await expect(player.getByRole("menu")).toHaveCount(0);
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  await picture.click({ position: { x: 20, y: 60 } });
+  await expect(main).toHaveAttribute("data-playback", "paused");
 });
 
 /** The URL that the CSP of the chat refuses in a frame. */
