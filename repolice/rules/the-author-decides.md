@@ -7,18 +7,19 @@ So when something that the author wrote can have two meanings, aula does not cho
 These break the rule, when the place gives the fact:
 
 - Code that chooses the meaning that is more frequent, more probable, or better by the words around it.
-  - **The fact:** a text, a scene or a setting that an author writes, its two meanings, and the one that aula takes with no error.
+  - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, and the other thing that the video says or shows, with no error.
 - Code that uses a list of names, a score or a pattern to find out what the author meant.
-  - **The fact:** a text, a scene or a setting that an author writes, its two meanings, and the one that aula takes with no error.
+  - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, and the other thing that the video says or shows, with no error.
 - Code that corrects, completes or changes what the author wrote, and does not say it.
-  - **The fact:** a text, a scene or a setting that an author writes, the value in it that aula changes or ignores, and what the video has in its place, with no error.
+  - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, the value in it that aula changes or ignores, and what the video has in its place, with no error.
 - A choice between two meanings that the author sees only as a warning or a note, or does not see.
-  - **The fact:** a text, a scene or a setting that an author writes, its two meanings, and the warning that the author sees.
+  - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, the other thing that the video says or shows, and the warning that the author sees.
 - An error that does not say what is not clear, or does not give the forms that the author can write.
   - **The fact:** the input that an author writes, the full text of the error that the author sees, and what the author cannot know from it.
 
 These do not break the rule:
 
+- A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. One word alone, such as `m`, is no sentence.
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.
