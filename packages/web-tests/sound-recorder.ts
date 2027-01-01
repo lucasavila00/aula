@@ -62,6 +62,10 @@ export function recordSound(): void {
       this.addEventListener("play", () => {
         void context.resume();
       });
+      // A test that needs the first sample of a sound clicks before it, and waits for the first block.
+      window.addEventListener("pointerdown", () => {
+        void context.resume();
+      });
     }
   }
   Object.defineProperty(window, "Audio", { value: Recorded });

@@ -43,13 +43,6 @@ declare global {
 /** The files of the English voice on the host. */
 const URLS = Object.values(voiceFiles("en")).map(({ key }) => `${HOSTED_ORIGIN}/aula-cdn/${key}`);
 
-/** The seconds of sound that the page played, without the samples at 0. */
-const heard = (page: Page): Promise<number> =>
-  page.evaluate(
-    () =>
-      window.played.flatMap(({ samples }) => [...samples]).filter((sample) => sample !== 0).length / window.playedRate,
-  );
-
 /** Speaks `text` with a click. */
 async function speak(page: Page, text: string): Promise<void> {
   await page.evaluate((next) => {
@@ -71,6 +64,26 @@ const soundOf = (page: Page, text: string): Promise<string> =>
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", samples));
     return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   }, text);
+
+/** What of the speech `voiced` is not in the recording `played`, in samples: what the recording does not have at all, what is not
+ * the speech from its start and up to its end (a cut), and what is wrong between the two. */
+function differencesOf(voiced: Float32Array, played: readonly number[]) {
+  const isSame = (at: number, i: number): boolean => Math.abs((voiced[i] ?? NaN) - (played[at + i] ?? NaN)) < 0.0001;
+  // The place of the recording where the middle of the speech is.
+  const middle = Array.from({ length: 1_000 }, (_, i) => (voiced.length >> 1) + i);
+  const from = Array.from({ length: played.length + voiced.length }, (_, i) => i - voiced.length).find((at) =>
+    middle.every((i) => isSame(at, i)),
+  );
+  if (from == null) return { missing: voiced.length, atStart: 0, atEnd: 0, wrong: 0 };
+  const good = Array.from(voiced, (_, i) => isSame(from, i));
+  const [first, last] = [good.indexOf(true), good.lastIndexOf(true)];
+  return {
+    missing: Math.max(0, -from) + Math.max(0, from + voiced.length - played.length),
+    atStart: first,
+    atEnd: voiced.length - 1 - last,
+    wrong: good.slice(first, last).filter((one) => !one).length,
+  };
+}
 
 /** The headers that make a page cross-origin isolated: `loadVoice` then takes the voice with threads. */
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
@@ -127,18 +140,17 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   const kept = await page.evaluate(async () => (await (await caches.open("aula-assets")).keys()).map(({ url }) => url));
   expect(kept.toSorted()).toEqual([...URLS, other].toSorted());
 
+  // The recorder runs before the speech: it can start later than the sound of the same click.
+  await page.mouse.click(300, 300);
+  await waitForPage(page, () => window.played.length > 0, null, { timeout: 10_000 });
   await speak(page, "Hello to all.");
   expect(await ended(page, 1)).toBe("ended");
-  // WebKit gives the samples to the recorder after the end of the element.
-  await expect.poll(() => heard(page)).toBeGreaterThan(0.5);
-  await page.waitForTimeout(500);
-  // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits.
+  // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits. The last
+  // ones come to the recorder after the end of the element.
   const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))("Hello to all.", {});
-  const played = await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples]));
-  const loud = (values: ArrayLike<number>): number => Array.from(values).findIndex((value) => Math.abs(value) > 0.01);
-  const from = loud(played) - loud(voiced);
-  const differences = Array.from(voiced, (value, i) => Math.abs(value - (played[from + i] ?? NaN)));
-  expect(Math.max(...differences)).toBeLessThan(0.0001);
+  const differences = async () =>
+    differencesOf(voiced, await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples])));
+  await expect.poll(differences, { timeout: 10_000 }).toEqual({ missing: 0, atStart: 0, atEnd: 0, wrong: 0 });
 
   // A stop, a long time before the end. In WebKit the recorder gets no sound after the first end, so this reads the element.
   const time = (): Promise<number> => page.evaluate(() => window.elementTime());
