@@ -38,7 +38,7 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 5. With a proof, correct the class of the bug, and not only the line. Change the code: delete, move, make private, or give another form. Never change only a text about the code. Change the README after the code, to say what the code is now.
    - A small correction goes in this pull request. The place needs no command: its line is gone.
    - When the correction is complete but the line is still there, close the place. `why` says what the code does now.
-   - When the correction is much work, or needs a decision that you cannot make, write an issue, so that it is done later. Give the place to it:
+   - When the correction is much work, or needs a decision that you cannot make, write an issue. The issue is a report: it says that the finding is real, and nobody must correct it now. Give the place to it, so that it leaves the list:
 
      ```sh
      repolice prove <pair> <place> <number of the issue>
