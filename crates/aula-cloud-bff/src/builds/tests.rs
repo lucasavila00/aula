@@ -1618,8 +1618,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
     // With no person of the push, the build waits, and the page and the agent read why.
     install.sql("UPDATE revisions SET pushed_by = NULL").await;
-    let waits = json!("The person who pushed it must sign in first.");
-    assert_eq!(install.props(DRAFT).await["waits"], waits);
+    assert_eq!(install.props(DRAFT).await["needsPerson"], true);
     let (_, now) =
         install.tool("draft", json!({ "address": "acme/finance", "branch": "draft" })).await;
     let state = "\n  not built. The build waits: nobody has the email of the person who pushed. That person must sign in first\n";

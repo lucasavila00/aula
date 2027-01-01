@@ -419,8 +419,8 @@ fn given(word: &str, front_end: FrontEnd) -> Option<Said> {
 ///
 /// # Errors
 ///
-/// The parts of the sentence with no clear words, each with the number of its first written word.
-fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(usize, Unclear)>> {
+/// The parts of the sentence with no clear words, each with the numbers of its written words.
+fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(Range<usize>, Unclear)>> {
     let mut out: Vec<Said> = Vec::with_capacity(words.len());
     let mut text = String::new();
     let (mut places, mut known) = (Vec::with_capacity(words.len()), vec![]);
@@ -438,7 +438,8 @@ fn said(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Vec<(usize, Un
     // A given word can have a space in its inline form, so a place is not the number of a word of the text.
     let word_at = |byte: usize| places.partition_point(|place| place.end <= byte);
     let spoken = text_to_words(&text, front_end.language(), &known).map_err(|unclear| {
-        unclear.into_iter().map(|one| (word_at(one.written.start), one)).collect::<Vec<_>>()
+        let words = |at: &Range<usize>| word_at(at.start)..word_at(at.end - 1) + 1;
+        unclear.into_iter().map(|one| (words(&one.written), one)).collect::<Vec<_>>()
     })?;
     for one in spoken {
         let (first, last) = (word_at(one.written.start), word_at(one.written.end - 1));
@@ -471,8 +472,9 @@ fn shared<'a>(said: &'a str, written: &[&str]) -> Vec<Vec<&'a str>> {
     out
 }
 
-/// The parts of `words`, the written words of a sentence, that have no clear words, each with the number of its first written word.
-pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, Unclear)> {
+/// The parts of `words`, the written words of a sentence, that have no clear words, each with the numbers of its written
+/// words.
+pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(Range<usize>, Unclear)> {
     said(words, front_end).err().unwrap_or_default()
 }
 
@@ -502,7 +504,7 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 }
 
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
-    // The words of a request are clear here: `sentences_of` read them.
+    // The words of a request are clear here: `sentences_of` or `page_sentences` read them.
     said(words, front_end)
         .map_err(|mut unread| unclear::of_text(unread.swap_remove(0).1, Source::Say, |_| None))
 }

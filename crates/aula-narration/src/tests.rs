@@ -9,7 +9,7 @@ use std::sync::{Arc, LazyLock};
 use std::{env, fs};
 
 use aula_cdn::{Download, Pin};
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens::Tokens;
@@ -20,7 +20,10 @@ use serde_json::{Value, json};
 use tokio::runtime;
 
 use crate::lexicon::{self, FrontEnd};
-use crate::script::{Lexicon, Script, ScriptCue, Source, SpokenSentence, VideoText, sentences_of};
+use crate::script::{
+    Lexicon, OnUnclear, Script, ScriptCue, Source, SpokenSentence, VideoText, page_sentences,
+    sentences_of,
+};
 use crate::unclear::{UnclearWord, to_copy};
 use crate::voice::{LiveVoice, Models};
 
@@ -713,6 +716,78 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         let says: Vec<_> = text.split(" / ").collect();
         let script = Model::of(language).script(video("A", &[], "A", &says));
         assert_eq!(errors(&script.texts[1]), []);
+    }
+}
+
+/// What the voice of a page says of `sentences` when a part that is not clear is silence: the words of each sentence.
+fn silenced(
+    language: NarrationLanguage,
+    sentences: &[&str],
+    ipa: &[WordSounds],
+) -> Result<Vec<String>, Diagnostic> {
+    let (lexicon, silence) = (Lexicon::default(), OnUnclear::Silence);
+    let said = page_sentences(sentences, ipa, &lexicon, language, silence)?;
+    Ok(said.into_iter().map(|one| one.spoken.words.join(" ")).collect())
+}
+
+#[test]
+fn a_page_can_ask_for_one_pause_in_the_place_of_a_part_that_is_not_clear() {
+    for (language, text, said) in [
+        // A part with two readings, and one with none.
+        (EN, "It holds 1024 bytes of cash.", "It holds, bytes of cash."),
+        (EN, "Your meeting is on 3/4 at the bank.", "Your meeting is on, at the bank."),
+        (PT, "A reunião é em 3/4 no banco.", "A reunião é em, no banco."),
+        (PT, "Entre as pessoas, 200 votaram.", "Entre as pessoas, votaram."),
+        (ES, "La reunión es el 3/4 en el banco.", "La reunión es el, en el banco."),
+        (ES, "Llegó el F-16 a la base.", "Llegó el, a la base."),
+        // One pause for the parts and the marks that are side by side.
+        (EN, "We meet, 3/4 x² , on time.", "We meet, on time."),
+        (EN, "We meet 3/4 — at the bank.", "We meet, at the bank."),
+        // No pause at the start and at the end.
+        (EN, "3/4, x² is the date.", "is the date."),
+        (EN, "Is the date, or not, 3/4?", "Is the date, or not?"),
+        (ES, "¿Es el día, o no, 3/4?", "¿Es el día, o no?"),
+        // The mark of a sentence inside the text.
+        (EN, "It ends. It starts.", "It ends, It starts."),
+        (EN, "He said \"go!\" Then 3/4.", "He said \"go\", Then."),
+        (PT, "Silva chegou… e saiu.", "Silva chegou, e saiu."),
+        (ES, "Llega. Se va.", "Llega, Se va."),
+        // A text that is clear.
+        (EN, "It costs $20, on 2 May.", "It costs $20, on 2 May."),
+    ] {
+        assert_eq!(silenced(language, &[text], &[]).unwrap(), [said], "{text}");
+    }
+}
+
+#[test]
+fn a_page_with_silence_counts_the_words_that_it_gave_and_skips_an_empty_sentence() {
+    let of = |word, sounds: &str| WordSounds { word, sounds: sounds.into() };
+    for (language, text, ipa, said) in [
+        (
+            EN,
+            ["On 3/4 they wind it.", "3/4.", "See F-16 and the wind."],
+            [of(4, "ˈwaɪnd"), of(8, "ˌɛf sɪksˈtiːn")],
+            ["On, they [wind](/ˈwaɪnd/) it.", "See [F-16](/ˌɛf sɪksˈtiːn/) and the wind."],
+        ),
+        (
+            PT,
+            ["Em 3/4 o jogo abre.", "3/4.", "O F-16 e o jogo."],
+            [of(4, "ˈʒɔɡʊ"), of(8, "ˈɛfi")],
+            ["Em, o [jogo](/ˈʒɔɡʊ/) abre.", "O [F-16](/ˈɛfi/) e o jogo."],
+        ),
+        (
+            ES,
+            ["El 3/4 el juego abre.", "3/4.", "El F-16 y el juego."],
+            [of(4, "ˈxweɡa"), of(8, "ˈefe")],
+            ["El, el [juego](/ˈxweɡa/) abre.", "El [F-16](/ˈefe/) y el juego."],
+        ),
+    ] {
+        assert_eq!(silenced(language, &text, &ipa).unwrap(), said);
+        assert_eq!(silenced(language, &["3/4.", "x² — F-16"], &[]).unwrap(), [""; 0]);
+    }
+    // An error of the page stays one.
+    for ipa in [of(5, "ˈwaɪnd"), of(1, "qqq")] {
+        assert!(silenced(EN, &["On 3/4 they wind."], &[ipa]).is_err());
     }
 }
 

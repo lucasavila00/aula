@@ -2,6 +2,8 @@
 //!
 //! The git + build server writes the site to the bucket: `sites/<hash>` of `docs/contracts/stored-data.md`.
 
+use std::fmt::{self, Display, Formatter};
+
 use aula_contract::{BuildPlaylist, SiteVideo};
 use aula_diagnostic::plural;
 use serde::{Deserialize, Serialize};
@@ -135,20 +137,6 @@ pub enum VideoPair<'a> {
     Same(&'a SiteVideo),
 }
 
-impl VideoPair<'_> {
-    const GROUPS: [&'static str; 4] = ["added", "removed", "changed", "unchanged"];
-
-    /// The place of its group in `GROUPS`.
-    const fn group(&self) -> usize {
-        match self {
-            Self::Added(_) => 0,
-            Self::Removed(_) => 1,
-            Self::Changed { .. } => 2,
-            Self::Same(_) => 3,
-        }
-    }
-}
-
 /// What a site changes in its project besides the videos.
 #[derive(Debug)]
 pub struct ProjectDiff<'a> {
@@ -178,25 +166,66 @@ pub enum PlaylistPair<'a> {
     },
 }
 
-impl SiteDiff<'_> {
-    /// What it changes, in one line: "1 video added, 1 removed, 7 unchanged. The project changed."
-    pub fn line(&self) -> String {
-        let counts = VideoPair::GROUPS.iter().enumerate().filter_map(|(group, word)| {
-            let count = self.videos.iter().filter(|video| video.group() == group).count();
-            (count > 0).then_some((count, word))
-        });
-        let mut line = if self.videos.iter().all(|video| matches!(video, VideoPair::Same(_))) {
-            "No video changed.".to_owned()
-        } else {
-            let counts = counts.enumerate().map(|(at, (count, word))| match at {
-                0 => format!("{} {word}", plural(count, "video", "videos")),
-                _ => format!("{count} {word}"),
-            });
-            format!("{}.", counts.collect::<Vec<_>>().join(", "))
-        };
-        if self.project.is_some() {
-            line += " The project changed.";
+impl VideoPair<'_> {
+    /// The place of its group in [`SiteDiff::videos`].
+    const fn group(&self) -> usize {
+        match self {
+            Self::Added(_) => 0,
+            Self::Removed(_) => 1,
+            Self::Changed { .. } => 2,
+            Self::Same(_) => 3,
         }
-        line
+    }
+}
+
+impl SiteDiff<'_> {
+    /// How many videos it changes.
+    pub fn counts(&self) -> ChangeCounts {
+        let mut counts = ChangeCounts { project: self.project.is_some(), ..Default::default() };
+        for video in &self.videos {
+            *match video {
+                VideoPair::Added(_) => &mut counts.added,
+                VideoPair::Removed(_) => &mut counts.removed,
+                VideoPair::Changed { .. } => &mut counts.changed,
+                VideoPair::Same(_) => &mut counts.same,
+            } += 1;
+        }
+        counts
+    }
+}
+
+/// What a version changes, in numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ChangeCounts {
+    /// The videos that it adds.
+    pub added: usize,
+    /// The videos that it removes.
+    pub removed: usize,
+    /// The videos that it changes.
+    pub changed: usize,
+    /// The videos that are the same.
+    pub same: usize,
+    /// It changes the project.
+    pub project: bool,
+}
+
+/// What an agent reads: "1 video added, 1 removed, 7 unchanged. The project changed."
+impl Display for ChangeCounts {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let Self { added, removed, changed, same, project } = *self;
+        if added + removed + changed == 0 {
+            f.write_str("No video changed.")?;
+        } else {
+            let groups =
+                [(added, "added"), (removed, "removed"), (changed, "changed"), (same, "unchanged")];
+            for (at, (count, word)) in groups.iter().filter(|(count, _)| *count > 0).enumerate() {
+                match at {
+                    0 => write!(f, "{} {word}", plural(*count, "video", "videos"))?,
+                    _ => write!(f, ", {count} {word}")?,
+                }
+            }
+            f.write_str(".")?;
+        }
+        if project { f.write_str(" The project changed.") } else { Ok(()) }
     }
 }

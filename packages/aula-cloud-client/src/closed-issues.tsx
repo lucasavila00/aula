@@ -97,7 +97,7 @@ export function ClosedList({
         time,
         place: {
           sentence: { kind: place == null ? "said" : "says", text: paragraph },
-          goTo: goToOf(place, video),
+          goTo: goToOf(strings, place, video),
         },
         answers: [answerOf(answer, closedAt, false)],
       }))}

@@ -3,6 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -50,7 +51,7 @@ export function RetryButton({
         loading={retry.pending}
         {...(label == null ? {} : { "aria-label": label })}
       >
-        {name == null ? "Retry" : `Retry ${name}`}
+        {name == null ? strings.states.retry : fill(strings.states.retryOf, { name })}
       </Button>
       {error != null && (
         <span role="alert" className="text-kumo-danger">

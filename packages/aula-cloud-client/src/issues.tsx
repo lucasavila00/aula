@@ -19,7 +19,7 @@ import type { FeedbackSentence } from "./feedback-place.tsx";
 import type { BranchProps, DraftIssue, OpenIssue, VideoProps, Right } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageButton } from "./page-button.tsx";
-import { type Issue, plural } from "./page-texts.ts";
+import type { Issue } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
@@ -192,10 +192,12 @@ export function VideoIssues({
 /** What the publish of a draft does to the issues, in one line below the title of the draft. It goes to the tab **Issues**. */
 export function DraftIssuesLine({
   capabilities,
+  strings,
   count,
   href,
   onShow,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The number of the issues that the publish closes. */
   readonly count: number;
@@ -214,7 +216,7 @@ export function DraftIssuesLine({
       className="mt-1 h-auto min-h-6.5 w-auto self-start text-left pointer-coarse:min-h-10"
       href={href}
     >
-      {`Publishing closes ${plural(count, "issue", "issues")}.`}
+      {counted(strings.draft.closesIssues, count, strings)}
     </PageButton>
   );
 }

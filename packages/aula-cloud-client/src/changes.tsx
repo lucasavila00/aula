@@ -10,6 +10,7 @@ import { Badge, Collapsible, Text } from "@cloudflare/kumo";
 import { MinusIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { clockOf } from "aula-ui/clock";
+import { fill } from "aula-ui/ui-catalog";
 
 import type {
   ChangeSpan,
@@ -23,34 +24,38 @@ import type {
   ProjectChange,
   VideoChange,
 } from "./generated/contract.ts";
-import {
-  chapterLine,
-  chaptersWithIntro,
-  PLAYLIST_PART,
-  playlistLine,
-  plural,
-  VIDEO_PART,
-  videoRowLine,
-} from "./page-texts.ts";
+import { chapterLine, chaptersAre, changesLine, playlistLine, sameParagraphs, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
 import { Marked } from "./marked.tsx";
 import { PageLink } from "./page-link.tsx";
 import { ClosedRowsPart, RowsPart } from "./part.tsx";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 const KIND = {
-  added: { word: "Added", variant: "success", Icon: PlusIcon },
-  removed: { word: "Removed", variant: "error", Icon: MinusIcon },
-  changed: { word: "Changed", variant: "warning", Icon: PencilSimpleIcon },
+  added: { variant: "success", Icon: PlusIcon },
+  removed: { variant: "error", Icon: MinusIcon },
+  changed: { variant: "warning", Icon: PencilSimpleIcon },
 } as const;
 
+/** What gives the word of a badge: `badges` is for a video or a chapter, `projectBadges` for a part of the project. */
+type Badges = keyof Pick<CloudStrings["changes"], "badges" | "projectBadges">;
+
 /** What a version does to a video, a chapter or a playlist. One that is the same has no badge. */
-export function ChangeBadge({ state }: { state: ChangeState }) {
+export function ChangeBadge({
+  strings,
+  state,
+  badges,
+}: {
+  readonly strings: CloudStrings;
+  state: ChangeState;
+  badges?: Badges | null | undefined;
+}) {
   if (state === "same") return null;
-  const { word, variant, Icon } = KIND[state];
+  const { variant, Icon } = KIND[state];
   return (
     <Badge variant={variant} icon={<Icon aria-hidden="true" />} className="flex-none">
-      {word}
+      {strings.changes[badges ?? "badges"][state]}
     </Badge>
   );
 }
@@ -58,15 +63,12 @@ export function ChangeBadge({ state }: { state: ChangeState }) {
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
 
 /** The heading of the changes from a base. */
-export const changesHeading = (base: Base): string =>
+export const changesHeading = ({ changes }: CloudStrings, base: Base): string =>
   base.kind === "version"
-    ? `Changes from ${versionName(base)}`
+    ? fill(changes.from, { number: base.number })
     : base.kind === "first"
-      ? "The first version"
-      : "Changes";
-
-/** The name of the version of a base. */
-const versionName = (base: Base & { readonly kind: "version" }): string => `version ${String(base.number)}`;
+      ? changes.first
+      : changes.changes;
 
 /** One video, or one part of the project, in the list of its group. */
 const ROW = "border-b border-kumo-hairline px-4 py-3 last:border-b-0";
@@ -82,16 +84,20 @@ const Id = ({ children }: { children: string }) => (
 
 /** The head of each row: its name, its badge, what it says of itself, and its link. On a phone, these are three lines. */
 function RowHead({
+  strings,
   name,
   ids,
   state,
+  badges,
   line,
   link,
 }: {
+  readonly strings: CloudStrings;
   name: ReactNode;
   /** Its id and its hashes, in code mode. */
   ids?: readonly string[] | null | undefined;
   state: ChangeState;
+  badges?: Badges | null | undefined;
   line?: string | null | undefined;
   link?: ReactNode | null | undefined;
 }) {
@@ -106,7 +112,7 @@ function RowHead({
           ))}
         </div>
       )}
-      <ChangeBadge state={state} />
+      <ChangeBadge strings={strings} state={state} badges={badges} />
       {(says || link != null) && (
         <div
           className={`ml-auto flex max-w-full min-w-0 items-center gap-x-3 ${says ? "upto640:ml-0 upto640:basis-full" : ""}`}
@@ -121,9 +127,11 @@ function RowHead({
 
 /** The old and the new text of a part that is not the same. */
 function OldAndNew({
+  strings,
   name,
   sides: { before, after },
 }: {
+  readonly strings: CloudStrings;
   /** Null when the row says it. */
   name: string | null | undefined;
   sides: BeforeAfter;
@@ -132,7 +140,7 @@ function OldAndNew({
   return (
     <p className="m-0 text-[14px] leading-5 wrap-anywhere">
       {name != null && <span className="text-kumo-subtle">{name}: </span>}
-      {before ?? "none"} → {after ?? "none"}
+      {before ?? strings.changes.noText} → {after ?? strings.changes.noText}
     </p>
   );
 }
@@ -140,9 +148,11 @@ function OldAndNew({
 /** The link that plays a video from the place of `link`. */
 function Watch({
   capabilities,
+  strings,
   link,
   children,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   link: string;
   /** The words, when they are not only "Watch". */
@@ -150,15 +160,15 @@ function Watch({
 }) {
   return (
     <PageLink capabilities={capabilities} href={link} className="flex-none text-sm pointer-coarse:min-h-10">
-      {children ?? "Watch"}
+      {children ?? strings.changes.watch}
     </PageLink>
   );
 }
 
-/** The look of the old and of the new text of a paragraph, here and in an issue or a comment (feedback-place.tsx). A screen reader says `name` in the place of `mark`. */
+/** The look of the old and of the new text of a paragraph, here and in an issue or a comment (feedback-place.tsx). A screen reader says `before` or `now` of the catalog in the place of `mark`. */
 export const SIDE = {
-  before: { name: "Before: ", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/20" },
-  after: { name: "Now: ", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/20" },
+  before: { label: "before", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/20" },
+  after: { label: "now", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/20" },
 } as const;
 
 /** The words of the old or of the new text. Those that changed have a mark. */
@@ -185,11 +195,19 @@ export function ChangedWords({
 }
 
 /** The box of the old or of the new text. */
-export function ChangeSide({ side, children }: { readonly side: keyof typeof SIDE; readonly children: ReactNode }) {
-  const { name, mark, paragraph } = SIDE[side];
+export function ChangeSide({
+  strings,
+  side,
+  children,
+}: {
+  readonly strings: CloudStrings;
+  readonly side: keyof typeof SIDE;
+  readonly children: ReactNode;
+}) {
+  const { label, mark, paragraph } = SIDE[side];
   return (
     <p className={`m-0 flex gap-x-3 rounded-md px-3 py-2 text-[14px] leading-5 ${paragraph}`}>
-      <span className="sr-only">{name}</span>
+      <span className="sr-only">{strings.changes[label]}</span>
       <span aria-hidden className="w-2 shrink-0">
         {mark}
       </span>
@@ -232,20 +250,22 @@ function Said({
  * and in an added or a removed chapter (`whole`), it is one column. */
 function Paragraph({
   capabilities,
+  strings,
   paragraph: { before, after, link },
   whole,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   paragraph: ParagraphChange;
   whole: boolean;
 }) {
   const old = before != null && (
-    <ChangeSide side="before">
+    <ChangeSide strings={strings} side="before">
       <Said capabilities={capabilities} side="before" said={before} link={null} />
     </ChangeSide>
   );
   const now = after != null && (
-    <ChangeSide side="after">
+    <ChangeSide strings={strings} side="after">
       <Said capabilities={capabilities} side="after" said={after} link={link} />
     </ChangeSide>
   );
@@ -279,10 +299,10 @@ function PlainParagraphs({
 }
 
 /** Paragraphs or chapters next to each other that are the same: one closed line, that opens to them. */
-function SameRun({ count, children }: { count: string; children: ReactNode }) {
+function SameRun({ line, children }: { line: string; children: ReactNode }) {
   return (
     <Collapsible.Root>
-      <Collapsible.DefaultTrigger className="min-h-7 text-kumo-subtle">{`${count} unchanged`}</Collapsible.DefaultTrigger>
+      <Collapsible.DefaultTrigger className="min-h-7 text-kumo-subtle">{line}</Collapsible.DefaultTrigger>
       <Collapsible.Panel hiddenUntilFound>
         <div className="flex flex-col gap-2 pt-2">{children}</div>
       </Collapsible.Panel>
@@ -304,21 +324,29 @@ function runsOf<Item extends { readonly state: ChangeState }>(items: readonly It
 
 function Paragraphs({
   capabilities,
+  strings,
   chapter: { state, paragraphs },
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   chapter: ChapterChange;
 }) {
-  if (paragraphs.length === 0) return <Text variant="secondary">No narration.</Text>;
+  if (paragraphs.length === 0) return <Text variant="secondary">{strings.changes.noNarration}</Text>;
   return (
     <div className="flex flex-col gap-2">
       {runsOf(paragraphs).map((run, at) =>
         Array.isArray(run) ? (
-          <SameRun key={at} count={plural(run.length, "paragraph", "paragraphs")}>
+          <SameRun key={at} line={sameParagraphs(strings, run.length)}>
             <PlainParagraphs capabilities={capabilities} paragraphs={run} />
           </SameRun>
         ) : (
-          <Paragraph key={at} capabilities={capabilities} paragraph={run} whole={state !== "changed"} />
+          <Paragraph
+            key={at}
+            capabilities={capabilities}
+            strings={strings}
+            paragraph={run}
+            whole={state !== "changed"}
+          />
         ),
       )}
     </div>
@@ -328,9 +356,11 @@ function Paragraphs({
 /** An added, a removed or a changed chapter of a changed video. The text of a removed one is closed. */
 function Chapter({
   capabilities,
+  strings,
   chapter,
   codeMode,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   chapter: ChapterChange;
   codeMode: boolean;
@@ -340,6 +370,7 @@ function Chapter({
   const hashes = `${short(fingerprint.before)} → ${short(fingerprint.after)}`;
   const head = (
     <RowHead
+      strings={strings}
       name={
         removed ? (
           <Collapsible.DefaultTrigger className="min-h-7 min-w-0 text-left wrap-anywhere">
@@ -351,20 +382,20 @@ function Chapter({
       }
       ids={codeMode ? [id, ...(state === "changed" ? [hashes] : [])] : null}
       state={state}
-      line={chapterLine(chapter)}
+      line={chapterLine(strings, chapter)}
       link={
         link == null ? null : (
-          <Watch capabilities={capabilities} link={link}>
-            Watch the chapter
+          <Watch capabilities={capabilities} strings={strings} link={link}>
+            {strings.changes.watchChapter}
           </Watch>
         )
       }
     />
   );
   const says = state !== "changed" || parts.includes("narration");
-  const paragraphs = says && <Paragraphs capabilities={capabilities} chapter={chapter} />;
+  const paragraphs = says && <Paragraphs capabilities={capabilities} strings={strings} chapter={chapter} />;
   return (
-    <li className={`flex flex-col gap-2 ${CHAPTER_ROW}`} aria-label={`Chapter ${heading}`}>
+    <li className={`flex flex-col gap-2 ${CHAPTER_ROW}`} aria-label={fill(strings.changes.chapter, { heading })}>
       {removed ? (
         <Collapsible.Root>
           {head}
@@ -375,7 +406,13 @@ function Chapter({
       ) : (
         <>
           {head}
-          {oldHeading != null && <OldAndNew name="Heading" sides={{ before: oldHeading, after: heading }} />}
+          {oldHeading != null && (
+            <OldAndNew
+              strings={strings}
+              name={strings.changes.heading}
+              sides={{ before: oldHeading, after: heading }}
+            />
+          )}
           {paragraphs}
         </>
       )}
@@ -387,9 +424,11 @@ function Chapter({
  * text of its parts, then its chapters. */
 export function VideoBody({
   capabilities,
+  strings,
   video: { state, parts, chapters },
   codeMode,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   video: VideoChange;
   codeMode: boolean;
@@ -398,7 +437,7 @@ export function VideoBody({
     return (
       <ul className="flex flex-col gap-3">
         {chapters.map(({ id, heading, paragraphs }) => (
-          <li key={id} className="flex flex-col gap-2" aria-label={`Chapter ${heading}`}>
+          <li key={id} className="flex flex-col gap-2" aria-label={fill(strings.changes.chapter, { heading })}>
             <div className="flex items-center gap-2">
               <span className={NAME}>{heading}</span>
               {codeMode && <Id>{id}</Id>}
@@ -414,7 +453,7 @@ export function VideoBody({
       {texts.length > 0 && (
         <div className="flex flex-col gap-1">
           {texts.map((sides) => (
-            <OldAndNew key={sides.part} name={VIDEO_PART[sides.part]} sides={sides} />
+            <OldAndNew strings={strings} key={sides.part} name={strings.changes.videoParts[sides.part]} sides={sides} />
           ))}
         </div>
       )}
@@ -422,7 +461,7 @@ export function VideoBody({
         {runsOf(chapters).map((run) =>
           Array.isArray(run) ? (
             <li key={run[0]?.id} className={CHAPTER_ROW}>
-              <SameRun count={chaptersWithIntro(run)}>
+              <SameRun line={chaptersAre(strings, "same", run)}>
                 {run.map(({ id, heading }) => (
                   <span key={id} className="flex items-center gap-2 px-3 text-[14px] leading-5 text-kumo-subtle">
                     <span className="min-w-0 wrap-anywhere">{heading}</span>
@@ -432,7 +471,7 @@ export function VideoBody({
               </SameRun>
             </li>
           ) : (
-            <Chapter key={run.id} capabilities={capabilities} chapter={run} codeMode={codeMode} />
+            <Chapter key={run.id} capabilities={capabilities} strings={strings} chapter={run} codeMode={codeMode} />
           ),
         )}
       </ul>
@@ -442,10 +481,12 @@ export function VideoBody({
 
 function VideoRow({
   capabilities,
+  strings,
   video,
   codeMode,
   startOpen,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   video: VideoChange;
   codeMode: boolean;
@@ -456,6 +497,7 @@ function VideoRow({
     <li className={ROW} aria-label={video.title}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <RowHead
+          strings={strings}
           name={
             <>
               {video.href == null ? (
@@ -466,19 +508,21 @@ function VideoRow({
                 </PageLink>
               )}
               <Collapsible.DefaultTrigger className="relative -m-1.5 flex-none gap-0 p-1.5">
-                <span className="sr-only">{`${open ? "Hide" : "Show"} ${video.title}`}</span>
+                <span className="sr-only">
+                  {fill(open ? strings.changes.hide : strings.changes.show, { title: video.title })}
+                </span>
               </Collapsible.DefaultTrigger>
             </>
           }
           ids={codeMode ? [video.localId] : null}
           state={video.state}
-          line={videoRowLine(video)}
-          link={video.link == null ? null : <Watch capabilities={capabilities} link={video.link} />}
+          line={videoRowLine(strings, video)}
+          link={video.link == null ? null : <Watch capabilities={capabilities} strings={strings} link={video.link} />}
         />
         <Collapsible.Panel hiddenUntilFound>
           <div className="pt-3 medium:pl-4">
             <div className="border-t border-kumo-hairline pt-3">
-              <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} />
+              <VideoBody capabilities={capabilities} strings={strings} video={video} codeMode={codeMode} />
             </div>
           </div>
         </Collapsible.Panel>
@@ -488,29 +532,52 @@ function VideoRow({
 }
 
 /** The changes of the project: its description, the order of its playlists, and each playlist that is not the same. */
-function ProjectRows({ project: { description, playlistOrder, playlists } }: { project: ProjectChange }) {
+function ProjectRows({
+  strings,
+  project: { description, playlistOrder, playlists },
+}: {
+  readonly strings: CloudStrings;
+  project: ProjectChange;
+}) {
   return (
     <ul>
       {description != null && (
         <li className={`flex flex-col gap-2 ${ROW}`}>
-          <RowHead name={<span className={NAME}>Description of the project</span>} state="changed" />
-          <OldAndNew name={null} sides={description} />
+          <RowHead
+            strings={strings}
+            name={<span className={NAME}>{strings.changes.projectDescription}</span>}
+            state="changed"
+            badges="projectBadges"
+          />
+          <OldAndNew strings={strings} name={null} sides={description} />
         </li>
       )}
       {playlistOrder && (
         <li className={ROW}>
-          <RowHead name={<span className={NAME}>Order of the playlists</span>} state="changed" />
+          <RowHead
+            strings={strings}
+            name={<span className={NAME}>{strings.changes.playlistOrder}</span>}
+            state="changed"
+            badges="projectBadges"
+          />
         </li>
       )}
       {playlists.map((playlist) => (
         <li key={playlist.id} className={`flex flex-col gap-2 ${ROW}`}>
           <RowHead
-            name={<span className={NAME}>{`Playlist ${playlist.title}`}</span>}
+            strings={strings}
+            name={<span className={NAME}>{fill(strings.changes.playlist, { title: playlist.title })}</span>}
             state={playlist.state}
-            line={playlistLine(playlist)}
+            badges="projectBadges"
+            line={playlistLine(strings, playlist)}
           />
           {playlist.parts.map((sides) => (
-            <OldAndNew key={sides.part} name={PLAYLIST_PART[sides.part]} sides={sides} />
+            <OldAndNew
+              strings={strings}
+              key={sides.part}
+              name={strings.changes.playlistParts[sides.part]}
+              sides={sides}
+            />
           ))}
         </li>
       ))}
@@ -522,12 +589,14 @@ function ProjectRows({ project: { description, playlistOrder, playlists } }: { p
  * line while there are no changes to show. */
 export function VideoChanges({
   capabilities,
+  strings,
   org,
   address,
   changes,
   codeMode,
   base,
 }: {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<CloudInertiaCapability>;
   org: string;
   address: string;
@@ -537,20 +606,20 @@ export function VideoChanges({
 }) {
   if (changes == null) {
     return (
-      <section aria-label="Changes" className="flex flex-col gap-2">
+      <section aria-label={strings.changes.changes} className="flex flex-col gap-2">
         <Text variant="heading" as="h2">
-          Changes
+          {strings.changes.changes}
         </Text>
-        <Text variant="secondary">The changes show when the videos are ready.</Text>
+        <Text variant="secondary">{strings.changes.whenReady}</Text>
       </section>
     );
   }
   const same = changes.videos.filter((video) => video.state === "same");
   return (
-    <section aria-label="Changes" className="flex flex-col gap-4">
+    <section aria-label={strings.changes.changes} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Text variant="heading" as="h2">
-          {changesHeading(base)}
+          {changesHeading(strings, base)}
           {codeMode && base.kind === "version" && (
             <>
               {" "}
@@ -558,18 +627,19 @@ export function VideoChanges({
             </>
           )}
         </Text>
-        <p>{changes.line}</p>
+        <p>{changesLine(strings, base, changes)}</p>
       </div>
       {(["added", "removed", "changed"] as const).map((state) => {
         const videos = changes.videos.filter((video) => video.state === state);
         return (
           videos.length > 0 && (
-            <RowsPart key={state} level={3} title={KIND[state].word} count={String(videos.length)}>
+            <RowsPart key={state} level={3} title={strings.changes.groups[state]} count={String(videos.length)}>
               <ul>
                 {videos.map((video) => (
                   <VideoRow
                     key={video.linkId}
                     capabilities={capabilities}
+                    strings={strings}
                     video={video}
                     codeMode={codeMode}
                     startOpen={state === "changed" && !changes.many}
@@ -581,7 +651,7 @@ export function VideoChanges({
         );
       })}
       {same.length > 0 && (
-        <ClosedRowsPart level={3} title="Unchanged" count={String(same.length)}>
+        <ClosedRowsPart level={3} title={strings.changes.groups.same} count={String(same.length)}>
           <ul>
             {same.map(({ linkId, title }) => (
               <li key={linkId} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
@@ -592,8 +662,8 @@ export function VideoChanges({
         </ClosedRowsPart>
       )}
       {changes.project != null && (
-        <RowsPart level={3} title="Project">
-          <ProjectRows project={changes.project} />
+        <RowsPart level={3} title={strings.changes.project}>
+          <ProjectRows strings={strings} project={changes.project} />
         </RowsPart>
       )}
     </section>

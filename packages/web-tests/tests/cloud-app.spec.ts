@@ -4093,6 +4093,89 @@ for (const language of ["pt-BR", "es"] as const)
     await expect(page.getByRole("dialog").getByRole("button", { name: menu[2] })).toBeVisible();
   });
 
+/** Texts of the project, its settings and its drafts. */
+const PROJECT_TEXTS = {
+  "pt-BR": {
+    tabs: ["Vídeos", "Rascunhos", "Issues", "Histórico", "Downloads", "Configurações"],
+    archive: ["Arquivar projeto", "Arquivar Demo videos?", "Nome do projeto", "Cancelar"],
+    drafts: ["Quais rascunhos", "Rascunho", "Atualizado por"],
+    publish: /^Publicar revisão \d+$/,
+    line: "1 vídeo adicionado, 1 removido, 1 alterado, 2 sem mudanças.",
+    groups: ["Adicionados", "Removidos", "Alterados", "Sem mudanças"],
+    notReady: "não está pronta. A preparação foi interrompida.",
+    consent: "Seu acesso vai para claude.ai.",
+  },
+  es: {
+    tabs: ["Videos", "Borradores", "Incidencias", "Historial", "Descargas", "Configuración"],
+    archive: ["Archivar proyecto", "¿Archivar Demo videos?", "Nombre del proyecto", "Cancelar"],
+    drafts: ["Qué borradores", "Borrador", "Actualizado por"],
+    publish: /^Publicar revisión \d+$/,
+    line: "1 video agregado, 1 quitado, 1 cambiado, 2 sin cambios.",
+    groups: ["Agregados", "Quitados", "Cambiados", "Sin cambios"],
+    notReady: "no está lista. Su preparación se detuvo.",
+    consent: "Tu acceso va a claude.ai.",
+  },
+} as const;
+
+for (const language of ["pt-BR", "es"] as const)
+  test(`the project, its settings and its drafts are in the language of the person: ${language}`, async ({ page }) => {
+    const texts = PROJECT_TEXTS[language];
+    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+      ...props,
+      bar: { ...props.bar, language, codeMode: false },
+    });
+    const plainPage = plainDraft(branchChanges);
+    const { check } = plainPage.newest;
+    if (check == null) throw new Error("the draft has no build");
+    const stopped: BranchProps = {
+      ...plainPage,
+      newest: { ...plainPage.newest, check: { ...check, state: "stopped" } },
+    };
+    const allKinds = { ...plainPage, ...changesPages["AllKinds"]?.props, bar: plainPage.bar };
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/settings": { component: "ProjectSettings", props: () => inLanguage(settingsPrivate) },
+        "/drafts": { component: "Branches", props: () => inLanguage(branchesCodeModeOff) },
+        "/draft": { component: "Branch", props: () => inLanguage(allKinds) },
+        "/stopped": { component: "Branch", props: () => inLanguage(stopped) },
+        "/authorize": {
+          component: "Authorize",
+          props: () => ({ client: null, redirectHost: "claude.ai", local: false, handle: "a", language }),
+        },
+      },
+      () => true,
+    );
+    const main = page.getByRole("main");
+    const open = (path: string) => page.goto(new URL(path, server.url).href);
+    await open("/settings");
+    const tabs = main.getByRole("tab");
+    await expect(tabs).toHaveCount(texts.tabs.length);
+    for (const [at, tab] of texts.tabs.entries()) await expect(tabs.nth(at)).toContainText(tab);
+    const [archive, question, name, cancel] = texts.archive;
+    await main.getByRole("button", { name: archive }).click();
+    const dialog = page.getByRole("alertdialog", { name: question });
+    await expect(dialog.getByRole("textbox", { name })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: archive })).toBeDisabled();
+    await dialog.getByRole("button", { name: cancel }).click();
+
+    await open("/drafts");
+    const [which, draft, updatedBy] = texts.drafts;
+    await expect(main.getByRole("tablist", { name: which })).toBeVisible();
+    await expect(main.getByRole("columnheader")).toHaveText([draft, updatedBy]);
+
+    await open("/draft");
+    await expect(main.getByRole("button", { name: texts.publish })).toBeVisible();
+    await expect(main.getByText(texts.line, { exact: true })).toBeVisible();
+    for (const group of texts.groups) await expect(main.getByRole("region", { name: group })).toBeVisible();
+
+    await open("/stopped");
+    await expect(main.getByRole("status").filter({ hasText: texts.notReady })).toBeVisible();
+
+    await open("/authorize");
+    await expect(main.locator("h1 + *")).toHaveText(texts.consent);
+  });
+
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
  * the frame. */
 function inPlayer(media: string, props: VideoProps, place: string): VideoProps {

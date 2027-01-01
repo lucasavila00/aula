@@ -36,7 +36,7 @@ With a bundler, copy nothing, and import `loadVoice` from `"@beff/aula-voice"`.
 
 | Call | What it does |
 | --- | --- |
-| `await loadVoice({ language, lexicon })` | Gives a voice that is ready to speak. `language` is `"en"`, `"pt-BR"` or `"es"`. aula has one voice for each language |
+| `await loadVoice({ language, lexicon, unclear })` | Gives a voice that is ready to speak. `language` is `"en"`, `"pt-BR"` or `"es"`. aula has one voice for each language. `unclear` says what the voice does with [a text that is not clear](#a-text-that-is-not-clear) |
 | `await voice.speak(text, { ipa })` | Speaks the text: one sentence, or [a list of sentences](#one-sentence-or-a-list). It ends when the sound ends or stops. A new call stops the one before it |
 | `voice.stop()` | Stops the sound |
 | `await voice.audio(text, { ipa })` | Gives the sound as an `AudioBuffer`, and does not play it |
@@ -56,7 +56,25 @@ await voice.speak(["A bank keeps a part of each deposit.", "It lends the rest."]
 
 The sound starts after the first sentence is made, and the page keeps only the part that plays next. A pause is between two sentences.
 
-A text with a final mark and more words after it is an error, for example `"It ends. It starts."`: the sentence ends there, or the point belongs to a short word such as "Dr.". Write the short word in full.
+A text with a final mark and more words after it is not clear, for example `"It ends. It starts."`: the sentence ends there, or the point belongs to a short word such as "Dr.". Write the short word in full.
+
+## A text that is not clear
+
+Some parts of a text have no clear words: "3/4" is a date or a fraction, and aula does not read "x²". `unclear` says what the voice then does:
+
+```js
+const voice = await loadVoice({ language: "en", unclear: "silence" });
+await voice.speak("Your meeting is on 3/4 at the bank.");
+```
+
+| `unclear` | What a person hears | Use it when |
+| --- | --- | --- |
+| `"error"`, also with no option | Nothing: the call rejects, and the message says what to write | Somebody can correct the text |
+| `"silence"` | "Your meeting is on, at the bank." | Nobody can correct the text, for example in a live call |
+
+With `"silence"`, a pause is in the place of each part that is not clear, and the voice says all the other words. A final mark inside a text is a pause too. The voice does not say a sentence with no other words. When the text has nothing else, `speak` makes no sound, and `audio` gives a short silence.
+
+Wrong sounds, the place of a word that is not in the text, and a sentence that is too long are errors with each value of `unclear`.
 
 ## Threads
 
@@ -112,7 +130,7 @@ await voice.speak("They wind the clock.", { ipa: [{ word: 2, sounds: "ˈwaɪnd" 
 
 For each word, the voice takes the first of these: `ipa`, the `lexicon` of the page, the lexicon of aula, its model.
 
-A sound that the language does not have, a place that is not in the text and a part that aula cannot read are errors. The call rejects, and the message says how to correct the text.
+A sound that the language does not have and a place that is not in the text are errors. The call rejects, and the message says what is wrong.
 
 ## Upgrading
 

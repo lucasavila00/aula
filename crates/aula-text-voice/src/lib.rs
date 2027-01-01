@@ -24,10 +24,11 @@
 //!
 //! - `start_threads(count)`: only in the module with threads. It starts `count` threads, with the one that calls, and waits until they run.
 //! - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes for the next call.
-//! - `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
+//! - `open_voice() -> len`: takes the staged JSON, the options of the page (`VoiceOptions`). The `len` bytes at
 //!   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 //! - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
-//! - `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
+//! - `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of the
+//!   sentences to speak. A sentence with nothing to say is not one of them, and a text with no other sentence is one silence.
 //! - `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
 //!   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
 //! - `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are
@@ -58,7 +59,7 @@ use aula_diagnostic::Diagnostic;
 use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_narration::cue::default_gap;
 use aula_narration::models::{TextModel, VoiceModel, g2p_file, weight_file};
-use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, Source, sentences_of};
+use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, OnUnclear, page_sentences};
 use aula_sound::flac;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -71,6 +72,10 @@ pub struct VoiceOptions {
     /// The sounds of a word in each text of this voice: each key is a written word.
     #[ts(optional = nullable, type = "Readonly<Record<string, Reading>> | null")]
     lexicon: Option<BTreeMap<String, Reading>>,
+    /// What the voice does with a part of a text that aula cannot read with certainty, for example `3/4`. `"error"`, also with no
+    /// option: the text is an error. `"silence"`: a pause is in the place of that part, and the voice says all the other words.
+    #[ts(optional = nullable)]
+    unclear: Option<OnUnclear>,
 }
 
 /// How the voice says a word.
@@ -109,10 +114,17 @@ pub struct ModelFile {
     sha256: String,
 }
 
+/// What a page asked for.
+struct Asked {
+    language: NarrationLanguage,
+    lexicon: Lexicon,
+    on_unclear: OnUnclear,
+}
+
 /// The voice, the staged bytes, and what the last call gave.
 #[derive(Default)]
 struct State {
-    asked: Option<(NarrationLanguage, Lexicon)>,
+    asked: Option<Asked>,
     text_model: Option<TextModel>,
     voice: Option<VoiceModel>,
     sentences: Vec<CueSentence>,
@@ -155,8 +167,8 @@ fn json<T: for<'a> Deserialize<'a>>(s: &mut State, what: &str) -> Result<T, Diag
 }
 
 impl State {
-    /// The language and the lexicon of the page.
-    fn asked(&self) -> &(NarrationLanguage, Lexicon) {
+    /// What the page asked for.
+    fn asked(&self) -> &Asked {
         self.asked.as_ref().expect("`open_voice` comes first")
     }
 }
@@ -178,17 +190,18 @@ pub extern "C" fn stage(len: u32) -> u32 {
     })
 }
 
-/// Takes the staged language and lexicon: the length of the JSON of its files.
+/// Takes the staged options of the page: the length of the JSON of its files.
 #[unsafe(no_mangle)]
 pub extern "C" fn open_voice() -> i32 {
     status(|s| {
-        let VoiceOptions { language, lexicon } = json(s, "loadVoice")?;
+        let VoiceOptions { language, lexicon, unclear } = json(s, "loadVoice")?;
         let entries: Vec<_> = lexicon
             .unwrap_or_default()
             .into_iter()
             .map(|(word, Reading { ipa })| LexiconEntry { word, ipa })
             .collect();
-        s.asked = Some((language, Lexicon::of(&entries, language)?));
+        let lexicon = Lexicon::of(&entries, language)?;
+        s.asked = Some(Asked { language, lexicon, on_unclear: unclear.unwrap_or_default() });
         let files = [g2p_file(language, None), weight_file(language, None)];
         let files = files.map(|file| ModelFile { url: file.url(), sha256: file.sha256 });
         s.files = serde_json::to_vec(&files).expect("two texts are JSON");
@@ -206,7 +219,7 @@ pub extern "C" fn files_ptr() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn load_text_model() -> i32 {
     status(|s| {
-        s.text_model = Some(TextModel::new(s.asked().0, &std::mem::take(&mut s.staged))?);
+        s.text_model = Some(TextModel::new(s.asked().language, &std::mem::take(&mut s.staged))?);
         Ok(0)
     })
 }
@@ -215,21 +228,21 @@ pub extern "C" fn load_text_model() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn load_voice() -> i32 {
     status(|s| {
-        s.voice = Some(VoiceModel::new(s.asked().0, &std::mem::take(&mut s.staged))?);
+        s.voice = Some(VoiceModel::new(s.asked().language, &std::mem::take(&mut s.staged))?);
         Ok(0)
     })
 }
 
-/// Takes the staged text: the number of its sentences.
+/// Takes the staged text: the number of its sentences. A text with nothing to say is one silence.
 #[unsafe(no_mangle)]
 pub extern "C" fn read_text() -> i32 {
     status(|s| {
         let SpokenText { sentences, options } = json(s, "speak")?;
         let sentences: Vec<&str> = sentences.iter().map(String::as_str).collect();
         let ipa = options.and_then(|one| one.ipa).unwrap_or_default();
-        let (language, lexicon) = s.asked();
-        s.sentences = sentences_of(&sentences, &ipa, lexicon, *language, Source::Request)?;
-        Ok(s.sentences.len())
+        let Asked { language, lexicon, on_unclear } = s.asked();
+        s.sentences = page_sentences(&sentences, &ipa, lexicon, *language, *on_unclear)?;
+        Ok(s.sentences.len().max(1))
     })
 }
 
@@ -237,6 +250,10 @@ pub extern "C" fn read_text() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn speak(sentence: u32) -> i32 {
     status(|s| {
+        if s.sentences.is_empty() {
+            s.samples = vec![0.0; default_gap() as usize];
+            return Ok(s.samples.len());
+        }
         let at = sentence as usize;
         let last = at + 1 == s.sentences.len();
         let sentence = &s.sentences[at].spoken;

@@ -67,7 +67,7 @@ export function NameForm({
     );
   };
   return (
-    <Part title="General">
+    <Part title={strings.projectSettings.general}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <NameField
           strings={strings}
@@ -84,7 +84,7 @@ export function NameForm({
           strings={strings}
           of={of}
           start={start}
-          note="Old links and clones continue to work."
+          note={strings.projectSettings.oldLinks}
           value={newAddress}
           onChange={(value) => {
             setTyped(typedAddress(value));
@@ -96,10 +96,10 @@ export function NameForm({
         />
         <div className="flex items-center gap-3">
           <Button type="submit" variant="primary" disabled={!changed} loading={pending}>
-            Save
+            {strings.projectSettings.save}
           </Button>
           <Text variant="secondary" as="span" role="status">
-            {saved && "Saved."}
+            {saved && strings.projectSettings.saved}
           </Text>
         </div>
       </form>

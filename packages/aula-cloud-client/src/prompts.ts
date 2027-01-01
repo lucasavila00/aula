@@ -166,10 +166,11 @@ export function downloadPrompt(
 
 /** The prompt about a run that failed. The errors are those of the build, in English. */
 export function runPrompt(
-  { prompts: { run: of } }: CloudStrings,
+  strings: CloudStrings,
   { org, address, run, step }: Pick<RunRow, "org" | "address" | "run" | "step">,
   errors: readonly Finding[],
 ): PromptText {
+  const of = strings.prompts.run;
   const names = { address: `${org}/${address}`, run };
   return {
     title: of.title,
@@ -178,7 +179,9 @@ export function runPrompt(
       of.text,
       ...errors.map((error) => {
         const file = findingFile(error);
-        const place = [findingPlace(error), file == null ? null : `(${file})`].filter((part) => part != null).join(" ");
+        const place = [findingPlace(strings, error), file == null ? null : `(${file})`]
+          .filter((part) => part != null)
+          .join(" ");
         return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
       }),
     ].join("\n"),

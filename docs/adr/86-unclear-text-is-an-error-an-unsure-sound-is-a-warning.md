@@ -37,6 +37,8 @@ One of these marks with a space after it, inside a `say`, is an error:
 
 `The meeting is on 3/4.` is an error: "3/4" is a date or a fraction. The error gives each reading that aula knows, and [the author picks the words](60-the-author-picks-the-words.md).
 
+The voice of a web page (`@beff/aula-voice`) has an option to be silent for such a part, because nobody can correct the text of a live call; a video has no such option.
+
 ## A sound that is not sure
 
 Each of these is a warning, with the sounds that the voice of aula gives the word, as a line to copy:

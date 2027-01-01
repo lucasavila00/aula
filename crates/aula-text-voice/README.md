@@ -28,10 +28,11 @@ say why, in the words of aula.
 
 - `start_threads(count)`: only in the module with threads. It starts `count` threads, with the one that calls, and waits until they run.
 - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes for the next call.
-- `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
+- `open_voice() -> len`: takes the staged JSON, the options of the page (`VoiceOptions`). The `len` bytes at
   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
-- `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
+- `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of the
+  sentences to speak. A sentence with nothing to say is not one of them, and a text with no other sentence is one silence.
 - `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
 - `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are

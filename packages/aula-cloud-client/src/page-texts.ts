@@ -7,20 +7,20 @@ import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
 import { chapterName } from "./clock.ts";
 import type {
+  Base,
+  ChangeState,
   ChapterChange,
-  ChapterPart,
+  Changes,
   Check,
   OpenIssue,
   Platform,
   PlaylistChange,
-  PlaylistPart,
   RunState,
   VideoChange,
-  ChangedVideoPart,
 } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
-import { fill } from "aula-ui/ui-catalog";
-import type { CloudStrings } from "./ui-catalog/index.ts";
+import { fill, plural as formOf } from "aula-ui/ui-catalog";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -91,20 +91,14 @@ export const plural = (count: number, one: string, many: string): string =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
 /** The video and the chapter of a finding: `card-payment › Chapter 2`. Null: it is of the project. */
-export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {
+export const findingPlace = (strings: CloudStrings, { video, chapterNumber }: Finding): string | null | undefined => {
   if (video == null || chapterNumber == null) return video;
-  return `${video} › ${chapterName(chapterNumber)}`;
+  return `${video} › ${chapterName(strings, chapterNumber)}`;
 };
 
 /** The file of a finding and its line: `card-payment/two-banks-talk.ts:15`. */
 export const findingFile = ({ file, line }: Finding): string | null | undefined =>
   file == null || line == null ? file : `${file}:${String(line)}`;
-
-const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
-const ENDINGS: Readonly<Partial<Record<Intl.LDMLPluralRule, string>>> = { one: "st", two: "nd", few: "rd" };
-
-/** A place as `1st`, `2nd`, `3rd`, `4th`. */
-export const ordinal = (place: number): string => `${String(place)}${ENDINGS[ORDINALS.select(place)] ?? "th"}`;
 
 /** The day of a time in the zone of the person (`2026-12-18T14:05`) as `18 Dec`, or as `18 Dec 2025` when it is of another
  * year than today. */
@@ -133,67 +127,80 @@ export function dayName(strings: CloudStrings, local: string, days: ReturnType<C
 /** A time (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
-/** The part of a video that is not the same. */
-export const VIDEO_PART: { readonly [Part in ChangedVideoPart]: string } = {
-  description: "Description",
-  narrator: "Narrator",
-  voices: "Voices",
-  thumbnail: "Thumbnail",
-  music: "Music",
-  captions: "Captions",
-  playlist: "Playlist",
-  localId: "localId",
-  chapterOrder: "Order of the chapters",
-  settings: "Other settings",
-};
-
-const CHAPTER_PART: { readonly [Part in ChapterPart]: string } = {
-  heading: "Heading",
-  narration: "Narration",
-  picture: "Picture",
-  timing: "Timing or pronunciation",
-  moveText: "Text of a move",
-};
-
-export const PLAYLIST_PART: { readonly [Part in PlaylistPart]: string } = {
-  title: "Title",
-  description: "Description",
-  videoOrder: "Order of the videos",
-};
-
 /** The names of parts in one line: "Title, narrator". */
 const partsLine = (names: readonly string[]): string =>
   names.map((name, at) => (at === 0 ? name : name.toLowerCase())).join(", ");
 
 /** What is not the same in a chapter: "Narration, picture". */
-export const chapterLine = ({ parts }: ChapterChange): string => partsLine(parts.map((part) => CHAPTER_PART[part]));
+export const chapterLine = ({ changes }: CloudStrings, { parts }: ChapterChange): string =>
+  partsLine(parts.map((part) => changes.chapterParts[part]));
 
 /** What is not the same in a playlist, without the parts whose old and new text show below: "Order of the videos". */
-export const playlistLine = ({ parts }: PlaylistChange): string =>
+export const playlistLine = ({ changes }: CloudStrings, { parts }: PlaylistChange): string =>
   partsLine(
-    parts.filter(({ before, after }) => before == null && after == null).map(({ part }) => PLAYLIST_PART[part]),
+    parts.filter(({ before, after }) => before == null && after == null).map(({ part }) => changes.playlistParts[part]),
   );
 
 /** How many of `chapters` are chapters for a person: the intro (0) is not one of them. */
-export const chapterCount = (chapters: readonly { readonly number: number }[]): string =>
-  plural(chapters.filter(({ number }) => number > 0).length, "chapter", "chapters");
+export const chapterCount = (strings: CloudStrings, chapters: readonly { readonly number: number }[]): string =>
+  counted(strings.project.chapters, chapters.filter(({ number }) => number > 0).length, strings);
 
-/** The names of `chapters` together, the intro too: "3 chapters", "Intro", or "Intro and 3 chapters". */
-export function chaptersWithIntro(chapters: readonly { readonly number: number }[]): string {
-  const others = chapters.filter(({ number }) => number > 0);
-  if (others.length === chapters.length) return chapterCount(chapters);
-  return others.length === 0 ? "Intro" : `Intro and ${chapterCount(others)}`;
+/** What a version does to `count` things: "1 video added". `what` names them with their count. */
+const withState = ({ changes, language }: CloudStrings, state: ChangeState, count: number, what: string): string =>
+  fill(formOf(changes.counts[state], count, language), { what });
+
+/** Counts of videos or of chapters in one line: "1 video added, 2 changed". Only the first one names what it counts. */
+const countsLine = <Item extends { readonly state: ChangeState }>(
+  strings: CloudStrings,
+  states: readonly ChangeState[],
+  items: readonly Item[],
+  first: (state: ChangeState, items: readonly Item[]) => string,
+): string =>
+  states
+    .map((state) => ({ state, of: items.filter((item) => item.state === state) }))
+    .filter(({ of }) => of.length > 0)
+    .map(({ state, of }, at) =>
+      at === 0 ? first(state, of) : withState(strings, state, of.length, of.length.toLocaleString(strings.language)),
+    )
+    .join(", ");
+
+/** The paragraphs that are the same: "3 paragraphs unchanged". */
+export const sameParagraphs = (strings: CloudStrings, count: number): string =>
+  withState(strings, "same", count, counted(strings.changes.paragraphs, count, strings));
+
+/** What a version does to `chapters`, the intro too: "3 chapters added", "Intro added", or "Intro and 3 chapters added". */
+export function chaptersAre(
+  strings: CloudStrings,
+  state: ChangeState,
+  chapters: readonly { readonly number: number }[],
+): string {
+  const { intro, introAnd } = strings.changes;
+  const count = chapterCount(strings, chapters);
+  if (chapters.every(({ number }) => number > 0)) return withState(strings, state, chapters.length, count);
+  if (chapters.length === 1) return intro[state];
+  return withState(strings, state, chapters.length, fill(introAnd, { chapters: count }));
+}
+
+/** What a version changes, in one line: "1 video added, 7 unchanged. The project changed." */
+export function changesLine(strings: CloudStrings, base: Base, { videos, project }: Changes): string {
+  const { changes } = strings;
+  if (base.kind === "none") return changes.noBase;
+  const line = videos.every(({ state }) => state === "same")
+    ? changes.noVideo
+    : `${countsLine(strings, ["added", "removed", "changed", "same"], videos, (state, { length }) =>
+        withState(strings, state, length, counted(strings.project.videos, length, strings)),
+      )}.`;
+  return project == null ? line : `${line} ${changes.theProject}`;
 }
 
 /** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
-export function videoRowLine(video: VideoChange): string {
-  if (video.state !== "changed") return `${chapterCount(video.chapters)} · ${clockOf(video.seconds)}`;
-  const counts = (["changed", "added", "removed"] as const)
-    .map((state) => ({ state, chapters: video.chapters.filter((chapter) => chapter.state === state) }))
-    .filter(({ chapters }) => chapters.length > 0)
-    .map(({ state, chapters }, at) => `${at === 0 ? chaptersWithIntro(chapters) : String(chapters.length)} ${state}`);
-  const parts = partsLine(video.parts.map(({ part }) => VIDEO_PART[part]));
-  return [counts.join(", "), parts].filter((text) => text !== "").join(" · ");
+export function videoRowLine(strings: CloudStrings, video: VideoChange): string {
+  if (video.state !== "changed") return `${chapterCount(strings, video.chapters)} · ${clockOf(video.seconds)}`;
+  const counts = countsLine(strings, ["changed", "added", "removed"], video.chapters, (state, chapters) =>
+    chaptersAre(strings, state, chapters),
+  );
+  const parts = partsLine(video.parts.map(({ part }) => strings.changes.videoParts[part]));
+  return [counts, parts].filter((text) => text !== "").join(" · ");
 }
 
 /** Who did something: the person on a page, or the agent of the person with a tool. */

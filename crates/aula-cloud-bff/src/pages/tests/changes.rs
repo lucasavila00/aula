@@ -617,31 +617,14 @@ fn link_id(address: &str, link: &str) -> String {
     URL_SAFE_NO_PAD.encode(&Sha256::digest(format!("{address}/{link}"))[..16])
 }
 
-/// Checks what each answer of a page has: the line has the numbers of the lists, and each change says what it is.
+/// Checks what each answer of a page has: its videos are in order, and each change says what it is.
 fn agrees(name: &str, answer: &Value) {
     let changes = &answer["changes"];
     let Some(videos) = changes["videos"].as_array() else { return };
-    let words =
-        [("added", "added"), ("removed", "removed"), ("changed", "changed"), ("same", "unchanged")];
     let states: Vec<_> = videos.iter().map(|video| video["state"].as_str().unwrap()).collect();
-    let place = |state: &&str| words.iter().position(|(one, _)| one == state);
+    let order = ["added", "removed", "changed", "same"];
+    let place = |state: &&str| order.iter().position(|one| one == state);
     assert!(states.is_sorted_by_key(place), "{name}: {states:?}");
-    let line = changes["line"].as_str().unwrap();
-    let project = !changes["project"].is_null();
-    assert_eq!(project, line.ends_with(" The project changed."), "{name}: {line}");
-    if states.iter().any(|state| *state != "same") {
-        let said = line.split(". ").next().unwrap().trim_end_matches('.').split(", ");
-        let said = said.map(|part| {
-            let (count, word) =
-                (part.split(' ').next().unwrap(), part.split(' ').next_back().unwrap());
-            (count.parse::<usize>().unwrap(), word)
-        });
-        let counted = words
-            .iter()
-            .map(|(state, word)| (states.iter().filter(|one| one == &state).count(), *word));
-        let counted = counted.filter(|(count, _)| *count > 0);
-        assert_eq!(said.collect::<Vec<_>>(), counted.collect::<Vec<_>>(), "{name}: {line}");
-    }
     let has = |value: &Value| !value["parts"].as_array().unwrap().is_empty();
     for video in videos {
         let chapters = video["chapters"].as_array().unwrap();

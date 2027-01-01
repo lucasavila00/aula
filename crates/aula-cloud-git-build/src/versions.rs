@@ -150,7 +150,7 @@ impl GitBuild {
         let summary = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
-                site.changes_from(Some(&before)).line()
+                site.changes_from(Some(&before)).counts().to_string()
             }
             None => "The first version.".to_owned(),
         };

@@ -7,6 +7,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import { FormDialog } from "./form-dialog.tsx";
 import { type BranchProps, type NameErrors, nameErrorsParser } from "./generated/contract.ts";
 import { useAction } from "aula-inertia/react";
+import { fill } from "aula-ui/ui-catalog";
 import { NameField } from "./name-fields.tsx";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
@@ -55,8 +56,8 @@ export function RenameDialog({
   return (
     <FormDialog
       strings={strings}
-      title={`Rename ${name}`}
-      action="Rename"
+      title={fill(strings.draft.renameTitle, { name })}
+      action={strings.draft.rename}
       pending={rename.pending}
       open={open}
       onOpenChange={change}
