@@ -357,14 +357,11 @@ const sharedName = (name: string, last: string | null | undefined): string =>
  * never mixes it with the files of a new build (#504). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
- * has a `<base href>` at the site root, so the build works at each path. The site has a page for
- * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
- * 404, as a static host does. */
+ * has a `<base href>` at the site root, so the build works at each path. */
 export function appBuild(options: { root: string; outDir: string }): UserConfig {
   return {
     root: options.root,
     base: "./",
-    appType: "mpa",
     // The facts of the build (src/build-facts.ts) and the names of the files of the workers.
     define: {
       "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
