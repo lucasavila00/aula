@@ -69,10 +69,10 @@ use crate::scene::{Layer, RATE_TABLE, SegmentKind, ShapeKey, Timing};
 
 /// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
-pub(crate) const SHAPES: usize = 20_000;
+const SHAPES: usize = 20_000;
 /// The most bytes that the recording of one chapter keeps. The engine is wasm32: 4 GB for the
 /// recording, the scene and its copy.
-pub(crate) const RECORDING_BYTES: usize = 1 << 30;
+const RECORDING_BYTES: usize = 1 << 30;
 
 /// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).
@@ -124,16 +124,16 @@ pub(crate) fn px(p: P) -> P {
     aula_mobject::declare::pixel(p)
 }
 
-pub(crate) fn sub(a: P, b: P) -> P {
+fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1]]
 }
 
-pub(crate) fn near(a: P, b: P) -> bool {
+fn near(a: P, b: P) -> bool {
     (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
 }
 
 /// The look of `m`, or none when it draws nothing.
-pub(crate) fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
+fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
     let n = m.node();
     if n.path.is_empty() {
         return None;
@@ -217,7 +217,7 @@ pub(crate) fn bez_paths(subpaths: &[aula_mobject::Subpath], pool: &mut Pool, out
 /// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
 /// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
 /// edges and no antialiasing.
-pub(crate) fn point_blocks(points: &[P], pool: &mut Pool, out: &mut Vec<Bez>) {
+fn point_blocks(points: &[P], pool: &mut Pool, out: &mut Vec<Bez>) {
     for sq in points.as_chunks::<16>().0 {
         let (a, b, c) = (sq[0], sq[4], sq[8]);
         let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
@@ -244,20 +244,20 @@ pub(crate) fn point_blocks(points: &[P], pool: &mut Pool, out: &mut Vec<Bez>) {
 /// allocating, so only a look that is new allocates, and only until the pool has enough.
 #[derive(Default)]
 pub(crate) struct Pool {
-    pub(crate) bezs: Vec<Bez>,
-    pub(crate) paths: Vec<Vec<Bez>>,
+    bezs: Vec<Bez>,
+    paths: Vec<Vec<Bez>>,
 }
 
 impl Pool {
-    pub(crate) fn bez(&mut self) -> Bez {
+    fn bez(&mut self) -> Bez {
         self.bezs.pop().unwrap_or_default()
     }
 
-    pub(crate) fn paths(&mut self) -> Vec<Bez> {
+    fn paths(&mut self) -> Vec<Bez> {
         self.paths.pop().unwrap_or_default()
     }
 
-    pub(crate) fn give(&mut self, look: Look) {
+    fn give(&mut self, look: Look) {
         self.give_paths(look.paths);
     }
 
@@ -280,7 +280,7 @@ pub(crate) struct Span {
     pub(crate) start: usize,
     pub(crate) end: usize,
     /// The leaf's `z_index`: a new value starts a new span, in its new place.
-    pub(crate) z: f64,
+    z: f64,
     /// The cap and the join of its stroke: a new value starts a new span.
     pub(crate) ends: [u8; 2],
     /// The file of a picture.
@@ -344,7 +344,7 @@ struct Course {
 pub struct Recording {
     /// Whether each step where a leaf changes is a key, with its place on the time of its play, and
     /// no animation is declared ([`Recording::oracle`]).
-    pub(crate) every: bool,
+    every: bool,
     /// The output time of each recorded step, in frames (NaN on the tape of a move until
     /// its retime).
     pub(crate) times: Vec<f64>,
@@ -357,30 +357,30 @@ pub struct Recording {
     /// its place here.
     pub(crate) files: Vec<Rc<ImageFile>>,
     /// The steps of the play that runs, when code can change a shape in it.
-    pub(crate) steps: Option<Steps>,
+    steps: Option<Steps>,
     /// Spans from bottom to top: a list linked by `next` and `prev` ([`Recording::order`]).
     pub(crate) order: Order,
     /// The place of each open span in the drawing order of the last frame.
-    pub(crate) rank: Vec<usize>,
+    rank: Vec<usize>,
     /// The serial numbers of the top-level objects of the stage at the last walk.
-    pub(crate) tops: Vec<usize>,
+    tops: Vec<usize>,
     /// The serial numbers of every member of the stage at the last walk.
-    pub(crate) on_stage: IdSet,
+    on_stage: IdSet,
     /// The count of the changes of children at the last frame ([`aula_mobject::structure`]).
-    pub(crate) structure: u64,
+    structure: u64,
     /// The count of the reads of the written nodes after the last one of this recording
     /// ([`aula_mobject::drains`]).
-    pub(crate) drain: u64,
+    drain: u64,
     /// The stage was walked at least once.
-    pub(crate) walked: bool,
+    walked: bool,
     /// The next frame reads every leaf: a play that declared ended ([`Recording::played`]).
-    pub(crate) dirty: bool,
+    dirty: bool,
     /// The leaves of the objects in screen space: the ambient motion does not move them.
     pub(crate) fixed_in_frame: IdSet,
     /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
     pub(crate) camera_frame: Option<Mob>,
     /// The leaves of the light and of the focus of the camera, as one group, from their first use.
-    pub(crate) camera_effects: Option<Mob>,
+    camera_effects: Option<Mob>,
     /// The zoomed camera of the chapter, from its first use. Its view is a leaf that no layer draws.
     pub(crate) zoomed: Option<Zoomed>,
     /// The leaves of the zoomed display, with the members that it had.
@@ -391,26 +391,26 @@ pub struct Recording {
     /// The frames of the fade of world space at the end of the chapter; 0: no fade.
     pub(crate) end_fade: i64,
     pub(crate) pool: Pool,
-    pub(crate) scratch: Scratch,
+    scratch: Scratch,
     /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`], without the outline
     /// pool: the keys and the rate tables.
     pub(crate) bytes: usize,
     /// The first limit that the frames went over: the recording keeps no more looks.
     pub(crate) breach: Option<Breach>,
     /// True after a breach, also when the engine took it.
-    pub(crate) stopped: bool,
+    stopped: bool,
     /// The leaves that a declared animation of the play that runs draws, by their serial
     /// number ([`aula_mobject::declare`]).
-    pub(crate) active: IdMap<Active>,
+    active: IdMap<Active>,
     /// The leaves that two animations of the play that runs declared from the same step: the
     /// recording reads their looks.
-    pub(crate) observed: IdSet,
+    observed: IdSet,
     /// The clocks of the scene, in the order of their making.
     pub(crate) clocks: Vec<SceneClock>,
     /// The place in `clocks` of each clock of the engine.
-    pub(crate) clock_ids: HashMap<u32, u32>,
+    clock_ids: HashMap<u32, u32>,
     /// The run of each loop that is on the stage, in `runs`.
-    pub(crate) loops: IdMap<usize>,
+    loops: IdMap<usize>,
     /// The runs of the loops of the chapter.
     pub(crate) runs: Vec<Run>,
     /// The outlines of the scene, each one time.
@@ -422,11 +422,11 @@ pub struct Recording {
     /// The lines of the calls of the chapter that show an object first, in order.
     pub(crate) places: Vec<Location>,
     /// The line of the call that runs.
-    pub(crate) place: Location,
+    place: Location,
     /// The line that first showed each leaf, in `places` ([`Recording::weigh`]).
     pub(crate) place_of: IdMap<u32>,
     /// The declarations of the chapter so far.
-    pub(crate) declarations: usize,
+    declarations: usize,
 }
 
 /// What a clock of the scene follows.
@@ -530,11 +530,11 @@ pub(crate) type Drawn = (Mob, Option<Look>, f64, [u8; 2]);
 /// The buffers of one frame, kept for the next one.
 #[derive(Default)]
 pub(crate) struct Scratch {
-    pub(crate) drawn: Vec<Drawn>,
+    drawn: Vec<Drawn>,
     /// The `z_index` and the cap and join of each leaf drawn.
-    pub(crate) present: IdMap<(f64, [u8; 2])>,
-    pub(crate) staying: Vec<usize>,
-    pub(crate) ranks: Vec<usize>,
+    present: IdMap<(f64, [u8; 2])>,
+    staying: Vec<usize>,
+    ranks: Vec<usize>,
 }
 
 impl Recording {
@@ -1146,7 +1146,7 @@ pub(crate) fn file_of(files: &mut Vec<Rc<ImageFile>>, file: &Rc<ImageFile>) -> u
 }
 
 /// Marks the members of one longest strictly increasing subsequence of `xs`.
-pub(crate) fn longest_increasing(xs: &[usize]) -> Vec<bool> {
+fn longest_increasing(xs: &[usize]) -> Vec<bool> {
     // `tails[k]`: the index of the smallest last element of an increasing run of length
     // k + 1; `before[i]`: the element before `i` in its run.
     let mut tails: Vec<usize> = Vec::new();

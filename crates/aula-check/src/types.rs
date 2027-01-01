@@ -95,17 +95,17 @@ pub(crate) struct CheckOptions {
 #[derive(Clone, Debug)]
 pub struct CheckedVideo {
     /// The `localId` of the video.
-    pub local_id: String,
+    pub(crate) local_id: String,
     /// Its title.
-    pub title: String,
+    pub(crate) title: String,
     /// The findings of the video.
     pub findings: Vec<Diagnostic>,
     /// The chapters of the targets.
-    pub chapters: Vec<ChapterCheck>,
+    pub(crate) chapters: Vec<ChapterCheck>,
     /// The pace of the video.
-    pub video: Option<Pace>,
+    pub(crate) video: Option<Pace>,
     /// Its length: none when the check does not time each chapter.
-    pub length: Option<VideoLength>,
+    pub(crate) length: Option<VideoLength>,
 }
 
 impl CheckedVideo {
@@ -128,18 +128,18 @@ impl CheckedVideo {
 #[serde(rename_all = "camelCase")]
 pub struct VideoLength {
     /// The seconds of the video, with its intro.
-    pub seconds: f64,
+    pub(crate) seconds: f64,
     /// The seconds of the intro: the title and the hook.
-    pub intro: f64,
+    pub(crate) intro: f64,
 }
 
 /// The card of a chapter: the first row of its timeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CheckedCard {
     /// The line of the heading. The title is in `aula.json`, and has no line here.
-    pub line: Option<u32>,
+    pub(crate) line: Option<u32>,
     /// Whether the narrator speaks it ([`ScriptCue::spoken`](aula_narration::script::ScriptCue::spoken)).
-    pub spoken: bool,
+    pub(crate) spoken: bool,
 }
 
 /// A chapter of the model, with the findings that no item owns.
@@ -148,71 +148,71 @@ pub struct CheckedCard {
 pub struct ChapterCheck {
     /// Its number: 0 is the intro.
     #[serde(skip)]
-    pub number: u32,
+    pub(crate) number: u32,
     /// The name of the chapter.
-    pub name: String,
+    pub(crate) name: String,
     /// Its heading. That of the intro is the title of the video.
-    pub heading: String,
+    pub(crate) heading: String,
     /// Its file. That of an intro that is only the title is `aula.json`.
-    pub file: String,
+    pub(crate) file: String,
     /// Its card. None for a chapter that did not load.
     #[serde(skip)]
-    pub card: Option<CheckedCard>,
+    pub(crate) card: Option<CheckedCard>,
     /// Its metaphor.
-    pub metaphor: String,
+    pub(crate) metaphor: String,
     /// Its ambient motion.
-    pub ambient_motion: String,
+    pub(crate) ambient_motion: String,
     /// Its start in the video in seconds: none when the check does not time each chapter.
-    pub start: Option<f64>,
+    pub(crate) start: Option<f64>,
     /// Its length in seconds.
-    pub seconds: Option<f64>,
+    pub(crate) seconds: Option<f64>,
     /// Its findings.
-    pub findings: Vec<Diagnostic>,
+    pub(crate) findings: Vec<Diagnostic>,
     /// Its items.
-    pub items: Vec<CheckedItem>,
+    pub(crate) items: Vec<CheckedItem>,
     /// Its pace.
-    pub pace: Option<Pace>,
+    pub(crate) pace: Option<Pace>,
     /// The first line of its `<chapter>:<line>` targets, when it has only the items of their paragraphs.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub line: Option<u32>,
+    pub(crate) line: Option<u32>,
 }
 
 /// An item of a chapter, with the findings that it owns.
 #[derive(Clone, Debug, Serialize)]
 pub struct CheckedItem {
     /// What it is.
-    pub kind: ItemKind,
+    pub(crate) kind: ItemKind,
     /// Its line.
-    pub line: u32,
+    pub(crate) line: u32,
     /// Its column.
-    pub col: u32,
+    pub(crate) col: u32,
     /// Its second in the chapter.
-    pub seconds: Option<f64>,
+    pub(crate) seconds: Option<f64>,
     /// The words of a `say`, or the note of a move or an `embed`.
-    pub text: String,
+    pub(crate) text: String,
     /// The timing of a move, as written.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub timing: Option<String>,
+    pub(crate) timing: Option<String>,
     /// The notes of a paragraph: the key and the values of each.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub notes: Option<Vec<(String, Vec<String>)>>,
+    pub(crate) notes: Option<Vec<(String, Vec<String>)>>,
     /// The clip of an `embed`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub clip: Option<ItemClip>,
+    pub(crate) clip: Option<ItemClip>,
     /// The name of its still in `aula preview`: `L0131` for a move, `E0020` for an `embed`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub still: Option<String>,
+    pub(crate) still: Option<String>,
     /// Its findings.
-    pub findings: Vec<Diagnostic>,
+    pub(crate) findings: Vec<Diagnostic>,
 }
 
 /// The clip of an `embed`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ItemClip {
     /// Its file, as written.
-    pub path: String,
+    pub(crate) path: String,
     /// Its length (`2.0 s`).
-    pub length: String,
+    pub(crate) length: String,
 }
 
 /// A check of videos.

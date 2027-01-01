@@ -9,10 +9,10 @@ use ts_rs::TS;
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ProjectFile {
     /// The path.
-    pub path: String,
+    path: String,
     /// The place.
     #[ts(type = "Location")]
-    pub place: Location,
+    place: Location,
 }
 
 /// The project, as a rule of the theme reads it.
@@ -20,7 +20,7 @@ pub struct ProjectFile {
 pub struct ProjectFacts {
     /// Each file, in the order of their paths. Not `node_modules`, a name that starts with a dot, or a folder that has its
     /// own `aula.json`: that is another project. With `--video <id>`, only the files that the themes and that video load.
-    pub files: Vec<ProjectFile>,
+    files: Vec<ProjectFile>,
 }
 
 /// The facts of the project in `folder`, with the paths `files` from it. The messages name each file from `cwd`.

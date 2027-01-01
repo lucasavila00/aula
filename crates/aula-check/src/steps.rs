@@ -116,7 +116,7 @@ pub enum StepWork {
 pub struct ChapterDrawing {
     /// The narration.
     #[ts(type = "Narration")]
-    pub narration: Narration,
+    narration: Narration,
     /// What the drawing gives next to its timeline.
     pub keeps: DrawKeeps,
 }
@@ -285,7 +285,7 @@ pub struct LoadedVideo {
     /// The name of each chapter, the intro first. A chapter that is not loaded has its number.
     pub names: Vec<String>,
     /// The ambient motion of each chapter, the intro first.
-    pub ambient_motions: Vec<String>,
+    pub(crate) ambient_motions: Vec<String>,
     /// Its written text with no chapter.
     #[ts(type = "VideoText")]
     pub text: VideoText,

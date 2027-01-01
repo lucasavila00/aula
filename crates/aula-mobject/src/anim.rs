@@ -398,11 +398,11 @@ pub struct Anim(pub Box<dyn Animation>, Option<f64>);
 
 impl Anim {
     /// The levels of animations in this one ([`Animation::depth`]).
-    pub fn depth(&self) -> usize {
+    pub(crate) fn depth(&self) -> usize {
         self.0.depth()
     }
     /// An animation with no run time set.
-    pub fn new(a: Box<dyn Animation>) -> Anim {
+    pub(crate) fn new(a: Box<dyn Animation>) -> Anim {
         Anim(a, None)
     }
     /// The same animation with run time `seconds`.
@@ -542,7 +542,7 @@ pub(crate) fn align_children(a: &Mob, b: &Mob) {
 }
 
 /// Gives `a` and `b` the same tree shape and point counts (Manim's `align_data`).
-pub(crate) fn align_data(a: &Mob, b: &Mob) {
+fn align_data(a: &Mob, b: &Mob) {
     for (m1, m2) in [(a, b), (b, a)] {
         if !m1.has_points() && m2.has_points() {
             push_self_into_children(m2);
@@ -570,22 +570,22 @@ pub(crate) type Build = Box<dyn FnOnce(&Mob) -> Mob>;
 
 /// A morph of `mob` from a start state to a target state. See the module docs.
 pub(crate) struct Morph {
-    pub(crate) mob: Mob,
-    pub(crate) make_target: Option<Build>,
-    pub(crate) make_start: Option<Build>,
+    mob: Mob,
+    make_target: Option<Build>,
+    make_start: Option<Build>,
     members: Vec<Mob>,
     start: Vec<(Path, Style)>,
     target: Vec<(Path, Style)>,
-    pub(crate) rate: Rate,
+    rate: Rate,
     lag_ratio: f64,
     pub(crate) introducer: bool,
     pub(crate) remover: bool,
     pub(crate) restore_after_remove: bool,
     pub(crate) replace_with: Option<Mob>,
-    pub(crate) shift: P,
-    pub(crate) shift_start: bool,
-    pub(crate) scale: f64,
-    pub(crate) path_arc: f64,
+    shift: P,
+    shift_start: bool,
+    scale: f64,
+    path_arc: f64,
     path_func: Option<PathFunc>,
     suspend: bool,
     /// The members with points at the start or at the target, by their place in `members`.
@@ -2237,9 +2237,17 @@ mod tests {
         let mut s = succession(vec![first, second]);
         s.0.begin(&mut stage);
         s.0.interpolate(0.5, &mut stage);
-        assert!((a.x() - 1.0).abs() < 1e-9 && a.y().abs() < 1e-9, "{:?}", a.get_center());
+        assert!(
+            (a.get_center()[0] - 1.0).abs() < 1e-9 && a.get_center()[1].abs() < 1e-9,
+            "{:?}",
+            a.get_center()
+        );
         s.0.interpolate(0.75, &mut stage);
-        assert!((a.x() - 1.0).abs() < 1e-9 && a.y() > 0.1, "{:?}", a.get_center());
+        assert!(
+            (a.get_center()[0] - 1.0).abs() < 1e-9 && a.get_center()[1] > 0.1,
+            "{:?}",
+            a.get_center()
+        );
         s.0.finish(&mut stage);
         assert_eq!(a.get_center(), [1.0, 1.0]);
         let mut stage = Stage::default();
@@ -2268,9 +2276,9 @@ mod tests {
         anim.0.begin(&mut stage);
         anim.0.interpolate(0.5, &mut stage);
         // Half a turn: the midpoint of the move is one radius off the straight line.
-        assert!((a.y().abs() - 1.0).abs() < 1e-6, "y {}", a.y());
+        assert!((a.get_center()[1].abs() - 1.0).abs() < 1e-6, "y {}", a.get_center()[1]);
         anim.0.finish(&mut stage);
-        assert!((a.x() - 2.0).abs() < 1e-9 && a.y().abs() < 1e-9);
+        assert!((a.get_center()[0] - 2.0).abs() < 1e-9 && a.get_center()[1].abs() < 1e-9);
     }
 
     #[test]

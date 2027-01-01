@@ -13,7 +13,7 @@ use crate::mobject::Mob;
 /// The most levels of nested groups: a group in a group in a group, and so on.
 pub(crate) const GROUP_DEPTH: usize = 500;
 /// The most levels of nested animations (`AnimationGroup`, `Succession`, `LaggedStart`).
-pub const ANIMATION_DEPTH: usize = 100;
+const ANIMATION_DEPTH: usize = 100;
 /// The most curves of the own path of one object. The frame is 854 pixels wide.
 pub const CURVES: usize = 100_000;
 

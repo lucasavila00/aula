@@ -66,9 +66,9 @@ pub struct Speech {
 #[cfg(test)]
 pub(crate) struct Encoding {
     /// The output of the encoder of the sound part [tokens, 192].
-    pub encoder: Vec<f32>,
+    pub(crate) encoder: Vec<f32>,
     /// The duration logit of each token.
-    pub logits: Vec<f32>,
+    pub(crate) logits: Vec<f32>,
 }
 
 /// An engine: one model and its work space. It keeps no state between calls except the work space

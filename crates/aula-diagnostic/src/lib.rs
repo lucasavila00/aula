@@ -78,7 +78,7 @@ pub enum Severity {
 
 impl Severity {
     /// `error` or `warning`.
-    pub(crate) fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
             Severity::Error => "error",
             Severity::Warning => "warning",

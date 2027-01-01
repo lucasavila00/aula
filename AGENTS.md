@@ -59,7 +59,7 @@ pnpm install
 - A value that must be closed (a folder, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
-- Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.
+- Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it: the job `hawk` of CI checks it ([`hawk.toml`](hawk.toml)).
 - Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the stored files or the links of an older release. Change the layout of the files or a link format in place.
 - A change of the tables of aula-cloud is a new numbered file that keeps the data ([ADR 46](docs/adr/46-cloud-server.md#the-migrations)). A released file never changes.
 

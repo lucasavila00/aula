@@ -57,7 +57,7 @@ impl Color {
     }
 
     /// The relative luminance (WCAG 2.2).
-    pub fn luminance(self) -> f64 {
+    fn luminance(self) -> f64 {
         0.2126 * srgb_to_linear(self.r)
             + 0.7152 * srgb_to_linear(self.g)
             + 0.0722 * srgb_to_linear(self.b)

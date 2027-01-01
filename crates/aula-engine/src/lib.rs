@@ -109,7 +109,7 @@ pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Dia
 
 /// Ends the run of a chapter: drops the object that the last `call-redraw` handed back, and
 /// frees the content of each object of the run ([`aula_mobject::close_run`]).
-pub(crate) fn close_run() {
+fn close_run() {
     let redrawn = REDRAWN.with(|r| r.borrow_mut().take());
     drop(redrawn);
     aula_mobject::close_run();
@@ -131,12 +131,12 @@ fn hook() {
 pub(crate) struct Callback(pub u32);
 
 impl Callback {
-    pub(crate) fn id(&self) -> u32 {
+    fn id(&self) -> u32 {
         self.0
     }
 
     /// The point that the function gives for `p`; None when it failed.
-    pub(crate) fn point(&self, p: P) -> Option<P> {
+    fn point(&self, p: P) -> Option<P> {
         bindings::aula::engine::host::call_point(self.0, point(p)).map(xy)
     }
 
@@ -207,7 +207,7 @@ pub(crate) fn count(
 }
 
 /// The error of a range of `label`: `e` starts with the name of the argument.
-pub(crate) fn bad_range(label: &str, e: &str) -> Diagnostic {
+fn bad_range(label: &str, e: &str) -> Diagnostic {
     crate::convert::err_code(format!("{label}: {e}"), None, "bad-argument")
 }
 
@@ -298,7 +298,7 @@ fn triple(c: [f64; 3]) -> (f64, f64, f64) {
 pub(crate) struct AnimationRes(RefCell<Option<Anim>>, RefCell<aula_mobject::Stage>);
 
 impl AnimationRes {
-    pub(crate) fn handle(a: Anim) -> AnimationHandle {
+    fn handle(a: Anim) -> AnimationHandle {
         AnimationHandle::new(AnimationRes(
             RefCell::new(Some(a)),
             RefCell::new(aula_mobject::Stage::default()),
@@ -2508,6 +2508,6 @@ impl Guest for Component {
 }
 
 /// The Mobject that `call-redraw` handed back (an empty group when it threw).
-pub(crate) fn redrawn() -> Mob {
+fn redrawn() -> Mob {
     REDRAWN.with(|r| r.borrow_mut().take()).unwrap_or_else(|| Mob::group([]))
 }

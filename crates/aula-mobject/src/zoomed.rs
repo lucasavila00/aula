@@ -68,7 +68,7 @@ impl Zoomed {
     }
 
     /// The small frame and the display, with each of their members.
-    pub fn members(&self) -> impl Iterator<Item = Mob> {
+    fn members(&self) -> impl Iterator<Item = Mob> {
         [&self.frame, &self.display].into_iter().flat_map(Mob::family)
     }
 }

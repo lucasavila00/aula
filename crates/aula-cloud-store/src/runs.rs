@@ -62,8 +62,6 @@ pub struct Run {
     pub place: Option<i64>,
     /// The hash of its report. `None`: the run did not end.
     pub report: Option<String>,
-    /// When it got its row.
-    pub created_at: DateTime<Utc>,
     /// When it got a place to run.
     pub started_at: Option<DateTime<Utc>>,
     /// When it ended.
@@ -85,7 +83,7 @@ impl Run {
     async fn read(database: &mut PgConnection, id: RunId) -> Result<Option<Self>, Failure> {
         let row = sqlx::query!(
             r#"SELECT runs.task AS "task: TaskId", state AS "state: StateColumn", step, percent, error, report,
-                 (SELECT place FROM queue WHERE run = runs.id) AS place, created_at, started_at, ended_at,
+                 (SELECT place FROM queue WHERE run = runs.id) AS place, started_at, ended_at,
                  asked_by AS "asked_by: PersonId", platform,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,
@@ -105,7 +103,6 @@ impl Run {
             percent: row.percent,
             place: row.place,
             report: row.report,
-            created_at: row.created_at,
             started_at: row.started_at,
             ended_at: row.ended_at,
             next: row.next,

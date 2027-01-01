@@ -142,7 +142,7 @@ fn can_have_sounds(source: Source, text: &str) -> bool {
 
 /// What gives the sounds `ipa` to `word` in a `say`, or in the video lexicon for the title: the author can copy it as it is.
 #[must_use]
-pub fn to_copy(source: Source, word: &str, ipa: &str) -> String {
+pub(crate) fn to_copy(source: Source, word: &str, ipa: &str) -> String {
     match source {
         Source::Say | Source::Heading | Source::Request => {
             format!("pronounce({word:?}, {{ ipa: \"{ipa}\" }})")

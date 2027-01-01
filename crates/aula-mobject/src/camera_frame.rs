@@ -15,7 +15,7 @@ use crate::{FRAME_HEIGHT, FRAME_WIDTH, P};
 
 /// The camera frame at the full picture, which is also its saved state: `Restore` goes back to it
 /// with no `save_state`.
-pub fn camera_frame() -> Mob {
+pub(crate) fn camera_frame() -> Mob {
     let frame = rectangle(FRAME_WIDTH, FRAME_HEIGHT)
         .set_stroke(WHITE, 0.0, 1.0)
         .named("ScreenRectangle")
@@ -26,7 +26,7 @@ pub fn camera_frame() -> Mob {
 
 /// The error of a camera frame that turned, or that has not the shape of the screen: its first three
 /// corners must be the top right, the top left and the bottom left of a rectangle of 16:9.
-pub fn check(frame: &Mob) -> Result<(), Breach> {
+fn check(frame: &Mob) -> Result<(), Breach> {
     let node = frame.node();
     let corners = match &node.path.subpaths[..] {
         [s] if s.curves.len() >= 2 && node.children().is_empty() => {

@@ -38,7 +38,7 @@ impl Kept {
     }
 
     /// Frees the work spaces of the models. The next sentence makes one again. Call it when no run goes on.
-    pub fn trim(&self) {
+    pub(crate) fn trim(&self) {
         self.models.trim();
     }
 

@@ -29,7 +29,7 @@ pub struct Commands {
     pub step: Duration,
     /// Each command panics.
     #[cfg(test)]
-    pub panics: bool,
+    panics: bool,
 }
 
 /// Where the answers go. The code of a command and its thread write to it.

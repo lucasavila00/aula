@@ -31,7 +31,7 @@ impl Random {
     }
     /// The next number, from 0 to 1 (below 1).
     #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> f64 {
+    pub(crate) fn next(&mut self) -> f64 {
         let (state, x) = next(self.0);
         self.0 = state;
         x

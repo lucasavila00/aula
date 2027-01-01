@@ -30,7 +30,7 @@ impl<W> Kind<W> {
 impl<W> Reply<W> {
     /// The reply with more headers.
     #[must_use]
-    pub fn with(mut self, headers: HeaderMap) -> Self {
+    pub(crate) fn with(mut self, headers: HeaderMap) -> Self {
         self.headers.extend(headers);
         self
     }

@@ -258,29 +258,29 @@ fn hosted_files(
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageFile {
     /// Its URL, absolute or from the site root.
-    pub url: String,
+    pub(crate) url: String,
     /// Its SHA-256, in hex: the page checks the download with it.
-    pub sha256: String,
+    pub(crate) sha256: String,
 }
 
 /// The data of a page, in the data element of its HTML: the page reads it before its site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageData {
     /// The URL of the site list, from the site root or absolute.
-    pub list: String,
+    list: String,
     /// The language of the project.
-    pub language: NarrationLanguage,
+    language: NarrationLanguage,
     /// The weight file of the voice that the browser speaks. None: the page is prebuilt, and it only plays files.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub live: Option<PageFile>,
+    live: Option<PageFile>,
     /// A hash of the names of the files of the player and of the videos: the open page compares it with the server.
-    pub version: String,
+    version: String,
     /// The URL of the folder of the files of the videos, from the site root: the name of a file comes after it.
-    pub files: String,
+    files: String,
     /// What the player knows of each video before it loads a file, by its `localId`.
     #[ts(as = "BTreeMap<String, PlayerVideo>")]
-    pub videos: BTreeMap<String, Value>,
+    videos: BTreeMap<String, Value>,
 }
 
 /// The version of the site of a page: a hash of the template `template` of its player, which names

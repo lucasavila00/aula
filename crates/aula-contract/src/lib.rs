@@ -128,7 +128,7 @@ pub fn file_name(bytes: &[u8]) -> String {
 }
 
 /// The id of the intro of a video, which is its chapter 0: the title, and then the hook. No other chapter can have it.
-pub const INTRO: &str = "intro";
+const INTRO: &str = "intro";
 
 /// The number of the chapter `id` of a video whose chapters have `ids`: the intro is 0, and the others count from 1. `None`:
 /// the video does not have it.
@@ -991,9 +991,9 @@ pub enum ShownView {
 #[serde(rename_all = "camelCase")]
 pub struct Paragraph {
     /// The number of its chapter. The intro is 0.
-    pub chapter_number: u32,
+    chapter_number: u32,
     /// Its number in the chapter. The first is 1.
-    pub number: u32,
+    number: u32,
 }
 
 /// The start of the name of the frame of a player. The mode of the page comes after it: `aula-mode-dark`.
