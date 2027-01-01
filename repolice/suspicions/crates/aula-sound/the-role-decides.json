@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "842fc0e739a390cc7498be2cf04f45ab55a9477b",
+  "places": [
+    {
+      "file": "src/music.rs",
+      "line": 573,
+      "code": "pub const SILENT_CARD: [f64; 2] = [CARD_RISE, CARD_TO_WORD];",
+      "rule": "An export that only tests use.",
+      "fact": "No non-test file uses it: `crates/aula-narration/src/tests/music.rs:14` imports `SILENT_CARD` and `:200` asserts `assert_eq!(seconds, SILENT_CARD)`. A search of the full repository finds no other file that uses it; besides this definition at `crates/aula-sound/src/music.rs:573`, the only other match is an unrelated `const SILENT_CARD: f64` in `crates/aula-script/src/narration.rs:51`. The definition is not behind `cfg(test)` or the `test-support` feature."
+    }
+  ]
+}

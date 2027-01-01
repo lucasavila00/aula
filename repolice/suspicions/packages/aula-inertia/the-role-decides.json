@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "4bbac02c3d00a34190fdb9aa88cec3e40cb81d66",
+  "places": [
+    {
+      "file": "src/index.ts",
+      "line": 189,
+      "code": "export function href<D extends Decl>(app: App<D>, link: PageLink<D>): string {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "fact": "The path pattern and encoding rule in `partsOf` (line 103), `encodeSegment` (line 124) and `writePath` (line 142) is also in `crates/aula-inertia/src/path.rs` under other names: `parts` (line 196), `encode` (line 264, whose doc says it is as `encodeSegment` of the package `aula-inertia`) and `write` (line 215). Both `href` (line 189) and `actionPath` (line 179) of this package and the crate's `Path` use it, so a change to `{name}`/`{...name}` or to the encoded characters needs the same change in both."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "52947141a2fe454d55db5572b96a8d058635035c",
+  "places": [
+    {
+      "file": "src/drawing.ts",
+      "line": 63,
+      "code": "export async function drawnCode(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "`packages/aula` exists now, and its README says of a function that draws a video \"These functions are in `./commands`, which a video cannot import.\" and describes `./commands` as \"What a command does with the code of a video.\" `drawnCode` draws the code on stdin of `aula draw`; the only file outside this package that uses it is `packages/aula-cli/src/bare/drawing.ts` (line 7 imports it, line 19 calls it)."
+    },
+    {
+      "file": "src/slide-text.ts",
+      "line": 38,
+      "code": "export function slideTextScenes(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "`packages/aula` exists now, and its README says of a function that draws a video \"These functions are in `./commands`, which a video cannot import.\" and its export table describes `./commands` as \"What a command does with the code of a video.\", with `renderScene` that \"runs a Manim construct, with no narration\". `slideTextScenes` draws the text scenes of a video's slides; the only file outside this package that uses it is `packages/aula-cli/src/steps.ts` (line 38 imports it, line 182 calls it)."
+    },
+    {
+      "file": "src/playlist-checks.ts",
+      "line": 32,
+      "code": "export function playlistChecks(videos: readonly PlaylistVideo[], host: Names): Diagnostic[] {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "`packages/aula` exists now, and its README says of a function that checks a video \"These functions are in `./commands`, which a video cannot import.\", and its export table says `projectFindings` and `playlistFindings` \"run the rules of a theme\". `playlistChecks` runs the playlist hook of the rules on loaded videos; the only file outside this package that uses it in production is `packages/aula-cli/src/steps.ts` (line 38 imports it, line 164 calls it), and `packages/aula-project/test/playlist-checks.test.ts` is its only other use."
+    }
+  ]
+}

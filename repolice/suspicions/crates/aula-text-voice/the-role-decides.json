@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "a210c0de2e95c58efb4dabd99460e1a2ddc91d86",
+  "places": [
+    {
+      "file": "src/bin/sound-start.rs",
+      "line": 7,
+      "code": "fn main() {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "This binary prints the FLAC/MP4 header of a sound and one second of silence as the TypeScript constant SOUND_START, which has nothing to do with speaking a text; it exists only because the build of @beff/aula-voice needs it. The crate aula-sound exists now and its README says \"Module `flac` | The player gives its audio element the samples themselves, in the one format with no loss that each browser takes in pieces\", and packages/aula-voice/scripts/build.ts line 31 runs `--bin sound-start` while packages/aula-voice/src/sound-output.ts lines 23 and 431 import and append SOUND_START."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "7be2d12c671eceeb63e444af2f1ae4ae3e732f7d",
+  "places": [
+    {
+      "file": "src/text.rs",
+      "line": 39,
+      "code": "    pub fn plain(text: &str) -> SayPart {",
+      "rule": "An export that only tests use.",
+      "fact": "Only tests call SayPart::plain: crates/aula-check/src/tests.rs, crates/aula-render/src/layers.rs (a #[cfg(test)] module), crates/aula-stage/tests/ambient_motion.rs, camera_light.rs, clock_and_audits.rs, density.rs, embed.rs, lead.rs and pace.rs, and crates/aula-scene/tests/ambient_motion.rs, camera_frame.rs, hash.rs and zoomed.rs. A search for `SayPart::plain` finds no product caller: the only other hits are doc examples in crates/aula-stage/src/chapter.rs:7-12 and the benchmark crate crates/aula-bench/src/workload.rs, which aula does not ship. Unlike Say::plain, which is behind cfg(any(test, feature = \"test-support\")), SayPart::plain has no test gate."
+    }
+  ]
+}

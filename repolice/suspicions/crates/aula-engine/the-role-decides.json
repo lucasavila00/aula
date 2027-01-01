@@ -1,0 +1,27 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "7c9dda69bbde7e9222baad67eb6d3dd0caf6b087",
+  "places": [
+    {
+      "file": "wit/engine.wit",
+      "line": 1493,
+      "code": "  read-scene: func(scene: list<u8>) -> result<list<scene-layer>, diagnostic>;",
+      "rule": "An export that only tests use.",
+      "fact": "The WIT interface exports test-only things outside any test feature or test entry: `read-scene` is used only in `packages/aula/test/card.test.ts`, `loop.test.ts`, `mobject-scene-methods.test.ts`, `notice.test.ts`, `scene.ts` and `sync.test.ts`; `estimate-narration` only in `packages/aula/test/*.test.ts`, `packages/aula-cli/test/estimate.test.ts`, `packages/aula-method/test/index.test.ts`, `packages/aula-player/test/**`, `packages/aula-project/test/fonts-parity.test.ts` and `packages/dev-scripts/test/oracle-frames.test.ts`; and `traced`/`trace` (wit/engine.wit:1357 and 1465) only in `packages/aula/test/geometry.test.ts`, `packages/aula/test/manim-animations.test.ts` and `packages/dev-scripts/test/manim-parity.ts`. `rg -n \"readScene|estimateNarration|traceScene|\\.traced\\(|\\.trace\\(\\)\" packages crates --glob '!**/generated/**'` finds only the wrappers `packages/aula-engine/src/scene.ts:11-12`, `packages/aula-engine/src/text.ts:51-64`, `packages/aula/src/engine.ts:5072-5073` and `packages/aula/src/chapter-run.ts:307-308`, and those test files; no other production file uses them."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1521,
+      "code": "  ends-sentence: func(text: string) -> bool;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "The rule is already in `aula-script`: its README says `sentences` | Where a sentence of a text ends (`crates/aula-script/README.md:28`), and `crates/aula-script/src/sentences.rs:22` defines `pub fn ends_sentence`; the engine only forwards to it at `crates/aula-engine/src/lib.rs:2489-2490`. The files that use the engine export are `packages/aula/src/rules.ts:104-105` (`endsSentence`), called by `packages/aula-method/src/rules/story.ts:4,87`; no drawing code of the engine uses it."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1524,
+      "code": "  matches-glob: func(pattern: string, path: string) -> bool;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "fact": "`matches-glob` matches paths of project files with a glob pattern, and no code of the engine calls it; it is used only by `packages/aula/src/rules.ts:111-112` (`matchesGlob`), called by `packages/aula-method/src/rules/project.ts:3,65`. The package of its kind is `@beff/aula`: its README says \"It knows the words of a drawing (object, animation, scene) and those of a script (chapter, paragraph, sentence, theme, rule).\" and its What it exports table lists `matchesGlob` as a question that a rule of a method or of a project asks (`packages/aula/README.md:29`)."
+    }
+  ]
+}

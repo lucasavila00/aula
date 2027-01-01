@@ -1,0 +1,13 @@
+{
+  "rule": "698a4d62fa6dbcaaeb573ddb01971e764b21de70",
+  "package": "c02955e49b892590b808cee06358ea1b81443acf",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 186,
+      "code": "    pub _data_lock: File,",
+      "rule": "An export that only tests use.",
+      "fact": "The tests in `crates/aula-cloud-bff/src/builds/tests.rs:351`, `crates/aula-cloud-bff/src/builds/tests/speech.rs:835`, and `crates/aula-cloud-bff/src/builds/tests/queue.rs:76,92,110` are the only readers of `_data_lock`, and they unlock it to simulate a stopped server. A search for `_data_lock` in the full repository finds no other file than its definition and initialization in `src/lib.rs` and those test files. The field has no `#[cfg]` and is not behind the `test-support` feature."
+    }
+  ]
+}
