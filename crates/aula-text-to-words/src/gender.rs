@@ -1,6 +1,6 @@
 //! The gender of a number in Portuguese and Spanish: "duzentos" or "duzentas".
 //!
-//! The noun after the number decides, or an article before it. A number that names itself is masculine: "página 21",
+//! An article before the number decides, or the noun after it. A number that names itself is masculine: "página 21",
 //! a list of numbers, a year. With none of these, both forms are possible, and it is an error.
 
 use crate::Language;
@@ -12,7 +12,7 @@ use crate::numbers::cardinal;
 use crate::unclear::{No, Why, YEAR_QUANTITY};
 use crate::units;
 
-/// The gender of a noun, or `None` when it is not known or has two.
+/// The gender of a noun, or `None` when it is not known or has two ("o caixa" and "a caixa").
 pub(crate) fn of_noun(word: &str, facts: &Facts) -> Option<Gender> {
     let word = word.to_lowercase();
     let line =
@@ -94,16 +94,25 @@ pub(crate) fn of(number: &Number, found: &Found<'_>) -> Result<Gender, No> {
             _ => Ok(Itself),
         },
         (Some(Feminine), _) => Ok(Feminine),
-        (_, After::Noun(gender)) => Ok(gender),
         (Some(_), After::End) => Ok(Itself),
+        // "os 200 caixas": the article decides. "los 21" can be "veintiún" or "veintiuno".
+        (Some(_), After::Noun(Feminine) | After::Unknown) if words(Masculine) == words(Itself) => {
+            Ok(Masculine)
+        }
+        (None, After::Noun(gender)) | (Some(_), After::Noun(gender @ (Masculine | Itself))) => {
+            Ok(gender)
+        }
         (None, After::End) if listed => Ok(Itself),
         _ => {
-            let (masculine, feminine) = (words(Itself), words(Feminine));
+            let (one, other, unknown) = match article {
+                Some(_) => (words(Masculine), words(Itself), "the word after it"),
+                None => (words(Itself), words(Feminine), "the gender of its noun"),
+            };
             Err(No::Unclear(Why {
                 reason: format!(
-                    "the number is \"{masculine}\" or \"{feminine}\", and aula does not know the gender of its noun"
+                    "the number is \"{one}\" or \"{other}\", and aula does not know {unknown}"
                 ),
-                fix: format!("write \"{masculine}\" or \"{feminine}\" in words"),
+                fix: format!("write \"{one}\" or \"{other}\" in words"),
             }))
         }
     }
