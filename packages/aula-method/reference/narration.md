@@ -316,7 +316,7 @@ The voice always has sounds for a word, and they can be wrong. `aula check` give
 
 | The doubt | Example |
 | --- | --- |
-| The first word of a sentence can be a name or another word. Inside a sentence, a capital letter says that a word is a name. The first word always has one. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página." |
+| A word can be a name or another word, and its capital letter does not say which one. This is at the start of a sentence, after a colon, after a dash (`—`), after an opening quotation mark, and in a title where each word has a capital letter. Inside a sentence, a capital letter says that a word is a name. | "Nice is a city in France." and "Nice work.", "Lee llegó tarde." and "Lee la página.", "How to Polish the Table" |
 | aula does not know the word, and guesses. About half of these guesses are wrong. | `Vrelkin` |
 | aula knows the word, and is not sure how it sounds in this sentence | `bondholders` |
 
@@ -327,7 +327,7 @@ It is usually a good idea to give the sounds of the word. A word that is hard fo
 The warning has the sounds that the voice of aula gives the word:
 
 ```text
-12:5 warning[sound-unclear]: "Lee" is the first word, and can be a name: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
+12:5 warning[sound-unclear]: "Lee" can be a name or another word, and its capital letter does not say which one: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
 24:5 warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
 ```
 

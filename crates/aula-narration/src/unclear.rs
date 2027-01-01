@@ -12,7 +12,7 @@
 use aula_diagnostic::{Diagnostic, plural};
 use aula_text_to_words::{self as words, CLAUSE, FINAL, Unclear, without_closing};
 use aula_timing::has_inline_form;
-use aula_voice_g2p::first_word::TwoReadings;
+use aula_voice_g2p::capital::TwoReadings;
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{self, Guess, clean};
 use serde::{Deserialize, Serialize};
@@ -287,13 +287,14 @@ impl UnclearWord {
         Self { word: word.to_owned(), warning }
     }
 
-    /// A first word that can be a name or another word.
+    /// A word that can be a name or another word, at a place where its capital letter does not say which one.
     pub(crate) fn name(two: &TwoReadings, source: Source, front_end: FrontEnd) -> Self {
         let line =
             |sounds| to_copy(source, &two.word, &ipa::standard(front_end.language(), sounds));
-        let (first, name) = (line(&two.first), line(&two.name));
+        let (said, other) = (line(&two.said), line(&two.other));
+        let what = if two.is_name { "name" } else { "other word" };
         let message = format!(
-            "{:?} is the first word, and can be a name: the voice of aula says {first}; the name is {name}",
+            "{:?} can be a name or another word, and its capital letter does not say which one: the voice of aula says {said}; the {what} is {other}",
             two.word
         );
         Self::new(&two.word, message)

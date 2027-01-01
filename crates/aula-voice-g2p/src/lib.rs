@@ -22,7 +22,7 @@
 //! | `neural::NeuralG2p` | The model of one language: `read` gives the phonemes of a text | `phonemize` of `phonemizer` |
 //! | `neural::TextReading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
 //! | `neural::Given` | The phonemes that the caller has for a part of the text | |
-//! | `first_word::TwoReadings` | The first word of a sentence, when its capital letter hides if it is a name. `NeuralG2p::first_word` finds it, and the caller warns the author | |
+//! | `capital::TwoReadings` | A word whose capital letter hides if it is a name. `NeuralG2p::hidden_words` finds them, and the caller warns the author | |
 //! | `neural::SentenceTooLarge` | A sentence that is too long for the work space of the model | |
 //! | `neural::input` | A sentence as the model gets it. The training of aula-voice reads its sentences here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 //! | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
@@ -42,7 +42,7 @@
 //! | Make sound from the phonemes | `aula-voice-tts` |
 //! | The loops of the transformer, and the reader of the model file | `aula-kernels` |
 
-pub mod first_word;
+pub mod capital;
 pub mod ipa;
 pub mod neural;
 
