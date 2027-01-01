@@ -75,7 +75,7 @@ export async function loadFixtures(
         .filter(({ localId: each }) => localId == null || each === localId)
         .map(({ music, theme: own, ...video }) => ({
           ...video,
-          intro: video.intro ?? null,
+          intro: video.intro,
           theme: own,
           place: { id: "aula.json", line: 1, col: 1 },
           seed: music === false ? null : music.seed,
