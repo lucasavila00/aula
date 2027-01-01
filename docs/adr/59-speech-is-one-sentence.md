@@ -4,7 +4,7 @@ A voice makes the sound of one sentence. aula adds each silence later, when it p
 
 ## One sentence for each call
 
-- A voice gets one complete sentence. A cut inside a sentence can change how it reads the words.
+- A voice gets one complete sentence. A cut inside a sentence can change how it reads the words. [The author ends each sentence](86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md): aula does not look for its end.
 - A voice of aula gives the times of its words from its model.
 - For a voice that gives only a sound, aula speaks the same sentence with its own voice and aligns the two sounds. It does this for one sentence at a time, so an error cannot move the words of the next one.
 
