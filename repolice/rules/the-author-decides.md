@@ -19,7 +19,7 @@ These break the rule, when the place gives the fact:
 
 These do not break the rule:
 
-- A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. One word alone, such as `m`, is no sentence.
+- A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. The sentence is one that people write about a subject, and not one that you make to break the code. A viewer hears or sees that the result is wrong. One word alone, such as `m`, is no sentence.
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.

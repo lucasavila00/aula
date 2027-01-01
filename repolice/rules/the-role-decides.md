@@ -11,7 +11,7 @@ These break the rule, when the place gives the fact:
 - An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.
   - **The fact:** the word, the package that exists now and where the thing belongs, and the paths of the files that use it.
 - An export that no other thing of this kind has, and that is here only because a caller needs it.
-  - **The fact:** the package that exists now and where the thing belongs, with the sentence of its README that shows it, and the paths of the files that use the thing. Or the search that shows that nobody uses it.
+  - **The fact:** the package that exists now and where the thing belongs, with the sentence of its README that shows it, and the paths of the files that use the thing. When a row of `## What it exports` says why the thing is here, quote it and say why that reason is wrong. Or the search that shows that nobody uses it.
 - An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.
   - **The fact, only for Rust:** the paths of the test files that use it, and the search in the full repository that finds no other file.
 - A thing that `## What it refuses` names, and that the package has.
