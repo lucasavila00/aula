@@ -1,5 +1,5 @@
-// The frames of a scene as `aula export` draws them, from the binary `frame` of crates/aula-bench. A test
-// that uses it needs Rust (the Vitest tag `rust`).
+// The frames of a scene as `aula export` draws them, from the binary `frame` of crates/aula-bench (feature
+// `test-support`). A test that uses it needs Rust (the Vitest tag `rust`).
 import { spawnSync } from "node:child_process";
 import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
