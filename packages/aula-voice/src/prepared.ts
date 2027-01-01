@@ -48,7 +48,7 @@
 //
 // // In a click. `pack` is of the page: it gives the samples as FLAC in MP4 (crates/aula-sound/src/flac.rs).
 // const output = soundOutput(window);
-// void output.resume();
+// output.resume();
 // const { length } = samples;
 // output.send({ kind: "audio", generation: 1, pieces: [{ index: 0, start: 0, length, bytes: pack(samples) }], drop: [], limit: length, last: true });
 // output.send({ kind: "play", id: 1, at: 0 });

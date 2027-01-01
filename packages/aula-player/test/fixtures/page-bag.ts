@@ -144,7 +144,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     assets: { wasm: () => new Promise(() => undefined), voice: null, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,
-      loaded: unused,
+      failed: new Promise(() => undefined),
       close: unused,
       changed: unused,
       check: unused,

@@ -333,11 +333,10 @@ function setup(real?: Parts | null | undefined) {
       player: "full",
     },
     audio: {
-      loaded: () => Promise.resolve(),
+      failed: new Promise(() => undefined),
       close: () => undefined,
       resume: () => {
         resumes.push(time);
-        return Promise.resolve();
       },
       changed: (listener) => {
         listeners.push(listener);
@@ -579,6 +578,7 @@ function steppedAudio() {
     set currentTime(to: number) {
       place = to;
     },
+    duration: Infinity,
     get paused() {
       return paused;
     },
@@ -594,7 +594,7 @@ function steppedAudio() {
   };
   const browser = {
     performance: { now: () => at.page },
-    URL: { createObjectURL: () => "blob:" },
+    URL: { createObjectURL: () => "blob:", revokeObjectURL: () => undefined },
     Audio: function () {
       return element;
     },

@@ -2,7 +2,7 @@
 // gives the samples to the output of the page. So a long text starts to play after its first sentence, and a stop only asks
 // for no more sentences.
 
-import { settled } from "aula-contract/either";
+import { type Either, settled } from "aula-contract/either";
 
 import { Answers } from "./answers.ts";
 import type { SpokenText, VoiceOptions } from "./generated/text-voice.ts";
@@ -113,16 +113,22 @@ class VoiceCalls {
 
 /** The voice that `options` asks for, when it can speak. */
 export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise<Voice> {
+  const { output } = page;
+  let playing: Playing | null | undefined = null;
+  /** The error of the output: it plays no more. It can come before the first text. */
+  let broken: Either<unknown, never> | null | undefined = null;
+  void settled(output.failed).then((error) => {
+    broken = error;
+    if (error._tag === "Left") playing?.fail(error.left);
+  });
   const calls = new VoiceCalls(page, options);
   const ready = await settled(calls.ready);
   if (ready._tag === "Left") {
     calls.end(new Error("the voice did not load"));
     throw ready.left;
   }
-  const { output } = page;
   /** The number of the last command of the output. */
   let command = 0;
-  let playing: Playing | null | undefined = null;
 
   const plays = (one: Playing): boolean => playing === one;
 
@@ -176,6 +182,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
   return {
     speak: async (text, how) => {
       calls.check();
+      if (broken?._tag === "Left") throw broken.left;
       stop();
       const ended = Promise.withResolvers<void>();
       const clock = { time: 0, at: 0, moving: false };
@@ -183,7 +190,8 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
       playing = mine;
       // The first error ends the text. `resume` comes first: it must be inside the click.
       const work = async (): Promise<void> => {
-        await Promise.all([output.resume(), output.loaded(), play(mine, { text, options: how }), watch(mine)]);
+        output.resume();
+        await Promise.all([play(mine, { text, options: how }), watch(mine)]);
         await ended.promise;
       };
       const spoken = await settled(Promise.race([work(), ended.promise]));

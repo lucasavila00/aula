@@ -89,6 +89,19 @@ test("a link to a later paragraph opens with the thumbnail, and a click plays fr
   await expect(large(page)).toBeVisible();
 });
 
+for (const key of ["Space", "k"])
+  test(`the first play with the key ${key} at a later paragraph goes on`, async ({ page }) => {
+    await page.goto(`${VIDEO}?chapterNumber=2&paragraph=1`);
+    await firstScreen(page);
+    const position = () => seek(page).inputValue().then(Number);
+    await expect.poll(position).toBeGreaterThan(1);
+    const linked = await position();
+    await page.keyboard.press(key);
+    await plays(page, "2");
+    await expect.poll(position).toBeGreaterThan(linked + 1);
+    await expect(main(page)).toHaveAttribute("data-playback", "playing");
+  });
+
 test("when the browser refuses a start with no click, the large play button shows, and a click plays", async ({
   page,
 }) => {

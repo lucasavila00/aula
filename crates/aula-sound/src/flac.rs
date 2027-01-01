@@ -248,3 +248,67 @@ pub fn piece(samples: &[f32], start: u64) -> Vec<u8> {
     let size = moof(0).len() as u32;
     [moof(size + 8), mp4(b"mdat", &[&frames])].concat()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The content of the last box `name` of `file`.
+    fn content<'a>(file: &'a [u8], name: &[u8; 4]) -> &'a [u8] {
+        let at = file.windows(4).rposition(|bytes| bytes == name).expect("the box is there");
+        &file[at + 4..]
+    }
+
+    /// The samples that another decoder reads from the piece of `samples`. It checks the sums of each frame.
+    fn decoded(samples: &[f32], start: u64) -> Vec<i32> {
+        let header = header();
+        // The box `dfLa` has its version, then the block of FLAC that describes the sound: 4 bytes and 34 bytes.
+        let info = &content(&header, b"dfLa")[4..42];
+        let piece = piece(samples, start);
+        let file = [b"fLaC", info, content(&piece, b"mdat")].concat();
+        let mut reader = claxon::FlacReader::new(&file[..]).expect("the decoder takes the header");
+        reader.samples().map(|sample| sample.expect("the decoder takes each frame")).collect()
+    }
+
+    /// Noise from -`peak` to `peak`.
+    fn noise(length: usize, peak: f32) -> Vec<f32> {
+        let mut seed = 1_u32;
+        std::iter::repeat_with(|| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * peak
+        })
+        .take(length)
+        .collect()
+    }
+
+    #[test]
+    fn each_sample_comes_back() {
+        let tone = |length: usize| -> Vec<f32> {
+            (0..length).map(|i| (i as f32 * 0.03).sin() * 0.5).collect()
+        };
+        let sounds = [
+            ("silence", vec![0.0; 10_000]),
+            ("a tone", tone(200_003)),
+            ("quiet noise", noise(20_000, 0.001)),
+            ("loud noise", noise(20_000, 1.0)),
+            ("noise above the loudest sound", noise(20_000, 2.0)),
+            (
+                "steps between the two limits",
+                (0..9_000).map(|i| if i % 2 == 0 { 1.5 } else { -1.5 }).collect(),
+            ),
+            ("one sample", vec![0.25]),
+            ("fewer samples than a frame can have", noise(SHORTEST - 1, 1.0)),
+            ("a short last frame", noise(BLOCK + SHORTEST - 1, 1.0)),
+            ("a last frame that is just long enough", noise(BLOCK + SHORTEST, 1.0)),
+        ];
+        for (name, samples) in sounds {
+            let steps: Vec<i32> = samples
+                .iter()
+                .map(|sample| (sample * STEPS).round().clamp(-STEPS, STEPS - 1.0) as i32)
+                .collect();
+            for start in [0, 100, 5_000_000_000] {
+                assert!(decoded(&samples, start) == steps, "{name}, from sample {start}");
+            }
+        }
+    }
+}

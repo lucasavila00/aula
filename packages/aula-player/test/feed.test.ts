@@ -10,8 +10,8 @@ import { bytesOf, fakeSound } from "./fixtures/sound.ts";
 function keptAudio(): { audio: SoundOutput; sent: ToOutput[] } {
   const sent: ToOutput[] = [];
   const audio: SoundOutput = {
-    resume: () => Promise.resolve(),
-    loaded: () => Promise.resolve(),
+    resume: () => undefined,
+    failed: new Promise(() => undefined),
     close: () => undefined,
     changed: () => undefined,
     check: () => undefined,

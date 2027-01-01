@@ -12,14 +12,16 @@ import type { FromTextVoice, ToTextVoice } from "../src/text-voice-worker.ts";
 /** Lets the promises that can go on do so. */
 const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-/** A voice whose worker and output do what the test says. */
-async function fakeVoice() {
+/** A voice whose worker and output do what the test says. `broken` is an error of the output before the voice loads. */
+async function fakeVoice(broken: Error | null | undefined) {
   const asked: ToTextVoice[] = [];
   const sent: ToOutput[] = [];
   /** What gives the page a message of each worker, in the order of their start. */
   const workers: ((message: FromTextVoice | FromAnyWorker) => void)[] = [];
   const ended = new Set<number>();
   let closed = 0;
+  const failed = Promise.withResolvers<never>();
+  if (broken) failed.reject(broken);
   const answer = (message: FromTextVoice | FromAnyWorker, worker: number): void => workers[worker]?.(message);
   let hear: (message: FromOutput) => void = () => undefined;
   let time = 0;
@@ -27,8 +29,8 @@ async function fakeVoice() {
     throw new Error("the voice does not use it");
   };
   const output: SoundOutput = {
-    resume: () => Promise.resolve(),
-    loaded: () => Promise.resolve(),
+    resume: () => undefined,
+    failed: failed.promise,
     close: () => {
       closed++;
     },
@@ -94,6 +96,8 @@ async function fakeVoice() {
       answer(message, worker);
       await flush();
     },
+    /** The browser cannot play the sound. */
+    fail: failed.reject,
     /** The system stops the sound, for example for a call. */
     stopped: () => {
       hear({ kind: "stopped", id: sent.findLast((message) => message.kind === "play")?.id ?? 0 });
@@ -115,7 +119,7 @@ async function fakeVoice() {
 }
 
 test("a text plays after its first sentence, and ends with the sound of its last one", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   let ended = false;
   const spoken = fake.voice.speak("One. Two.").then(() => {
     ended = true;
@@ -139,7 +143,7 @@ test("a text plays after its first sentence, and ends with the sound of its last
 });
 
 test("a new text and a stop end the one before, and the voice makes no more of its sentences", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const first = fake.voice.speak("One. Two. Three.");
   await fake.speech(100, 3);
   const second = fake.voice.speak("Four. Five.");
@@ -163,7 +167,7 @@ test("a new text and a stop end the one before, and the voice makes no more of i
 });
 
 test("an error of a text goes to its call, and the voice speaks the next text", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const refused = settled(fake.voice.audio(""));
   await fake.answer({ kind: "refused", message: "error: the text has no words" }, 0);
   expect(await refused).toMatchObject({ left: { message: "error: the text has no words" } });
@@ -175,7 +179,7 @@ test("an error of a text goes to its call, and the voice speaks the next text", 
 });
 
 test("a closed voice frees its worker and its output, and each call says why it does not speak", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const spoken = fake.voice.speak("One. Two.");
   const sound = settled(fake.voice.audio("Three."));
   fake.voice.close();
@@ -186,7 +190,7 @@ test("a closed voice frees its worker and its output, and each call says why it 
 });
 
 test("the page starts a worker for each thread of the voice, and an error of one of them stops the voice", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const memory = new WebAssembly.Memory({ initial: 1 });
   const module = new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
   const thread = { kind: "thread", thread: { module, memory, id: 1, work: 8 } } as const;
@@ -201,7 +205,7 @@ test("the page starts a worker for each thread of the voice, and an error of one
 });
 
 test("a sound that the system stops ends the text", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const spoken = fake.voice.speak("One. Two.");
   await fake.speech(100, 2);
   fake.stopped();
@@ -209,8 +213,21 @@ test("a sound that the system stops ends the text", async () => {
   expect(fake.sent.at(-1)?.kind).toBe("pause");
 });
 
+test("an error of the sound is the error of the text, and of each text after it", async () => {
+  const fake = await fakeVoice(null);
+  const spoken = settled(fake.voice.speak("One. Two."));
+  await fake.speech(100, 2);
+  fake.fail(new Error("no device"));
+  expect(await spoken).toMatchObject({ left: { message: "no device" } });
+  expect(fake.sent.at(-1)?.kind).toBe("pause");
+  await expect(fake.voice.speak("Three.")).rejects.toThrow("no device");
+  // Vitest fails on an error that nothing takes: here, while the voice loads.
+  const late = await fakeVoice(new Error("no MediaSource"));
+  await expect(late.voice.speak("One.")).rejects.toThrow("no MediaSource");
+});
+
 test("a long text has some seconds of speech ready, and the output drops the sentences that played", async () => {
-  const fake = await fakeVoice();
+  const fake = await fakeVoice(null);
   const spoken = fake.voice.speak("One. Two. Three. Four.");
   await fake.speech(12 * 48_000, 4);
   await fake.speech(12 * 48_000, 4);

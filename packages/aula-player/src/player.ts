@@ -430,11 +430,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
    * while an earlier start waits: a browser starts the clock only in a click, and keeps a start
-   * out of a click pending. A failure is not caught: it goes up to
-   * the page's error handler. */
+   * out of a click pending. */
   const wake = (): void => {
     if (capabilities.audio.running()) return;
-    void capabilities.audio.resume();
+    capabilities.audio.resume();
   };
 
   /** Sends `event` to the state, then runs the effects of the change. */
