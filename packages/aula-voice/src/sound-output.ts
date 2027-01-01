@@ -108,8 +108,8 @@ export interface SoundOutput {
 
 /** The samples in a second of each sound. */
 export const SOUND_RATE = 48_000;
-/** The type of the pieces. */
-const TYPE = 'audio/mp4; codecs="flac"';
+/** The type of the pieces, with the registered name of the codec: Safari refuses `flac` (#4229). */
+const TYPE = 'audio/mp4; codecs="fLaC"';
 /** The seconds after the place that the element gets. */
 const AHEAD = 30;
 /** The seconds before the place, and after it, that the element keeps: what is out of them goes. */
