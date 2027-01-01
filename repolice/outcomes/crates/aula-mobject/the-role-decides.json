@@ -1,0 +1,12 @@
+[
+  {
+    "file": "src/looping.rs",
+    "code": "    pub round: Box<dyn Any>,",
+    "rule": "A thing that `## What it refuses` names, and that the package has.",
+    "status": {
+      "proven": {
+        "issue": 4241
+      }
+    }
+  }
+]

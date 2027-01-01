@@ -35,7 +35,6 @@
 //! | `camera_frame`, `camera_effect`, `zoomed` | The camera: what the screen shows, its light and its focus, and its zoomed view |
 //! | `defaults`, `limits`, and the sizes of the frame at the root of the crate | The sizes of Manim, the limits of an object, and the frame with the bands of the notice and of the captions |
 //! | `random` | The random numbers from a seed, so each run gives the same ones |
-//! | `ids` | Maps and sets by the number of a node, with a hash that is fast for such a number |
 //!
 //! # What it does not do
 //!
@@ -59,7 +58,6 @@ pub mod fonts;
 pub mod geometry;
 pub mod graph;
 pub mod graphing;
-pub mod ids;
 pub mod implicit;
 pub mod limits;
 pub mod looping;
