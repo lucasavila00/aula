@@ -12,6 +12,7 @@
 // - no Rust file of a crate names a file of another crate or package by its path: `include_str!`, `#[path]`, a text with
 //   `..`, or a `.join` of a top folder. A crate gets a file of another one from that crate. A file in no package (`target/`,
 //   `deploy/`) is free. The check does not see a path that the code puts together from parts;
+// - one crate only exports a type with a given name (../rust-types.ts);
 // - `env!("AULA_FIXTURES")` (.cargo/config.toml) is a use of `fixtures`, and only a test of a crate can have it;
 // - aula's host is in one place (ADR 38): only its constant, the links to the website and the settings name it, and only
 //   the manifest and the registry files name its files;
@@ -40,6 +41,7 @@ import { ENGINE_WIT, HOSTED_LIST } from "aula-engine/built-files";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 
 import { IMPORTS } from "../imports.ts";
+import { exportedTypes } from "../rust-types.ts";
 import { AULA_CLOUD, SEPARATE } from "../separate.ts";
 import { BY_NAME, edges, folderOf, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
@@ -420,6 +422,65 @@ test("no Rust file names a file of another crate or package by its path", () => 
     bad,
     'A crate gets a file of another one from that crate: a `pub const` or a module behind its feature `test-support`. A test finds the fixture videos with `env!("AULA_FIXTURES")`.',
   ).toEqual([]);
+});
+
+/** An error for each name of a type that more than one crate exports. */
+function sharedNames(files: ReadonlyMap<string, string>, crates: readonly string[]): string[] {
+  const owners = new Map<string, { crate: string; at: string }[]>();
+  for (const [crate, types] of exportedTypes(files, crates))
+    for (const [name, at] of types) owners.set(name, [...(owners.get(name) ?? []), { crate, at }]);
+  return [...owners]
+    .filter(([, all]) => all.length > 1)
+    .map(
+      ([name, all]) =>
+        `${all.map(({ crate, at }) => `${crate} (${at})`).join(" and ")} export a type with the name ${name}. If they are the same thing, keep it in one crate, and the other one imports it. If they are different things, give each one a name that says what it is, such as LogLine and ScriptLine. If one is a "pub use" of the other, delete it: the caller imports the type from its crate.`,
+    );
+}
+
+test("one crate only exports a type with a given name", () => {
+  expect(sharedNames(RUST, [...CRATES.keys()])).toEqual([]);
+});
+
+test("the check of the names sees each type that another crate can reach", () => {
+  const own = [...(exportedTypes(RUST, [...CRATES.keys()]).get("crates/aula-cloud-rules") ?? [])].map(([name]) => name);
+  // From a `pub mod`, a `pub use` of a private module, and a `macro_rules!`.
+  expect(own).toEqual(expect.arrayContaining(["CommitId", "ChangesOf", "Right"]));
+  const library = [
+    "mod log;",
+    "pub mod deep { pub mod er { pub type Alias = [u8; 2]; } }",
+    "pub use log::{Line, inner::{self, Kind as LogKind}};",
+    'pub const TEXT: &str = r#"pub struct InText;"#; // pub struct InComment;',
+    "data! { #[derive(Debug)] pub struct InMacro<T> { pub items: Vec<T> } }",
+    "pub(crate) struct Inside;",
+    "#[cfg(test)]",
+    "mod tests { pub struct InTests; }",
+    "pub trait Last {}",
+  ];
+  const files = new Map([
+    ["crates/one/src/lib.rs", library.join("\n")],
+    ["crates/one/src/log.rs", "pub mod inner;\npub struct Line { n: u8 }\npub struct Hidden;"],
+    ["crates/one/src/log/inner.rs", "pub enum Kind { A }"],
+    ["crates/two/src/lib.rs", "pub use one::Line;\npub use std::path::Path;\npub union Kind { a: u8 }"],
+  ]);
+  const types = exportedTypes(files, ["crates/one", "crates/two"]);
+  expect(types.get("crates/one")).toEqual(
+    new Map([
+      ["Alias", "crates/one/src/lib.rs:2"],
+      ["InMacro", "crates/one/src/lib.rs:5"],
+      ["Kind", "crates/one/src/log/inner.rs:1"],
+      ["Last", "crates/one/src/lib.rs:9"],
+      ["Line", "crates/one/src/log.rs:2"],
+      ["LogKind", "crates/one/src/log/inner.rs:1"],
+    ]),
+  );
+  const errors = sharedNames(files, ["crates/one", "crates/two"]);
+  expect(errors).toHaveLength(2);
+  expect(errors[1]).toContain(
+    "crates/one (crates/one/src/log/inner.rs:1) and crates/two (crates/two/src/lib.rs:3) export a type with the name Kind.",
+  );
+  expect(errors[0]).toContain(
+    "crates/one (crates/one/src/log.rs:2) and crates/two (crates/two/src/lib.rs:1) export a type with the name Line.",
+  );
 });
 
 test("only the tests of a crate use AULA_FIXTURES", () => {
