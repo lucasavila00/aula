@@ -7,6 +7,7 @@ import { readPageMessage, readPlayerMessage, readStart } from "../src/index.ts";
 const start = {
   app: "https://videos.example",
   files: "https://videos.example/s/abcd/first-week/",
+  language: "pt-BR",
   player: {
     localId: "first-week",
     title: "The first week",
