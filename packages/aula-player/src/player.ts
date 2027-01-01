@@ -80,15 +80,12 @@
 // new speed (`refresh`).
 //
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
-// plays with Web Audio and the picture on a canvas, so the system does not know that a video
+// plays its sound with an audio element and the picture on a canvas, so the system does not know that a video
 // plays, and it can dim or lock the screen.
 //
-// The browser can stop the audio clock (a page in the background, a call). When the clock stops
-// while playback is wanted, the player freezes at the position and asks the browser to start
-// again, and it plays when the clock runs (a return to the tab can continue with no click when
-// the browser allows it). Each play, and each click on the controls while it plays, also starts
-// the clock again. A clock that does not start is an error: it goes up to the page's error
-// handler.
+// The browser starts the sound only in a click. Until then the player is `held`, and each play and each click on the controls
+// asks the browser again. When the browser or the system stops the sound (a media key, a call), the player pauses, as after a
+// click on pause. A sound that does not start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
 

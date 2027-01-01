@@ -21,8 +21,7 @@
 //   position is too short to play (no timeline yet, a chapter whose scene is not loaded, or sound that is not made):
 //   shorter than `BUFFER`. It has the reason of its wait (`WaitReason`). The page shows the loading
 //   indicator with that reason when the wait is longer than `DELAY`.
-// - `held`: the viewer wants playback, and the browser holds the audio clock (a page in the
-//   background, or no click yet). A click or the browser starts the clock again. The page shows the
+// - `held`: the viewer wants playback, and the browser does not let the page play (no click yet). A click starts it. The page shows the
 //   large play button: the video stands still, so it must not look as if it plays.
 // - `playing`: the sound plays from video second `at`; the position is the position of the
 //   sound (`Facts.played`).
