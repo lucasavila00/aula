@@ -1,5 +1,5 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
   "package": "d8da69ac590e15dfc769f8086ce31b3f7a79a8e9",
   "places": [
     {
@@ -57,6 +57,34 @@
       "code": "    if mp3_frame(b, at + first.length).is_none() && at + first.length + 128 < b.len() {",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
       "reason": "Uses the presence of a second frame pattern to guess whether the file is an MP3 and returns None otherwise."
+    },
+    {
+      "file": "src/picture.rs",
+      "line": 87,
+      "code": "        if matches!(kind, b\"acTL\" | b\"fcTL\" | b\"fdAT\") {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An animated PNG made by the author is silently converted into a still by dropping its animation chunks, with no error or notice to the author."
+    },
+    {
+      "file": "src/picture.rs",
+      "line": 104,
+      "code": "            out.extend_from_slice(part);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The picture bytes returned to the engine are rebuilt without the animation chunks, silently changing the file the author supplied."
+    },
+    {
+      "file": "src/picture.rs",
+      "line": 278,
+      "code": "    if node.tag_name().namespace().is_some_and(|namespace| namespace != SVG) {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "Elements outside the SVG namespace are silently treated as not refused because resvg also draws them, guessing how the author's file should be interpreted."
+    },
+    {
+      "file": "src/picture.rs",
+      "line": 152,
+      "code": "            orientation = exif_orientation(&b[at + 4..end]).unwrap_or(1);",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "When the EXIF data cannot be read, the code assumes orientation 1 (upright) instead of refusing, guessing how the author's JPEG is meant to be shown."
     }
   ]
 }

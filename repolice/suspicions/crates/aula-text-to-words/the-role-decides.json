@@ -1,5 +1,13 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "35778e5f8cac003d228b946c569ef51ccd62e298",
-  "places": []
+  "package": "da564b74b5866bc819e776e06140130d6d63fca0",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 226,
+      "code": "pub enum Language {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This public type has the same three languages as NarrationLanguage in aula-contract, so the package exports a type and a language list that another package already has."
+    }
+  ]
 }

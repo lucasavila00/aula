@@ -1,5 +1,5 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
   "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
   "places": [
     {
@@ -99,6 +99,146 @@
       "code": "        layers.push(&rest);",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
       "reason": "Vertices that the author's partitions do not mention are silently added as another layer, completing the layout setting without an error."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 149,
+      "code": "        error(format!(\"the colour {value:?} is not a hex colour\"), Some(\"write it as #RRGGBB\"))",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The colour error tells the author only one hex form, while the channels parser accepts 3, 4, 6 and 8 digits with # or 0x prefixes."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 207,
+      "code": "                _ => return Err(error(format!(\"unknown entity &{entity};\"), None)),",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "An unknown entity has no hint and the error names none of the entities that the author can write (&lt; &gt; &amp; &quot; &apos;)."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 215,
+      "code": "            Some(0) => 1,",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "When a < or & does not start a complete tag or entity, this branch treats the character as literal text by pattern instead of an error, so a malformed tag or entity is silently given the literal meaning."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 232,
+      "code": "                let from = color(attr(a, \"from\").unwrap_or(\"\"))?;",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "A missing from attribute becomes the empty string and produces a colour error that does not say the attribute is missing."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 233,
+      "code": "                let to = color(attr(a, \"to\").unwrap_or(\"\"))?;",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "A missing to attribute becomes the empty string and produces a colour error that does not say the attribute is missing."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 297,
+      "code": "    let line = content.replace('\\n', \" \");",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Every newline in the content of a formula text part is changed to a space without an error or note."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 340,
+      "code": "            starts[(if x < 0 { n + x } else { x }).clamp(0, n) as usize]",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A slice index outside the text is clamped into the text without an error, changing the range the author wrote."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 343,
+      "code": "        return if start < end { vec![(start, end)] } else { vec![] };",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "A reversed slice range (start >= end) silently selects no characters instead of reporting an error, so the author does not see the choice."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 83,
+      "code": "                _ => cell[0],",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "An unknown or missing column alignment character silently falls back to the cell alignment, so the author never sees that the written alignment was ignored."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 89,
+      "code": "                _ => cell[1],",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "An unknown or missing row alignment character silently falls back to the cell alignment, so the author never sees that the written alignment was ignored."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 136,
+      "code": "    let drop_first = all.first().is_some_and(|m| !m.has_points() && length(m) == 0);",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An empty first entry is detected and the next line removes it from the table's elements group without any error, even when it is an author entry rather than a generated corner."
+    },
+    {
+      "file": "src/graph.rs",
+      "line": 382,
+      "code": "    let rest: Vec<usize> = (0..n).filter(|v| !partitions.iter().any(|p| p.contains(v))).collect();",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Vertices that are in no partition are collected and appended as an extra layer, completing the author's partitions instead of reporting the missing placement."
+    },
+    {
+      "file": "src/graph.rs",
+      "line": 148,
+      "code": "            pos.set(",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "A vertex listed in more than one partition is placed again by the last partition without an error, silently resolving the conflicting placement."
+    },
+    {
+      "file": "src/graph.rs",
+      "line": 127,
+      "code": "    placed.points().ok_or_else(|| \"the layout gives no position to a vertex\".to_string())",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "When a layout such as shell leaves a vertex unplaced, the error only says a vertex has no position and does not say which vertex or what input is missing."
+    },
+    {
+      "file": "src/anim.rs",
+      "line": 1671,
+      "code": "        if let (Some(i), Some(j)) = (i, j) {",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A key_map pair whose source or target key is absent is skipped without an error, silently dropping the author's pairing."
+    },
+    {
+      "file": "src/anim.rs",
+      "line": 1707,
+      "code": "        Mismatches::FadeTransform if both => {",
+      "rule": "- A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When FadeTransform has no unmatched part on one side, this guarded branch falls through to the generic fade branch instead of an error, so the author's chosen mismatch behavior is silently changed."
+    },
+    {
+      "file": "src/mobject.rs",
+      "line": 1711,
+      "code": "            _ => Err(format!(\"{name}Alignments has an unknown character {:?}\", ch.to_string())),",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The unknown alignment character error does not give the characters the author can write (u, c, d for rows and l, c, r for columns)."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 195,
+      "code": "            _ => return Err(format!(\"the command {:?} is not supported\", c as char)),",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The unsupported SVG command error does not give the commands the author can write (M L H V C S Q T Z)."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 203,
+      "code": "    subpaths.retain(|s| !s.curves.is_empty());",
+      "rule": "- Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "Subpaths with no curves, such as a path that only moves, are removed silently instead of kept or reported."
+    },
+    {
+      "file": "src/shapes.rs",
+      "line": 1083,
+      "code": "                return Err(format!(\"density {density} does not fit {n} points\"));",
+      "rule": "- An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The density error says the value does not fit the points but does not give the valid range (above 0 and below n/2)."
     }
   ]
 }

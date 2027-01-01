@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "0987949b6aa8bf8ecad0383ae16fc6a52fa99d86",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "f61c74bf3b4130bcba225519c8fdecda2e70bcce",
   "places": [
     {
       "file": "src/chapter.rs",
@@ -29,6 +29,20 @@
       "code": "            && let Some(end) = chars[i + 1..].iter().position(|&n| n == '$')",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
       "reason": "A math span is inferred by searching for the next dollar sign as a pattern match, choosing the author's meaning from the text rather than refusing the ambiguous form."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 1779,
+      "code": "            && next.is_some_and(|n| !n.is_whitespace() && !n.is_ascii_digit() && n != '$')",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "latex_in decides with a pattern on the following character that a `$` followed by a digit or a space is prose and not math, so the author's meaning of a dollar sign is guessed instead of reported."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 809,
+      "code": "        } else if let Some(found) = latex_in(text) {",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "The choice of whether say text holds LaTeX is only recorded as a problem (a note) after the heuristic works it out, and when latex_in returns None the author sees nothing at all."
     }
   ]
 }

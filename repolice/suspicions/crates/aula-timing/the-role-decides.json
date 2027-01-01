@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "971d0a258752608af2ff9f6ef18a5808783c244f",
+  "package": "fc141007a67b0816c9a3b358997cec5cd7916825",
   "places": [
     {
       "file": "src/text.rs",
@@ -36,6 +36,13 @@
       "code": "pub enum EmbedKind {",
       "rule": "A type, a list or a rule that another package has too.",
       "reason": "aula-contract has ClipKind with the same Video and Sound variants and the same lowercase serde form, so the kind of a clip is defined in two packages."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 39,
+      "code": "    pub fn plain(text: &str) -> SayPart {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only tests, benches and doc examples call this constructor; no code of the product uses it. Its sibling `Say::plain` is behind `cfg(test)` and `test-support`, but this export is always public."
     }
   ]
 }

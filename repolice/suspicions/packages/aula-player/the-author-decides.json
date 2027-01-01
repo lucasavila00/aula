@@ -1,5 +1,20 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "7c2b595f34ded3120c16efc6e85790f8fd7d3f71",
-  "places": []
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "a643b0eaff56c463954d835e95ea59ca54c36afb",
+  "places": [
+    {
+      "file": "src/ui-catalog/index.ts",
+      "line": 72,
+      "code": "  const base = language.split(\"-\")[0] ?? \"\";",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The author's declared language tag is reduced to its base subtag and looked up in the list of catalogs, guessing another language than the one written."
+    },
+    {
+      "file": "src/ui-catalog/index.ts",
+      "line": 76,
+      "code": "  return \"en\";",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An unregistered language of the project silently becomes English with no error, instead of refusing the tag or giving the languages the author can write."
+    }
+  ]
 }

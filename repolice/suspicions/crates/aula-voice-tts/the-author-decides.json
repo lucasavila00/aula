@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "711eff1a12e119adc1f57e44ba022c4b46bd6023",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "8840339a13a005f960cfc1e4ad62cbd427e53b7d",
   "places": [
     {
       "file": "src/tokens.rs",
