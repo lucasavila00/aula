@@ -27,6 +27,7 @@ use super::client::is_loopback;
 use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
+use crate::person_settings::language_of_browser;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter};
@@ -318,7 +319,7 @@ async fn signed_in(
     )
     .execute(&mut *change)
     .await?;
-    let id = started.write(server, &mut change, None).await?;
+    let id = started.write(server, &mut change, None, language_of_browser(headers)).await?;
     sqlx::query!(
         "INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_ends)
            VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7::BIGINT))",

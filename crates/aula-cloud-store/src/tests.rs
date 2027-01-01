@@ -480,6 +480,29 @@ async fn the_migration_keeps_the_people_who_joined_with_an_invitation() {
     assert_eq!(sqlx::query_scalar::<_, i64>(members).fetch_one(&database).await.unwrap(), 4);
 }
 
+/// Each person keeps their code mode, and has English.
+#[tokio::test]
+async fn the_migration_gives_each_person_their_settings() {
+    let databases = Databases::new().await;
+    let url = databases.url("062");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(18, &mut old).await.unwrap();
+    let rows = "
+        INSERT INTO people (id, email, code_mode) VALUES
+          ('ana', 'ana@example.com', TRUE), ('bruno', 'bruno@example.com', FALSE);
+    ";
+    sqlx::raw_sql(rows).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let settings = "SELECT person, language, code_mode FROM person_settings ORDER BY person";
+    let settings: Vec<(String, String, bool)> =
+        sqlx::query_as(settings).fetch_all(&database).await.unwrap();
+    let settings: Vec<_> =
+        settings.iter().map(|(person, language, on)| (&**person, &**language, *on)).collect();
+    assert_eq!(settings, [("ana", "en", true), ("bruno", "en", false)]);
+}
+
 /// The values of the migration: those of the example files of the release before.
 #[tokio::test]
 async fn an_install_starts_with_the_settings_of_the_migration() {

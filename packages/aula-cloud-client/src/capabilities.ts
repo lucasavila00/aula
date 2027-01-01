@@ -33,11 +33,12 @@ export type CalendarCapability = Capability<"calendar", Calendar>;
 export type TimerCapability = Capability<"timer", Timer>;
 
 /** What each page uses. */
-export type CloudShellCapability =
-  | CloudInertiaCapability
-  | ClipboardCapability
-  | AppearanceCapability
-  | TextsCapability;
+export type CloudShellCapability = CloudInertiaCapability | ClipboardCapability | TextsCapability;
 
 /** The bag of the web app. */
-export type CloudAppCapability = CloudShellCapability | FetchCapability | CalendarCapability | TimerCapability;
+export type CloudAppCapability =
+  | CloudShellCapability
+  | AppearanceCapability
+  | FetchCapability
+  | CalendarCapability
+  | TimerCapability;

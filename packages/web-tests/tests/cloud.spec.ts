@@ -2059,30 +2059,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
 
     await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
-    // The profile menu shows who is signed in, with code mode off. The arrow keys move between
+    // The profile menu shows who is signed in. The arrow keys move between
     // its items, and Escape closes it and gives the focus back to its button.
     const profile = page.getByRole("button", { name: "alice@example.com" });
     await profile.focus();
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "Profile" });
     await expect(menu).toContainText("alice@example.com");
-    const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
-    await expect(codeMode).toHaveAttribute("aria-checked", "false");
     // Alice is the install admin.
     const panel = menu.getByRole("menuitem", { name: "Install Admin Panel" });
+    const settings = menu.getByRole("menuitem", { name: "Settings", exact: true });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
-    // The choices of the appearance are the first items.
-    for (const name of ["Automatic", "Light", "Dark"]) {
-      await expect(menu.getByRole("menuitemradio", { name, exact: true })).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-    }
-    await expect(codeMode).toBeFocused();
+    await expect(settings).toBeFocused();
     for (const item of [panel, about, signOut]) {
       await page.keyboard.press("ArrowDown");
       await expect(item).toBeFocused();
     }
-    for (const item of [about, panel, codeMode]) {
+    for (const item of [about, panel, settings]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }
@@ -2106,13 +2100,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(profile).toBeFocused();
     await profile.click();
 
-    // Turning it on saves the preference, and an Inertia visit gives the page its new props with
-    // the menu open: the code diff is there, and the document did not load again.
+    // Code mode is in Settings. Back shows the draft with its code diff, and the document did not load again.
     const loaded = loads;
+    await settings.click();
+    await page.waitForURL(`${APP}/-/settings`);
+    const codeMode = page.getByRole("switch", { name: "Code mode" });
+    await expect(codeMode).not.toBeChecked();
     await codeMode.click();
+    await expect(codeMode).toBeChecked();
+    await expect(codeMode).not.toHaveAttribute("aria-readonly", "true");
+    await page.goBack();
+    await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code changes" })).toBeVisible();
-    await expect(codeMode).toHaveAttribute("aria-checked", "true");
-    await page.keyboard.press("Escape");
     await expect(page.getByRole("tab", { name: "Runs Code mode", exact: true })).toBeVisible();
 
     // The pages of the project now have the tabs Runs and Code too. The links of the top bar

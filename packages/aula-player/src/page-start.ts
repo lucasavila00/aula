@@ -14,7 +14,8 @@ export type PageVideo = Pick<Start, "files" | "player">;
 
 /** The start of a page. */
 export interface PageStart {
-  /** The language of the text of the page (#1459). */
+  /** The language of the controls of the page (#1459): that of the person on the page of a host, and that of the project on
+   * a static site. */
   readonly language: NarrationLanguage;
   /** The absolute URL of the root of a static site. Null: the page of a host. */
   readonly root: string | null | undefined;
@@ -44,8 +45,8 @@ export function startIn(text: string): Start {
 }
 
 /** The start of the page of a host: the video that it opens with. */
-export const hostedPage = ({ files, player }: Start): PageStart => ({
-  language: player.language,
+export const hostedPage = ({ language, files, player }: Start): PageStart => ({
+  language,
   root: null,
   videos: new Map([[player.localId, { files, player }]]),
   live: null,

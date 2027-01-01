@@ -1,5 +1,4 @@
-// The profile menu of the top bar (Kumo's DropdownMenu), in both states of its check item: who is signed in, the
-// Appearance, Code mode, About and Sign out. About opens its dialog, with the commit of the build.
+// The profile menu of the top bar (Kumo's DropdownMenu): who is signed in, Settings, About and Sign out. About opens its dialog, with the commit of the build.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -11,7 +10,6 @@ import { barOf } from "../happy-path/roles.ts";
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
-  org: "acme",
   up: { project: null, href: "/acme", level: null },
   draft: null,
   user: "alice@acme.test",
@@ -35,7 +33,6 @@ const meta = {
     capabilities: storyCapabilities,
     data,
     onSignOut: () => undefined,
-    onCodeModeChange: () => undefined,
     onCopy: async () => undefined,
   },
 } satisfies Meta<typeof TopBar>;
@@ -44,16 +41,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const CodeModeOff: Story = {
-  args: { data: { ...data, codeMode: false } },
-  play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
-    button?.click();
-  },
-};
-
-export const CodeModeOn: Story = {
-  args: { data: { ...data, codeMode: true } },
+export const Open: Story = {
   play: async ({ canvasElement }) => {
     const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
     button?.click();
@@ -62,7 +50,7 @@ export const CodeModeOn: Story = {
 
 /** With the link to the Install Admin Panel. */
 export const InstallAdmin: Story = {
-  ...CodeModeOff,
+  ...Open,
   args: { data: { ...data, installAdmin: true } },
 };
 

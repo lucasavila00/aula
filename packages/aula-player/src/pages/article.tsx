@@ -67,6 +67,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
     { compare: shallow },
   );
   const asMarkdown = useSelector(shell.ui.state, (state) => showsMarkdown(state, video));
+  const language = useSelector(shell.ui.state, (state) => state.video?.theme?.language);
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
   // same state of the video (`VideoState`), and the chosen video is this one.
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
@@ -84,12 +85,13 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
         {asMarkdown ? (
           <pre
             ref={settled}
+            lang={language == null ? undefined : language}
             className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap"
           >
             {markdown}
           </pre>
         ) : (
-          <div key={video} ref={paints} className={ARTICLE_TEXT}>
+          <div key={video} ref={paints} lang={language == null ? undefined : language} className={ARTICLE_TEXT}>
             {notice == null ? null : (
               // A print has no backgrounds: there, a line shows the box.
               <Banner variant="secondary" size="sm" className="notice mb-6 print:border print:border-kumo-line">

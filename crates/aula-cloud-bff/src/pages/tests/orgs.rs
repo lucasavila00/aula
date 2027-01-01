@@ -254,7 +254,7 @@ const PANEL: [[&str; 2]; 2] = [
 ];
 /// The rows of no organization. A new row here is a link that says nothing of an organization, so the test below does not ask for
 /// it: ADR 77 says why it has none.
-const OF_NO_ORG: [Name; 21] = [
+const OF_NO_ORG: [Name; 24] = [
     Name::ORGS,
     Name::CREATE_ORG,
     Name::SIGN_OUT,
@@ -276,6 +276,9 @@ const OF_NO_ORG: [Name; 21] = [
     Name::INSTALL_ACTIVITY,
     Name::SAVE_INSTALL_SETTINGS,
     Name::SET_OWNER,
+    Name::PERSON_SETTINGS,
+    Name::SET_LANGUAGE,
+    Name::SET_CODE_MODE,
 ];
 
 #[tokio::test(flavor = "multi_thread")]
@@ -425,7 +428,6 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("run/retry", of_run.clone()),
         ("run/stop", of_run.clone()),
         ("run/move-to-top", of_run),
-        ("code-mode", json!({ "codeMode": true, "back": back })),
         (
             "project/rename",
             json!({ "address": "finance", "name": "A", "newAddress": "a", "back": back }),

@@ -50,6 +50,10 @@ aula_inertia::routes! {
     }
 
     scope who: SignedIn, cache: Nobody {
+        // The settings of the person who asks. No path names another person.
+        page "/-/settings" => PERSON_SETTINGS() -> PersonSettingsProps;
+        action "/-/settings/actions/language" => SET_LANGUAGE(body: SetLanguage);
+        action "/-/settings/actions/code-mode" => SET_CODE_MODE(body: SetCodeMode);
         action "/actions/org/create" => CREATE_ORG(body: CreateOrg);
         action "/actions/sign-out" => SIGN_OUT(body: SignOut);
     }
@@ -140,7 +144,6 @@ aula_inertia::routes! {
         action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
         action "/{org}/actions/comment/write" => WRITE_COMMENT(path: OrgPath, body: WriteComment);
         action "/{org}/actions/comment/answer" => ANSWER_COMMENT(path: OrgPath, body: AnswerComment);
-        action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
         action "/{org}/actions/org/leave" => LEAVE_ORG(path: OrgPath, body: LeaveOrg);
     }
 

@@ -673,7 +673,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         "localId": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
         "times": video["times"], "thumbnail": video["thumbnail"],
     });
-    assert_eq!(start, json!({ "app": app, "files": page, "player": player }));
+    assert_eq!(start, json!({ "app": app, "files": page, "language": "en", "player": player }));
     let data = format!("{page}{name}");
     assert_eq!(install.get(&data, &[]).await.0, StatusCode::FORBIDDEN);
     let (status, headers, body) = install.get(&data, &cookie).await;
@@ -1280,7 +1280,7 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let project = install.props("/acme/projects/finance/runs").await;
     let last = &project["queue"]["runs"][2]["run"];
     assert_eq!(json!([last["run"], last["place"], count(&project["runs"])]), json!([three, 2, 0]));
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let draft = install.props("/acme/projects/finance/drafts/draft").await;
     assert_eq!(draft["newest"]["check"]["detail"]["place"], 2);
 

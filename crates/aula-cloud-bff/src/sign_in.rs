@@ -8,6 +8,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use aula_cloud_store::people::PersonId;
+use aula_contract::NarrationLanguage;
+use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::answer::Failure;
@@ -27,6 +29,8 @@ pub struct Person {
     pub id: PersonId,
     /// In lower case.
     pub email: String,
+    /// The language of the controls of the player.
+    pub language: NarrationLanguage,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
 }
@@ -156,10 +160,12 @@ impl Server {
         id: i64,
     ) -> Result<Option<Row>, Failure> {
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, code_mode, upstream,
+            r#"SELECT people.id AS "person: PersonId", subject, email, upstream, code_mode,
+                 to_jsonb(language) AS "language!: Json<NarrationLanguage>",
                  EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!",
                  CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown
-               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person
+               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = identities.person
+                 JOIN person_settings ON person_settings.person = people.id
                WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'"#,
             id,
             self.config.oidc_issuer_url,
@@ -171,6 +177,7 @@ impl Server {
                 sign_in: id,
                 id: row.person,
                 email: row.email,
+                language: row.language.0,
                 code_mode: row.code_mode,
             },
             subject: row.subject,
@@ -231,12 +238,13 @@ async fn end(database: impl PgExecutor<'_>, id: i64) -> Result<(), Failure> {
 
 impl Started {
     /// Writes the row, and those of the person: the id of the sign-in. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
-    /// that nobody uses.
+    /// that nobody uses. `language` is that of the browser: the first sign-in of the person keeps it in their settings.
     pub async fn write(
         &self,
         server: &Server,
         database: &mut PgConnection,
         cookie: Option<&str>,
+        language: NarrationLanguage,
     ) -> Result<i64, Failure> {
         sqlx::query!(
             "DELETE FROM sign_ins WHERE confirmed_at <= now() - interval '90 days'
@@ -264,6 +272,13 @@ impl Started {
             self.email,
         )
         .fetch_one(&mut *database)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO person_settings (person, language) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+            person.key(),
+            language.tag(),
+        )
+        .execute(&mut *database)
         .await?;
         server.join_at_sign_in(database, &person).await?;
         let id = sqlx::query_scalar!(

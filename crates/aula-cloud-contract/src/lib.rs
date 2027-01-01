@@ -70,7 +70,9 @@ use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
 };
-use aula_contract::{Dollars, Finding, ListedVideo, Start, VideoPlaylist, Writing};
+use aula_contract::{
+    Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
+};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -450,13 +452,17 @@ pub struct Retry {
     pub back: Option<String>,
 }
 
-/// Turns code mode on or off.
+/// Turns the code mode of the person who sends it on or off.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SetCodeMode {
     pub code_mode: bool,
-    /// The page to show again.
-    pub back: String,
+}
+
+/// Changes the language of the person who sends it.
+#[derive(Deserialize, TS)]
+pub struct SetLanguage {
+    pub language: NarrationLanguage,
 }
 
 /// The action **Sign out**: ends the session in the app and at the issuer. It has no fields.
@@ -483,6 +489,7 @@ components! {
     "Narration": NarrationProps,
     "People": PeopleProps,
     "OrgSettings": OrgSettingsProps,
+    "PersonSettings": PersonSettingsProps,
     "InstallSettings": InstallSettingsProps,
     "InstallOrgs": InstallOrgsProps,
     "InstallPeople": InstallPeopleProps,
@@ -843,8 +850,6 @@ data! {
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
-        /// The address of the organization of the page, or null when the person is not a member of it.
-        pub org: Option<String>,
         /// The way up of the page, or null. It is never `/`: the mark of aula opens that on each page.
         pub up: Option<TopBarUp>,
         /// The draft that a person can review from the page of a video or of a build, or null.
@@ -2221,6 +2226,15 @@ data! {
         /// A UUID.
         pub id: String,
         pub email: String,
+    }
+    /// The page Settings of a person.
+    pub struct PersonSettingsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The language of the controls of the player.
+        pub language: NarrationLanguage,
+        /// Whether the person sees the code of the videos.
+        pub code_mode: bool,
     }
     /// The page Settings of the Install Admin Panel.
     pub struct InstallSettingsProps {

@@ -708,8 +708,8 @@ pub struct WordSounds {
     pub sounds: String,
 }
 
-/// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag
-/// (BCP 47).
+/// A language that aula has: of the text and the narration of a project (the required `language` of its `aula.json`), and of the
+/// controls of the player. The JSON has its tag (BCP 47).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum NarrationLanguage {
@@ -890,6 +890,8 @@ pub struct Start {
     /// The URL of the folder of the files of the video: the name of a file comes after it. It is absolute, and it ends with
     /// `/`.
     pub files: String,
+    /// The language of the controls of the player: that of the person who watches. It changes nothing of the video.
+    pub language: NarrationLanguage,
     /// The video: `player` of its [`PlayFile`]. The host does not read it.
     #[ts(as = "PlayerVideo")]
     pub player: Value,

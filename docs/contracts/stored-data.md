@@ -83,8 +83,17 @@ One row for each account. A row is never deleted. Each other table has the id of
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
-| `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
 | `signed_in_at` | `TIMESTAMPTZ` | Yes | The time of the last sign-in, in a browser or of an agent. A request and the question to the provider do not change it. Null: the last sign-in was before the database had this column. |
+
+### `person_settings`
+
+One row for each account: what the person chose. Only the person sees and changes it. The first sign-in makes the row.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `person` | `TEXT`, primary key, foreign key of `people` | No | The account. |
+| `language` | `TEXT` | No | `en`, `pt-BR` or `es`: the language of the controls of the player. At first it is the first language of the browser, or `en` when aula does not have that language. |
+| `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
 
 ### `identities`
 

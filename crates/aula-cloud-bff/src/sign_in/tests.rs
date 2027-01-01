@@ -622,7 +622,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
     // browser comes back to the page of the button.
     let action = |page: Option<&str>| {
-        let request = Request::post("/acme/actions/code-mode")
+        let request = Request::post("/-/settings/actions/code-mode")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header("x-inertia", "true")
@@ -678,7 +678,8 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
         last.fetch_one(&server.store.database).await.unwrap().unwrap()
     };
     let first = last().await;
-    server.set_code_mode(&ana(), true).await.unwrap();
+    let ana = server.person_of(newest(server).await).await;
+    server.set_code_mode(&ana, true).await.unwrap();
 
     *issuer.email.lock().unwrap() = Some("ana.maria@example.com");
     let session = browser(server, "").await;
@@ -712,4 +713,32 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
         assert!(got.body.contains("gave no email for this person"), "{}", got.body);
     }
     assert_eq!(count(server, "sign_ins").await, sign_ins);
+}
+
+/// The first sign-in of a person keeps the language of the browser, also that of a client. A later one in another browser does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_first_sign_in_takes_the_language_of_the_browser() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let comes_back = async |step: &Got, language: &str| {
+        let request = Request::get(callback_url(step, &random_code()))
+            .header(header::HOST, "app.test")
+            .header(header::COOKIE, &step.cookies)
+            .header(header::ACCEPT_LANGUAGE, language);
+        let done = send(server, request.body(Body::empty()).unwrap()).await;
+        assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
+        server.person_of(newest(server).await).await.language
+    };
+    // Ana has no account yet.
+    install.sql("TRUNCATE people CASCADE").await;
+    let login = open(server, "/login", "").await;
+    assert_eq!(comes_back(&login, "es-MX,es;q=0.9").await, NarrationLanguage::Es);
+    let login = open(server, "/login", "").await;
+    assert_eq!(comes_back(&login, "pt-BR").await, NarrationLanguage::Es);
+
+    install.sql("TRUNCATE people CASCADE").await;
+    let (handle, cookies) = consent_page(server, &register(server).await).await;
+    let allowed = answer(server, &handle, &cookies, "allow").await;
+    assert_eq!(comes_back(&allowed, "pt-BR,pt;q=0.9").await, NarrationLanguage::PtBr);
 }

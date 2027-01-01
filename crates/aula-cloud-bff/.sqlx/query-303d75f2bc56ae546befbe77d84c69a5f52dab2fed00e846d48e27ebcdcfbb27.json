@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT person AS \"person: PersonId\", subject, email, code_mode, upstream,\n                 EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS \"age!\",\n                 CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown\n               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person\n               WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'",
+  "query": "SELECT people.id AS \"person: PersonId\", subject, email, upstream, code_mode,\n                 to_jsonb(language) AS \"language!: Json<NarrationLanguage>\",\n                 EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS \"age!\",\n                 CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown\n               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = identities.person\n                 JOIN person_settings ON person_settings.person = people.id\n               WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'",
   "describe": {
     "columns": [
       {
@@ -9,8 +9,8 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "identities",
-            "name": "person"
+            "table": "people",
+            "name": "id"
           }
         }
       },
@@ -38,17 +38,6 @@
       },
       {
         "ordinal": 3,
-        "name": "code_mode",
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "people",
-            "name": "code_mode"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
         "name": "upstream",
         "type_info": "Bytea",
         "origin": {
@@ -59,13 +48,30 @@
         }
       },
       {
+        "ordinal": 4,
+        "name": "code_mode",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "person_settings",
+            "name": "code_mode"
+          }
+        }
+      },
+      {
         "ordinal": 5,
+        "name": "language!: Json<NarrationLanguage>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
         "name": "age!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "unknown",
         "type_info": "Bool",
         "origin": "Expression"
@@ -84,8 +90,9 @@
       false,
       false,
       null,
+      null,
       null
     ]
   },
-  "hash": "49df0c178f2416084094bfcb5bcbd13b687e7e3acf700b6f60bc2935b6fe8a92"
+  "hash": "303d75f2bc56ae546befbe77d84c69a5f52dab2fed00e846d48e27ebcdcfbb27"
 }

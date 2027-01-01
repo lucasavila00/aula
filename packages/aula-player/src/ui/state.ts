@@ -103,8 +103,7 @@ export interface UiState {
   /** The video's value of each setting, from the theme of the video whose times came last
    * (`videoValues`); the mode's is the mode of the browser or of the host (src/page-mode.ts). */
   videoValues: SettingValues;
-  /** The language of the narration of the current video (#1429), from its theme: the dialog of the
-   * voices groups the voices by its locales. */
+  /** The language of the controls of the page (`PageStart.language`). */
   language: NarrationLanguage;
   /** The voices of the current video. Null before the page chose a video. */
   offered: Offered | null | undefined;
@@ -1012,7 +1011,6 @@ function step(state: UiState, event: UiEvent): Step {
       // A video whose times did not come keeps the video's values of the last one.
       return same({
         ...state,
-        language: event.theme?.language ?? state.language,
         videoValues:
           event.theme == null
             ? state.videoValues

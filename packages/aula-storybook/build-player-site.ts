@@ -86,6 +86,7 @@ for (const { play } of videos) {
   const start: Start = {
     app: ORIGIN,
     files: `${ORIGIN}/player-site/videos/${FILES}/`,
+    language: player.language,
     player: { ...player, voices: [...player.voices, SECOND] },
   };
   mkdirSync(path.join(SITE, player.localId), { recursive: true });

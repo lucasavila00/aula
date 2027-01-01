@@ -67,6 +67,7 @@ mod narration_urls;
 mod newest_version;
 mod orgs;
 mod parents;
+mod person_settings;
 mod rollout;
 mod root_page;
 mod routes;
@@ -230,7 +231,7 @@ impl Install {
         config(self._databases.url("054"), &self._bucket, git_build_url)
     }
 
-    async fn sql(&self, text: &'static str) {
+    pub async fn sql(&self, text: &'static str) {
         sqlx::raw_sql(text).execute(&self.server.store.database).await.unwrap();
     }
 
@@ -919,7 +920,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (of_second, of_main) = (run(&second).await, run(main).await);
     for code_mode in [false, true] {
         if code_mode {
-            install.sql("UPDATE people SET code_mode = TRUE").await;
+            install.sql("UPDATE person_settings SET code_mode = TRUE").await;
         }
         for (path, up) in [
             ("/acme/projects/finance/commits/ana/more-bonds".to_owned(), &of_draft),
@@ -2357,8 +2358,7 @@ async fn the_actions_of_a_project() {
     assert_eq!(props["state"], "closed");
 
     // The code mode of the person.
-    let on = json!({ "codeMode": true, "back": "/" });
-    assert_eq!(install.act("code-mode", on).await, (SEE, json!("/")));
+    install.turns_code_mode("ana", true).await;
     assert_eq!(install.page("/acme").await.1["bar"]["codeMode"], true);
 
     // An archived project keeps its address. `archived.rs` has who reads it, and what it refuses.
@@ -2594,7 +2594,7 @@ async fn the_activity_of_all_projects() {
             "renamed the draft Intro to Fix the intro in Finance course",
         ]
     );
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let props = install.activity_of("ana", "all").await;
     let first = [
         "archived the project Other",
@@ -3059,8 +3059,7 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!((&none["isError"], &none["content"][0]["text"]), (&json!(true), &json!(why)));
 
     // Code mode adds the commit.
-    let on = json!({ "codeMode": true, "back": "/" });
-    install.act("code-mode", on).await;
+    install.turns_code_mode("ana", true).await;
     let (_, props) = install.page(DRAFT).await;
     assert_eq!(props["older"][3]["commit"], first);
 }

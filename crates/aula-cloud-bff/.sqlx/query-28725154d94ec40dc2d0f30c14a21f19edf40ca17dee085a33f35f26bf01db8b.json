@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE person_settings SET language = $1 WHERE person = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "28725154d94ec40dc2d0f30c14a21f19edf40ca17dee085a33f35f26bf01db8b"
+}

@@ -26,8 +26,8 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
-    install_admin_panel, install_settings, issues, narration, orgs, people, projects, run_log,
-    runs, video,
+    install_admin_panel, install_settings, issues, narration, orgs, people, person_settings,
+    projects, run_log, runs, video,
 };
 use crate::roles::Allowed;
 use crate::server::{Server, health};
@@ -103,7 +103,9 @@ impl Routes {
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
-            SET_CODE_MODE: action_handler(actions::code_mode),
+            PERSON_SETTINGS: page_handler(person_settings::page),
+            SET_LANGUAGE: action_handler(person_settings::set_language),
+            SET_CODE_MODE: action_handler(person_settings::set_code_mode),
             SIGN_OUT: action_handler(session::sign_out),
 
             HEALTH: endpoint_handler(health),

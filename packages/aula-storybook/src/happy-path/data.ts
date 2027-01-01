@@ -153,7 +153,6 @@ const historyHref = cloudApp.href({ to: "/{org}/projects/{address}/history", par
 const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: PageHead } => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    org: "acme",
     up,
     draft: null,
     user: ANA,
@@ -292,7 +291,7 @@ const ofSchool = (address: string, name: string, from: number, to: number) =>
   onRootPage(address, name, storyVideos(address, [...EXPLAINERS, ...ONBOARDING]).slice(from, to));
 /** The page `/` of a person in two organizations. */
 export const orgs: OrgsProps = {
-  bar: { ...homePage.bar, org: null, ...NO_RIGHTS },
+  bar: { ...homePage.bar, ...NO_RIGHTS },
   head: { title: "Your organizations · aula-cloud", description: null },
   app: APP,
   canCreate: true,

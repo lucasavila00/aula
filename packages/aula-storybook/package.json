@@ -11,6 +11,7 @@
     "./happy-path/activity": "./src/happy-path/activity.ts",
     "./happy-path/narration": "./src/happy-path/narration.ts",
     "./happy-path/people": "./src/happy-path/people.ts",
+    "./happy-path/person-settings": "./src/happy-path/person-settings.ts",
     "./happy-path/org-settings": "./src/happy-path/org-settings.ts",
     "./happy-path/roles": "./src/happy-path/roles.ts",
     "./happy-path/lists": "./src/happy-path/lists.ts",

@@ -151,6 +151,7 @@ mod orgs;
 mod pages;
 mod paging;
 mod people;
+mod person_settings;
 mod players;
 mod projects;
 mod records;

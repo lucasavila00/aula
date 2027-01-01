@@ -42,13 +42,8 @@ const OF_ADMINS: [Name; 8] = [
 /// The rows that an admin cannot use.
 const OF_OWNERS: [Name; 2] = [Name::RENAME_ORG, Name::TRANSFER_ORG];
 /// The actions that each role can use.
-const OF_READERS: [Name; 5] = [
-    Name::WRITE_ISSUE,
-    Name::WRITE_COMMENT,
-    Name::ANSWER_COMMENT,
-    Name::SET_CODE_MODE,
-    Name::LEAVE_ORG,
-];
+const OF_READERS: [Name; 4] =
+    [Name::WRITE_ISSUE, Name::WRITE_COMMENT, Name::ANSWER_COMMENT, Name::LEAVE_ORG];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
@@ -182,6 +177,9 @@ impl Examples<'_> {
             Name::INSTALL_ACTIVITY => page!(INSTALL_ACTIVITY, ()),
             Name::SAVE_INSTALL_SETTINGS => action_of_app!(SAVE_INSTALL_SETTINGS),
             Name::SET_OWNER => action_of_app!(SET_OWNER),
+            Name::PERSON_SETTINGS => page!(PERSON_SETTINGS, ()),
+            Name::SET_LANGUAGE => action_of_app!(SET_LANGUAGE),
+            Name::SET_CODE_MODE => action_of_app!(SET_CODE_MODE),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -205,7 +203,6 @@ impl Examples<'_> {
             Name::RETRY_RUN => action!(RETRY_RUN),
             Name::STOP_RUN => action!(STOP_RUN),
             Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
-            Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SIGN_OUT => action_of_app!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),
@@ -603,13 +600,12 @@ async fn a_link_is_of_one_row() {
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
         let mut rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
-        // The first row counts: `/health` also has the form of the home page of an organization, and a commit that of a branch.
+        // The first row counts: `/health` also has the form of the home page of an organization, a commit that of a branch, and
+        // the settings of a person those of an organization.
         assert_eq!(rows.next().map(|row| row.name), Some(route.name), "{link}");
         let more: Vec<_> = rows.map(|row| row.name).collect();
-        assert!(
-            more.is_empty() || more == [Name::VIDEOS] || more == [Name::COMMITS],
-            "{link}: {more:?}"
-        );
+        let known = [Name::VIDEOS, Name::COMMITS, Name::ORG_SETTINGS];
+        assert!(more.is_empty() || known.iter().any(|one| more == [*one]), "{link}: {more:?}");
     }
     let (version, path) = ("1.9.0".to_owned(), "a.js".to_owned());
     let player = PLAYER_FILE.href(&PlayerPath { version, path });

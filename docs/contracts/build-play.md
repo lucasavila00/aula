@@ -231,6 +231,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 {
   "app": "https://videos.example.com",
   "files": "https://videos.example.com/acme/s/5d1c…/first-week/",
+  "language": "en",
   "player": { "localId": "first-week", "title": "The first week", "…": "…" }
 }
 ```
@@ -239,6 +240,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 | --- | --- |
 | `app` | The app origin |
 | `files` | `<files>` |
+| `language` | `en`, `pt-BR` or `es`: the language of the controls. It is that of the person who is signed in, or the first language of the browser when nobody is. The text, the captions and the voice of the video keep the language of the video. |
 | `player` | `player` of the [`PlayFile`](#the-files-of-a-build) of the video |
 | `takes` | What a person can write on the video: `issue` or `comment`. Only the lite player reads it. |
 | `fills` | `true`: the player fills its frame. Only the lite player reads it. |

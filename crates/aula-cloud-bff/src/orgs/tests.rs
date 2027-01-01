@@ -91,6 +91,7 @@ impl Server {
         let issuer = &self.config.oidc_issuer_url;
         let rows = format!(
             "INSERT INTO people (id, email) VALUES ('{name}', '{email}') ON CONFLICT DO NOTHING;
+             INSERT INTO person_settings (person, language) VALUES ('{name}', 'en') ON CONFLICT DO NOTHING;
              INSERT INTO identities (issuer, subject, person) VALUES ('{issuer}', '{name}', '{name}') ON CONFLICT DO NOTHING;"
         );
         let mut database = self.store.database.acquire().await.unwrap();

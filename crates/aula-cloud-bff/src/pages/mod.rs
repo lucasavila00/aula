@@ -19,6 +19,7 @@ mod listed;
 pub mod narration;
 pub mod orgs;
 pub mod people;
+pub mod person_settings;
 pub mod projects;
 pub mod run_log;
 pub mod runs;

@@ -7,19 +7,17 @@
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the nearest level is cut. On a phone, the name of a draft is not in the bar but in the line below it
-// (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
-// (automatic, light or dark), Code mode, the Install Admin Panel for the install admins, About
-// (about-dialog.tsx) and sign out.
+// (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Settings
+// of the person (person-settings.tsx), the Install Admin Panel for the install admins, About (about-dialog.tsx) and sign out.
 
 import { Button, DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
 import type { ListedVideo } from "aula-contract";
-import type { AppearanceChoice } from "./appearance.ts";
-import type { AppearanceCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
@@ -28,11 +26,10 @@ import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
 import { InertiaLink } from "aula-inertia/react";
 
-/** What the bar shows, and what it does on a sign-out, a change of a choice or a copy. */
+/** What the bar shows, and what it does on a sign-out or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
   readonly onSignOut?: (() => void) | null | undefined;
-  readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
   /** Puts the text of the About dialog on the clipboard. */
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
@@ -202,35 +199,14 @@ function Draft({
   );
 }
 
-const CHOICES: Readonly<Record<AppearanceChoice, string>> = { automatic: "Automatic", light: "Light", dark: "Dark" };
-
-/** The choices of the mode of the app, in the profile menu. The menu stays open: the person sees the change. */
-function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities<AppearanceCapability> }) {
-  const { subscribe, choice, choose } = capabilities.appearance;
-  return (
-    <DropdownMenu.Group>
-      <DropdownMenu.Label>Appearance</DropdownMenu.Label>
-      <DropdownMenu.RadioGroup value={useSyncExternalStore(subscribe, choice)} onValueChange={choose}>
-        {Object.entries(CHOICES).map(([value, label]) => (
-          <DropdownMenu.RadioItem key={value} value={value} closeOnClick={false}>
-            {label}
-            <DropdownMenu.RadioItemIndicator />
-          </DropdownMenu.RadioItem>
-        ))}
-      </DropdownMenu.RadioGroup>
-    </DropdownMenu.Group>
-  );
-}
-
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
   capabilities,
   data,
   onSignOut,
-  onCodeModeChange,
   onAbout,
-}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
-  readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability>;
+}: Pick<TopBarProps, "data" | "onSignOut"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly onAbout: () => void;
 }) {
   if (data.user == null) {
@@ -261,18 +237,9 @@ function Profile({
               <DropdownMenu.Label className="wrap-anywhere text-kumo-strong">{data.user}</DropdownMenu.Label>
             </DropdownMenu.Group>
             <DropdownMenu.Separator />
-            <AppearanceItems capabilities={capabilities} />
-            <DropdownMenu.Separator />
-            {data.org != null && (
-              <DropdownMenu.CheckboxItem
-                checked={data.codeMode}
-                closeOnClick={false}
-                onCheckedChange={(on) => onCodeModeChange?.(on)}
-              >
-                Code mode
-              </DropdownMenu.CheckboxItem>
-            )}
-            {data.org != null && <DropdownMenu.Separator />}
+            <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/settings" />}>
+              Settings
+            </DropdownMenu.LinkItem>
             {data.installAdmin && (
               <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/install-admin-panel" />}>
                 Install Admin Panel
@@ -291,12 +258,11 @@ export function TopBar({
   capabilities,
   data,
   onSignOut,
-  onCodeModeChange,
   onCopy,
   full,
   next,
   children,
-}: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability> }): ReactNode {
+}: TopBarProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }): ReactNode {
   const { up, draft, archived } = data;
   const level = up?.level;
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -352,13 +318,7 @@ export function TopBar({
             </PageButton>
           )}
           {children}
-          <Profile
-            capabilities={capabilities}
-            data={data}
-            onSignOut={onSignOut}
-            onCodeModeChange={onCodeModeChange}
-            onAbout={() => setAboutOpen(true)}
-          />
+          <Profile capabilities={capabilities} data={data} onSignOut={onSignOut} onAbout={() => setAboutOpen(true)} />
         </div>
       </header>
       <AboutDialog about={data.about} open={aboutOpen} onOpenChange={setAboutOpen} onCopy={onCopy} />

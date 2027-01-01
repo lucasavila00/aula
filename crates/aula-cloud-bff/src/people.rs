@@ -4,7 +4,6 @@
 use aula_cloud_contract::{PageOf, PersonRow};
 use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, record_of_org};
-use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::done_by;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
@@ -199,13 +198,5 @@ impl Server {
         record_of_org(&mut change, by.in_web_app(), org, &action).await?;
         change.commit().await?;
         Ok(true)
-    }
-
-    /// Turns the code mode of a person on or off.
-    pub async fn set_code_mode(&self, person: &PersonId, on: bool) -> Result<()> {
-        sqlx::query!("UPDATE people SET code_mode = $1 WHERE id = $2", on, person.key())
-            .execute(&self.store.database)
-            .await?;
-        Ok(())
     }
 }

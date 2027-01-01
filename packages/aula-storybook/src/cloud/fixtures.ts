@@ -205,7 +205,6 @@ type PageOptions = {
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
   head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
-    org: "acme",
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
@@ -1056,7 +1055,7 @@ export const versionTypicalWriter = versionWith(demoChanges["of-version"], {
   base: VERSION_3,
 });
 
-// The profile menu's code mode off: the project tabs leave out Code.
+// Code mode off: the project tabs leave out Code.
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,

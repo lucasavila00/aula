@@ -112,7 +112,7 @@ async fn the_code_of_a_project() {
         assert_eq!(code(page).await["codeChanges"], json!(null), "{page}");
     }
     let changes = code(&pages[1]).await["codeChanges"].take();
-    install.sql("UPDATE people SET code_mode = TRUE").await;
+    install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     assert_eq!(code(&pages[1]).await["codeChanges"], changes);
     assert_eq!(code(&pages[0]).await["codeChanges"], changes);
     let files = changes["files"].as_array().unwrap();

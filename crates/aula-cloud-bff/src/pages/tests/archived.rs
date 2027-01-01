@@ -408,7 +408,6 @@ async fn an_archived_project_refuses_only_new_work() {
         "people/add",
         "people/remove",
         "org/leave",
-        "code-mode",
         "org/rename",
         "org/auto-join",
         "org/transfer",
@@ -464,8 +463,7 @@ async fn an_archived_project_refuses_only_new_work() {
     ];
     for (code_mode, (name, href)) in [false, true].into_iter().zip(of_ana) {
         for person in ["ana", "bruno"] {
-            let turn = json!({ "codeMode": code_mode, "back": "/" });
-            assert_eq!(install.act_of(person, "code-mode", turn).await.0, StatusCode::SEE_OTHER);
+            install.turns_code_mode(person, code_mode).await;
         }
         let (_, all) = install.page_of("ana", "/acme/narration").await;
         let from = json!({ "kind": "build", "name": name, "href": href });
