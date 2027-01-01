@@ -55,7 +55,7 @@ const events = (known: Facts): Event[] => [
   { type: "shift", by: 1 },
   { type: "changed", facts: known },
   { type: "stalled", at: 3, facts: known },
-  { type: "frame", facts: known },
+  { type: "moved", facts: known },
 ];
 
 /** One state of each kind. */
@@ -79,8 +79,6 @@ describe("the start", () => {
     // A click while it waits for the clock does not pause.
     expect(next(held, { type: "toggle", facts: facts({ clock: false }) }).kind).toBe("held");
     expect(next(held, { type: "clock", facts: facts({ now: 3 }) })).toMatchObject({ kind: "playing", at: 0 });
-    // With no change event (it comes late, or not at all), the next frame sees the clock run.
-    expect(next(held, { type: "frame", facts: facts({ now: 3 }) })).toMatchObject({ kind: "playing", at: 0 });
   });
 });
 
@@ -116,7 +114,7 @@ describe("the loading indicator", () => {
     }
   });
 
-  test("a wait names what it waits for now: the reason follows the facts at each frame", () => {
+  test("a wait names what it waits for now: the reason follows each new state of the video", () => {
     let state = next(IDLE, {
       type: "choose",
       play: true,
@@ -124,7 +122,7 @@ describe("the loading indicator", () => {
     });
     expect(state).toMatchObject({ kind: "waiting", wait: { kind: "video" } });
     const sound = { kind: "sound", chapter: 0 } as const;
-    state = next(state, { type: "frame", facts: facts({ now: 1, wait: () => sound, ready: () => 0 }) });
+    state = next(state, { type: "changed", facts: facts({ now: 1, wait: () => sound, ready: () => 0 }) });
     expect(state).toMatchObject({ kind: "waiting", since: 0, wait: sound });
     expect(shown(state, 1).wait).toEqual(sound);
   });
@@ -155,7 +153,7 @@ describe("events in an unusual order", () => {
     const paused = next(waiting, { type: "pause", facts: facts({}) });
     expect(paused).toMatchObject({ kind: "paused", at: 9 });
     expect(next(paused, { type: "changed", facts: facts({ ready: () => 12 }) })).toBe(paused);
-    expect(next(paused, { type: "frame", facts: facts({ ready: () => 12 }) }).kind).toBe("paused");
+    expect(next(paused, { type: "moved", facts: facts({ ready: () => 12 }) }).kind).toBe("paused");
   });
 
   test("the end of the ready part during playback is a wait; the end of the video is the end", () => {
@@ -210,7 +208,7 @@ describe("events in an unusual order", () => {
 describe("the hold (#1022)", () => {
   test("a sound that comes to the end of the video ends it", () => {
     const end = next(playing(), { type: "seek", to: 10.5, facts: f(1, 12) });
-    const after = next(end, { type: "frame", facts: facts({ now: 3, played: 12, last: true, ready: () => 12 }) });
+    const after = next(end, { type: "moved", facts: facts({ now: 3, played: 12, last: true, ready: () => 12 }) });
     expect(after).toMatchObject({ kind: "ended", at: 12 });
   });
 });
@@ -218,7 +216,7 @@ describe("the hold (#1022)", () => {
 describe("the sound and the video", () => {
   test("a new state of the video does not change playback: the output plays the new sound", () => {
     const same = playing();
-    expect(next(same, { type: "changed", facts: facts({ now: 1.1 }) })).toBe(same);
+    expect(next(same, { type: "changed", facts: facts({ now: 0.9 }) })).toBe(same);
   });
 });
 

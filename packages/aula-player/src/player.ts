@@ -2,9 +2,13 @@
 //
 // The state of the player (paused, waiting, playing, ...) is in playback.ts: one state, and one
 // pure function `next` that changes it. Each event (a click, a new state of the video, a change
-// of the audio clock, an animation frame) goes through `dispatch`, which calls `next` and then
+// of the audio clock, the place of the sound) goes through `dispatch`, which calls `next` and then
 // runs the effects of the change: it plays or stops the sound, tells the paint worker where the
 // position is, and starts the audio clock. The page shows only what the state gives (`shown`).
+//
+// The sound moves the player: while it plays, the output tells its place about four times a second, also in a hidden tab.
+// Each time, the player asks for more sound, holds when it is late, and ends at the end of the video (the event "moved"). An
+// animation frame (`tick`) reads the position and draws. It decides nothing, because a hidden tab has no animation frames.
 //
 // A video is chosen to play (a click) or paused at 0:00 (the first video when the page opens: its files
 // load, and the page shows its thumbnail). The thumbnail is a scene of one frame: the paint worker paints it on the
@@ -315,7 +319,7 @@ export interface Player {
    * Until the state of the video has that speed, the player waits at the position: the sound at the old
    * speed stops at once. */
   speed(speed: number): void;
-  /** Advances to this animation frame: shows its picture; null before a video is chosen. The picture
+  /** Draws this animation frame: shows its picture; null before a video is chosen. It does not change the state. The picture
    * is on the screen `ahead` seconds after the animation frame of time `time` (milliseconds). */
   tick(time: number, ahead: number): Moment | null | undefined;
 }
@@ -479,6 +483,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     if (message.kind === "asked") {
       click((known) => ({ type: "play", facts: known }));
+      return;
+    }
+    if (message.kind === "moved") {
+      if (video) dispatch(video, { type: "moved", facts: facts(video) });
       return;
     }
     const heard = sound.heard(message);
@@ -719,9 +727,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     tick: (time, ahead) => {
       if (!video) return null;
       const current = video;
-      // A change of the clock that the browser did not tell comes now, as a "clock" event.
+      // The picture needs the place of the sound more exactly than the sound tells it.
       capabilities.audio.check();
-      dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears when they are
       // on the screen: the audio time at the speaker then. They read it at each frame, so a late
       // frame skips to it. The sound stops at the end of the video, and so does the picture.
