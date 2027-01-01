@@ -5,6 +5,7 @@ use std::ops::Range;
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
+use crate::marks::{CLOSING, OPENING};
 use crate::unclear::{REFUSALS, REFUSED};
 use crate::{Unclear, Why, text_to_words, units};
 
@@ -28,7 +29,7 @@ fn told(one: &Unclear) -> String {
 #[track_caller]
 fn says(text: &str, language: Language) -> String {
     let said = read(text, language).unwrap_or_else(|errors| panic!("{text}: {errors:?}"));
-    let word = |c: char| c.is_alphabetic() || " .,;:!?…'’-—\"“”()«»¿¡".contains(c);
+    let word = |c: char| c.is_alphabetic() || " .,;:!?…'‘’-—\"“”()«»¿¡".contains(c);
     assert!(said.chars().all(word) && !said.is_empty(), "{text}: {said}");
     said
 }
@@ -326,6 +327,34 @@ fn a_dash_between_spaces_is_an_error() {
     assert_eq!(says("A dog — not a cat — ran.", English), "A dog — not a cat — ran.");
 }
 
+/// A dash with no spaces is a pause too, with each mark that can close or open a part beside it.
+#[test]
+fn a_dash_can_have_marks_beside_it() {
+    for language in LANGUAGES {
+        for dash in ["—", "--"] {
+            for end in CLOSING.chars().chain("!?…,;:".chars()) {
+                let text = format!("xyz{end}{dash}xyz.");
+                assert_eq!(says(&text, language), format!("xyz{end} — xyz."));
+            }
+            for start in OPENING.chars() {
+                let text = format!("xyz{dash}{start}xyz.");
+                assert_eq!(says(&text, language), format!("xyz — {start}xyz."));
+            }
+        }
+    }
+    for (text, language, words) in [
+        ("Her rage was gone—\"never shall.\"", English, "Her rage was gone — \"never shall.\""),
+        ("\"I left.\"—he said.", English, "\"I left.\" — he said."),
+        ("Dijo—\"nunca\".", Spanish, "Dijo — \"nunca\"."),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+    // A short word beside the dash is still a short word.
+    for text in ["He left (etc)—and ran.", "It is Louis—XIV."] {
+        assert!(read(text, English).is_err(), "{text}");
+    }
+}
+
 /// A word of small letters has the same words alone and in each sentence. Two things are no words, and are not in this test:
 /// an abbreviation with a point, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
 /// `9 am`).
@@ -481,6 +510,18 @@ fn a_form_with_known_readings_has_their_words() {
     // Only one of the two dates exists, or the two are the same.
     for text in ["On 2/13/2020.", "On 5/5/2020."] {
         assert!(told(&read(text, English).unwrap_err()[0]).starts_with("it is the day"), "{text}");
+    }
+}
+
+/// "ª" at the end of a short word gives one word.
+#[test]
+fn a_short_word_with_an_ordinal_sign_is_a_word() {
+    for (text, language, words) in [
+        ("Ana Mª Navarro y D.ª Inés.", Spanish, "Ana María Navarro y doña Inés."),
+        ("Parroquia de N.ª S.ª del Mar.", Spanish, "Parroquia de nuestra señora del Mar."),
+        ("Levei para a Sr.ª Brown.", Portuguese, "Levei para a senhora Brown."),
+    ] {
+        assert_eq!(says(text, language), words);
     }
 }
 

@@ -16,8 +16,6 @@ ieee	ˌaɪ tɹˈɪpəl ˈiː
 ipv4	ˌaɪpˌiːvˈiː fˈɔː
 ipv6	ˌaɪpˌiːvˈiː sˈɪks
 isize	ˈaɪ sˈaɪz
-json	ʤˈeɪsən
-jsonl	ʤˈeɪsən ˈɛl
 khz	kˈɪləʊhɜːts
 lagrange	ləɡɹˈɑːnʤ
 laplace	ləplˈɑːs
@@ -39,33 +37,15 @@ stdout	stˈændəd ˈaʊt
 tanh	θˈæn
 tflops	tˈɛɹəflɒps
 todo	tˈuː dˈuː
-toml	tˈɒməl
 usize	jˈuː sˈaɪz
 wasi	wˈɒzi
-wasm	wˈɒzəm
-wav	wˈeɪv
-yaml	jˈæməl
-yml	jˈæməl
-css	sˌiːˌɛsˈɛs
 fps	ˌɛfpˌiːˈɛs
-pdf	pˌiːdˌiːˈɛf
-png	pˌiːˌɛnʤˈiː
-svg	ˌɛsvˌiːʤˈiː
-txt	tˌiːˌɛkstˈiː
 NaN	nˈæn
 OS	ˌəʊˈɛs
 QUIC	kwˈɪk
 csc	kˈəʊsɛk
 IDE	ˌaɪdˌiːˈiː
 IO	ˌaɪˈəʊ
-js	ʤˌeɪˈɛs
-jsx	ʤˌeɪˌɛsˈɛks
-md	ˌɛmdˈiː
-mp	ˌɛmpˈiː
-py	pˈaɪ
-rs	ˌɑːˈɛs
-ts	tˌiːˈɛs
-tsx	tˌiːˌɛsˈɛks
 UK	jˌuːkˈeɪ
 .NET	dˈɒt nˈɛt
 2D	tˌuːdˈiː
@@ -81,17 +61,6 @@ GPT-4o	ʤˌiːpˌiːtˈiː fˌɔːɹˈəʊ
 I/O	ˌaɪˈəʊ
 N/A	ˌɛnˈeɪ
 TCP/IP	tˌiːsˌiːpˈiː ˌaɪpˈiː
-jpg	ʒˌɔtɐpˌeʒˈe
-pdf	pˌedˌeˈɛfɪ
-png	pˌeˌenɪʒˈe
-svg	ˌɛsɪvˌeʒˈe
-txt	tˌeʃˌistˈe
-yml	ˌipsilˌõˌemɪˈɛlɪ
-js	ʒˌɔtɐˈɛsɪ
-md	ˌemɪdˈe
-py	pˈaj
-rs	ˌɛxɪˈɛsɪ
-ts	tˌeˈɛsɪ
 .NET	dˈɔʧɪ nˈɛʧɪ
 2D	dˌojzdˈe
 3D	tɾˌeʒdˈe
@@ -106,18 +75,6 @@ GPT-4o	ʒˌepˌetˈe kwˌatɾʊˈɔ
 I/O	ˌajˈow
 N/A	ˌenɪˈa
 TCP/IP	tˌesˌepˈe ipˈe
-css	sˌeˌeseˈese
-jpg	xˌotapˌexˈe
-pdf	pˌedˌeˈefe
-png	pˌeˌenexˈe
-svg	ˌesebˌexˈe
-txt	tˌeˌekistˈe
-yml	ʃˌeˌemeˈele
-js	xˌotaˈese
-md	ˌemedˈe
-py	pˈaj
-rs	ˌereˈese
-ts	tˌeˈese
 .NET	dˈot nˈet
 2D	dˌosdˈe
 3D	tɾˌesdˈe
@@ -132,3 +89,29 @@ GPT-4o	xˌepˌetˈe kwˌatɾoˈo
 I/O	ˌajˈow
 N/A	ˌeneˈa
 TCP/IP	tˌesˌepˈe ipˈe
+css	sˌiːˌɛsˈɛs	sˌeˌɛsɪˈɛsɪ	sˌeˌeseˈese
+csv	sˌiːˌɛsvˈiː	sˌeˌɛsɪvˈe	sˌeˌesebˈe
+html	ˌeɪʧtˌiːˌɛmˈɛl	aɡˌatˌeˌemɪˈɛlɪ	ˌaʧetˌeˌemeˈele
+jpg	ʤˈeɪpɛɡ	ʒˌɔtɐpˌeʒˈe	xˌotapˌexˈe
+json	ʤˈeɪsən	ʤˈejzõ	ʝˈejson
+jsonl	ʤˈeɪsən ˈɛl	ʤˈejzõ ˈɛlɪ	ʝˈejson ˈele
+pdf	pˌiːdˌiːˈɛf	pˌedˌeˈɛfɪ	pˌedˌeˈefe
+php	pˌiːˌeɪʧpˈiː	pˌeaɡˌapˈe	pˌeˌaʧepˈe
+png	pˌiːˌɛnʤˈiː	pˌeˌenɪʒˈe	pˌeˌenexˈe
+sql	ˌɛskjˌuːˈɛl	ˌɛsɪkˌeˈɛlɪ	ˌesekˌuˈele
+svg	ˌɛsvˌiːʤˈiː	ˌɛsɪvˌeʒˈe	ˌesebˌexˈe
+toml	tˈɒməl	tˈomew	tˈomel
+txt	tˌiːˌɛkstˈiː	tˌeʃˌistˈe	tˌeˌekistˈe
+wasm	wˈɒzəm	wˈazmɪ	wˈasem
+wav	wˈeɪv	wˈejvɪ	wˈab
+xml	ˌɛksˌɛmˈɛl	ʃˌisˌemɪˈɛlɪ	ˌekisˌemeˈele
+yaml	jˈæməl	jˈamew	ʃˈamel
+yml	jˈæməl	ˌipsilˌõˌemɪˈɛlɪ	ʃˌeˌemeˈele
+js	ʤˌeɪˈɛs	ʒˌɔtɐˈɛsɪ	xˌotaˈese
+jsx	ʤˌeɪˌɛsˈɛks	ʒˌɔtɐˌɛsɪʃˈis	xˌotaˌeseˈekis
+md	ˌɛmdˈiː	ˌemɪdˈe	ˌemedˈe
+mp	ˌɛmpˈiː	ˌemɪpˈe	ˌemepˈe
+py	pˈaɪ	pˈaj	pˈaj
+rs	ˌɑːˈɛs	ˌɛxɪˈɛsɪ	ˌereˈese
+ts	tˌiːˈɛs	tˌeˈɛsɪ	tˌeˈese
+tsx	tˌiːˌɛsˈɛks	tˌeˌɛsɪʃˈis	tˌeˌeseˈekis
