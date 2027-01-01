@@ -3,8 +3,13 @@
 //! The program `repolice`: a linter for patterns in the code that no program can find. An example is code in the wrong
 //! package: the README of a package says what it refuses, and only a reader sees that the code does it.
 //!
-//! The goal is code that obeys the rules, also where no person sees a difference in the product. So each real finding counts.
-//! A small one is corrected at once. A large one becomes an issue: a report that the finding is real, for later.
+//! **The goal is that it shows only real work:** places where somebody must correct the code. So the work on repolice goes
+//! into the rules and into [`suspect.md`](prompts/suspect.md), and never into a list of results to ignore:
+//!
+//! - A real place is corrected. When the correction is much work, an issue reports it, for later. It is real also when no
+//!   person sees a difference in the product.
+//! - A wrong place is a defect of repolice. The run stops, and the rule or the prompt is corrected. A rule that needs one
+//!   exception after the other is made narrower or deleted.
 //!
 //! Agents of AI read the code, one rule and one package at a time. The program knows the words of a repository: git, a
 //! workspace, a rule, a package.
@@ -20,9 +25,9 @@
 //!
 //! It is a program, so it exports no Rust. A script or an agent calls these commands. A person never does.
 //!
-//! An agent can be wrong each time. So a suspicion only says where to look, and code changes only with a proof. The work has
-//! two roles. Two AIs can do them at the same time, each one in its own checkout, because each role writes only its own
-//! folder:
+//! An agent can be wrong each time. So a suspicion only says where to look, and the second agent checks it before code
+//! changes. The work has two roles. Two AIs can do them at the same time, each one in its own checkout, because each role
+//! writes only its own folder:
 //!
 //! | Role | Who | Prompt | Claude | GLM | It writes |
 //! | --- | --- | --- | --- | --- | --- |
@@ -37,7 +42,7 @@
 //! | Command of the role "review" | What it does |
 //! | --- | --- |
 //! | `repolice todo review` | It lists each package that has a place with no outcome, when the code and the sentence of the rule are still in the last commit: the folder of the package, then each pair with the numbers of these places |
-//! | `repolice wrong <pair> <place> "<why>"` | It says that a suspicion is wrong, also a reported one. `why` says what the code does |
+//! | `repolice wrong <pair> <place> "<why>"` | It keeps a wrong place out of the list, also a reported one, until repolice is corrected. `why` says what the code does, and what let the place through. The next pull request that corrects repolice deletes the entry |
 //! | `repolice report <pair> <place> <issue>` | It gives a real finding to its issue. The place leaves the list, and the correction can come later |
 //!
 //! The number of a place is its position in the file of its suspicions, from 1. `wrong` and `report` print how many places of
@@ -67,9 +72,9 @@
 //! packages of the last commit. The role "suspect" refuses changes with no commit.
 //!
 //! A person starts a run with `/repolice suspect` or `/repolice review` in Claude Code or OpenCode. Free text after it is an
-//! instruction for the run, such as the model or the number of agents. The AI then reads [`prompts/run.md`](prompts/run.md). It needs no script of a tool: each AI that can start an
-//! agent with a prompt and a model can run repolice. A tool that has a script for it can use the script, such as
-//! `repolice-workflow.js` for the Workflow tool of Claude Code in aula.
+//! instruction for the run, such as the model or the number of agents. The AI then reads [`prompts/run.md`](prompts/run.md).
+//! It needs no script of a tool: each AI that can start an agent with a prompt and a model can run repolice. A tool that has
+//! a script for it can use the script, such as `repolice-workflow.js` for the Workflow tool of Claude Code in aula.
 mod repo;
 
 use std::io::{self, Read};

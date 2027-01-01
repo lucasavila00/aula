@@ -8,7 +8,7 @@ These break the rule, when the place gives the fact:
 
 - Code that chooses the meaning that is more frequent, more probable, or better by the words around it.
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, and the other thing that the video says or shows, with no error.
-- Code that uses a list of names, a score or a pattern to find out what the author meant.
+- Code that uses a list of names, a score or a pattern to find out which of two meanings the author has in mind.
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, and the other thing that the video says or shows, with no error.
 - Code that corrects, completes or changes what the author wrote, and does not say it.
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, the value in it that aula changes or ignores, and what the video has in its place, with no error.
@@ -19,10 +19,11 @@ These break the rule, when the place gives the fact:
 
 These do not break the rule:
 
-- A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. One word alone, such as `m`, is no sentence.
+- A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. One word alone, such as `m`, is no sentence. A sentence that nobody writes in a script, such as "He rose to the rank of Gen. Then he retired.", does not count.
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
-- The model of the voice that says how a word of a language sounds, and a note when it is not sure.
+- How a word sounds: the model of the voice, its note when it is not sure, and the table of words with their sounds. The author gives another sound with `pronounce`.
+- A case that the README of the package names, and for which it says why aula accepts it.
 - How a text looks, and not what it means. The captions have proper subtitle breaks: lists of small words and the capitals of a name decide where a line breaks. No word, time or sound changes, so aula chooses no meaning. The author does not write captions, so there is nothing to ask.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.

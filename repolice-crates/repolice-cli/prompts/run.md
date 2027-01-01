@@ -1,6 +1,8 @@
 # Start a run
 
-repolice is a tool for agents. A person only starts a run, and never reads what the agents found. This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
+This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
+
+repolice is a linter for patterns in the code that no program can find. It must show only real work. A person starts a run and merges the pull requests. They never read or judge what the agents found.
 
 The work has two roles. Do the one that you were asked to do. Another AI can do the other role at the same time, in its own checkout: no role waits for the other, and each one commits only its own folder. The README of `repolice-cli` names the model of each role for your AI.
 
@@ -52,5 +54,9 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
    Read repolice-crates/repolice-cli/prompts/review.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.
    ```
 
-4. **A wrong suspicion is a defect of repolice.** repolice is a tool that we can change. When an agent reports a wrong suspicion, start no other agent. Correct the rule or `suspect.md` first, so that the same wrong suspicion does not come back, and open a pull request for it. Then continue.
-5. Each agent commits the files of `repolice/outcomes/` in its pull request. You commit nothing. Tell a person in one or two lines which pull requests are ready.
+4. When an agent says that a place is wrong, repolice has a defect. **Stop the run:** start no other agent, and let the agents that work now end. Then correct repolice, and not the place:
+   1. Find why the place came out: a sentence of the rule, or a check that `suspect.md` does not have. Look at the other places of the same sentence too.
+   2. Make the rule narrower, so that no place of this kind comes out. When most places of a sentence are wrong, or it needs one exception after the other, delete the sentence. When this is so for most sentences, delete the rule. Change `suspect.md` when each rule can have the same problem.
+   3. Delete each older entry that says "wrong" from `repolice/outcomes/`. The corrected rules prevent these places. When one still needs its entry, correct the rule for it too.
+   4. Open a pull request with these changes, and end the run. Tell the person to merge it, and to start `/repolice suspect` and then `/repolice review`.
+5. Each agent commits the files of `repolice/outcomes/` in its pull request. With no wrong place, you commit nothing. Tell the person in one or two lines which pull requests are ready.
