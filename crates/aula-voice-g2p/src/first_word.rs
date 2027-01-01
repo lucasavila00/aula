@@ -2,7 +2,7 @@
 //! "Lee" in "Lee la página." is the verb.
 //!
 //! Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one, so there it
-//! says nothing. No list has these words: the model reads the sentence again with one word before it ([`before`]), and the
+//! says nothing. No list has these words: the model reads the sentence again with one word before it (`before`), and the
 //! sounds of the first word tell.
 //!
 //! | Sounds of "Lee" in | |
