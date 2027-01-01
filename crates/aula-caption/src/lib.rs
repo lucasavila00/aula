@@ -35,7 +35,7 @@
 //!
 //! | Work | Who does it |
 //! | --- | --- |
-//! | The rule for the end of a sentence | `aula-text-to-words`: the voice pauses there too |
+//! | Find where a sentence ends | `aula-script`: the voice pauses there too |
 //! | The marks of a text | `aula-text-to-words` |
 //! | The time of each word | `aula-script` computes it, and `aula-timing` keeps it |
 //! | The frames of an export that show a block | `aula-runtime`, from the times of the block |

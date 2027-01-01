@@ -112,7 +112,8 @@ export default AulaChapter({
         s.play(m.FadeIn(names[2]));
         s.play(m.FadeIn(names[1]), m.FadeIn(names[0]));
       }),
-      say`shareholders last, with whatever is left. Protecting depositors is not the same as protecting investors.`,
+      say`shareholders last, with whatever is left.`,
+      say`Protecting depositors is not the same as protecting investors.`,
       show`a red loss block lands on the top rung, emptying shareholders first``25%`((s) => {
         const hit = kit
           .chip(0.8, kit.LOSS, { width: 3.2, opacity: 0.75 })
@@ -238,7 +239,8 @@ export default AulaChapter({
       show`one piece slides into UBS, which grows a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[0], ubs));
       }),
-      say`and other viable parts to outside buyers. He warned that a wholesale takeover would leave Switzerland with`,
+      say`and other viable parts to outside buyers.`,
+      say`He warned that a wholesale takeover would leave Switzerland with`,
       show`the other pieces slide to two outside buyer blocks, which grow a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[1], buyer1), absorb(pieces.submobjects[2], buyer2));
         s.remove(pieces);
@@ -254,7 +256,8 @@ export default AulaChapter({
       }),
 
       paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
-      say`The Swiss supervisor is FINMA. On the nineteenth of March,`,
+      say`The Swiss supervisor is FINMA.`,
+      say`On the nineteenth of March,`,
       show`the split pieces fade; Credit Suisse stands whole in the row``25%`((s) => {
         s.play(
           m.FadeOut(buyersLabel),
@@ -401,7 +404,8 @@ export default AulaChapter({
         const whole = kit.ruler(t2.bottom(), t2.top(), t2.right() + 0.3, kit.ASSET, 0.14);
         s.play(m.FadeIn(whole));
       }),
-      say`The order of claims did not decide this on its own. The AT1 bonds carried`,
+      say`The order of claims did not decide this on its own.`,
+      say`The AT1 bonds carried`,
       show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order``25%`(
         (s) => {
           const top = spots[0];

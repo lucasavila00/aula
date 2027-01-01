@@ -59,14 +59,13 @@ pub(crate) const FACTS: Facts = Facts {
         "diciembre",
     ],
     short_months: "ene feb mar abr may jun jul ago sep sept oct nov dic",
-    abbreviations: &[
+    abbreviations: &[("etc", "etcétera"), ("vs", "versus"), ("y/o", "y o")],
+    short_words: &[
         ("p. ej.", "por ejemplo"),
         ("p.ej.", "por ejemplo"),
         ("i. e.", "esto es"),
         ("i.e.", "esto es"),
-        ("etc", "etcétera"),
         ("vs.", "versus"),
-        ("vs", "versus"),
         ("Dr.", "doctor"),
         ("Dra.", "doctora"),
         ("Sr.", "señor"),
@@ -81,9 +80,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("tel.", "teléfono"),
         ("Ing.", "ingeniero"),
         ("Lic.", "licenciado"),
-        ("y/o", "y o"),
-    ],
-    last_abbreviations: &[
         ("etc.", "etcétera"),
         ("a. C.", "antes de Cristo"),
         ("d. C.", "después de Cristo"),
@@ -95,12 +91,10 @@ pub(crate) const FACTS: Facts = Facts {
         ("Uds.", "ustedes"),
         ("Cía.", "compañía"),
         ("et al.", "et al"),
-        ("a. m.", "a eme"),
-        ("p. m.", "pe eme"),
-        ("a.m.", "a eme"),
-        ("p.m.", "pe eme"),
-    ],
-    titles: &[
+        ("a. m.", "AM"),
+        ("p. m.", "PM"),
+        ("a.m.", "AM"),
+        ("p.m.", "PM"),
         ("Gral.", "general"),
         ("Cnel.", "coronel"),
         ("Tte.", "teniente"),
@@ -110,17 +104,7 @@ pub(crate) const FACTS: Facts = Facts {
         ("Pdte.", "presidente"),
         ("Arq.", "arquitecto"),
         ("Dña.", "doña"),
-    ],
-    labels: &[
-        ("n.º", "número"),
-        ("nº", "número"),
-        ("Nº", "número"),
-        ("N.º", "número"),
-        ("n°", "número"),
-        ("N°", "número"),
         ("núm.", "número"),
-        ("#", "número"),
-        ("p.", "página"),
         ("pp.", "páginas"),
         ("pág.", "página"),
         ("págs.", "páginas"),
@@ -133,9 +117,18 @@ pub(crate) const FACTS: Facts = Facts {
         ("art.", "artículo"),
         ("Art.", "artículo"),
         ("arts.", "artículos"),
-        ("s.", "siglo"),
+        ("Sta.", "Santa"),
+        ("Sto.", "Santo"),
+    ],
+    labels: &[
+        ("n.º", "número"),
+        ("nº", "número"),
+        ("Nº", "número"),
+        ("N.º", "número"),
+        ("n°", "número"),
+        ("N°", "número"),
+        ("#", "número"),
         ("§", "párrafo"),
-        ("c.", "cerca de"),
     ],
     numbered: "acto artículo canto capítulo capítulos escena inciso libro siglo siglos tomo título volumen",
     lettered: "anexo apéndice clase fase figura grado grupo nivel parte sección tabla tipo",
@@ -171,15 +164,6 @@ pub(crate) const FACTS: Facts = Facts {
             quedó quien quienes se según seis ser será sería si sin sobre solo son su sus sólo también te tener \
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
-    starters: "Luego Además Ahora Ahí Al Algo Alguien Alguna Algunas Algunos Algún Allá Allí Ante Antes Aquel \
-            Aquella Aquellas Aquello Aquellos Aquí Así Aunque Ayer Aún Cada Como Con Contra Cuando Cuál Cuáles \
-            Cuántas Cuánto Cuántos Cómo Desde Después Donde Durante Dónde E El Ella Ellas Ellos En Entonces \
-            Entre Era Eran Es Esa Esas Ese Eso Esos Esta Estas Este Esto Estos Está Están Fue Fueron Hasta Hay \
-            Hoy Incluso La Las Les Lo Los Me Mi Mientras Mis Muchas Muchos Nada Nadie Ni Ninguna Ninguno Ningún \
-            No Nos Nosotros Nuestra Nuestras Nuestro Nuestros Nunca O Otra Otro Para Pero Por Porque Puede \
-            Pueden Pues Que Quien Quizá Quizás Quién Qué Se Según Si Siempre Sin Sino Sobre Solo Su Sus Sólo \
-            También Tampoco Te Tiene Tienen Toda Todas Todavía Todo Todos Tras Tu Tus Tú Un Una Unas Unos Usted \
-            Ustedes Vamos Y Ya Yo Él",
     plurals: "",
     gender: GenderFacts {
         named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \

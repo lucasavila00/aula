@@ -87,7 +87,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const said = `\${pronounce("${word}", { ipa: "${sounds}" })}`;
     const speak = await writtenSpeech(language, [`${before} ${said} ${after}`, next], lexicon);
     const voice = await textVoice({ language, lexicon });
-    const spoken = voice([...text, next].join(" "), { ipa: [{ word: 2, sounds }] });
+    const spoken = voice([text.join(" "), next], { ipa: [{ word: 2, sounds }] });
     // What a speech server gets for each sentence: the text, and the exact sounds of its words.
     const own = text.join(" ").split(" ");
     const sentences = [

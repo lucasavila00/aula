@@ -5,7 +5,7 @@
 import { type Either, settled } from "aula-contract/either";
 
 import { Answers } from "./answers.ts";
-import type { SpokenText, VoiceOptions } from "./generated/text-voice.ts";
+import type { SpeakOptions, SpokenText, VoiceOptions } from "./generated/text-voice.ts";
 import { hearWorker, type PageWorker } from "./page-worker.ts";
 import type { Voice } from "./public.ts";
 import { placeOfSound, SOUND_RATE, type SoundOutput } from "./sound-output.ts";
@@ -111,6 +111,12 @@ class VoiceCalls {
   }
 }
 
+/** The text that a page gives: one sentence, or a list of sentences. */
+const textOf = (text: string | readonly string[], options: SpeakOptions | null | undefined): SpokenText => ({
+  sentences: typeof text === "string" ? [text] : text,
+  options,
+});
+
 /** The voice that `options` asks for, when it can speak. */
 export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise<Voice> {
   const { output } = page;
@@ -191,7 +197,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
       // The first error ends the text. `resume` comes first: it must be inside the click.
       const work = async (): Promise<void> => {
         output.resume();
-        await Promise.all([play(mine, { text, options: how }), watch(mine)]);
+        await Promise.all([play(mine, textOf(text, how)), watch(mine)]);
         await ended.promise;
       };
       const spoken = await settled(Promise.race([work(), ended.promise]));
@@ -202,7 +208,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     stop,
     audio: async (text, how) => {
       const parts: Float32Array[] = [];
-      for await (const { sound } of calls.sentences({ text, options: how }, false)) {
+      for await (const { sound } of calls.sentences(textOf(text, how), false)) {
         if (sound.samples == null) throw new Error("the worker gave no samples for a sentence");
         parts.push(sound.samples);
       }

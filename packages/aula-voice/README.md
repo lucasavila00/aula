@@ -37,14 +37,26 @@ With a bundler, copy nothing, and import `loadVoice` from `"@beff/aula-voice"`.
 | Call | What it does |
 | --- | --- |
 | `await loadVoice({ language, lexicon })` | Gives a voice that is ready to speak. `language` is `"en"`, `"pt-BR"` or `"es"`. aula has one voice for each language |
-| `await voice.speak(text, { ipa })` | Speaks the text. It ends when the sound ends or stops. A new call stops the one before it |
+| `await voice.speak(text, { ipa })` | Speaks the text: one sentence, or [a list of sentences](#one-sentence-or-a-list). It ends when the sound ends or stops. A new call stops the one before it |
 | `voice.stop()` | Stops the sound |
 | `await voice.audio(text, { ipa })` | Gives the sound as an `AudioBuffer`, and does not play it |
 | `voice.close()` | Stops the sound and frees the memory. Load the voice again to speak again |
 
 Call `speak` inside a click: a browser starts the sound of a page only there. The page must be on `https` or on `localhost`.
 
-A long text starts to play after its first sentence, and the page keeps only the part that plays next. A call or a media key stops the sound, and `speak` then ends. The page gives no path, no version and no worker. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits.
+The page gives no path, no version and no worker. The first visit downloads the voice (between 30 and 46 MB), and the browser keeps it for the next visits. A phone call or a media key stops the sound, and `speak` then ends.
+
+## One sentence, or a list
+
+The voice does not look for the end of a sentence in a text. Give a text of more than one sentence as a list:
+
+```js
+await voice.speak(["A bank keeps a part of each deposit.", "It lends the rest."]);
+```
+
+The sound starts after the first sentence is made, and the page keeps only the part that plays next. A pause is between two sentences.
+
+A text with a final mark and more words after it is an error, for example `"It ends. It starts."`: the sentence ends there, or the point belongs to a short word such as "Dr.". Write the short word in full.
 
 ## Threads
 
@@ -60,7 +72,7 @@ The voice then uses up to 4 threads. The calls and the sound are the same. With 
 ## What it refuses
 
 - **A time in seconds of something else.** A page that plays its sound at another speed, or at a place of a longer whole, changes its times into samples itself. A field for the speed looks right in the messages of the output, but then the output knows what the sound belongs to.
-- **A rule of the text in TypeScript.** Where a sentence ends and how a word sounds are in Rust (`aula-narration`), so a page says a text as a video does.
+- **A rule of the text in TypeScript.** How a word sounds and what a text must not have are in Rust (`aula-narration`), so a page says a text as a video does.
 - **An option for the voice, a path, a worker or the threads.** aula has one voice for each language, and the package finds its own files. It takes the voice with threads when the page can use it.
 
 ## What it exports
@@ -94,13 +106,13 @@ const voice = await loadVoice({
   lexicon: { nginx: { ipa: "ˈɛndʒɪn ˈɛks" } },
 });
 
-// In one text. `word` is the place of the word in the whole text, from 1.
+// In one text. `word` is the place of the word in the text, from 1. In a list, it counts the words of all the sentences.
 await voice.speak("They wind the clock.", { ipa: [{ word: 2, sounds: "ˈwaɪnd" }] });
 ```
 
 For each word, the voice takes the first of these: `ipa`, the `lexicon` of the page, the lexicon of aula, its model.
 
-A sound that the language does not have, a place that is not in the text and a word that aula cannot read are errors. The call rejects, and the message says how to correct the text.
+A sound that the language does not have, a place that is not in the text and a part that aula cannot read are errors. The call rejects, and the message says how to correct the text.
 
 ## Upgrading
 

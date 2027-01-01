@@ -25,7 +25,8 @@ export default AulaChapter({
   ambientMotion: "off",
   timeline: () => [
     paragraph(),
-    say`A cup appears and waits. Then it shrinks to the upper right.`,
+    say`A cup appears and waits.`,
+    say`Then it shrinks to the upper right.`,
     show`the cup grows, waits, then shrinks into a wider small cup``25%`((s) => {
       const big = cup(1.3).moveTo([-1, 0]);
       s.play(m.GrowFromCenter(big));

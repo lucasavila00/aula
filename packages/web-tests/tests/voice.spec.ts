@@ -35,7 +35,7 @@ const PAGE = `<!DOCTYPE html>
 declare global {
   interface Window {
     voice: { audio(text: string): Promise<AudioBuffer>; stop(): void; close(): void };
-    text: string;
+    text: string | readonly string[];
     said: string[];
   }
 }
@@ -44,7 +44,7 @@ declare global {
 const URLS = Object.values(voiceFiles("en")).map(({ key }) => `${HOSTED_ORIGIN}/aula-cdn/${key}`);
 
 /** Speaks `text` with a click. */
-async function speak(page: Page, text: string): Promise<void> {
+async function speak(page: Page, text: string | readonly string[]): Promise<void> {
   await page.evaluate((next) => {
     window.text = next;
   }, text);
@@ -147,7 +147,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   expect(await ended(page, 1)).toBe("ended");
   // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits. The last
   // ones come to the recorder after the end of the element.
-  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))("Hello to all.", {});
+  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))(["Hello to all."], {});
   const differences = async () =>
     differencesOf(voiced, await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples])));
   await expect.poll(differences, { timeout: 10_000 }).toEqual({ missing: 0, atStart: 0, atEnd: 0, wrong: 0 });
@@ -155,7 +155,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   // A stop, a long time before the end. In WebKit the recorder gets no sound after the first end, so this reads the element.
   const time = (): Promise<number> => page.evaluate(() => window.elementTime());
   const first = await time();
-  await speak(page, "A bank keeps a part of each deposit. ".repeat(20));
+  await speak(page, Array.from({ length: 20 }, () => "A bank keeps a part of each deposit."));
   // Each text has its own part of the time of the element, far after the one before.
   await expect.poll(time).toBeGreaterThan(first + 10);
   const start = await time();

@@ -1,4 +1,4 @@
-"""Writes tests/data/neural_<language>.tsv from the Python model of aula-voice: on each line a text, its phonemes, and its
+"""Writes tests/data/neural_<language>.tsv from the Python model of aula-voice: on each line a sentence, its phonemes, and its
 words that can be wrong (`doubt word phonemes`, with `|` between them). Run it with the Python of a checkout of aula-voice:
 
     <aula-voice>/.venv/bin/python tools/export_neural_parity.py <en, pt or es> <aula-voice> <g2p.safetensors>
@@ -35,11 +35,8 @@ texts = [
 ]
 texts += (out / f"neural_{language}_texts.txt").read_text(encoding="utf-8").splitlines()
 rows = []
-texts = list(dict.fromkeys(texts))
-for text, sentences in zip(texts, inputs(texts, language), strict=True):
-    # One sentence at a time, as the voice was trained.
-    answers = [phonemes(model, codec, sentence) for sentence in sentences]
-    said = " ".join(answer.ipa for answer in answers if answer.ipa)
-    doubts = "|".join(f"{w.doubt} {w.text} {w.ipa}" for answer in answers for w in answer.words if w.doubt)
-    rows.append(f"{text}\t{said}\t{doubts}\n")
+for sentence in dict.fromkeys(one for sentences in inputs(texts, language) for one in sentences):
+    answer = phonemes(model, codec, sentence)
+    doubts = "|".join(f"{w.doubt} {w.text} {w.ipa}" for w in answer.words if w.doubt)
+    rows.append(f"{sentence}\t{answer.ipa}\t{doubts}\n")
 (out / f"neural_{language}.tsv").write_text("".join(rows), encoding="utf-8")

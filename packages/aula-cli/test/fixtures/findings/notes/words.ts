@@ -14,7 +14,8 @@ export default AulaChapter({
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));
     }),
     paragraph({}, {}),
-    say`Then Vrelkin's file is 4 GB, and the code in GB is short. The engine is vello.`,
+    say`Then Vrelkin's file is 4 GB, and the code in GB is short.`,
+    say`The engine is vello.`,
     show`the square stays``25%`((s) => {
       s.wait(1);
     }),

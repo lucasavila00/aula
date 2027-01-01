@@ -11,9 +11,9 @@ use aula_voice_g2p::neural::{Doubt, Given, NeuralG2p, SentenceTooLarge, TextRead
 const ALL: [u8; 8] = [0xff; 8];
 
 /// The G2P of `language` with the model file [`common::letters`].
-/// The sentences of `text` as the model gets them.
-fn inputs(text: &str, language: Language) -> Vec<String> {
-    aula_voice_g2p::neural::inputs(text, language).unwrap()
+/// The sentence `text` as the model gets it.
+fn input(text: &str, language: Language) -> String {
+    aula_voice_g2p::neural::input(text, language).unwrap()
 }
 
 /// The reading of `text`, where `[word](/phonemes/)` is a word with its phonemes.
@@ -70,54 +70,26 @@ fn a_text_with_only_marks_has_no_sound() {
 }
 
 #[test]
-fn the_model_gets_words_cut_into_sentences() {
-    let english = |text: &str| inputs(text, Language::English);
-    assert_eq!(
-        english("D3.js  turns the ‘table’ into bars... Mr. Smith has 12% of 1.5 GB."),
-        [
-            "D three dot js turns the \"table\" into bars…",
-            "Mister Smith has twelve percent of one point five gigabytes."
-        ]
-    );
-    assert_eq!(
-        english("See No. 5, e.g. the last. Go!"),
-        ["See number five, for example the last.", "Go!"]
-    );
-    assert_eq!(english(" — …"), [""; 0]);
-    assert_eq!(english("in Lisbon (Portugal)"), ["in Lisbon (Portugal)"]);
-    assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
-    assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
-}
-
-/// The captions and the speech of a video cut the written text. The words of a number start with a small letter.
-#[test]
-fn the_written_text_gives_the_sentences() {
+fn the_model_gets_the_words_of_a_sentence() {
     for (language, text, want) in [
         (
             Language::English,
-            "Codes vary. 404 means the page is gone.",
-            &["Codes vary.", "four hundred and four means the page is gone."][..],
+            "D3.js  turns the ‘table’ into bars...",
+            "D three dot js turns the \"table\" into bars…",
         ),
         (
             Language::English,
-            "See vol. 2, p. 12. 3 remain.",
-            &["See volume two, page twelve.", "three remain."],
+            "Mr Smith has 12% of 1.5 GB.",
+            "Mister Smith has twelve percent of one point five gigabytes.",
         ),
-        (Language::English, "It ends. aula starts.", &["It ends.", "aula starts."]),
-        (Language::English, "1. open the file", &["one. open the file"]),
-        (
-            Language::Portuguese,
-            "Os códigos variam. 12 é o maior. Veja o art. 5.",
-            &["Os códigos variam.", "doze é o maior.", "Veja o artigo cinco."],
-        ),
-        (
-            Language::Spanish,
-            "Los códigos varían. 12 es el mayor. Mira la pág. 12.",
-            &["Los códigos varían.", "doce es el mayor.", "Mira la página doce."],
-        ),
+        (Language::English, "in Lisbon (Portugal)", "in Lisbon (Portugal)"),
+        (Language::Portuguese, "São R$ 20.", "São vinte reais."),
+        (Language::Spanish, "¿Son 2?", "¿Son dos?"),
     ] {
-        assert_eq!(inputs(text, language), want);
+        assert_eq!(input(text, language), want);
     }
+    let two = aula_voice_g2p::neural::input("It ends. It starts.", Language::English);
+    assert_eq!(two.unwrap_err()[0].text, "ends.");
 }
 
 /// The small model reads each letter as itself, so the words of the phonemes are those of the text.
@@ -259,7 +231,7 @@ fn a_file_that_is_not_a_model_is_an_error() {
     assert_eq!(error, "the G2P model is truncated in its header length");
 }
 
-/// The phonemes and the guesses of Python (`tools/export_neural_parity.py`) for each text of a
+/// The phonemes and the guesses of Python (`tools/export_neural_parity.py`) for each sentence of a
 /// file in `data/`. Then each word of the texts as a given word with the sound `given`: only the
 /// phonemes of that word and the spaces beside it change.
 fn matches_python(language: Language, rows: &str, given: &str) {
@@ -270,39 +242,33 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}")
         };
-        // The model of Python gets the text as words, one sentence at a time.
-        let sentences = inputs(text, language);
-        let readings = sentences.iter().map(|one| read(&mut g2p, one).unwrap());
-        let readings: Vec<TextReading> = readings.collect();
-        let guesses = readings.iter().flat_map(|one| &one.guesses).map(|g| {
+        // The model of Python gets the sentence as words.
+        let text = &input(text, language);
+        let reading = read(&mut g2p, text).unwrap();
+        let guesses = reading.guesses.iter().map(|g| {
             let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };
             format!("{doubt} {} {}", g.word, g.phonemes)
         });
         assert_eq!(guesses.collect::<Vec<_>>().join("|"), doubts, "{text}");
-        let phonemes: Vec<&str> = readings.iter().map(|one| one.phonemes.as_str()).collect();
-        assert_eq!(phonemes.join(" "), want, "{text}");
-        for (text, want) in sentences.iter().zip(phonemes) {
-            // Beside another script the model can cut a word in two.
-            if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
-                continue;
-            }
-            // A word with no small vowel ("XXI", "fps") can have the sounds of more than one word.
-            let words =
-                text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic));
-            for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c)))
-            {
-                let at = word.as_ptr() as usize - text.as_ptr() as usize;
-                let (before, after) = (&text[..at], &text[at + word.len()..]);
-                let text = format!("{before}[{word}](/{given}/){after}");
-                let got = read(&mut g2p, &text).unwrap().phonemes;
-                let (left, right) = got.split_once(given).unwrap();
-                // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
-                let old = want.strip_prefix(left.trim_end());
-                let old = old.and_then(|rest| rest.strip_suffix(right.trim_start())).map(str::trim);
-                count += 1;
-                if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
-                    wrong.push(format!("{text}\n  {want}\n  {got}"));
-                }
+        assert_eq!(reading.phonemes, want, "{text}");
+        // Beside another script the model can cut a word in two.
+        if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
+            continue;
+        }
+        // A word with no small vowel ("XXI", "fps") can have the sounds of more than one word.
+        let words = text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic));
+        for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c))) {
+            let at = word.as_ptr() as usize - text.as_ptr() as usize;
+            let (before, after) = (&text[..at], &text[at + word.len()..]);
+            let text = format!("{before}[{word}](/{given}/){after}");
+            let got = read(&mut g2p, &text).unwrap().phonemes;
+            let (left, right) = got.split_once(given).unwrap();
+            // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
+            let old = want.strip_prefix(left.trim_end());
+            let old = old.and_then(|rest| rest.strip_suffix(right.trim_start())).map(str::trim);
+            count += 1;
+            if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
+                wrong.push(format!("{text}\n  {want}\n  {got}"));
             }
         }
     }

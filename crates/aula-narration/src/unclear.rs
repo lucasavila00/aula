@@ -20,8 +20,10 @@ pub(crate) const CODE: &str = "say-unclear";
 /// Where a text comes from: its errors say how to give a reading there.
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
-    /// A `say` or a heading: `pronounce` gives the reading.
+    /// A `say`: `pronounce` gives the reading.
     Say,
+    /// A heading, or a text that a person gives to `aula speak`. It is one sentence, and `pronounce` gives the reading.
+    Heading,
     /// The title, which is in `aula.json`: the video lexicon gives the reading.
     Title,
     /// A request for speech: `ipa` has the sounds of its words.
@@ -36,23 +38,24 @@ struct Reading {
     ipa: Option<String>,
 }
 
-/// True when the author can give the sounds of `text`: it is one word, and its point, whose meaning no sound gives, is not
-/// what is not clear.
+/// True when the author can give the sounds of `text`: it is one word. The place of a word in `ipa` and a key of the lexicon
+/// have no point.
 fn can_have_sounds(source: Source, text: &str) -> bool {
-    !text.ends_with('.')
-        && match source {
-            Source::Say | Source::Request => {
-                !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']')
-            }
-            Source::Title => lexicon::is_project_key(text),
-        }
+    let is_word = !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']');
+    match source {
+        Source::Say | Source::Heading => is_word,
+        Source::Request => is_word && !text.ends_with('.'),
+        Source::Title => lexicon::is_project_key(text),
+    }
 }
 
 /// What gives the sounds `ipa` to `word` in a `say`, or in the video lexicon for the title: the author can copy it as it is.
 #[must_use]
 pub fn to_copy(source: Source, word: &str, ipa: &str) -> String {
     match source {
-        Source::Say | Source::Request => format!("pronounce({word:?}, {{ ipa: \"{ipa}\" }})"),
+        Source::Say | Source::Heading | Source::Request => {
+            format!("pronounce({word:?}, {{ ipa: \"{ipa}\" }})")
+        }
         Source::Title => format!("{word:?}: {{ ipa: \"{ipa}\" }}"),
     }
 }
@@ -71,7 +74,7 @@ pub(crate) fn of_text(
         words::Why::Unread { reason, fix } => {
             let sounds = match source {
                 _ if !can_have_sounds(source, &text) => String::new(),
-                Source::Say => {
+                Source::Say | Source::Heading => {
                     format!("; or keep it in the captions with {}", to_copy(source, &text, "…"))
                 }
                 Source::Title => format!(
@@ -85,6 +88,17 @@ pub(crate) fn of_text(
             Diagnostic::error(format!("{text:?} is not clear: {reason}"))
                 .code(CODE)
                 .hint(format!("{fix}{sounds}"))
+        }
+        words::Why::InnerEnd => {
+            let end = match source {
+                Source::Say => "end the `say` there, and write the rest in the next one",
+                Source::Heading | Source::Title => "write one sentence",
+                Source::Request => "give each sentence as a text of its own",
+            };
+            let message = format!(
+                "{text:?} is not clear: a sentence ends there, or its mark belongs to a short word"
+            );
+            Diagnostic::error(message).code(CODE).hint(format!("{end}; or write the full word"))
         }
     }
 }

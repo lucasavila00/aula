@@ -1,7 +1,7 @@
 //! The captions of a video, laid out once here.
 //!
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
-//! sentence (the sentence rule of `aula_text_to_words`: "e.g." does not end one, "…" does),
+//! sentence, which the narration gives ([`aula_timing::narration::NarrationCue::sentences`]),
 //! or before a word that would not fit on two lines. A block is one or two lines
 //! (`first_line`). The times are on the video timeline: a block from the start of its first
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
@@ -18,7 +18,7 @@ use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::{Chosen, house_normal};
 use aula_text_to_words::without_closing;
 use aula_timing::Clock;
-use aula_timing::narration::Narration;
+use aula_timing::narration::{Narration, NarrationCue};
 use aula_timing::timeline::{ChapterTimeline, Time, VideoChapter, VideoTimeline, video};
 
 use crate::grammar::{Grammar, grammar};
@@ -163,10 +163,9 @@ fn fit_two(spans: &[Span]) -> bool {
     fits(one, LINE_EMS) && fits(two, LINE_EMS)
 }
 
-/// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
+/// The words of one cue in caption blocks, with the first word of each sentence in `starts`: a block ends at a sentence end, and before a word
 /// that would not fit on two lines (at the last soft break when there is one).
-fn group(words: &[&str], spans: &[Span]) -> Vec<std::ops::Range<usize>> {
-    let starts = aula_text_to_words::sentence_starts(words);
+fn group(words: &[&str], spans: &[Span], starts: &[usize]) -> Vec<Range<usize>> {
     let mut blocks = Vec::new();
     let mut from = 0;
     for i in 0..words.len() {
@@ -202,16 +201,17 @@ fn group(words: &[&str], spans: &[Span]) -> Vec<std::ops::Range<usize>> {
 type Layout = Rc<(Vec<Word>, Vec<Vec<Range<usize>>>)>;
 
 thread_local! {
-    /// The layout of each cue text in each language: the video timeline is made again on each
+    /// The layout of each cue text with its sentences in each language: the video timeline is made again on each
     /// change of the build, and the text of most cues has not changed.
-    static LAYOUTS: RefCell<HashMap<(NarrationLanguage, String), Layout>> =
+    static LAYOUTS: RefCell<HashMap<(NarrationLanguage, String, Vec<usize>), Layout>> =
         RefCell::new(HashMap::new());
 }
 
-/// The blocks of the words of the cue text `text` and their lines (`group`, `first_line`), laid
-/// out once for each text and language.
-fn layout(text: &str, words: &[&str], language: NarrationLanguage) -> Layout {
-    let key = (language, text.to_string());
+/// The blocks of the words of the cue `cue` and their lines (`group`, `first_line`), laid
+/// out once for each text, its sentences and its language.
+fn layout(cue: &NarrationCue, words: &[&str], language: NarrationLanguage) -> Layout {
+    let starts: Vec<usize> = cue.sentences.iter().map(|sentence| sentence.word).collect();
+    let key = (language, cue.text.clone(), starts);
     if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(&key).cloned()) {
         return found;
     }
@@ -225,7 +225,7 @@ fn layout(text: &str, words: &[&str], language: NarrationLanguage) -> Layout {
         let lines = [block.start..at, at..block.end];
         lines.into_iter().filter(|line| !line.is_empty()).collect()
     };
-    let blocks = group(words, &spans).into_iter().map(lines).collect();
+    let blocks = group(words, &spans, &key.2).into_iter().map(lines).collect();
     let laid = Rc::new((shaped, blocks));
     LAYOUTS.with(|cache| cache.borrow_mut().insert(key, laid.clone()));
     laid
@@ -258,7 +258,7 @@ fn blocks(
             _ if k as i64 >= n => cue.end,
             _ => cue.speech_start + (cue.end - cue.speech_start) * k as i64 / n,
         };
-        let laid = layout(&cue.text, &words, language);
+        let laid = layout(cue, &words, language);
         let (shaped, blocks) = &*laid;
         for lines in blocks {
             let range = lines[0].start..lines[lines.len() - 1].end;
@@ -289,10 +289,11 @@ mod tests {
     use super::*;
     use crate::grammar::Class;
     use NarrationLanguage::{En, Es, PtBr};
+    use aula_timing::narration::Sentence;
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
-        use aula_timing::narration::{NarrationCue, Word};
+        use aula_timing::narration::Word;
         Narration {
             sample_rate: 10.0,
             end: cues.last().map_or(0, |c| c.2),
@@ -329,20 +330,26 @@ mod tests {
     }
 
     #[test]
-    fn a_block_ends_at_the_end_of_a_sentence_of_the_engine_rule() {
-        // "e.g." before a small letter does not end a sentence; "…" does.
-        let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
+    fn a_block_ends_at_the_end_of_each_sentence_of_the_narration() {
+        // No mark of the text ends a block.
+        let text = "Some, the 3. ones. Wait… Now.";
+        let of = |starts, end| {
+            let mut n = narration(&[(text, starts, end)]);
+            n.cues[0].sentences = [0, 4, 5].map(|word| Sentence { word, start: 0 }).to_vec();
+            n
+        };
+        let n = of(&[0, 10, 20, 30, 40, 50], 70);
         let (c, clock) = chapter(100, 70);
         let blocks = blocks(&n, &c, &clock, En, &mut Outlines::default());
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
-        assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
+        assert_eq!(texts, [vec!["Some, the 3. ones."], vec!["Wait…"], vec!["Now."]]);
         // On the video timeline, later by the start of the chapter.
         assert_eq!((blocks[0].start.sample, blocks[0].end.sample), (100, 140));
         assert_eq!((blocks[2].start.seconds, blocks[2].end.seconds), (15.0, 17.0));
         assert_eq!(blocks[1].words[0].0, "Wait…");
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
         // An estimate has no word times: the same lines, the speech shared by the words.
-        let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
+        let estimate = of(&[], 60);
         let alone = super::blocks(&estimate, &c, &clock, En, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
         assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));

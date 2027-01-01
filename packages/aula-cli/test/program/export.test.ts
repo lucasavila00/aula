@@ -108,7 +108,7 @@ async function exporting() {
     /** The picture of the chapter that `aula preview` draws. */
     still: async (): Promise<string> => {
       const { files } = await run(["preview", out, "--video", SHORT, "--no-guides"]);
-      await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0029.png") ?? "");
+      await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0030.png") ?? "");
       return at("chapter.png");
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
@@ -190,18 +190,14 @@ test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, asy
     [String.raw`{\1}`, "ˈwʌn"],
   ]);
   const [number, ...sentences] = said;
-  const words = sentences.join(" ").split(" ");
-  const spoken = words
-    .map((word) => {
-      const ipa = sounds.get(word);
-      return ipa == null ? word : `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`;
-    })
-    .join(" ");
+  const spoken = (word: string): string => {
+    const ipa = sounds.get(word);
+    return ipa == null ? word : `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`;
+  };
+  const says = sentences.map((sentence) => `say\`${sentence.split(" ").map(spoken).join(" ")}\`,`);
   const source = text
-    .replace(
-      "A cup appears and waits. Then it shrinks to the upper right.",
-      () => `${number}\`, paragraph(), say\`${spoken}`,
-    )
+    .replace("say`A cup appears and waits.`,", () => `say\`${number}\`, paragraph(), ${says.join(" ")}`)
+    .replace("say`Then it shrinks to the upper right.`,", "")
     .replace("say, show", "pronounce, say, show");
   await fs.writeFile(chapter, source);
   const args = ["--resolution", "720"];

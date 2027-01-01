@@ -53,14 +53,15 @@ Ambient motion: drift
 A bank in two columns (12.7 s, starts at 2.0 s)  two-columns/a-bank-in-two-columns.ts
     6    0.0s A bank in two columns (card, not spoken)
    22    3.5s paragraph
-   23    3.7s   say  A bank owns loans. On the other side,
-   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    7.1s   say  it owes deposits.
-   29    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33   10.2s paragraph
-   34   10.4s   say  So
-   35   10.6s   say  the gap between them is equity.
-   36   10.6s   show the gold equity block pulses (25%)
+   23    3.7s   say  A bank owns loans.
+   24    X.Xs   say  On the other side,
+   25    3.7s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   29    7.1s   say  it owes deposits.
+   30    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   34   10.2s paragraph
+   35   10.4s   say  So
+   36   10.6s   say  the gap between them is equity.
+   37   10.6s   show the gold equity block pulses (25%)
 
 Pace: 120 words a minute (18 words in 9.0 s of narration)
   Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22

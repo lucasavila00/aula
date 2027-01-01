@@ -11,7 +11,7 @@
 //!
 //! # What it refuses
 //!
-//! - **A rule of the text.** How a word sounds and where a sentence ends look right here, but `aula-narration` has them for the
+//! - **A rule of the text.** How a word sounds and what a text must not have look right here, but `aula-narration` has them for the
 //!   `aula` program and for the speech servers. This crate only calls it, so a page and a program read a text in the same way.
 //! - **A place in the sound for each word.** A page that only speaks does not use it.
 //!
@@ -27,7 +27,7 @@
 //! - `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
 //!   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
 //! - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
-//! - `read_text() -> n`: takes the staged JSON, a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
+//! - `read_text() -> n`: takes the staged JSON, the sentences of a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
 //! - `speak(sentence) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, 48,000 a
 //!   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
 //! - `pack(start) -> n`: the samples of the last `speak` as `n` bytes of FLAC (the module `flac` of `aula-sound`) at `packed_ptr()`. They are
@@ -84,7 +84,7 @@ pub struct Reading {
 /// How to say one text.
 #[derive(Deserialize, TS)]
 pub struct SpeakOptions {
-    /// The exact sounds of words of this text. They come before the lexicon.
+    /// The exact sounds of words of this text. The place of a word counts those of all its sentences. They come before the lexicon.
     #[ts(optional = nullable)]
     ipa: Option<Vec<WordSounds>>,
 }
@@ -92,8 +92,9 @@ pub struct SpeakOptions {
 /// A text to speak: that of a request to a speech server, but with any number of sentences.
 #[derive(Deserialize, TS)]
 pub struct SpokenText {
-    /// The text, as a person writes it.
-    text: String,
+    /// Its sentences, as a person writes them.
+    #[ts(type = "readonly string[]")]
+    sentences: Vec<String>,
     /// How to say it.
     #[ts(optional = nullable)]
     options: Option<SpeakOptions>,
@@ -223,10 +224,11 @@ pub extern "C" fn load_voice() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn read_text() -> i32 {
     status(|s| {
-        let SpokenText { text, options } = json(s, "speak")?;
+        let SpokenText { sentences, options } = json(s, "speak")?;
+        let sentences: Vec<&str> = sentences.iter().map(String::as_str).collect();
         let ipa = options.and_then(|one| one.ipa).unwrap_or_default();
         let (language, lexicon) = s.asked();
-        s.sentences = sentences_of(&text, &ipa, lexicon, *language, Source::Request)?;
+        s.sentences = sentences_of(&sentences, &ipa, lexicon, *language, Source::Request)?;
         Ok(s.sentences.len())
     })
 }

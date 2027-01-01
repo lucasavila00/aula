@@ -5,6 +5,7 @@ use std::ops::Range;
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
+use crate::marks::without_closing;
 use crate::unclear::{REFUSALS, REFUSED};
 use crate::{Unclear, Why, text_to_words, units};
 
@@ -22,6 +23,7 @@ fn told(one: &Unclear) -> String {
     match &one.why {
         Why::Readings(readings) => readings.join(" | "),
         Why::Unread { reason, fix } => format!("{reason}\n{fix}"),
+        Why::InnerEnd => "a mark inside the sentence".to_string(),
     }
 }
 
@@ -110,14 +112,10 @@ fn each_value_of_each_row() {
                 [format!("{hour}:{minute:02} h"), format!("{hour}h{minute:02}")]
             });
         }
-        let short = facts.abbreviations.iter().chain(facts.last_abbreviations);
-        texts.extend(short.map(|(short, _)| (*short).to_string()));
-        for (title, words) in facts.titles {
-            assert_eq!(says(&format!("{title} Lee"), language), format!("{words} Lee"));
-        }
-        texts.extend(facts.labels.iter().map(|(label, _)| {
-            if *label == "s." { "s. XIX".into() } else { format!("{label} 105") }
-        }));
+        texts.extend(facts.abbreviations.iter().map(|(short, _)| (*short).to_string()));
+        // What the error of a short word proposes.
+        texts.extend(facts.short_words.iter().map(|(_, said)| (*said).to_string()));
+        texts.extend(facts.labels.iter().map(|(label, _)| format!("{label} 105")));
         texts.extend(GREEK.iter().flat_map(|(letters, _)| letters.chars()).map(String::from));
         texts.extend(
             FRACTIONS.iter().flat_map(|(sign, slash, _)| [sign.to_string(), format!("2 {slash}")]),
@@ -259,12 +257,13 @@ fn a_colon_between_numbers_is_no_time_alone() {
     }
     for (text, language, words) in [
         ("9:30 am", English, "nine thirty AM"),
-        ("9:00 a.m. on Monday", English, "nine AM on Monday"),
+        ("9:00 am on Monday", English, "nine AM on Monday"),
         ("9:05pm", English, "nine oh five PM"),
         ("às 14h30", Portuguese, "às catorze horas e trinta minutos"),
         ("a las 14h30", Spanish, "a las catorce horas y treinta minutos"),
         ("de 9:30–10:00 h", Spanish, "de nueve y treinta a diez horas"),
-        ("a las 9:30 a. m.", Spanish, "a las nueve y treinta a eme."),
+        ("a las 9:30 am.", Spanish, "a las nueve y treinta a eme."),
+        ("de 1:15 PM a 2 PM", Spanish, "de una y quince pe eme a dos PM"),
     ] {
         assert_eq!(says(text, language), words);
     }
@@ -327,7 +326,7 @@ fn a_dash_between_spaces_is_an_error() {
 }
 
 /// A word of small letters has the same words alone and in each sentence. Two things are no words, and are not in this test:
-/// an abbreviation with a point, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
+/// an abbreviation, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
 /// `9 am`).
 #[test]
 fn a_word_is_the_same_in_each_sentence() {
@@ -348,7 +347,7 @@ fn a_word_is_the_same_in_each_sentence() {
     let short = "a e o y I n x log tan sin sen cos tg ln exp lg pi";
     for language in LANGUAGES {
         let facts = Facts::of(language);
-        let mut texts = vec![sentences(language).to_string()];
+        let mut texts: Vec<_> = sentences(language).split(". ").map(str::to_string).collect();
         texts.extend(
             FORMS
                 .iter()
@@ -375,7 +374,7 @@ fn a_word_is_the_same_in_each_sentence() {
                         || matches!(word, "am" | "pm");
                     if !word.chars().all(char::is_lowercase)
                         || word.is_empty()
-                        || raw.ends_with('.') && short
+                        || short
                         || number && sign
                     {
                         continue;
@@ -562,107 +561,87 @@ fn a_given_word_has_no_answer() {
     assert_eq!(words, [("200", "duzentas"), ("tags", "tags"), ("usam", "usam"), ("e", "e")]);
 }
 
-/// The point of a word before a small letter, and before a word that starts a sentence.
+/// A text is one sentence. A final mark with more text after it ends the sentence or belongs to a short word.
 #[test]
-fn a_point_with_one_meaning_is_read() {
-    for (text, language, words) in [
-        ("The U.S. dollar fell.", English, "The U S dollar fell."),
-        ("He lives in the U.S. The prices rose.", English, "He lives in the U S. The prices rose."),
-        ("He lives in the U.S. It’s big.", English, "He lives in the U S. It’s big."),
-        ("It opens at 9 a.m. Then we go.", English, "It opens at nine AM. Then we go."),
-        ("At Apple Inc. This grew.", English, "At Apple Incorporated. This grew."),
-        ("Eat vitamin C. Then go.", English, "Eat vitamin C. Then go."),
-        ("Cats, etc. Dogs, e.g. Rex.", English, "Cats, et cetera. Dogs, for example Rex."),
-        ("Is it in the U.S.? Prices rose.", English, "Is it in the U S? Prices rose."),
-        ("Gen. Grant met Sen. Lee.", English, "General Grant met Senator Lee."),
-        ("At Apple Inc. In May it grew.", English, "At Apple Incorporated. In May it grew."),
-        ("Eat vitamin C. You need it.", English, "Eat vitamin C. You need it."),
-        ("No. I am fine.", English, "No. I am fine."),
-        ("He said no. I left.", English, "He said no. I left."),
-        ("This is modern art. I think so.", English, "This is modern art. I think so."),
-        ("Symphony No. IV and vol. V.", English, "Symphony number four and volume five."),
-        ("World War I ended.", English, "World War one ended."),
-        ("Leia o cap. I do livro.", Portuguese, "Leia o capítulo um do livro."),
-        ("Tome vitamina C. No Brasil há.", Portuguese, "Tome vitamina C. No Brasil há."),
-        ("Lee el vol. I del libro.", Spanish, "Lee el volumen uno del libro."),
-        ("Tome vitamina C. Es buena.", Spanish, "Tome vitamina C. Es buena."),
-        ("Use uma, p. ex. Python.", Portuguese, "Use uma, por exemplo Python."),
-        (
-            "Foi em 50 a.C. Depois caiu.",
-            Portuguese,
-            "Foi em cinquenta antes de Cristo. Depois caiu.",
-        ),
-        ("Vive en EE. UU. ¿Por qué?", Spanish, "Vive en Estados Unidos. ¿Por qué?"),
-        ("Sale a las 9 a. m. y a la 1 p.m.", Spanish, "Sale a las nueve a eme y a la una pe eme."),
-        ("Sale a las 9:30 a.m. Luego va.", Spanish, "Sale a las nueve y treinta a eme. Luego va."),
+fn a_final_mark_inside_a_text_is_an_error() {
+    for (text, part) in [
+        ("It ends. Then it starts.", "ends."),
+        ("It ends. aula starts.", "ends."),
+        ("He said \"Why?\" and left.", "Why?\""),
+        ("(It ends.) Then it starts.", "ends.)"),
+        ("Wait… now.", "Wait…"),
+        ("It is 9.5. Then 3.", "9.5."),
+        ("Vitamin C. Then go.", "C."),
+        ("She said no. 5 came.", "no."),
+        ("9. open the file", "9."),
+        ("Fica a 43 min. a pé.", "min."),
     ] {
-        assert_eq!(says(text, language), words);
+        for language in LANGUAGES {
+            let Err(unclear) = read(text, language) else { panic!("{text}") };
+            let found = unclear.iter().find(|one| text[one.written.clone()].contains(part));
+            let one = found.unwrap_or_else(|| panic!("{text}: {unclear:?}"));
+            // "no. 5" has its own message in English.
+            if !(text.contains("no. 5") && language == English) {
+                assert_eq!((&one.why, &*one.text), (&Why::InnerEnd, without_closing(part)));
+            }
+        }
+    }
+    for text in ["Is it 3.14, example.com (why?), or “so!”, xyz?!”", "It ends…", "xyz.”)"]
+    {
+        for language in LANGUAGES {
+            let inner = |one: &Unclear| one.why == Why::InnerEnd;
+            assert!(!read(text, language).err().iter().flatten().any(inner), "{text}");
+        }
     }
 }
 
-/// A point that can end the sentence or belong to the word is an error, and each form that it proposes is read.
+/// The mark of a word whose sounds the caller has is a part of the word. A mark after the word is not.
 #[test]
-fn a_point_with_two_meanings_is_refused() {
+fn the_point_of_a_given_word_ends_nothing() {
+    let text = "He met Dr. Lee.";
+    assert!(text_to_words(text, English, std::slice::from_ref(&(7..10))).is_ok());
+    let unclear = text_to_words(text, English, std::slice::from_ref(&(7..9))).unwrap_err();
+    assert_eq!((&*unclear[0].text, &unclear[0].why), ("Dr.", &Why::InnerEnd));
+}
+
+/// Each short word with its point is an error in each place, with the word to write.
+#[test]
+fn a_short_word_with_its_point_is_an_error() {
+    for language in LANGUAGES {
+        for (short, said) in Facts::of(language).short_words {
+            for text in
+                [format!("{short} xyz"), format!("xyz ({short}), xyz"), format!("xyz {short}")]
+            {
+                let unclear = read(&text, language).unwrap_err();
+                let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+                assert_eq!(one.text, *short, "{text}");
+                assert!(told(one).ends_with(&format!("\nwrite {said:?}")), "{text}: {}", told(one));
+            }
+        }
+    }
     for (text, language, part, form) in [
         ("He joined the U.S. Army.", English, "U.S.", "US"),
-        ("The U.S. 2020 election.", English, "U.S.", "US"),
-        ("The (U.S.) Army.", English, "U.S.", "US"),
-        ("J.K. Rowling wrote it.", English, "J.K.", "J K"),
-        ("He is at Apple Inc. Chairman Lee left.", English, "Inc.", "Incorporated"),
-        ("It opens at 9 a.m. Monday.", English, "a.m.", "AM"),
-        ("John F. Kennedy won.", English, "F.", "F Kennedy"),
-        ("J. R. R. Tolkien wrote it.", English, "J. R. R.", "J R R Tolkien"),
-        ("It is by J. K. said Tom.", English, "J. K.", "J K"),
-        ("A. Smith wrote it.", English, "A.", "the full name"),
-        ("Eat vitamin C. Scurvy is bad.", English, "C.", "The"),
-        ("Look at plan B. 5 people came.", English, "B.", "The"),
-        ("The U.S. First Lady.", English, "U.S.", "US"),
-        ("The U.S. No. 5 team.", English, "U.S.", "US"),
-        ("I met K. He in May.", English, "K.", "K He"),
-        ("It is in vol. I of the book.", English, "vol. I", "volume 1"),
-        ("It is in ch. I of the book.", English, "ch. I", "chapter 1"),
-        ("Look in the fig. I saw it.", English, "fig. I", "figure."),
-        ("See Art. I of the law.", English, "Art. I", "article 1"),
-        ("In this Chapter I think so.", English, "Chapter I", "Class 10"),
-        ("O J. De Souza chegou.", Portuguese, "J.", "J De"),
-        ("O J. Dos Santos chegou.", Portuguese, "J.", "J Dos"),
-        ("Tome vitamina C. São Paulo tem.", Portuguese, "C.", "Depois"),
-        ("Veja o art. I da lei.", Portuguese, "art. I", "Classe 10"),
-        ("Vino G. Del Toro ayer.", Spanish, "G.", "G Del"),
-        ("Fica nos E.U.A. Lula viajou.", Portuguese, "E.U.A.", "EUA"),
-        ("O J. Silva chegou.", Portuguese, "J.", "J Silva"),
-        ("O. Silva chegou.", Portuguese, "O.", "the full name"),
-        ("Em 50 a. C. Roma caiu.", Portuguese, "a. C.", "antes de Cristo"),
-        ("En EE. UU. Trump ganó.", Spanish, "EE. UU.", "Estados Unidos"),
-        ("En EE.UU. Trump ganó.", Spanish, "EE.UU.", "Estados Unidos"),
-        ("J. L. Borges escribió.", Spanish, "J. L.", "J L Borges"),
-        ("Y. García escribió.", Spanish, "Y.", "the full name"),
-        ("A las 9 a. m. Madrid despierta.", Spanish, "a. m.", "a eme"),
+        ("He lives in the U.S.", English, "U.S.", "US"),
+        ("J.K. Rowling wrote it.", English, "J.K.", "JK"),
+        ("Fica nos E.U.A. hoje.", Portuguese, "E.U.A.", "EUA"),
+        ("Son las 9 a. m. en punto.", Spanish, "a. m.", "AM"),
+        ("Vive en EE. UU. ahora.", Spanish, "EE. UU.", "Estados Unidos"),
     ] {
         let unclear = read(text, language).unwrap_err();
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert_eq!(one.text, part, "{text}");
-        let Why::Unread { fix, .. } = &one.why else { panic!("{text}: {one:?}") };
-        assert!(fix.contains(form), "{text}: {fix}");
-        for proposed in fix.split('"').skip(1).step_by(2) {
-            says(proposed, language);
-        }
+        assert!(told(one).ends_with(&format!("write {form:?}")), "{text}: {}", told(one));
     }
-    // The caller has the sound of the word, and its point still has two meanings.
-    let place = std::iter::once(14..18).collect::<Vec<_>>();
-    assert_eq!(
-        text_to_words("He joined the U.S. Army.", English, &place).unwrap_err()[0].text,
-        "U.S."
-    );
-}
-
-/// The split knows no language, so a short word that never ends a sentence in one language is no last word in another.
-#[test]
-fn a_short_word_ends_a_sentence_in_all_languages_or_in_none() {
-    let all = LANGUAGES.map(Facts::of);
-    for (short, _) in all.iter().flat_map(|facts| facts.abbreviations.iter().chain(facts.titles)) {
-        let last = |facts: &&Facts| facts.last_abbreviations.iter().any(|(one, _)| one == short);
-        assert!(!all.iter().any(last), "{short}");
+    // A word or a letter of the language, at the end of its sentence.
+    for (text, language) in [
+        ("He said no.", English),
+        ("No.", English),
+        ("This is modern art.", English),
+        ("Eat vitamin C.", English),
+        ("Ella dijo que no.", Spanish),
+        ("Tome vitamina C.", Portuguese),
+    ] {
+        assert_eq!(says(text, language), text);
     }
 }
 

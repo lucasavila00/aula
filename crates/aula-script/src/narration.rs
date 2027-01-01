@@ -1,8 +1,10 @@
 //! The narration script (the card and the paragraphs of each chapter, the intro first), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
+use std::ops::Range;
+
 use aula_contract::NarrationLanguage;
-use aula_timing::narration::{Narration, NarrationCue, Sentence, Spoken, Word};
+use aula_timing::narration::{Narration, NarrationCue, Sentence, Spoken, Word, sample_at};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_timing::{ChapterText, Clock};
@@ -41,8 +43,7 @@ pub struct ScriptLine {
     /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so it
     /// is [`ScriptOptions::SMALLEST`] or more.
     pub pause: f64,
-    /// The first word of each sentence ([`aula_text_to_words::sentence_starts`] of the written
-    /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
+    /// The first word of each sentence ([`sentence_starts`]): the narrator puts `sentence_pause` seconds between two sentences, from the last
     /// sound of one to the first sound of the next.
     pub sentences: Vec<usize>,
     /// Seconds between two sentences of the cue (the pause between sentences of [`ScriptOptions`]).
@@ -84,20 +85,32 @@ impl ScriptOptions {
     pub const SMALLEST: f64 = LEAD_MARGIN + TRAIL_MARGIN;
 }
 
-impl ScriptLine {
-    /// The cue with no pauses: [`pace`] sets them.
-    fn new(text: String, words: Vec<String>, kind: CueKind) -> ScriptLine {
-        let sentences = aula_text_to_words::sentence_starts(&aula_timing::words(&text));
-        ScriptLine {
-            text,
-            words,
-            kind,
-            spoken: true,
-            read_seconds: 0.0,
-            pause: 0.0,
-            sentences,
-            sentence_pause: 0.0,
+/// The first word of each sentence of a paragraph with the texts `says`, one for each `say`. A sentence ends only at the end
+/// of a `say` ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)): of one whose text ends
+/// with a final mark.
+pub fn sentence_starts<'a>(says: impl IntoIterator<Item = &'a str>) -> Vec<usize> {
+    let mut out = Vec::new();
+    let (mut word, mut is_end) = (0, true);
+    for say in says {
+        let count = aula_timing::words(say).len();
+        if count == 0 {
+            continue;
         }
+        if is_end {
+            out.push(word);
+        }
+        word += count;
+        is_end = aula_text_to_words::ends_sentence(say);
+    }
+    out
+}
+
+impl ScriptLine {
+    /// The words of each sentence, in order.
+    pub fn sentence_words(&self) -> impl Iterator<Item = Range<usize>> + '_ {
+        let words = aula_timing::words(&self.text).len();
+        let ends = self.sentences.iter().skip(1).copied().chain([words]);
+        self.sentences.iter().zip(ends).map(|(&start, end)| start..end)
     }
 
     /// The sample, at `rate` samples a second, where the speech after this card starts in its chapter. None for a cue that is spoken: its
@@ -114,11 +127,10 @@ impl ScriptLine {
         clock.samples(CARD_COMES_IN + self.read_seconds)
     }
 
-    /// A cue that is spoken as it is written.
+    /// The cue of the texts `says`, spoken as they are written.
     #[cfg(test)]
-    fn plain(text: String, kind: CueKind) -> ScriptLine {
-        let words = aula_timing::words(&text).into_iter().map(str::to_string).collect();
-        let mut line = [ScriptLine::new(text, words, kind)];
+    fn plain(says: &[&str], kind: CueKind) -> ScriptLine {
+        let mut line = [Text::of_says(says.iter().copied()).line(kind)];
         set_pauses(&mut line, ScriptOptions::DEFAULT);
         let [line] = line;
         line
@@ -132,6 +144,8 @@ pub struct Text {
     pub text: String,
     /// The words that the narrator speaks: one for each of the [`aula_timing::words`] of `text`.
     pub words: Vec<String>,
+    /// The first word of each sentence ([`sentence_starts`]).
+    pub sentences: Vec<usize>,
     /// The pause of a paragraph that has one of its own ([`aula_timing::ParagraphText::pause`]).
     pub pause: Option<f64>,
     /// That of a card that nobody speaks ([`ScriptLine::read_seconds`]).
@@ -139,10 +153,18 @@ pub struct Text {
 }
 
 impl Text {
-    /// The text `text`, spoken as it is written.
+    /// The text `text` of one sentence, spoken as it is written.
     pub fn written(text: &str) -> Text {
-        let words = aula_timing::words(text).into_iter().map(str::to_string).collect();
-        Text { text: text.to_string(), words, ..Text::default() }
+        Text::of_says([text])
+    }
+
+    /// The text of a paragraph with the texts `says`, one for each `say`, spoken as they are written.
+    pub fn of_says<'a>(says: impl IntoIterator<Item = &'a str>) -> Text {
+        let says: Vec<&str> = says.into_iter().collect();
+        let sentences = sentence_starts(says.iter().copied());
+        let text = says.join(" ");
+        let words = aula_timing::words(&text).into_iter().map(str::to_string).collect();
+        Text { text, words, sentences, ..Text::default() }
     }
 
     /// The cue of a card (the title or a heading). When the narrator speaks it, it ends with a period when the written text
@@ -163,8 +185,18 @@ impl Text {
         self.line(kind)
     }
 
+    /// The cue with no pauses: [`pace`] sets them.
     fn line(self, kind: CueKind) -> ScriptLine {
-        ScriptLine::new(self.text, self.words, kind)
+        ScriptLine {
+            text: self.text,
+            words: self.words,
+            kind,
+            spoken: true,
+            read_seconds: 0.0,
+            pause: 0.0,
+            sentences: self.sentences,
+            sentence_pause: 0.0,
+        }
     }
 }
 
@@ -180,8 +212,10 @@ pub struct Texts {
 impl Texts {
     /// The texts of `chapter`, spoken as they are written.
     pub fn written(chapter: &ChapterText) -> Texts {
-        let paragraph =
-            |p: &aula_timing::ParagraphText| Text { pause: p.pause, ..Text::written(&p.text()) };
+        let paragraph = |p: &aula_timing::ParagraphText| Text {
+            pause: p.pause,
+            ..Text::of_says(p.says.iter().map(|say| say.text.as_str()))
+        };
         Texts {
             heading: Text::written(&chapter.heading),
             paragraphs: chapter.paragraphs.iter().map(paragraph).collect(),
@@ -292,7 +326,15 @@ pub fn narration(
                 })
                 .collect();
         }
-        let sentences = match &speech.sentences {
+        let mut cue = NarrationCue {
+            text: line.text.clone(),
+            spoken: speech.spoken,
+            speech_start,
+            end,
+            words,
+            sentences: vec![],
+        };
+        cue.sentences = match &speech.sentences {
             Some(starts) if starts.len() != line.sentences.len() => {
                 return Err(format!(
                     "the narrator gave {} sentence starts for the {} sentences of {:?}",
@@ -307,21 +349,12 @@ pub fn narration(
                 .zip(starts)
                 .map(|(&word, start)| Sentence { word, start: speech_start + start })
                 .collect(),
-            None => line
-                .sentences
-                .first()
-                .map(|&word| Sentence { word, start: speech_start })
-                .into_iter()
-                .collect(),
+            None => {
+                let start = |word| if word == 0 { speech_start } else { sample_at(&cue, word) };
+                line.sentences.iter().map(|&word| Sentence { word, start: start(word) }).collect()
+            }
         };
-        cues.push(NarrationCue {
-            text: line.text.clone(),
-            spoken: speech.spoken,
-            speech_start,
-            end,
-            words,
-            sentences,
-        });
+        cues.push(cue);
         before = Some((end, end - trail + clock.samples(line.pause)));
     }
     let end = before.map_or(0, |(end, sound)| end.max(sound));
@@ -392,12 +425,11 @@ pub fn estimate_seconds(chapters: &[Vec<ScriptLine>], language: NarrationLanguag
     let chars_per_second = chars_per_second(language);
     let missing = |line: &ScriptLine| -> f64 {
         let words = aula_timing::words(&line.text);
-        let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
-        let sentence = |(&start, end): (&usize, usize)| {
-            let chars = words[start..end].join(" ").chars().count();
+        let sentence = |sentence: Range<usize>| {
+            let chars = words[sentence].join(" ").chars().count();
             (1.0 - chars as f64 / chars_per_second).max(0.0)
         };
-        line.sentences.iter().zip(ends).map(sentence).sum()
+        line.sentence_words().map(sentence).sum()
     };
     let chapter = |lines: &Vec<ScriptLine>| {
         let estimate = estimate(lines, language);
@@ -411,7 +443,20 @@ mod tests {
     use super::*;
 
     fn line(text: &str, kind: CueKind) -> ScriptLine {
-        ScriptLine::plain(text.into(), kind)
+        ScriptLine::plain(&[text], kind)
+    }
+
+    #[test]
+    fn a_sentence_ends_only_at_the_end_of_a_say() {
+        for (says, starts) in [
+            (&["A bank owns loans.", "On the other side,", "it has debts."][..], &[0, 4][..]),
+            // A point inside a `say` ends nothing: the text step has the error.
+            (&["It ends. It starts.", "“Why?”", "", "Then it goes on"], &[0, 4, 5]),
+            (&["It goes on", "and on"], &[0]),
+            (&["", " "], &[]),
+        ] {
+            assert_eq!(sentence_starts(says.iter().copied()), starts, "{says:?}");
+        }
     }
 
     #[test]
@@ -558,7 +603,8 @@ mod tests {
 
     #[test]
     fn the_estimate_has_the_pause_between_sentences() {
-        let mut one = line("It runs. Then it stops. Done.", CueKind::Paragraph);
+        let says = ["It runs.", "Then it stops.", "Done."];
+        let mut one = ScriptLine::plain(&says, CueKind::Paragraph);
         assert_eq!(one.sentences, [0, 2, 5]);
         one.sentence_pause = 0.75;
         let n = estimate(&[one], NarrationLanguage::En);
@@ -602,7 +648,7 @@ mod tests {
     fn cards(speak_title: bool, speak_headings: bool) -> [Narration; 2] {
         // A card that nobody speaks needs 1 second.
         let silent = |text| Text { read_seconds: 1.0, ..Text::written(text) };
-        let heading = silent("It runs. Then stops");
+        let heading = silent("It runs, then stops");
         let chapter = Texts { heading, paragraphs: vec![Text::written("A line.")] };
         let options = ScriptOptions { speak_title, speak_headings, ..ScriptOptions::DEFAULT };
         let chapters = script(
@@ -632,8 +678,8 @@ mod tests {
         // The last sound is at 650, and the silence after it is 1 second.
         assert_eq!((card.end, title.end), (850, 1650));
         let [card, first] = &chapter.cues[..] else { panic!("{:?}", chapter.cues) };
-        assert_eq!((card.text.as_str(), card.end), ("It runs. Then stops.", 850));
-        assert_eq!((card.words.len(), card.sentences.len(), card.has_speech()), (4, 2, true));
+        assert_eq!((card.text.as_str(), card.end), ("It runs, then stops.", 850));
+        assert_eq!((card.words.len(), card.sentences.len(), card.has_speech()), (4, 1, true));
         assert_eq!(first.words[0].start, 650 + 1500);
     }
 
@@ -646,7 +692,7 @@ mod tests {
             assert!(card.words.is_empty() && card.sentences.is_empty());
         }
         assert_eq!((title.cues[0].text.as_str(), title.end), ("A title", 2900));
-        assert_eq!(chapter.cues[0].text, "It runs. Then stops");
+        assert_eq!(chapter.cues[0].text, "It runs, then stops");
         let first = &chapter.cues[1];
         assert_eq!((first.words[0].start, first.has_speech()), (2900, true));
         // Each option is for its own card.
@@ -657,7 +703,7 @@ mod tests {
 
     #[test]
     fn a_narration_has_the_start_of_each_sentence_and_needs_all_the_starts() {
-        let lines = [line("It runs. Then stops.", CueKind::Paragraph)];
+        let lines = [ScriptLine::plain(&["It runs.", "Then stops."], CueKind::Paragraph)];
         let made = |words: usize, sentences: usize| {
             let spoken = Spoken {
                 samples: 4000,

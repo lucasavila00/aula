@@ -51,7 +51,8 @@ export default AulaChapter({
         { sources: [NOTES] },
       ),
       say`The host's lesson was to`,
-      say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
+      say`read the prospectus before buying.`,
+      say`In his account, holders had accepted a contingency clause that could`,
       show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``25%`((s) => {
         s.play(m.FadeIn(rung), m.FadeIn(at1));
         s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
@@ -97,7 +98,8 @@ export default AulaChapter({
       paragraph`the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.`({
         sources: [NOTES],
       }),
-      say`The clause was real, and FINMA invoked it. But the host's claim about the court`,
+      say`The clause was real, and FINMA invoked it.`,
+      say`But the host's claim about the court`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 28).moveTo([-2.55, 1]);
         s.play(m.FadeIn(finma));
@@ -109,7 +111,8 @@ export default AulaChapter({
         );
         s.play(m.Create(push));
       }),
-      say`was too categorical. In May twenty twenty-three,`,
+      say`was too categorical.`,
+      say`In May twenty twenty-three,`,
       show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the gate lifts away``25%`(
         (s) => {
           // The host's gate lifts away before any appeal passes beneath.
@@ -156,11 +159,13 @@ export default AulaChapter({
         sources: [NOTES],
       }),
       say`Those appeals showed only that`,
-      say`the door was open. They did not show`,
+      say`the door was open.`,
+      say`They did not show`,
       show`the court track's entrance stays clear, tokens inside``25%`((s) => {
         s.play(m.FadeOut(finma), m.FadeOut(push), m.FadeOut(count), tokens.animate.shift(m.mul(m.RIGHT, 0.6)));
       }),
-      say`that the investors would win, or that the write-down was unlawful. Accepting a loss clause`,
+      say`that the investors would win, or that the write-down was unlawful.`,
+      say`Accepting a loss clause`,
       show`two outcome slots appear at the far end of the track (win, lose); the tokens stop mid-track; both slots stay empty``25%`(
         (s) => {
           slots = m
@@ -197,7 +202,8 @@ export default AulaChapter({
       paragraph`the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.`(
         { sources: [NOTES] },
       ),
-      say`Cash, solvency and protection are separate questions. Lost confidence can`,
+      say`Cash, solvency and protection are separate questions.`,
+      say`Lost confidence can`,
       show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it``25%`(
         (s) => {
           const courtParts = [

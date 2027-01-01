@@ -44,7 +44,8 @@ export default AulaChapter({
     const all = m.VGroup(markup, shapes).arrange(m.DOWN, { buff: 0.6 }).moveTo([0, -0.5]);
     return [
       paragraph(),
-      say`A line of markup has nested tags, a coloured span and a gradient. Under it, two shapes each have a label in the middle.`,
+      say`A line of markup has nested tags, a coloured span and a gradient.`,
+      say`Under it, two shapes each have a label in the middle.`,
       show`a styled line and two labelled shapes fade in``25%`((s) => {
         s.play(m.FadeIn(all));
       }),
