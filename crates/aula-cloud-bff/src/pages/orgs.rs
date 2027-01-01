@@ -5,7 +5,7 @@ use aula_cloud_contract::{
     AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgPath, OrgSection,
     OrgSectionProject, OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, SetAutoJoin, TransferOrg,
 };
-use aula_cloud_rules::{Right, Role};
+use aula_cloud_rules::{Right, Role, one_line};
 use aula_cloud_store::orgs::OrgAddress;
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
@@ -16,7 +16,6 @@ use super::{WebApp, welcome};
 use crate::answer::Failure;
 use crate::orgs::new_address;
 use crate::projects::{NewestProject, NewestProjects};
-use crate::records::clean_name;
 use crate::roles::{Allowed, Member};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -86,7 +85,7 @@ pub async fn create(
     if !server.store.settings.now().can_create_orgs {
         return Err(failure(StatusCode::FORBIDDEN, "Nobody can make an organization here."));
     }
-    let (name, address) = (clean_name(&body.name), new_address(&body.address));
+    let (name, address) = (one_line(&body.name), new_address(&body.address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && server.create_org(address, &name, &person.id).await?
     {
@@ -178,7 +177,7 @@ pub async fn rename(
     body: RenameOrg,
 ) -> Result<Reply, Reply> {
     let (server, back) = (&app.server, page_of(&app, &body.back)?);
-    let (name, address) = (clean_name(&body.name), new_address(&body.address));
+    let (name, address) = (one_line(&body.name), new_address(&body.address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && server.rename_org(&allowed, &name, address).await?
     {

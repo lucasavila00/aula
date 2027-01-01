@@ -80,7 +80,7 @@ impl Server {
         latest(&self.store.database, project).await
     }
 
-    /// Changes the name of a draft. `name` is one line (`clean_name`). `false` when there is no such draft.
+    /// Changes the name of a draft. `name` is one line (`one_line`). `false` when there is no such draft.
     pub async fn rename_draft(
         &self,
         project: &Project,
@@ -109,13 +109,4 @@ impl Server {
         change.commit().await?;
         Ok(true)
     }
-}
-
-/// A name as one line.
-pub fn clean_name(text: &str) -> String {
-    text.split(['\r', '\n'])
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
 }

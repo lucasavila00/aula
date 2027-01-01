@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 
 use aula_scene::sample::op;
+use aula_scene::texture::straight_alpha;
 use aula_scene::{Behind, Sampler, SceneView};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
@@ -346,18 +347,6 @@ impl Player {
             },
         );
         Ok(ReviewStill(self.pixmap.clone()))
-    }
-}
-
-/// Divides the colours of `pixels` by their alpha.
-fn straight_alpha(pixels: &mut [u8]) {
-    for pixel in pixels.as_chunks_mut::<4>().0 {
-        let alpha = u32::from(pixel[3]);
-        if alpha != 0 && alpha != 255 {
-            for color in &mut pixel[..3] {
-                *color = ((u32::from(*color) * 255 + alpha / 2) / alpha).min(255) as u8;
-            }
-        }
     }
 }
 

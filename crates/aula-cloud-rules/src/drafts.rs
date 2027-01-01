@@ -60,6 +60,9 @@ pub fn first_build(draft: DraftState, has_build: bool, has_person: bool) -> Opti
     Some(if has_person { FirstBuild::Starts } else { FirstBuild::NeedsPerson })
 }
 
+/// What a person or an agent reads when the project has no draft with the branch that they gave.
+pub const NO_DRAFT: &str = "the project has no such draft";
+
 /// What an agent reads for [`FirstBuild::NeedsPerson`].
 pub const NO_PERSON: &str = "The build waits: nobody has the email of the person who pushed. That person must sign in first";
 

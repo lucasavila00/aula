@@ -9,8 +9,9 @@ use aula_cloud_contract::{
     RenameProject, Retry, RunAction, SentenceOf, SetCodeMode, SetVisibility, TextErrors,
     WriteComment, WriteIssue, is_page,
 };
-use aula_cloud_rules::drafts::is_draft;
+use aula_cloud_rules::drafts::{NO_DRAFT, is_draft};
 use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::one_line;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskKind;
@@ -26,7 +27,6 @@ use crate::comments::{CommentOn, NO_TEXT, Write};
 use crate::issues::{NewIssue, Sentence, WrittenText};
 use crate::limits::no_build;
 use crate::projects::no_address;
-use crate::records::clean_name;
 use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
 
@@ -89,8 +89,7 @@ pub async fn create(
     _: Request,
     body: CreateProject,
 ) -> Result<Reply, Reply> {
-    let (name, address) =
-        (clean_name(&body.name), Address::parse(&body.address).map_err(no_address));
+    let (name, address) = (one_line(&body.name), Address::parse(&body.address).map_err(no_address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app
             .server
@@ -114,7 +113,7 @@ pub async fn rename(
     let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) =
-        (clean_name(&body.name), Address::parse(&body.new_address).map_err(no_address));
+        (one_line(&body.name), Address::parse(&body.new_address).map_err(no_address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app.server.rename_project(&project, &name, address, &allowed).await?
     {
@@ -162,12 +161,12 @@ pub async fn rename_draft(
     let project = view.project(address).await?;
     let back = page_of(&app, back)?;
     check_draft(branch)?;
-    let name = clean_name(name);
+    let name = one_line(name);
     if name.is_empty() {
         return Ok(page_again(back, &NameErrors { name: Some(NO_NAME), address: None }));
     }
     if !app.server.rename_draft(&project, branch, &name, &allowed).await? {
-        return Err(missing("the project has no such draft"));
+        return Err(missing(NO_DRAFT));
     }
     Ok(redirect(back))
 }

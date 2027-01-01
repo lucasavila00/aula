@@ -7,8 +7,7 @@ use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::records::{self, current};
-use aula_cloud_store::stored::SITES;
+use aula_cloud_store::records::{self, current_site};
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, DeclaredVideo};
 use aula_diagnostic::causes;
@@ -162,10 +161,10 @@ impl GitBuild {
         commit: &CommitId,
     ) -> Result<Option<SiteFile>, Failure> {
         let builds = self.store.builds_of(project, commit.as_str()).await?;
-        let Some(site) = current(&builds).and_then(|build| build.site.as_deref()) else {
-            return Ok(None);
-        };
-        Ok(Some(self.store.bucket.kept(SITES, site).await?))
+        Ok(match current_site(&builds) {
+            Some(site) => Some(self.site(site).await?),
+            None => None,
+        })
     }
 }
 

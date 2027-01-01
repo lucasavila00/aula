@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::bucket::Object;
 use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::records::current;
+use aula_cloud_store::records::current_site;
 use aula_cloud_store::stored::{REPORTS, RunReport, SITES};
 use aula_contract::{PLAYS, PlayFile, SiteVideo, SnapshotVideo, Starts, StoredFile, TEXTS};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
@@ -108,7 +108,7 @@ impl Server {
         commit: &str,
     ) -> Result<Option<SiteFile>, Failure> {
         let builds = self.store.builds_of(project, commit).await?;
-        Ok(match current(&builds).and_then(|build| build.site.as_deref()) {
+        Ok(match current_site(&builds) {
             Some(site) => Some(self.named(SITES, site).await?),
             None => None,
         })
@@ -122,7 +122,7 @@ impl Server {
         commit: &str,
     ) -> Result<Option<SiteFile>, Failure> {
         let builds = self.store.builds_of(project, commit).await?;
-        let Some(site) = current(&builds).and_then(|build| build.site.as_deref()) else {
+        let Some(site) = current_site(&builds) else {
             return Ok(None);
         };
         let file = self.text(SITES, site).await?;
