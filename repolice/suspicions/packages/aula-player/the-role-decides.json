@@ -1,0 +1,76 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "7c2b595f34ded3120c16efc6e85790f8fd7d3f71",
+  "places": [
+    {
+      "file": "package.json",
+      "line": 23,
+      "code": "    \"./skeleton\": \"./src/splash/skeleton.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A video player app does not give out its internal loading-screen skeleton to other packages. This entry is used only by the Storybook and tests, not by a host or the product."
+    },
+    {
+      "file": "package.json",
+      "line": 24,
+      "code": "    \"./markup\": \"./src/markup.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The internal HTML markup builder of the player is exported only for the Storybook to draw the controls without the player. No host or product needs this entry."
+    },
+    {
+      "file": "package.json",
+      "line": 25,
+      "code": "    \"./settings\": \"./src/settings.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The player's internal settings tables are exported only because the Storybook reads them. A video player app has no reason to expose this module to other packages."
+    },
+    {
+      "file": "package.json",
+      "line": 26,
+      "code": "    \"./playback\": \"./src/playback.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "Only the seek-bar test imports this entry to read BUFFER; no product code or host uses the export, and it is not an entry made for tests."
+    },
+    {
+      "file": "package.json",
+      "line": 27,
+      "code": "    \"./ui-catalog\": \"./src/ui-catalog/index.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The internal text catalog is exported only for the Storybook and tests. The player itself uses its source directly, and no host is given these strings."
+    },
+    {
+      "file": "package.json",
+      "line": 29,
+      "code": "    \"./site/.player.json\": \"./dist/site/.player.json\",",
+      "rule": "An export that only tests use.",
+      "reason": "Only the CLI prebuilt test resolves this export. The build and the program read the copied file from the player bundle, not through this package entry."
+    },
+    {
+      "file": "package.json",
+      "line": 30,
+      "code": "    \"./sounds.html\": \"./dist/sounds/sounds.html\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This is a page listing the sound files of the authoring commands `aula speak` and `aula music`, not a page of the video player's site words. It is in this player package only because those commands need a page to show their files."
+    },
+    {
+      "file": "package.json",
+      "line": 31,
+      "code": "    \"./index.html\": \"./index.html\",",
+      "rule": "An export that only tests use.",
+      "reason": "Only the repository boundary test resolves this template export; the player build reads the file from its own folder."
+    },
+    {
+      "file": "package.json",
+      "line": 32,
+      "code": "    \"./lite.html\": \"./lite.html\",",
+      "rule": "An export that only tests use.",
+      "reason": "Only the repository boundary test resolves this template export; the player build reads the file from its own folder."
+    },
+    {
+      "file": "package.json",
+      "line": 33,
+      "code": "    \"./classes\": \"./classes.ts\"",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This list of the player's Tailwind source files is exported only for the Storybook Vite configuration; the player build imports its own classes.ts directly."
+    }
+  ]
+}

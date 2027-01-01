@@ -1,0 +1,41 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "52947141a2fe454d55db5572b96a8d058635035c",
+  "places": [
+    {
+      "file": "src/index.ts",
+      "line": 3,
+      "code": "export { slideTextScene, slideTextScenes } from \"./slide-text.ts\";",
+      "rule": "An export that only tests use.",
+      "reason": "`slideTextScene` is exported from the main entry but no product code imports it; only the tests of `packages/aula-player` use it."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 3,
+      "code": "export { slideTextScene, slideTextScenes } from \"./slide-text.ts\";",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "`slideTextScenes` draws the text of a slide, which the README puts in the second kind (\"It also draws ...\"), not in the loader kind of the first sentence."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 4,
+      "code": "export { type DrawInput, drawingScene, drawnCode } from \"./drawing.ts\";",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "`drawingScene`, `drawnCode` and `DrawInput` draw a thumbnail and the code of `aula draw`, the second kind that the README adds to the loader."
+    },
+    {
+      "file": "src/index.ts",
+      "line": 5,
+      "code": "export { playlistChecks } from \"./playlist-checks.ts\";",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "`playlistChecks` runs the playlist hook of rules; a loader of project code does not have it, and it is exported only because `@beff/aula-cli` calls it."
+    },
+    {
+      "file": "package.json",
+      "line": 8,
+      "code": "    \".\": \"./src/index.ts\",",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The main entry line gives the second-kind exports of `src/index.ts` (drawing and slide text) to other packages."
+    }
+  ]
+}

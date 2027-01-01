@@ -1,0 +1,20 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "4063a1e7899e773fb322408f9b7032052ff8f114",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 77,
+      "code": "pub struct Reading {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "Reading is exported as the type of a word's sounds with the field ipa, while the package aula-engine has the same type Reading in packages/aula-engine/src/lexicon.ts. The package defines a type that another package already has."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 103,
+      "code": "pub struct ModelFile {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "ModelFile is exported with the fields url and sha256 for a file that a page loads, the same type as PageFile in crates/aula-site/src/files.rs. The package defines a type that another package already has."
+    }
+  ]
+}

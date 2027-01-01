@@ -1,0 +1,20 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "843f9619ad38304c2b3d907451b77ca99cff7789",
+  "places": [
+    {
+      "file": "src/aula_json.rs",
+      "line": 284,
+      "code": "    Ok(Some(given.trim_end_matches('/').to_owned()))",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The author writes a cloud URL with a trailing slash, and aula silently removes the slash from the stored value instead of refusing it or saying that it changed the text."
+    },
+    {
+      "file": "src/aula_json.rs",
+      "line": 257,
+      "code": "    Ok(Option::deserialize(field)?.unwrap_or_default())",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A null value that the author wrote for warningsAreErrors is silently turned into false instead of being refused or reported as unclear."
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "0e6795e46e04e4b56200c0c26a6ab58c07f8d50e",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 478,
+      "code": "pub use files::{Disk, Files, Folders, Kind, ReadSeek, Release};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Disk, Files, Folders, Kind and ReadSeek are public for the tests of this crate only; no product crate uses them and they are not behind a test entry."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 479,
+      "code": "pub use kept::{Kept, RunStop};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Kept and RunStop are exported only for the tests of this crate, with no test-only entry or feature."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 494,
+      "code": "pub struct Program<'a> {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Program is exported only for the tests of this crate; the product uses it internally and no other package needs it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 520,
+      "code": "pub struct Module {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Module is exported only for the tests of this crate, which build programs and modules; no product caller uses the export."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 584,
+      "code": "pub trait Host {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Host is exported for the tests of this crate to give a run its environment and output; no product caller implements or names it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 627,
+      "code": "pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "MayFetch is exported only for the tests of this crate as part of their Host implementation."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 632,
+      "code": "pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "StartFfmpeg is exported only for the tests of this crate as part of their Host implementation."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 655,
+      "code": "pub enum RunError {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "RunError is exported only for the tests of this crate to look at the error of a run; no product caller names it."
+    },
+    {
+      "file": "src/command.rs",
+      "line": 17,
+      "code": "pub use help::{command_help, command_list};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "command_help and command_list are re-exported only for the tests of this crate; products get help text through read, and they have no test-only entry."
+    }
+  ]
+}

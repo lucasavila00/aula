@@ -1,0 +1,69 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "16208119f7ce0f095843e15f7002b9f24ec009be",
+  "places": [
+    {
+      "file": "src/narration.rs",
+      "line": 315,
+      "code": "pub fn estimate(lines: &[Line], language: NarrationLanguage) -> Narration {",
+      "rule": "An export that only tests use.",
+      "reason": "Outside this crate the estimate is called only by test-only code (the engine's estimate-narration is documented for the tests, and aula-check calls it from its tests); its own comment says it is for estimate_seconds and for tests."
+    },
+    {
+      "file": "src/narration.rs",
+      "line": 74,
+      "code": "    pub const DEFAULT: Self = Self { paragraphs: 2.0, sentences: 1.0 };",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The default pauses of a theme are exported because the TypeScript theme generates its DEFAULT_PAUSES from this crate; a script library does not own the defaults of the product's theme."
+    },
+    {
+      "file": "src/narration.rs",
+      "line": 76,
+      "code": "    pub const SMALLEST: f64 = LEAD_MARGIN + TRAIL_MARGIN;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The smallest pause is exposed only so the TypeScript theme check can read SMALLEST_PAUSE; validation of theme fields is not a rule of a script library."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 38,
+      "code": "pub mod pace;",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "This module exports audio processing: finding sound levels in samples, cutting audio and fading margins, which are audio-editing words and not the words of a narration script."
+    },
+    {
+      "file": "src/pace.rs",
+      "line": 19,
+      "code": "pub struct SentenceSound {",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "A sound as sample positions in audio is an audio-processing type, not a type that the data and rules of a script know."
+    },
+    {
+      "file": "src/pace.rs",
+      "line": 12,
+      "code": "pub const LEAD_MARGIN: f64 = 0.15;",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "A margin of audio before a sound is an audio-editing constant, not a rule about the text, sentences and pauses of a script."
+    },
+    {
+      "file": "src/pace.rs",
+      "line": 15,
+      "code": "pub const TRAIL_MARGIN: f64 = 0.2;",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "A margin of audio after a sound is an audio-editing constant, not a rule about the text, sentences and pauses of a script."
+    },
+    {
+      "file": "src/pace.rs",
+      "line": 40,
+      "code": "pub fn speech_by_level(",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "Finding where a sound starts and ends by RMS levels in decibels is a signal-processing rule, not a rule of the narration script."
+    },
+    {
+      "file": "src/pace.rs",
+      "line": 73,
+      "code": "pub fn cut_sentence(audio: &[f32], sound: SentenceSound, sample_rate: f64) -> Vec<f32> {",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "Cutting audio samples and fading the margins is an audio-editing operation, not a rule of the text and pauses of a narration script."
+    }
+  ]
+}

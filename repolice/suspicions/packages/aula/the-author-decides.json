@@ -1,0 +1,118 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "6c62973ff2511781af979ae9cfd5262edf60978a",
+  "places": [
+    {
+      "file": "src/colors.ts",
+      "line": 34,
+      "code": "  return names.get(value.toUpperCase()) ?? fault(`ManimColor: no colour is named ${JSON.stringify(value)}`);",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "An unknown colour string only gets an error that says no colour is named; it does not give the forms the author can write, such as a hex string or a palette name."
+    },
+    {
+      "file": "src/colors.ts",
+      "line": 46,
+      "code": "  const floats = value.every((x) => x <= 1);",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "A numeric colour list is interpreted as 0..1 or 0..255 depending on whether all its numbers are at most 1, so the same written list can quietly take one of two meanings instead of being an error."
+    },
+    {
+      "file": "src/video.ts",
+      "line": 211,
+      "code": "    const near = nearest(id, ids);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "nearest scores every known rule id by edit distance and picks the closest one as the id the author meant, suggested as a guess rather than only refusing the unknown id."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 2897,
+      "code": "  const n = typeof w === \"number\" ? w : (WEIGHTS[w.toUpperCase()] ?? (/^\\d+$/.test(w) ? Number(w) : Number.NaN));",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A weight string is resolved through the WEIGHTS name list and then a digit regex to a number, so a string outside the list can become another meaning instead of an error."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 2998,
+      "code": "  const slice = /^\\[(-?\\d*):(-?\\d*)\\]$/.exec(key);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A text-style key that matches the [start:end] pattern is always taken as a slice, though the author could mean that literal substring; the pattern makes the choice without an error."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 3246,
+      "code": "    if (best == null || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "firstMatch uses substring length as a score to choose one of several overlapping substringsToIsolate matches as the one the author meant, without an error."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 3256,
+      "code": "  if (pieces.length > strings.length) pieces = pieces.map((p) => p.trim());",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It trims surrounding spaces from each part after splitting the LaTeX at {{…}}, silently changing the author's formula text without an error."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 3259,
+      "code": "    .filter((p) => p !== \"\")",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It silently drops empty parts from the formula arguments, changing the list of parts the author wrote."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 3003,
+      "code": "      return Math.min(Math.max(v < 0 ? n + v : v, 0), n);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It silently clamps out-of-range slice bounds in a text-style key to 0 or n, changing the slice the author wrote instead of refusing it."
+    },
+    {
+      "file": "src/animations.ts",
+      "line": 624,
+      "code": "      if (member.getFillOpacity() === 0 && member.getStrokeOpacity() === 0) member.setOpacity(1, { family: false });",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When every member of a mobject is invisible, the FadeIn target silently raises its opacity to 1, changing the opacity the author set instead of reporting the ambiguity."
+    },
+    {
+      "file": "src/animations.ts",
+      "line": 1841,
+      "code": "  if (!info.has(0)) info.set(0, 1);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "ChangeSpeed silently adds a missing start key 0 with speed 1 to the author's speedinfo instead of refusing the incomplete map."
+    },
+    {
+      "file": "src/animations.ts",
+      "line": 1842,
+      "code": "  if (!info.has(1)) info.set(1, [...info.entries()].toSorted((a, b) => a[0] - b[0]).at(-1)?.[1] ?? 1);",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "ChangeSpeed silently adds a missing end key 1 with the speed of the last key, completing the author's speedinfo by a guess."
+    },
+    {
+      "file": "src/animations.ts",
+      "line": 642,
+      "code": "  const shift = targetPosition == null ? (given ?? ORIGIN) : sub(centerOf(targetPosition), mob.getCenter());",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When both targetPosition and shift are given to FadeIn, the written shift is silently ignored and replaced by the one computed from targetPosition."
+    },
+    {
+      "file": "src/animations.ts",
+      "line": 670,
+      "code": "  const shiftValue = targetPosition == null ? given : sub(centerOf(targetPosition), mob.getCenter());",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When both targetPosition and shift are given to FadeOut, the written shift is silently ignored and replaced by the one computed from targetPosition."
+    },
+    {
+      "file": "src/graph.ts",
+      "line": 450,
+      "code": "    if (names.has(key)) {",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "If a vertex has the same name as a shared vertex option such as color, a key with an object value is treated as the vertex config, silently choosing one meaning from the list of vertex names."
+    },
+    {
+      "file": "src/graph.ts",
+      "line": 177,
+      "code": "    wrong(\"Graph\", `the \"${layout}\" layout is not available`, \"use another layout or give the positions\");",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error for an unknown layout name does not list the layout names the author can write."
+    }
+  ]
+}

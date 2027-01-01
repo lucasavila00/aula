@@ -1,0 +1,13 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "d8da69ac590e15dfc769f8086ce31b3f7a79a8e9",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 50,
+      "code": "pub use wav::{Pcm, float_wav, pcm_samples, pcm_wav, speech_samples};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The crate kind is reading what a media file is from header bytes, but this exports WAV sample decoding, speech-channel conversion and WAV file writing. Those are here only because other packages need them, not because a header-probing crate has them."
+    }
+  ]
+}

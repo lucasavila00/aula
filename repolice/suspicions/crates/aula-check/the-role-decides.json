@@ -1,0 +1,41 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 54,
+      "code": "pub mod sheets;",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "The module exports contact-sheet layout and preview tile types with words such as sheet, tile and still, which a checker for videos does not know; the frames of a preview are a concern of the preview drawer, not of a rule or report."
+    },
+    {
+      "file": "src/types.rs",
+      "line": 232,
+      "code": "pub struct Pace {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This serialisable Pace type repeats the pace type that aula-timing already has and the WIT pace record of aula-engine, and the conversion copies engine's pace_record."
+    },
+    {
+      "file": "src/numbers.rs",
+      "line": 4,
+      "code": "pub fn duration_text(seconds: f64) -> String {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The same rule for printing a length of time for a person is already exported by aula-cloud-bff."
+    },
+    {
+      "file": "src/types.rs",
+      "line": 337,
+      "code": "pub struct CheckedSnapshot {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A snapshot that hashes what a build shows and says is a build and hosting concern needed by aula-runtime; a checker has no such export of its own kind."
+    },
+    {
+      "file": "src/snapshot.rs",
+      "line": 217,
+      "code": "    pub fn finish(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "Hashing a video's head, chapters, clips and settings into a SnapshotVideo and SiteSettings is work of the build for the host, exposed here only because the caller needs it."
+    }
+  ]
+}
