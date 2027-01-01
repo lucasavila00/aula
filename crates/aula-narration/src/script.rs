@@ -581,7 +581,7 @@ pub fn one_sentence(
     }
 }
 
-/// The cues of `texts`, to look at their words: their pauses are not used.
+/// The cues of a chapter with the heading and the paragraphs `texts`, to look at their words: their pauses are not used.
 fn lines(texts: &[Read]) -> Vec<Line> {
     let mut texts = texts.iter().map(Read::spoken);
     let heading = texts.next().unwrap_or_default();
@@ -601,10 +601,10 @@ impl SayText {
         let error = |code: &str, message: String, hint: &str| {
             vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
         };
-        let texts = vec![title];
-        let title = &texts[0];
-        let (long, unclear) =
-            lines(&texts).iter().map(|line| title.listen(line, reader)).next().unwrap_or_default();
+        // The cue of the title, to look at its words.
+        let script = narration::script(title.spoken(), vec![], Pauses::DEFAULT);
+        let line = script.iter().flatten().next();
+        let (long, unclear) = line.map(|line| title.listen(line, reader)).unwrap_or_default();
         if problems.is_empty() {
             problems = if !title.has_sound(reader) {
                 error(
@@ -617,7 +617,7 @@ impl SayText {
             };
         }
         // The place of a cue is the line of a chapter: the title has none.
-        let texts = texts.into_iter().map(|title| Read { place: None, ..title }).collect();
+        let texts = vec![Read { place: None, ..title }];
         Part { lexicon: vec![], texts, problems, unclear: vec![unclear] }
     }
 }

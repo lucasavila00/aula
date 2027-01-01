@@ -144,7 +144,7 @@ export default AulaChapter({
   ambientMotion: "off",
   timeline: () => [
     paragraph(),
-    say`Vello draws a square.`,
+    say`A square. Vello draws a square.`,
     show`a square fades in``25%`((s) => { s.play(m.FadeIn(m.Square())); }),
   ],
 });

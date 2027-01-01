@@ -60,8 +60,8 @@ pub struct Line {
 
 /// Seconds of the cue of a heading, from the start of the chapter: the card comes in and the viewer reads it.
 const HEADING_SECONDS: f64 = 1.5;
-/// The `m.card` of `@beff/aula` is gone 1.0 second after the heading cue ends (it holds 0.3 s,
-/// then fades out in 0.7 s). The first word of the chapter must not come before
+/// The `m.card` of `@beff/aula` is gone 0.9 seconds after the heading cue ends (it holds 0.2 s,
+/// then fades out in 0.7 s), and 0.1 seconds are for the lead of the first move. The first word of the chapter must not come before
 /// that: if it does, the narration waits for the card. So the pause after a heading, and after
 /// the title, is this, and the first sound of a chapter is 2.5 s after its start.
 const CARD_GONE: f64 = 1.0;

@@ -405,22 +405,22 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.4 s)  dots.ts
-                    4:12 warning[head-rule]: the chapter is wrong
+      Two dots (9.6 s)  dots.ts
+                    2:16 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
-          8    2.2s paragraph
+          8    2.4s paragraph
                     note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
                     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
-          9    2.4s   say  A dot named Vrelkin comes in.
-         10    2.4s   show a dot comes in (25%)
+          9    2.5s   say  A dot named Vrelkin comes in.
+         10    2.5s   show a dot comes in (25%)
                     warning[first]: the first dot
-         11    6.0s paragraph
-         12    6.2s   say  Then a square comes in.
-         13    6.2s   show a square comes in (25%)
+         11    6.2s paragraph
+         12    6.3s   say  Then a square comes in.
+         13    6.3s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.5s   say  It stays.
-         15    8.5s   open it stays (25%)
+         14    8.6s   say  It stays.
+         15    8.6s   open it stays (25%)
 
       one: 0 errors, 3 warnings, 1 open move, 1 note
       exit 0
@@ -1157,12 +1157,14 @@ test(
       "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long} ${capitals}`),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
-      "chapter.ts
+      "aula.json
+        1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
+              fix: write it as two sentences: a voice speaks each sentence in one piece
+      chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
-            fix: write it as two sentences: a voice speaks each sentence in one piece
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
-      one: 2 errors, 0 warnings, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 notes
+      one: 3 errors, 0 warnings, 0 notes
+      project: 1 video, 3 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

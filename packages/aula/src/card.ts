@@ -60,9 +60,9 @@ export function chapterCard(title: string, kicker: string, { picture: theme }: T
 }
 
 /** The default card: at `start` the kicker fades in, then the heading
- * (0.8 seconds in all). 0.3 seconds after `end`, the card fades out (0.7 seconds), and
- * nothing stays. The speech of the title has 0.2 seconds of silence before its `end`, so its card fades out 0.1 seconds after
- * `end`: each card is gone 1 second after its last sound. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
+ * (0.8 seconds in all). Then the card fades out (0.7 seconds), and nothing stays. The card of a chapter is gone 0.1 seconds
+ * before the first word, so the first move can start before its word. The title card is gone 1 second after the last sound of the
+ * title: its speech has 0.2 seconds of silence before `end`. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
  * `engine.ts`, before this module runs. */
 export function card(s: Scene, heading: Heading): void {
   const kicker = heading.chapter > 0 ? `${CHAPTER[heading.language]} ${String(heading.chapter)}` : "";
@@ -73,6 +73,6 @@ export function card(s: Scene, heading: Heading): void {
     ...(kicker === "" ? [] : [FadeIn(small, { runTime: 0.4 })]),
     Succession(Wait(0.2), FadeIn(title, { shift: RISE, runTime: 0.6 })),
   );
-  s.wait(Math.max(0, heading.end + (heading.chapter > 0 ? 0.3 : 0.1) - s.time));
+  s.wait(Math.max(0, heading.end + (heading.chapter > 0 ? 0.2 : 0.1) - s.time));
   s.play(FadeOut(picture, { shift: RISE }), { runTime: 0.7 });
 }

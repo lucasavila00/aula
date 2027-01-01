@@ -682,7 +682,7 @@ fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
     // Only the use with no `pronounce`.
     let says =
         ["|Manim=ˈmæn ˈɪm| has |Vrelkin=ˈvɹɛl ˈkɪn| and 4 |GB=ˈɡɪɡəˌbaɪts|.", "Then Vrelkin."];
-    assert_eq!(found(&[], &says), ["unknown Vrelkin", "unknown GB", "unknown Vrelkin"]);
+    assert_eq!(found(&[], &says), ["unknown Vrelkin", "", "unknown Vrelkin"]);
     let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts")];
     let says = ["Vrelkin's GB and Lottie, with (Vrelkin)."];
     assert_eq!(found(&lexicon, &says), ["", "", ""]);

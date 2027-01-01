@@ -65,7 +65,7 @@ exit 1
 ## held-picture
 Metaphor: a square
 Ambient motion: off
-Held picture (12.1 s, starts at 2.5 s)  held-picture/held.ts
+Held picture (12.1 s, starts at 2.0 s)  held-picture/held.ts
               3:16 warning[test-clock]: the chapter speaks 22 words
     3    0.0s Held picture (card, not spoken)
     9    2.4s paragraph
@@ -83,6 +83,6 @@ Pace: 138 words a minute (22 words in 9.6 s of narration)
   Mean shot length: none
   Waits: 0 (0.0 s)
 
-Length: 14.6 s (title card 2.5 s)
+Length: 14.1 s (title card 2.0 s)
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 exit 0

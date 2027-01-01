@@ -620,7 +620,7 @@ async fn each_error_of_the_check_has_its_fields() {
     let mut server = Server::start().await;
     server.keep_program();
     let good = server.files["chapter.ts"].clone();
-    let silent = good.replace("Vello draws a square.", "");
+    let silent = good.replace("A square. Vello draws a square.", "");
     let scene =
         good.replace("\"square\"", "\"scene\"").replace("m.FadeIn(", "Object(undefined).FadeIn(");
     server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
