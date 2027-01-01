@@ -204,7 +204,6 @@ mod facts;
 mod forms;
 mod gender;
 mod marks;
-mod maths;
 mod numbers;
 mod pt;
 #[cfg(test)]
@@ -348,7 +347,6 @@ fn answers(table: &Table, line: &str, words: &[&str], first: usize) -> Vec<Answe
         let (lead, text, trail) = (part("lead"), part("form"), part("trail"));
         let count = line[..lead.len() + text.len() + trail.len()].split(' ').count();
         let found = Found {
-            table,
             facts: table.facts,
             name: row.name,
             lead,
@@ -391,7 +389,7 @@ fn longest(
     let free = answers.filter(|one| !(first..first + one.count).any(&is_given));
     let rank = |one: &Answer| (one.length, one.words.is_ok(), one.name != WORDS);
     let only_marks = |word: &str| {
-        word.chars().all(|c| is_end_mark(c) || OPENING.contains(c) || "–—".contains(c))
+        word.chars().all(|c| is_end_mark(c) || OPENING.contains(c) || c == '—')
     };
     // Two refusals can be at one place: the message is that of the first row.
     free.rev().max_by_key(rank).unwrap_or_else(|| {
