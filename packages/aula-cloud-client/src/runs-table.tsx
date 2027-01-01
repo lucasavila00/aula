@@ -253,7 +253,7 @@ function RunsTable({
     <LayerCard>
       <Table layout="fixed">
         <colgroup>
-          <col className="w-[136px] upto640:w-[44px]" />
+          <col className="w-[176px] upto640:w-[44px]" />
           <col />
           {scope === "all" && <col className="w-[160px] upto640:hidden" />}
           {branch && <col className="w-[264px] upto640:hidden" />}
