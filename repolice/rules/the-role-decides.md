@@ -43,7 +43,6 @@ These do not break the rule:
 - A `pub use` or an `export … from` of a definition of another package.
 - A TypeScript export that only tests use. A lint finds it.
 - An export of a package that npm publishes, because nobody here uses it. Its users are in other repositories.
-- A story of a Storybook. It has an `export`, but it gives nothing to another package.
 
 A README can hide the problem: "It also has …" gives the package a second kind. The package has only the first one, and each thing of the second kind breaks the rule.
 
