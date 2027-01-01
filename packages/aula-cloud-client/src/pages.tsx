@@ -1619,7 +1619,7 @@ function Narration({
   calls,
   ...page
 }: NarrationProps & {
-  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
+  readonly capabilities: Capabilities<CloudShellCapability | AppearanceCapability | CalendarCapability>;
 }) {
   const others = people?.others ?? [];
   const {
@@ -1867,7 +1867,7 @@ function PersonSettings({
   head,
   language,
   codeMode,
-}: PersonSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: PersonSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability | AppearanceCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Settings" />
@@ -2210,7 +2210,9 @@ function Video({
   share,
   ...video
 }: VideoProps & {
-  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | TimerCapability>;
+  readonly capabilities: Capabilities<
+    CloudShellCapability | AppearanceCapability | CalendarCapability | TimerCapability
+  >;
 }) {
   const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
