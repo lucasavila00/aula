@@ -25,9 +25,10 @@ use crate::lexicon::{self, FrontEnd, ServerText, for_server, spoken_parts, unrea
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
 use crate::text::Reader;
-use crate::unclear::{UnclearWord, unclear};
+use crate::unclear::{self, UnclearWord, unclear};
 
-pub use crate::lexicon::{Lexicon, LexiconEntry, Source};
+pub use crate::lexicon::{Lexicon, LexiconEntry};
+pub use crate::unclear::Source;
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -343,16 +344,17 @@ impl Read {
     }
 
     /// The error of each part of the text with no clear words, the error of each sentence of `line`, the cue of this text,
-    /// that is too long for one call of the voice ([`speech::over_limit`]) or whose first word has two readings
-    /// ([`two_readings`]), and the words of the cue whose reading is not clear. A word with an error is not one of them.
+    /// that is too long for one call of the voice ([`speech::over_limit`]) or whose first word has two readings, and the
+    /// words of the cue whose reading is not clear. A word with an error is not one of them.
     fn listen(
         &self,
         line: &ScriptLine,
+        source: Source,
         reader: &mut Reader<'_>,
     ) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
-        let unread = unread_words(&words, reader.front_end, Source::Video);
+        let unread = unread_words(&words, reader.front_end);
         let mut guesses = vec![];
         let mut unsaid = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
@@ -361,12 +363,16 @@ impl Read {
                 continue;
             }
             let text = line.words[start..end].join(" ");
-            let problem = hear(&text, &mut guesses, reader).err();
+            let problem = hear(&text, source, &mut guesses, reader).err();
             unsaid.extend(problem.map(|problem| (start, problem)));
         }
+        let mut error = |one| unclear::of_text(one, source, |words| reader.sounds(words));
+        let unread: Vec<_> = unread.into_iter().map(|(word, one)| (word, error(one))).collect();
         let problems = unread.into_iter().chain(unsaid);
         let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
-        (problems.collect(), unclear(&line.words, &guesses, reader.front_end))
+        let front_end = reader.front_end;
+        let notes = unclear(&line.words, &guesses, front_end, |word| reader.sounds(word));
+        (problems.collect(), notes)
     }
 
     /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
@@ -378,23 +384,17 @@ impl Read {
     }
 }
 
-/// The error of a first word with two readings. The author can copy each of them into `ipa`.
-fn two_readings(TwoReadings { word, first, name }: &TwoReadings) -> Diagnostic {
-    Diagnostic::error(format!(
-        "{word:?} has two readings at the start of a sentence: \"{first}\" or \"{name}\""
-    ))
-    .code("say-two-readings")
-    .hint(format!(
-        "choose one with pronounce({word:?}, {{ ipa: \"…\" }}) or in the video lexicon, or write the sentence so that it does not start with {word:?}"
-    ))
-}
-
 /// Reads the sentence `text` and adds its guesses to `guesses`.
 ///
 /// # Errors
 ///
 /// The sentence is too long for one call of the voice, or its first word has two readings.
-fn hear(text: &str, guesses: &mut Vec<Guess>, reader: &mut Reader<'_>) -> Result<(), Diagnostic> {
+fn hear(
+    text: &str,
+    source: Source,
+    guesses: &mut Vec<Guess>,
+    reader: &mut Reader<'_>,
+) -> Result<(), Diagnostic> {
     let (reading, first) = reader.check(text)?;
     // The author writes the sounds of a written word. The words that aula says for a number are others.
     let first = first.filter(|one| text.contains(&one.word));
@@ -403,7 +403,8 @@ fn hear(text: &str, guesses: &mut Vec<Guess>, reader: &mut Reader<'_>) -> Result
     };
     guesses.extend(reading.guesses.into_iter().skip_while(has));
     let long = speech::over_limit(text, &Tokens::of(&reading.phonemes).phonemes);
-    long.or_else(|| first.map(|one| two_readings(&one))).map_or(Ok(()), Err)
+    let two = |one: TwoReadings| unclear::of_word(&one, source, reader.front_end);
+    long.or_else(|| first.map(two)).map_or(Ok(()), Err)
 }
 
 impl SpokenParagraph {
@@ -506,6 +507,7 @@ impl VideoText {
             Card {
                 place: Some(place),
                 what: "the title",
+                source: Source::Title,
                 code: "title-no-spoken",
                 hint: "give the title words that the narrator can say",
             }
@@ -513,6 +515,7 @@ impl VideoText {
             Card {
                 place: self.chapters[part].place.as_ref(),
                 what: "AulaChapter: heading",
+                source: Source::Say,
                 code: "heading-no-spoken",
                 hint: "give the heading words that the narrator can say",
             }
@@ -623,8 +626,8 @@ pub fn sentences_of(
     let words = lexicon::of_server(text, ipa, front_end)?;
     let words = words.iter().map(|word| lexicon.read(word)).collect::<Result<Vec<_>, _>>()?;
     let written: Vec<&str> = words.iter().map(String::as_str).collect();
-    if let Some((_, problem)) = unread_words(&written, front_end, source).into_iter().next() {
-        return Err(problem);
+    if let Some((_, unread)) = unread_words(&written, front_end).into_iter().next() {
+        return Err(unclear::of_text(unread, source, |_| None));
     }
     let spoken = words.join(" ");
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
@@ -674,6 +677,7 @@ fn lines(texts: &[Read], spoken: bool) -> Vec<ScriptLine> {
 struct Card<'a> {
     place: Option<&'a Location>,
     what: &'static str,
+    source: Source,
     code: &'static str,
     hint: &'static str,
 }
@@ -721,6 +725,7 @@ impl SpokenChapter {
                 &Card {
                     place: None,
                     what: "paragraph",
+                    source: Source::Say,
                     code: "paragraph-no-spoken",
                     hint: "give the say items words that the narrator can say",
                 }
@@ -730,8 +735,9 @@ impl SpokenChapter {
             problems.push(problem.at_opt(text.place.clone()));
         }
         let mut unclear = Vec::new();
-        for (text, line) in texts.iter().zip(lines(&texts, spoken)) {
-            let (long, words) = text.listen(&line, reader);
+        for (i, (text, line)) in texts.iter().zip(lines(&texts, spoken)).enumerate() {
+            let source = if i == 0 { of_card.source } else { Source::Say };
+            let (long, words) = text.listen(&line, source, reader);
             problems.extend(long);
             unclear.push(words);
         }

@@ -86,6 +86,7 @@ fn model() -> CheckedVideo {
     paragraph.unclear.push(WordNote {
         word: "GB".into(),
         kind: UnclearKind::Unknown,
+        ipa: Some("ˌdʒiːˈbiː".into()),
         uses: 2,
         place: Some(at("a.ts", 4, 1)),
     });
@@ -117,6 +118,7 @@ fn model() -> CheckedVideo {
         notes: vec![WordNote {
             word: "Manim".into(),
             kind: UnclearKind::Unsure,
+            ipa: Some("ˈmænɪm".into()),
             uses: 3,
             place: None,
         }],
@@ -166,8 +168,8 @@ fn the_text_of_a_timeline() {
 
 ## intro
 Squares (4.9 s, starts at 0.0 s)  aula.json
-              note[unsure]: \"Manim\": aula is not sure how it sounds here
-              fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
+              note[unsure]: \"Manim\": aula is not sure how it sounds here: \"Manim\": { ipa: \"ˈmænɪm\" }
+              fix: correct the sounds, and give them with pronounce or in the video lexicon
          0.0s Squares (card)
 
 ## 01-a
@@ -177,7 +179,7 @@ Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s Double the side (card, not spoken)
     4    0.0s paragraph
         sources: a, b
-              note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
+              note[unknown]: \"GB\": aula does not know it, and guesses how it sounds: pronounce(\"GB\", { ipa: \"ˌdʒiːˈbiː\" })
     5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)

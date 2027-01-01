@@ -127,7 +127,36 @@ A word of small letters is always itself. "log", "sin" and "tan" are words, and 
 
 A pause is `—`.
 
-A form with more than one meaning, and a formula, is the error `say-unread` of `aula check` and of `aula speak`. The error gives the forms to write in its place:
+### A text that is not clear
+
+aula never chooses between two readings. A word or a form with more than one reading, and a text that aula cannot read, is the error `say-unclear` of each command that reads the text.
+
+When aula knows the readings, the error gives a line for each one. Copy a line into the `say` as `${…}`:
+
+```text
+error[say-unclear]: "Lee" has 2 readings
+  1. pronounce("Lee", { ipa: "ˈlee" })
+  2. pronounce("Lee", { ipa: "ˈli" })
+```
+
+```text
+error[say-unclear]: "200" has 2 readings
+  1. pronounce("200", { ipa: "duˈzẽtʊs" }) for "duzentos"
+  2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
+```
+
+- The captions keep the written word. aula does not look for another reading of a word with `pronounce`. But a point after initials or a letter (`U.S.`, `J.`) can still be an error, because the sounds do not say if the sentence ends there.
+- For the title, each line is an entry of the [video lexicon](#the-video-lexicon).
+- `pronounce` takes one word. For a form of more words (`200 mil caixas`), a line gives the words to write.
+
+When aula knows no reading, the error says what to write:
+
+```text
+error[say-unclear]: "x²" is not clear: it is a formula, or it has a sign of one, and aula does not read it
+  fix: write the words, for example "x squared" or "Control C"; or keep it in the captions with pronounce("x²", { ipa: "…" })
+```
+
+These forms are not read:
 
 | Not read | Why | Write one of these |
 | --- | --- | --- |
@@ -146,6 +175,7 @@ A form with more than one meaning, and a formula, is the error `say-unread` of `
 | `J. Smith`, `vitamin C. Scurvy` | The point is of a name or ends the sentence | `J Smith` or the full name; `vitamin C. The disease` |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
+| `Dr. Lee`, `St. Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
 
@@ -175,14 +205,15 @@ heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 
 ### The first word of a sentence
 
-Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one. So a name that is also another word has two readings there, and `aula check` and the builds stop with the error `say-two-readings`:
+Inside a sentence, a capital letter says that a word is a name. The first word of a sentence always has one. So a name that is also another word has two readings there, and it is the error `say-unclear`:
 
 ```text
-error[say-two-readings]: "Lee" has two readings at the start of a sentence: "lˈee" or "lˈi"
-  fix: choose one with pronounce("Lee", { ipa: "…" }) or in the video lexicon, or write the sentence so that it does not start with "Lee"
+error[say-unclear]: "Lee" has 2 readings
+  1. pronounce("Lee", { ipa: "ˈlee" })
+  2. pronounce("Lee", { ipa: "ˈli" })
 ```
 
-The first reading is what the voice says now. The second one is that of the name. You can copy each of them into `ipa`.
+The second reading is that of the name. You can also write the sentence so that it does not start with this word.
 
 | Language | The name | The other word |
 | --- | --- | --- |
@@ -270,7 +301,13 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 - **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
 - **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
 
-To remove a note, give the word its reading in the video lexicon or with `pronounce`.
+The note has the line with the sounds that the voice gives the word:
+
+```text
+note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+```
+
+To remove a note, correct the sounds, and give them with `pronounce` or in the video lexicon.
 
 ## The music bed
 

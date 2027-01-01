@@ -1,7 +1,7 @@
 //! The standard IPA as the symbols of the G2P.
 
 use aula_text_to_words::Language::{self, English, Portuguese, Spanish};
-use aula_voice_g2p::ipa::symbols;
+use aula_voice_g2p::ipa::{standard, symbols};
 
 const ALL: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -120,5 +120,28 @@ fn a_stress_mark_needs_its_vowel() {
         for language in ALL {
             assert_eq!(symbols(language, sounds).unwrap_err(), want);
         }
+    }
+}
+
+#[test]
+fn the_standard_has_the_stress_before_the_syllable_and_gives_the_same_symbols() {
+    for (language, written, want) in [
+        (English, "stɹˈiːt", "ˈstɹiːt"),
+        (English, "ɪnstˈɔːl nˈəʊd", "ɪnsˈtɔːl ˈnəʊd"),
+        (English, "twˈɛnti tˈuː, ɹɪpˈɛə.", "ˈtwɛnti ˈtuː ɹɪˈpɛə"),
+        (English, "sˈɪŋɪŋ ˌəʊvəɹˈaɪd", "ˈsɪŋɪŋ ˌəʊvəˈɹaɪd"),
+        (English, "ʤˈɒb nˈʌtʃɛl kˈæʧ", "ˈdʒɒb ˈnʌt.ʃɛl ˈkætʃ"),
+        (
+            Portuguese,
+            "duzˈe\u{303}tʊs kˌo\u{303}pɾeˈe\u{303}sɐ\u{303}w\u{303}",
+            "duˈze\u{303}tʊs ˌko\u{303}pɾeˈe\u{303}sɐ\u{303}w\u{303}",
+        ),
+        (Portuguese, "ˌɐ\u{303}w\u{303}ˈɔ", "ˌɐ\u{303}w\u{303}ˈɔ"),
+        (Spanish, "¿ˌinspɾˈimen kambjˈo?", "ˌinsˈpɾimen kamˈbjo"),
+    ] {
+        let sounds = standard(language, written);
+        assert_eq!(sounds, want);
+        let marks: &[char] = &['¿', '?', ',', '.'];
+        assert_eq!(symbols(language, &sounds).unwrap(), written.replace(marks, ""));
     }
 }

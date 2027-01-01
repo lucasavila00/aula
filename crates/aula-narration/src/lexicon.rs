@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::say::{SayTexts, SpokenPart, say_texts};
+use crate::unclear::{self, Source};
 
 /// The words of one language and their sounds in the standard IPA: the stress mark is before the syllable.
 struct Words {
@@ -477,45 +478,9 @@ fn shared<'a>(said: &'a str, written: &[&str]) -> Vec<Vec<&'a str>> {
     out
 }
 
-/// Where a text comes from: its errors use the words of the one who wrote it.
-#[derive(Clone, Copy, Debug)]
-pub enum Source {
-    /// The code of a video.
-    Video,
-    /// A request for speech: `ipa` has the sounds of its words.
-    Request,
-}
-
-/// The errors of a cue: the parts of `words` with no clear words, each with the number of its first written word.
-pub(crate) fn unread_words(
-    words: &[&str],
-    front_end: FrontEnd,
-    source: Source,
-) -> Vec<(usize, Diagnostic)> {
-    let unclear = said(words, front_end).err().unwrap_or_default();
-    unclear.into_iter().map(|(word, one)| (word, unread(&one, source))).collect()
-}
-
-/// The error of a part of a text with no clear words.
-fn unread(unclear: &Unclear, source: Source) -> Diagnostic {
-    let Unclear { text, reason, fix, .. } = unclear;
-    // The sounds of a word do not say if its point ends the sentence.
-    let one_word =
-        !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']') && !text.ends_with('.');
-    let (what, sounds) = match source {
-        Source::Video => (
-            "say",
-            format!(
-                "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
-            ),
-        ),
-        Source::Request => {
-            ("the text", "; or give its sounds in `ipa`, with the number of the word".to_owned())
-        }
-    };
-    Diagnostic::error(format!("{what}: {text:?} is not clear: {reason}"))
-        .code("say-unread")
-        .hint(format!("{fix}{}", if one_word { &sounds } else { "" }))
+/// The parts of `words`, the written words of a cue, that have no clear words, each with the number of its first written word.
+pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, Unclear)> {
+    said(words, front_end).err().unwrap_or_default()
 }
 
 /// A text as the G2P gets it, and its words that have their phonemes.
@@ -545,7 +510,8 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
     // The words of a request are clear here: `sentences_of` read them.
-    said(words, front_end).map_err(|unclear| unread(&unclear[0].1, Source::Video))
+    said(words, front_end)
+        .map_err(|mut unread| unclear::of_text(unread.swap_remove(0).1, Source::Say, |_| None))
 }
 
 fn for_g2p(said: Said, front_end: FrontEnd) -> Result<ForG2p, Diagnostic> {
@@ -703,7 +669,7 @@ pub(crate) fn of_server(
     // Only `ipa` gives a reading: an inline form of the text is not one.
     if let Some(word) = aula_timing::words(text).into_iter().find(|word| has_inline_form(word)) {
         return Err(Diagnostic::error(format!("the text has a reading in it: {word:?}"))
-            .code("say-unread")
+            .code(unclear::CODE)
             .hint("give the sounds of a word in `ipa`, with the number of the word"));
     }
     let mut words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();

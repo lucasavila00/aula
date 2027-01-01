@@ -4,25 +4,36 @@
 
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{Facts, has};
+use crate::forms::{self, Found};
 
-/// Why a text is not read, and what to write in its place.
-#[derive(Clone, Debug)]
-pub(crate) struct Why {
-    pub(crate) reason: String,
-    pub(crate) fix: String,
+/// Why a text has no words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Doubt {
+    /// It has these readings, each with the words of the whole text. They are all that it can be.
+    Readings(Vec<String>),
+    /// It has no reading that the step can write.
+    Unread {
+        /// Why.
+        reason: String,
+        /// What to write in its place.
+        fix: String,
+    },
 }
 
 /// The answer of a row of the table that does not read the text.
 pub(crate) enum No {
     /// The text is not the form of this row.
     OtherForm,
-    Unclear(Why),
+    Unclear(Doubt),
 }
 
-impl From<Why> for No {
-    fn from(why: Why) -> No {
-        No::Unclear(why)
+/// The words of a form that can have each of `readings`: an error when two of them are different.
+pub(crate) fn one_of(mut readings: Vec<String>) -> Result<String, No> {
+    readings.dedup();
+    if let [_, _, ..] = readings[..] {
+        return Err(No::Unclear(Doubt::Readings(readings)));
     }
+    readings.pop().ok_or(No::OtherForm)
 }
 
 /// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
@@ -33,12 +44,15 @@ pub(crate) struct Refusal {
 }
 
 impl Refusal {
-    pub(crate) fn why(&self, language: Language) -> Why {
-        Why { reason: self.reason.to_string(), fix: self.fix[language as usize].to_string() }
+    pub(crate) fn doubt(&self, language: Language) -> Doubt {
+        Doubt::Unread {
+            reason: self.reason.to_string(),
+            fix: self.fix[language as usize].to_string(),
+        }
     }
 
     pub(crate) fn refuse<T>(&self, language: Language) -> Result<T, No> {
-        Err(No::Unclear(self.why(language)))
+        Err(No::Unclear(self.doubt(language)))
     }
 }
 
@@ -149,11 +163,9 @@ refusals! {
         [r#"write the four digits, for example "2009""#, r#"write the four digits, for example "Lei nº 57/2009""#, r#"write the four digits, for example "Ley 57/2009""#];
     HALF_NOUN: "the noun goes between the number and the fraction",
         [r#"write the words"#, r#"write the words, for example "uma xícara e meia""#, r#"write the words, for example "una taza y media""#];
-    HALF: "the fraction needs the gender of its noun, and aula does not know it",
-        [r#"write the words"#, r#"write the words, for example "meia xícara" or "meio quilo""#, r#"write the words, for example "media taza" or "medio kilo""#];
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 km""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
-    FORMULA: "it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it",
+    FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
         [r#"write the words, for example "x squared" or "Control C""#,
          r#"write the words, for example "x ao quadrado" or "Control C""#,
          r#"write the words, for example "x al cuadrado" or "Control C""#];
@@ -161,8 +173,9 @@ refusals! {
         [r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#];
+    // Only English refuses it.
     YEAR_QUANTITY: "it is a year or a quantity",
-        [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
+        [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, "", ""];
 }
 
 /// The word that the messages give to start a sentence.
@@ -171,17 +184,17 @@ fn starter(facts: &Facts) -> &'static str {
 }
 
 /// A label of English before `I`, which is a number or the word "I": `vol. I`.
-pub(crate) fn label_before_i(noun: &str) -> Why {
-    Why {
+pub(crate) fn label_before_i(noun: &str) -> Doubt {
+    Doubt::Unread {
         reason: "`I` is the Roman number, or the word \"I\" of a new sentence".to_string(),
         fix: format!(r#"write "{noun} 1", or "{noun}." when the sentence ends there"#),
     }
 }
 
 /// The point of an abbreviation whose words are `said`.
-pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
+pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Doubt {
     let starter = starter(facts);
-    Why {
+    Doubt::Unread {
         reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
@@ -190,9 +203,9 @@ pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
 }
 
 /// The points of initials: `U.S.`
-pub(crate) fn point_of_initials(letters: &[&str]) -> Why {
+pub(crate) fn point_of_initials(letters: &[&str]) -> Doubt {
     let (one, each) = (letters.concat(), letters.join(" "));
-    Why {
+    Doubt::Unread {
         reason: "its last point belongs to the initials, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{one}" ("{one}." when the sentence ends there), or "{each}" when the voice must say each letter"#
@@ -201,7 +214,7 @@ pub(crate) fn point_of_initials(letters: &[&str]) -> Why {
 }
 
 /// The point of one letter, or of the letters of a name, before the word `name`.
-pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Why {
+pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Facts) -> Doubt {
     // With no point, these are read as a word: "A Smith".
     let word = match facts.language {
         English => "A",
@@ -221,7 +234,7 @@ pub(crate) fn point_of_letters(letters: &[&str], name: Option<&str>, facts: &Fac
     } else {
         format!(r#"for a name, write "{plain}" or the full name; {end}"#)
     };
-    Why {
+    Doubt::Unread {
         reason: "the point after one letter belongs to a name, or it ends the sentence".to_string(),
         fix,
     }
@@ -232,6 +245,8 @@ pub(crate) struct Refused {
     pub(crate) pattern: &'static str,
     pub(crate) languages: &'static [Language],
     pub(crate) refusal: Refusal,
+    /// All the readings of the text. With fewer than two, the message is that of `refusal`.
+    pub(crate) readings: fn(&Found<'_>) -> Vec<String>,
     /// Some written examples, with spaces between them when they are one word.
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) example: &'static str,
@@ -245,25 +260,35 @@ const fn refused(
     refusal: Refusal,
     example: &'static str,
 ) -> Refused {
-    Refused { pattern, languages, refusal, example }
+    Refused { pattern, languages, refusal, readings: |_| vec![], example }
+}
+
+impl Refused {
+    /// The same form with its readings.
+    const fn with(self, readings: fn(&Found<'_>) -> Vec<String>) -> Refused {
+        Refused { readings, ..self }
+    }
 }
 
 /// The forms with a message of their own.
 pub(crate) const REFUSED: &[Refused] = &[
     refused(r"{N}-(?:{N}|0[0-9]+)(?:-[0-9]+)*", ALL, HYPHEN, "10-20"),
-    refused(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", &[English], US_DATE, "2/5/2020"),
+    refused(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", &[English], US_DATE, "2/5/2020")
+        .with(forms::day_or_month_first),
     refused(r"[1-9]/[1-9][0-9]?", ALL, FRACTION, "1/3"),
     refused(r"[{A}0-9.,ªº%°'’-]+(?:/[{A}0-9.,'’-]+)*/[{A}0-9.,'’-]*[{A}0-9²³]", ALL, SLASH, "24/7"),
     refused(r"{N}[{A}]+", ALL, TOUCHING, "5m"),
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
-    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})*", &[English], YEAR_QUANTITY, "1024 bytes"),
+    refused(r"(?:{N}[-–])?(?:1[0-9]|20)[0-9]{2}(?:-{W})*", &[English], YEAR_QUANTITY, "1024 bytes")
+        .with(forms::year_and_quantity),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
-    refused(r"St\.?", ALL, SAINT, "St."),
-    refused(r"Dr\.?", &[English], DOCTOR, "Dr."),
+    refused(r"St\.?", ALL, SAINT, "St.").with(forms::saint_or_street),
+    refused(r"Dr\.?", &[English], DOCTOR, "Dr.")
+        .with(|_| vec!["Doctor".to_owned(), "Drive".to_owned()]),
     refused(r"(?:No|no\.) {N}", &[English], NO, "No 5"),
-    refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4"),
+    refused(r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, CROSS, "3 x 4").with(forms::times_or_by),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),

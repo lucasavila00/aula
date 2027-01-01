@@ -297,8 +297,8 @@ test(
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
         15:5 error[show-open-move]: show: the move "it stays" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+          fix: correct the sounds, and give them with pronounce or in the video lexicon
       one: 2 errors, 0 warnings, 1 note
       project: 1 video, 2 errors, 0 warnings, 1 note
       next: fix the first error of each file, then run aula check --video one
@@ -317,8 +317,8 @@ test(
       Two dots  chapter.ts
                     13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
           8       - paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9       -   say  A dot named Vrelkin comes in.
          10       -   show a dot comes in (25%)
 
@@ -332,8 +332,8 @@ test(
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+          fix: correct the sounds, and give them with pronounce or in the video lexicon
       one: 1 error, 0 warnings, 0 open moves, 1 note
       exit 1
       "
@@ -349,8 +349,8 @@ test(
       Ambient motion: off
       Two dots (9.4 s)  chapter.ts
           8    2.2s paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9    2.4s   say  A dot named Vrelkin comes in.
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
@@ -365,8 +365,8 @@ test(
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         10:42 warning[first]: the first dot
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+          fix: correct the sounds, and give them with pronounce or in the video lexicon
       <out>/two-dots-L9: stills/sheet-00.png, motion/sheet-00.png
       one: 0 errors, 1 warning, 0 open moves, 1 note
       exit 0
@@ -417,8 +417,8 @@ test(
                          fix: first line
                               second line \\u{1b}[31mred
           8    2.2s paragraph
-                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+                    fix: correct the sounds, and give them with pronounce or in the video lexicon
           9    2.4s   say  A dot named Vrelkin comes in.
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
@@ -1103,9 +1103,9 @@ test(
     });
     expect(said(await project.run(["check"]))).toMatchInlineSnapshot(`
       "guessed/chapter.ts
-        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
-        8 note[unsure]: "nginx": aula is not sure how it sounds here
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɾɛwkĩ" })
+          fix: correct the sounds, and give them with pronounce or in the video lexicon
+        8 note[unsure]: "nginx": aula is not sure how it sounds here: pronounce("nginx", { ipa: "ndʒĩˈɛks" })
       guessed: 0 errors, 0 warnings, 2 notes
       project: 2 videos, 0 errors, 0 warnings, 2 notes
       next: aula timeline --video guessed
@@ -1136,14 +1136,14 @@ test(
     });
     expect(said(await signs.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        9:5 error[say-unread]: say: "__init__" is not clear: it is not a form that aula reads aloud
-            fix: write the words that a person says; or, to keep "__init__" in the captions, give its sounds: \${pronounce("__init__", { ipa: "…" })}
-        12:5 error[say-unread]: say: "[Dr" is not clear: it is not a form that aula reads aloud
+        9:5 error[say-unclear]: "__init__" is not clear: it is not a form that aula reads aloud
+            fix: write the words that a person says; or keep it in the captions with pronounce("__init__", { ipa: "…" })
+        12:5 error[say-unclear]: "[Dr" is not clear: it is not a form that aula reads aloud
              fix: write the words that a person says
-        12:5 error[say-unread]: say: "Lee]" is not clear: it is not a form that aula reads aloud
-        13:5 error[say-unread]: say: "U.S." is not clear: its last point belongs to the initials, or it also ends the sentence
+        12:5 error[say-unclear]: "Lee]" is not clear: it is not a form that aula reads aloud
+        13:5 error[say-unclear]: "U.S." is not clear: its last point belongs to the initials, or it also ends the sentence
              fix: write "US" ("US." when the sentence ends there), or "U S" when the voice must say each letter
-        14:5 error[say-unread]: say: "F." is not clear: the point after one letter belongs to a name, or it ends the sentence
+        14:5 error[say-unclear]: "F." is not clear: the point after one letter belongs to a name, or it ends the sentence
              fix: for a name, write "F Kennedy" or the full name; when the sentence ends at "F", put a word after the letter, or start the next sentence with a word such as "The"
       one: 5 errors, 0 warnings, 0 notes
       project: 1 video, 5 errors, 0 warnings, 0 notes

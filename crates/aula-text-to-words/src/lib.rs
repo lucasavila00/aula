@@ -30,7 +30,7 @@
 //! # What it refuses
 //!
 //! - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-//!   probable one: it gives an error, with the forms that it reads. A form gets a row of the table only when all its texts
+//!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A form gets a row of the table only when all its texts
 //!   have one meaning.
 //! - **Mathematics and chemistry.** `y = 3x + 2`, `x²` and `H₂O` are errors. The author writes the words. Numbers are read,
 //!   also with a sign (`~40`, `-5`), a fraction (`½`) or a unit (`9.81 m/s²`), and so is the name of a Greek letter (`π`).
@@ -47,7 +47,7 @@
 //! | --- | --- | --- |
 //! | `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
 //! | `SpokenForm` | A written word, or a group of them (`R$ 20`), and its words | |
-//! | `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
+//! | `Unclear`, `Doubt` | A part that is refused: its place, and its readings, or why it has none and what to write | An error of a parser |
 //! | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 //! | `is_short_word`, `starts_sentence` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 //!
@@ -147,9 +147,9 @@
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
 //! | `10 – 20` | all | a hyphen or an en dash between spaces is a pause, a range or a minus |
-//! | `x = 5` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
-//! | `x²` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
-//! | `f(x)` | all | it has a sign, a small number, a Greek letter or brackets as a formula does, and aula does not read it |
+//! | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
+//! | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
+//! | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
 //! There are seven more cases:
@@ -216,7 +216,8 @@ pub use marks::{
 };
 
 use forms::{Found, Rule, Table, WORDS};
-use unclear::{INCHES, NO_FORM, No, Why};
+pub use unclear::Doubt;
+use unclear::{INCHES, NO_FORM, No, one_of};
 
 /// The language of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -246,9 +247,7 @@ pub struct Unclear {
     /// The part as it is written, with no marks around it. It ends with a point only when the point is what is not clear.
     pub text: String,
     /// Why the step does not read it.
-    pub reason: String,
-    /// What to write in its place.
-    pub fix: String,
+    pub doubt: Doubt,
 }
 
 /// The words that a person says for each written word of `text`. `given` has the places of the words whose sound the
@@ -291,7 +290,7 @@ pub fn text_to_words(
             let place = places[at].start..places[at + count - 1].end;
             match answer.words {
                 Ok(words) => spoken.push(SpokenForm { written: place, words }),
-                Err(Why { reason, fix }) => {
+                Err(doubt) => {
                     let from = place.start + text[place.clone()].len()
                         - text[place.clone()].trim_start_matches(|c| OPENING.contains(c)).len();
                     let mut part = text[from..place.end].trim_end_matches(is_end_mark);
@@ -303,7 +302,7 @@ pub fn text_to_words(
                         part = &text[from..=from + part.len()];
                     }
                     let part = if part.is_empty() { &text[place.clone()] } else { part };
-                    unclear.push(Unclear { written: place, text: part.to_string(), reason, fix });
+                    unclear.push(Unclear { written: place, text: part.to_string(), doubt });
                 }
             }
         }
@@ -311,7 +310,7 @@ pub fn text_to_words(
         at += count;
     }
     // A given word too: the caller has its sound, and its point has two meanings.
-    for (part, Why { reason, fix }) in marks::two_meanings(&words, table.facts) {
+    for (part, doubt) in marks::two_meanings(&words, table.facts) {
         let place = places[part.start].start..places[part.end - 1].end;
         if unclear
             .iter()
@@ -319,7 +318,7 @@ pub fn text_to_words(
         {
             let text = text[place.clone()].trim_start_matches(|c| OPENING.contains(c));
             let text = without_closing(text).to_string();
-            unclear.push(Unclear { written: place, text, reason, fix });
+            unclear.push(Unclear { written: place, text, doubt });
         }
     }
     unclear.sort_by_key(|one| one.written.start);
@@ -333,7 +332,7 @@ struct Answer {
     length: usize,
     /// The number of its written words.
     count: usize,
-    words: Result<String, Why>,
+    words: Result<String, Doubt>,
 }
 
 /// The answer of each row that has the text from the word `first`, which starts at the start of `line`.
@@ -358,15 +357,18 @@ fn answers(table: &Table, line: &str, words: &[&str], first: usize) -> Vec<Answe
         let said = match &row.words {
             _ if text.is_empty() => return None,
             Rule::Read(read) => read(&found),
-            Rule::Refuse(refusal) => refusal.refuse(language),
+            Rule::Refuse(form) => match one_of((form.readings)(&found)) {
+                Err(No::Unclear(readings)) => Err(No::Unclear(readings)),
+                _ => form.refusal.refuse(language),
+            },
         };
         let words = match said {
-            Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.why(language)),
+            Ok(_) if is_open_quote(words, first, &found) => Err(INCHES.doubt(language)),
             Ok(said) => {
                 let point = if found.ends_sentence() && !said.ends_with('.') { "." } else { "" };
                 Ok(format!("{lead}{said}{point}{trail}"))
             }
-            Err(No::Unclear(why)) => Err(why),
+            Err(No::Unclear(doubt)) => Err(doubt),
             Err(No::OtherForm) => return None,
         };
         Some(Answer { name: row.name, length: lead.len() + text.len(), count, words })
@@ -394,7 +396,7 @@ fn longest(
         let words = if only_marks(word) {
             Ok(word.to_string())
         } else {
-            Err(NO_FORM.why(table.facts.language))
+            Err(NO_FORM.doubt(table.facts.language))
         };
         Answer { name: "", length: 0, count: 1, words }
     })

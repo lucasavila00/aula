@@ -153,7 +153,7 @@ pub(crate) fn word_notes(
         }
         for (i, cue) in cues.iter().enumerate() {
             let words = unclear.get(index).and_then(|c| c.get(i)).map_or(&[][..], Vec::as_slice);
-            for UnclearWord { word, kind } in words {
+            for UnclearWord { word, kind, ipa } in words {
                 let lower = lower_first(word);
                 let key = format!("{kind:?} {lower}");
                 match notes.find(&key) {
@@ -168,6 +168,7 @@ pub(crate) fn word_notes(
                         WordNote {
                             word: word.clone(),
                             kind: *kind,
+                            ipa: ipa.clone(),
                             uses: 1,
                             place: cue.place.clone(),
                         },

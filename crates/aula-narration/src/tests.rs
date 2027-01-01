@@ -21,7 +21,7 @@ use tokio::runtime;
 
 use crate::lexicon::{self, FrontEnd};
 use crate::script::{Lexicon, Script, ScriptCue, Source, SpokenSentence, VideoText, sentences_of};
-use crate::unclear::UnclearWord;
+use crate::unclear::{UnclearWord, to_copy};
 use crate::voice::{LiveVoice, Models};
 
 const EN: NarrationLanguage = NarrationLanguage::En;
@@ -597,14 +597,11 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         "From 10-20",
         &["It holds.", "I met [Dr. Lee] there. (Ca2+) goes in.", "Write to a@b.com."],
     ));
-    let error = |line, word| ("say-unread", line, format!("{word:?}"));
+    let error = |line, word| ("say-unclear", line, format!("{word:?}"));
     let found = |problems: &[Diagnostic]| -> Vec<_> {
         let errors = errors(problems).into_iter();
-        let part = |text: &str| {
-            let (part, _) = text.strip_prefix("say: ")?.split_once(" is not clear: ")?;
-            Some(part.to_owned())
-        };
-        errors.map(|(_, line, text)| ("say-unread", line, part(text).unwrap())).collect()
+        let part = |text: &str| text.split_once(" is not clear: ").map(|(part, _)| part.to_owned());
+        errors.map(|(_, line, text)| ("say-unclear", line, part(text).unwrap())).collect()
     };
     assert_eq!(found(&script.texts[0]), [error(2, "24/7"), error(2, "[sic]")]);
     assert_eq!(
@@ -621,10 +618,10 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let request =
         |text| sentences_of(text, &[], &Lexicon::default(), EN, Source::Request).unwrap_err();
     let refused = request("Write to __init__ now.");
-    assert_eq!(refused.code.as_deref(), Some("say-unread"));
+    assert_eq!(refused.code.as_deref(), Some("say-unclear"));
     assert_eq!(
         refused.message,
-        "the text: \"__init__\" is not clear: it is not a form that aula reads aloud"
+        "\"__init__\" is not clear: it is not a form that aula reads aloud"
     );
     assert_eq!(
         refused.hint.as_deref(),
@@ -632,10 +629,10 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
             "write the words that a person says; or give its sounds in `ipa`, with the number of the word"
         )
     );
-    assert_eq!(request("The [gif](/dʒɪf ɪf/) is.").code.as_deref(), Some("say-unread"));
+    assert_eq!(request("The [gif](/dʒɪf ɪf/) is.").code.as_deref(), Some("say-unclear"));
     // Sounds do not say where the sentence ends, so the fix does not offer them.
     let point = request("He joined the U.S. Army.");
-    assert!(point.message.starts_with("the text: \"U.S.\" is not clear"), "{}", point.message);
+    assert!(point.message.starts_with("\"U.S.\" is not clear"), "{}", point.message);
     assert!(!point.hint.unwrap().contains("`ipa`"));
     for empty in ["", " \n "] {
         assert_eq!(request(empty).message, "the text has no words");
@@ -661,50 +658,203 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     }
 }
 
-/// A first word that is a name and another word has an error in each language. Each of its readings, in `pronounce`, ends it.
+/// The lines of an error or of a note with a reading: what the author copies.
+fn lines_of(message: &str) -> Vec<&str> {
+    let after_number = |line: &'_ str| -> Option<usize> { line.find(". ").map(|at| at + 2) };
+    message.lines().skip(1).map(|line| &line[after_number(line).unwrap()..]).collect()
+}
+
+/// The written word and the sounds of `pronounce("200", { ipa: "…" })`, or of `"200": { ipa: "…" }`.
+fn copied(line: &str) -> Option<(&str, &str)> {
+    let (_, word) = line.strip_prefix("pronounce(").unwrap_or(line).split_once('"')?;
+    let (word, rest) = word.split_once('"')?;
+    let (_, sounds) = rest.split_once("{ ipa: \"")?;
+    Some((word, sounds.split_once('"')?.0))
+}
+
+/// The author copies a line of the error, and the check passes with that reading: for each kind of doubt, in each language.
 #[test]
-fn a_first_word_with_two_readings_is_an_error_until_the_author_chooses() {
-    let of = |word: &str, [first, name]: [&str; 2]| {
-        let message = format!(
-            "{word:?} has two readings at the start of a sentence: \"{first}\" or \"{name}\""
-        );
-        ("say-two-readings", 5, message)
-    };
-    for (language, sentence, word, sounds) in [
-        (EN, "Nice is a city in France.", "Nice", ["nˈaɪs", "nˈiːs"]),
+fn each_reading_of_an_error_can_be_copied() {
+    for (language, sentence, lines) in [
+        // A first word that is a name or another word.
+        (
+            EN,
+            "Nice is a city in France.",
+            [r#"pronounce("Nice", { ipa: "ˈnaɪs" })"#, r#"pronounce("Nice", { ipa: "ˈniːs" })"#],
+        ),
         (
             EN,
             "Polish-speaking people live here.",
-            "Polish-speaking",
-            ["pˈɒlɪʃ spˈiːkɪŋ", "pˈəʊlɪʃ spˈiːkɪŋ"],
+            [
+                r#"pronounce("Polish-speaking", { ipa: "ˈpɒlɪʃ ˈspiːkɪŋ" })"#,
+                r#"pronounce("Polish-speaking", { ipa: "ˈpəʊlɪʃ ˈspiːkɪŋ" })"#,
+            ],
         ),
-        (EN, "Job's house fell.", "Job's", ["ʤˈɒbz", "ʤˈəʊbz"]),
-        (ES, "Lee llegó tarde.", "Lee", ["lˈee", "lˈi"]),
-        (ES, "Lee, ven a las 3h00.", "Lee", ["lˈee", "lˈi"]),
-        (ES, "¿Lee llegó?", "Lee", ["lˈee", "lˈi"]),
-        (ES, "«Lee llegó».", "Lee", ["lˈee", "lˈi"]),
-        (ES, "Pete abrió |nginx=ˈentʃin ˈekis|.", "Pete", ["pˈete", "pˈit"]),
-        (ES, "Pope escribió el poema.", "Pope", ["pˈope", "pˈowp"]),
-        (ES, "Cole ganó el premio.", "Cole", ["kˈole", "kˈol"]),
+        (
+            EN,
+            "Job's house fell.",
+            [
+                r#"pronounce("Job's", { ipa: "ˈdʒɒbz" })"#,
+                r#"pronounce("Job's", { ipa: "ˈdʒəʊbz" })"#,
+            ],
+        ),
+        (
+            ES,
+            "Lee llegó tarde.",
+            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
+        ),
+        (
+            ES,
+            "¿Lee llegó a las 3h00?",
+            [r#"pronounce("Lee", { ipa: "ˈlee" })"#, r#"pronounce("Lee", { ipa: "ˈli" })"#],
+        ),
+        (
+            ES,
+            "Pete abrió |nginx=ˈentʃin ˈekis|.",
+            [r#"pronounce("Pete", { ipa: "ˈpete" })"#, r#"pronounce("Pete", { ipa: "ˈpit" })"#],
+        ),
+        // A year or a quantity, a date, a short word, a product or a size.
+        (
+            EN,
+            "It holds 1024 bytes.",
+            [
+                r#"pronounce("1024", { ipa: "ˈtɛn ˈtwɛnti ˈfɔː" }) for "ten twenty four""#,
+                r#"pronounce("1024", { ipa: "ˈwʌn ˈθaʊzənd ənd ˈtwɛnti ˈfɔː" }) for "one thousand and twenty four""#,
+            ],
+        ),
+        (
+            EN,
+            "Since 2/5/2020, it rose.",
+            [
+                r#"pronounce("2/5/2020", { ipa: "ðə ˈsɛkənd əv meɪ ˈtwɛnti ˈtwɛnti" }) for "the second of May twenty twenty""#,
+                r#"pronounce("2/5/2020", { ipa: "ðə ˈfɪfθ əv ˈfɛbɹʊəɹi ˈtwɛnti ˈtwɛnti" }) for "the fifth of February twenty twenty""#,
+            ],
+        ),
+        (
+            EN,
+            "Then Dr. Lee left.",
+            [
+                r#"pronounce("Dr", { ipa: "ˈdɒktə" }) for "Doctor""#,
+                r#"pronounce("Dr", { ipa: "ˈdɹaɪv" }) for "Drive""#,
+            ],
+        ),
+        (
+            EN,
+            "Then St. Mary left.",
+            [
+                r#"pronounce("St", { ipa: "ˈseɪnt" }) for "Saint""#,
+                r#"pronounce("St", { ipa: "ˈstɹiːt" }) for "Street""#,
+            ],
+        ),
+        (
+            EN,
+            "The box is 3x4.",
+            [
+                r#"pronounce("3x4", { ipa: "ˈθɹiː ˈtaɪmz ˈfɔː" }) for "three times four""#,
+                r#"pronounce("3x4", { ipa: "ˈθɹiː baɪ ˈfɔː" }) for "three by four""#,
+            ],
+        ),
+        (
+            PT,
+            "A caixa tem 3×4.",
+            [
+                r#"pronounce("3×4", { ipa: "ˈtɾez ˈvezɪs ˈkwatɾʊ" }) for "três vezes quatro""#,
+                r#"pronounce("3×4", { ipa: "ˈtɾes por ˈkwatɾʊ" }) for "três por quatro""#,
+            ],
+        ),
+        // The gender of a number, and the words of all of its form.
+        (
+            PT,
+            "Há 200 caixas.",
+            [
+                r#"pronounce("200", { ipa: "duˈzẽtʊs" }) for "duzentos""#,
+                r#"pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas""#,
+            ],
+        ),
+        (
+            PT,
+            "Há ~200 caixas.",
+            [
+                r#"pronounce("~200", { ipa: "ˈserkɐ dʒɪ duˈzẽtʊs" }) for "cerca de duzentos""#,
+                r#"pronounce("~200", { ipa: "ˈserkɐ dʒɪ duˈzẽtɐs" }) for "cerca de duzentas""#,
+            ],
+        ),
+        (
+            PT,
+            "Há 100–200 caixas.",
+            [
+                r#"pronounce("100–200", { ipa: "ˈsẽj̃ a duˈzẽtʊs" }) for "cem a duzentos""#,
+                r#"pronounce("100–200", { ipa: "ˈsẽj̃ a duˈzẽtɐs" }) for "cem a duzentas""#,
+            ],
+        ),
+        (
+            PT,
+            "É ½ caixa.",
+            [
+                r#"pronounce("½", { ipa: "ˈmejʊ" }) for "meio""#,
+                r#"pronounce("½", { ipa: "ˈmejɐ" }) for "meia""#,
+            ],
+        ),
+        (
+            ES,
+            "Hay 200 guardias.",
+            [
+                r#"pronounce("200", { ipa: "doˈsjentos" }) for "doscientos""#,
+                r#"pronounce("200", { ipa: "doˈsjentas" }) for "doscientas""#,
+            ],
+        ),
+        (
+            ES,
+            "Los 21 guardias.",
+            [
+                r#"pronounce("21", { ipa: "bejnˈtjun" }) for "veintiún""#,
+                r#"pronounce("21", { ipa: "bejnˈtjuno" }) for "veintiuno""#,
+            ],
+        ),
+        (
+            ES,
+            "El 1.º llegó tarde.",
+            [
+                r#"pronounce("1.º", { ipa: "pɾiˈmeɾ" }) for "primer""#,
+                r#"pronounce("1.º", { ipa: "pɾiˈmeɾo" }) for "primero""#,
+            ],
+        ),
+        // `pronounce` takes one word.
+        (EN, "The box is 3 x 4.", [r#"write "three times four""#, r#"write "three by four""#]),
+        (PT, "Há 200 mil caixas.", [r#"write "duzentos mil""#, r#"write "duzentas mil""#]),
+        (ES, "Hay 200 mil guardias.", [r#"write "doscientos mil""#, r#"write "doscientas mil""#]),
     ] {
         let model = Model::of(language);
-        let read = |lexicon: &[(&str, &str)], text: &str| {
-            let script = model.script(video("A", lexicon, "A", &[text]));
-            let errors: Vec<_> = errors(&script.texts[1])
-                .into_iter()
-                .map(|(code, line, text)| (code.to_owned(), line, text.to_owned()))
-                .collect();
-            (errors, unclear(script).pop().unwrap())
+        // The title has no `pronounce`: its lines are entries of the video lexicon.
+        let script = |title: &str, lexicon: &[(&str, &str)], text: &str| {
+            model.script(video(title, lexicon, "A", &[&format!("Uno. {text}")]))
         };
-        let (found, notes) = read(&[], &format!("Uno. {sentence}"));
-        let (code, line, message) = of(word, sounds);
-        assert_eq!(found, [(code.to_owned(), line, message)], "{sentence}");
-        // The error says all about the word.
-        assert!(notes.iter().all(|note| !note.contains(word)), "{notes:?}");
-        for sounds in sounds {
-            let chosen = sentence.replacen(word, &format!("|{word}={sounds}|"), 1);
-            assert_eq!(read(&[], &chosen).0, [], "{chosen}");
-            assert_eq!(read(&[(word, sounds)], sentence).0, [], "{sentence}");
+        let found = script("A", &[], sentence);
+        let [("say-unclear", 5, message)] = errors(&found.texts[1])[..] else {
+            panic!("{sentence}: {:?}", found.texts[1])
+        };
+        let message = message.to_owned();
+        assert_eq!(lines_of(&message), lines, "{sentence}");
+        let notes = unclear(found).pop().unwrap();
+        for line in lines {
+            let Some((word, sounds)) = copied(line) else {
+                // `write "duzentos mil"`
+                let (part, _) = message[1..].split_once('"').unwrap();
+                let words = line.strip_prefix("write \"").unwrap().trim_end_matches('"');
+                let found = script("A", &[], &sentence.replacen(part, words, 1));
+                assert_eq!(errors(&found.texts[1]), [], "{line}");
+                continue;
+            };
+            // The error says all about the word, so it has no note.
+            assert!(notes.iter().all(|note| !note.contains(word)), "{notes:?}");
+            let given = format!("[{word}](/{sounds}/)");
+            let found =
+                script("A", &[], &sentence.replacen(word, &format!("|{word}={sounds}|"), 1));
+            assert_eq!(errors(&found.texts[1]), [], "{line}");
+            assert!(found.cues[1][1].words.join(" ").contains(&given), "{line}");
+            let title = script(sentence.split('|').next().unwrap(), &[(word, sounds)], "");
+            assert_eq!(errors(&title.texts[0]), [], "{line}");
+            assert!(title.cues[0][0].words.join(" ").contains(&given), "{line}");
         }
     }
 }
@@ -783,6 +933,47 @@ fn an_unclear_word_has_its_kind() {
     let text = "¿Vrelkin usa GB a las 3h00? El wifi se cayó durante la llamada.";
     assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure cayó"]);
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
+}
+
+/// The author copies the line of a note, in a `say` or in the lexicon, and the word has no note.
+#[test]
+fn the_sounds_of_a_note_can_be_copied() {
+    for (language, text, sounds) in [
+        // The G2P guesses only a part of "Vrelkin.js", and the line has all the sounds. The `'s` is not a part of the word.
+        (
+            EN,
+            "A Vrelkin.js and a Bloptar's file.",
+            [("Vrelkin.js", "ˈvɹɛlkɪn ˈdɒt ˌdʒeɪˈɛs"), ("Bloptar", "ˈblɒptɑː")],
+        ),
+        (
+            PT,
+            "O Vrelkin de GB roda o nginx às 3h00.",
+            [("Vrelkin", "ˈvɾɛwkĩ"), ("nginx", "ndʒĩˈɛks")],
+        ),
+        (
+            ES,
+            "Vrelkin usa GB. El wifi se cayó durante la llamada.",
+            [("Vrelkin", "ˈbɾelkin"), ("cayó", "kaˈʃo")],
+        ),
+    ] {
+        let model = Model::of(language);
+        let notes = |lexicon: &[(&str, &str)], text: &str| {
+            let script = model.script(video("A", lexicon, "A", &[text]));
+            assert_eq!(errors(&script.texts[1]), []);
+            let words = script.unclear.concat().concat().into_iter();
+            words.map(|one| (one.word, one.ipa.unwrap())).collect::<Vec<_>>()
+        };
+        let all = sounds.map(|(word, sounds)| (word.to_owned(), sounds.to_owned()));
+        assert_eq!(notes(&[], text), all);
+        for (at, (word, ipa)) in sounds.into_iter().enumerate() {
+            assert_eq!(copied(&to_copy(Source::Say, word, ipa)), Some((word, ipa)));
+            assert_eq!(copied(&to_copy(Source::Title, word, ipa)), Some((word, ipa)));
+            let other = [all[1 - at].clone()];
+            let given = text.replacen(word, &format!("|{word}={ipa}|"), 1);
+            assert_eq!(notes(&[], &given), other);
+            assert_eq!(notes(&[(word, ipa)], text), other);
+        }
+    }
 }
 
 #[test]
