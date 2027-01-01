@@ -17,4 +17,5 @@ export const startOf = (
 export const placeOf = (
   paragraph: Pick<VideoParagraph, "starts" | "chapterNumber">,
   narrator: string | null | undefined,
-): string => startOf(paragraph, narrator) ?? `Ch. ${String(paragraph.chapterNumber)}`;
+): string =>
+  startOf(paragraph, narrator) ?? (paragraph.chapterNumber === 0 ? "Intro" : `Ch. ${String(paragraph.chapterNumber)}`);

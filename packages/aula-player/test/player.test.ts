@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { type FromOutput, soundOutput, type ToOutput } from "@beff/aula-voice/prepared";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import {
   type CaptionBlock,
   estimateNarration,
@@ -494,7 +494,7 @@ async function arrowScene(): Promise<SceneFile> {
   });
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(await pageEngine(), project, [read.value], 1);
+  const narration = estimateNarration(await pageEngine(), project, [textOf(project, 0), read.value], 1);
   const scene = renderChapter(project, 1, { narration }).value?.scene;
   if (scene == null) throw new Error("the chapter did not draw");
   return scene;

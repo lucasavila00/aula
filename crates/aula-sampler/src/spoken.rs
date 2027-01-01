@@ -55,7 +55,7 @@ impl Script {
 /// A sentence: the indexes of its chapter, of its cue and of itself in the cue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Sentence {
-    /// The chapter: 0 is the title card.
+    /// The chapter: 0 is the intro.
     pub chapter: usize,
     /// The cue of the chapter.
     pub cue: usize,
@@ -259,6 +259,7 @@ impl Spoken {
             Place {
                 index: index as u32,
                 count: self.chapters.len() as u32,
+                paragraph_before: index > 0 && self.chapters[index - 1].cues.len() > 1,
                 silent_next: self.chapters.get(index + 1).is_some_and(Script::has_silent_card),
             },
             chapter.cues.iter().map(|cue| (&*cue.pieces, cue.levels)),
@@ -413,7 +414,12 @@ mod tests {
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
         let mixes = (0..3).map(|index| {
             let (timeline, speeches) = drawn(index);
-            let place = Place { index: index as u32, count: 3, silent_next: index == 1 };
+            let place = Place {
+                index: index as u32,
+                count: 3,
+                paragraph_before: index > 0,
+                silent_next: index == 1,
+            };
             let sound = chapter_sound(bed, &timeline, &speeches, place).unwrap();
             (sound, timeline.samples as u32)
         });

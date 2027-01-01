@@ -22,7 +22,7 @@ import {
 import { checkChapter, checkFonts, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -135,7 +135,7 @@ async function scene(t: ThemePart): Promise<Uint8Array> {
   const p = await project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, p, [read.value], 1);
+  const narration = estimateNarration(tested, p, [textOf(p, 0), read.value], 1);
   const run = renderChapter(p, 1, { host, narration });
   if (run.value?.scene == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return run.value.scene.bytes;

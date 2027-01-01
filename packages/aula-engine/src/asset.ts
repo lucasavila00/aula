@@ -82,13 +82,11 @@ export interface ResolvedAsset {
   at(d: Diagnostic): Diagnostic;
 }
 
-/** Where a file is used: the host, and the places that the errors name. */
+/** Where a file is used: the host, and the file of the run. */
 export interface AssetPlace {
   host: AssetHost;
-  /** More places for each error: the project of the title card. */
-  related: readonly { label: string; location: Location }[];
   /** The file of the run when no frame of a use is a file of the user (a use in aula's own
-   * code): the chapter file, or `aula.json` for the title card. */
+   * code): the chapter file, or `aula.json` for the intro of a video with no module for it. */
   fallback: FilePlace | undefined | null;
 }
 
@@ -155,7 +153,7 @@ export function resolveAsset(
     message,
     ...(location == null ? {} : { location }),
     stack: [],
-    related: [...place.related],
+    related: [],
     ...(hint == null ? {} : { hint }),
   });
   if (!isAsset(value)) {

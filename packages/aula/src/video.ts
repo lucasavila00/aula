@@ -17,7 +17,7 @@ import {
   propertyOf,
   type FilePlace,
 } from "aula-engine";
-import { type AulaChapter, isAulaChapter, type Weight } from "./engine.ts";
+import { type AulaChapter, INTRO_ID, isAulaChapter, isAulaIntro, type Weight } from "./engine.ts";
 import type { Rule } from "./rules.ts";
 import { theme as defaultTheme, mergeTheme, mergeThemeFiles, type Theme, type ThemeFile, type Track } from "./theme.ts";
 
@@ -65,7 +65,7 @@ export interface VideoInputs {
   /** The `localId` of the video, a local reference: its name in `aula check`, its `--video` name and its URL in one build of the
    * site (`/<localId>/`). */
   readonly localId: string;
-  /** The title: the title card (chapter 0), spoken first. */
+  /** The title: the card of the intro (chapter 0), spoken first. */
   readonly title: string;
   /** The place of the title in `aula.json`: that of each error of the video that
    * no module has. */
@@ -76,6 +76,8 @@ export interface VideoInputs {
   /** The theme parts: that of the project, that of the playlist, then that of the video. The later one wins. */
   readonly themes: readonly ThemeFile[];
   readonly thumbnail: VideoPart;
+  /** The module of the intro. None: the intro is only the title. */
+  readonly intro?: VideoPart | null | undefined;
   /** The chapters, in order. */
   readonly chapters: readonly VideoPart[];
   /** The language of the project. */
@@ -94,20 +96,20 @@ export interface LazyVideo extends Omit<VideoInputs, "seed" | "themes"> {
 }
 
 /** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
-export interface ResolvedVideo extends Omit<LazyVideo, "chapters"> {
-  /** The chapters, in order: the default exports of their chapter modules. A chapter that is not
-   * loaded keeps its place: its run throws (`unloaded`). */
+export interface ResolvedVideo extends Omit<LazyVideo, "intro" | "chapters"> {
+  /** The chapters, in order: the intro, then the default exports of the chapter modules. The index of a chapter is its number.
+   * A chapter that is not loaded keeps its place: its run throws (`unloaded`). */
   readonly chapters: readonly AulaChapter[];
-  /** The chapters (from 1) that are not loaded: not asked for, or their module did not load. */
+  /** The numbers of the chapters that are not loaded: not asked for, or their module did not load. */
   readonly unloaded: ReadonlySet<number>;
 }
 
-/** The chapter `index` (from 1) that is not loaded: its id is its number, and its run throws `thrown`. */
-function unloadedChapter(index: number, thrown: unknown): AulaChapter {
+/** The chapter `number` that is not loaded: its id is its number, and its run throws `thrown`. */
+function unloadedChapter(number: number, thrown: unknown): AulaChapter {
   const call = new Error("AulaChapter");
   return {
     _tag: "AulaChapter",
-    id: String(index),
+    id: number === 0 ? INTRO_ID : String(number),
     heading: "",
     headingParts: [],
     headingCall: call,
@@ -120,15 +122,33 @@ function unloadedChapter(index: number, thrown: unknown): AulaChapter {
   };
 }
 
-/** The chapter of `part`. A module that does not load, or whose default export is not an `AulaChapter`, gives that error. */
-async function loadChapter(part: VideoPart): Promise<AulaChapter | { readonly thrown: unknown }> {
+/** A chapter, or the error of its module: it does not load, or its default export is another value. */
+type LoadedChapter = AulaChapter | { readonly thrown: unknown };
+
+/** The intro of `video`: the chapter whose heading is the title. With no module, it has only the title, and its place is that
+ * of the title in `aula.json`. */
+async function loadIntro({ title, place, intro }: LazyVideo): Promise<LoadedChapter> {
+  const heading = { id: INTRO_ID, heading: title, headingParts: [{ text: title }] };
+  if (intro == null) {
+    const none = { metaphor: "", ambientMotion: "off", timeline: () => [] } as const;
+    return { _tag: "AulaChapter", ...heading, ...none, headingCall: place, call: place };
+  }
+  const loaded = await importUserModule(intro.load);
+  if (loaded._tag === "Left") return { thrown: loaded.left };
+  const made = propertyOf(loaded.right, "default");
+  if (!isAulaIntro(made)) return { thrown: badPart(intro, "AulaIntro") };
+  return { ...made, _tag: "AulaChapter", ...heading, headingCall: made.call };
+}
+
+/** The chapter of `part`. */
+async function loadChapter(part: VideoPart): Promise<LoadedChapter> {
   const loaded = await importUserModule(part.load);
   if (loaded._tag === "Left") return { thrown: loaded.left };
   const chapter = propertyOf(loaded.right, "default");
   return isAulaChapter(chapter) ? chapter : { thrown: badPart(part, "AulaChapter") };
 }
 
-/** `video` with its chapters: it loads each chapter of `only` (numbers from 1; every
+/** `video` with its chapters: it loads each chapter of `only` (numbers, 0 is the intro; every
  * chapter when null). A chapter that is not asked for, or whose module does not load, keeps its
  * place (`unloaded`): its run throws, so its error is a finding of that chapter alone. Two loaded
  * chapters with one id throw. */
@@ -138,11 +158,12 @@ export async function resolveChapters(
 ): Promise<ResolvedVideo> {
   const notAsked = new Error(`chapter not loaded: aula asked for chapters ${String(only)} only`);
   const chapters = await Promise.all(
-    video.chapters.map(async (part, i) =>
-      only == null || only.includes(i + 1) ? await loadChapter(part) : { thrown: notAsked },
-    ),
+    [null, ...video.chapters].map(async (part, number): Promise<LoadedChapter> => {
+      if (only != null && !only.includes(number)) return { thrown: notAsked };
+      return part == null ? await loadIntro(video) : await loadChapter(part);
+    }),
   );
-  const unloaded = new Set(chapters.flatMap((chapter, i) => ("thrown" in chapter ? [i + 1] : [])));
+  const unloaded = new Set(chapters.flatMap((chapter, i) => ("thrown" in chapter ? [i] : [])));
   const seen = new Map<string, string>();
   for (const chapter of chapters) {
     if ("thrown" in chapter) continue;
@@ -160,9 +181,10 @@ export async function resolveChapters(
     }
     seen.set(id, heading);
   }
+  const { intro: _intro, ...of } = video;
   return {
-    ...video,
-    chapters: chapters.map((chapter, i) => ("thrown" in chapter ? unloadedChapter(i + 1, chapter.thrown) : chapter)),
+    ...of,
+    chapters: chapters.map((chapter, i) => ("thrown" in chapter ? unloadedChapter(i, chapter.thrown) : chapter)),
     unloaded,
   };
 }

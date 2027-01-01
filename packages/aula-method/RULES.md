@@ -42,14 +42,43 @@ A project can add rules in its own guide. When a project rule replaces a rule of
 8. **Paced.** One move for each spoken idea. Each `show` gives its timing; there is no default. Pick it for each move: `` `25%` `` for a quick change and then a hold, `` `100%` `` for a motion that fills the `say`, `` `Ns` `` for a fixed length only when a share does not fit. Do not copy `` `25%` `` onto every move. A `say` must be long enough for its move. To time a move to a word, split the `say` at that word. The method's `paragraph` starts each move 0.1 seconds before the first word of its `say` (a J-cut): you write nothing for it. Refer to [How long a move takes](reference/chapters.md#how-long-a-move-takes). [check: `narration-waits`] [check: `slow-move`]
    - **A paragraph is 2 to 4 sentences: one mechanism, then a pause.** The engine puts a pause between two sentences and a longer one after each paragraph, so the viewer can take in one mechanism before the next starts. Let the last move of a paragraph finish in the pause: the picture then stays on the screen after the narration names it. [check: `long-paragraph`] The last frame of a paragraph is its slide, so do not clear the picture in the last move of a paragraph. [core: slide-empty]
    - **One new term in each paragraph.** Name the new term in the first sentence of its paragraph. Put no second new term in the same paragraph: give it a paragraph of its own.
-   - **Fewer words, not faster words.** The length target of a video is four to six minutes on the narrator's clock (a default, not a rule): the length that `aula timeline` prints for each chapter (its chapter line) and for the video (its `Length` line). One minute has about 135 spoken words, with the pauses and the title card, and about 120 in a video of less than two minutes. When a chapter is too fast or too long, cut words, not pauses. [check: `fast-chapter`]
-9. **Frame.** The title, then a first move that shows the central object of the video and the question that the video answers. Show the question with the picture, or say it as a statement ("This video follows one file to the screen"): the narrator asks no question (Scripts 14.3). Show the object. Do not list an agenda. Each chapter has one idea. The last paragraph of the last chapter is the recap.
-   - **The narrator does not read the headings** (`speakHeadings: false` in the theme `method`)**.** So the first sentence of a chapter must be clear to a person who does not look at the screen: it names its subject, and it continues from the chapter before.
+   - **Fewer words, not faster words.** The length target of a video is four to six minutes on the narrator's clock (a default, not a rule): the length that `aula timeline` prints for each chapter (its chapter line) and for the video (its `Length` line). One minute has about 135 spoken words, with the pauses and the intro, and about 120 in a video of less than two minutes. When a chapter is too fast or too long, cut words, not pauses. [check: `fast-chapter`]
+9. **Frame.** A video has an intro at its start and a recap at its end. Each chapter between them has one idea.
 
-   | Heading on the card | First sentence |
-   | --- | --- |
-   | Words become times | No: "They become times." |
-   | Words become times | Yes: "The script now has its words, but the engine needs a time for each one." |
+   **The intro** is the title, and then the hook: one paragraph that makes the viewer want the explanation. Write it after the chapters. Then remove from chapter 1 each sentence that says the same. [check: `no-intro`]
+
+   1. **It says a true thing that the viewer cannot explain yet.** Choose the opening from what the sources have:
+
+      | The sources have | The hook opens with |
+      | --- | --- |
+      | A result that the viewer can see | The result, and then where it started |
+      | Two true facts that seem not to agree | The two facts, one after the other |
+      | A problem, and the subject is its answer | The problem, and the thing that has it |
+      | A belief that a source calls common and wrong | The belief, and that it is wrong, in one sentence |
+      | One case that the video follows to its end | The case at its start |
+      | None of these | The object, and what it does |
+
+      When more than one row is true, take the one whose picture is the central object of the video. Do not make a surprise that the sources do not have: a plain true hook is correct.
+   2. **It has no fact of its own.** Each fact of the hook is also in a chapter, with the same source. No story, person, date or number that the chapters do not need.
+   3. **It says the fact, and not that the fact is interesting.** Not "surprising", "secret", "in fact" or "simpler than you think". Name the thing: not "one thing" or "a simple reason".
+   4. **It does not give the answer.** It says no cause. The chapters do that.
+   5. **The picture is the central object of the video,** drawn as the chapters draw it. It has one change for each sentence. With the sound off, the viewer sees what the video is about.
+   6. **The last sentence says what the video follows,** from where to where: "This video follows one file to the screen." It is the only sentence about the video. The hook lists no chapters, does not greet, and asks no question (Scripts 14.3).
+   7. **It has 25 to 45 words,** and it does not say the title again.
+
+   | | Hook | Why |
+   | --- | --- | --- |
+   | No | "In this video, we will look at how banks work, and then at what a bank run is." | A list of the chapters |
+   | No | "Have you ever asked yourself how a bank can fail?" | A question |
+   | No | "A bank can be rich and still close, because its loans come back in years." | It gives the answer |
+   | No | "Surprisingly, a whole video is just one text file." | It says that the fact is interesting |
+   | No | "In 1907, a banker locked himself in his library." | A story that no chapter needs |
+   | Yes | "A bank can own more than it owes. The same bank can have no money for its customers, and close in one day. This video follows one bank through that day." | Two facts that seem not to agree, and then the way |
+   | Yes | "This key turns in this lock, and each other key stops. The difference is inside, in five small pins. This video follows the key into the lock." | No surprise: the object and what it does |
+
+   **The first sentence of each chapter** must be clear to a person who does not look at the screen: the narrator does not read the headings. It names its subject, and it goes on from the chapter before. Chapter 1 is also clear to a person who did not hear the hook.
+
+   **The recap** is the last paragraph of the last chapter (Scripts 10). It shows the object of the hook again, in its end state.
 10. **The recap only repeats.** The recap brings back two or three core objects of the video, side by side or one above the other, at a size that you can read. It plays the key motion of each object again, one time, while its sentence is spoken. It adds no facts, no new pictures and no new labels: a name that is already on the screen can stay.
 11. **Short names.** Give a name of three or more words a short label (an abbreviation) the first time that it is spoken. Long names break the label rules.
 12. **Said right.** Write each word as the screen and the code show it. Give a reading to each word whose reading is not clear: in the video lexicon when it has one reading, with `pronounce` when the reading depends on the context. A reading is the sounds of the word in the International Phonetic Alphabet. Refer to [Pronunciation](reference/narration.md#pronunciation). [core: empty-title, title-no-spoken, heading-no-spoken, paragraph-no-spoken, cue-no-spoken, say-unread, pronounce-word, pronounce-ipa, lexicon-shape, lexicon-key, lexicon-ipa]

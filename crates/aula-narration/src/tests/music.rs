@@ -107,13 +107,12 @@ fn cues(model: &Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
         json!({ "place": place(4), "says": says.iter().map(|text| say(5, text)).collect::<Vec<_>>() })
     };
     let script = model.script(json!({
-        "title": say(1, "Yes"),
         "lexicon": { "place": place(2), "entries": [] },
         "speakTitle": true,
         "speakHeadings": true,
         "paragraphPauseSeconds": 2.0,
         "sentencePauseSeconds": 1.0,
-        "chapters": [{
+        "chapters": [{ "place": place(1), "headingParts": parts("Yes"), "paragraphs": [] }, {
             "place": place(3),
             "headingParts": parts(heading),
             "paragraphs": paragraphs.iter().map(paragraph).collect::<Vec<_>>(),
@@ -190,7 +189,7 @@ struct Levels {
 fn the_times_of_a_silent_card_are_those_of_a_narration() {
     let text = || Texts { heading: Text::written("A"), paragraphs: vec![Text::written("Yes.")] };
     let options = Options { speak_headings: false, ..Options::DEFAULT };
-    let chapters = script(Text::written("A"), vec![text(), text()], options);
+    let chapters = script(vec![Texts::default(), text(), text()], options);
     let words = Some(vec![7_200]);
     let speech = Spoken { samples: 48_000, spoken: Some(1), words, sentences: Some(vec![0]) };
     let made = placed(&chapters[1], &[speech.clone(), speech], SAMPLE_RATE).unwrap();
@@ -302,7 +301,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
         let voice = loudness(&said(&narration));
         for (track, bed, full) in &beds {
             let levels = [1, 2, 4].map(|index| {
-                let place = Place { index, count: 8, silent_next: false };
+                let place = Place { index, count: 8, paragraph_before: true, silent_next: false };
                 let cues = drawn.cues.iter().zip(&speeches);
                 let cues = cues.map(|(cue, speech)| (&*cue.pieces, levels(speech)));
                 let chapter = Chapter::new(drawn.samples as u32, place, cues, [], []);
@@ -420,7 +419,8 @@ fn no_band_of_the_music_is_near_the_voice() {
             let music = |speech: &[f32]| {
                 let length = 40 * SAMPLE_RATE as u32;
                 let pieces = [Piece { from: 0, at: 0, samples: speech.len() as i64 }];
-                let place = Place { index: 4, count: 8, silent_next: false };
+                let place =
+                    Place { index: 4, count: 8, paragraph_before: true, silent_next: false };
                 // The first cue is the heading: here it has no sound, and the level of the voice, so the level of the music
                 // does not move. A clip keeps the duck to the end.
                 let cues = [&[][..], &pieces[..]].map(|pieces| (pieces, levels(speech)));
@@ -470,7 +470,7 @@ fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
     let speeches = spoken(&model, &cues);
     let drawn = timeline(cues, &speeches);
     let speeches: Vec<_> = speeches.into_iter().map(|one| one.samples).collect();
-    let place = Place { index: 0, count: 1, silent_next: false };
+    let place = Place { index: 0, count: 1, paragraph_before: false, silent_next: false };
     let mix = chapter_sound(Some(&bed("major-125")), &drawn, &speeches, place).unwrap();
     let peak = true_peak(&mix);
     println!("{:.1} s, {:.1} LUFS, {peak:.2} dBTP", mix.len() as f64 / SAMPLE_RATE, loudness(&mix));

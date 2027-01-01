@@ -14,12 +14,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca",
+                "before": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca"
+              },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733",
                 "before": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733"
               },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -33,6 +48,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -46,6 +62,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-funding-and-solvency/ana-insured-line-1219?at=insured-up-to-a-line",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -164,6 +181,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -177,6 +195,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -199,9 +218,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -215,6 +249,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -228,6 +263,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -250,9 +286,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -266,6 +317,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -288,9 +340,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -304,6 +371,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -317,6 +385,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -330,6 +399,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -352,9 +422,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -368,6 +453,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -381,6 +467,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -403,9 +490,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -419,6 +521,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -432,6 +535,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -445,6 +549,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -467,9 +572,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -492,9 +612,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -508,6 +643,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -521,6 +657,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -543,9 +680,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -559,6 +711,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -572,6 +725,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -594,9 +748,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -610,6 +779,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -644,12 +814,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca",
+                "before": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca"
+              },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733",
                 "before": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733"
               },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -663,6 +848,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -676,6 +862,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency?at=insured-up-to-a-line",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -794,6 +981,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -807,6 +995,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -829,9 +1018,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -845,6 +1049,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -858,6 +1063,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -880,9 +1086,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -896,6 +1117,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -918,9 +1140,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -934,6 +1171,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -947,6 +1185,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -960,6 +1199,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -982,9 +1222,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -998,6 +1253,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1011,6 +1267,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1033,9 +1290,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1049,6 +1321,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1062,6 +1335,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1075,6 +1349,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1097,9 +1372,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1122,9 +1412,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1138,6 +1443,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1151,6 +1457,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1173,9 +1480,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1189,6 +1511,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1202,6 +1525,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1224,9 +1548,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1240,6 +1579,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1273,12 +1613,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760",
+                "before": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760"
+              },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a",
                 "before": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a"
               },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1292,6 +1647,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221?at=a-better-promise-next-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1343,9 +1699,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1359,6 +1730,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1372,6 +1744,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1385,6 +1758,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1398,6 +1772,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1420,9 +1795,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1436,6 +1826,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1449,6 +1840,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1471,9 +1863,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1487,6 +1894,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1509,9 +1917,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1525,6 +1948,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1538,6 +1962,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1551,6 +1976,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1573,9 +1999,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1589,6 +2030,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1602,6 +2044,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1624,9 +2067,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1640,6 +2098,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1653,6 +2112,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1666,6 +2126,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1688,9 +2149,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1713,9 +2189,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1729,6 +2220,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1742,6 +2234,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1764,9 +2257,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1780,6 +2288,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1793,6 +2302,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1826,12 +2336,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760",
+                "before": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760"
+              },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a",
                 "before": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a"
               },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1845,6 +2370,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221?at=a-better-promise-next-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1896,9 +2422,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1912,6 +2453,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1925,6 +2467,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1938,6 +2481,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1951,6 +2495,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1973,9 +2518,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1989,6 +2549,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2002,6 +2563,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2024,9 +2586,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2040,6 +2617,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2062,9 +2640,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2078,6 +2671,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2091,6 +2685,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2104,6 +2699,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2126,9 +2722,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2142,6 +2753,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2155,6 +2767,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2177,9 +2790,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2193,6 +2821,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2206,6 +2835,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2219,6 +2849,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2241,9 +2872,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2266,9 +2912,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2282,6 +2943,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2295,6 +2957,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2317,9 +2980,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2333,6 +3011,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2346,6 +3025,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2378,12 +3058,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca",
+                "before": null
+              },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733",
                 "before": null
               },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=a-bank-in-two-columns",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2412,6 +3107,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=how-a-run-feeds-itself",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2440,6 +3136,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2496,6 +3193,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=who-absorbs-the-loss",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2524,6 +3222,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=the-contract-and-the-court",
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2558,12 +3257,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "b4b4b0d3fb283bf4b19b09bc70ae07a03cc21c02a7e516179da00df6bc49b48d",
+                "before": null
+              },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "361c85b288e876622d97261d69e06e2287dd2121428b0709138037882c1b1226",
                 "before": null
               },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=most-of-the-money-is-lent",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2592,6 +3306,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=a-small-part-stays",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2620,6 +3335,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=when-everyone-asks-at-once",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2654,12 +3370,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "dda25405b077a5e98f056d3d6ec09cebc1758eb069602e21da88c79740deec71",
+                "before": null
+              },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "7825e0b4f74e0e47ae530112b103c2c59fa212ada77e7485a1902896e803eebc",
                 "before": null
               },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=interest-on-interest",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2688,6 +3419,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=ten-years-then-thirty",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2722,12 +3454,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "3166d52887847ac2bbce66ae78c51a694ad1ccfd97b5b02bfc637d22e75ef8f4",
+                "before": null
+              },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "84f07bb86559a5cd6d45321cb6b5c752caf77184d9c9295b68c5633e3d667ac3",
                 "before": null
               },
               "heading": "The tap",
               "id": "the-tap",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-tap",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2756,6 +3503,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=two-banks-talk",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2784,6 +3532,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-shop-waits",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2812,6 +3561,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-money-moves-at-night",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2846,12 +3596,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "a7bec00ff23199e860a8e371dd560cd8567368dc7fc3b08e1aaf0a67fd5662f5",
+                "before": null
+              },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "8c5debda62f77f226c96595b3c5cb2ae8f818c7954d35646d7c8a98c0fe6354f",
                 "before": null
               },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-same-payment-each-month",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2880,6 +3645,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=mostly-interest-at-first",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2908,6 +3674,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-loan-shrinks-faster",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2942,12 +3709,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c",
+                "before": null
+              },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb",
                 "before": null
               },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-bank-of-the-banks",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2976,6 +3758,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=one-rate-for-all",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3004,6 +3787,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=slow-down-or-speed-up",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3032,6 +3816,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-lender-of-last-resort",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3066,12 +3851,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "3571f7cc77eb2a86b0ad382088b5b40aab3cb1e1274ee82b855c8dd6788f98cf",
+                "before": null
+              },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "e3b03cdd9ce65c8b10718ee68cccf6de726fb933127910303369ed9cd8ede277",
                 "before": null
               },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=equity-as-a-formula",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3106,12 +3906,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "04b9ad948ecb1d574d0766719024d014365bdc2cbd5ea9e0a21e2a27f28c126f",
+                "before": null
+              },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "267dd8b0903662a5844b9871d076a404870f8687a676603e64670126510bd2c1",
                 "before": null
               },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=a-good-year-on-paper",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3140,6 +3955,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=the-customers-pay-later",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3168,6 +3984,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=out-of-cash",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3202,12 +4019,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "a8f81d1f13efc46072085fd4df430b577df98771ccba8b9b336a8b029c7d8558",
+                "before": null
+              },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "6ea3a89bf2282dead72221ed3018a461e8981c975ffa346491ae33561fd824d3",
                 "before": null
               },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-owns",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3236,6 +4068,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-earned",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3264,6 +4097,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-came-in",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3298,12 +4132,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760",
+                "before": null
+              },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a",
                 "before": null
               },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-bond-is-a-promise",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3332,6 +4181,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-better-promise-next-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3378,12 +4228,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "d4e28583d6c92cc8aaf9299a1f69b85f8322f53632a247d28efef2560275eaca",
+                "before": null
+              },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733",
                 "before": null
               },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=a-bank-in-two-columns",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3412,6 +4277,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=how-a-run-feeds-itself",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3440,6 +4306,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3496,6 +4363,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=who-absorbs-the-loss",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3524,6 +4392,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=the-contract-and-the-court",
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3558,12 +4427,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "b4b4b0d3fb283bf4b19b09bc70ae07a03cc21c02a7e516179da00df6bc49b48d",
+                "before": null
+              },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "361c85b288e876622d97261d69e06e2287dd2121428b0709138037882c1b1226",
                 "before": null
               },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=most-of-the-money-is-lent",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3592,6 +4476,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=a-small-part-stays",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3620,6 +4505,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=when-everyone-asks-at-once",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3654,12 +4540,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "dda25405b077a5e98f056d3d6ec09cebc1758eb069602e21da88c79740deec71",
+                "before": null
+              },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "7825e0b4f74e0e47ae530112b103c2c59fa212ada77e7485a1902896e803eebc",
                 "before": null
               },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=interest-on-interest",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3688,6 +4589,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=ten-years-then-thirty",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3722,12 +4624,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "3166d52887847ac2bbce66ae78c51a694ad1ccfd97b5b02bfc637d22e75ef8f4",
+                "before": null
+              },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "84f07bb86559a5cd6d45321cb6b5c752caf77184d9c9295b68c5633e3d667ac3",
                 "before": null
               },
               "heading": "The tap",
               "id": "the-tap",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-tap",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3756,6 +4673,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=two-banks-talk",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3784,6 +4702,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-shop-waits",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3812,6 +4731,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-money-moves-at-night",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3846,12 +4766,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "a7bec00ff23199e860a8e371dd560cd8567368dc7fc3b08e1aaf0a67fd5662f5",
+                "before": null
+              },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "8c5debda62f77f226c96595b3c5cb2ae8f818c7954d35646d7c8a98c0fe6354f",
                 "before": null
               },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-same-payment-each-month",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3880,6 +4815,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=mostly-interest-at-first",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3908,6 +4844,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-loan-shrinks-faster",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3942,12 +4879,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c",
+                "before": null
+              },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb",
                 "before": null
               },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-bank-of-the-banks",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3976,6 +4928,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=one-rate-for-all",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4004,6 +4957,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=slow-down-or-speed-up",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4032,6 +4986,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-lender-of-last-resort",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4066,12 +5021,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "3571f7cc77eb2a86b0ad382088b5b40aab3cb1e1274ee82b855c8dd6788f98cf",
+                "before": null
+              },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "e3b03cdd9ce65c8b10718ee68cccf6de726fb933127910303369ed9cd8ede277",
                 "before": null
               },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=equity-as-a-formula",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4106,12 +5076,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "04b9ad948ecb1d574d0766719024d014365bdc2cbd5ea9e0a21e2a27f28c126f",
+                "before": null
+              },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "267dd8b0903662a5844b9871d076a404870f8687a676603e64670126510bd2c1",
                 "before": null
               },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=a-good-year-on-paper",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4140,6 +5125,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=the-customers-pay-later",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4168,6 +5154,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=out-of-cash",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4202,12 +5189,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "a8f81d1f13efc46072085fd4df430b577df98771ccba8b9b336a8b029c7d8558",
+                "before": null
+              },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "6ea3a89bf2282dead72221ed3018a461e8981c975ffa346491ae33561fd824d3",
                 "before": null
               },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-owns",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4236,6 +5238,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-earned",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4264,6 +5267,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-came-in",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4298,12 +5302,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "7ef75eb1ddb7a857311a5185c8c9677d22d85e90e4a4016d9bea6c88d0ecb760",
+                "before": null
+              },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "9e676219ecfdca0e0823b1609c8774a474464a9e9412f76ef0dbafc08cc0986a",
                 "before": null
               },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-bond-is-a-promise",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4332,6 +5351,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-better-promise-next-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4381,12 +5401,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c",
+                "before": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c"
+              },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb",
                 "before": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb"
               },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4400,6 +5435,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221?at=one-rate-for-all",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4442,6 +5478,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4455,6 +5492,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4477,9 +5515,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4493,6 +5546,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4506,6 +5560,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4519,6 +5574,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4532,6 +5588,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4554,9 +5611,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4570,6 +5642,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4583,6 +5656,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4605,9 +5679,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4621,6 +5710,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4643,9 +5733,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4659,6 +5764,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4672,6 +5778,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4685,6 +5792,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4707,9 +5815,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4723,6 +5846,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4736,6 +5860,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4758,9 +5883,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4783,9 +5923,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4799,6 +5954,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4812,6 +5968,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4834,9 +5991,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4850,6 +6022,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4863,6 +6036,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4885,9 +6059,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4901,6 +6090,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4934,12 +6124,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c",
+                "before": "40a4a61202e7859edae2ab1a59c8c915756dc450385a8285dac3f25fafa8fc6c"
+              },
+              "heading": "What a Central Bank Does",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb",
                 "before": "1bf922a7e9890cb43f7f706bef9b086a233790effb6939aa1b5e0251284dafcb"
               },
               "heading": "The bank of the banks",
               "id": "the-bank-of-the-banks",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4953,6 +6158,7 @@
               "heading": "One rate for all",
               "id": "one-rate-for-all",
               "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221?at=one-rate-for-all",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4995,6 +6201,7 @@
               "heading": "Slow down or speed up",
               "id": "slow-down-or-speed-up",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5008,6 +6215,7 @@
               "heading": "The lender of last resort",
               "id": "the-lender-of-last-resort",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5030,9 +6238,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Bank Funding and Solvency",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bank in two columns",
               "id": "a-bank-in-two-columns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5046,6 +6269,7 @@
               "heading": "How a run feeds itself",
               "id": "how-a-run-feeds-itself",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5059,6 +6283,7 @@
               "heading": "Insured up to a line",
               "id": "insured-up-to-a-line",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5072,6 +6297,7 @@
               "heading": "Who absorbs the loss",
               "id": "who-absorbs-the-loss",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5085,6 +6311,7 @@
               "heading": "The contract and the court",
               "id": "the-contract-and-the-court",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5107,9 +6334,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Banks Keep a Reserve",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Most of the money is lent",
               "id": "most-of-the-money-is-lent",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5123,6 +6365,7 @@
               "heading": "A small part stays",
               "id": "a-small-part-stays",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5136,6 +6379,7 @@
               "heading": "When everyone asks at once",
               "id": "when-everyone-asks-at-once",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5158,9 +6402,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How Interest Compounds",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Interest on interest",
               "id": "interest-on-interest",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5174,6 +6433,7 @@
               "heading": "Ten years, then thirty",
               "id": "ten-years-then-thirty",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5196,9 +6456,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tap",
               "id": "the-tap",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5212,6 +6487,7 @@
               "heading": "Two banks talk",
               "id": "two-banks-talk",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5225,6 +6501,7 @@
               "heading": "The shop waits",
               "id": "the-shop-waits",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5238,6 +6515,7 @@
               "heading": "The money moves at night",
               "id": "the-money-moves-at-night",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5260,9 +6538,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "How a Mortgage Is Paid Off",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same payment each month",
               "id": "the-same-payment-each-month",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5276,6 +6569,7 @@
               "heading": "Mostly interest at first",
               "id": "mostly-interest-at-first",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5289,6 +6583,7 @@
               "heading": "The loan shrinks faster",
               "id": "the-loan-shrinks-faster",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5311,9 +6606,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Equity in One Line",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Equity as a formula",
               "id": "equity-as-a-formula",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5336,9 +6646,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Cash Is Not Profit",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A good year on paper",
               "id": "a-good-year-on-paper",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5352,6 +6677,7 @@
               "heading": "The customers pay later",
               "id": "the-customers-pay-later",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5365,6 +6691,7 @@
               "heading": "Out of cash",
               "id": "out-of-cash",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5387,9 +6714,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The Three Statements",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What it owns",
               "id": "what-it-owns",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5403,6 +6745,7 @@
               "heading": "What it earned",
               "id": "what-it-earned",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5416,6 +6759,7 @@
               "heading": "What came in",
               "id": "what-came-in",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5438,9 +6782,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Why Bond Prices Fall When Rates Rise",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A bond is a promise",
               "id": "a-bond-is-a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5454,6 +6813,7 @@
               "heading": "A better promise next door",
               "id": "a-better-promise-next-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],

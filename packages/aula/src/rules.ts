@@ -83,7 +83,7 @@ export interface Stage {
 
 /** The text of a chapter, as the text pass wrote it (the heading, the metaphor, and each paragraph
  * with its notes, its says, its moves and its embeds, each with its place), with the chapter's
- * number (from 1) and the number of chapters of the video. */
+ * number (from 1, 0 for the intro) and the number of chapters of the video, without the intro. */
 export interface ChapterFacts extends ChapterText {
   number: number;
   count: number;
@@ -153,7 +153,7 @@ interface Hooks {
   /** The narrator's clock (`aula check`, `timeline`, `preview`, `export`): one call for each move,
    * with its seconds. */
   timedMove?: ((move: TimedMove, report: Report) => void) | null | undefined;
-  /** The narrator's clock: one call for each chapter (not the title card). */
+  /** The narrator's clock: one call for each chapter. */
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
   /** `aula check`: one call with the videos of the project. */
   playlist?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
@@ -397,20 +397,18 @@ export class OrderRules {
 }
 
 /** The findings of the hooks of the narrator's clock of one chapter: `timedMove` for each move,
- * then `timedChapter` (not for the title card, `chapter` undefined). */
+ * then `timedChapter`. */
 export function timedFindings(
   rules: Readonly<Record<string, Rule>>,
   moves: readonly TimedMove[],
-  chapter: TimedChapter | undefined | null,
+  chapter: TimedChapter,
   language: NarrationLanguage,
 ): Diagnostic[] {
-  const run = new Run(rules, chapter?.place, language);
+  const run = new Run(rules, chapter.place, language);
   for (const move of moves) {
     run.call("timedMove", move.place, (hooks, report) => hooks.timedMove?.(move, report));
   }
-  if (chapter != null) {
-    run.call("timedChapter", chapter.place, (hooks, report) => hooks.timedChapter?.(chapter, report));
-  }
+  run.call("timedChapter", chapter.place, (hooks, report) => hooks.timedChapter?.(chapter, report));
   return run.findings.list;
 }
 

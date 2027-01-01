@@ -23,10 +23,10 @@ export type ToVideos =
   | { kind: "speed"; speed: number }
   /** The mix of the music of the viewer (#1115). */
   | { kind: "mix"; mix: BedMix }
-  /** The still of paragraph `paragraph` of chapter `chapter` (0: the first chapter after the title card) of
+  /** The still of paragraph `paragraph` of chapter `chapter` (0: the intro) of
    * video `name`, for its article (#1265): it comes back with `stilled` and this `id`. */
   | { kind: "still"; id: number; name: string; chapter: number; paragraph: number }
-  /** The slides of timeline chapter `chapter` (0: the title card) of video `name`, for its
+  /** The slides of timeline chapter `chapter` (0: the intro) of video `name`, for its
    * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
    * scene in the render task (`slideChapterKey`), which gets the scene and the scene of the texts
    * under it (#1324): the page carries no bytes of a chapter. */
@@ -54,8 +54,7 @@ export interface ParagraphStill {
 export const slideChapterKey = (name: string, chapter: number): string => JSON.stringify([name, chapter]);
 
 /** What the slides page shows of a chapter, without its bytes: the key of its scene in the
- * render task, the second of its card (the title or chapter slide) and its paragraphs. The title card (chapter 0) has
- * no paragraph. */
+ * render task, the second of its card and its paragraphs. */
 export interface ChapterSlidesMeta {
   key: string;
   cardSeconds: number;

@@ -7,14 +7,29 @@ import { endsSentence, type NoOptions, type ParagraphFacts, type Rule } from "@b
 const hasPicture = (p: ParagraphFacts, say: number): boolean =>
   p.moves.some((move) => move.say === say) || p.embeds.some((e) => e.say === say);
 
-/** `no-metaphor`: the chapter names no recurring picture. */
+/** `no-intro`: a video with more than one chapter has only its title before chapter 1. */
+export const noIntro: Rule<NoOptions> = {
+  summary: "A video with more than one chapter has no hook after its title.",
+  options: {},
+  create: () => ({
+    chapter({ number, count, paragraphs }, report) {
+      if (number === 0 && count > 1 && paragraphs.length === 0)
+        report({
+          message: "the video has no hook after its title",
+          hint: 'write one with AulaIntro in intro.ts, and name it in aula.json: "intro": "<localId>/intro.ts" (Scripts 9 of RULES.md)',
+        });
+    },
+  }),
+};
+
+/** `no-metaphor`: the chapter names no recurring picture. An intro with only the title has no picture. */
 export const noMetaphor: Rule<NoOptions> = {
   summary: "A chapter names no recurring picture.",
   options: {},
   create: () => ({
     chapter(chapter, report) {
-      if (chapter.metaphor.trim() === "")
-        report({ message: "AulaChapter: no metaphor", hint: "name the one recurring picture of the chapter" });
+      if (chapter.metaphor.trim() === "" && chapter.paragraphs.length > 0)
+        report({ message: "the chapter has no metaphor", hint: "name the one recurring picture of the chapter" });
     },
   }),
 };

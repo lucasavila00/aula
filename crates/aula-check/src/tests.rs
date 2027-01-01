@@ -103,10 +103,16 @@ fn model() -> CheckedVideo {
     let mut embed = item(ItemKind::Embed, 9, Some(4.5), "the demo");
     embed.clip = Some(ItemClip { path: "clips/demo.mp4".into(), length: "1.5 s".into() });
     embed.still = Some("E0009".into());
-    CheckedVideo {
-        local_id: "v".into(),
-        title: "Squares".into(),
-        title_card: Some(CheckedCard { line: None, spoken: true }),
+    let intro = ChapterCheck {
+        number: 0,
+        name: "intro".into(),
+        heading: "Squares".into(),
+        file: "aula.json".into(),
+        card: Some(CheckedCard { line: None, spoken: true }),
+        metaphor: String::new(),
+        ambient_motion: "off".into(),
+        start: Some(0.0),
+        seconds: Some(4.9),
         findings: vec![],
         notes: vec![WordNote {
             word: "Manim".into(),
@@ -114,24 +120,36 @@ fn model() -> CheckedVideo {
             uses: 3,
             place: None,
         }],
-        chapters: vec![ChapterCheck {
-            number: 1,
-            name: "01-a".into(),
-            heading: "Double the side".into(),
-            file: "a.ts".into(),
-            card: Some(CheckedCard { line: Some(4), spoken: false }),
-            metaphor: "a square".into(),
-            ambient_motion: "off".into(),
-            start: Some(4.9),
-            seconds: Some(75.25),
-            findings: vec![],
-            notes: vec![],
-            items: vec![paragraph, say, show, embed],
-            pace: Some(pace()),
-            line: None,
-        }],
+        items: vec![],
+        pace: None,
+        line: None,
+    };
+    CheckedVideo {
+        local_id: "v".into(),
+        title: "Squares".into(),
+        findings: vec![],
+        notes: vec![],
+        chapters: vec![
+            intro,
+            ChapterCheck {
+                number: 1,
+                name: "01-a".into(),
+                heading: "Double the side".into(),
+                file: "a.ts".into(),
+                card: Some(CheckedCard { line: Some(4), spoken: false }),
+                metaphor: "a square".into(),
+                ambient_motion: "off".into(),
+                start: Some(4.9),
+                seconds: Some(75.25),
+                findings: vec![],
+                notes: vec![],
+                items: vec![paragraph, say, show, embed],
+                pace: Some(pace()),
+                line: None,
+            },
+        ],
         video: Some(pace()),
-        length: Some(VideoLength { seconds: 80.15, title_card: 4.9 }),
+        length: Some(VideoLength { seconds: 80.15, intro: 4.9 }),
     }
 }
 
@@ -145,6 +163,9 @@ fn the_text_of_a_timeline() {
     assert_eq!(
         shown(&model()),
         "# Squares
+
+## intro
+Squares (4.9 s, starts at 0.0 s)  aula.json
               note[unsure]: \"Manim\": aula is not sure how it sounds here
               fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
          0.0s Squares (card)
@@ -171,7 +192,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
-Length: 1 min 20 s (title card 5 s)
+Length: 1 min 20 s (intro 5 s)
 v: 1 error, 1 warning, 0 open moves, 2 notes"
     );
 }
@@ -278,8 +299,6 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         local_id: "demo".into(),
         title: "Demo".into(),
         findings: vec![finding(Severity::Warning, "font", "font", None)],
-        title_card: passes(&[], None, &[]),
-        title_timeline: Some(title_timeline()),
         script: vec![],
         scope: None,
         unclear: vec![],
@@ -290,9 +309,14 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
 #[test]
 fn a_check_counts_the_findings_and_the_open_moves() {
     let chapter = || chapter_with_moves(vec![moved(5, false), moved(8, true), moved(9, false)]);
-    let video = video_check(vec![chapter()], options(false));
-    // The video's own findings, then the title card's: a rule warning and a cue with no words.
-    assert_eq!(codes(&video.findings), ["font", "rule", "cue-no-spoken"]);
+    let intro = CheckedChapter {
+        number: 0,
+        findings: passes(&[], None, &[]),
+        ..chapter_with_moves(vec![])
+    };
+    let video = video_check(vec![intro, chapter()], options(false));
+    assert_eq!(codes(&video.findings), ["font"]);
+    assert_eq!(codes(&video.chapters[0].findings), ["rule", "cue-no-spoken"]);
     // Each finding of the chapter, with no `show-open-move`.
     let text = shown(&video);
     assert!(text.ends_with("\ndemo: 1 error, 2 warnings, 2 open moves, 0 notes"));
@@ -307,11 +331,12 @@ fn the_length_of_a_video_needs_the_time_of_each_chapter() {
     };
     let of = |chapters, scope| {
         let v = video_check(chapters, CheckOptions { scope, ..options(false) });
-        (v.chapters[0].start, v.length.map(|l| (l.seconds, l.title_card)))
+        (v.chapters[1].start, v.length.map(|l| (l.seconds, l.intro)))
     };
-    assert_eq!(of(vec![timed(), timed()], None), (Some(2.5), Some((4.5, 2.5))));
-    assert_eq!(of(vec![timed(), chapter_with_moves(vec![])], None), (None, None));
-    assert_eq!(of(vec![timed()], Some(vec![1])), (None, None));
+    let intro = || CheckedChapter { number: 0, timeline: Some(title_timeline()), ..timed() };
+    assert_eq!(of(vec![intro(), timed(), timed()], None), (Some(2.5), Some((4.5, 2.5))));
+    assert_eq!(of(vec![intro(), chapter_with_moves(vec![])], None), (None, None));
+    assert_eq!(of(vec![intro(), timed()], Some(vec![0, 1])), (None, None));
 }
 
 /// A small video for the snapshot tests, and what `finish` gets.
@@ -332,6 +357,7 @@ impl Snapshot {
 /// A video with one chapter, with one item and a cue.
 fn snapshot() -> Snapshot {
     let mut video = model();
+    video.chapters.remove(0);
     video.chapters[0].items.truncate(1);
     video.chapters[0].items[0].kind = ItemKind::Say;
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
@@ -376,8 +402,6 @@ fn snapshot() -> Snapshot {
             },
             music: None,
         },
-        title_script: vec![cue.clone()],
-        title_card: vec![1, 2, 3],
         chapters: vec![DrawnChapter {
             script: vec![cue],
             clips: vec![Clip {
@@ -402,7 +426,7 @@ fn snapshot() -> Snapshot {
     }
 }
 
-/// The timeline of a title card of 2.5 s.
+/// The timeline of an intro of 2.5 s.
 fn title_timeline() -> ChapterTimeline {
     ChapterTimeline {
         clock: Clock { rate: 24_000.0, fps: 60.0 },
@@ -498,7 +522,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     );
     assert_ne!(next_fingerprint, fingerprint);
 
-    // The data of the video, its title card and its thumbnail change only the head.
+    // The data of the video and its thumbnail change only the head.
     let cases: Vec<Snapshot> = vec![
         {
             let mut v = base.clone();
@@ -532,17 +556,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
         {
             let mut v = base.clone();
-            v.of.title_script[0].words[0] = "Rate".into();
-            v
-        },
-        {
-            let mut v = base.clone();
             v.of.look.music = Some(MusicPick { track: "major-125".into(), seed: "seed".into() });
-            v
-        },
-        {
-            let mut v = base.clone();
-            v.of.title_card.push(9);
             v
         },
         {
@@ -553,11 +567,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     ];
     let settings = |video: &Snapshot| {
         let settings = video.finish().1;
-        [
-            ("title card", settings.title_card),
-            ("music", settings.music),
-            ("captions", settings.captions),
-        ]
+        [("music", settings.music), ("captions", settings.captions)]
     };
     let mut other_settings = Vec::new();
     for changed in cases {
@@ -572,7 +582,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         );
     }
     // Each setting has its own hash: only its own case changes it.
-    assert_eq!(other_settings, ["captions", "music", "title card"]);
+    assert_eq!(other_settings, ["captions", "music"]);
 }
 
 /// A video that did not change must have the hashes of an older build, or a review page shows it as changed.
@@ -582,27 +592,22 @@ fn the_hashes_of_a_snapshot_stay() {
     video.of.look.music = Some(MusicPick { track: "major-125".into(), seed: "seed".into() });
     video.of.look.notice = Some("Confidential".into());
     video.clips[0][0].image = Some([11; 32]);
-    let head = "685ad5314041370c5b2d443e70a898e8987cd9c8b9cf0b74338b70ab7977113d";
+    let head = "f2e4fbc8196a22f53ff3b426337bcb6b6db149c9eb62a83215dd459266e65b7f";
     let own_card = [
         head,
         "d67352133319d1c95f76920609c1353efbd02a0befbb9a1e881088e78b7963a8",
         "8c12c52dafd1cdb9eb7e6bec3b0952352d35f46619a02d3e05a511ebdcd0cd4a",
-        "265540042a8cde29ccc2ba937d5b4dd770b6d9efd2a7a8a07545d22a960b6d7c",
     ];
     let default_card = [
         head,
         "ed2469df9313a03f4f686e56ff9afae1f2e8b9cbffad4c5e4de3e1287f6c28a5",
         "2691aa57825d081b3775508090cc1fe151f905ddf843016cdb5062e50eb188ee",
-        "fb17babf71241e68594290ec84e88feb6cd7c7f9e047302bc0601b7d6ac1bec6",
     ];
-    let card = ExampleCard { title: vec![12], chapter: vec![13] };
+    let card = ExampleCard { intro: vec![12], chapter: vec![13] };
     for (card, hashes) in [(None, own_card), (Some(card), default_card)] {
         let (shown, settings) = Snapshot { card, ..video.clone() }.finish();
         let chapter = &shown.chapters[0];
-        assert_eq!(
-            [&shown.head, &chapter.fingerprint, &chapter.picture, &settings.title_card],
-            hashes
-        );
+        assert_eq!([&shown.head, &chapter.fingerprint, &chapter.picture], hashes);
         assert_eq!(
             [settings.music, settings.captions],
             [
@@ -683,8 +688,6 @@ fn check(chapters: Vec<CheckedChapter>, found: Vec<Diagnostic>) -> CheckedVideo 
         local_id: "v".into(),
         title: "How speech is made".into(),
         findings: found,
-        title_card: ChapterFindings::default(),
-        title_timeline: None,
         ..options(false)
     };
     video_check(chapters, options)
@@ -826,7 +829,7 @@ fn a_report_has_the_types_the_videos_and_the_project_in_order() {
             local_ids: vec!["v".into(), "w".into()],
             types,
             videos: vec![
-                check(vec![], vec![]),
+                check(vec![chapter_of("intro", sample_text(), &[], None)], vec![]),
                 CheckedVideo::of_findings("w".into(), vec![warning("stopped", 3)]),
             ],
             playlist: vec![finding(Severity::Warning, "music", "the same music", None)],

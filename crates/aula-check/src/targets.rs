@@ -3,7 +3,7 @@
 use aula_diagnostic::Diagnostic;
 use aula_timing::ChapterText;
 
-/// One target of `check` and `timeline`: a chapter (0 is the title card), and the line of a paragraph in it.
+/// One target of `check` and `timeline`: a chapter (0 is the intro), and the line of a paragraph in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunTarget {
     /// The index of the chapter.
@@ -51,8 +51,8 @@ pub fn run_videos(
     Err(wrong_argument(message).hint(hint))
 }
 
-/// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video of `count` chapters, with no
-/// title card: every chapter and the title card when none is given.
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video whose last
+/// chapter is `count`: every chapter and the intro when none is given.
 ///
 /// # Errors
 ///
@@ -82,14 +82,6 @@ fn plan_of(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> {
     for target in given {
         let (chapter, line) = split_line(target);
         let chapter = chapter_index(count, chapter)?;
-        if let (0, Some(line)) = (chapter, line) {
-            return Err(wrong_argument(format!(
-                "'{target}' is line {line} of chapter 0: chapter 0 is the title card, which has no lines"
-            ))
-            .hint(format!(
-                "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:{line}"
-            )));
-        }
         targets.push(RunTarget { chapter, line });
     }
     let targets = unique(targets.into_iter());
@@ -110,19 +102,18 @@ fn split_line(target: &str) -> (&str, Option<u32>) {
     }
 }
 
-/// The chapter index of `name` in a video of `count` chapters: the number of its row in the
-/// chapter list of the page, 0 for the title card and `k` for chapter `k`.
+/// The chapter index of `name` in a video whose last chapter is `count`: 0 for the intro, and `k` for chapter `k`.
 fn chapter_index(count: u32, name: &str) -> Result<u32, Diagnostic> {
     let number = (name == "0" || (!name.starts_with('0') && !name.is_empty()))
         && name.bytes().all(|b| b.is_ascii_digit());
     match name.parse::<u32>() {
         Ok(at) if number && at <= count => Ok(at),
         _ if count == 0 => Err(wrong_argument(format!(
-            "no chapter '{name}': the video has no chapters, only the title card (0)"
+            "no chapter '{name}': the video has no chapters, only the intro (0)"
         ))
         .hint("write the module of a chapter, and add its path to \"chapters\" of the video in aula.json")),
         _ => Err(wrong_argument(format!(
-            "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the title card)"
+            "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the intro)"
         ))
         .hint(
             "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
@@ -144,6 +135,11 @@ pub fn paragraph_cue(text: &ChapterText, name: &str, line: u32) -> Result<u32, D
         .iter()
         .filter_map(|p| p.place.as_ref().map(|at| at.line.to_string()))
         .collect();
+    if starts.is_empty() {
+        return Err(wrong_argument(format!(
+            "line {line} of {name} is in no paragraph: it has none"
+        )));
+    }
     let list = match starts.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => starts.concat(),
@@ -177,7 +173,7 @@ mod tests {
         assert_eq!(plan(&[]), (vec![(0, None), (1, None), (2, None)], None));
         let some = vec![(2, Some(14)), (1, None), (2, None)];
         assert_eq!(plan(&["2:14", "1", "2"]), (some, Some(vec![2, 1])));
-        assert_eq!(plan(&["0"]), (vec![(0, None)], Some(vec![0])));
+        assert_eq!(plan(&["0", "0:9"]), (vec![(0, None), (0, Some(9))], Some(vec![0])));
     }
 
     #[test]
@@ -188,7 +184,7 @@ mod tests {
             assert_eq!(
                 d.message,
                 format!(
-                    "no chapter '{wrong}': give the number of the chapter, from 1 to 2 (0 is the title card)"
+                    "no chapter '{wrong}': give the number of the chapter, from 1 to 2 (0 is the intro)"
                 )
             );
             assert_eq!(
@@ -201,22 +197,6 @@ mod tests {
         assert_eq!(
             run_targets(2, &given(&["x:3"])).unwrap_err().message.split(':').next(),
             Some("no chapter 'x'")
-        );
-    }
-
-    #[test]
-    fn a_line_of_the_title_card_is_an_error() {
-        let d = run_targets(2, &given(&["1", "0:14"])).unwrap_err();
-        assert_eq!(d.code.as_deref(), Some("wrong-argument"));
-        assert_eq!(
-            d.message,
-            "'0:14' is line 14 of chapter 0: chapter 0 is the title card, which has no lines"
-        );
-        assert_eq!(
-            d.hint.as_deref(),
-            Some(
-                "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:14"
-            )
         );
     }
 
@@ -243,6 +223,8 @@ mod tests {
             d.message,
             "line 2 of intro is in no paragraph; the paragraphs start at lines 5, 9 and 14"
         );
+        let none = paragraph_cue(&text(&[]), "intro", 2).unwrap_err();
+        assert_eq!(none.message, "line 2 of intro is in no paragraph: it has none");
         let one = paragraph_cue(&text(&[5]), "intro", 2).unwrap_err();
         assert_eq!(
             one.message,

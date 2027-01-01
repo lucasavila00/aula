@@ -1,4 +1,4 @@
-//! The narration script (the title card, then each chapter: its heading and its paragraphs), the narration of a chapter from what the narrator spoke, and its estimate
+//! The narration script (the card and the paragraphs of each chapter, the intro first), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
 use aula_contract::NarrationLanguage;
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// The project title (the title card).
+    /// The title of the video: the card of the intro.
     Title,
     /// A chapter heading.
     Heading,
@@ -139,10 +139,10 @@ impl Text {
     }
 }
 
-/// The texts of a chapter: its heading, then its paragraphs.
+/// The texts of a chapter: its card, then its paragraphs.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Texts {
-    /// The heading.
+    /// The heading. That of the intro is the title of the video.
     pub heading: Text,
     /// The text of each paragraph.
     pub paragraphs: Vec<Text>,
@@ -160,15 +160,19 @@ impl Texts {
     }
 }
 
-/// The narration script of a project, one list of cues for each chapter: the title card (the
-/// title), then each chapter (its heading and the text of each paragraph). `options` says
+/// The narration script of a video, one list of cues for each of `chapters`, the intro first: its card (the title of the
+/// video, or the heading) and the text of each paragraph. `options` says
 /// which cards are spoken, and sets the pause after each paragraph with no pause of its own.
-pub fn script(title: Text, chapters: Vec<Texts>, options: Options) -> Vec<Vec<Line>> {
-    let mut out = vec![vec![title.card(Kind::Title, options.speak_title)]];
-    let mut own: Vec<Vec<Option<f64>>> = vec![vec![None]];
-    for Texts { heading, paragraphs } in chapters {
+pub fn script(chapters: Vec<Texts>, options: Options) -> Vec<Vec<Line>> {
+    let mut out = Vec::new();
+    let mut own: Vec<Vec<Option<f64>>> = Vec::new();
+    for (number, Texts { heading, paragraphs }) in chapters.into_iter().enumerate() {
         own.push(std::iter::once(None).chain(paragraphs.iter().map(|p| p.pause)).collect());
-        let mut lines = vec![heading.card(Kind::Heading, options.speak_headings)];
+        let (kind, spoken) = match number {
+            0 => (Kind::Title, options.speak_title),
+            _ => (Kind::Heading, options.speak_headings),
+        };
+        let mut lines = vec![heading.card(kind, spoken)];
         lines.extend(paragraphs.into_iter().map(|p| p.line(Kind::Paragraph)));
         out.push(lines);
     }
@@ -390,8 +394,7 @@ mod tests {
                 embeds: vec![],
             }],
         };
-        let chapters =
-            script(Text::written("Lines!"), vec![Texts::written(&text)], Options::DEFAULT);
+        let chapters = script(vec![titled("Lines!"), Texts::written(&text)], Options::DEFAULT);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -399,9 +402,14 @@ mod tests {
             [vec!["Lines!"], vec!["A line.", "A line ends there. It then restarts."]]
         );
         assert_eq!(chapters[1][1].kind, Kind::Paragraph);
-        // The title card is a chapter of its own: its pause is the gap between chapters.
+        // The intro is a chapter of its own: its pause is the gap between chapters.
         assert_eq!(chapters[0][0].pause, CHAPTER_GAP);
         assert_eq!(chapters[1][1].pause, 0.0);
+    }
+
+    /// An intro that is only the title `title`.
+    fn titled(title: &str) -> Texts {
+        Texts { heading: Text::written(title), paragraphs: vec![] }
     }
 
     /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter),
@@ -428,7 +436,8 @@ mod tests {
                 paragraphs: (0..n).map(|_| paragraph()).collect(),
             })
             .collect();
-        script(Text::written("Title"), texts.iter().map(Texts::written).collect(), set)
+        let intro = [titled("Title")];
+        script(intro.into_iter().chain(texts.iter().map(Texts::written)).collect(), set)
             .iter()
             .map(|c| c.iter().map(|l| l.pause).collect())
             .collect()
@@ -436,7 +445,7 @@ mod tests {
 
     #[test]
     fn the_pause_between_chapters_is_at_the_end_of_a_chapter() {
-        // The title card, a chapter of two paragraphs, a chapter of only a heading, and a last
+        // An intro with only the title, a chapter of two paragraphs, a chapter of only a heading, and a last
         // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
         // and the last cue of the video has none.
         let set = Options::DEFAULT;
@@ -458,6 +467,16 @@ mod tests {
     }
 
     #[test]
+    fn the_hook_comes_1_second_after_the_title_and_the_gap_between_chapters_is_after_the_hook() {
+        let chapter =
+            |text: &str| Texts { paragraphs: vec![Text::written("A line.")], ..titled(text) };
+        let chapters = script(vec![chapter("Title"), chapter("Heading")], Options::DEFAULT);
+        let pauses: Vec<Vec<f64>> =
+            chapters.iter().map(|c| c.iter().map(|l| l.pause).collect()).collect();
+        assert_eq!(pauses, [vec![1.0, 1.0], vec![1.5, 0.0]]);
+    }
+
+    #[test]
     fn a_paragraph_with_its_own_pause_does_not_have_the_pause_of_the_theme() {
         use aula_timing::ParagraphText;
         let paragraph = |&pause: &Option<f64>| ParagraphText { pause, ..Default::default() };
@@ -467,11 +486,13 @@ mod tests {
         };
         let texts = [chapter(&[Some(5.0), None, Some(0.0), Some(0.5)]), chapter(&[Some(5.0)])];
         let set = Options { paragraph_pause: 3.0, ..Options::DEFAULT };
-        let made: Vec<Vec<f64>> =
-            script(Text::written("Title"), texts.iter().map(Texts::written).collect(), set)
-                .iter()
-                .map(|c| c.iter().map(|l| l.pause).collect())
-                .collect();
+        let made: Vec<Vec<f64>> = script(
+            [titled("Title")].into_iter().chain(texts.iter().map(Texts::written)).collect(),
+            set,
+        )
+        .iter()
+        .map(|c| c.iter().map(|l| l.pause).collect())
+        .collect();
         // The own pause of the last paragraph of a chapter wins over the gap, and the end of the video has no pause.
         assert_eq!(made, [vec![1.0], vec![1.5, 5.0, 3.0, 0.0, 0.5], vec![1.5, 0.0]]);
     }
@@ -535,12 +556,12 @@ mod tests {
         assert_eq!((n.cues[1].speech_start, n.end), (2000, 6000));
     }
 
-    /// The title card, then a chapter with a heading and a paragraph, with these two options, at 1000 samples a second.
+    /// An intro with only the title, then a chapter with a heading and a paragraph, with these two options, at 1000 samples a second.
     fn cards(speak_title: bool, speak_headings: bool) -> [Narration; 2] {
         let heading = Text::written("It runs. Then stops");
         let chapter = Texts { heading, paragraphs: vec![Text::written("A line.")] };
         let options = Options { speak_title, speak_headings, ..Options::DEFAULT };
-        let chapters = script(Text::written("A title"), vec![chapter], options);
+        let chapters = script(vec![titled("A title"), chapter], options);
         // A speech of 850 samples, with the margin of 150 samples before its first sound.
         let speech = |line: &Line| {
             let starts = |count: usize| Some((0..count as i64).map(|n| 150 + n).collect());
@@ -639,10 +660,11 @@ mod tests {
     /// The narration of the one paragraph cue `paragraph`, with word i of the narrator at
     /// second i.
     fn narrated(paragraph: Text) -> (Line, Narration) {
-        let title = Text { words: vec!["[Files](/fˈIlz/)".into()], ..Text::written("Files") };
+        let heading = Text { words: vec!["[Files](/fˈIlz/)".into()], ..Text::written("Files") };
+        let title = Texts { heading, paragraphs: vec![] };
         let chapter = Texts { heading: Text::written("Sizes"), paragraphs: vec![paragraph] };
         // The title has a reading (the project lexicon).
-        let chapters = script(title, vec![chapter], Options::DEFAULT);
+        let chapters = script(vec![title, chapter], Options::DEFAULT);
         assert_eq!(chapters[0][0].text, "Files.");
         assert_eq!(chapters[0][0].words, ["[Files](/fˈIlz/)."]);
         // The word time of the title is on its written word.
@@ -691,7 +713,7 @@ mod tests {
 
     #[test]
     fn an_empty_title_or_heading_does_not_become_a_lone_stop() {
-        let chapters = script(Text::default(), vec![Texts::default()], Options::DEFAULT);
+        let chapters = script(vec![Texts::default(), Texts::default()], Options::DEFAULT);
         assert_eq!(chapters[0][0].text, "");
         assert!(chapters[0][0].words.is_empty());
         assert_eq!(chapters[1][0].text, "");

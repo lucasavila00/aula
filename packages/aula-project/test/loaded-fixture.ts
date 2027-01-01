@@ -37,6 +37,7 @@ interface AulaJson {
       readonly music: false | { readonly seed: string };
       readonly theme?: string | null | undefined;
       readonly thumbnail: string;
+      readonly intro?: string | null | undefined;
       readonly chapters: readonly string[];
     }[];
   }[];
@@ -74,6 +75,7 @@ export async function loadFixtures(
         .filter(({ localId: each }) => localId == null || each === localId)
         .map(({ music, theme: own, ...video }) => ({
           ...video,
+          intro: video.intro ?? null,
           theme: own,
           place: { id: "aula.json", line: 1, col: 1 },
           seed: music === false ? null : music.seed,

@@ -21,6 +21,7 @@ import type {
   HistoryProps,
   Info,
   Role,
+  TabChapter,
   TabVideos,
   TopBarData,
   PageHead,
@@ -551,6 +552,15 @@ const versionLink = (address: string, version: number, localId: string): string 
     params: { org: "acme", address, version, localId },
   });
 
+/** The intro of a video, which the server gives before its chapters. */
+export const introOf = (title: string, link: string): TabChapter => ({
+  id: "intro",
+  number: 0,
+  heading: title,
+  start: 0,
+  link,
+});
+
 // The Branch page.
 /** The videos of the passed build 1 of `commit`, each with its chapter headings. Each chapter
  * plays from a start 30 s after the one before. */
@@ -566,12 +576,16 @@ const draftCurrent = (
     link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
     seconds: chapters.length * 30,
-    chapters: chapters.map((heading, at) => ({
-      id: `chapter-${String(at + 1)}`,
-      heading,
-      start: at * 30,
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-    })),
+    chapters: [
+      introOf(title, "/acme/v/3q2-7wAAECk0NTY3ODkxMg"),
+      ...chapters.map((heading, at) => ({
+        id: `chapter-${String(at + 1)}`,
+        number: at + 1,
+        heading,
+        start: at * 30,
+        link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
+      })),
+    ],
   })),
 });
 const typicalCurrent = draftCurrent(DEMO_FEATURE, [
@@ -1373,12 +1387,16 @@ const liquidityVideos = (commit: string, count: number, linkOf: (video: string) 
     link: linkOf(localId),
     still: chartStill(art),
     seconds,
-    chapters: chapters.map(([chapter, heading, start]) => ({
-      id: chapter,
-      heading,
-      start,
-      link: `${linkOf(localId)}?at=${chapter}`,
-    })),
+    chapters: [
+      introOf(title, `${linkOf(localId)}?at=intro`),
+      ...chapters.map(([chapter, heading, start], at) => ({
+        id: chapter,
+        number: at + 1,
+        heading,
+        start,
+        link: `${linkOf(localId)}?at=${chapter}`,
+      })),
+    ],
   })),
 });
 const liquidityCommits = [

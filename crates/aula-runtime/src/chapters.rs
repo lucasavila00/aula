@@ -177,9 +177,7 @@ fn passes_of(
     read: Vec<Diagnostic>,
     script: &Script,
 ) -> CheckedPasses {
-    // The problems of the title are those of the video.
-    let rules = script.texts.get(chapter as usize).filter(|_| chapter > 0);
-    let rules = rules.cloned().unwrap_or_default();
+    let rules = script.texts.get(chapter as usize).cloned().unwrap_or_default();
     CheckedPasses {
         chapter,
         text,
@@ -191,13 +189,13 @@ fn passes_of(
 pub struct ScriptRead {
     pub text: Arc<VideoText>,
     pub script: Script,
-    /// The passes of the chapters with a text, the title card first.
+    /// The passes of the chapters with a text.
     pub passes: Vec<CheckedPasses>,
     /// Those of the chapters with no text.
     unread: Vec<CheckedPasses>,
 }
 
-/// Reads `chapters` of a video of `count` chapters at the same time. `narrator` makes the script of the video from their
+/// Reads `chapters` of a video whose last chapter is `count` at the same time. `narrator` makes the script of the video from their
 /// texts and from `text`.
 async fn script_read(
     steps: &Steps,
@@ -206,11 +204,10 @@ async fn script_read(
     count: u32,
     chapters: &[u32],
 ) -> Result<ScriptRead, Failed> {
-    let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
-    let reads = steps.read(&read).await?;
-    text.chapters = vec![SpokenChapter::default(); count as usize];
-    for (&chapter, read) in read.iter().zip(&reads) {
-        let place = text.chapters.get_mut(chapter as usize - 1);
+    let reads = steps.read(chapters).await?;
+    text.chapters = vec![SpokenChapter::default(); count as usize + 1];
+    for (&chapter, read) in chapters.iter().zip(&reads) {
+        let place = text.chapters.get_mut(chapter as usize);
         if let (Some(place), Some(read)) = (place, &read.text) {
             *place = text_of(read)?;
         }
@@ -219,10 +216,7 @@ async fn script_read(
     let script = narrator.script(steps.place, &text).await?;
     let mut unread = Vec::new();
     let mut passes = Vec::new();
-    if chapters.contains(&0) {
-        passes.push(passes_of(0, None, Vec::new(), &script));
-    }
-    for (chapter, ChapterRead { text, diagnostics }) in read.into_iter().zip(reads) {
+    for (&chapter, ChapterRead { text, diagnostics }) in chapters.iter().zip(reads) {
         let to = if text.is_none() { &mut unread } else { &mut passes };
         to.push(passes_of(chapter, text, diagnostics, &script));
     }
@@ -234,7 +228,7 @@ fn of_text(one: &CheckedPasses) -> impl Iterator<Item = &Diagnostic> {
     one.findings.read.iter().chain(&one.findings.rules)
 }
 
-/// The script of `chapters` of a video of `count` chapters, with no other check. `passes` has only the chapters whose
+/// The script of `chapters` of a video whose last chapter is `count`, with no other check. `passes` has only the chapters whose
 /// sentences can be spoken, and the errors of the others are next to it: a chapter with no text, and one with an error of its
 /// sentences. A finding of a chapter whose text is read, for example of an `embed`, is not one of them.
 ///
@@ -301,8 +295,7 @@ pub async fn checked(
             for (one, order) in passes.iter_mut().zip(orders) {
                 one.findings.order = Some(order);
             }
-            let title = script.texts.first().into_iter().flatten();
-            let of_video = script.lexicon.iter().chain(title).any(Diagnostic::is_error);
+            let of_video = script.lexicon.iter().any(Diagnostic::is_error);
             let of_order =
                 |one: &CheckedPasses| one.findings.order.iter().flatten().any(Diagnostic::is_error);
             if failed || of_video || !unread.is_empty() || passes.iter().any(of_order) {

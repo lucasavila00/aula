@@ -20,7 +20,7 @@ function showDocument(): Document {
   return document;
 }
 
-/** The paragraphs of each chapter of intro: the title card, two, one. */
+/** The paragraphs of each chapter of the video intro: none in chapter 0, two, one. */
 const PARAGRAPHS = [[], ["A dot appears.", "It moves."], ["Two dots."]];
 
 /** A slide show on fakes, at the slides of intro, loaded. */

@@ -18,7 +18,7 @@ import { plainClick } from "./plain-click.ts";
 export interface PlaylistVideo {
   readonly localId: string;
   readonly title: string;
-  /** The number of chapters, without the title card: the card shows its count. */
+  /** The number of chapters, without the intro: the card shows its count. */
   readonly chapters: number;
   /** Its length, such as `3:20`, when the host shows it. */
   readonly length?: string | null | undefined;

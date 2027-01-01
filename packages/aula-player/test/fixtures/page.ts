@@ -71,8 +71,8 @@ const outside: Outside = {
 };
 
 /** The text of a loaded video that the stills of the fixture paint: the titles of its timeline
- * (the title card first, then each heading) and the text of each paragraph of each chapter, by
- * chapter index (the title card first, with none). */
+ * (the title first, then each heading) and the text of each paragraph of each chapter, by
+ * chapter index (the intro first, here with none). */
 export interface LoadedText {
   titles: string[];
   paragraphs: string[][];

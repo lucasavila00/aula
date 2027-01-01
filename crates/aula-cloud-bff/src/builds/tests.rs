@@ -999,7 +999,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
-    // The first chapter starts when the title card ends.
+    // The first chapter starts when the intro ends.
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
 
     // Another build of the same commit makes the same files: the site file is the same, and so each file that it names.

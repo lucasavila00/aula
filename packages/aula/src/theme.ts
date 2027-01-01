@@ -49,7 +49,7 @@ export interface Theme {
    * later rule replaces the rule and its settings, and a later setting changes its severity and
    * options. */
   rules: Readonly<Record<string, Rule>>;
-  /** What the engine draws: the frame, the cards (the title card and the chapter cards), the notice
+  /** What the engine draws: the frame, the cards (that of the intro and those of the chapters), the notice
    * and the fonts of the texts. The same in the player and in the export. */
   picture: {
     /** The colour of the frame. */
@@ -91,12 +91,12 @@ export interface Theme {
      * (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the role fonts name families
      * too. Each file is an imported file: `import bold from "./fonts/Poppins-Bold.ttf"`. */
     fonts: readonly FontFile[];
-    /** The card of each chapter and the title card: the one
+    /** The card of each chapter and of the intro: the one
      * component that aula calls. */
     card: Card;
     /** The notice of the video: a short text that says who can see it, such as
      * `"Confidential — do not share"`, or `false` for no notice (the default). It shows on every
-     * frame, the title card too, in the notice band 0.4 units high at the bottom edge of the
+     * frame, the cards too, in the notice band 0.4 units high at the bottom edge of the
      * frame, in `noticeColor` at `noticeSize`. Every video reserves the band, with or
      * without a notice: the content stays above it, `toEdge` and `toCorner` take its top as the
      * bottom edge, and `aula check` warns at content in it (`notice-overlap`). A non-commercial

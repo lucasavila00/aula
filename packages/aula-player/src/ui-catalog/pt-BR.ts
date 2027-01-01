@@ -31,9 +31,9 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
   },
   waits: {
     video: "Carregando o vídeo…",
-    pictureTitleCard: "Carregando a capa do título…",
+    pictureIntro: "Carregando a introdução…",
     pictureChapter: "Carregando o capítulo {chapter}…",
-    soundTitleCard: "Preparando o som da capa do título…",
+    soundIntro: "Preparando o som da introdução…",
     soundChapter: "Preparando o som do capítulo {chapter}…",
   },
   place: {
@@ -96,7 +96,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     piano: "Piano (dB)",
     pad: "Pad (dB)",
     bass: "Baixo (dB)",
-    titleCard: "Capa do título (dB)",
+    card: "Capas (dB)",
     duckTimes: "Tempos de abaixamento",
     hold: "Manter (s)",
     lead: "Antecedência (s)",

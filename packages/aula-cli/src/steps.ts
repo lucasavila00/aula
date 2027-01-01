@@ -81,7 +81,7 @@ function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
   return {
     title: project.title,
     names: chapterNames(project),
-    ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
+    ambientMotions: project.chapters.map((chapter) => chapter.ambientMotion ?? "off"),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),
     look: {

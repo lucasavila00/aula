@@ -109,7 +109,7 @@ const inVideo = (show: (page: Document) => Promise<void>): MomentPage => ({
 const MOMENTS = {
   allVideos: { folder: "", site: LISTS },
   playlist: { folder: "how-banks-work/", site: LISTS },
-  // The title card fades in from an empty picture: at this second it is complete.
+  // The title fades in from an empty picture: at this second it is complete.
   ready: inVideo(async (page) => seek(page, 1.5)),
   playing: inVideo((page) => seekFar(page, MIDDLE)),
   transcript: inVideo(async (page) => {

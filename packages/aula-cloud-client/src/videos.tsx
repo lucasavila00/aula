@@ -10,7 +10,7 @@ import { clockOf } from "aula-ui/clock";
 import { type ReactNode, useState } from "react";
 
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
-import { plural } from "./page-texts.ts";
+import { chapterCount, plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { PageLink } from "./page-link.tsx";
 import { CommitRef } from "./git-parts.tsx";
@@ -65,19 +65,17 @@ function VideoItem({
           {codeMode && <CodeId>{video.localId}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>
-          <Collapsible.DefaultTrigger className="min-h-7">
-            {plural(video.chapters.length, "chapter", "chapters")}
-          </Collapsible.DefaultTrigger>
+          <Collapsible.DefaultTrigger className="min-h-7">{chapterCount(video.chapters)}</Collapsible.DefaultTrigger>
           <Collapsible.Panel hiddenUntilFound>
             <ol aria-label={`Chapters of ${video.title}`} className="mt-1 flex max-w-[560px] flex-col">
-              {video.chapters.map((chapter, at) => (
+              {video.chapters.map((chapter) => (
                 <li key={chapter.id} className="border-t border-kumo-hairline">
                   <InertiaLink
                     capabilities={capabilities}
                     href={chapter.link}
                     className="flex min-h-11 items-center gap-3 text-kumo-default"
                   >
-                    <span className="w-4 text-kumo-subtle tabular-nums">{at + 1}</span>
+                    <span className="w-4 text-kumo-subtle tabular-nums">{chapter.number}</span>
                     <span className="min-w-0 flex-auto">{chapter.heading}</span>
                     {codeMode && (
                       <span className="flex-none">

@@ -406,22 +406,29 @@ impl Install {
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let project = self.id("finance").await;
-        // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
+        // The voice dora says each thing in half of the time of nova. The intro of nova is 2.5 s.
         let starts = |speed: f64| {
             let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
             let ends = lengths.scan(2.5, |end, length| {
                 *end += length.unwrap();
                 Some(*end)
             });
-            let mut chapters: Vec<_> = std::iter::once(2.5).chain(ends).collect();
+            let mut chapters: Vec<_> = [0.0, 2.5].into_iter().chain(ends).collect();
             let end = chapters.pop().unwrap();
+            // The intro has only the title.
+            let paragraphs = chapters.iter().enumerate().map(|(at, start)| {
+                (at > 0).then_some((start + 0.5) * speed).into_iter().collect::<Vec<_>>()
+            });
             json!({
                 "chapters": chapters.iter().map(|start| start * speed).collect::<Vec<_>>(),
-                "paragraphs": chapters.iter().map(|start| [(start + 0.5) * speed]).collect::<Vec<_>>(),
+                "paragraphs": paragraphs.collect::<Vec<_>>(),
                 "end": end * speed,
             })
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
+        let mut chapters = chapters;
+        let intro = json!({ "id": "intro", "heading": "Bonds", "seconds": 2.5, "fingerprint": "i", "picture": "p", "items": [] });
+        chapters.as_array_mut().unwrap().insert(0, intro);
         let of_site = chapters.as_array().unwrap().iter().enumerate().map(|(at, chapter)| {
             let start = &starts["nova"]["chapters"][at];
             json!({ "id": chapter["id"], "heading": chapter["heading"], "start": start })
@@ -718,7 +725,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let no_hash = json!({ "before": null, "after": null });
     let hashes = |video: &Value| video["chapters"][0]["fingerprint"].clone();
     assert_eq!(hashes(&props["changes"]["videos"][0]), no_hash);
-    // The title card is in the times.
+    // The intro is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
@@ -1124,7 +1131,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         (&shown[0]["paragraph"], &shown[0]["text"], &shown[0]["person"]),
         (&json!(WRONG), &json!("The interest is on 110."), &json!(ANA))
     );
-    // The title card is 2.5 s, and the chapter before is 4.5 s.
+    // The intro is 2.5 s, and the chapter before is 4.5 s.
     assert_eq!(shown[0]["place"], json!({ "chapter": "two", "number": 1, "seconds": 7.5 }));
     // The changes have the same time for the paragraph, and a link to it.
     let (_, page) = install.page("/acme/projects/finance/history/1").await;
@@ -2019,7 +2026,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     let of_draft =
         "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/first".to_owned();
 
-    // What names no paragraph. The title card is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
+    // What names no paragraph. The intro is 2.5 s, a chapter is 4.5 s, and a paragraph starts after 0.5 s.
     let choose = "give words of only one of these sentences, or its time";
     let both = format!("{choose}\n  3.0 s: {PAYS:?}\n  7.5 s: {AGAIN:?}");
     let one = no("give sentence or seconds, one of the two");

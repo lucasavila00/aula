@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { m } from "../src/index.ts";
 import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -32,7 +32,7 @@ async function played(move: (s: m.Scene) => void, look: () => string) {
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
-  const narration = estimateNarration(tested, project, [], 0);
+  const narration = estimateNarration(tested, project, [textOf(project, 0)], 0);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, after, errors };

@@ -56,7 +56,7 @@ test("one click plays; a seek into a chapter with no speech speaks and plays it"
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await openPlaylist(page);
   await playlistItems(page).filter({ hasText: title }).first().click();
-  await expect(page.locator("main .player .busy")).toHaveText("Preparing the sound of the title card…");
+  await expect(page.locator("main .player .busy")).toHaveText("Preparing the sound of the intro…");
   // Seek into the last chapter, then the voice comes.
   await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);

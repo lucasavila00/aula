@@ -171,7 +171,19 @@ fn the_pace_of_a_video_adds_its_chapters() {
 }
 
 #[test]
-fn an_estimate_and_the_title_card_have_no_pace() {
+fn an_estimate_and_an_intro_that_is_only_the_title_have_no_pace() {
     assert_eq!(draw(1, &narration(false, 3)).pace(), None);
-    assert_eq!(draw(0, &narration(true, 3)).pace(), None);
+    let mut title = Chapter::new(&narration(true, 3), 0, 2, BLACK, None);
+    title.header(&line(3), vec![SayPart::plain("A title")], "", Some("off"));
+    title.finish().unwrap();
+    assert_eq!(title.pace(), None);
+}
+
+#[test]
+fn the_title_is_not_in_the_pace_of_the_intro() {
+    let pace = draw(0, &narration(true, 3)).pace().cloned().unwrap();
+    // The 2 words of the title, its second and the pause of 1 s after it are not there.
+    assert_eq!(pace.words, 10);
+    assert!(close(pace.seconds, 10.0));
+    assert!(close(pace.silence, 6.0));
 }

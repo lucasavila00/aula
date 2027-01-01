@@ -16,7 +16,6 @@ import type { Narration } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The fields of a video (`ResolvedVideo` of `@beff/aula`) that the narrator reads. */
 export interface NarratedVideo {
-  readonly title: string;
   /** The place of the title in `aula.json`, from the folder of `aula.json`. */
   readonly place: FilePlace;
   readonly theme: {
@@ -30,13 +29,12 @@ export interface NarratedVideo {
   };
 }
 
-/** The written text of `video`, whose chapters have the texts `chapters`: what the narrator makes the narration
+/** The written text of `video`, whose chapters have the texts `chapters`, the intro first: what the narrator makes the narration
  * script from. */
 export function videoText(video: NarratedVideo, chapters: readonly ChapterText[], host: Host): VideoText {
   const { lexicon, speakTitle, speakHeadings, paragraphPauseSeconds, sentencePauseSeconds } = video.theme.narration;
   const place = placeOf(video.place, host);
   return {
-    title: { place, parts: [{ text: video.title }] },
     lexicon: { place, entries: lexiconEntries(lexicon) },
     speakTitle,
     speakHeadings,
@@ -46,12 +44,11 @@ export function videoText(video: NarratedVideo, chapters: readonly ChapterText[]
   };
 }
 
-/** The estimated narration of chapter `chapter` of `project` (0 is the title card), from the written texts of its
- * chapters and with no narrator: at the rate of its language, in characters a second of that language's aula voice. For the tests. */
+/** The estimated narration of chapter `chapter` of `project` (0 is the intro), from the written texts of its
+ * chapters, the intro first, and with no narrator: at the rate of its language, in characters a second of that language's aula voice. For the tests. */
 export function estimateNarration(
   capabilities: Capabilities<RunStorageCapability>,
   project: {
-    readonly title: string;
     readonly theme: {
       readonly narration: Omit<NarratedVideo["theme"]["narration"], "lexicon">;
     };
@@ -63,7 +60,6 @@ export function estimateNarration(
   const { speakTitle, speakHeadings, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   const all = getEngine(capabilities).engine.estimateNarration(
     project.language,
-    project.title,
     [...texts],
     speakTitle,
     speakHeadings,

@@ -15,7 +15,7 @@ import { estimateNarration, stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -197,7 +197,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, project, [text], 1);
+  const narration = estimateNarration(tested, project, [textOf(project, 0), text], 1);
   const drawn = renderChapter(project, 1, { host, narration }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];

@@ -26,7 +26,7 @@ import { methodMissingSource, methodNoMechanism } from "./method.ts";
 import { fileNames } from "./project.ts";
 import { unlitText } from "./light.ts";
 import { musicSameBed, musicSameSeed } from "./playlist.ts";
-import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
+import { embedNoSentence, heldPictureSays, noIntro, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
 
 /** Every rule of the method by id, in the order of its findings in a play, a paragraph and a
  * move. */
@@ -49,6 +49,7 @@ export const rules = {
   "held-picture-says": heldPictureSays,
   "method-no-mechanism": methodNoMechanism,
   "method-missing-source": methodMissingSource,
+  "no-intro": noIntro,
   "no-metaphor": noMetaphor,
   "sparse-pictures": sparsePictures,
   "slow-move": slowMove,

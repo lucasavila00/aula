@@ -301,7 +301,7 @@ function Paragraphs({
   capabilities: Capabilities<CloudInertiaCapability>;
   chapter: ChapterChange;
 }) {
-  if (paragraphs.length === 0) return <Text variant="secondary">This chapter has no narration.</Text>;
+  if (paragraphs.length === 0) return <Text variant="secondary">No narration.</Text>;
   return (
     <div className="flex flex-col gap-2">
       {runsOf(paragraphs).map((run, at) =>

@@ -27,7 +27,7 @@ export function viewTitle(
   return `${video.title} · ${label}`;
 }
 
-/** The number of the chapter `index`: the number on its card, and 0 for the title card (`c0`). */
+/** The number of the chapter `index`: the number on its card, and 0 for the intro (`c0`). */
 const chapterNumber = (index: number): string => `${String(index)}.`;
 
 /** The name of the row of the chapter `index`: its number, its start (in the player) and its

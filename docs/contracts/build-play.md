@@ -271,7 +271,7 @@ The lite player with `chapters` in its start reads a start from the URL of its p
 | Query | Where the lite player starts |
 | --- | --- |
 | `?chapter=loans` | At the start of the chapter with this id |
-| `?chapterNumber=3` | At the start of chapter 3. With 0, at the title card |
+| `?chapterNumber=3` | At the start of chapter 3. With 0, at the intro |
 
 - It reads no `paragraph`. With `chapter`, it does not read `chapterNumber`.
 - The video is paused, and the player shows the picture of the video.
@@ -292,7 +292,7 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
-| `aula-chapter` | The page of another site | The lite player of the embed page | Move to the start of this chapter: `chapter` is its id, or `chapterNumber` is its number, and 0 is the title card. With the two, the player reads only `chapter`. The player does not start and does not stop. It ignores a chapter that it does not have. Before it has its video, it keeps the last message. |
+| `aula-chapter` | The page of another site | The lite player of the embed page | Move to the start of this chapter: `chapter` is its id, or `chapterNumber` is its number, and 0 is the intro. With the two, the player reads only `chapter`. The player does not start and does not stop. It ignores a chapter that it does not have. Before it has its video, it keeps the last message. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 | `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads, and after `aula-video`. |
 | `aula-playlist` | The web app | The full player | [The playlist of the video](#the-playlist-of-a-video). The web app sends it when the frame loads, and after `aula-video`. |

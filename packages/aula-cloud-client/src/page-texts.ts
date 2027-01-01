@@ -90,7 +90,7 @@ export const plural = (count: number, one: string, many: string): string =>
 /** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the project. */
 export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {
   if (video == null || chapterNumber == null) return video;
-  return `${video} › ${chapterNumber === 0 ? "title card" : `chapter ${String(chapterNumber)}`}`;
+  return `${video} › ${chapterNumber === 0 ? "intro" : `chapter ${String(chapterNumber)}`}`;
 };
 
 /** The file of a finding and its line: `card-payment/two-banks-talk.ts:15`. */
@@ -136,7 +136,6 @@ export const VIDEO_PART: { readonly [Part in VideoPart]: string } = {
   narrator: "Narrator",
   voices: "Voices",
   thumbnail: "Thumbnail",
-  titleCard: "Title card",
   music: "Music",
   captions: "Captions",
   playlist: "Playlist",
@@ -172,10 +171,13 @@ export const playlistLine = ({ parts }: PlaylistChange): string =>
     parts.filter(({ before, after }) => before == null && after == null).map(({ part }) => PLAYLIST_PART[part]),
   );
 
+/** How many of `chapters` are chapters for a person: the intro (0) is not one of them. */
+export const chapterCount = (chapters: readonly { readonly number: number }[]): string =>
+  plural(chapters.filter(({ number }) => number > 0).length, "chapter", "chapters");
+
 /** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
 export function videoRowLine(video: VideoChange): string {
-  if (video.state !== "changed")
-    return `${plural(video.chapters.length, "chapter", "chapters")} · ${clockOf(video.seconds)}`;
+  if (video.state !== "changed") return `${chapterCount(video.chapters)} · ${clockOf(video.seconds)}`;
   const counts = (["changed", "added", "removed"] as const)
     .map((state) => ({ state, count: video.chapters.filter((chapter) => chapter.state === state).length }))
     .filter(({ count }) => count > 0)

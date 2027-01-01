@@ -954,7 +954,7 @@ data! {
         pub local_id: String,
         pub title: String,
         pub chapters: usize,
-        /// Its length, with its title card and its first narrator.
+        /// Its length, with its intro and its first narrator.
         pub seconds: f64,
         pub link: String,
         pub still: String,
@@ -1214,6 +1214,8 @@ data! {
     /// What a version changes in a chapter.
     pub struct ChapterChange {
         pub id: String,
+        /// Its number in the video of this version, or in that of the base for a removed chapter. The intro is 0.
+        pub number: usize,
         pub heading: String,
         /// The heading in the base, when it is another one.
         pub old_heading: Option<String>,
@@ -1261,7 +1263,6 @@ data! {
         Narrator,
         Voices,
         Thumbnail,
-        TitleCard,
         Music,
         Captions,
         Playlist,
@@ -1424,7 +1425,7 @@ data! {
         pub file: Option<String>,
     }
     /// A video of one passed build, as the Videos tab of a draft or a version shows it: its title, the
-    /// link that plays it, the URL of its thumbnail, its length in seconds with its title card and its
+    /// link that plays it, the URL of its thumbnail, its length in seconds with its intro and its
     /// first narrator, and its chapters.
     pub struct TabVideo {
         pub local_id: String,
@@ -1438,6 +1439,8 @@ data! {
     /// A chapter of a `TabVideo`: its heading, its start in seconds with the first narrator, and the link that plays the video from that start.
     pub struct TabChapter {
         pub id: String,
+        /// Its number in the video. The intro is 0.
+        pub number: usize,
         pub heading: String,
         pub start: f64,
         pub link: String,
@@ -1581,7 +1584,7 @@ data! {
     pub struct VideoParagraph {
         /// The id of its chapter.
         pub chapter: String,
-        /// The number of its chapter. The first is 1.
+        /// The number of its chapter. The intro is 0.
         pub chapter_number: usize,
         /// The title of its chapter.
         pub title: String,

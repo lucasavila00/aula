@@ -12,9 +12,9 @@ use aula_cloud_rules::s2s::BaseOf;
 use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_contract::{SiteVideo, SnapshotChapter};
+use aula_contract::{SiteVideo, SnapshotChapter, chapter_number};
 
-use super::view::{View, video_at};
+use super::view::{View, number_in, video_at};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sites::Said;
@@ -243,11 +243,6 @@ fn parts_of(
         (VideoPart::Description, was.description != is.description, NO_TEXT),
         (VideoPart::Narrator, was.narrator != is.narrator, texts(&was.narrator, &is.narrator)),
         (VideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),
-        (
-            VideoPart::TitleCard,
-            settings.is_some_and(|(was, is)| was.title_card != is.title_card),
-            NO_TEXT,
-        ),
         (VideoPart::Music, settings.is_some_and(|(was, is)| was.music != is.music), NO_TEXT),
         (
             VideoPart::Captions,
@@ -316,6 +311,7 @@ fn project_change(project: &ProjectDiff) -> ProjectChange {
 fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
     let chapters = video.chapters.iter().map(|chapter| ChapterChange {
         id: chapter.id.clone(),
+        number: number_in(&video.chapters, &chapter.id),
         heading: chapter.heading.clone(),
         old_heading: None,
         state: ChangeState::Same,
@@ -372,7 +368,9 @@ fn video_change(
             });
             ParagraphChange { state: paragraph.state, before, after, link }
         });
+        let of = new_at.or(old_at).into_iter().flat_map(|(of, _)| &of.video.chapters);
         ChapterChange {
+            number: chapter_number(of.map(|one| &*one.id), &chapter.id).unwrap_or_default(),
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
             old_heading: old
                 .filter(|_| chapter.parts.contains(&ChapterPart::Heading))

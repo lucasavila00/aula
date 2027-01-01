@@ -54,6 +54,8 @@ pub struct RunVideo {
     pub theme: Option<String>,
     /// The module of its thumbnail.
     pub thumbnail: String,
+    /// The module of its intro. `None`: the intro is only the title.
+    pub intro: Option<String>,
     /// The module of each chapter, in order.
     pub chapters: Vec<String>,
     /// The theme module of its playlist.
@@ -61,10 +63,20 @@ pub struct RunVideo {
 }
 
 impl RunVideo {
-    /// The number of its chapters, with no title card.
+    /// The number of its chapters: that of the last one. The intro is chapter 0.
     #[must_use]
     pub fn count(&self) -> u32 {
         u32::try_from(self.chapters.len()).unwrap_or(u32::MAX)
+    }
+
+    /// The module of the chapter `number`, with its path in the video of `aula.json`. An intro that is only the title has none.
+    #[must_use]
+    pub fn module(&self, number: u32) -> Option<(String, &str)> {
+        let Some(at) = number.checked_sub(1) else {
+            return self.intro.as_deref().map(|intro| ("intro".to_owned(), intro));
+        };
+        let chapter = self.chapters.get(at as usize)?;
+        Some((format!("chapters/{at}"), chapter))
     }
 }
 
@@ -164,6 +176,7 @@ pub fn declared(
                 seed: video.music.clone(),
                 theme: video.theme.as_deref().map(|at| module(format!("{path}/theme"), at)),
                 thumbnail: module(format!("{path}/thumbnail"), &video.thumbnail),
+                intro: video.intro.as_deref().map(|at| module(format!("{path}/intro"), at)),
                 chapters: chapters
                     .map(|(at, chapter)| module(format!("{path}/chapters/{at}"), chapter))
                     .collect(),

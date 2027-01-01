@@ -95,9 +95,11 @@ impl ChapterToMix {
     /// Its place in the video.
     fn place(&self) -> Place {
         let next = self.cues.get(self.index + 1).and_then(|cues| cues.first());
+        let before = self.index.checked_sub(1).and_then(|before| self.cues.get(before));
         Place {
             index: self.index as u32,
             count: self.count as u32,
+            paragraph_before: before.is_some_and(|cues| cues.len() > 1),
             silent_next: next.is_some_and(|card| !card.spoken),
         }
     }

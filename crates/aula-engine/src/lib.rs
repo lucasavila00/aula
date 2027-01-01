@@ -2462,7 +2462,6 @@ impl Guest for Component {
     // text rules
     fn estimate_narration(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        title: String,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
         speak_title: bool,
         speak_headings: bool,
@@ -2475,7 +2474,7 @@ impl Guest for Component {
             paragraph_pause,
             sentence_pause,
         };
-        text::estimate_narration(&title, texts, options, language.into())
+        text::estimate_narration(texts, options, language.into())
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,

@@ -4,7 +4,7 @@ import { AulaChapter, paragraph, say, show } from "@beff/aula";
 import { readChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -24,7 +24,7 @@ const theme: ThemePart = {
 
 // The estimate keeps the narration's silences: a chapter starts with its first word, then a
 // pause after a heading (1.0 s) and a paragraph (1.0 s), at least 1.5 s at the end of a chapter
-// (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
+// (the intro is a chapter, so 1.5 s after the title), none after the last cue. Frames are
 // hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", async () => {
   await using _run = await videoRun(await pageEngine());
@@ -46,7 +46,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const chapters = [0, 1].map((index) => estimateNarration(tested, project, [text], index).cues);
+  const chapters = [0, 1].map((index) => estimateNarration(tested, project, [textOf(project, 0), text], index).cues);
   expect(chapters.map((cues) => cues.map((c) => `${String(c.speechStart)}-${String(c.end)} ${c.text}`)))
     .toMatchInlineSnapshot(`
       [
@@ -84,7 +84,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     ["pt-BR", 118],
     ["es", 114],
   ] as const) {
-    const estimate = estimateNarration(tested, { ...project, language }, [text], 1);
+    const estimate = estimateNarration(tested, { ...project, language }, [textOf(project, 0), text], 1);
     const paragraphCue = estimate.cues[1];
     if (paragraphCue == null) throw new Error(`no paragraph cue in ${language}`);
     expect(paragraphCue.text).toBe("A bank owns loans.");

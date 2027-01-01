@@ -32,8 +32,8 @@ export function placeAt(pathname: string, root: string): Place {
  * nothing in the page writes them. Null: at 0:00. */
 export function startOf(search: string): Paragraph | null | undefined {
   const query = new URLSearchParams(search);
-  const chapterNumber = Number(query.get("chapterNumber"));
-  return chapterNumber > 0 ? { chapterNumber, number: Number(query.get("paragraph")) } : null;
+  const chapterNumber = Number(query.get("chapterNumber") ?? Number.NaN);
+  return chapterNumber >= 0 ? { chapterNumber, number: Number(query.get("paragraph")) } : null;
 }
 
 /** The URL of the page, in the history of the browser. */

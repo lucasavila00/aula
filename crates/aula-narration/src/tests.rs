@@ -119,20 +119,19 @@ fn place(line: u32) -> Value {
     json!({ "file": "video.ts", "line": line, "col": 1 })
 }
 
-/// A video with the title at line 1, the lexicon at line 2, and one chapter: its heading at line 3 and one paragraph, whose
-/// says start at line 5.
+/// A video whose title and lexicon are at line 2, with an intro at line 1 that is only the title, and one chapter: its heading
+/// at line 3 and one paragraph, whose says start at line 5.
 fn video(title: &str, lexicon: &[(&str, &str)], heading: &str, says: &[&str]) -> Value {
     let entries: Vec<_> =
         lexicon.iter().map(|(word, ipa)| json!({ "word": word, "ipa": ipa })).collect();
     let says: Vec<_> = says.iter().zip(5..).map(|(text, line)| say(line, text)).collect();
     json!({
-        "title": say(1, title),
         "lexicon": { "place": place(2), "entries": entries },
         "speakTitle": true,
         "speakHeadings": true,
         "paragraphPauseSeconds": 1.0,
         "sentencePauseSeconds": 0.5,
-        "chapters": [{
+        "chapters": [{ "place": place(1), "headingParts": parts(title), "paragraphs": [] }, {
             "place": place(3),
             "headingParts": parts(heading),
             "paragraphs": [{ "place": place(4), "says": says }],
@@ -509,7 +508,7 @@ fn a_sentence_over_the_limit_is_an_error_at_its_say() {
         let over = most.replace('.', &format!(" {more}."));
         let script = model.script(video(&over, &[], "A", &[most, &format!("Radio. {over}")]));
         let error = long(&start, &format!("{sounds} sounds and marks in 46"));
-        assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 1, &*error)]);
+        assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 2, &*error)]);
         assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*error)]);
         // The model has no place for so many capitals, so nobody counts their sounds.
         let capitals = [most.trim_end_matches('.'); 3].join(" ").to_uppercase();
@@ -538,7 +537,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
         ]
         .map(|text| (line, text.to_owned()))
     };
-    assert_eq!(messages(&script.texts[0]), wanted(1));
+    assert_eq!(messages(&script.texts[0]), wanted(2));
     assert_eq!(messages(&script.texts[1]), [wanted(3), wanted(6)].concat());
     let joined = en.script(video("Pipes", &[], "Pipes", &["It is 4|GB=ˈɡɪɡəˌbaɪts|."]));
     assert_eq!(
@@ -556,7 +555,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     );
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
     let message = "the title \"...\" has no spoken words";
-    assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
+    assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 2, message)]);
 }
 
 #[test]
@@ -610,7 +609,7 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         };
         errors.map(|(_, line, text)| ("say-unread", line, part(text).unwrap())).collect()
     };
-    assert_eq!(found(&script.texts[0]), [error(1, "24/7"), error(1, "[sic]")]);
+    assert_eq!(found(&script.texts[0]), [error(2, "24/7"), error(2, "[sic]")]);
     assert_eq!(
         found(&script.texts[1]),
         [

@@ -36,9 +36,9 @@ export const ENGLISH_CATALOG = {
   },
   waits: {
     video: "Loading the video…",
-    pictureTitleCard: "Loading the title card…",
+    pictureIntro: "Loading the intro…",
     pictureChapter: "Loading chapter {chapter}…",
-    soundTitleCard: "Preparing the sound of the title card…",
+    soundIntro: "Preparing the sound of the intro…",
     soundChapter: "Preparing the sound of chapter {chapter}…",
   },
   place: {
@@ -101,7 +101,7 @@ export const ENGLISH_CATALOG = {
     piano: "Piano (dB)",
     pad: "Pad (dB)",
     bass: "Bass (dB)",
-    titleCard: "Title card (dB)",
+    card: "Cards (dB)",
     duckTimes: "Duck times",
     hold: "Hold (s)",
     lead: "Lead (s)",

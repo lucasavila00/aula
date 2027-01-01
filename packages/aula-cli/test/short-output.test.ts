@@ -67,12 +67,12 @@ Pace: 120 words a minute (18 words in 9.0 s of narration)
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 
-Length: 13.5 s (title card 2.0 s)
+Length: 13.5 s (intro 2.0 s)
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
       stderr: "",
     });
-    // With a chapter as target, the timeline has only that chapter: no title card, no start and no length.
+    // With a chapter as target, the timeline has only that chapter: no intro, no start and no length.
     const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
     expect(chapter.stdout).toBe(
       timeline.stdout

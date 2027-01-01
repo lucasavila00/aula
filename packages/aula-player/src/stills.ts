@@ -27,7 +27,7 @@ export interface Stills {
   /** The painted stills, by `stillKey`. */
   painted: Readable<ReadonlyMap<string, StillImage>>;
   /** Paints the stills of the article `article` of the video `name`, whose figures have a `data-chapter` (0: the
-   * first after the title card) and a `data-paragraph`. It calls `ready` when each figure in the first view has its picture: at
+   * intro) and a `data-paragraph`. It calls `ready` when each figure in the first view has its picture: at
    * once when none is there. The function that it returns stops it. */
   article(article: HTMLElement, name: string, ready: () => void): () => void;
 }

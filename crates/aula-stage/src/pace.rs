@@ -32,13 +32,15 @@ impl Chapter {
             .collect()
     }
 
-    /// The render pass, at the end of the chapter: its pace. None for the title card and for
-    /// a narration that the narrator did not count. A card that nobody speaks is not in it: the pace starts at the first word.
+    /// The render pass, at the end of the chapter: its pace. None for a chapter with no paragraph (an intro that is only the
+    /// title) and for a narration that the narrator did not count. A card that nobody speaks is not in it, and the title of the video is
+    /// not in it: the pace starts at the first word after them.
     pub(crate) fn measure_pace(&self) -> Option<Pace> {
-        if self.is_title() {
+        if self.written.paragraphs.is_empty() {
             return None;
         }
-        let words = self.cues.iter().map(|c| c.spoken).sum::<Option<usize>>()?;
+        let title = usize::from(self.is_intro());
+        let words = self.cues.iter().skip(title).map(|c| c.spoken).sum::<Option<usize>>()?;
         let seconds = |frames: i64| self.clock.frame_seconds(frames);
         let total = self.chapter_frames + self.delay;
         // The frames of the waits before audio sample `sample` (and of a clip at it: its
@@ -63,7 +65,7 @@ impl Chapter {
         // word.
         let mut gaps: Vec<(i64, i64, Option<Location>)> = vec![];
         let (mut end, mut last) = (0, 0);
-        for k in (0..self.cues.len()).filter(|&k| self.cues[k].has_speech()) {
+        for k in (title..self.cues.len()).filter(|&k| self.cues[k].has_speech()) {
             gaps.push((end, speech_start(k).max(end), item(last)));
             (end, last) = (self.cues[k].end, k);
         }
@@ -73,8 +75,8 @@ impl Chapter {
         let mut silence = 0;
         let mut longest = None;
         let mut used = vec![false; self.waits.len()];
-        // The frames to the first word of a chapter whose card nobody speaks: they are no part of its pace.
-        let silent_card = self.cues.first().is_some_and(|cue| !cue.has_speech());
+        // The frames to the first word after the title, or after a card that nobody speaks: they are no part of its pace.
+        let no_card = self.is_intro() || self.cues.first().is_some_and(|cue| !cue.has_speech());
         let mut card = 0;
         for (n, (a, b, place)) in gaps.into_iter().enumerate() {
             let mut frames = self.frame_of(b) - self.frame_of(a);
@@ -84,7 +86,7 @@ impl Chapter {
                     *u = true;
                 }
             }
-            if silent_card && n == 0 {
+            if no_card && n == 0 {
                 card = frames;
                 continue;
             }
@@ -104,11 +106,11 @@ impl Chapter {
                 PaceStretch { seconds: seconds(w.frames), at, place: w.place.clone() },
             );
         }
-        // The picture changes at the chapter start (the card) and at each move start.
-        let changes: Vec<(i64, Option<Location>)> =
-            std::iter::once((0, self.written.place.clone()))
-                .chain(self.starts.iter().copied().zip(self.start_places.iter().cloned().map(Some)))
-                .collect();
+        // The picture changes at the chapter start (the card) and at each move start. The title is not in the pace.
+        let first = if self.is_intro() { (card, item(1)) } else { (0, item(0)) };
+        let changes: Vec<(i64, Option<Location>)> = std::iter::once(first)
+            .chain(self.starts.iter().copied().zip(self.start_places.iter().cloned().map(Some)))
+            .collect();
         let mut still = None;
         for (i, (start, place)) in changes.iter().enumerate() {
             let end = changes.get(i + 1).map_or(total, |c| c.0);

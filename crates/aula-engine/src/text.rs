@@ -11,15 +11,14 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_timing::ChapterText> {
     t.into_iter().map(chapter_text).collect()
 }
 
-/// The estimated narration of each chapter of a video, the title card first, from its written texts.
+/// The estimated narration of each chapter of a video, from the written texts `t` of its chapters, the intro first.
 pub(crate) fn estimate_narration(
-    title: &str,
     t: Vec<ChapterText>,
     options: narration::Options,
     language: NarrationLanguage,
 ) -> Vec<Narration> {
     let chapters = texts(t).iter().map(narration::Texts::written).collect();
-    narration::script(narration::Text::written(title), chapters, options)
+    narration::script(chapters, options)
         .iter()
         .map(|lines| narration_record(narration::estimate(lines, language)))
         .collect()

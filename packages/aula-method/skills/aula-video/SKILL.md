@@ -19,7 +19,7 @@ The look (the theme, the initial voice, the music and the title) is outside the 
 
 **The link of a video** (`linkId`, only for a project of aula-cloud): copy the one that `aula check` gives, and never write or change one yourself ([The link of a video](../../reference/cli.md#the-link-of-a-video)).
 
-**Layout of a new video**: write each chapter module and `thumbnail.ts` directly in the folder named by the `localId` of the video. Add the video to a playlist of the project's `aula.json` ([A video](../../reference/cli.md#a-video)). Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `file-names` for another name ([Project layout](../../reference/cli.md#project-layout)).
+**Layout of a new video**: write `intro.ts`, each chapter module and `thumbnail.ts` directly in the folder named by the `localId` of the video. Add the video to a playlist of the project's `aula.json` ([A video](../../reference/cli.md#a-video)). Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `file-names` for another name ([Project layout](../../reference/cli.md#project-layout)).
 
 Each step has one check, before the next step starts (refer to [Make each step](../../METHOD.md#make-each-step)). A failed check sends its findings back to the agent that did the step, and a finding goes to the step that it rejects (refer to [Checks and findings](../../METHOD.md#checks-and-findings)).
 

@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { photoScenes } from "../fixtures/photo.ts";
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -123,7 +123,7 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(tested, project, [read.value], 1),
+    narration: estimateNarration(tested, project, [textOf(project, 0), read.value], 1),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;

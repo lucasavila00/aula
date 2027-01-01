@@ -147,7 +147,7 @@ export function FeedbackByChapter({
       {chapters.map(([number, sentences]) => (
         <div key={number} className="flex flex-col gap-3 wrap-anywhere">
           <Text variant="secondary" size="sm" bold as="h3">
-            {`Chapter ${String(number)} · ${String(sentences[0]?.paragraph.title)}`}
+            {`${number === 0 ? "Intro" : `Chapter ${String(number)}`} · ${String(sentences[0]?.paragraph.title)}`}
           </Text>
           <Sentences capabilities={capabilities} {...list} sentences={sentences} underLost={false} />
         </div>

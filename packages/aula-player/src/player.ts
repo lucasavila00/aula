@@ -169,7 +169,7 @@ export interface View {
   working(working: boolean): void;
   /** Shows every chapter, each with its caption blocks, in order (the transcript). */
   transcript(chapters: readonly Transcribed[]): void;
-  /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
+  /** Shows the text of each paragraph of each chapter, by chapter index (the intro first,
    * with none), and the text of the video as Markdown: the article of the video (#1283). */
   article(paragraphs: readonly string[][], markdown: string): void;
   /** The video `name` is at `state`: the page names its voice in the Info dialog, and

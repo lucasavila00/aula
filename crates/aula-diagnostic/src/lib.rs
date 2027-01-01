@@ -139,7 +139,7 @@ pub struct Diagnostic {
     /// The primary place: the chapter line for chapter problems.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<Location>,
-    /// The number of the chapter that threw it; the title card is 0. `None`: no chapter threw it, or the reader has
+    /// The number of the chapter that threw it; the intro is 0. `None`: no chapter threw it, or the reader has
     /// the chapter already.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<u32>,
