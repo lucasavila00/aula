@@ -280,7 +280,8 @@ function ProjectShell({
  * that loaded gets it again. A frame that loaded also gets `takes` and `playlist`, and gets those of another `video` when the
  * page changes to it. When the player does not start, an error covers the frame until it does. */
 function VideoFrame({
-  capabilities, strings,
+  capabilities,
+  strings,
   title,
   src,
   video,
@@ -290,7 +291,8 @@ function VideoFrame({
   onNarrator,
   onView,
   onVideo,
-}: Omit<PlayerHeard, "onStarted"> & { readonly strings: CloudStrings;
+}: Omit<PlayerHeard, "onStarted"> & {
+  readonly strings: CloudStrings;
   capabilities: Capabilities<AppearanceCapability | TimerCapability>;
   title: string;
   src: string;
@@ -2164,6 +2166,7 @@ const nextOf = (playlist: VideoProps["playlist"]) => (playlist?.after.type === "
  * page then visits that video and keeps its frame. Each other visit gives a new frame, paused. */
 function PlayerPage({
   capabilities,
+  strings,
   video,
   bar,
   frame,
@@ -2171,18 +2174,18 @@ function PlayerPage({
   below,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability | TimerCapability>;
   /** What names the video: all around the frame starts again for another one. */
   readonly video: string;
   readonly bar: ReactNode;
-  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "video" | "onView" | "onVideo">;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "strings" | "video" | "onView" | "onVideo">;
   /** A person opened another video in the player. */
   readonly onVideo?: (() => void) | null | undefined;
   readonly below: ReactNode;
   /** The dialogs. */
   readonly children?: ReactNode | null | undefined;
 }) {
-  const strings = cloudStrings(bar.language);
   /** The URL that the frame loaded, and the videos that its player showed since then, the one of now last: each by the URL of
    * its own frame. */
   const [loaded, setLoaded] = useState({ src: frame.src, videos: [frame.src] });
@@ -2212,7 +2215,8 @@ function PlayerPage({
         <main className="grid min-h-0 flex-1">
           <VideoFrame
             key={src}
-            capabilities={capabilities} strings={strings}
+            capabilities={capabilities}
+            strings={strings}
             {...frame}
             src={src}
             video={same ? frame.src : null}
@@ -2299,6 +2303,7 @@ function Video({
   return (
     <PlayerPage
       capabilities={capabilities}
+      strings={strings}
       video={video.linkId}
       onVideo={() => {
         setAt(0);
@@ -2631,7 +2636,9 @@ function Version({
           />
         }
       >
-        {info != null && <InfoMenu strings={strings} name={fill(strings.draft.version, { number: version.number })} info={info} />}
+        {info != null && (
+          <InfoMenu strings={strings} name={fill(strings.draft.version, { number: version.number })} info={info} />
+        )}
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
@@ -2696,11 +2703,13 @@ function Watch({
     CloudInertiaCapability | ClipboardCapability | AppearanceCapability | TimerCapability
   >;
 }) {
+  const strings = cloudStrings(bar.language);
   const { title, description } = head;
   const { url } = usePage();
   return (
     <PlayerPage
       capabilities={capabilities}
+      strings={strings}
       video={url}
       bar={
         <>

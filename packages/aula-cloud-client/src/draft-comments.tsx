@@ -153,10 +153,12 @@ function placeBelow(strings: CloudStrings, comment: Comment, byChapter: boolean,
 
 /** The link to the comments that are not on the video of the page. */
 function OtherComments({
-  capabilities, strings,
+  capabilities,
+  strings,
   count,
   draft: { org, address, branch },
-}: { readonly strings: CloudStrings;
+}: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The number of the open ones. */
   readonly count: number;
@@ -283,7 +285,11 @@ export function DraftComments({
   const takesComment = state === "open" && !archived;
   const heading = below == null ? null : strings.comments.onDraft;
   return (
-    <section ref={list} aria-label={heading ?? strings.comments.comments} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
+    <section
+      ref={list}
+      aria-label={heading ?? strings.comments.comments}
+      className="flex max-w-[880px] flex-col gap-6 upto640:gap-4"
+    >
       <ListHead
         strings={strings}
         heading={heading}
@@ -317,7 +323,12 @@ export function DraftComments({
         )}
       </ListHead>
       {below != null && (
-        <OtherComments capabilities={capabilities} strings={strings} count={below.otherOpen} draft={{ org, address, branch }} />
+        <OtherComments
+          capabilities={capabilities}
+          strings={strings}
+          count={below.otherOpen}
+          draft={{ org, address, branch }}
+        />
       )}
       {shown.length === 0 ? (
         <EmptyList

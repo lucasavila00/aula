@@ -495,7 +495,11 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
     new: { title: "Comentar no rascunho", label: "Comentário" },
     answer: { title: "Responder a este comentário", label: "Resposta", action: "Responder" },
     close: { title: "Fechar este comentário", label: "Por que você o está fechando?", action: "Fechar comentário" },
-    open: { title: "Abrir este comentário de novo", label: "Por que você o está abrindo de novo?", action: "Abrir de novo" },
+    open: {
+      title: "Abrir este comentário de novo",
+      label: "Por que você o está abrindo de novo?",
+      action: "Abrir de novo",
+    },
   },
   video: {
     notStarted: "O vídeo não começou. Recarregue a página.",

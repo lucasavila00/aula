@@ -161,7 +161,9 @@ const countsLine = (
   states
     .filter((state) => countOf(state) > 0)
     .map((state, at) =>
-      at === 0 ? first(state) : withState(strings, state, countOf(state), countOf(state).toLocaleString(strings.language)),
+      at === 0
+        ? first(state)
+        : withState(strings, state, countOf(state), countOf(state).toLocaleString(strings.language)),
     )
     .join(", ");
 

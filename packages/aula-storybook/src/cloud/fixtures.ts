@@ -933,17 +933,27 @@ const versionRow = (one: PublishedVersion, draftName: string, changes: VersionRo
   changes,
 });
 const typicalVersions: VersionRow[] = [
-  versionRow(
-    version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
-    "Add the doubling example",
-    { added: 1, removed: 1, changed: 1, same: 2, project: false },
-  ),
-  versionRow(
-    version(3, "ben@acme.test", "2026-12-17T10:00:00Z"),
-    "Fix the voice of the formula",
-    { added: 1, removed: 1, changed: 0, same: 0, project: false },
-  ),
-  versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", { added: 1, removed: 0, changed: 0, same: 1, project: false }),
+  versionRow(version(4, "ana@acme.test", "2026-12-19T10:00:00Z"), "Add the doubling example", {
+    added: 1,
+    removed: 1,
+    changed: 1,
+    same: 2,
+    project: false,
+  }),
+  versionRow(version(3, "ben@acme.test", "2026-12-17T10:00:00Z"), "Fix the voice of the formula", {
+    added: 1,
+    removed: 1,
+    changed: 0,
+    same: 0,
+    project: false,
+  }),
+  versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", {
+    added: 1,
+    removed: 0,
+    changed: 0,
+    same: 1,
+    project: false,
+  }),
   versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", null),
 ];
 export const historyEmpty: HistoryProps = {

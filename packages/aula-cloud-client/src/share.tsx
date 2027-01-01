@@ -42,7 +42,11 @@ export function ShareButton({
             </span>
           </LayerDialog.Description>
           <LayerDialog.Body>
-            <ClipboardText className="contain-inline-size" text={share.link} labels={{ copyAction: strings.video.copyLink }} />
+            <ClipboardText
+              className="contain-inline-size"
+              text={share.link}
+              labels={{ copyAction: strings.video.copyLink }}
+            />
             {share.embed != null && (
               <>
                 <p className="mt-4 mb-2 text-kumo-subtle">{strings.video.onAnotherSite}</p>

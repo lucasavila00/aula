@@ -73,7 +73,11 @@ interface Marking {
 }
 
 /** The email of a person: what is before the @ is strong. A long one is cut at its end. */
-function Name({ strings, said: { person, platform }, words }: Marking & { readonly strings: CloudStrings; readonly said: FeedbackText }) {
+function Name({
+  strings,
+  said: { person, platform },
+  words,
+}: Marking & { readonly strings: CloudStrings; readonly said: FeedbackText }) {
   const at = person.lastIndexOf("@");
   return (
     <span className="flex max-w-full min-w-0 items-center gap-2">
@@ -135,10 +139,12 @@ const EVENT = {
   publish: { Icon: RocketLaunchIcon, colour: "bg-kumo-success-tint text-kumo-success" },
 } as const;
 
-function EventStep({ strings,
+function EventStep({
+  strings,
   did,
   children,
-}: { readonly strings: CloudStrings;
+}: {
+  readonly strings: CloudStrings;
   readonly did: keyof typeof EVENT;
   readonly children?: ReactNode | null | undefined;
 }) {

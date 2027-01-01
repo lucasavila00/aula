@@ -148,7 +148,12 @@ export function VideoIssues({
   return (
     <section aria-label={strings.issues.issues}>
       <div className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-        <ListHead strings={strings} heading={strings.issues.issues} search={list.search} choice={list.choiceWith(open.length)}>
+        <ListHead
+          strings={strings}
+          heading={strings.issues.issues}
+          search={list.search}
+          choice={list.choiceWith(open.length)}
+        >
           {video.way.button}
         </ListHead>
         {list.closed != null ? (
@@ -229,7 +234,9 @@ function draftSentence({ feedback }: CloudStrings, { paragraph, says }: DraftIss
       after: { name: feedback.draft, spans: says.after },
     };
   }
-  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: feedback.draft } : { kind: "says", text: paragraph };
+  return says?.kind === "gone"
+    ? { kind: "gone", text: paragraph, by: feedback.draft }
+    : { kind: "says", text: paragraph };
 }
 
 /** The place of the sentence in the draft. Null: the draft does not have it, or it is not known. */

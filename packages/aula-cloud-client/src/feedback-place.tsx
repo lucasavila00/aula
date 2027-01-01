@@ -89,10 +89,12 @@ export function GoTo({
 }
 
 function VideoName({
-  capabilities, strings,
+  capabilities,
+  strings,
   words,
   video: { title, seconds, href },
-}: Marking & { readonly strings: CloudStrings;
+}: Marking & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly video: FeedbackVideo;
 }) {

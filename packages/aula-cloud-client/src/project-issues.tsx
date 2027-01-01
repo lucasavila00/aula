@@ -107,11 +107,7 @@ export function ProjectIssues({
           strings={strings}
           search={search}
           title={strings.issues.none[view]}
-          description={
-            view === "closed" || archived
-              ? null
-              : strings.issues.writeInVideo
-          }
+          description={view === "closed" || archived ? null : strings.issues.writeInVideo}
         />
       ) : (
         <FeedbackList

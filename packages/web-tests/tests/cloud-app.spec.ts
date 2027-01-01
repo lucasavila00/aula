@@ -2445,7 +2445,11 @@ test("the bar gives the full name of a project and of a draft that it cuts", asy
     { version: "1.0.0", visits: [] },
     {
       "/acme/one": withUp({ project, href: "/acme", level: null }),
-      "/acme/two": withUp({ project, href: "/acme", level: { of: { kind: "draft", name: draft }, href: "/acme/draft" } }),
+      "/acme/two": withUp({
+        project,
+        href: "/acme",
+        level: { of: { kind: "draft", name: draft }, href: "/acme/draft" },
+      }),
     },
     () => true,
   );
