@@ -11,6 +11,8 @@ export function fakeSound(heard: (message: FromOutput) => void): {
   send: (message: ToOutput) => void;
   /** The next `count` samples of the output. */
   render: (count: number) => Float32Array;
+  /** The page gets an event of the time of the element, when the sound plays. */
+  time: () => void;
 } {
   let pieces: SoundPiece[] = [];
   let [generation, limit, id, at, frame] = [0, 0, 0, 0, 0];
@@ -66,6 +68,9 @@ export function fakeSound(heard: (message: FromOutput) => void): {
         frame++;
       }
       return block;
+    },
+    time: () => {
+      if (moving) heard({ kind: "moved", id });
     },
   };
 }
