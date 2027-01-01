@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "0987949b6aa8bf8ecad0383ae16fc6a52fa99d86",
+  "package": "f61c74bf3b4130bcba225519c8fdecda2e70bcce",
   "places": [
     {
       "file": "src/facts.rs",
@@ -29,6 +29,27 @@
       "code": "    pub fn problems(&self) -> impl Iterator<Item = &Diagnostic> {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
       "reason": "This export gives out the slide-empty diagnostic, which is a rule of style from @beff/aula-method, and What it refuses says a problem of this crate is only a chapter that cannot run as it is written."
+    },
+    {
+      "file": "src/ambient_motion.rs",
+      "line": 97,
+      "code": "pub const EASE: [f64; 4] = [0.37, 0.0, 0.63, 1.0];",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Outside this crate only tests name this constant (the test module of aula-scene imports it to make keys), and it is not behind test-support; the production sampler reads the ease from each key instead."
+    },
+    {
+      "file": "src/chapter.rs",
+      "line": 245,
+      "code": "pub const STEPS: i64 = 4;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "No code of another crate uses this constant; only an intra-doc link of aula-scene mentions it, so it is an implementation detail of the chapter clock that the crate gives to others as an export."
+    },
+    {
+      "file": "src/ambient_motion.rs",
+      "line": 148,
+      "code": "pub struct Key {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "This public type is the ambient motion key of a chapter, and aula-scene defines AmbientMotionKey for the same keys, so two packages have a type for one thing."
     }
   ]
 }

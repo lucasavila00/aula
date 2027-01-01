@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "aeaa9423753a570365f6c9d652bff96cae5ad20e",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "76bfd9c1a1739693d988b575c32bbcf48a016644",
   "places": [
     {
       "file": "src/tex-mathjax.ts",
@@ -15,6 +15,41 @@
       "code": "  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, ipa: reading.ipa }] : []));",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
       "reason": "lexiconEntries silently leaves out an author's reading with the wrong shape; videoText uses that filtered list without reporting the omission, so the narrator can receive a lexicon different from the one the author wrote unless a separate badReadings check is run."
+    },
+    {
+      "file": "src/tex-mathjax.ts",
+      "line": 307,
+      "code": "  const pieces = s.split(/(?<!\\\\)\\$/);",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The regex decides whether a `$` is escaped by looking only at the single character before it, so author LaTeX like `\\\\$` (a line break followed by math) is silently read as a literal dollar instead of being refused."
+    },
+    {
+      "file": "src/tex-mathjax.ts",
+      "line": 202,
+      "code": "    const i = part ?? last;",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "A glyph that has no own part class is put in the last part seen, guessing from surrounding MathJax structure which author part owns it instead of reporting the unclear part."
+    },
+    {
+      "file": "src/tex-mathjax.ts",
+      "line": 228,
+      "code": "    const own = /\\baula-(\\d+)\\b/.exec(attribute(node, \"class\") ?? \"\");",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A regex on the CSS class decides the author's part index, so an author-written `\\class{aula-2}` or any unmatched wrapper silently inherits a part instead of being refused."
+    },
+    {
+      "file": "src/tex-mathjax.ts",
+      "line": 204,
+      "code": "    parts[i]?.push({ d, transform: at });",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The optional chaining silently drops a glyph when the chosen part index is outside `count`, so part of the author's formula disappears without an error."
+    },
+    {
+      "file": "src/host.ts",
+      "line": 118,
+      "code": "        return isPoint(value) ? value : undefined;",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "`valueOf` accepts any pair of numbers as a field vector, then a pair with a non-finite number is turned into `undefined` with no error, silently changing the value the author's field function returned."
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
   "package": "6c81e046301e5f43ea9aa9abbac2ddb03deb58ab",
   "places": [
     {
@@ -57,6 +57,41 @@
       "code": "    let text = regex(&DASH, r\"\\s+[-–—]+\\s+|\\s*(?:–|—|--)\\s*\").replace_all(&text, \" — \");",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
       "reason": "Spaced hyphens, en dashes, em dashes and double hyphens are all silently changed into one em dash form, so the author's written mark is not preserved and no note is given."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 117,
+      "code": "    let text = regex(&QUOTED, quoted).replace_all(&text, \"\\\"$1\\\"\");",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A regex with lookarounds uses the adjacent characters to decide whether an apostrophe opens or closes a quotation, then rewrites the author's marks without showing the choice."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 172,
+      "code": "    parts.collect::<Vec<_>>().join(\" \")",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It rewrites the author's given word by dropping non-readable characters and joining remaining parts with spaces without reporting that change to the author."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 220,
+      "code": "    marks.retain(|c| c != '-' && is_mark(language, c));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "It silently deletes every character of a marks-only text that is not a mark of the language, along with the hyphen, changing what the author wrote."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 667,
+      "code": "        let small = if capitals(word) { word.to_string() } else { word.to_lowercase() };",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It uses a capitals pattern to decide whether a word's case is significant and lowercases other words before looking up their reading, choosing a reading by case pattern."
+    },
+    {
+      "file": "src/neural.rs",
+      "line": 789,
+      "code": "                    if score > top || std::ptr::eq(one, &choice.readings[0]) {",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "Among several pronunciations of a word from the list it chooses the one with the highest model score around the word, a probabilistic context choice instead of an error."
     }
   ]
 }

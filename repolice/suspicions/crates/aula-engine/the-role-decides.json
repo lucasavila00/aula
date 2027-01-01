@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "041f1b0276632f8145ac078120d22ca39278720a",
+  "package": "33fc7bcf66e08ef3e905e4bec377d35f67b71550",
   "places": [
     {
       "file": "wit/engine.wit",
@@ -99,6 +99,48 @@
       "code": "  record scene-layer { start: f64, stop: f64, %flags: u32, segments: list<scene-segment> }",
       "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
       "reason": "This exported record is the result type of the test-only read-scene export and only tests read its layers. No product code uses it, and it is not behind a test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1492,
+      "code": "  read-scene: func(scene: list<u8>) -> result<list<scene-layer>, diagnostic>;",
+      "rule": "An export that only tests use.",
+      "reason": "The production component interface exports `read-scene`, and its callers are only tests of the TypeScript packages; it is not behind a test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1497,
+      "code": "  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;",
+      "rule": "An export that only tests use.",
+      "reason": "The interface exports `estimate-narration` for the tests of the TypeScript packages and nothing in production calls it; it is not behind a test feature or test entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1356,
+      "code": "    traced: static func(background: color) -> result<chapter-handle, diagnostic>;",
+      "rule": "An export that only tests use.",
+      "reason": "The `traced` entry point exists only for the frame leaves that tests compare; production chapter runs use `scene` instead, and no test-only feature or entry guards it."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1464,
+      "code": "    trace: func() -> string;",
+      "rule": "An export that only tests use.",
+      "reason": "The `trace` result is read only by the test-only tracing path of `@beff/aula`, and not by production code; it is not behind a test feature or entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1351,
+      "code": "    render: static func(narration: narration, background: color, chapter: u32, count: u32, oracle: bool) -> result<chapter-handle, diagnostic>;",
+      "rule": "An export that only tests use.",
+      "reason": "The production `render` export takes an `oracle` argument that exposes a recording mode only the frame-comparison tests use, without a test-only feature or entry."
+    },
+    {
+      "file": "wit/engine.wit",
+      "line": 1520,
+      "code": "  ends-sentence: func(text: string) -> bool;",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The interface gives the sentence-ending rule that crate `aula-script` already owns and its implementation directly calls `aula_script::sentences::ends_sentence`."
     }
   ]
 }

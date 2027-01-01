@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "6c62973ff2511781af979ae9cfd5262edf60978a",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "cc60cf7fc9c6b128cf94e51d217a41f9b0e9904e",
   "places": [
     {
       "file": "src/colors.ts",
@@ -113,6 +113,20 @@
       "code": "    wrong(\"Graph\", `the \"${layout}\" layout is not available`, \"use another layout or give the positions\");",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
       "reason": "The error for an unknown layout name does not list the layout names the author can write."
+    },
+    {
+      "file": "src/video.ts",
+      "line": 212,
+      "code": "    const guess = near === \"\" ? \"\" : `; did you mean ${JSON.stringify(near)}?`;",
+      "rule": "- Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "This uses the list of rule ids and an edit-distance score in nearest() to guess which rule id the author meant and prints that guess as \"did you mean\", instead of only reporting the unknown id and the forms the author can write."
+    },
+    {
+      "file": "src/engine.ts",
+      "line": 2998,
+      "code": "  const slice = /^\\[(-?\\d*):(-?\\d*)\\]$/.exec(key);",
+      "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
+      "reason": "A t2c, t2s, t2w or t2g key that matches the bracket pattern is silently taken as a text slice, so a key that was written as the literal substring \"[1:2]\" can be read with the other meaning without an error."
     }
   ]
 }

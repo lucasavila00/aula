@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "3be0d995fc08facf7377f7eaa2a0e333c35b25cd",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "c0e15e6c8db4b5d89501964887adbc13e865e9b5",
   "places": [
     {
       "file": "src/rules/method.ts",
@@ -22,6 +22,34 @@
       "code": "            if (!unlit || wordsOf(content).length < 4 || !spoken.includes(wordsOf(content))) continue;",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
       "reason": "It normalizes the on-screen text and matches its words inside the narration with a pattern to infer whether the narrator says that text, guessing the correspondence between the author's written text and spoken words."
+    },
+    {
+      "file": "src/rules/method.ts",
+      "line": 39,
+      "code": "        if (isPath(source) && !chapter.exists(source))",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "This uses the character pattern of isPath to decide that the source is a path and then checks it as a file, instead of asking the author whether the text is a path or free text."
+    },
+    {
+      "file": "src/rules/method.ts",
+      "line": 40,
+      "code": "          report({ message: `${JSON.stringify(source)}: this path is not a file: correct the path or add the file` });",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error states that the source is a path and only offers correcting or adding a path, without saying the path/free-text choice was unclear or giving the forms the author can write."
+    },
+    {
+      "file": "src/rules/method.ts",
+      "line": 11,
+      "code": "  return { mechanism, sources: typeof sources === \"string\" ? [sources] : (sources ?? []) };",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A string source is silently converted to a one-element array and missing sources become an empty list, completing the author's notes without reporting it."
+    },
+    {
+      "file": "src/rules/light.ts",
+      "line": 31,
+      "code": "        for (const t of stage.texts.filter(seen)) texts.set(t.content, t.lit || texts.get(t.content) === true);",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When two texts with equal content differ in whether one is lit, the code keeps the lit state and hides that choice from the author."
     }
   ]
 }

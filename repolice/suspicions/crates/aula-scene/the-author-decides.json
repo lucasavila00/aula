@@ -1,5 +1,27 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
   "package": "a8860a2f5b65682dc5dc940fc302fa62a88082b8",
-  "places": []
+  "places": [
+    {
+      "file": "src/texture/source.rs",
+      "line": 34,
+      "code": "        let tree = svg::parse(bytes).map_err(|e| format!(\"the SVG file {e}\"))?;",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "Any file whose bytes match none of the four raster signatures is treated as an SVG, so an unknown picture format is reported as an SVG parse error instead of saying that the format is not clear and naming the picture forms that aula takes."
+    },
+    {
+      "file": "src/texture/source.rs",
+      "line": 132,
+      "code": "        .read_next_frame()",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A GIF with several frames is read with only its first frame: the later frames are dropped and no error or warning tells the author that the animation they gave is changed."
+    },
+    {
+      "file": "src/record.rs",
+      "line": 694,
+      "code": "                if !self.on_stage.insert(id) {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "When the author puts the same object on the stage twice, the walk keeps only its first place and silently skips the other draw, without an error or warning."
+    }
+  ]
 }

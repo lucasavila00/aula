@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "35778e5f8cac003d228b946c569ef51ccd62e298",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "da564b74b5866bc819e776e06140130d6d63fca0",
   "places": [
     {
       "file": "src/gender.rs",
@@ -137,28 +137,28 @@
     },
     {
       "file": "src/lib.rs",
-      "line": 384,
+      "line": 392,
       "code": "    let rank = |one: &Answer| (one.length, one.words.is_ok(), one.name != WORDS);",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
       "reason": "The tie-breaker ranks two answers of equal length and prefers a read answer over a refusal, a score that silently chooses one interpretation."
     },
     {
       "file": "src/lib.rs",
-      "line": 409,
+      "line": 417,
       "code": "        '\"' => count(\"\\\"\").is_multiple_of(2),",
       "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
       "reason": "The parity of nearby double quotes is used as a heuristic to decide whether a quote mark after a digit is an inch mark or a closing quote, choosing a meaning instead of refusing."
     },
     {
       "file": "src/lib.rs",
-      "line": 410,
+      "line": 418,
       "code": "        '”' => count(\"“\") <= count(\"”\"),",
       "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
       "reason": "The counts of nearby curly quotes are compared as a heuristic to decide whether a quote mark after a digit is an inch mark or a closing quote."
     },
     {
       "file": "src/lib.rs",
-      "line": 411,
+      "line": 419,
       "code": "        _ => count(\"‘\") == 0 && !found.lead.contains('\\''),",
       "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
       "reason": "The count of single curly quotes is used as a heuristic to decide whether a quote mark after a digit is an inch mark or a closing quote."
@@ -281,6 +281,41 @@
       "code": "    UNSPOKEN_HYPHEN: \"a hyphen between spaces is a pause or a minus\", [r#\"write \"—\" for a pause\"#, r#\"write \"—\" for a pause\"#, r#\"write \"—\" for a pause\"#];",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
       "reason": "The UNSPOKEN_HYPHEN error names a pause or a minus, but the fix gives only a form for a pause and not for a minus."
+    },
+    {
+      "file": "src/gender.rs",
+      "line": 31,
+      "code": "    fits.max_by_key(|(end, _)| end.len())",
+      "rule": "A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.",
+      "reason": "When a noun is not in the gender list, the code picks its gender from the longest matching word ending instead of giving an error. It therefore chooses a gender that the list did not confirm."
+    },
+    {
+      "file": "src/marks.rs",
+      "line": 90,
+      "code": "                || first.is_uppercase() && facts.titles.iter().any(is)",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "A title abbreviation is read as a title only when the next word starts with an uppercase letter, so the next word's capital decides whether the text is a title or an ordinary word."
+    },
+    {
+      "file": "src/maths.rs",
+      "line": 163,
+      "code": "    (2..4).contains(&letters.len())",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "The length of a run of lowercase letters decides whether it is treated as a product of letters or as a word, so a pattern of letter count determines the reading."
+    },
+    {
+      "file": "src/forms.rs",
+      "line": 1151,
+      "code": "        let name = plain(found.next()).starts_with(char::is_uppercase);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A title abbreviation is recognised as a title only if the next word starts with an uppercase letter, so the next word's case and the list of titles decide its meaning."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 392,
+      "code": "    let rank = |one: &Answer| (one.length, one.words.is_ok(), one.name != WORDS);",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When two forms of the same length match, a successful reading is ranked above a refusal, so the code silently takes the read meaning and hides the other meaning from the author."
     }
   ]
 }

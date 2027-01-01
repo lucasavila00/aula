@@ -1,6 +1,6 @@
 {
-  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "971d0a258752608af2ff9f6ef18a5808783c244f",
+  "rule": "ac8620a422cc2e32834ad7b517bf5d9bf606f234",
+  "package": "fc141007a67b0816c9a3b358997cec5cd7916825",
   "places": [
     {
       "file": "src/text.rs",
@@ -29,6 +29,20 @@
       "code": "        .map(|v| scene.frame(clock.sample(v) - start.sample).clamp(0, last))",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
       "reason": "An out-of-range scene frame is silently clamped into the scene's frame range instead of reporting that the time lies outside the scene."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 54,
+      "code": "    let after = rest[close..].strip_prefix(\"](/\")?;",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "A malformed inline form after `[word](` makes this return None instead of reporting an error, so the parser silently chooses to treat the author's text as plain words."
+    },
+    {
+      "file": "src/text.rs",
+      "line": 57,
+      "code": "    after[end + 1..].starts_with(')').then_some(form)",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When the closing `)` is missing or another character follows the sounds, the form is silently rejected and the author is never told that the inline form was not recognized."
     }
   ]
 }
