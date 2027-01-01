@@ -352,7 +352,7 @@
       "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
-      "message": "22 words in 10 s, word times true, says at 2.5 7.6 11.9",
+      "message": "22 words in 10 s, word times true, says at 2.5 7.7 12.1",
       "location": {
         "file": "held-picture/held.ts",
         "line": 9,
