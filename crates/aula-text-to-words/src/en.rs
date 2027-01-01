@@ -164,14 +164,22 @@ pub(crate) const FACTS: Facts = Facts {
     areas: ["square", "cubic"],
     times: ["time", "times"],
     function_words: "a am an and are as at be but by do for from go he if in is it me my no of on or so the to up us was we \
-            were with that which who when until before after",
+            were with that which who when until before after about above across again against ago all along also although always \
+            among another any anyone anything apart around away back because been being below beneath beside between beyond both \
+            can cannot could did does down during each either else enough even ever every everyone everything except faster few \
+            fewer had has have he her here him his how however inside instead into itself just large larger less many may means \
+            might more most much must near neither never next nor not nothing now off often once only other our out outside over \
+            own past per perhaps please rather same shall she should since slower some something soon still such than their them \
+            then there these they this those though through thus till today together tomorrow tonight too toward towards under \
+            unless unlike up upon very via well what whatever where whereas whether while whose why will within without would \
+            yesterday yet you your",
     plurals: "people children men women feet mice data bacteria",
     gender: GenderFacts {
         named: "",
         feminine: "",
         masculine: "",
         adjectives: "",
-        before_year: "a A the The In Since since year",
+        before_year: "in since until till during before after between year years circa",
         counts: "",
         stressed: "",
         nouns: "",

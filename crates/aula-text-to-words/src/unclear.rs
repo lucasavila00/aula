@@ -3,7 +3,8 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::forms::{self, Found};
+use crate::facts::Facts;
+use crate::forms;
 
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,12 +26,12 @@ pub enum Why {
 pub(crate) enum No {
     /// The text is not the form of this row.
     OtherForm,
-    /// It is the form of this row, and it has a reading that the row cannot write.
+    /// It is the form of this row, and its one reading is not written.
     Refused(Refusal),
 }
 
 /// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,
     pub(crate) fix: [&'static str; 3],
@@ -162,6 +163,8 @@ refusals! {
         [r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#];
+    PAIR: "a comma between two digits in brackets is a decimal or a pair",
+        [r#"write the words"#, r#"write "2 e 2" for a pair, or the words of the decimal"#, r#"write "2 y 2" for a pair, or the words of the decimal"#];
     SHORT_WORD: "its point belongs to the short word, or it also ends the sentence",
         ["write the full word", "write the full word", "write the full word"];
 }
@@ -172,7 +175,7 @@ pub(crate) struct Refused {
     pub(crate) languages: &'static [Language],
     pub(crate) refusal: Refusal,
     /// What to write for this text, in place of the fix of `refusal`.
-    pub(crate) write: fn(&Found<'_>) -> Option<String>,
+    pub(crate) write: fn(&str, &Facts) -> Option<String>,
     /// Some written examples, with spaces between them when they are one word.
     #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) example: &'static str,
@@ -186,11 +189,11 @@ const fn refused(
     refusal: Refusal,
     example: &'static str,
 ) -> Refused {
-    Refused { pattern, languages, refusal, write: |_| None, example }
+    Refused { pattern, languages, refusal, write: |_, _| None, example }
 }
 
 impl Refused {
-    const fn write(self, write: fn(&Found<'_>) -> Option<String>) -> Refused {
+    const fn write(self, write: fn(&str, &Facts) -> Option<String>) -> Refused {
         Refused { write, ..self }
     }
 }
@@ -209,6 +212,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
     refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
+    refused(r"{MONEY} ?{N}(?: ?{SCALE})?(?: de)? {MONEY_NAME}", ALL, TWICE, "€20 euro"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),

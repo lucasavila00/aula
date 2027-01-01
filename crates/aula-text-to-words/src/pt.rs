@@ -195,11 +195,11 @@ pub(crate) const FACTS: Facts = Facts {
         nouns: include_str!("nouns-pt.txt"),
         endings: [
             (
-                "istas ores antes entes ais éis óis ões ismos ista ismo or ante ente al el ol ão os o",
+                "ores antes entes ais éis óis ões ismos ismo or ante ente al el ol ão os o",
                 Some(Masculine),
             ),
             ("ções sões stões dades tudes gens ção são stão dade tude gem as a", Some(Feminine)),
-            ("mos mas ma", None),
+            ("istas ista mos mas ma", None),
         ],
     },
 };

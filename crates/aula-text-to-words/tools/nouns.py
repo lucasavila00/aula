@@ -15,10 +15,14 @@ The sources are both CC0, see NOTICE:
 - which nouns are common, and with which article: the sentences of Common Voice
 
 `OWN` is our own list: singular nouns that lessons count or measure, and the gender that people use when Wikidata has
-two ("a cor", not "o cor"). A noun for persons is masculine, as for a group of men and women ("duzentos atletas").
+two ("a cor", not "o cor").
 
-Its `?` has only a noun that is usual in both genders with two different meanings, and that people count in both: "o caixa"
-(the machine) and "a caixa" (the box). When one of the two is rare, the noun has the usual gender ("a praça").
+Its `?` has two kinds of nouns:
+
+- One noun for a man and a woman: "duzentos atletas" and "duzentas atletas" are both right. Wikidata and the endings of
+  `PERSON` have more of them.
+- A noun that is usual in both genders with two different meanings, and that people count in both: "o caixa" (the machine)
+  and "a caixa" (the box). When one of the two is rare, the noun has the usual gender ("a praça").
 
 `src/gender.rs` refuses a noun in `?`, and a noun that is in no list and has no clear ending.
 """
@@ -46,18 +50,18 @@ THIRD_PERSON = {"es": "; wikibase:grammaticalFeature wd:Q51929074", "pt": ""}
 
 # The gender that an ending gives, the first one that fits. `src/gender.rs` has the same table, and a test compares them.
 ENDINGS = {
-    "es": {"M": "istas ores ajes antes entes ales eles iles oles ones anes ismos ista ismo aje or ante ente al el il ol ón án os o",
+    "es": {"M": "ores ajes antes entes ales eles iles oles ones anes ismos ismo aje or ante ente al el il ol ón án os o",
            "F": "ciones siones dades tades tudes umbres ción sión dad tad tud umbre as a",
-           "?": "mos mas ma"},
-    "pt": {"M": "istas ores antes entes ais éis óis ões ismos ista ismo or ante ente al el ol ão os o",
+           "?": "istas ista mos mas ma"},
+    "pt": {"M": "ores antes entes ais éis óis ões ismos ismo or ante ente al el ol ão os o",
            "F": "ções sões stões dades tudes gens ção são stão dade tude gem as a",
-           "?": "mos mas ma"},
+           "?": "istas ista mos mas ma"},
 }
 
 # No noun is an exception of these endings, and some entries of Wikidata are wrong.
 CERTAIN = "(ción|ciones|sión|siones|dad|dades|tud|tudes|ção|ções|dade)$"
 
-# A person, also for a word with a second lexeme for a thing or a woman.
+# A person, also when Wikidata has one gender.
 PERSON = "(nauta|peuta|glota|crata|[aeiouó]pata)s?$"
 
 ARTICLES = {
@@ -69,50 +73,44 @@ ARTICLES = {
 OWN = {
     "es": {
         "M": """
-            abdomen abogado aborigen abrelatas abril abuelo accidente aceite adverbio aeropuerto afán
-            aguacate ajedrez ajo ajuste alacrán alambre albornoz alcalde alcance alcohol aldehído alfiler
-            alférez alicate alquiler altar alumno animal antifaz antípoda análisis anís aprendizaje arancel
-            arnés array arrecife arroz arsenal as ataque atleta atril autobús autodidacta automóvil autor
-            avance avión azote azteca baile balance balón bar barril barón bebé belga bigote billar billete
-            billón bisturí bit bloque blíster bol boletín bolígrafo borde bosque bote botón brazo broche
-            brote buey bug bumerán buque burdel bus byte caballo cabecilla cable café caimán cajón calcetín
-            callejón camarada camión camote campeón campus canal cantón capitán capítulo caracol caradura
-            carrusel cartel cartón carácter cascabel casete cauce cañón celta celular centavo centinela
-            cereal champú chef cheque chip chiste chocolate choque chófer cincel cine cinturón ciprés cisne
-            clan clavel clavo clic cliente clima club cluster clúster coche cofre cojín colchón colega
-            colibrí collar combate comité commit compadre compás conde consumo continente contraste control
-            convoy corazón corcel coronel corte cosmos coste crimen cristal cromosoma cruce cráter cuaderno
-            cuadrado cuadro cuartel cuate cubo cumpleaños cáncer césped círculo cóctel cómic dado danés
-            debate decimal dedo delfín delta derroche desastre desfile detalle diagrama diente dilema dique
-            disco disfraz disparate divisor doctor dolmen dosel dragón drama driver duque dátil día dólar
-            eclipse eje electrón elote email embalse emblema empate enlace escalón escolta escote escriba
-            español espejo espía espíritu esquema esquí estanque estrés estándar euro examen exegeta fan
-            fantasma farol ferrocarril festín fiel filete filme fin flan foniatra fotón francés frijol
-            funeral fusil futbolista fósil gabán garaje gas gato gen geriatra germen gigabyte gol golf golpe
-            gorrión grado grafeno grafo gramo granuja guardabosques guardaespaldas guion guión haz hermano
-            hijo himen hincha hogar holograma hombre hospital hotel hueso huevo huracán huésped idioma iglú
-            imán indígena informe ingeniero inglés inmueble interés ion israelita ión jabalí jabón jamón
-            japonés jardín jefe jersey joven jueves juez jugador juguete karateca kilo kilobyte kilogramo
-            kilómetro kiosco lado ladrón laurel lavaplatos lector lema león libro limón lince link litro log
-            lote lugar lunes lápiz láser líder límite líquen maestresala maestro maletín mamut manantial
-            maniquí mantel mapa mar margen marqués martes martillo maíz megabyte melocotón melón mensaje
-            menú mes metal metro microbús microondas millón mineral minuto misil miércoles monarca monte
-            montón moscovita mueble máster máximo médico móvil múltiplo músculo neutrón nivel niño noble
-            nombre norte numismata néctar nómade oasis ojo orangután origen padre padrón paisaje pan panal
-            panel pantalón papel papá paquete par paracaídas paraguas parque pastel patrón pavo peaje peatón
-            pedal pentagrama pepino perfil perfume perro pesar peso pez pie pilar pincel plan planeta
-            plantel plato poema polen policía polinomio pollo porcentaje portal portugués post poste postre
-            pote primo problema profesor programa pronombre protón proyectil psicópata pueblo puente pulmón
-            punto puré párrafo píxel póster quark quilate quiosco radar rascacielos rasta ratón rebote
-            recluta refrán rehén remate reproche reptil rescate resumen rey riel rincón ritmo riñón roble
-            rol romance rubí récord régimen sable salón saque sastre satélite sauce script segundo sensor
-            servidor show sillín sillón sinvergüenza sistema slide smartphone sobrenombre sofá sol sultán
-            sur síntoma tabú talle taller talón tanque tarambana telegrama tema teorema terabyte textil
-            ticket tigre timbre tobogán token tomate tonel tope tornillo tour traje tramo transporte tranvía
-            traste tren tribunal trillón triángulo trote tráiler trámite tweet té técnico tío títere túnel
-            uniforme valle varón vaso verbo verso viaje video vidrio vientre viernes vietnamita vigía violín
-            virus volcán volumen váter vértice zapato álbum ángel ángulo árbol átomo éster ítem ómnibus
-            órgano""",
+            abdomen abogado abrelatas abril abuelo accidente aceite adverbio aeropuerto afán aguacate ajedrez
+            ajo ajuste alacrán alambre albornoz alcalde alcance alcohol aldehído alfiler alicate alquiler altar
+            alumno animal antifaz análisis anís aprendizaje arancel arnés array arrecife arroz arsenal as ataque
+            atril autobús automóvil autor avance avión azote baile balance balón bar barril barón bigote billar
+            billete billón bisturí bit bloque blíster bol boletín bolígrafo borde bosque bote botón brazo broche
+            brote buey bug bumerán buque burdel bus byte caballo cable café caimán cajón calcetín callejón
+            camarada camión camote campeón campus canal cantón capitán capítulo caracol carrusel cartel cartón
+            carácter cascabel casete cauce cañón celular centavo cereal champú cheque chip chiste chocolate
+            choque chófer cincel cine cinturón ciprés cisne clan clavel clavo clic cliente clima club cluster
+            clúster coche cofre cojín colchón colibrí collar combate comité commit compadre compás conde consumo
+            continente contraste control convoy corazón corcel corte cosmos coste crimen cristal cromosoma cruce
+            cráter cuaderno cuadrado cuadro cuartel cubo cumpleaños cáncer césped círculo cóctel cómic dado
+            danés debate decimal dedo delfín delta derroche desastre desfile detalle diagrama diente dilema
+            dique disco disfraz disparate divisor doctor dolmen dosel dragón drama driver duque dátil día dólar
+            eclipse eje electrón elote email embalse emblema empate enlace escalón escote español espejo
+            espíritu esquema esquí estanque estrés estándar euro examen fantasma farol ferrocarril festín fiel
+            filete filme fin flan fotón francés frijol funeral fusil fósil gabán garaje gas gato gen germen
+            gigabyte gol golf golpe gorrión grado grafeno grafo gramo guion guión haz hermano hijo himen hogar
+            holograma hombre hospital hotel hueso huevo huracán idioma iglú imán informe ingeniero inglés
+            inmueble interés ion ión jabalí jabón jamón japonés jardín jersey jueves juez jugador juguete kilo
+            kilobyte kilogramo kilómetro kiosco lado ladrón laurel lavaplatos lector lema león libro limón lince
+            link litro log lote lugar lunes lápiz láser líder límite líquen maestro maletín mamut manantial
+            maniquí mantel mapa mar margen marqués martes martillo maíz megabyte melocotón melón mensaje menú
+            mes metal metro microbús microondas millón mineral minuto misil miércoles monte montón mueble máster
+            máximo médico móvil múltiplo músculo neutrón nivel niño noble nombre norte néctar oasis ojo
+            orangután origen padre padrón paisaje pan panal panel pantalón papel papá paquete par paracaídas
+            paraguas parque pastel patrón pavo peaje peatón pedal pentagrama pepino perfil perfume perro pesar
+            peso pez pie pilar pincel plan planeta plantel plato poema polen polinomio pollo porcentaje portal
+            portugués post poste postre pote primo problema profesor programa pronombre protón proyectil pueblo
+            puente pulmón punto puré párrafo píxel póster quark quilate quiosco radar rascacielos ratón rebote
+            refrán remate reproche reptil rescate resumen rey riel rincón ritmo riñón roble rol romance rubí
+            récord régimen sable salón saque sastre satélite sauce script segundo sensor servidor show sillín
+            sillón sistema slide smartphone sobrenombre sofá sol sultán sur síntoma tabú talle taller talón
+            tanque telegrama tema teorema terabyte textil ticket tigre timbre tobogán token tomate tonel tope
+            tornillo tour traje tramo transporte tranvía traste tren tribunal trillón triángulo trote tráiler
+            trámite tweet té técnico tío títere túnel uniforme valle varón vaso verbo verso viaje video vidrio
+            vientre viernes violín virus volcán volumen váter vértice zapato álbum ángel ángulo árbol átomo
+            éster ítem ómnibus órgano""",
         "F": """
             abadía abeja abogada abuela acción aceituna acera actriz aeronave aguja alarma alfombra alma
             almendra almohada alumna ambulancia ameba amiga antena apertura app araña ardilla arena arma
@@ -160,53 +158,52 @@ OWN = {
             vena ventana vertiente vez victoria villa virgen visita vitamina viuda vivienda vocal voz vuelta
             vértebra víctima web yarda yema zanahoria zapatilla águila élite época índole ópera órbita""",
         "?": """
-            cometa cura cólera editorial final frente guardia guía manga papa pendiente radio""",
+            aborigen alférez antípoda atleta autodidacta azteca bebé belga cabecilla caradura celta centinela
+            chef colega cometa coronel cuate cura cólera editorial escolta escriba espía exegeta fan final
+            foniatra frente futbolista geriatra granuja guardabosques guardaespaldas guardia guía hincha huésped
+            indígena israelita jefe joven karateca maestresala manga monarca moscovita numismata nómade papa
+            pendiente policía psicópata radio rasta recluta rehén sinvergüenza tarambana vietnamita vigía""",
     },
     "pt": {
         "M": """
-            abacate abacaxi abril acidente adversário advogado advérbio alcance alemão algodão algoz alho
-            alicate almanaque altar aluno ambiente ancião anel animal ano anzol anão apetite app apêndice ar
-            armazém array arroz arsenal artesão ataque atlas atleta atum automóvel avião avô açougue açúcar
-            baile balanço balcão balão bambu bangalô bar barbante barril barão batom baú bebê belga bidê
-            bife bigode bilhete bilhão biscoito bit bloque bode bombom boné bosque bote botão brasil brasão
-            braço bug byte bônus cachorro caderno café cais caiçara caju camarão camicase caminhão campeão
-            camponês campus canal canil capanga capitão capuz capítulo caracol cardume careca cartaz cartão
-            carvão caráter casal cavalo caça caçula celular centavo centímetro cereal chafariz chalé chapéu
-            chefe cheque chiclete chip chocolate choque chá chão ciclone cidadão cliente clima clique clone
-            cluster coeficiente colar colchão colega colete combate combustível cometa comitê commit
-            comprimido conde cone continente contraste controle contêiner convite copo coração corcunda
-            cordão coronel corte costume cotovelo crachá creme crescente crime cristal cristão cromossomo
-            crítico cubo cupom cálice câncer cão céu círculo dado debate decimal decote dedal dedo degrau
-            dente desgaste destaque detalhe detergente deus dia diagrama diamante dilema dirigível distrito
-            divisor dom dote download dragão drama driver duque dólar e-mail editorial elefante elétron
-            email emblema empate engenheiro envelope escrivão espelho espia esporte esquema estafeta estoque
-            euro exame expoente farol feijão feixe filho filhote filme foguete fogão fone frame francês
-            frango freezer freguês fubá funil furacão fusível futebol fuzil fórum fóssil fóton gabinete
-            galope galão game garçom gato geriatra geómetra gigabyte gol golpe grafite grafo grama grau grão
-            guarda guia guindaste gás hambúrguer hardware heroísmo holograma homem hospital hotel hóspede
-            iate idioma imóvel incidente inglês ingrediente ingresso instante interesse irmão item jacaré
-            jantar japonês jejum jogador jornal joule jovem judô juiz kilobyte kit lado ladrão lance lar
-            lateral legume leite lema leme lençol leque leste leão like limite limão link litoral litro
-            livro log logopeda lote lugar lápis líder macacão macarrão maia mamão mangá mapa mar marrom
-            martelo megabyte melão menino menu mestre metal metro metrô micro-ondas microfone micrograma
-            milagre milhão miligrama mililitro milímetro mineral minuto molar montante mote museu médico mês
-            míssil móvel múltiplo músculo newton nome norte nêutron nível nômade oeste olho osso ovo pacote
-            padre padrão pagode painel palpite panda papa papel papá par parafuso parente parque parágrafo
-            pastel patrão pavão país pedal pedágio peixe pente pepino perfil perfume personagem peru peso
-            peão picolé pilar pincel pires pixel planeta plano plugue pneu poema polegar polinômio pomar
-            portal porte português portão post poste pote potiguara prato prego presidente primo professor
-            programa projétil pronome príncipe próton pulmão purê pão pé pôster quadrado quadrante quadro
-            quarteirão quilate quilo quilograma quilômetro quintal quociente radar ranking rapaz real rebite
-            recife recipiente recorde recorte recruta refém regime relance repórter resgate restaurante robô
-            romance réptil réu sabonete sabão sacana salão sanduíche sangue sapato satélite script segundo
-            segurança sentinela sertão servidor setor show sinal single sintoma sistema site slide
-            smartphone sobrenome sofrimento software sofá sol solar som soprano sorvete sotaque suporte
-            suéter sótão tabu tagarela tanque tapete tatu telefone telegrama telejornal tema teorema
-            terabyte teste tigre time tio token tom tomate toque trailer traje transporte trem tribunal
-            tricô tridente trilhão triângulo troféu truque tubarão turbante tweet técnico tênis tíquete
-            túnel uniforme urubu vagão vale varal verbo verniz verso verão videoclipe vidro vigia vinagre
-            violão viés volt volume vulcão vértice véu vídeo vírus watt xadrez xarope zíper álbum ápice ás
-            átomo ângulo éter índice íon órgão ônibus ônus""",
+            abacate abacaxi abril acidente adversário advogado advérbio alcance alemão algodão alho alicate
+            almanaque altar aluno ambiente ancião anel animal ano anzol anão apetite app apêndice ar armazém
+            array arroz arsenal artesão ataque atlas atum automóvel avião avô açougue açúcar baile balanço
+            balcão balão bambu bangalô bar barbante barril barão batom baú bidê bife bigode bilhete bilhão
+            biscoito bit bloque bode bombom boné bosque bote botão brasil brasão braço bug byte bônus cachorro
+            caderno café cais caju camarão caminhão campeão camponês campus canal canil capanga capitão capuz
+            capítulo caracol cardume cartaz cartão carvão caráter casal cavalo caça celular centavo centímetro
+            cereal chafariz chalé chapéu cheque chiclete chip chocolate choque chá chão ciclone cidadão clima
+            clique clone cluster coeficiente colar colchão colete combate combustível cometa comitê commit
+            comprimido conde cone continente contraste controle contêiner convite copo coração cordão corte
+            costume cotovelo crachá creme crescente crime cristal cristão cromossomo crítico cubo cupom cálice
+            câncer cão céu círculo dado debate decimal decote dedal dedo degrau dente desgaste destaque detalhe
+            detergente deus dia diagrama diamante dilema dirigível distrito divisor dom dote download dragão
+            drama driver duque dólar e-mail editorial elefante elétron email emblema empate engenheiro envelope
+            escrivão espelho esporte esquema estoque euro exame expoente farol feijão feixe filho filhote filme
+            foguete fogão fone frame francês frango freezer freguês fubá funil furacão fusível futebol fuzil
+            fórum fóssil fóton gabinete galope galão game garçom gato gigabyte gol golpe grafite grafo grama
+            grau grão guindaste gás hambúrguer hardware heroísmo holograma homem hospital hotel iate idioma
+            imóvel incidente inglês ingrediente ingresso instante interesse irmão item jacaré jantar japonês
+            jejum jogador jornal joule judô juiz kilobyte kit lado ladrão lance lar lateral legume leite lema
+            leme lençol leque leste leão like limite limão link litoral litro livro log lote lugar lápis macacão
+            macarrão mamão mangá mapa mar marrom martelo megabyte melão menino menu mestre metal metro metrô
+            micro-ondas microfone micrograma milagre milhão miligrama mililitro milímetro mineral minuto molar
+            montante mote museu médico mês míssil móvel múltiplo músculo newton nome norte nêutron nível oeste
+            olho osso ovo pacote padre padrão pagode painel palpite panda papa papel papá par parafuso parque
+            parágrafo pastel patrão pavão país pedal pedágio peixe pente pepino perfil perfume peru peso peão
+            picolé pilar pincel pires pixel planeta plano plugue pneu poema polegar polinômio pomar portal porte
+            português portão post poste pote prato prego primo professor programa projétil pronome príncipe
+            próton pulmão purê pão pé pôster quadrado quadrante quadro quarteirão quilate quilo quilograma
+            quilômetro quintal quociente radar ranking rapaz real rebite recife recipiente recorde recorte
+            regime relance resgate restaurante robô romance réptil réu sabonete sabão salão sanduíche sangue
+            sapato satélite script segundo sertão servidor setor show sinal single sintoma sistema site slide
+            smartphone sobrenome sofrimento software sofá sol solar som soprano sorvete sotaque suporte suéter
+            sótão tabu tanque tapete tatu telefone telegrama telejornal tema teorema terabyte teste tigre time
+            tio token tom tomate toque trailer traje transporte trem tribunal tricô tridente trilhão triângulo
+            troféu truque tubarão turbante tweet técnico tênis tíquete túnel uniforme urubu vagão vale varal
+            verbo verniz verso verão videoclipe vidro vinagre violão viés volt volume vulcão vértice véu vídeo
+            vírus watt xadrez xarope zíper álbum ápice ás átomo ângulo éter índice íon órgão ônibus ônus""",
         "F": """
             abelha abóbora adesão advogada agulha agência alavanca alface aliança alma altura aluna
             ambulância ameixa amiga amora amostra amêndoa antena análise aranha areia arma artéria atriz
@@ -254,7 +251,10 @@ OWN = {
             visita visão vitamina vitória vizinha vogal volta voz vítima xícara zebra águia árvore época
             ópera órbita""",
         "?": """
-            caixa cara final rádio""",
+            algoz atleta bebê belga caixa caiçara camicase cara careca caçula chefe cliente colega corcunda
+            coronel espia estafeta final geriatra geómetra guarda guia hóspede jovem logopeda líder maia nômade
+            parente personagem potiguara presidente recruta refém repórter rádio sacana segurança sentinela
+            tagarela vigia""",
     },
 }
 
@@ -339,10 +339,11 @@ def genders(folder, language):
             if not re.fullmatch(r"[a-záéíóúâêôãõàüñç-]{2,}", form):
                 continue
             if found == {"M", "F"}:
-                # One noun for a man and a woman: "hija" is feminine, and "estudiantes" and "atletas" are masculine for a group.
+                # A lexeme for a man and a woman: "hijo" is masculine, "hija" is feminine, and "estudiantes" has the two genders.
                 pair = re.fullmatch(r"(.+)as?", form)
                 feminine = pair and {pair[1] + end for end in ("o", "", "e")} & {flat(one) for one in forms}
-                out[form].add("F" if feminine else "M")
+                masculine = re.search("(o|or|u|ol|[êé]s|[ãó][on]|[áí]n)$", lemma)
+                out[form].add("F" if feminine else "M" if masculine else "?")
             else:
                 out[form] |= found
     return out
@@ -386,18 +387,19 @@ def main():
         for word in sorted(set(nouns) | set(own)):
             same = {word, plural(word, language)} | singulars[word]
             masculine, feminine = (sum(after[gender][one] for one in same) for gender in "MF")
-            gender = own.get(word)
+            gender = own.get(word) or ("?" if re.search(PERSON, word) else None)
             if gender is None and re.search(CERTAIN, word):
                 continue
             if gender is None:
                 found = nouns[word]
                 gender = next(iter(found)) if len(found) == 1 else "?"
-                if len(found) > 1:
+                if found == {"M", "F"} or found == {"F", "?"}:
                     # Two lexemes. The sentences have the usual one. With no sentence, the ending decides: "computador" is
                     # masculine, and "panela" is feminine.
                     share = masculine / (masculine + feminine) if masculine + feminine >= 4 else None
                     usual = share is not None and ("M" if share > .8 else "F" if share < .2 else None)
-                    gender = usual or ("M" if re.search(PERSON, word) else ending(word, language))
+                    gender = usual or ending(word, language)
+                    gender = "?" if "?" in found and gender == "M" else gender
             articled = after["M"][word] + after["F"][word]
             common = word in everyday or articled >= max(1, .3 * count[word])
             # A rare noun with no clear ending is refused, so the list does not need it.

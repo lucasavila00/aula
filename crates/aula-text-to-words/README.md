@@ -94,15 +94,16 @@ each one.
 | money | all | `50¢` | fifty cents |
 | quantity | all | `9.81 m/s²` | nine point eight one metres per second squared |
 | quantity | all | `10%–20%` | ten to twenty percent |
-| quantity | en | `2½ km` | two and a half kilometres |
-| unit | all | `km/h` | kilometres per hour |
+| quantity | all | `a 1 1/2 km walk` | a one and a half kilometre walk |
+| quantity | all | `2½ km` | two and a half kilometres |
+| unit | all | `km/h` | kilometre per hour; or kilometres per hour |
 | date | en | `2 May 2020` | the second of May twenty twenty |
 | date | en | `May 2, 2020` | May the second, twenty twenty |
 | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 | date | all | `2020-05-02` | the second of May twenty twenty |
 | date | en | `2/5/2020` | the second of May twenty twenty; or the fifth of February twenty twenty |
-| range of years | all | `1914-1918` | nineteen fourteen to nineteen eighteen |
+| range of years | all | `1914-1918` | mil novecentos e catorze a mil novecentos e dezoito |
 | year with a prefix | all | `mid-1990` | mid nineteen ninety |
 | decade | en | `1990s` | nineteen nineties |
 | decade | en | `’90s` | nineties |
@@ -130,10 +131,31 @@ each one.
 A unit, a currency, an abbreviation, a label, a sign and a Greek letter are lists: `src/units.rs`, `src/facts.rs`, and
 `src/en.rs`, `src/pt.rs` and `src/es.rs` for each language.
 
-These readings can be a surprise:
+A number of up to four digits is a quantity: `Room 110` is "one hundred and ten".
 
-- A number of up to four digits is a quantity: `Room 101` is "one hundred and one".
-- An English unit has the plural before a noun too: `100 m race` is "one hundred metres race". Write `100-metre`.
+## What the words beside a form do
+
+A rule sees only the characters of its form, and it gives all the readings. `src/around.rs` is the one file that sees the
+words and the marks beside it. It removes a reading that the grammar makes impossible, and it never picks one:
+
+| Reason | Text | Words |
+| --- | --- | --- |
+| After "in", "since" or a month, and in brackets, a number that counts no noun is a year. | It began in 1999. | It began in nineteen ninety nine. |
+| A number before its noun counts, and a code counts nothing. | It has 404 pages. | It has four hundred and four pages. |
+| "A" and "an" come before a singular. | It is a 16 GB stick. | It is a sixteen gigabyte stick. |
+| A unit is singular after "per", "each" or a singular article, and before its number. | Fica no km 5. | Fica no quilômetro cinco. |
+| After a plural article or a number in words, a unit is plural. | Conte os km. | Conte os quilômetros. |
+| A singular unit or currency after its number stands before a noun. | The stick has 16 GB. | The stick has sixteen gigabytes. |
+| A number has the gender of its article or of its noun. A number with no noun is masculine. | São 200 mulheres. | São duzentas mulheres. |
+| "Primer" stands before a masculine noun, and "primero" in each other place. | El 1.º capítulo. | El primer capítulo. |
+| A half has the gender of its noun. With no noun, it is masculine. | Use ½ xícara. | Use meia xícara. |
+| The noun of a number and a half stands between the two. | São 2½. | São dois e meio. |
+| A day has one article. | We met on 2 May. | We met on the second of May. |
+| An hour is feminine, and it has an article. | Começa às 2:30. | Começa às duas e trinta. |
+| A Roman number comes after a name. | Ela tomou vitamina I. | Ela tomou vitamina I. |
+| A pair of numbers is in brackets. | São 2,2. | São dois vírgula dois. |
+
+It also sees a mark that can be a part of the number before it, which is an error: `5!`, `12"`.
 
 ## What it refuses to read
 
@@ -151,6 +173,7 @@ These readings can be a surprise:
 | `No 5` | en | it is the word "no" or "number" |
 | `2020 $20` | all | the sign can belong to each of the two numbers |
 | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
+| `€20 euro` | all | the money is written twice, as a sign and as a word |
 | `$ 20` | pt es | `$` is the sign of more than one currency |
 | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
@@ -162,18 +185,21 @@ These readings can be a surprise:
 | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 | `Fri.` | en | the short form of a day is also a word |
 
-There are six more cases:
+There are eight more cases:
 
 - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin C.`
-- A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
-  pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from an article before the number, or from
-  the noun after it. A noun for persons is masculine: `200 atletas` is "duzentos". A noun
-  with two genders and two meanings needs the article: `200 caixas` is an error, and `os 200 caixas` is read.
-  In the same way, the Spanish `1.º` needs a known noun after it, or none: "primer" or "primero". A number that names itself is masculine: `página 21`, `1, 2, 3`, a year.
-- An English number from `1000` to `2099` with no comma, when it counts a plural noun: `holds 1024 bytes`. It is a year
-  in all other places, and also after "the", "in" at the start of a sentence, "since" or a month: `the 1945 elections`.
-  `1500 people` has the same words as a year and as a quantity, so it is read.
+- A number whose form has a gender, in Portuguese and Spanish, when no article and no noun gives the gender. In `Entre as
+  pessoas, 200 votaram`, the number is "duzentos" or "duzentas". One noun for men and women needs the article: `200 atletas`
+  is an error, and `os 200 atletas` is read. So does a noun with two genders and two meanings (`200 caixas`).
+  In the same way, the Spanish `1.º` needs a known noun after it, or none. A number that names itself is masculine:
+  `página 21`, `1, 2, 3`, a year.
+- An English number from `1000` to `2099` with no comma, when no word shows that it is a year: `The limit is 2048`.
+  `1500` has the same words as a year and as a quantity, so it is read.
+- A number of three digits with a zero between two digits, when it counts nothing: `404` is "four hundred and four" or
+  "four oh four".
+- An English unit or currency before a word that can be a noun: `this 16 GB stick` is "gigabyte" or "gigabytes". A unit with
+  no number is singular or plural too: `the kg`.
 - A Roman number after a name: `Napoleon III` is "three" or "the third".
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.

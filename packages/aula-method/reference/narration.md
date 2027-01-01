@@ -128,6 +128,7 @@ The step is only for convenience: you write `$20`, and the caption shows `$20`. 
 | Range | `10–20` (an en dash) | "ten to twenty" |
 | Date | `2020-05-02`, `2 May 2020` | "the second of May twenty twenty" |
 | Time | `9:30 am`, `2:30 pm` (`14h30` in Portuguese and Spanish) | "nine thirty AM" |
+| Time after its article, in Portuguese and Spanish | `às 2:30`, `a las 8:30` | "duas e trinta" |
 | Ordinal | `22nd`, `2ª` | "twenty second" |
 | Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
@@ -135,9 +136,11 @@ The step is only for convenience: you write `$20`, and the caption shows `$20`. 
 | Fraction | `½`, `2½` | "half", "two and a half" |
 | Greek letter | `π`, `β-lactam` | "pi", "beta lactam" |
 
-In English, a number from `1000` to `2099` with no comma is a year: `in 1945`, `the 1945 elections`. Write a quantity with its comma: `1,024 files`.
+aula uses the words beside a form only when the grammar leaves one reading:
 
-In Portuguese and Spanish, some numbers have a gender, which comes from the article before the number or from the noun after it: `200 casas` is "duzentas casas". A noun for persons is masculine: `200 atletas` is "duzentos atletas". A noun with two genders and two meanings needs the article. `200 caixas` is an error: write `os 200 caixas`, `as 200 caixas`, or the number in words.
+- An English number from `1000` to `2099` with no comma is a year after a word such as "in", "since" or "before", after a month, and in brackets: `in 1945`, `May 1968`. In each other place it can be a year or a quantity, and it is an error. `1,024` is a quantity.
+- An English unit or currency is singular after "a" (`a 16 GB stick`), and plural when no noun can come after it (`it has 16 GB.`). Before a word that can be a noun, it is an error: `this 16 GB stick`.
+- In Portuguese and Spanish, some numbers have a gender, which comes from the article before the number or from the noun after it: `200 casas` is "duzentas casas". One noun for men and women needs the article, and so does a noun with two meanings: `200 atletas` and `200 caixas` are errors. Write `os 200 atletas`, `as 200 atletas`, or the number in words.
 
 A word of small letters is always itself. "log", "sin" and "tan" are words, and the words beside them do not change them. For a function of mathematics, write its full name: "the sine of x".
 
@@ -174,9 +177,12 @@ These forms are not read:
 | `10 – 20`, `a dog - not a cat` | A range, a minus or a pause | `10–20`, `a dog — not a cat`, or the words |
 | `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
 | `1/3` | A fraction or a date | `⅓`, "one third" |
-| `1024 files` in English | A year or a quantity | `1,024 files`, or a comma after a year: `By 1990, prices` |
+| `1024 files`, `the 1945 elections` in English | A year or a quantity | `1,024 files`, `the elections of nineteen forty five` |
+| `404` that counts nothing | "four hundred and four" or "four oh four" | the words |
+| `this 16 GB stick`, `the $5 bill` in English | "gigabyte" or "gigabytes" | `a 16 GB stick`, or the words |
+| `the kg` | "kilogram" or "kilograms" | the word |
 | `24/7` | A fraction, a date or a choice | the words |
-| `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
+| `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` or `às 9:30` in Portuguese, `9h30` or `a las 9:30` in Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+C` | A formula, or a text with a sign of a formula | the words: "x squared", "Control C" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
@@ -185,7 +191,7 @@ These forms are not read:
 | `etc.`, `e.g.`, `Mr.`, `No. 5`, `a.m.` | A short word with its point, in each place | the full word: "et cetera", "for example", "Mister", "number 5"; `9:30 am` |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
-| `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
+| `200` with no noun, and `200 atletas`, in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, an article before it (`os 200 atletas`), or the words |
 | `Dr Lee`, `St Mary` in English | "Doctor" or "Drive", "Saint" or "Street" | the word |
 
 To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.

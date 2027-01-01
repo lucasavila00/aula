@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use crate::Language::{self, English, Portuguese, Spanish};
+use crate::around::{REMOVALS, Removal};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table};
 use crate::marks::{CLOSING, OPENING, without_closing};
@@ -198,13 +199,14 @@ fn two_rules_agree_on_a_text() {
             ] {
                 let written: Vec<_> = text.split(' ').collect();
                 let found = crate::matches(table, &text, &written, 0);
-                let length = |one: &crate::Match<'_>| one.found.lead.len() + one.found.text.len();
-                let longest = found.iter().map(length).max();
-                let of_rules = found.iter().filter(|one| Some(length(one)) == longest);
+                let longest = found.iter().map(crate::Match::length).max();
+                let of_rules = found.iter().filter(|one| Some(one.length()) == longest);
                 let mut said: Vec<_> = of_rules
                     .filter_map(|one| match &one.said {
-                        Said::Readings(all) => Some((one.found.name, Some(all))),
-                        Said::Refused(_) => Some((one.found.name, None)),
+                        Said::Readings(all) => {
+                            let words = all.iter().map(|one| one.words.as_ref().ok());
+                            Some((one.around.text, words.collect::<Vec<_>>()))
+                        }
                         Said::Message(_) => None,
                     })
                     .collect();
@@ -429,37 +431,127 @@ fn a_word_is_the_same_in_each_sentence() {
     }
 }
 
-/// "1024 bytes" is a year or a quantity. A word before it, or a round number, makes it clear.
+/// An English number of four digits is a year or a quantity. A word such as "in" makes it a year, when it counts no noun.
 #[test]
 fn a_plain_number_is_a_year_or_a_quantity() {
+    let both = "ten twenty four | one thousand and twenty four";
     for (text, doubt) in [
-        ("A page holds 1024 bytes of memory.", "ten twenty four | one thousand and twenty four"),
-        (
-            "It has 1536 fast cores.",
-            "fifteen thirty six | one thousand five hundred and thirty six",
-        ),
-        ("By 1990 prices had doubled.", "nineteen ninety | one thousand nine hundred and ninety"),
-        (
-            "Pages of 1024–2048 bytes.",
-            "ten twenty four to twenty forty eight | one thousand and twenty four to two thousand and forty eight",
-        ),
+        ("A page holds 1024 bytes of memory.", both),
+        ("In 1024 bytes there is a header.", both),
+        ("The limit is 1024.", both),
+        ("The limit is 1024 percent.", both),
+        ("1024 was a good year.", both),
+        ("The 1024 elections.", both),
         ("A 1024-byte page.", "ten twenty four byte | one thousand and twenty four byte"),
+        (
+            "Pages of 1024–1026 bytes.",
+            "ten twenty four to ten twenty six | one thousand and twenty four to one thousand and twenty six",
+        ),
     ] {
-        let unclear = read(text, English).unwrap_err();
-        assert_eq!(told(&unclear[0]).lines().next(), Some(doubt), "{text}");
+        assert_eq!(told(&read(text, English).unwrap_err()[0]), doubt, "{text}");
     }
     for (text, words) in [
-        ("The 1945 elections.", "The nineteen forty five elections."),
-        ("In 1945 soldiers returned.", "In nineteen forty five soldiers returned."),
-        // What the error proposes.
-        ("By 1990, prices had doubled.", "By nineteen ninety, prices had doubled."),
-        ("In May 1968 students marched.", "In May nineteen sixty eight students marched."),
-        ("From 1914 to 1918.", "From nineteen fourteen to nineteen eighteen."),
-        ("He left in 1879 with two bags.", "He left in eighteen seventy nine with two bags."),
+        ("In 1945 the soldiers returned.", "In nineteen forty five the soldiers returned."),
+        ("After 1990, prices had doubled.", "After nineteen ninety, prices had doubled."),
+        ("In May 1968 the students marched.", "In May nineteen sixty eight the students marched."),
+        ("Between 1914 and 1918.", "Between nineteen fourteen and nineteen eighteen."),
+        ("The war (1914) began.", "The war (nineteen fourteen) began."),
         ("It has 1500 people.", "It has fifteen hundred people."),
         ("It has 1,024 bytes.", "It has one thousand and twenty four bytes."),
     ] {
         assert_eq!(says(text, English), words);
+    }
+}
+
+/// `404` is a quantity or a code. A quantity counts a noun.
+#[test]
+fn a_number_with_a_zero_inside_is_a_code_or_a_quantity() {
+    for (text, language, doubt) in [
+        ("404 means the page is gone.", English, "four hundred and four | four oh four"),
+        ("The error is 404.", English, "four hundred and four | four oh four"),
+        ("O erro 404 apareceu.", Portuguese, "quatrocentos e quatro | quatro zero quatro"),
+        ("El error 404 apareció.", Spanish, "cuatrocientos cuatro | cuatro cero cuatro"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
+    }
+    for (text, language, words) in [
+        ("It has 404 pages.", English, "It has four hundred and four pages."),
+        ("Tem 404 vírus.", Portuguese, "Tem quatrocentos e quatro vírus."),
+        ("Lê 404 páginas.", Portuguese, "Lê quatrocentas e quatro páginas."),
+        ("The error is 400.", English, "The error is four hundred."),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+}
+
+/// An English measure is singular before a noun and plural in each other place. No grammar says if the next word is a noun.
+#[test]
+fn a_measure_before_a_noun_is_singular_or_plural() {
+    for (text, doubt) in [
+        ("This 16 GB stick is full.", "sixteen gigabyte | sixteen gigabytes"),
+        ("The $5 bill is old.", "five dollar | five dollars"),
+        ("The $5 million deal.", "five million dollar | five million dollars"),
+        ("It is 5 km long walk.", "five kilometre | five kilometres"),
+        ("Write the kg.", "kilogram | kilograms"),
+    ] {
+        assert_eq!(told(&read(text, English).unwrap_err()[0]), doubt, "{text}");
+    }
+    for (text, words) in [
+        ("It is a 16 GB stick.", "It is a sixteen gigabyte stick."),
+        ("It is a $5 bill.", "It is a five dollar bill."),
+        ("It is a 2½ km walk.", "It is a two and a half kilometre walk."),
+        ("It costs $5.", "It costs five dollars."),
+        ("It is $2 per $100 of debt.", "It is two dollars per one hundred dollars of debt."),
+        ("It holds forty kWh of energy.", "It holds forty kilowatt hours of energy."),
+        ("It is 5 km long.", "It is five kilometres long."),
+        ("It is 5 km from here.", "It is five kilometres from here."),
+        ("It is 1 km walk.", "It is one kilometre walk."),
+        ("It is 20% salt.", "It is twenty percent salt."),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+}
+
+/// An hour has a feminine article. With no article, `2:30` is also a ratio.
+#[test]
+fn an_hour_has_its_article() {
+    for (text, language, words) in [
+        ("Começa às 2:30.", Portuguese, "Começa às duas e trinta."),
+        ("Das 9:30 às 10:00.", Portuguese, "Das nove e trinta às dez horas."),
+        ("Empieza a las 8:30.", Spanish, "Empieza a las ocho y treinta."),
+        ("Empieza a la 1:15.", Spanish, "Empieza a la una y quince."),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+    for (text, language) in [("É de 2:30.", Portuguese), ("Es de 3:16.", Spanish)] {
+        assert!(told(&read(text, language).unwrap_err()[0]).contains("a ratio"), "{text}");
+    }
+}
+
+/// Each grammar reason makes its own example clear: without the reason, the example has a second reading.
+#[test]
+fn each_removal_makes_its_example_clear() {
+    for (at, removal) in REMOVALS.iter().enumerate() {
+        let (language, text, words) = removal.example;
+        assert_eq!(says(text, language), words, "{}", removal.reason);
+        let written: Vec<_> = text.split(' ').collect();
+        let removed = (0..written.len()).any(|first| {
+            let line = written[first..].join(" ");
+            let table = Table::of(language);
+            table.rows.iter().any(|row| {
+                let Some(readings) = crate::readings(row, &line, &written, first) else {
+                    return false;
+                };
+                let (around, readings) = readings;
+                readings.iter().any(|one| {
+                    REMOVALS
+                        .iter()
+                        .enumerate()
+                        .all(|(other, removal)| (other == at) == (removal.impossible)(&around, one))
+                })
+            })
+        });
+        assert!(removed, "{}", removal.reason);
     }
 }
 
@@ -478,6 +570,10 @@ fn a_number_with_no_known_noun_is_an_error() {
         // A noun with two genders: "o caixa" and "a caixa".
         ("Há 200 caixas eletrônicos.", "200", "duzentos", "duzentas"),
         ("São ½ caixa.", "½", "meio", "meia"),
+        // One noun for men and women, and an adjective that aula does not know before the noun.
+        ("Temos 2 pacientes grávidas.", "2", "dois", "duas"),
+        ("Há 200 estudantes.", "200", "duzentos", "duzentas"),
+        ("São 200 atuais vagas.", "200", "duzentos", "duzentas"),
         // All the words of the form, and not only those of the number.
         ("São ~200 caixas.", "~200", "cerca de duzentos", "cerca de duzentas"),
         ("São 100–200 caixas.", "100–200", "cem a duzentos", "cem a duzentas"),
@@ -575,10 +671,14 @@ fn the_text_gives_the_gender() {
         ("200 mil personas", Spanish, "doscientas mil personas"),
         ("os 200 caixas eletrônicos", Portuguese, "os duzentos caixas eletrônicos"),
         ("as 200 caixas de leite", Portuguese, "as duzentas caixas de leite"),
-        // A noun for persons is masculine, as for a group of men and women.
-        ("200 atletas e 200 estudantes", Portuguese, "duzentos atletas e duzentos estudantes"),
+        ("os 200 atletas", Portuguese, "os duzentos atletas"),
         ("as 200 atletas", Portuguese, "as duzentas atletas"),
-        ("200 pediatras y 200 policías", Spanish, "doscientos pediatras y doscientos policías"),
+        ("200 índices nas tabelas", Portuguese, "duzentos índices nas tabelas"),
+        (
+            "200 novas vagas e 200 grandes praças",
+            Portuguese,
+            "duzentas novas vagas e duzentas grandes praças",
+        ),
         (
             "200 computadores e 200 eleitores",
             Portuguese,
@@ -735,12 +835,16 @@ fn the_documentation_has_the_tables() {
         refused +=
             &format!("| `{}` | {} | {} |\n", one.example, names(one.languages), one.refusal.reason);
     }
+    let mut removals = String::from("| Reason | Text | Words |\n| --- | --- | --- |\n");
+    for Removal { reason, example: (_, text, words), .. } in REMOVALS {
+        removals += &format!("| {reason} | {text} | {words} |\n");
+    }
     let documentation: String = include_str!("lib.rs")
         .lines()
         .filter_map(|line| line.strip_prefix("//!"))
         .map(|line| line.strip_prefix(' ').unwrap_or(line).to_string() + "\n")
         .collect();
-    for table in [table, refused] {
+    for table in [table, refused, removals] {
         assert!(documentation.contains(&table), "The crate doc needs this table:\n{table}");
     }
 }

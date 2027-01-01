@@ -2,7 +2,8 @@
 //!
 //! A pattern has named parts: `{N}` is a number, `{I}` a whole number, `{W}` a word, `{Y}` a year. [`expand`] has them all.
 //! A row gives all the readings of its text, and it never picks one. The order of the rows has no meaning: `decide` of
-//! `lib.rs` has the readings of each row that matches the longest text.
+//! `lib.rs` has the readings of each row that matches the longest text. A rule cannot see the words beside its text:
+//! `around.rs` has them.
 
 use std::sync::OnceLock;
 
@@ -10,12 +11,11 @@ use regex_lite::{Captures, Regex};
 
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
-use crate::gender;
-use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING, ends, plain};
+use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};
-use crate::unclear::{self, REFUSED, Refused};
+use crate::unclear::{self, REFUSED, Refusal, Refused};
 use crate::units::{self, unit};
 
 /// One form of a written text.
@@ -35,13 +35,82 @@ const PT: &[Language] = &[Portuguese];
 const ES: &[Language] = &[Spanish];
 const PT_ES: &[Language] = &[Portuguese, Spanish];
 
-/// All the words that the text of a form can have. With more than one, the author picks (`decide` of `lib.rs`).
-type Readings = Result<Vec<String>, No>;
+/// One reading of a form.
+#[derive(Debug)]
+pub(crate) struct Reading {
+    pub(crate) sense: Sense,
+    /// Its words, or the message when aula knows that this reading exists and cannot write it.
+    pub(crate) words: Result<String, Refusal>,
+}
+
+/// What a reading says that the other readings of its form do not. `around.rs` removes a reading by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Sense {
+    /// The words beside the form say nothing about it.
+    Plain,
+    /// `1999` as a year.
+    Year,
+    /// `1999` as a quantity.
+    Quantity,
+    /// `404` digit by digit.
+    Code,
+    /// The singular and the plural of a unit or a currency after its number: `16 GB`.
+    One,
+    Many,
+    /// The singular and the plural of a unit with no number.
+    OneAlone,
+    ManyAlone,
+    /// The gender of a number, of `1.º` and of `½`.
+    Gender(Gender, Counted),
+    Ordinal(Gender),
+    Half(Gender),
+    /// `2½` with a noun after it.
+    BeforeNoun,
+    /// `2 May` with "the", or without it.
+    Article(bool),
+    /// `2:30` that is no time.
+    NoHour,
+    /// `I` after a name.
+    Roman,
+    /// `2,2` in brackets.
+    Pair,
+}
+
+/// The number that a gender belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Counted {
+    pub(crate) whole: u64,
+    /// It has no groups and no decimals.
+    pub(crate) plain: bool,
+    /// It is the second one of a range.
+    pub(crate) range: bool,
+    /// Its form is a range of years.
+    pub(crate) years: bool,
+}
+
+/// All the readings that the text of a form can have. With more than one, the author picks (`decide` of `lib.rs`).
+type Readings = Result<Vec<Reading>, No>;
 type Words = fn(&Found<'_>) -> Readings;
+
+impl Reading {
+    fn of(sense: Sense, words: impl Into<String>) -> Reading {
+        Reading { sense, words: Ok(words.into()) }
+    }
+
+    /// The one reading of a form, or a reading that its marks give, when aula cannot write it.
+    pub(crate) fn unwritten(message: Refusal) -> Reading {
+        Reading { sense: Sense::Plain, words: Err(message) }
+    }
+}
 
 /// The answer of a rule whose text has one reading.
 fn reading(words: impl Into<String>) -> Readings {
-    Ok(vec![words.into()])
+    Ok(vec![Reading::of(Sense::Plain, words)])
+}
+
+/// The answer of a rule with the readings `all`, when the words beside the form say nothing about them.
+fn either<const N: usize>(all: [&str; N]) -> Readings {
+    Ok(all.map(|words| Reading::of(Sense::Plain, words)).into())
 }
 
 const fn form(
@@ -77,8 +146,9 @@ pub(crate) const FORMS: &[Form] = &[
     form("money", r"(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cents")),
     form("quantity", r"(?P<sign>[<>≤≥≈~±+−-])?(?P<a>{N})(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metres per second squared")),
     form("quantity", r"(?P<a>{N}) ?(?P<first>[%°a-zA-Z]{1,2})[-–](?P<b>{N})(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "10%–20%", "ten to twenty percent")),
-    form("quantity", r"(?P<n>{I}) ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", EN, mixed_quantity, (English, "2½ km", "two and a half kilometres")),
-    form("unit", r"{UNIT}", ALL, unit_alone, (English, "km/h", "kilometres per hour")),
+    form("quantity", r"(?P<n>[1-9][0-9]?) (?P<x>{SLASHED}) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "a 1 1/2 km walk", "a one and a half kilometre walk")),
+    form("quantity", r"(?P<n>{I})? ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "2½ km", "two and a half kilometres")),
+    form("unit", r"{UNIT}", ALL, unit_alone, (English, "km/h", "kilometre per hour | kilometres per hour")),
     // Dates and times
     form("date", r"(?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))? (?P<month>{MONTH})(?:,? (?P<y>{Y}))?", EN, day_first, (English, "2 May 2020", "the second of May twenty twenty")),
     form("date", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?(?P<end>st|nd|rd|th)?(?:,? (?P<y>{Y}))?", EN, month_first, (English, "May 2, 2020", "May the second, twenty twenty")),
@@ -86,7 +156,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("date", r"(?P<d>[0-9]{1,2})/(?P<m>[0-9]{1,2})/(?P<y>{Y})", PT_ES, date, (Portuguese, "02/05/2020", "dois de maio de dois mil e vinte")),
     form("date", r"(?P<y>{Y})-(?P<m>[0-9]{2})-(?P<d>[0-9]{2})", ALL, date, (English, "2020-05-02", "the second of May twenty twenty")),
     form("date", r"(?P<one>[0-9]{1,2})/(?P<two>[0-9]{1,2})/(?P<y>{Y})", EN, day_or_month_first, (English, "2/5/2020", "the second of May twenty twenty | the fifth of February twenty twenty")),
-    form("range of years", r"(?P<a>{Y})-(?P<b>{Y})", ALL, range, (English, "1914-1918", "nineteen fourteen to nineteen eighteen")),
+    form("range of years", r"(?P<a>{Y})-(?P<b>{Y})", ALL, range, (Portuguese, "1914-1918", "mil novecentos e catorze a mil novecentos e dezoito")),
     form("year with a prefix", r"(?P<w>{YEAR_PREFIX})-(?P<n>{Y})", ALL, prefixed_year, (English, "mid-1990", "mid nineteen ninety")),
     form("decade", r"(?:(?P<w>mid|early|late)-)?(?P<n>1[0-9]{2}0|20[0-9]0)s", EN, decade, (English, "1990s", "nineteen nineties")),
     form("decade", r"(?P<w>(?:mid|early|late)-|['’‘])(?P<n>[1-9]0)s", EN, decade, (English, "’90s", "nineties")),
@@ -103,8 +173,8 @@ pub(crate) const FORMS: &[Form] = &[
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
     form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "R&D", "R and D")),
     form("abbreviation", r"{ABBREVIATION}", ALL, abbreviation, (English, "Mr Smith", "Mister Smith")),
-    form("abbreviation", r"St\.?", EN, |_| Ok(vec!["Saint".into(), "Street".into()]), (English, "St", "Saint | Street")),
-    form("abbreviation", r"Dr\.?", EN, |_| Ok(vec!["Doctor".into(), "Drive".into()]), (English, "Dr", "Doctor | Drive")),
+    form("abbreviation", r"St\.?", EN, |_| either(["Saint", "Street"]), (English, "St", "Saint | Street")),
+    form("abbreviation", r"Dr\.?", EN, |_| either(["Doctor", "Drive"]), (English, "Dr", "Doctor | Drive")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| reading("número"), (Portuguese, "nº", "número")),
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
@@ -120,6 +190,7 @@ pub(crate) struct Table {
 }
 
 pub(crate) struct Row {
+    pub(crate) facts: &'static Facts,
     pub(crate) pattern: Regex,
     pub(crate) rule: Rule,
 }
@@ -179,6 +250,16 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{FR}", FRACTIONS.iter().map(|(sign, _, _)| *sign).collect()),
         ("{SLASHED}", alternatives(FRACTIONS.iter().map(|(_, slashed, _)| *slashed))),
         ("{MONEY}", alternatives(facts.money.iter().map(|money| money.sign))),
+        (
+            "{MONEY_NAME}",
+            alternatives(
+                facts
+                    .money
+                    .iter()
+                    .flat_map(|money| [money.one, money.many])
+                    .flat_map(|name| name.split(' ')),
+            ),
+        ),
         ("{SCALE}", first(facts.scales)),
         ("{LONG_SCALE}", alternatives(long)),
         ("{MONTH}", months),
@@ -210,7 +291,7 @@ impl Table {
                 "^(?P<lead>[(\"“‘'’«¿¡—…]*)(?P<form>{pattern})(?P<trail>[.!?…,;:\"”’')»—]*)(?: |$)"
             );
             let pattern = Regex::new(&pattern).unwrap_or_else(|error| panic!("{pattern}: {error}"));
-            Row { pattern, rule }
+            Row { facts, pattern, rule }
         };
         let read = FORMS.iter().filter(|form| form.languages.contains(&facts.language));
         let read = read.map(|form| row(form.pattern, Rule::Read(form)));
@@ -220,41 +301,19 @@ impl Table {
     }
 }
 
-/// A form in a text, with the written words around it.
+/// The text of a form, which is all that its rule sees.
 pub(crate) struct Found<'a> {
     pub(crate) facts: &'static Facts,
     /// The name of its row.
     pub(crate) name: &'static str,
     pub(crate) parts: Captures<'a>,
-    pub(crate) lead: &'a str,
     pub(crate) text: &'a str,
-    pub(crate) trail: &'a str,
-    pub(crate) all: &'a [&'a str],
-    /// Its first written word, and how many it has.
-    pub(crate) first: usize,
-    pub(crate) count: usize,
 }
 
 impl<'a> Found<'a> {
     /// The part `name` of the pattern. Empty when the text does not have it.
     pub(crate) fn part(&self, name: &str) -> &'a str {
         self.parts.name(name).map_or("", |part| part.as_str())
-    }
-
-    /// The written word at `at`: 0 is the first one of the form, and -1 the one before it. Empty past the ends.
-    pub(crate) fn word(&self, at: isize) -> &'a str {
-        self.first.checked_add_signed(at).and_then(|at| self.all.get(at)).copied().unwrap_or("")
-    }
-
-    /// The written word after the form.
-    pub(crate) fn next(&self) -> &'a str {
-        self.word(self.count as isize)
-    }
-
-    /// The word before the form in the same clause, with no marks.
-    pub(crate) fn word_before(&self) -> &'a str {
-        let word = self.word(-1);
-        if ends(word) { "" } else { plain(word) }
     }
 
     fn number(&self, name: &str) -> Result<Number, No> {
@@ -385,7 +444,6 @@ fn looks_roman(text: &str) -> bool {
 
 fn words(found: &Found<'_>) -> Readings {
     let (facts, text) = (found.facts, found.text);
-    let one = text.chars().count() == 1;
     let text = text.replace("--", "—");
     // Each part between two dashes, with its point and no other mark.
     let parts = || {
@@ -405,50 +463,71 @@ fn words(found: &Found<'_>) -> Readings {
     if parts().any(is_sign) {
         return Err(OtherForm);
     }
-    if one && found.trail.starts_with('!') && !"aeoyAEOYI".contains(&*text) && text.is_ascii() {
-        return unclear::FACTORIAL.refuse();
+    if parts().flat_map(|part| part.split('-')).any(looks_roman) {
+        return unclear::ROMAN.refuse();
     }
     // "Carlos I": Portuguese and Spanish have no word "I".
-    let before = found.word_before();
-    let name = before.starts_with(char::is_uppercase)
-        && before.chars().nth(1).is_some_and(char::is_lowercase);
-    if parts().flat_map(|part| part.split('-')).any(looks_roman)
-        || text == "I" && facts.language != English && name
-    {
-        return unclear::ROMAN.refuse();
+    if text == "I" && facts.language != English {
+        return Ok(vec![
+            Reading::of(Sense::Plain, text),
+            Reading { sense: Sense::Roman, words: Err(unclear::ROMAN) },
+        ]);
     }
     reading(text.trim_end_matches('-').replace('—', " — "))
 }
 
 fn integer(found: &Found<'_>) -> Readings {
-    let number = Number::of(found.text, found.facts)?;
+    let (facts, number) = (found.facts, Number::of(found.text, found.facts)?);
     if number.decimals.is_some() {
         return Err(OtherForm);
     }
-    if found.trail.starts_with('!') && !found.lead.contains('¡') {
-        return unclear::FACTORIAL.refuse();
+    let mut all = if facts.language == English {
+        year_or_quantity(&number, |say| say(&number))
+    } else {
+        genders(&number, found, |gender| number.words(facts, gender))
+    };
+    // `404` is also "four oh four". Another code has no usual form.
+    let code = number.plain
+        && found.text.len() == 3
+        && found.text[1..].starts_with('0')
+        && !found.text.ends_with('0');
+    if code {
+        let words = spell(found.text, facts.language);
+        let zero = format!(" {} ", cardinal(0, facts.language, Itself));
+        let words = if facts.language == English { words.replace(&zero, " oh ") } else { words };
+        all.push(Reading::of(Sense::Code, words));
     }
-    if found.facts.language == English {
-        return Ok(year_or_quantity(&number, found, |say| say(&number)));
-    }
-    Ok(gender::said(&number, found, |gender| number.words(found.facts, gender)))
+    Ok(all)
 }
 
 /// The readings of an English form with the plain number `number`. `words` gives those of the form, from the words of a number
-/// as a year or as a quantity. "1945" is a year and "1,024" is a quantity. "1024 bytes" can be the two. "1500 people" has the
-/// same words as a year and as a quantity.
+/// as a year or as a quantity. "1,024" is a quantity. "1500" has the same words as a year and as a quantity.
 fn year_or_quantity(
     number: &Number,
-    found: &Found<'_>,
     words: impl Fn(&dyn Fn(&Number) -> String) -> String,
-) -> Vec<String> {
-    let year = |number: &Number| number.year(found.facts, Itself);
-    let quantity = |number: &Number| number.words(found.facts, Itself);
-    let same = year(number) == quantity(number) || number.whole.is_multiple_of(100);
-    if same || !counts_a_noun(found) {
-        return vec![words(&year)];
+) -> Vec<Reading> {
+    let facts = Facts::of(English);
+    let year = |number: &Number| number.year(facts, Itself);
+    let quantity = |number: &Number| number.words(facts, Itself);
+    if year(number) == quantity(number) || number.whole.is_multiple_of(100) {
+        return vec![Reading::of(Sense::Plain, words(&year))];
     }
-    vec![words(&year), words(&quantity)]
+    vec![Reading::of(Sense::Year, words(&year)), Reading::of(Sense::Quantity, words(&quantity))]
+}
+
+/// The readings of a Portuguese or Spanish form with the number `number`: "duzentos" and "duzentas", and in Spanish
+/// "veintiuno", "veintiún" and "veintiuna". `say` gives the words of the form for a gender.
+fn genders(number: &Number, found: &Found<'_>, say: impl Fn(Gender) -> String) -> Vec<Reading> {
+    let words = |gender| cardinal(number.whole, found.facts.language, gender);
+    if number.decimals.is_some() || words(Masculine) == words(Feminine) {
+        return vec![Reading::of(Sense::Plain, say(Itself))];
+    }
+    let years = found.name == "range of years";
+    let range = found.name == "range";
+    let counted = Counted { whole: number.whole, plain: number.plain, range, years };
+    [Masculine, Itself, Feminine]
+        .map(|gender| Reading::of(Sense::Gender(gender, counted), say(gender)))
+        .into()
 }
 
 /// `3 x 4` as a product and as a size. Spanish has one word for the two, and `x` is also a letter.
@@ -462,7 +541,10 @@ fn times_or_by(found: &Found<'_>) -> Readings {
     let numbers = found.text.split(['x', 'X', '×']).map(|one| Number::of(one.trim(), facts));
     let numbers = numbers.collect::<Result<Vec<_>, _>>()?;
     let words: Vec<_> = numbers.iter().map(|number| number.words(facts, Itself)).collect();
-    Ok(signs.iter().map(|sign| words.join(&format!(" {sign} "))).collect())
+    Ok(signs
+        .iter()
+        .map(|sign| Reading::of(Sense::Plain, words.join(&format!(" {sign} "))))
+        .collect())
 }
 
 /// `2/5/2020` with the day first and with the month first, when the two dates exist.
@@ -472,57 +554,24 @@ fn day_or_month_first(found: &Found<'_>) -> Readings {
     let date = |day: usize, month: usize| {
         let name = found.facts.months.get(month.checked_sub(1)?)?;
         let day = u64::try_from(day).ok().filter(|day| (1..=days_of(month)).contains(day))?;
-        Some(format!("the {} of {name} {}", english_ordinal(day), year(found, "y")))
+        let words = format!("the {} of {name} {}", english_ordinal(day), year(found, "y"));
+        Some(Reading::of(Sense::Plain, words))
     };
     let dates: Vec<_> = [date(one, two), date(two, one)].into_iter().flatten().collect();
     if dates.is_empty() { unclear::IMPOSSIBLE.refuse() } else { Ok(dates) }
 }
 
-/// True when the number counts a plural noun, and no word before it shows a year: "holds 1024 bytes", and not "the 1945
-/// elections".
-fn counts_a_noun(found: &Found<'_>) -> bool {
-    let (facts, before) = (found.facts, found.word_before());
-    if !found.part("w").is_empty() {
-        return true;
-    }
-    if !found.trail.is_empty()
-        || has(facts.gender.before_year, before)
-        || facts.months.contains(&before)
-    {
-        return false;
-    }
-    // Adjectives can be before the noun: "1024 different small files".
-    for at in 0..3 {
-        let raw = found.word((found.count + at) as isize);
-        let word = plain(raw);
-        if has(facts.function_words, &word.to_lowercase()) {
-            return false;
-        }
-        let plural = word.len() > 3
-            && word.ends_with('s')
-            && !["ss", "us", "is", "'s", "’s"].iter().any(|end| word.ends_with(end));
-        if plural || has(facts.plurals, word) {
-            return true;
-        }
-        if ends(raw) {
-            return false;
-        }
-    }
-    false
-}
-
 fn decimal(found: &Found<'_>) -> Readings {
     let number = Number::of(found.text, found.facts)?;
-    // `(2,2)` is a pair or a decimal.
-    let pair = found.text.contains(',')
-        && found.text.len() == 3
-        && found.lead.ends_with('(')
-        && found.trail.starts_with(')');
-    if number.decimals.is_none() || pair {
-        Err(OtherForm)
-    } else {
-        reading(number.words(found.facts, Itself))
+    if number.decimals.is_none() {
+        return Err(OtherForm);
     }
+    let mut all = vec![Reading::of(Sense::Plain, number.words(found.facts, Itself))];
+    // `(2,2)` is a pair or a decimal.
+    if found.text.contains(',') && found.text.len() == 3 {
+        all.push(Reading { sense: Sense::Pair, words: Err(unclear::PAIR) });
+    }
+    Ok(all)
 }
 
 fn decimal_point(found: &Found<'_>) -> Readings {
@@ -557,7 +606,7 @@ fn scaled(found: &Found<'_>) -> Readings {
     if number.whole < 100 && facts.language == Spanish {
         return reading(words(Masculine));
     }
-    Ok(gender::said(&number, found, words))
+    Ok(genders(&number, found, words))
 }
 
 fn signed(found: &Found<'_>) -> Readings {
@@ -567,7 +616,7 @@ fn signed(found: &Found<'_>) -> Readings {
     if "±+−-".contains(sign) {
         reading(words(Itself))
     } else {
-        Ok(gender::said(&number, found, words))
+        Ok(genders(&number, found, words))
     }
 }
 
@@ -612,48 +661,32 @@ fn ordinals(found: &Found<'_>) -> Readings {
         return reading(before_noun);
     }
     // "primer libro", and "el primero".
-    let noun = plain(found.next()).to_lowercase();
-    if end == "º"
-        && short
-        && found.trail.is_empty()
-        && noun.starts_with(char::is_alphabetic)
-        && !has(found.facts.function_words, &noun)
-    {
-        return match gender::of_noun(&noun, found.facts) {
-            Some(Feminine) => reading(masculine),
-            Some(_) => reading(before_noun),
-            None => Ok(vec![before_noun, masculine]),
-        };
+    if end == "º" && short {
+        return Ok(vec![
+            Reading::of(Sense::Ordinal(Masculine), before_noun),
+            Reading::of(Sense::Ordinal(Itself), masculine),
+        ]);
     }
     reading(if feminine { ordinal(number, language, true) } else { masculine })
 }
 
 fn fraction(found: &Found<'_>) -> Readings {
     let facts = found.facts;
-    let (sign, next) =
-        (found.part("x"), if found.trail.is_empty() { plain(found.next()) } else { "" });
-    let words = facts.fraction(sign).ok_or(OtherForm)?;
-    let noun = facts.language != English
-        && next.starts_with(char::is_alphabetic)
-        && !has(facts.function_words, &next.to_lowercase());
-    if quantity_unit(next, false, facts).is_some() && !matches!(next, "in" | "a") {
-        return unclear::HALF_UNIT.refuse();
-    }
+    let words = facts.fraction(found.part("x")).ok_or(OtherForm)?;
     if found.part("n").is_empty() {
-        if noun && matches!(words, "meio" | "medio") {
-            let feminine = format!("{}a", words.trim_end_matches('o'));
-            return match gender::half(next, facts.language) {
-                Some(Feminine) => reading(feminine),
-                Some(_) => reading(words.to_string()),
-                None => Ok(vec![words.to_string(), feminine]),
-            };
+        if !matches!(words, "meio" | "medio") {
+            return reading(words);
         }
-        return reading(words.to_string());
+        return Ok(vec![
+            Reading::of(Sense::Half(Masculine), words),
+            Reading::of(Sense::Half(Feminine), format!("{}a", words.trim_end_matches('o'))),
+        ]);
     }
-    if noun {
-        return unclear::HALF_NOUN.refuse();
+    let mut all = reading(mixed(found)?)?;
+    if facts.language != English {
+        all.push(Reading { sense: Sense::BeforeNoun, words: Err(unclear::HALF_NOUN) });
     }
-    reading(mixed(found)?)
+    Ok(all)
 }
 
 /// "two and a half".
@@ -664,13 +697,29 @@ fn mixed(found: &Found<'_>) -> Result<String, No> {
     Ok(format!("{} {} {half}", found.number("n")?.words(facts, Itself), facts.and))
 }
 
+/// `2½ km`. In Portuguese and Spanish, and with no number, people say it in more than one way.
 fn mixed_quantity(found: &Found<'_>) -> Readings {
-    let symbol = found.part("unit");
-    let (unit, _) = quantity_unit(symbol, false, found.facts).ok_or(OtherForm)?;
+    let (facts, symbol) = (found.facts, found.part("unit"));
+    quantity_unit(symbol, true, facts).ok_or(OtherForm)?;
+    // `½ in` and `½ a` have a word after them.
+    if matches!(symbol, "in" | "a") {
+        return Err(OtherForm);
+    }
+    if facts.language != English || found.part("n").is_empty() {
+        return unclear::HALF_UNIT.refuse();
+    }
     if units::is_letter_or_word(symbol, English) {
         return unclear::UNIT_LETTER.refuse();
     }
-    reading(format!("{} {unit}", mixed(found)?))
+    let number = mixed(found)?;
+    one_or_many(|one| Some(format!("{number} {}", quantity_unit(symbol, one, facts)?.0)))
+}
+
+/// The readings of an English measure: "a sixteen gigabyte stick" and "sixteen gigabytes". `say` gives the words with the
+/// singular, or with the plural.
+fn one_or_many(say: impl Fn(bool) -> Option<String>) -> Readings {
+    let (one, many) = (say(true).ok_or(OtherForm)?, say(false).ok_or(OtherForm)?);
+    Ok(vec![Reading::of(Sense::One, one), Reading::of(Sense::Many, many)])
 }
 
 fn times(found: &Found<'_>) -> Readings {
@@ -725,7 +774,7 @@ fn range(found: &Found<'_>) -> Readings {
         zero.to_string()
     };
     if facts.language == English {
-        return Ok(year_or_quantity(&second, found, |say| {
+        return Ok(year_or_quantity(&second, |say| {
             format!("{} {} {zero}{}", say(&first), facts.to, say(&second))
         }));
     }
@@ -735,7 +784,7 @@ fn range(found: &Found<'_>) -> Readings {
     if first.plain && first.whole >= 1000 && found.part("b").len() == 2 {
         return reading(words(Itself));
     }
-    Ok(gender::said(&second, found, words))
+    Ok(genders(&second, found, words))
 }
 
 /// The words and the gender of a unit or a rate: `m/s²`, `mg/dose`.
@@ -818,17 +867,21 @@ fn quantity(found: &Found<'_>) -> Readings {
     }
     let (first, second) = two(found)?;
     let number = second.as_ref().unwrap_or(&first);
-    let article =
-        facts.language == English && matches!(&*found.word_before().to_lowercase(), "a" | "an");
-    let one = number.is_one(facts.language) || article;
     let of =
         if number.ends_in_noun(facts.language) && !"%‰".contains(symbol) { " de" } else { "" };
-    let (unit, gender) = quantity_unit(symbol, one, facts).ok_or(OtherForm)?;
-    let mut out = facts.sign_before(found.part("sign")) + &first.words(facts, gender);
-    if let Some(second) = &second {
-        out = format!("{out} {} {}", facts.to, second.words(facts, gender));
+    let say = |one: bool| {
+        let (unit, gender) = quantity_unit(symbol, one, facts)?;
+        let mut out = facts.sign_before(found.part("sign")) + &first.words(facts, gender);
+        if let Some(second) = &second {
+            out = format!("{out} {} {}", facts.to, second.words(facts, gender));
+        }
+        Some(format!("{out}{of} {unit}"))
+    };
+    let one = number.is_one(facts.language);
+    if facts.language == English && !one {
+        return one_or_many(say);
     }
-    reading(format!("{out}{of} {unit}"))
+    reading(say(one).ok_or(OtherForm)?)
 }
 
 fn unit_alone(found: &Found<'_>) -> Readings {
@@ -847,17 +900,9 @@ fn unit_alone(found: &Found<'_>) -> Readings {
     if !clear || short || !known {
         return Err(OtherForm);
     }
-    let one = match facts.language {
-        English => "per a an one each",
-        Portuguese => "por cada um uma o ao do",
-        Spanish => "por cada un una el al del",
-    };
-    let before = found.word_before().to_lowercase();
-    let number_after =
-        found.trail.is_empty() && found.next().starts_with(|c: char| c.is_ascii_digit());
-    let (words, _) =
-        quantity_unit(symbol, number_after || has(one, &before), facts).ok_or(OtherForm)?;
-    reading(words)
+    let say = |one| Some(quantity_unit(symbol, one, facts)?.0);
+    let (one, many) = (say(true).ok_or(OtherForm)?, say(false).ok_or(OtherForm)?);
+    Ok(vec![Reading::of(Sense::OneAlone, one), Reading::of(Sense::ManyAlone, many)])
 }
 
 fn money(found: &Found<'_>) -> Readings {
@@ -865,12 +910,6 @@ fn money(found: &Found<'_>) -> Readings {
     let Money { one, many, cent, cents, gender, .. } =
         *facts.money.iter().find(|money| money.sign == found.part("money")).ok_or(OtherForm)?;
     let (first, second) = two(found)?;
-    let next = plain(found.next()).to_lowercase();
-    if [one, many].iter().any(|name| name.split(' ').any(|word| word == next)) {
-        return unclear::TWICE.refuse();
-    }
-    let article =
-        facts.language == English && matches!(&*found.word_before().to_lowercase(), "a" | "an");
     let number = second.as_ref().unwrap_or(&first);
     let single = number.is_one(facts.language);
     let to = |gender| match &second {
@@ -880,7 +919,8 @@ fn money(found: &Found<'_>) -> Readings {
         None => first.words(facts, gender),
     };
     let scale = find(facts.scales, found.part("scale"));
-    let words = match (scale, &number.decimals) {
+    // `singular` is the currency before a noun: "a five dollar bill".
+    let say = |singular: bool| match (scale, &number.decimals) {
         (Some(scale), _) => {
             // "1,5 milhão de reais".
             let scale = match scale.strip_suffix("ões").or_else(|| scale.strip_suffix("ones")) {
@@ -889,16 +929,17 @@ fn money(found: &Found<'_>) -> Readings {
                 _ => scale.to_string(),
             };
             let of = if facts.language == English || scale == "mil" { "" } else { " de" };
-            format!("{} {scale}{of} {}", to(Masculine), if article { one } else { many })
+            format!("{} {scale}{of} {}", to(Masculine), if singular { one } else { many })
         }
         (None, Some(decimals)) if decimals.len() == 2 && second.is_none() => {
-            let part: u64 = decimals.parse().map_err(|_| OtherForm)?;
+            let part: u64 = decimals.parse().unwrap_or(0);
             let whole = cardinal(first.whole, facts.language, gender);
-            let whole = format!("{whole} {}", if first.whole == 1 || article { one } else { many });
+            let whole =
+                format!("{whole} {}", if first.whole == 1 || singular { one } else { many });
             let part_words = format!(
                 "{} {}",
                 cardinal(part, facts.language, Masculine),
-                if part == 1 || article { cent } else { cents }
+                if part == 1 || singular { cent } else { cents }
             );
             let and = if facts.language == Spanish { "con" } else { facts.and };
             match (first.whole, part) {
@@ -909,7 +950,7 @@ fn money(found: &Found<'_>) -> Readings {
         }
         _ => {
             let of = if number.ends_in_noun(facts.language) { " de" } else { "" };
-            format!("{}{of} {}", to(gender), if single || article { one } else { many })
+            format!("{}{of} {}", to(gender), if single || singular { one } else { many })
         }
     };
     let per = match found.part("per").strip_prefix('/') {
@@ -920,7 +961,11 @@ fn money(found: &Found<'_>) -> Readings {
             None => return Err(OtherForm),
         },
     };
-    reading(facts.sign_before(found.part("sign")) + &words + &per)
+    let say = |singular| Some(facts.sign_before(found.part("sign")) + &say(singular) + &per);
+    if facts.language == English {
+        return one_or_many(say);
+    }
+    reading(say(false).ok_or(OtherForm)?)
 }
 
 fn cents(found: &Found<'_>) -> Readings {
@@ -1002,13 +1047,12 @@ fn day_first(found: &Found<'_>) -> Readings {
         };
         return reading(format!("{days} {of} {name}{year}"));
     }
-    // "the 2 May meeting" has its "the".
-    let before = found.word_before().to_lowercase();
-    let determined = has("the a an this that each every my your his her its our their", &before)
-        || before.ends_with("'s")
-        || before.ends_with("’s");
     let year = if has_year { format!(" {}", year(found, "y")) } else { String::new() };
-    reading(format!("{}{days} {of} {name}{year}", if determined { "" } else { "the " }))
+    let words = format!("{days} {of} {name}{year}");
+    Ok(vec![
+        Reading::of(Sense::Article(true), format!("the {words}")),
+        Reading::of(Sense::Article(false), words),
+    ])
 }
 
 fn month_first(found: &Found<'_>) -> Readings {
@@ -1062,12 +1106,11 @@ fn english_time(found: &Found<'_>) -> Readings {
     })
 }
 
-/// `9:30 h`, and `9:30 am` in Spanish. `9:30` alone is also a ratio, a score or a verse.
+/// `9:30 h`, and `9:30 am` in Spanish. `9:30` with no mark is also a ratio, a score or a verse.
 fn time(found: &Found<'_>) -> Readings {
     let facts = found.facts;
     let half = match found.part("mark").trim_start() {
-        "" => return Err(OtherForm),
-        "h" => String::new(),
+        "" | "h" => String::new(),
         _ if facts.language != Spanish => return Err(OtherForm),
         "am" | "AM" => " a eme".to_string(),
         _ => " pe eme".to_string(),
@@ -1083,11 +1126,16 @@ fn time(found: &Found<'_>) -> Readings {
     };
     let first = one(found.part("h"), found.part("m"));
     let second = found.part("h2");
-    reading(if second.is_empty() {
+    let words = if second.is_empty() {
         first + &half
     } else {
         format!("{first} {} {}{half}", facts.to, one(second, found.part("m2")))
-    })
+    };
+    let mut all = reading(words)?;
+    if found.part("mark").is_empty() {
+        all.push(Reading { sense: Sense::NoHour, words: Err(unclear::COLON) });
+    }
+    Ok(all)
 }
 
 fn hour_noun(hour: u64, language: Language) -> &'static str {
@@ -1139,7 +1187,7 @@ fn compound(found: &Found<'_>) -> Readings {
     }
     let noun = unit(noun, English).map_or_else(|| noun.replace('-', " "), |unit| unit.one);
     let last = with_numbers(found.part("z"), English);
-    Ok(year_or_quantity(second.as_ref().unwrap_or(&number), found, |say| {
+    Ok(year_or_quantity(second.as_ref().unwrap_or(&number), |say| {
         let to = second.as_ref().map_or_else(String::new, |second| format!(" to {}", say(second)));
         format!("{}{to} {noun} {last}", say(&number)).trim_end().to_string()
     }))
@@ -1195,13 +1243,13 @@ fn abbreviation(found: &Found<'_>) -> Readings {
 }
 
 /// What to write for `Inc.`
-pub(crate) fn short_word(found: &Found<'_>) -> Option<String> {
-    find(found.facts.short_words, found.text).map(str::to_owned)
+pub(crate) fn short_word(text: &str, facts: &Facts) -> Option<String> {
+    find(facts.short_words, text).map(str::to_owned)
 }
 
 /// What to write for `U.S.`
-pub(crate) fn initials(found: &Found<'_>) -> Option<String> {
-    Some(found.text.replace('.', ""))
+pub(crate) fn initials(text: &str, _: &Facts) -> Option<String> {
+    Some(text.replace('.', ""))
 }
 
 fn label(found: &Found<'_>) -> Readings {

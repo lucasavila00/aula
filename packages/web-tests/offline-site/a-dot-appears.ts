@@ -7,7 +7,7 @@ export default AulaChapter({
   ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
-    say`A dot of 4 GB appears.`,
+    say`The dot has 4 GB.`,
     show`a gold dot fades in at the centre``25%`((s) => {
       s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#EBB24C")));
     }),

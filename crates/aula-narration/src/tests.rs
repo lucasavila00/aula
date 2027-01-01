@@ -860,6 +860,11 @@ fn each_reading_of_an_error_can_be_copied() {
             ],
         ),
         // `pronounce` takes one word.
+        (
+            EN,
+            "This 16 GB stick is full.",
+            [r#"write "sixteen gigabyte""#, r#"write "sixteen gigabytes""#],
+        ),
         (EN, "The box is 3 x 4.", [r#"write "three times four""#, r#"write "three by four""#]),
         (PT, "Há 200 mil caixas.", [r#"write "duzentos mil""#, r#"write "duzentas mil""#]),
         (ES, "Hay 200 mil guardias.", [r#"write "doscientos mil""#, r#"write "doscientas mil""#]),

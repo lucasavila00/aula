@@ -90,15 +90,16 @@
 //! | money | all | `50¢` | fifty cents |
 //! | quantity | all | `9.81 m/s²` | nine point eight one metres per second squared |
 //! | quantity | all | `10%–20%` | ten to twenty percent |
-//! | quantity | en | `2½ km` | two and a half kilometres |
-//! | unit | all | `km/h` | kilometres per hour |
+//! | quantity | all | `a 1 1/2 km walk` | a one and a half kilometre walk |
+//! | quantity | all | `2½ km` | two and a half kilometres |
+//! | unit | all | `km/h` | kilometre per hour; or kilometres per hour |
 //! | date | en | `2 May 2020` | the second of May twenty twenty |
 //! | date | en | `May 2, 2020` | May the second, twenty twenty |
 //! | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 //! | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 //! | date | all | `2020-05-02` | the second of May twenty twenty |
 //! | date | en | `2/5/2020` | the second of May twenty twenty; or the fifth of February twenty twenty |
-//! | range of years | all | `1914-1918` | nineteen fourteen to nineteen eighteen |
+//! | range of years | all | `1914-1918` | mil novecentos e catorze a mil novecentos e dezoito |
 //! | year with a prefix | all | `mid-1990` | mid nineteen ninety |
 //! | decade | en | `1990s` | nineteen nineties |
 //! | decade | en | `’90s` | nineties |
@@ -126,10 +127,31 @@
 //! A unit, a currency, an abbreviation, a label, a sign and a Greek letter are lists: `src/units.rs`, `src/facts.rs`, and
 //! `src/en.rs`, `src/pt.rs` and `src/es.rs` for each language.
 //!
-//! These readings can be a surprise:
+//! A number of up to four digits is a quantity: `Room 110` is "one hundred and ten".
 //!
-//! - A number of up to four digits is a quantity: `Room 101` is "one hundred and one".
-//! - An English unit has the plural before a noun too: `100 m race` is "one hundred metres race". Write `100-metre`.
+//! # What the words beside a form do
+//!
+//! A rule sees only the characters of its form, and it gives all the readings. `src/around.rs` is the one file that sees the
+//! words and the marks beside it. It removes a reading that the grammar makes impossible, and it never picks one:
+//!
+//! | Reason | Text | Words |
+//! | --- | --- | --- |
+//! | After "in", "since" or a month, and in brackets, a number that counts no noun is a year. | It began in 1999. | It began in nineteen ninety nine. |
+//! | A number before its noun counts, and a code counts nothing. | It has 404 pages. | It has four hundred and four pages. |
+//! | "A" and "an" come before a singular. | It is a 16 GB stick. | It is a sixteen gigabyte stick. |
+//! | A unit is singular after "per", "each" or a singular article, and before its number. | Fica no km 5. | Fica no quilômetro cinco. |
+//! | After a plural article or a number in words, a unit is plural. | Conte os km. | Conte os quilômetros. |
+//! | A singular unit or currency after its number stands before a noun. | The stick has 16 GB. | The stick has sixteen gigabytes. |
+//! | A number has the gender of its article or of its noun. A number with no noun is masculine. | São 200 mulheres. | São duzentas mulheres. |
+//! | "Primer" stands before a masculine noun, and "primero" in each other place. | El 1.º capítulo. | El primer capítulo. |
+//! | A half has the gender of its noun. With no noun, it is masculine. | Use ½ xícara. | Use meia xícara. |
+//! | The noun of a number and a half stands between the two. | São 2½. | São dois e meio. |
+//! | A day has one article. | We met on 2 May. | We met on the second of May. |
+//! | An hour is feminine, and it has an article. | Começa às 2:30. | Começa às duas e trinta. |
+//! | A Roman number comes after a name. | Ela tomou vitamina I. | Ela tomou vitamina I. |
+//! | A pair of numbers is in brackets. | São 2,2. | São dois vírgula dois. |
+//!
+//! It also sees a mark that can be a part of the number before it, which is an error: `5!`, `12"`.
 //!
 //! # What it refuses to read
 //!
@@ -147,6 +169,7 @@
 //! | `No 5` | en | it is the word "no" or "number" |
 //! | `2020 $20` | all | the sign can belong to each of the two numbers |
 //! | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
+//! | `€20 euro` | all | the money is written twice, as a sign and as a word |
 //! | `$ 20` | pt es | `$` is the sign of more than one currency |
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
@@ -158,18 +181,21 @@
 //! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are six more cases:
+//! There are eight more cases:
 //!
 //! - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
 //!   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin C.`
-//! - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
-//!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from an article before the number, or from
-//!   the noun after it. A noun for persons is masculine: `200 atletas` is "duzentos". A noun
-//!   with two genders and two meanings needs the article: `200 caixas` is an error, and `os 200 caixas` is read.
-//!   In the same way, the Spanish `1.º` needs a known noun after it, or none: "primer" or "primero". A number that names itself is masculine: `página 21`, `1, 2, 3`, a year.
-//! - An English number from `1000` to `2099` with no comma, when it counts a plural noun: `holds 1024 bytes`. It is a year
-//!   in all other places, and also after "the", "in" at the start of a sentence, "since" or a month: `the 1945 elections`.
-//!   `1500 people` has the same words as a year and as a quantity, so it is read.
+//! - A number whose form has a gender, in Portuguese and Spanish, when no article and no noun gives the gender. In `Entre as
+//!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". One noun for men and women needs the article: `200 atletas`
+//!   is an error, and `os 200 atletas` is read. So does a noun with two genders and two meanings (`200 caixas`).
+//!   In the same way, the Spanish `1.º` needs a known noun after it, or none. A number that names itself is masculine:
+//!   `página 21`, `1, 2, 3`, a year.
+//! - An English number from `1000` to `2099` with no comma, when no word shows that it is a year: `The limit is 2048`.
+//!   `1500` has the same words as a year and as a quantity, so it is read.
+//! - A number of three digits with a zero between two digits, when it counts nothing: `404` is "four hundred and four" or
+//!   "four oh four".
+//! - An English unit or currency before a word that can be a noun: `this 16 GB stick` is "gigabyte" or "gigabytes". A unit with
+//!   no number is singular or plural too: `the kg`.
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
@@ -180,6 +206,7 @@
 //! them from public data (see `NOTICE`). On the 1,000 most frequent nouns of a corpus, the gender is right for 96 % to 98 % and wrong
 //! for at most 2. The other nouns are not known, and a number before one of them is an error.
 
+mod around;
 mod en;
 mod es;
 mod facts;
@@ -198,9 +225,10 @@ use std::ops::Range;
 
 pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, without_closing};
 
-use forms::{Found, Row, Rule, Table};
+use around::Around;
+use forms::{Found, Reading, Row, Rule, Table};
 pub use unclear::Why;
-use unclear::{INCHES, NO_FORM, No};
+use unclear::{NO_FORM, No};
 
 /// The language of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,54 +350,75 @@ struct Answer {
 
 /// A row of the table whose form is the text at a written word.
 struct Match<'a> {
-    found: Found<'a>,
+    around: Around<'a>,
     said: Said,
 }
 
 /// What a row says for its form.
 enum Said {
-    /// All the readings that the rule of the row knows.
-    Readings(Vec<String>),
-    /// The form has a reading that its rule cannot write.
-    Refused(Why),
+    /// The readings of its rule that the words beside the form leave.
+    Readings(Vec<Reading>),
     /// The row has only a message, for a text that no rule reads.
     Message(Why),
 }
 
-/// Each row whose form starts at the word `first`. `line` is the text from this word.
+impl Match<'_> {
+    /// The bytes to the end of its form, with no marks after it.
+    fn length(&self) -> usize {
+        self.around.lead.len() + self.around.text.len()
+    }
+}
+
+/// All the readings of the form of a row, and what is around it. `line` is the text from the word `first`.
+fn readings<'a>(
+    row: &Row,
+    line: &'a str,
+    words: &'a [&'a str],
+    first: usize,
+) -> Option<(Around<'a>, Vec<Reading>)> {
+    let parts = row.pattern.captures(line)?;
+    let part = |name| parts.name(name).map_or("", |part| part.as_str());
+    let (lead, text, trail) = (part("lead"), part("form"), part("trail"));
+    let count = line[..lead.len() + text.len() + trail.len()].split(' ').count();
+    let around = Around { facts: row.facts, lead, text, trail, all: words, first, count };
+    let readings = match row.rule {
+        _ if text.is_empty() => return None,
+        Rule::Refuse(_) => vec![],
+        Rule::Read(form) => {
+            match (form.words)(&Found { facts: row.facts, name: form.name, parts, text }) {
+                Ok(readings) => readings,
+                Err(No::Refused(message)) => vec![Reading::unwritten(message)],
+                Err(No::OtherForm) => return None,
+            }
+        }
+    };
+    Some((around, readings))
+}
+
+/// Each row whose form starts at the word `first`.
 fn matches<'a>(
     table: &'static Table,
     line: &'a str,
     words: &'a [&'a str],
     first: usize,
 ) -> Vec<Match<'a>> {
-    let facts = table.facts;
     let of_row = |row: &'static Row| {
-        let parts = row.pattern.captures(line)?;
-        let part = |name| parts.name(name).map_or("", |part| part.as_str());
-        let (lead, text, trail) = (part("lead"), part("form"), part("trail"));
-        let count = line[..lead.len() + text.len() + trail.len()].split(' ').count();
-        let name = if let Rule::Read(form) = row.rule { form.name } else { "" };
-        let found = Found { facts, name, lead, text, trail, all: words, first, count, parts };
+        let (around, mut readings) = readings(row, line, words, first)?;
         let said = match row.rule {
-            _ if text.is_empty() => return None,
-            Rule::Read(form) => match (form.words)(&found) {
-                Ok(_) if is_open_quote(words, first, &found) => {
-                    Said::Refused(INCHES.why(facts.language))
-                }
-                Ok(readings) => Said::Readings(readings),
-                Err(No::Refused(refusal)) => Said::Refused(refusal.why(facts.language)),
-                Err(No::OtherForm) => return None,
-            },
-            Rule::Refuse(form) => Said::Message(match (form.write)(&found) {
+            Rule::Read(_) => {
+                around.remove(&mut readings);
+                readings.extend(around.mark().map(Reading::unwritten));
+                Said::Readings(readings)
+            }
+            Rule::Refuse(form) => Said::Message(match (form.write)(around.text, row.facts) {
                 Some(words) => Why::Unread {
                     reason: form.refusal.reason.to_string(),
                     fix: format!("write {words:?}"),
                 },
-                None => form.refusal.why(facts.language),
+                None => form.refusal.why(row.facts.language),
             }),
         };
-        Some(Match { found, said })
+        Some(Match { around, said })
     };
     table.rows.iter().filter_map(of_row).collect()
 }
@@ -383,49 +432,40 @@ fn decide(
     first: usize,
     is_given: impl Fn(usize) -> bool,
 ) -> Answer {
+    let language = table.facts.language;
     let mut matches = matches(table, line, words, first);
-    matches.retain(|one| !(first..first + one.found.count).any(&is_given));
-    let length = |one: &Match<'_>| one.found.lead.len() + one.found.text.len();
-    let longest = matches.iter().map(length).max().unwrap_or(0);
-    matches.retain(|one| length(one) == longest);
-    let Some(Match { found, .. }) = matches.first() else {
+    matches.retain(|one| !(first..first + one.around.count).any(&is_given));
+    let longest = matches.iter().map(Match::length).max().unwrap_or(0);
+    matches.retain(|one| one.length() == longest);
+    let Some(Match { around, .. }) = matches.first() else {
         let word = words[first];
         let only_marks = word.chars().all(|c| is_end_mark(c) || OPENING.contains(c) || c == '—');
-        let words =
-            if only_marks { Ok(word.to_string()) } else { Err(NO_FORM.why(table.facts.language)) };
+        let words = if only_marks { Ok(word.to_string()) } else { Err(NO_FORM.why(language)) };
         return Answer { count: 1, has_point: false, words };
     };
     let mut readings: Vec<(&str, &String)> = vec![];
-    let (mut refused, mut message) = (None, None);
+    // A reading with no words, and the message of a row that reads nothing.
+    let (mut unwritten, mut message) = (None, None);
     for one in &matches {
         match &one.said {
-            Said::Readings(all) => readings.extend(all.iter().map(|words| (one.found.lead, words))),
-            Said::Refused(why) => refused = refused.or(Some(why)),
             Said::Message(why) => message = message.or(Some(why)),
+            Said::Readings(all) => {
+                for reading in all {
+                    match &reading.words {
+                        Ok(words) => readings.push((one.around.lead, words)),
+                        Err(refusal) => unwritten = unwritten.or(Some(refusal)),
+                    }
+                }
+            }
         }
     }
     let mut seen = HashSet::new();
     readings.retain(|one| seen.insert(*one));
-    let words = match (refused, &readings[..]) {
-        (Some(why), _) => Err(why.clone()),
-        (None, [(lead, words)]) => Ok(format!("{lead}{words}{}", found.trail)),
-        (None, []) => Err(message.cloned().unwrap_or_else(|| NO_FORM.why(table.facts.language))),
+    let words = match (unwritten, &readings[..]) {
+        (Some(refusal), _) => Err(refusal.why(language)),
+        (None, [(lead, words)]) => Ok(format!("{lead}{words}{}", around.trail)),
+        (None, []) => Err(message.cloned().unwrap_or_else(|| NO_FORM.why(language))),
         (None, all) => Err(Why::Readings(all.iter().map(|(_, words)| (*words).clone()).collect())),
     };
-    Answer { count: found.count, has_point: found.text.ends_with('.'), words }
-}
-
-/// True for `12"`: a quotation mark after a digit that closes nothing.
-fn is_open_quote(words: &[&str], first: usize, found: &Found<'_>) -> bool {
-    let quote = found.trail.chars().next().filter(|c| "\"”'’".contains(*c));
-    let Some(quote) = quote.filter(|_| found.text.ends_with(|c: char| c.is_ascii_digit())) else {
-        return false;
-    };
-    let before = || words[..first].iter().flat_map(|word| word.chars()).chain(found.lead.chars());
-    let count = |marks: &str| before().filter(|c| marks.contains(*c)).count();
-    match quote {
-        '"' => count("\"").is_multiple_of(2),
-        '”' => count("“") <= count("”"),
-        _ => count("‘") == 0 && !found.lead.contains('\''),
-    }
+    Answer { count: around.count, has_point: around.text.ends_with('.'), words }
 }
