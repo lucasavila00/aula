@@ -17,7 +17,7 @@ const seek = (page: Page) => page.getByRole("slider", { name: "Seek" });
 /** Checks the first screen of the open page: the thumbnail, the large button with the play icon, and no other button in
  * the middle. No sound started. */
 async function firstScreen(page: Page): Promise<void> {
-  await expect(canvas(page)).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
+  await expect(canvas(page)).toHaveAttribute("data-index", "thumbnail", { timeout: 15_000 });
   await expect(large(page)).toBeVisible();
   await expect(large(page)).toHaveAccessibleName("Play");
   await expect(large(page).locator("svg:visible")).toHaveClass(/icon-play/);
@@ -28,7 +28,7 @@ async function firstScreen(page: Page): Promise<void> {
 
 /** Checks that the video plays: its sound, and the picture of a chapter. */
 async function plays(page: Page, chapter: string): Promise<void> {
-  await expect(main(page)).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main(page)).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   // The sound starts after the player plays.
   await expect.poll(() => page.evaluate(() => window.sounds.length)).toBe(1);
   await expect(canvas(page)).toHaveAttribute("data-index", chapter);
@@ -97,7 +97,7 @@ test("when the browser refuses a start with no click, the large play button show
     sessionStorage.setItem("/aula-plays", "1");
   });
   await page.goto(VIDEO);
-  await expect(main(page)).toHaveAttribute("data-playback", "held", { timeout: 60_000 });
+  await expect(main(page)).toHaveAttribute("data-playback", "held", { timeout: 15_000 });
   await firstScreen(page);
   await expect(page.locator("main button.play")).toHaveAccessibleName("Play");
   await large(page).click();

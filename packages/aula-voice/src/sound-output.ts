@@ -65,7 +65,7 @@ type Source = new () => MediaSource;
 export interface AudioBrowser {
   readonly Audio: new () => HTMLAudioElement;
   readonly MediaSource?: Source | null | undefined;
-  /** Safari on an iPhone has only this one. */
+  /** Only Safari has it, and on an iPhone it is the only one. */
   readonly ManagedMediaSource?: Source | null | undefined;
   readonly URL: { createObjectURL(source: MediaSource): string };
   readonly performance: { now(): number };
@@ -138,7 +138,7 @@ const SETTLE = 30;
 /** The most that this changes how fast the clock moves, in the first second and after it. */
 const FIRST_LEAN = 0.3;
 const LEAN = 0.05;
-/** A difference of more seconds is not a wrong measure: the sound had a break. */
+/** A difference of more seconds is not a wrong measure: the sound had a break, or the computer slept. */
 const JUMP = 0.25;
 
 /** The audio clock. It runs with the page, and goes to the time of the element, which a browser tells in steps of up to some
@@ -153,13 +153,14 @@ function evenClock() {
   let last = 0;
   return {
     at: (page: number): number => page + offset,
-    /** At time `page` of the page, the audio time is `measured`. */
-    measure: (page: number, measured: number): void => {
+    /** At time `page` of the page, the audio time is `measured`. False when the sound had a break: the clock stays, and the
+     * place of the sound must start again from it. */
+    measure: (page: number, measured: number): boolean => {
       const passed = Math.max(0, page - last);
       last = page;
       if (page - start < SKIP) {
         offset = Math.min(offset, measured - page);
-        return;
+        return true;
       }
       count++;
       const isFirst = page - start < FIRST;
@@ -168,7 +169,9 @@ function evenClock() {
       if (Math.abs(now - mean) > JUMP) mean = now;
       const error = mean - offset;
       const most = (isFirst ? FIRST_LEAN : LEAN) * passed;
-      offset += Math.abs(error) > JUMP ? error : Math.min(Math.max(error, -most), most);
+      if (Math.abs(error) > JUMP) return false;
+      offset += Math.min(Math.max(error, -most), most);
+      return true;
     },
     /** A sound starts at time `page` of the page. */
     again: (page: number): void => {
@@ -228,6 +231,8 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   /** The page wants sound (the last command was a play), and the last command. */
   let want = false;
   let id = 0;
+  /** The last play that started where no sound is. */
+  let stalled = 0;
   /** The region that plays. The first one has the silence of the start. */
   let region: Region = { generation: 0, base: 0, parts: [], limit: 0, last: false };
   /** A new generation that waits for its first pieces, and its place for a place of `region`. */
@@ -235,7 +240,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   /** The place to go to, in `next` or else in `region`. */
   let goal: number | null | undefined = null;
   /** The ranges of the element with the regions before, in seconds. */
-  let old: [number, number][] = [[0, 1]];
+  let old: [number, number][] = [];
   let bases = 0;
   /** The last segment, and where the element was then. */
   let segment = { time: 0, at: 0, moving: false };
@@ -296,13 +301,23 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   const jump = (): void => {
     // WebKit can lose a seek that comes while the element starts to play. So the output waits for the play, and after a
     // seek it plays when the seek ended.
-    if (starting > 0 || (goal == null && next == null)) return;
+    // A piece is in the element only when its change ended: a browser does not go to a place that it does not have.
+    if (starting > 0 || (goal == null && next == null) || (buffer?.updating ?? true)) return;
     const to = next?.region ?? region;
     const at = goal ?? Math.round(place() * (next?.scale ?? 1) + (next?.shift ?? 0));
+    if (want && at >= lastEnd(to)) {
+      // A play from the end: there is no sound to go to.
+      if (to.parts.length === 0 || stalled === id) return;
+      stalled = id;
+      tell({ kind: "stalled", id, generation: to.generation, at: to.last ? to.limit : at });
+      return;
+    }
     const end = addedEnd(to, at);
     if (end <= at || end < Math.min(at + READY * SOUND_RATE, lastEnd(to))) return;
     if (next != null) {
-      if (region.parts.some((part) => part.added)) old.push([region.base, region.base + REGION / 2]);
+      // The silence of the start goes here too: a click needs it until the first sound is there.
+      if (region.generation === 0 || region.parts.some((part) => part.added))
+        old.push([region.base, region.base + REGION / 2]);
       region = to;
       next = null;
     }
@@ -316,11 +331,17 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
   const lastEnd = (of: Region): number =>
     of.parts.reduce((end, part) => (canPlay(of, part) ? Math.max(end, part.start + part.length) : end), 0);
 
-  /** Gives the element its next piece, or takes what is far from it. One change at a time: the end of a change calls it. */
+  /** Goes to the goal, then changes the pieces of the element. The end of each change calls it. */
   const pump = (): void => {
-    // A piece is in the element only when its change ended: a browser does not go to a place that it does not have.
-    if (buffer == null || source == null || buffer.updating || closed) return;
+    if (closed) return;
+    // The page can answer a message of the jump with a command, which starts a change: `fill` looks at the buffer after it.
     jump();
+    fill();
+  };
+
+  /** Gives the element its next piece, or takes what is far from it. One change at a time. */
+  const fill = (): void => {
+    if (buffer == null || source == null || buffer.updating) return;
     const to = next?.region ?? region;
     const at = goal ?? (next ? place() * next.scale + next.shift : place());
     const near = at + AHEAD * SOUND_RATE;
@@ -366,7 +387,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       if (at > segment.at + 1) change(at, true);
       return;
     }
-    clock.measure(page(), segment.time + (at - segment.at) / SOUND_RATE);
+    if (!clock.measure(page(), segment.time + (at - segment.at) / SOUND_RATE)) change(at, true);
   };
 
   /** The element has no more sound. */
@@ -429,7 +450,9 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       own.appendBuffer(Uint8Array.from(SOUND_START.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
       opened.resolve();
     });
-    element.src = browser.URL.createObjectURL(made);
+    // In a frame with no origin (a card, an embed), Safari refuses the URL of a source. The other browsers take only the URL.
+    if (browser.ManagedMediaSource) element.srcObject = made;
+    else element.src = browser.URL.createObjectURL(made);
   } else opened.reject(new Error("The browser cannot play this sound: it has no MediaSource. Use a newer browser."));
   element.addEventListener("error", () => {
     if (closed) return;
@@ -467,6 +490,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       closed = true;
       want = false;
       stop();
+      element.srcObject = null;
       element.removeAttribute("src");
       element.load();
     },

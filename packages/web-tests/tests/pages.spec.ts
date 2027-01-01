@@ -156,7 +156,7 @@ test("the page lists the fixture videos; one click speaks a video and plays it w
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
   await expect(page.locator(".video-title")).toHaveText(VIDEO.title);
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
   await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
@@ -181,7 +181,7 @@ test("a seek into a chapter with no speech: its sound starts after the first sen
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
     await expect(page.locator(".video-title")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
     // The title plays: its sound started.
     await waitForPage(page, () => window.sounds.length > 0, null, { timeout: 60_000 });
     // The seek comes while the voice holds a sentence.
@@ -257,7 +257,7 @@ test("the player of a video opens with it chosen and paused at 0:00, and shows i
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
   // The thumbnail shows, with no click and no sound.
-  await expect(picture()).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
+  await expect(picture()).toHaveAttribute("data-index", "thumbnail", { timeout: 15_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.sounds.length)).toBe(0);
   await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
@@ -272,7 +272,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   const main = page.locator("main");
   await openPlaylist(page);
   await videos().first().click();
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   // The click comes when the sound of this video is made: each sentence after the click is of the new video.
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await openPlaylist(page);
@@ -404,7 +404,7 @@ test("one click plays a video while the voice speaks, stops where the voice is l
   const before = await page.evaluate(() => window.sounds.length);
   await videos().filter({ hasText: LATE_VIDEO }).click();
   // Playback starts before the late sentence is spoken.
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   await page.evaluate(
     (goal) =>
       new Promise<void>((resolve) => {
@@ -519,7 +519,7 @@ test(
     await playFromTheStart();
     const main = page.locator("main");
     const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
     await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
     await page.evaluate(() => {
       window.element.pause();
@@ -554,7 +554,7 @@ test("a sound that does not start stops the app with the error screen", async ()
   await videos().first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
   await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
   await page.evaluate(() => {

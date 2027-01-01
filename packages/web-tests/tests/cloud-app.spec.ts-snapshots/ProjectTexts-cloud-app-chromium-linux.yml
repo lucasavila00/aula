@@ -1,18 +1,18 @@
 - region "Changes":
-  - heading "Changes from version 1" [level=2]
-  - paragraph: No video changed. The project changed.
-  - region "Unchanged":
-    - heading "Unchanged 3" [level=3]:
-      - button "Unchanged 3"
-  - region "Project":
-    - heading "Project" [level=3]
-    - list:
-      - listitem:
-        - text: Description of the project Changed
-        - paragraph: Short videos about money. → Short videos about money, for each new person of the team.
-      - listitem:
-        - text: Playlist Loans Changed
-        - paragraph: "Title: Money → Loans"
-      - listitem:
-        - text: Playlist Saving Changed
-        - paragraph: "Description: How to keep some money. → How to keep some money each month."
+    - heading "Changes from version 1" [level=2]
+    - paragraph: No video changed. The project changed.
+    - region "Unchanged":
+        - heading "Unchanged 3" [level=3]:
+            - button "Unchanged 3"
+    - region "Project":
+        - heading "Project" [level=3]
+        - list:
+            - listitem:
+                - text: Description of the project Changed
+                - paragraph: Short videos about money. → Short videos about money, for each new person of the team.
+            - listitem:
+                - text: Playlist Loans Changed
+                - paragraph: "Title: Money → Loans"
+            - listitem:
+                - text: Playlist Saving Changed
+                - paragraph: "Description: How to keep some money. → How to keep some money each month."

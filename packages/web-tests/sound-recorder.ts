@@ -7,6 +7,8 @@ declare global {
     played: { time: number; samples: Float32Array }[];
     /** The clock of the recorder, in seconds. */
     audioClock(): number;
+    /** Where the element plays, in its seconds. */
+    elementTime(): number;
     /** The sample rate of the recorder. */
     playedRate: number;
     /** Each piece that the page gave its audio element, in order: its place in the element, in samples. */
@@ -38,12 +40,14 @@ export function recordSound(): void {
     });`;
   const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
   window.audioClock = () => 0;
+  window.elementTime = () => 0;
   class Recorded extends Audio {
     constructor() {
       super();
       const context = new AudioContext({ sampleRate: 48_000 });
       window.playedRate = context.sampleRate;
       window.audioClock = () => context.currentTime;
+      window.elementTime = () => this.currentTime;
       const source = context.createMediaElementSource(this);
       source.connect(context.destination);
       void context.audioWorklet.addModule(module).then(() => {

@@ -1,13 +1,13 @@
 - region "Changes":
-  - heading "Changes from version 1" [level=2]
-  - paragraph: 3 chapters · 0:23
-  - list:
-    - listitem "Chapter The same bread":
-      - text: The same bread
-      - paragraph: 0:05 The bread costs more than last year.
-    - listitem "Chapter A basket of things":
-      - text: A basket of things
-      - paragraph: 0:12 Take the price of a full basket.
-    - listitem "Chapter Your salary":
-      - text: Your salary
-      - paragraph: 0:19 A salary that stays the same buys less.
+    - heading "Changes from version 1" [level=2]
+    - paragraph: 3 chapters · 0:23
+    - list:
+        - listitem "Chapter The same bread":
+            - text: The same bread
+            - paragraph: 0:05 The bread costs more than last year.
+        - listitem "Chapter A basket of things":
+            - text: A basket of things
+            - paragraph: 0:12 Take the price of a full basket.
+        - listitem "Chapter Your salary":
+            - text: Your salary
+            - paragraph: 0:19 A salary that stays the same buys less.

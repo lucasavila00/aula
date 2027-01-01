@@ -1,11 +1,11 @@
 - region "Changes":
-  - heading "Changes from version 1" [level=2]
-  - paragraph: No video changed. The project changed.
-  - region "Unchanged":
-    - heading "Unchanged 3" [level=3]:
-      - button "Unchanged 3"
-  - region "Project":
-    - heading "Project" [level=3]
-    - list:
-      - listitem: Order of the playlists Changed
-      - listitem: Playlist Money Changed Order of the videos
+    - heading "Changes from version 1" [level=2]
+    - paragraph: No video changed. The project changed.
+    - region "Unchanged":
+        - heading "Unchanged 3" [level=3]:
+            - button "Unchanged 3"
+    - region "Project":
+        - heading "Project" [level=3]
+        - list:
+            - listitem: Order of the playlists Changed
+            - listitem: Playlist Money Changed Order of the videos

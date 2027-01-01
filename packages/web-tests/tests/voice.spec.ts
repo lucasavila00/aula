@@ -129,8 +129,9 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
 
   await speak(page, "Hello to all.");
   expect(await ended(page, 1)).toBe("ended");
-  const first = await heard(page);
-  expect(first).toBeGreaterThan(0.5);
+  // WebKit gives the samples to the recorder after the end of the element.
+  await expect.poll(() => heard(page)).toBeGreaterThan(0.5);
+  await page.waitForTimeout(500);
   // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits.
   const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))("Hello to all.", {});
   const played = await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples]));
@@ -139,16 +140,19 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   const differences = Array.from(voiced, (value, i) => Math.abs(value - (played[from + i] ?? NaN)));
   expect(Math.max(...differences)).toBeLessThan(0.0001);
 
-  // A stop, a long time before the end.
+  // A stop, a long time before the end. In WebKit the recorder gets no sound after the first end, so this reads the element.
+  const time = (): Promise<number> => page.evaluate(() => window.elementTime());
+  const first = await time();
   await speak(page, "A bank keeps a part of each deposit. ".repeat(20));
-  await expect.poll(() => heard(page)).toBeGreaterThan(first + 0.5);
+  // Each text has its own part of the time of the element, far after the one before.
+  await expect.poll(time).toBeGreaterThan(first + 10);
+  const start = await time();
+  await expect.poll(time).toBeGreaterThan(start + 0.5);
   await page.evaluate(() => window.voice.stop());
   expect(await ended(page, 2)).toBe("ended");
-  // The end of the sound, and the samples that were on their way to the recorder.
+  const stopped = await time();
   await page.waitForTimeout(500);
-  const stopped = await heard(page);
-  await page.waitForTimeout(500);
-  expect(await heard(page)).toBe(stopped);
+  expect(await time()).toBe(stopped);
 
   // Each build of the voice has the samples of the one without threads, in Node.
   expect(await soundOf(page, "Hello to all.")).toBe(createHash("sha256").update(voiced).digest("hex"));

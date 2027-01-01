@@ -1,26 +1,26 @@
 - region "Changes":
-  - heading "Changes from version 1" [level=2]
-  - paragraph: 1 video changed, 2 unchanged.
-  - region "Changed":
-    - heading "Changed" [level=3]
-    - text: "1"
-    - list:
-      - listitem "Compound interest":
-        - link "Compound interest":
-          - /url: /acme/projects/chapter-move-text/changes/LY6YBfMRo9fTwRBSzjl-FQ/feature/add-docs
-        - button "Hide Compound interest" [expanded]
-        - text: Changed 1 chapter changed
-        - link "Watch":
-          - /url: http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs
+    - heading "Changes from version 1" [level=2]
+    - paragraph: 1 video changed, 2 unchanged.
+    - region "Changed":
+        - heading "Changed" [level=3]
+        - text: "1"
         - list:
-          - listitem:
-            - button "1 chapter unchanged"
-          - listitem "Chapter The formula":
-            - text: The formula Changed Text of a move
-            - link "Watch the chapter":
-              - /url: http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
-          - listitem:
-            - button "1 chapter unchanged"
-  - region "Unchanged":
-    - heading "Unchanged 2" [level=3]:
-      - button "Unchanged 2"
+            - listitem "Compound interest":
+                - link "Compound interest":
+                    - /url: /acme/projects/chapter-move-text/changes/LY6YBfMRo9fTwRBSzjl-FQ/feature/add-docs
+                - button "Hide Compound interest" [expanded]
+                - text: Changed 1 chapter changed
+                - link "Watch":
+                    - /url: http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs
+                - list:
+                    - listitem:
+                        - button "1 chapter unchanged"
+                    - listitem "Chapter The formula":
+                        - text: The formula Changed Text of a move
+                        - link "Watch the chapter":
+                            - /url: http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
+                    - listitem:
+                        - button "1 chapter unchanged"
+    - region "Unchanged":
+        - heading "Unchanged 2" [level=3]:
+            - button "Unchanged 2"

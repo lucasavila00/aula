@@ -14,30 +14,30 @@ It is an app that aula does not ship. It knows the words of a page that a person
 
 ## What it exports
 
-| Command | What it does | Who runs it |
-| --- | --- | --- |
-| `pnpm test:web [--project <group>-<browser>]` | Builds the player, the `aula` program and the sites, then runs the tests | A person or an agent that looks for an error |
-| `pnpm --filter web-tests sites [--project=…]` | Builds only the sites that the selected groups read | The jobs `web`, `cloud` and `one-vm` of CI, and `golden.yml` |
-| `pnpm --filter web-tests exec playwright test [--project=…]` | Runs the tests on the sites that are there | The same |
-| `pnpm golden:update` | Makes [the golden frames](#golden-frames) again | The person or the agent that changed a frame |
+| Command                                                      | What it does                                                             | Who runs it                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `pnpm test:web [--project <group>-<browser>]`                | Builds the player, the `aula` program and the sites, then runs the tests | A person or an agent that looks for an error                 |
+| `pnpm --filter web-tests sites [--project=…]`                | Builds only the sites that the selected groups read                      | The jobs `web`, `cloud` and `one-vm` of CI, and `golden.yml` |
+| `pnpm --filter web-tests exec playwright test [--project=…]` | Runs the tests on the sites that are there                               | The same                                                     |
+| `pnpm golden:update`                                         | Makes [the golden frames](#golden-frames) again                          | The person or the agent that changed a frame                 |
 
 The `exports` of `package.json` are only for the tools of `dev-scripts`:
 
-| Export | Who needs it |
-| --- | --- |
-| `./groups` | The job `changes` of CI chooses the groups |
-| `./golden-frames` | The test of the frames of the export |
+| Export                          | Who needs it                                |
+| ------------------------------- | ------------------------------------------- |
+| `./groups`                      | The job `changes` of CI chooses the groups  |
+| `./golden-frames`               | The test of the frames of the export        |
 | `./fake-voice`, `./site-server` | `pnpm bench:fps` plays a site with no voice |
 
 ## What it does not do
 
-| Work | Who does it |
-| --- | --- |
-| Test the rules of the player and the HTML of its parts | [`aula-player`](../aula-player/README.md), with no browser |
-| Test the commands of the program | `aula-cli` |
-| Test the answers of the servers of aula-cloud | [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) and [`aula-cloud-git-build`](../../crates/aula-cloud-git-build/README.md) |
-| Hold the data of the pages of aula-cloud | [`aula-storybook`](../aula-storybook/README.md) |
-| Choose the jobs of a pull request | [`dev-scripts`](../dev-scripts/README.md) |
+| Work                                                   | Who does it                                                                                                                         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Test the rules of the player and the HTML of its parts | [`aula-player`](../aula-player/README.md), with no browser                                                                          |
+| Test the commands of the program                       | `aula-cli`                                                                                                                          |
+| Test the answers of the servers of aula-cloud          | [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) and [`aula-cloud-git-build`](../../crates/aula-cloud-git-build/README.md) |
+| Hold the data of the pages of aula-cloud               | [`aula-storybook`](../aula-storybook/README.md)                                                                                     |
+| Choose the jobs of a pull request                      | [`dev-scripts`](../dev-scripts/README.md)                                                                                           |
 
 ## The groups
 
@@ -69,10 +69,10 @@ The group `one-vm` uses the same images of the servers. It installs [`deploy/one
 
 A golden frame is a picture of a fixture that a test compares with the picture of now. `golden-frames/frames.json` lists them. They are PNG files of 427×240 pixels.
 
-| Test | Compares |
-| --- | --- |
-| `packages/dev-scripts/test/golden-frames.test.ts` | The frames of the export, exactly |
-| `tests/golden.spec.ts` | The canvas of the player with the picture of the same browser (Chromium and WebKit), exactly, and with the frame of the export, within a small tolerance |
+| Test                                              | Compares                                                                                                                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/dev-scripts/test/golden-frames.test.ts` | The frames of the export, exactly                                                                                                                        |
+| `tests/golden.spec.ts`                            | The canvas of the player with the picture of the same browser (Chromium and WebKit), exactly, and with the frame of the export, within a small tolerance |
 
 A failure writes the actual picture, the expected one and a diff. CI keeps them as the artifacts `golden-frames-export` and `web-results-<shard>`. Look at them before you update.
 
