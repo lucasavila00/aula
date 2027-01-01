@@ -579,8 +579,9 @@ fn read_seconds(language: NarrationLanguage, lexicon: &[(&str, &str)], heading: 
     cached(&live_voice(language).weights);
     let mut text = video("Yes", lexicon, heading, &["Si."]);
     text["speakHeadings"] = json!(false);
-    let [title, card, _] = cues(Model::of(language).script(text));
-    assert_eq!(title.read_seconds, 0.0);
+    text["speakTitle"] = json!(false);
+    let [title, card, paragraph] = cues(Model::of(language).script(text));
+    assert!(title.read_seconds > 0.6 && paragraph.read_seconds == 0.0);
     card.read_seconds
 }
 
