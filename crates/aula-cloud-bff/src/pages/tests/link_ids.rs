@@ -1,5 +1,6 @@
 //! Only the `linkId` says which video it is in two builds, and a publish deletes the link ids that the project does not use.
 
+use super::tools::said_of_changes;
 use super::*;
 
 const SEE: StatusCode = StatusCode::SEE_OTHER;
@@ -103,12 +104,12 @@ async fn an_issue_follows_the_link_id_of_its_video() {
         let (_, page) = install.page(&format!("/acme/projects/finance/drafts/{draft}")).await;
         let issues = page["issues"].as_array().unwrap().iter();
         let issues = issues.map(|one| json!([one["title"], one["says"]["kind"]]));
-        (page["changes"]["line"].clone(), issues.collect::<Vec<_>>())
+        (said_of_changes(&page), issues.collect::<Vec<_>>())
     };
 
     // Another id.
     let second = install.draft_with("ana/second", &[["notes", "Notes", BONDS]]).await;
-    assert_eq!(of_draft("ana/second").await, (json!("1 video changed."), vec![]));
+    assert_eq!(of_draft("ana/second").await, ("1 video changed.".to_owned(), vec![]));
     // The page of the second revision of the same video is ready, also when its `localId` is not the same.
     let third = install.draft_with("ana/second", &[["papers", "Papers", BONDS]]).await;
     let (_, page) =
@@ -129,7 +130,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
 
     // Another link id, with the same id, title and text.
     let new = install.draft_with("ana/new", &[["papers", "Papers", LOANS]]).await;
-    let line = json!("1 video added, 1 removed.");
+    let line = "1 video added, 1 removed.".to_owned();
     assert_eq!(of_draft("ana/new").await, (line.clone(), vec![]));
     // The draft closes the issue on the video that it removes.
     let fixes =

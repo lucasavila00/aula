@@ -1339,12 +1339,11 @@ data! {
         /// This version: its number, and its commit of main.
         Version { number: i64, commit: String },
     }
-    /// What a version changes from its base. `line` says it in one line. `videos` has each video: the added ones, the
+    /// What a version changes from its base. `videos` has each video: the added ones, the
     /// removed ones, the changed ones, then the ones that are the same. With no base to compare with, it is empty. `many` is
     /// true when the changed videos start closed: they have more than 10 chapters after the intro that are not the same.
     pub struct Changes {
         pub many: bool,
-        pub line: String,
         pub videos: Vec<VideoChange>,
         /// Null when the project is the same, and in the first version.
         pub project: Option<ProjectChange>,
@@ -1885,8 +1884,8 @@ data! {
         pub version: Option<i64>,
         /// The run that Retry takes, when a new run can make the videos. Null: Retry has no use.
         pub retry: Option<i64>,
-        /// Why the server does not start the build of `newest` now. Null: it has a build, or it starts in about a minute.
-        pub waits: Option<String>,
+        /// The person who pushed `newest` must sign in before the server starts its build.
+        pub needs_person: bool,
         /// The errors of the build of `newest`, as `errors` of [`RunDetail`]. Empty with code mode off.
         pub build_errors: Vec<Finding>,
         /// The runs of the builds of `commits`, newest first. Empty with code mode off.

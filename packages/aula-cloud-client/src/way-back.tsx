@@ -6,6 +6,7 @@ import { placeOf, startOf } from "./clock.ts";
 import type { GoToSentence } from "./feedback-place.tsx";
 import type { VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { goTo, playerFrame } from "./player-messages.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** Puts the focus on an element that the page just made. */
 const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
@@ -62,6 +63,7 @@ export interface BelowVideo extends Pick<VideoProps, "paragraphs"> {
 
 /** The button of a row that moves the video to the sentence at `place`. Null: the video does not have it. */
 export function goToOf(
+  strings: CloudStrings,
   place: Pick<VideoParagraph, "chapter" | "number"> | null | undefined,
   { paragraphs, narrator, way, row }: BelowVideo,
 ): GoToSentence | null | undefined {
@@ -69,7 +71,7 @@ export function goToOf(
   if (paragraph == null) return null;
   return {
     time: startOf(paragraph, narrator),
-    place: placeOf(paragraph, narrator),
+    place: placeOf(strings, paragraph, narrator),
     onClick: (event) => way.go(event, paragraph, row),
   };
 }

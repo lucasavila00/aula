@@ -10,6 +10,10 @@ import { placeOf, startOf } from "./clock.ts";
 import type { ChatCard, VideoParagraph } from "./generated/contract.ts";
 import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
 import type { Timer } from "./timer.ts";
+import { cloudStrings } from "./ui-catalog/index.ts";
+
+/** The card is in English, as each text of the MCP tools. */
+const ENGLISH = cloudStrings("en");
 
 /** The state of a video that is not ready: the server prepares it, or it could not. */
 type CardVideoState = "loading" | "error";
@@ -378,7 +382,7 @@ function writingBox(
     move: (at) => {
       place = at;
       const { paragraph, narrator } = at;
-      const clock = placeOf(paragraph, narrator);
+      const clock = placeOf(ENGLISH, paragraph, narrator);
       time.textContent = clock;
       time.insertAdjacentHTML("beforeend", iconHtml("caret-down", "size-3 group-aria-expanded:rotate-180"));
       time.ariaLabel = `${clock}, show the sentence`;

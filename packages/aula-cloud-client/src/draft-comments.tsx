@@ -152,12 +152,12 @@ function placeOf(comment: Comment): Feedback["place"] {
 
 /** The place of a comment in the list below its video. An open one is below the time of its sentence, so the row has the
  * sentence only when the revision of the page does not say it. */
-function placeBelow(comment: Comment, byChapter: boolean, video: BelowVideo): Feedback["place"] {
+function placeBelow(strings: CloudStrings, comment: Comment, byChapter: boolean, video: BelowVideo): Feedback["place"] {
   const { place, revision } = comment;
   if (place == null || (byChapter && place.says?.kind === "same")) return null;
   return {
     sentence: sentenceOf(place, revision),
-    goTo: byChapter ? null : goToOf(inRevision(comment), video),
+    goTo: byChapter ? null : goToOf(strings, inRevision(comment), video),
   };
 }
 
@@ -238,7 +238,7 @@ export function DraftComments({
   const prompt = usePromptDialog(capabilities, strings);
   const { words } = search;
   const placeIn = (comment: Comment): Feedback["place"] =>
-    below == null ? placeOf(comment) : placeBelow(comment, comment.open, below.video);
+    below == null ? placeOf(comment) : placeBelow(strings, comment, comment.open, below.video);
   const found = comments
     .filter((comment) => {
       const said = [comment, ...comment.answers].flatMap(({ text, person }) => [text, person]);

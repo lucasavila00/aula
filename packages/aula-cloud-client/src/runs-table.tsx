@@ -63,10 +63,16 @@ export function RunTask({
 }
 
 /** The state in full, on a phone: the column has only its icon. */
-function StateOnPhone({ run }: { readonly run: Pick<RunRow, "state" | "place"> & Partial<Pick<RunRow, "percent">> }) {
+function StateOnPhone({
+  strings,
+  run,
+}: {
+  readonly strings: CloudStrings;
+  readonly run: Pick<RunRow, "state" | "place"> & Partial<Pick<RunRow, "percent">>;
+}) {
   return run.place == null && run.percent == null ? null : (
     <span aria-hidden="true" className="hidden upto640:inline">
-      {stateText(run.state, run)}
+      {stateText(strings, run.state, run)}
     </span>
   );
 }
@@ -123,7 +129,15 @@ function RunItem({
       <Table.Cell>
         <div className="flex">
           {/* The row opens the run. */}
-          <RunStateLabel capabilities={capabilities} org={org} address={address} run={run} link={false} word="wide" />
+          <RunStateLabel
+            capabilities={capabilities}
+            strings={strings}
+            org={org}
+            address={address}
+            run={run}
+            link={false}
+            word="wide"
+          />
         </div>
       </Table.Cell>
       <Table.Cell>
@@ -136,11 +150,11 @@ function RunItem({
             >
               <Marked text={`Run ${String(run.run)}`} words={words} />
             </RowLink>
-            {warningCount > 0 && <WarningBadge count={warningCount} />}
+            {warningCount > 0 && <WarningBadge strings={strings} count={warningCount} />}
           </span>
           {scope !== "build" && <RunTask capabilities={capabilities} run={run} words={words} />}
           {note != null && note !== "" && <span>{note}</span>}
-          <StateOnPhone run={run} />
+          <StateOnPhone strings={strings} run={run} />
           {(project !== false || branch !== false) && (
             <div className="hidden max-w-full flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">
               {project}
@@ -178,8 +192,14 @@ function RunItem({
 }
 
 /** A run of the queue whose project the person cannot see. */
-function HiddenItem({ run }: { readonly run: Extract<QueuedRun, { readonly kind: "hidden" }> }) {
-  const text = stateText(run.state, run);
+function HiddenItem({
+  strings,
+  run,
+}: {
+  readonly strings: CloudStrings;
+  readonly run: Extract<QueuedRun, { readonly kind: "hidden" }>;
+}) {
+  const text = stateText(strings, run.state, run);
   return (
     <Table.Row className="align-top text-kumo-subtle">
       <Table.Cell>
@@ -191,7 +211,7 @@ function HiddenItem({ run }: { readonly run: Extract<QueuedRun, { readonly kind:
       <Table.Cell>
         <div className="flex flex-col items-start gap-1">
           <span>A run of a project that you cannot see</span>
-          <StateOnPhone run={run} />
+          <StateOnPhone strings={strings} run={run} />
           <div className="hidden upto640:block">
             <RunTime run={run} />
           </div>
@@ -350,7 +370,7 @@ export function RunsList({
                   }
                 />
               ) : (
-                <HiddenItem key={at} run={queued} />
+                <HiddenItem strings={strings} key={at} run={queued} />
               ),
             )}
           </RunsTable>

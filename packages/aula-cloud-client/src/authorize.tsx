@@ -17,6 +17,7 @@ export function Authorize({ client, redirectHost, local, handle, language }: Aut
         {client == null ? authorize.titleNoName : fill(authorize.title, { client })}
       </Text>
       <Text variant="secondary">
+        {client != null && `${authorize.notChecked} `}
         <Filled text={authorize.whoGetsAccess} parts={{ host: <strong>{redirectHost}</strong> }} />
       </Text>
       {local && <Banner variant="alert" title={authorize.local} description={authorize.localMeans} />}

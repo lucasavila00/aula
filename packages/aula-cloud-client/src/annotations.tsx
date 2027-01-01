@@ -3,6 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
+import { fill } from "aula-ui/ui-catalog";
 import type { ReactNode } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -10,11 +11,11 @@ import type { RunRow, ShownWarnings } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
 import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
-import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
+import { codeLink, findingFile, findingPlace } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { PageLink } from "./page-link.tsx";
 import { useServerList } from "./use-list-search.ts";
-import type { CloudStrings } from "./ui-catalog/index.ts";
+import { type CloudStrings, counted } from "./ui-catalog/index.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -53,6 +54,7 @@ function FileLink({
 
 function Annotation({
   capabilities,
+  strings,
   icon,
   run,
   finding,
@@ -60,6 +62,7 @@ function Annotation({
   line,
   onLine,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly icon: ReactNode;
   readonly run: Of;
@@ -85,13 +88,13 @@ function Annotation({
           <div className="max-h-96 overflow-y-auto whitespace-pre-wrap">{message}</div>
           {fix != null && (
             <p className="m-0 text-kumo-subtle">
-              <span className="font-medium">Fix:</span> {fix}
+              <span className="font-medium">{strings.states.fix}</span> {fix}
             </p>
           )}
         </div>
         {line != null && onLine != null && (
           <Button variant="ghost" size="sm" className="flex-none self-start upto640:-ml-2" onClick={() => onLine(line)}>
-            Log line {String(line)}
+            {fill(strings.states.logLine, { line })}
           </Button>
         )}
       </div>
@@ -115,7 +118,7 @@ function Warnings({
   readonly warnings: ShownWarnings;
 }) {
   const { shown, onChange, onCursor } = useServerList(capabilities, {
-    name: "Warnings",
+    name: strings.states.annotations,
     views: [NO_GROUP, ...groups.map((_, at) => String(at))],
     names: { view: "group" },
     only: ["warnings"],
@@ -126,11 +129,12 @@ function Warnings({
         <Annotation
           key={page.start + at}
           capabilities={capabilities}
+          strings={strings}
           icon={WARNING}
           run={run}
           finding={finding}
           // The group has its name above.
-          place={findingPlace(finding)}
+          place={findingPlace(strings, finding)}
         />
       ))}
     </ul>
@@ -152,7 +156,7 @@ function Warnings({
                 {WARNING}
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
                   <span className="font-mono text-[13px] text-kumo-strong">{rule}</span>{" "}
-                  <span className="text-kumo-subtle">{video ?? "project"}</span>
+                  <span className="text-kumo-subtle">{video ?? strings.states.ofProject}</span>
                 </span>
                 <span className="flex-none text-kumo-subtle tabular-nums">{count}</span>
               </Collapsible.Trigger>
@@ -177,11 +181,13 @@ function Warnings({
 /** The rows of the errors of a run. */
 function ErrorRows({
   capabilities,
+  strings,
   run,
   errors,
   lines,
   onLine,
 }: Pick<Parameters<typeof Annotations>[0], "run" | "errors" | "lines" | "onLine"> & {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   return (
@@ -191,10 +197,11 @@ function ErrorRows({
           // The errors of a run do not change.
           key={at}
           capabilities={capabilities}
+          strings={strings}
           icon={ERROR}
           run={run}
           finding={finding}
-          place={findingPlace(finding) ?? (finding.file != null ? null : run.step)}
+          place={findingPlace(strings, finding) ?? (finding.file != null ? null : run.step)}
           line={lines?.[at]}
           onLine={onLine}
         />
@@ -210,17 +217,19 @@ const MOST_ERRORS = 3;
  * banner above it has **Ask agent**. */
 export function DraftErrors({
   capabilities,
+  strings,
   run,
   errors,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
   readonly errors: readonly Finding[];
 }) {
   const { org, address } = run;
   return (
-    <RowsPart level={2} title="Errors">
-      <ErrorRows capabilities={capabilities} run={run} errors={errors.slice(0, MOST_ERRORS)} />
+    <RowsPart level={2} title={strings.states.errors}>
+      <ErrorRows capabilities={capabilities} strings={strings} run={run} errors={errors.slice(0, MOST_ERRORS)} />
       {errors.length > MOST_ERRORS && (
         <p className="m-0 border-t border-kumo-hairline px-4 py-3">
           <PageLink
@@ -228,7 +237,7 @@ export function DraftErrors({
             to="/{org}/projects/{address}/runs/{run}"
             params={{ org, address, run: run.run }}
           >
-            All {String(errors.length)} errors in the run
+            {fill(strings.states.allErrors, { count: errors.length })}
           </PageLink>
         </p>
       )}
@@ -258,14 +267,29 @@ export function Annotations({
 }) {
   const count = warnings.groups.reduce((sum, group) => sum + group.count, 0);
   if (errors.length === 0 && count === 0) return null;
-  const counts = [
-    ...(errors.length === 0 ? [] : [plural(errors.length, "error", "errors")]),
-    ...(count === 0 ? [] : [plural(count, "warning", "warnings")]),
-  ];
+  const ofErrors = counted(strings.states.errorCount, errors.length, strings);
+  const ofWarnings = counted(strings.states.warnings, count, strings);
   return (
-    <RowsPart level={2} title="Annotations" count={counts.join(" and ")}>
+    <RowsPart
+      level={2}
+      title={strings.states.annotations}
+      count={
+        errors.length === 0
+          ? ofWarnings
+          : count === 0
+            ? ofErrors
+            : fill(strings.states.both, { errors: ofErrors, warnings: ofWarnings })
+      }
+    >
       {errors.length > 0 && (
-        <ErrorRows capabilities={capabilities} run={run} errors={errors} lines={lines} onLine={onLine} />
+        <ErrorRows
+          capabilities={capabilities}
+          strings={strings}
+          run={run}
+          errors={errors}
+          lines={lines}
+          onLine={onLine}
+        />
       )}
       {count > 0 && (
         <div className={ROW}>

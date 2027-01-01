@@ -1012,7 +1012,7 @@ const draftPage = (at: Place): BranchProps => {
     closed: null,
     version: null,
     retry: check?.detail != null && isRetryable(commit.runs) ? check.detail.run : null,
-    waits: null,
+    needsPerson: false,
     buildErrors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
@@ -1202,7 +1202,7 @@ export const draftStopped = draftPage(stopped);
 /** The person of its newest push must sign in first. */
 export const draftWaits: BranchProps = {
   ...draftPage(noPerson),
-  waits: "The person who pushed it must sign in first.",
+  needsPerson: true,
 };
 export const draftQueued = draftPage(queued);
 export const draftAtStart = draftPage(atStart);

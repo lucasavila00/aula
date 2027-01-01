@@ -2,7 +2,10 @@
 import { LayerDialog } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
+import type { CloudStrings } from "./ui-catalog/index.ts";
+
 export function AskDialog({
+  strings,
   title,
   action,
   tone,
@@ -12,6 +15,7 @@ export function AskDialog({
   onConfirm,
   children,
 }: {
+  readonly strings: CloudStrings;
   /** The question. */
   readonly title: string;
   /** The text of the button that confirms. */
@@ -32,7 +36,7 @@ export function AskDialog({
           <span className="wrap-anywhere">{title}</span>
         </LayerDialog.Title>
         <LayerDialog.Body>{children}</LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
+        <LayerDialog.Actions dismissLabel={strings.names.cancel}>
           <LayerDialog.Action variant={tone} loading={pending} onClick={onConfirm}>
             {action}
           </LayerDialog.Action>

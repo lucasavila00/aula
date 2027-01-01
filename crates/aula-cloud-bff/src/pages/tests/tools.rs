@@ -1,7 +1,7 @@
 //! The tools `list`, `project` and `draft`: the whole text of each. And an argument that a tool does not have.
 
 use aula_cloud_rules::publish::DraftRefusal;
-use aula_cloud_rules::sites::SiteFile;
+use aula_cloud_rules::sites::{ChangeCounts, SiteFile};
 use aula_contract::TEXTS;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ impl Install {
     /// The tab Changes of the open draft `branch`, `draft` and `project` say `line`, and `draft` lists `count` videos.
     async fn same_line(&self, branch: &str, line: &str, count: usize) {
         let (_, page) = self.page(&format!("/acme/projects/finance/drafts/{branch}")).await;
-        assert_eq!(page["changes"]["line"], line);
+        assert_eq!(said_of_changes(&page), line);
         let input = json!({ "address": "acme/finance", "branch": branch });
         let draft = self.says("draft", input).await;
         let states = ["    added ", "    changed ", "    removed "];
@@ -63,6 +63,21 @@ impl Install {
         let build = build.fetch_one(&self.server.store.database).await.unwrap();
         format!("(build {build}, run {run})")
     }
+}
+
+/// What an agent reads of the changes of a page.
+pub(super) fn said_of_changes(page: &Value) -> String {
+    let videos = page["changes"]["videos"].as_array().unwrap();
+    let count = |state| videos.iter().filter(|video| video["state"] == state).count();
+    let project = !page["changes"]["project"].is_null();
+    ChangeCounts {
+        added: count("added"),
+        removed: count("removed"),
+        changed: count("changed"),
+        same: count("same"),
+        project,
+    }
+    .to_string()
 }
 
 #[tokio::test(flavor = "multi_thread")]

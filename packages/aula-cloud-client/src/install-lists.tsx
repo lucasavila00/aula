@@ -24,9 +24,11 @@ const BELOW = "mt-1 hidden flex-col gap-0.5 upto640:flex";
 /** The owner of an organization. After the choice of another person, a dialog asks one time. */
 function OwnerPicker({
   capabilities,
+  strings,
   org: { name, address, owner },
   people,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: InstallOrgRow;
   readonly people: readonly PersonChoice[];
@@ -70,6 +72,7 @@ function OwnerPicker({
         </Combobox.Content>
       </Combobox>
       <AskDialog
+        strings={strings}
         title={`Change the owner of ${name}?`}
         action="Change owner"
         tone="destructive"
@@ -95,10 +98,12 @@ function OwnerPicker({
 /** The name of an organization is a link only for a member of it. */
 export function OrgsTable({
   capabilities,
+  strings,
   orgs,
   people,
   words,
 }: {
+  readonly strings: CloudStrings;
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly orgs: readonly InstallOrgRow[];
   /** The people who can be an owner. */
@@ -130,7 +135,7 @@ export function OrgsTable({
           {orgs.map((org) => {
             const { name, address, members, projects, href } = org;
             const title = <Marked text={name} words={words} />;
-            const owner = <OwnerPicker capabilities={capabilities} org={org} people={people} />;
+            const owner = <OwnerPicker capabilities={capabilities} strings={strings} org={org} people={people} />;
             return (
               <Table.Row key={address}>
                 <Table.Cell className="font-semibold wrap-anywhere text-kumo-strong">

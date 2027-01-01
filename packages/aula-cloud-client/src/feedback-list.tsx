@@ -89,7 +89,7 @@ function Sentences({
   return (
     <ul className={LIST}>
       {sentences.map(({ paragraph, items }) => {
-        const goTo = goToOf(paragraph, video);
+        const goTo = goToOf(strings, paragraph, video);
         return (
           <LayerCard key={items[0]?.id} render={<li />} className={`flex gap-4 upto640:flex-col ${CARD}`}>
             {goTo != null && (
@@ -165,7 +165,7 @@ export function FeedbackByChapter({
       {chapters.map(([number, sentences]) => (
         <div key={number} className="flex flex-col gap-3 wrap-anywhere">
           <Text variant="secondary" size="sm" bold as="h3">
-            {`${chapterName(number)} · ${String(sentences[0]?.paragraph.title)}`}
+            {`${chapterName(strings, number)} · ${String(sentences[0]?.paragraph.title)}`}
           </Text>
           <Sentences capabilities={capabilities} strings={strings} {...list} sentences={sentences} underLost={false} />
         </div>

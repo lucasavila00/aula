@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { BranchRef, RunStateLabel, CommitRef } from "aula-cloud-client/git-parts";
 
+import { STRINGS } from "./fixtures.ts";
 import { storyCapabilities } from "./inertia.tsx";
 
 const COMMIT = "8831a6c31cf7ff78b813adb7561f248be40a067c";
@@ -37,8 +38,8 @@ export const States: Story = {
         null,
       ].map((run, at) => (
         <li key={at} className="flex items-center gap-6">
-          <RunStateLabel {...PART} run={run} link word="label" />
-          <RunStateLabel {...PART} run={run} link />
+          <RunStateLabel {...PART} strings={STRINGS} run={run} link word="label" />
+          <RunStateLabel {...PART} strings={STRINGS} run={run} link />
         </li>
       ))}
     </ul>

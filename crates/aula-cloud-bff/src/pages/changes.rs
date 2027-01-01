@@ -9,7 +9,9 @@ use aula_cloud_contract::{
 };
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::BaseOf;
-use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
+use aula_cloud_rules::sites::{
+    ChangeCounts, PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered,
+};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::StoredVersion;
 use aula_contract::{SiteVideo, SnapshotChapter, chapter_number};
@@ -20,8 +22,20 @@ use crate::server::Server;
 use crate::sites::Said;
 use crate::snapshot_diff::{ChapterDiff, chapters_diff, whole_chapters};
 
-/// What a draft says when the project has a version, and the history of the draft has none.
+/// What an agent reads of a draft when the project has a version, and the history of the draft has none.
 pub const NO_BASE: &str = "There is no version to compare with.";
+
+/// The numbers of `changes`.
+pub fn counts_of(changes: &Changes) -> ChangeCounts {
+    let count = |state| changes.videos.iter().filter(|video| video.state == state).count();
+    ChangeCounts {
+        added: count(ChangeState::Added),
+        removed: count(ChangeState::Removed),
+        changed: count(ChangeState::Changed),
+        same: count(ChangeState::Same),
+        project: changes.project.is_some(),
+    }
+}
 
 const NO_TEXT: BeforeAfter = BeforeAfter { before: None, after: None };
 
@@ -77,8 +91,7 @@ impl Server {
         let Some(head) = head else { return Ok(None) };
         match base {
             Base::None => {
-                let line = NO_BASE.to_owned();
-                return Ok(Some(Changes { many: false, line, videos: vec![], project: None }));
+                return Ok(Some(Changes { many: false, videos: vec![], project: None }));
             }
             Base::Version { .. } if before.is_none() => return Ok(None),
             Base::Version { .. } | Base::First => {}
@@ -143,7 +156,7 @@ impl Server {
             .count()
             > 10;
         let project = changes.project.as_ref().map(project_change);
-        Ok(Some(Changes { many, line: changes.line(), videos, project }))
+        Ok(Some(Changes { many, videos, project }))
     }
 
     /// The site of the published version of a project and that of the base `base` of a draft. `published` is that of the

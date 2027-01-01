@@ -6,7 +6,7 @@ import { usePage } from "@inertiajs/react";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
-import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
+import { RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
 import { EmptyList } from "./list-head.tsx";
 import { LocalDay, LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
@@ -48,12 +48,25 @@ function DownloadStateCell({
   return (
     <div className="flex flex-col items-start gap-1.5">
       {state.kind === "run" && !codeMode ? (
-        <StateLabel capabilities={capabilities} words={READY_WORDS} state={state.state} percent={state.percent} />
+        <StateLabel
+          capabilities={capabilities}
+          strings={strings}
+          words={strings.states.videos}
+          state={state.state}
+          percent={state.percent}
+        />
       ) : state.kind === "run" ? (
         <span className="flex flex-wrap items-center gap-x-1.5">
-          <RunStateLabel capabilities={capabilities} org={org} address={address} run={{ ...state, run }} link={false} />
+          <RunStateLabel
+            capabilities={capabilities}
+            strings={strings}
+            org={org}
+            address={address}
+            run={{ ...state, run }}
+            link={false}
+          />
           <span aria-hidden="true">·</span>
-          <RunLink capabilities={capabilities} run={{ org, address, run }} />
+          <RunLink capabilities={capabilities} strings={strings} run={{ org, address, run }} />
         </span>
       ) : (
         <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">

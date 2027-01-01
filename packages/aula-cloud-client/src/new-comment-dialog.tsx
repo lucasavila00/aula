@@ -11,7 +11,7 @@ import { SentencePicker } from "./sentence-picker.tsx";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The sentence of a new comment, on the page of its video. */
-interface OnSentence extends Omit<Parameters<typeof SentencePicker>[0], "paragraphs"> {
+interface OnSentence extends Omit<Parameters<typeof SentencePicker>[0], "paragraphs" | "strings"> {
   readonly video: Pick<VideoProps, "localId" | "linkId" | "paragraphs">;
   /** The text box: the dialog leaves the video free. */
   readonly field: Field;
@@ -67,7 +67,13 @@ export function NewCommentDialog({
       }}
     >
       {on != null && (
-        <SentencePicker paragraphs={on.video.paragraphs} narrator={on.narrator} at={on.at} onAt={on.onAt} />
+        <SentencePicker
+          strings={strings}
+          paragraphs={on.video.paragraphs}
+          narrator={on.narrator}
+          at={on.at}
+          onAt={on.onAt}
+        />
       )}
     </ReasonDialog>
   );
