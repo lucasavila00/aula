@@ -4,10 +4,10 @@ use std::ops::Range;
 
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
-use crate::forms::{FORMS, Table, WORDS};
+use crate::forms::{FORMS, Table};
 use crate::marks::{CLOSING, OPENING, without_closing};
 use crate::unclear::{REFUSALS, REFUSED};
-use crate::{Unclear, Why, text_to_words, units};
+use crate::{Said, Unclear, Why, text_to_words, units};
 
 const LANGUAGES: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -41,7 +41,8 @@ fn the_example_of_each_row() {
     for form in FORMS {
         let (language, written, words) = form.example;
         assert!(form.languages.contains(&language), "{}", form.name);
-        assert_eq!(says(written, language), words, "{}", form.name);
+        let said = read(written, language).unwrap_or_else(|errors| told(&errors[0]));
+        assert_eq!(said, words, "{}", form.name);
     }
 }
 
@@ -181,9 +182,9 @@ fn whole(text: &str, language: Language) {
     assert!(covered.split_whitespace().eq(text.split_whitespace()), "{text}: {covered}");
 }
 
-/// No two rows read one text in two ways: the order of the table has no meaning.
+/// No two rules read one text in two ways, and no rule refuses what another one reads.
 #[test]
-fn no_two_rows_read_one_text() {
+fn two_rules_agree_on_a_text() {
     let mut wrong = vec![];
     for form in FORMS {
         for language in form.languages {
@@ -196,15 +197,20 @@ fn no_two_rows_read_one_text() {
                 format!("{written}."),
             ] {
                 let written: Vec<_> = text.split(' ').collect();
-                let found = crate::answers(table, &text, &written, 0);
-                let longest = found.iter().map(|one| one.length).max();
-                let same =
-                    found.iter().filter(|one| Some(one.length) == longest && one.name != WORDS);
-                let mut words: Vec<_> =
-                    same.filter_map(|one| Some((one.name, one.words.as_ref().ok()?))).collect();
-                words.dedup_by(|a, b| a.1 == b.1);
-                if words.len() > 1 {
-                    wrong.push(format!("{text}: {words:?}"));
+                let found = crate::matches(table, &text, &written, 0);
+                let length = |one: &crate::Match<'_>| one.found.lead.len() + one.found.text.len();
+                let longest = found.iter().map(length).max();
+                let of_rules = found.iter().filter(|one| Some(length(one)) == longest);
+                let mut said: Vec<_> = of_rules
+                    .filter_map(|one| match &one.said {
+                        Said::Readings(all) => Some((one.found.name, Some(all))),
+                        Said::Refused(_) => Some((one.found.name, None)),
+                        Said::Message(_) => None,
+                    })
+                    .collect();
+                said.dedup_by(|a, b| a.1 == b.1);
+                if said.len() > 1 {
+                    wrong.push(format!("{text}: {said:?}"));
                 }
             }
         }
@@ -347,8 +353,13 @@ fn a_dash_can_have_marks_beside_it() {
     ] {
         assert_eq!(says(text, language), words);
     }
-    // A short word beside the dash is still a short word.
-    for text in ["He left (etc)—and ran.", "He left (etc.)—and ran.", "It is Louis—XIV."] {
+    // A short word or a unit beside the dash is no word.
+    for text in [
+        "It is 5 km—and far.",
+        "He left (etc)—and ran.",
+        "He left (etc.)—and ran.",
+        "It is Louis—XIV.",
+    ] {
         assert!(read(text, English).is_err(), "{text}");
     }
 }
@@ -428,8 +439,11 @@ fn a_plain_number_is_a_year_or_a_quantity() {
             "fifteen thirty six | one thousand five hundred and thirty six",
         ),
         ("By 1990 prices had doubled.", "nineteen ninety | one thousand nine hundred and ninety"),
-        ("Pages of 1024–2048 bytes.", "it is a year or a quantity"),
-        ("A 1024-byte page.", "it is a year or a quantity"),
+        (
+            "Pages of 1024–2048 bytes.",
+            "ten twenty four to twenty forty eight | one thousand and twenty four to two thousand and forty eight",
+        ),
+        ("A 1024-byte page.", "ten twenty four byte | one thousand and twenty four byte"),
     ] {
         let unclear = read(text, English).unwrap_err();
         assert_eq!(told(&unclear[0]).lines().next(), Some(doubt), "{text}");
@@ -501,13 +515,18 @@ fn a_form_with_known_readings_has_their_words() {
         ("Dr. Lee.", English, "Doctor | Drive"),
         ("St. Mary.", English, "Saint | Street"),
         ("It is 3 x 4.", English, "three times four | three by four"),
+        // Two rules read it.
+        ("Use v2 now.", English, "v two | version two"),
         ("São 3x4x5.", Portuguese, "três vezes quatro vezes cinco | três por quatro por cinco"),
     ] {
         assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
     }
     // Only one of the two dates exists, or the two are the same.
-    for text in ["On 2/13/2020.", "On 5/5/2020."] {
-        assert!(told(&read(text, English).unwrap_err()[0]).starts_with("it is the day"), "{text}");
+    for (text, language, words) in [
+        ("On 2/13/2020.", English, "On the thirteenth of February twenty twenty."),
+        ("On 5/5/2020.", English, "On the fifth of May twenty twenty."),
+    ] {
+        assert_eq!(says(text, language), words);
     }
 }
 
@@ -706,6 +725,7 @@ fn the_documentation_has_the_tables() {
         String::from("| Form | Languages | Written | Words |\n| --- | --- | --- | --- |\n");
     for form in FORMS {
         let (_, written, words) = form.example;
+        let words = words.replace(" | ", "; or ");
         table +=
             &format!("| {} | {} | `{written}` | {words} |\n", form.name, names(form.languages));
     }
