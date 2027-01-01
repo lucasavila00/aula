@@ -1,7 +1,6 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
 // one card per video, with the player box (Loading… until the player comes, a line when the video is not ready, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
-// title, its draft (or published), and its button: Review and publish for an open draft, else Full
-// player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
+// title, its draft (or published), and its button Full player, which opens the page of the video. The video is the purpose of the card: the row is thin at each width, and nothing else takes
 // space. When the person presses the write button of the player, a text box of the same height is in the place of
 // the row, until they send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
 import type { PlayerMessage, Paragraph } from "aula-contract";
@@ -70,15 +69,6 @@ function whatOf(card: Card): string {
   return draft == null ? published : `${published}: ${draft.name}`;
 }
 
-const isOpenDraft = (card: Card): boolean => card.kind === "commit" && card.draft?.state === "open";
-
-/** The text of the button of a card: the reason to open the web app. */
-const buttonOf = (card: Card): string => (isOpenDraft(card) ? "Review and publish" : "Full player");
-
-/** What the button of a card opens, for the texts in the card. In a narrow card the button has a shorter text, so a text
- * does not have the name of the button. */
-export const openedBy = (card: Card): string => (isOpenDraft(card) ? "the draft" : "the full player");
-
 /** A paragraph of the video, and the voice that the player has. Null: the card does not know its times. */
 interface Heard {
   readonly paragraph: VideoParagraph;
@@ -122,10 +112,10 @@ export const CARD_RESULT =
 export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,light-dark(#c62828,#ff8a80))]";
 
 /** The text of a state in the player box. */
-const stateText = (card: Card, state: CardVideoState): string =>
-  state === "loading"
-    ? "The video is being prepared. It shows here when it is ready."
-    : `The video could not be prepared. Open ${openedBy(card)} to see what you can do.`;
+const STATE_TEXT: Readonly<Record<CardVideoState, string>> = {
+  loading: "The video is being prepared. It shows here when it is ready.",
+  error: "The video could not be prepared. Ask your agent to look at its draft.",
+};
 
 /** How long the box says Loading… before it says that the chat can ask the person. */
 const ASKS_MS = 3000;
@@ -170,7 +160,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
   const answered = actions.after(ASKS_MS, () => {
     showStatus(
       "waiting",
-      `The video is not here yet. If the chat asks you, allow the card to load it, or open ${openedBy(card)}.`,
+      "The video is not here yet. If the chat asks you, allow the card to load it, or open the full player.",
     );
   });
   let again = true;
@@ -182,7 +172,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
         return;
       }
       if ("state" in answer) {
-        showStatus(answer.state, stateText(card, answer.state));
+        showStatus(answer.state, STATE_TEXT[answer.state]);
         // A build of the link ends in about a minute: ask again until it turns into the video or
         // an error, or until a refusal. The card stops when the host removes it.
         if (answer.state === "loading" && box.isConnected) actions.after(BUILDS_MS, () => whenVisible(attempt));
@@ -195,7 +185,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
       frame.srcdoc = answer.html;
       const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
         answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
-      const late = element("p", NOT_STARTED, notStarted(`Open ${openedBy(card)}.`));
+      const late = element("p", NOT_STARTED, notStarted("Open the full player."));
       late.role = "alert";
       const started = actions.after(START_MS, () => {
         box.append(late);
@@ -212,7 +202,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           if (missing) return;
           missing = true;
           if (again) attempt();
-          else showError(`A file of the video did not load. Open ${openedBy(card)}.`);
+          else showError("A file of the video did not load. Open the full player.");
           again = false;
           return;
         }
@@ -221,7 +211,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           return;
         }
         if (message.type === "aula-open") {
-          actions.open(card.page);
+          actions.open(card.link);
           return;
         }
         // Only the full player says its view and opens another video.
@@ -243,8 +233,8 @@ const SENT_MS = 4000;
 
 /** The row below the player: the title and the draft in one line of text, and the button. The text
  * is cut with "…", and all of it, with the project, is in the `title` attribute. The title
- * leaves 9rem for the draft: that shows that it is a draft, and the start of its name. In a narrow
- * card, the button of an open draft is "Review". `sent` says for a moment, in the place of the text, that the chat has
+ * leaves 9rem for the draft: that shows that it is a draft, and the start of its name.
+ * `sent` says for a moment, in the place of the text, that the chat has
  * the text. */
 function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; readonly sent: () => void } {
   const what = whatOf(card);
@@ -263,21 +253,16 @@ function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; 
       what,
     ),
   );
-  const name = buttonOf(card);
   const button = element(
     "a",
     "button flex h-full flex-none items-center gap-1 rounded-br-[var(--border-radius-lg,10px)] px-2.5 whitespace-nowrap text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
-    "",
+    "Full player",
   );
-  if (name === "Review and publish") {
-    button.append(element("span", "@min-[400px]:hidden", "Review"), element("span", "@max-[400px]:hidden", name));
-  } else button.append(name);
-  button.ariaLabel = name;
   button.insertAdjacentHTML("beforeend", iconHtml("arrow-up-right", "size-3.5"));
-  button.href = card.page;
+  button.href = card.link;
   button.addEventListener("click", (event) => {
     event.preventDefault();
-    actions.open(card.page);
+    actions.open(card.link);
   });
   const status = element("p", "sent m-0 flex min-w-0 flex-1 items-center gap-1.5 empty:hidden", "");
   status.role = "status";

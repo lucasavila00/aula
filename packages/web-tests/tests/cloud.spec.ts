@@ -1547,18 +1547,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("the button of the card of an open draft opens the page of the draft", async () => {
+  await step("the button of the card of an open draft opens the page of the video", async () => {
+    const link = preview("maria/two-columns", "two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
+    const { view, log } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
     await expect(card.getByText("Revision 1, the newest · Draft: two columns", { exact: true })).toBeVisible();
     // The row can cut its text: the tooltip has all of it, with the project.
     await expect(
       card.getByTitle("Two Columns · Revision 1, the newest · Draft: two columns · finance", { exact: true }),
     ).toBeVisible();
-    await card.getByRole("link", { name: "Review and publish", exact: true }).click();
-    const draftPage = `${ORG}/projects/finance/drafts/maria/two-columns`;
-    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
+    await card.getByRole("link", { name: "Full player", exact: true }).click();
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
   });
 
   await step("a person comments on a draft from its card: the chat gets the message and the place", async () => {
@@ -1574,7 +1574,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await press(frame.getByRole("button", { name: "Comment on the draft", exact: true }), frame);
     await expect(player).toHaveAttribute("data-playback", "paused");
     // The text box is in the place of the row.
-    const row = card.getByRole("link", { name: "Review and publish", exact: true });
+    const row = card.getByRole("link", { name: "Full player", exact: true });
     await expect(row).toHaveCount(0);
     const sentence = "A bank owns loans. On the other side, it owes deposits.";
     const place = card.getByRole("button", { name: "show the sentence" });
@@ -1749,9 +1749,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
     await expectNoNarratorRow(frame);
     // The button stays.
-    await card.getByRole("link", { name: "Review and publish", exact: true }).click();
-    const draftPage = `${ORG}/projects/finance/drafts/carol/columns`;
-    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
+    await card.getByRole("link", { name: "Full player", exact: true }).click();
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
     // The host got the call of watch only: the code of the video posted a call of retry to each
     // window above it, and it made no build.
     expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
@@ -1792,7 +1791,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await held.stop();
       await expect(card.getByText(/^The video could not be prepared\./)).toBeVisible({ timeout: 10_000 });
       await expect(card.locator("iframe")).toHaveCount(0);
-      await expect(card.getByRole("link", { name: "Review and publish", exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
     },
   );
 

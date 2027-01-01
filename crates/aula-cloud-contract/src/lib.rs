@@ -1689,9 +1689,8 @@ data! {
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
     pub enum Card {
         Commit {
+            /// The page of the video in the web app: the button opens it.
             link: String,
-            /// The link that the button opens: the page of the draft for an open draft, else `link`.
-            page: String,
             title: String,
             /// The main address of the project.
             address: String,
@@ -1703,9 +1702,8 @@ data! {
             version: Option<i64>,
         },
         Main {
+            /// The page of the video in the web app: the button opens it.
             link: String,
-            /// The link that the button opens: `link`.
-            page: String,
             title: String,
             /// The main address of the project.
             address: String,

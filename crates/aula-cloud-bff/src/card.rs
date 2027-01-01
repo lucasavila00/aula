@@ -8,7 +8,6 @@
 use aula_cloud_contract::{
     Card, CardDraft, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
-use aula_cloud_rules::DraftState;
 use aula_cloud_store::records::ShownBuild;
 use aula_contract::{Start, Writing};
 use serde_json::Value;
@@ -204,24 +203,17 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     if matches!(of, VideoOf::Published(_)) {
         let line = format!("{title} ({name}{mark}, published): {link}");
         let title = title.clone();
-        return Ok((
-            line,
-            Card::Main { page: link.clone(), link, title, address, project_name: name },
-        ));
+        return Ok((line, Card::Main { link, title, address, project_name: name }));
     }
     let commit = of.commit();
     let versions = server.store.versions(&project.id).await?;
     let branch = of.draft().map_or("main", |draft| &draft.branch);
     let version = version_at(&versions, branch, commit).map(|version| version.number);
     let base = base_of(server, &project, &versions, branch, commit).await?;
-    let mut page = link.clone();
     let mut draft = None;
     if let VideoOf::Revision { draft: row, revision } = &of
         && let state = row.state()
     {
-        if matches!(state, DraftState::Open) {
-            page = server.draft_link(&project, &row.branch);
-        }
         let shown = server.shown_revision(&project, &row.branch, revision.number, |_, _| None);
         let shown = shown.await?;
         draft = Some(CardDraft {
@@ -247,5 +239,5 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let base = base.commit().unwrap_or("none");
     let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");
     let title = title.clone();
-    Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))
+    Ok((line, Card::Commit { link, title, address, project_name: name, draft, version }))
 }
