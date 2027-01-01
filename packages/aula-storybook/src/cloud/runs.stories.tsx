@@ -1,18 +1,18 @@
 // The Runs page of the aula-cloud web app: the runs of ten days, in each state (runs.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Runs } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { allRuns, allRunsEmpty, allRunsLongNames, allRunsLongQueue, allRunsNoQueue, allRunsOneRuns } from "./runs.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Runs",
-  component: Runs,
+  component: pages.Runs,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Runs} name="Runs" props={args} />,
-} satisfies Meta<typeof Runs>;
+  render: (args) => <PageStory component={pages.Runs} name="Runs" props={args} />,
+} satisfies Meta<typeof pages.Runs>;
 
 export default meta;
 

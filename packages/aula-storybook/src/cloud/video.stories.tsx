@@ -8,7 +8,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
 import type { TextErrors } from "aula-cloud-client/contract";
-import { Video } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   videoLongNames,
@@ -42,11 +42,11 @@ import { paintPlayer } from "./paint-player.ts";
 
 const meta = {
   title: "Cloud/Video",
-  component: Video,
+  component: pages.Video,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Video} name="Video" props={args} />,
-} satisfies Meta<typeof Video>;
+  render: (args) => <PageStory component={pages.Video} name="Video" props={args} />,
+} satisfies Meta<typeof pages.Video>;
 
 export default meta;
 

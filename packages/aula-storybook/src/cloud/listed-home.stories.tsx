@@ -2,18 +2,18 @@
 // and at 375 px. Without such a project: welcome.stories.tsx.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { ListedHome } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { listedHome, listedHomeLong, listedHomeManyPlaylists } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/ListedHome",
-  component: ListedHome,
+  component: pages.ListedHome,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={ListedHome} name="ListedHome" props={args} />,
-} satisfies Meta<typeof ListedHome>;
+  render: (args) => <PageStory component={pages.ListedHome} name="ListedHome" props={args} />,
+} satisfies Meta<typeof pages.ListedHome>;
 
 export default meta;
 

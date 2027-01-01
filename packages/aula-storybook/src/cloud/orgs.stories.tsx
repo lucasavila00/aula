@@ -2,18 +2,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import { Orgs } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { orgs } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Your organizations",
-  component: Orgs,
+  component: pages.Orgs,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Orgs} name="Orgs" props={args} />,
-} satisfies Meta<typeof Orgs>;
+  render: (args) => <PageStory component={pages.Orgs} name="Orgs" props={args} />,
+} satisfies Meta<typeof pages.Orgs>;
 
 export default meta;
 

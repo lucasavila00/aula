@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import type { DoneBy, TopBarData } from "aula-cloud-client/contract";
-import { Branch, Project } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { draftInReview, project, video, videoOfDraft } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { VideoPage } from "../happy-path/video-page.tsx";
@@ -31,7 +31,7 @@ const archived = <P extends { readonly bar: TopBarData }>(props: P): P => ({
 export const ProjectPage: Story = {
   render: () => (
     <PageStory
-      component={Project}
+      component={pages.Project}
       name="Project"
       props={{ ...archived(project), project: { ...project.project, archived: ARCHIVED }, ...bag }}
     />
@@ -39,7 +39,7 @@ export const ProjectPage: Story = {
 };
 /** The comments of an open draft: nobody comments or answers, and a person can publish the draft. */
 export const DraftPage: Story = {
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...archived(draftInReview), ...bag }} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },

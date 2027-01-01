@@ -1,18 +1,18 @@
 // The Code page of the aula-cloud web app: the Kumo Artifacts file tree, and file view, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Code } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import { codeAtCommit, codeEmptyWriter, codeFileWriter, codeLongNames, codeTreeWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Code",
-  component: Code,
+  component: pages.Code,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Code} name="Code" props={args} />,
-} satisfies Meta<typeof Code>;
+  render: (args) => <PageStory component={pages.Code} name="Code" props={args} />,
+} satisfies Meta<typeof pages.Code>;
 
 export default meta;
 

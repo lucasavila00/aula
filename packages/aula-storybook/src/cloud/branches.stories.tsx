@@ -2,7 +2,7 @@
 // with code mode on), with a signed-in user. Look at each at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Branches } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   branchesCodeModeOff,
@@ -15,11 +15,11 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Branches",
-  component: Branches,
+  component: pages.Branches,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Branches} name="Branches" props={args} />,
-} satisfies Meta<typeof Branches>;
+  render: (args) => <PageStory component={pages.Branches} name="Branches" props={args} />,
+} satisfies Meta<typeof pages.Branches>;
 
 export default meta;
 

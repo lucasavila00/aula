@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { userEvent, within } from "storybook/test";
 
-import { Project } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 
 import {
   projectBuilding,
@@ -23,11 +23,11 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Project",
-  component: Project,
+  component: pages.Project,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Project} name="Project" props={args} />,
-} satisfies Meta<typeof Project>;
+  render: (args) => <PageStory component={pages.Project} name="Project" props={args} />,
+} satisfies Meta<typeof pages.Project>;
 
 export default meta;
 

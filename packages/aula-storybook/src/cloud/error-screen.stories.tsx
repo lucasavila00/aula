@@ -4,7 +4,7 @@
 // at each at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { AppCrashScreen } from "aula-cloud-client/root";
+import { AppCrashScreen } from "aula-cloud-client/app-crash-screen";
 
 const facts = {
   version: "0.43.2",

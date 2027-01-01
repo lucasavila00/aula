@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import type { OrgDraftsProps, OrgIssuesProps } from "aula-cloud-client/contract";
-import { OrgDrafts, OrgIssues } from "aula-cloud-client";
+import { pages } from "aula-cloud-client";
 import { orgDrafts, orgIssues, orgNoDraft, orgNoIssue } from "../happy-path/lists.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -17,7 +17,12 @@ const bag = { capabilities: storyCapabilities };
 
 const draftsOf = (props: OrgDraftsProps, q?: string | null | undefined): Story => ({
   render: () => (
-    <PageStory component={OrgDrafts} name="OrgDrafts" url={q == null ? "/" : `/?q=${q}`} props={{ ...props, ...bag }} />
+    <PageStory
+      component={pages.OrgDrafts}
+      name="OrgDrafts"
+      url={q == null ? "/" : `/?q=${q}`}
+      props={{ ...props, ...bag }}
+    />
   ),
 });
 export const Drafts = draftsOf(orgDrafts);
@@ -28,7 +33,12 @@ export const DraftsEmpty = draftsOf(orgNoDraft);
 
 const issuesOf = (props: OrgIssuesProps, q?: string | null | undefined): Story => ({
   render: () => (
-    <PageStory component={OrgIssues} name="OrgIssues" url={q == null ? "/" : `/?q=${q}`} props={{ ...props, ...bag }} />
+    <PageStory
+      component={pages.OrgIssues}
+      name="OrgIssues"
+      url={q == null ? "/" : `/?q=${q}`}
+      props={{ ...props, ...bag }}
+    />
   ),
 });
 const ofOnboarding = orgIssues.issues.items.filter(({ projectName }) => projectName === "Team onboarding");

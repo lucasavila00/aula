@@ -72,11 +72,11 @@ type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
  * compile them again. */
-export type EngineModules = Readonly<Record<string, unknown>>;
+type EngineModules = Readonly<Record<string, unknown>>;
 
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`). It keeps no
  * state outside the client. */
-export async function engineClient(modules: EngineModules): Promise<EngineClient> {
+async function engineClient(modules: EngineModules): Promise<EngineClient> {
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
@@ -127,7 +127,7 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
 
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
-export function getEngineModulesMemoized(capabilities: EngineCapabilities): Promise<EngineModules> {
+function getEngineModulesMemoized(capabilities: EngineCapabilities): Promise<EngineModules> {
   return once(capabilities, "engine-modules", async () => {
     const urls = Object.values(CORE);
     const compiled = await Promise.all(urls.map((url) => capabilities.assets.wasm(url)));
