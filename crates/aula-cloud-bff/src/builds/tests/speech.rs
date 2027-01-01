@@ -555,7 +555,7 @@ async fn an_install_moves_from_one_speech_server_to_another() {
         .iter()
         .map(|voice| voice["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["aula/george", VOICE, MAX]);
+    assert_eq!(ids, ["aula/george", "aula/dora-pt", "aula/jorge", VOICE, MAX]);
 
     // Each server gets only the sentences of its own voice.
     let theme = format!(
@@ -603,7 +603,7 @@ async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
     let (_, answer) = install.tool("voices", json!({})).await;
     let says = format!(
         "aula-cloud has no list of the voices: {same}. A video with no theme.narration needs no speech server: its \
-         voice is aula/george"
+         voice is that of aula for the language of its project: aula/george (en), aula/dora-pt (pt-BR), aula/jorge (es)"
     );
     assert_eq!(answer["content"][0]["text"], says);
     let built = install.build(&install.push().await, 1).await;

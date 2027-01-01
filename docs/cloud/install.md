@@ -27,7 +27,7 @@ To install all of it on one VM for some friends, with one Compose file, refer to
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| [A speech server](#the-speech-server), or more than one | Optional. It speaks more voices than `aula/george`, the voice of aula. |
+| [A speech server](#the-speech-server), or more than one | Optional. It speaks more voices than those of aula. |
 
 The servers must reach these addresses:
 
@@ -519,7 +519,7 @@ aula-cloud keeps in memory the last list of voices of each server of `speechServ
 | --- | --- |
 | The sign-in, the web app, MCP and git | They work. The tool `voices` still gives the voices of the stopped server. |
 | A video that has a build that passed | It plays, with its audio. |
-| A build with only the voice of aula, `aula/george` | It passes. |
+| A build with only voices of aula | It passes. |
 | A sentence of a voice of aula at a narration URL | The person gets it. |
 | A build with a voice of a server that works | It passes. |
 | A build with a voice of the stopped server | It passes when the install has all its sentences. If not, it stops at the step `build`, and the error names the server. Start the server, then retry the build. |
