@@ -1,8 +1,16 @@
-# Prove and correct
+# Review: check, then correct or report
 
 repolice is a linter for patterns in the code that a program cannot find. As with each linter, a real finding is corrected, also when no person sees the result.
 
-A cheap agent suspects places of one package. You prove each place and correct it, or you close it. You work in your own branch and worktree. The message that sends you here names the package (a folder), its pairs with the numbers of the places to do, and the branch that has the suspicions.
+A cheap agent suspects places of one package. You check each place. Each one ends in one of three ways:
+
+| What you find | What you do |
+| --- | --- |
+| The suspicion is wrong | Say why: `repolice wrong` |
+| It is right, and the correction is small | Correct it in your pull request |
+| It is right, and the correction is much work | Report it in an issue, for later: `repolice report` |
+
+You work in your own branch and worktree. The message that sends you here names the package (a folder), its pairs with the numbers of the places to do, and the branch that has the suspicions.
 
 A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rules/<name of the rule>.md`, and the suspicions are in `repolice/suspicions/<pair>.json`. The first place has the number 1.
 
@@ -27,24 +35,24 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 
    A test is a proof only when what it expects is written down today: in a doc, in the reference of the API or in another test. A test that expects what you want to change proves nothing.
 
-   **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then close the place. Close it too when the correction copies code.
+   **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then the suspicion is wrong. When the only correction that you know copies code, report the finding.
 
-4. With no proof, close the place. `why` says what the code does:
+4. The suspicion is wrong only when the code does not break the rule. **Never use `wrong` to ignore a real finding.** These are no reasons: the correction is hard, it adds code, or no person sees the result. Then correct it or report it. `why` says what the code does:
 
    ```sh
-   repolice close <pair> <place> '<why>'
+   repolice wrong <pair> <place> '<why>'
    ```
 
 5. With a proof, correct the class of the bug, and not only the line. Change the code: delete, move, make private, or give another form. Never change only a text about the code. Change the README after the code, to say what the code is now.
    - A small correction goes in this pull request. The place needs no command: its line is gone.
-   - When the correction is complete but the line is still there, close the place. `why` says what the code does now.
+   - When the correction is complete but the line is still there, use `repolice wrong`. `why` says what the code does now.
    - When the correction is much work, or needs a decision that you cannot make, write an issue. The issue is a report: it says that the finding is real, and nobody must correct it now. Give the place to it, so that it leaves the list:
 
      ```sh
-     repolice prove <pair> <place> <number of the issue>
+     repolice report <pair> <place> <number of the issue>
      ```
 
-6. Commit the correction, the tests and the files of `repolice/outcomes/`, and open one pull request for the package. When you closed all the places, the pull request has only the outcomes.
+6. Commit the correction, the tests and the files of `repolice/outcomes/`, and open one pull request for the package. When you corrected nothing, the pull request has only the outcomes.
 
    Write the text of a pull request or an issue for a person who does not know this code and does not know repolice:
 
@@ -52,6 +60,6 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
    - Then **Before:** and **Now:**, with one real example, such as the text of the error.
    - At most 15 lines. No list of searches, no number of a place, no name of a rule.
 
-`close` and `prove` read the code of the last commit. You can use them before or after you commit the correction. Put `why` in single quotes: in double quotes, the shell runs a text between backticks.
+`wrong` and `report` read the code of the last commit. You can use them before or after you commit the correction. Put `why` in single quotes: in double quotes, the shell runs a text between backticks.
 
 At the end, give one or two lines with the pull request. Never give a list of places, and never ask a person to decide about a place.

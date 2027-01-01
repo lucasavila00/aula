@@ -10,7 +10,7 @@ For the command `repolice`, run `pnpm -s repolice` at the root of the repository
 
 A person starts a run with `/repolice <role> <instructions>`, for example `/repolice suspect use DeepSeek V4.1 Flash and 12 agents`.
 
-- The first word is the role, `suspect` or `prove`. With another word or none, name the two roles and stop.
+- The first word is the role, `suspect` or `review`. With another word or none, name the two roles and stop.
 - The rest is free text, and it can be absent. The person can change these things of the run with it, in their own words:
 
   | What | With no instruction |
@@ -36,7 +36,7 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
 3. Change no code before the last agent ends. The agents share your checkout, and the command writes the files.
 4. Commit the files of `repolice/suspicions/`, and open a pull request with them. To continue a run that stopped, start again at step 1.
 
-## The role "prove"
+## The role "review"
 
 1. Take the suspicions from the main branch. When the other role has an open pull request, copy them from its branch, and do not commit the copy:
 
@@ -45,11 +45,11 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
    git restore --source=origin/<branch> --worktree -- repolice/suspicions
    ```
 
-2. Run `repolice todo prove`. Each line is one job: the folder of the package, then each pair with the numbers of the places to do. Leave out a package that has an open pull request of this role.
+2. Run `repolice todo review`. Each line is one job: the folder of the package, then each pair with the numbers of the places to do. Leave out a package that has an open pull request of this role.
 3. For each line, start a strong agent in its own branch and worktree, with this message. With no other number in the instructions, start at most three agents at the same time.
 
    ```text
-   Read repolice-crates/repolice-cli/prompts/prove.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.
+   Read repolice-crates/repolice-cli/prompts/review.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.
    ```
 
 4. Each agent commits the files of `repolice/outcomes/` in its pull request. You commit nothing. Tell a person in one or two lines which pull requests are ready.

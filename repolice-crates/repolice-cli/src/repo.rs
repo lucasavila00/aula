@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 const RULES: &str = "repolice/rules";
 /// The folder that only the role "suspect" writes.
 pub const SUSPICIONS: &str = "repolice/suspicions";
-/// The folder that only the role "prove" writes.
+/// The folder that only the role "review" writes.
 pub const OUTCOMES: &str = "repolice/outcomes";
 
 /// A git repository with a `repolice.json`.

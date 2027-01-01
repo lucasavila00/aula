@@ -1,7 +1,13 @@
 //! # What it is
 //!
-//! The program `repolice`: a review of a repository by agents of AI, one rule and one package at a time. It knows the words of
-//! a repository: git, a workspace, a rule, a package.
+//! The program `repolice`: a linter for patterns in the code that no program can find. An example is code in the wrong
+//! package: the README of a package says what it refuses, and only a reader sees that the code does it.
+//!
+//! The goal is code that obeys the rules, also where no person sees a difference in the product. So each real finding counts.
+//! A small one is corrected at once. A large one becomes an issue: a report that the finding is real, for later.
+//!
+//! Agents of AI read the code, one rule and one package at a time. The program knows the words of a repository: git, a
+//! workspace, a rule, a package.
 //!
 //! # What it refuses
 //!
@@ -21,31 +27,31 @@
 //! | Role | Who | Prompt | Claude | GLM | It writes |
 //! | --- | --- | --- | --- | --- | --- |
 //! | Suspect | A cheap agent for each package and rule | [`suspect.md`](prompts/suspect.md) | Sonnet | GLM 5.3 | `repolice/suspicions/` |
-//! | Prove, and correct | A strong agent for each package | [`prove.md`](prompts/prove.md) | Opus | GLM 5.4 | `repolice/outcomes/` |
+//! | Review: check, then correct or report | A strong agent for each package | [`review.md`](prompts/review.md) | Opus | GLM 5.4 | `repolice/outcomes/` |
 //!
 //! | Command of the role "suspect" | What it does |
 //! | --- | --- |
 //! | `repolice todo suspect` | It lists each pair whose rule or package changed after its last check: the pair, the file of the rule, and the folder of the package |
 //! | `repolice suspect <pair>` | It reads the answer of the agent from stdin, and saves its places in place of those of the last check. It prints the number of places |
 //!
-//! | Command of the role "prove" | What it does |
+//! | Command of the role "review" | What it does |
 //! | --- | --- |
-//! | `repolice todo prove` | It lists each package that has a place with no outcome, when the code and the sentence of the rule are still in the last commit: the folder of the package, then each pair with the numbers of these places |
-//! | `repolice close <pair> <place> "<why>"` | It closes a place, also a proven one. `why` says what the code does |
-//! | `repolice prove <pair> <place> <issue>` | It gives a place to the issue that has its proof |
+//! | `repolice todo review` | It lists each package that has a place with no outcome, when the code and the sentence of the rule are still in the last commit: the folder of the package, then each pair with the numbers of these places |
+//! | `repolice wrong <pair> <place> "<why>"` | It says that a suspicion is wrong, also a reported one. `why` says what the code does |
+//! | `repolice report <pair> <place> <issue>` | It gives a real finding to its issue. The place leaves the list, and the correction can come later |
 //!
-//! The number of a place is its position in the file of its suspicions, from 1. `close` and `prove` print how many places of
+//! The number of a place is its position in the file of its suspicions, from 1. `wrong` and `report` print how many places of
 //! the pair have no outcome. They also drop each outcome whose code or sentence is gone. Each `todo` deletes the files of its
 //! role for the pairs that do not exist now.
 //!
-//! A package with no suspicion is not proven correct: no agent found a problem in it.
+//! A package with no suspicion is not sure to be correct: no agent found a problem in it.
 //!
 //! # What it does not do
 //!
 //! | Work | Who does it |
 //! | --- | --- |
 //! | Decide which work is left for a pair, and check an answer | `repolice-core` |
-//! | Prove a suspicion, correct the code, and write an issue | The strong agent |
+//! | Check a suspicion, correct the code, and write an issue | The strong agent |
 //!
 //! # Use it
 //!
@@ -60,7 +66,7 @@
 //! `repolice/outcomes/crates/list/errors.json`, and only the program writes them. All commands read the rules and the
 //! packages of the last commit. The role "suspect" refuses changes with no commit.
 //!
-//! A person starts a run with `/repolice suspect` or `/repolice prove` in Claude Code or OpenCode. Free text after it is an
+//! A person starts a run with `/repolice suspect` or `/repolice review` in Claude Code or OpenCode. Free text after it is an
 //! instruction for the run, such as the model or the number of agents. The AI then reads [`prompts/run.md`](prompts/run.md). It needs no script of a tool: each AI that can start an
 //! agent with a prompt and a model can run repolice. A tool that has a script for it can use the script, such as
 //! `repolice-workflow.js` for the Workflow tool of Claude Code in aula.
@@ -72,18 +78,18 @@ use std::process::ExitCode;
 use repo::{OUTCOMES, Repo, SUSPICIONS, rule_path};
 use repolice_core::{Outcomes, Pair, Status, Suspicions};
 
-const USAGE: &str = "Use one of these commands: repolice todo suspect | repolice suspect <pair> | repolice todo prove | \
-                     repolice close <pair> <place> \"<why>\" | repolice prove <pair> <place> <issue>";
+const USAGE: &str = "Use one of these commands: repolice todo suspect | repolice suspect <pair> | repolice todo review | \
+                     repolice wrong <pair> <place> \"<why>\" | repolice report <pair> <place> <issue>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
         ["todo", "suspect"] => todo_suspect(),
-        ["todo", "prove"] => todo_prove(),
+        ["todo", "review"] => todo_review(),
         ["suspect", pair] => suspect(pair),
-        ["close", pair, place, why] => end(pair, place, Status::Closed { why: why.to_owned() }),
-        ["prove", pair, place, issue] => prove(pair, place, issue),
+        ["wrong", pair, place, why] => end(pair, place, Status::Wrong { why: why.to_owned() }),
+        ["report", pair, place, issue] => report(pair, place, issue),
         _ => Err(USAGE.to_owned()),
     };
     match result {
@@ -110,7 +116,7 @@ fn todo_suspect() -> Result<(), String> {
     Ok(())
 }
 
-fn todo_prove() -> Result<(), String> {
+fn todo_review() -> Result<(), String> {
     let repo = Repo::open()?;
     let pairs = repo.pairs()?;
     delete_old(&repo, OUTCOMES, &pairs)?;
@@ -151,11 +157,11 @@ fn suspect(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn prove(name: &str, place: &str, issue: &str) -> Result<(), String> {
+fn report(name: &str, place: &str, issue: &str) -> Result<(), String> {
     let issue = issue
         .parse()
         .map_err(|_| format!("`{issue}` is not the number of an issue, such as 12."))?;
-    end(name, place, Status::Proven { issue })
+    end(name, place, Status::Reported { issue })
 }
 
 /// Saves how a suspicion ended.

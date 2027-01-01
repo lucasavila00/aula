@@ -75,13 +75,13 @@ struct Outcome {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum Status {
-    /// It is no bug.
-    Closed {
+    /// The suspicion is wrong: the code does not break the rule.
+    Wrong {
         /// What the code does.
         why: String,
     },
-    /// It is a bug, and an issue has the proof and the work.
-    Proven {
+    /// The code breaks the rule, and an issue reports it. The correction can come later.
+    Reported {
         /// The number of the issue.
         issue: u32,
     },
@@ -130,7 +130,7 @@ impl Outcomes {
             "There is no place {number}. The number of places of this pair is {}.",
             suspicions.places.len()
         ))?;
-        if let Status::Closed { why } = &status {
+        if let Status::Wrong { why } = &status {
             check_filled("why", why)?;
         }
         if line_now(&place.file, &place.code, &place.rule, rule, file_text).is_none() {
@@ -139,13 +139,13 @@ impl Outcomes {
             ));
         }
         match self.0.iter().find(|outcome| outcome.is_of(place)).map(|outcome| &outcome.status) {
-            Some(Status::Closed { why }) => {
-                return Err(format!("Place {number} is closed already: {why}"));
+            Some(Status::Wrong { why }) => {
+                return Err(format!("Place {number} has the outcome \"wrong\" already: {why}"));
             }
-            Some(Status::Proven { issue }) if matches!(status, Status::Proven { .. }) => {
-                return Err(format!("Place {number} is proven already, in issue {issue}."));
+            Some(Status::Reported { issue }) if matches!(status, Status::Reported { .. }) => {
+                return Err(format!("Place {number} is reported already, in issue {issue}."));
             }
-            Some(Status::Proven { .. }) | None => {}
+            Some(Status::Reported { .. }) | None => {}
         }
         self.0.retain(|outcome| {
             !outcome.is_of(place)

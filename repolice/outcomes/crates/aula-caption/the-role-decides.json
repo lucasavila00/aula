@@ -4,7 +4,7 @@
     "code": "pub use words::WordWidths;",
     "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
     "status": {
-      "closed": {
+      "wrong": {
         "why": "The captions and the slides of a paragraph use this one line break. In another crate it would be a copy of it."
       }
     }

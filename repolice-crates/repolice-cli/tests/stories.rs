@@ -107,8 +107,8 @@ impl Repo {
         self.ok(&["todo", "suspect"], "")
     }
 
-    fn todo_prove(&self) -> String {
-        self.ok(&["todo", "prove"], "")
+    fn todo_review(&self) -> String {
+        self.ok(&["todo", "review"], "")
     }
 
     fn read(&self, path: &str) -> String {
@@ -147,13 +147,13 @@ fn no_places() -> String {
 }
 
 #[test]
-fn each_suspicion_is_closed_or_goes_to_an_issue() {
+fn each_suspicion_is_wrong_or_goes_to_an_issue() {
     let repo = Repo::new();
-    assert_eq!(repo.todo_prove(), "");
+    assert_eq!(repo.todo_review(), "");
     assert_eq!(repo.todo_suspect(), TO_SUSPECT);
     assert_eq!(repo.ok(&["suspect", PAIR], &suspicions()), "2 suspicions\n");
     assert_eq!(repo.todo_suspect(), "");
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 1,2\n"));
+    assert_eq!(repo.todo_review(), format!("crates/list  {PAIR} 1,2\n"));
 
     let hash = |path: &str| {
         let args = ["rev-parse", &format!("HEAD:{path}")];
@@ -188,12 +188,12 @@ fn each_suspicion_is_closed_or_goes_to_an_issue() {
     assert_eq!(repo.read(SUSPICIONS), suspected);
     assert!(!repo.path().join("repolice/outcomes").exists());
 
-    // The agent of the role "prove" has changes with no commit.
+    // The agent of the role "review" has changes with no commit.
     repo.write("crates/list/src/lib.rs", "//! A list.\n");
-    assert_eq!(repo.ok(&["close", PAIR, "2", "It is `private`."], ""), "1 with no outcome\n");
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 1\n"));
-    assert_eq!(repo.ok(&["prove", PAIR, "1", "12"], ""), "0 with no outcome\n");
-    assert_eq!(repo.todo_prove(), "");
+    assert_eq!(repo.ok(&["wrong", PAIR, "2", "It is `private`."], ""), "1 with no outcome\n");
+    assert_eq!(repo.todo_review(), format!("crates/list  {PAIR} 1\n"));
+    assert_eq!(repo.ok(&["report", PAIR, "1", "12"], ""), "0 with no outcome\n");
+    assert_eq!(repo.todo_review(), "");
     assert_eq!(repo.read(SUSPICIONS), suspected);
     let outcomes = r#"[
   {
@@ -201,7 +201,7 @@ fn each_suspicion_is_closed_or_goes_to_an_issue() {
     "code": "*list.last() .unwrap()",
     "rule": "A function **never**\npanics.",
     "status": {
-      "closed": {
+      "wrong": {
         "why": "It is `private`."
       }
     }
@@ -211,7 +211,7 @@ fn each_suspicion_is_closed_or_goes_to_an_issue() {
     "code": "list[0]",
     "rule": "A function **never**\npanics.",
     "status": {
-      "proven": {
+      "reported": {
         "issue": 12
       }
     }
@@ -220,9 +220,9 @@ fn each_suspicion_is_closed_or_goes_to_an_issue() {
 "#;
     assert_eq!(repo.read(OUTCOMES), outcomes);
 
-    // The issue shows that the place is no bug.
-    assert_eq!(repo.ok(&["close", PAIR, "1", "The list has an item."], ""), "0 with no outcome\n");
-    assert!(!repo.read(OUTCOMES).contains("proven"));
+    // The work on the issue shows that the suspicion is wrong.
+    assert_eq!(repo.ok(&["wrong", PAIR, "1", "The list has an item."], ""), "0 with no outcome\n");
+    assert!(!repo.read(OUTCOMES).contains("reported"));
 }
 
 #[test]
@@ -258,9 +258,9 @@ fn a_changed_package_with_an_open_suspicion_is_in_the_two_lists() {
     let corrected = CODE.replace("    list[0]", "    // No panic.\n    0");
     repo.change_code(&corrected);
     assert_eq!(repo.todo_suspect(), TO_SUSPECT);
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 2\n"));
+    assert_eq!(repo.todo_review(), format!("crates/list  {PAIR} 2\n"));
     assert_eq!(
-        repo.refused(&["close", PAIR, "1", "It is corrected."], ""),
+        repo.refused(&["wrong", PAIR, "1", "It is corrected."], ""),
         "Place 1 needs no outcome: its code or its sentence of the rule is not in the last commit.\n"
     );
 
@@ -268,14 +268,14 @@ fn a_changed_package_with_an_open_suspicion_is_in_the_two_lists() {
     assert_eq!(repo.ok(&["suspect", PAIR], &no_places()), "0 suspicions\n");
     assert!(repo.read(SUSPICIONS).contains(r#""places": []"#));
     assert_eq!(repo.todo_suspect(), "");
-    assert_eq!(repo.todo_prove(), "");
+    assert_eq!(repo.todo_review(), "");
 
     // The code is there, but the rule does not have the sentence now.
     repo.change_code(CODE);
     repo.ok(&["suspect", PAIR], &suspicions());
     repo.write("repolice/rules/no-panic.md", "# No panic\n\nA library returns an error.\n");
     repo.commit();
-    assert_eq!(repo.todo_prove(), "");
+    assert_eq!(repo.todo_review(), "");
     let new_rule =
         no_places().replace("A function **never** panics.", "A library returns an error.");
     assert_eq!(repo.ok(&["suspect", PAIR], &new_rule), "0 suspicions\n");
@@ -285,21 +285,21 @@ fn a_changed_package_with_an_open_suspicion_is_in_the_two_lists() {
 fn a_finished_suspicion_comes_back_only_when_its_line_changes() {
     let repo = Repo::new();
     repo.ok(&["suspect", PAIR], &suspicions());
-    repo.ok(&["close", PAIR, "1", "The list has an item."], "");
-    repo.ok(&["prove", PAIR, "2", "12"], "");
+    repo.ok(&["wrong", PAIR, "1", "The list has an item."], "");
+    repo.ok(&["report", PAIR, "2", "12"], "");
 
     // Another change of the package, and the next agent gives the two places again, with other white space.
     repo.change_code(&format!("{CODE}// 1\n"));
     let again = suspicions().replace("list[0]", "list [0]");
     assert_eq!(repo.ok(&["suspect", PAIR], &again), "2 suspicions\n");
-    assert_eq!(repo.todo_prove(), "");
+    assert_eq!(repo.todo_review(), "");
 
-    // The line of the closed place changes. The next outcome of the pair drops the old one.
+    // The line of the wrong place changes. The next outcome of the pair drops the old one.
     repo.change_code(&CODE.replace("list[0]", "list[1]"));
     let changed = suspicions().replace("list[0]", "list[1]");
     assert_eq!(repo.ok(&["suspect", PAIR], &changed), "2 suspicions\n");
-    assert_eq!(repo.todo_prove(), format!("crates/list  {PAIR} 1\n"));
-    assert_eq!(repo.ok(&["close", PAIR, "1", "The list has two."], ""), "0 with no outcome\n");
+    assert_eq!(repo.todo_review(), format!("crates/list  {PAIR} 1\n"));
+    assert_eq!(repo.ok(&["wrong", PAIR, "1", "The list has two."], ""), "0 with no outcome\n");
     assert!(!repo.read(OUTCOMES).contains("list[0]"));
 }
 
@@ -308,7 +308,7 @@ fn each_role_writes_and_deletes_only_its_own_files() {
     let repo = Repo::new();
     repo.ok(&["suspect", PAIR], &suspicions());
     let suspected = repo.read(SUSPICIONS);
-    repo.ok(&["close", PAIR, "1", "The list has an item."], "");
+    repo.ok(&["wrong", PAIR, "1", "The list has an item."], "");
     assert_eq!(repo.read(SUSPICIONS), suspected);
     let outcomes = repo.read(OUTCOMES);
     repo.change_code(&format!("{CODE}// 1\n"));
@@ -325,20 +325,20 @@ fn each_role_writes_and_deletes_only_its_own_files() {
         assert_eq!(String::from_utf8(output.stdout).unwrap(), printed);
         assert!(!repo.path().join(path).exists());
     };
-    todo("prove", OUTCOMES, "");
+    todo("review", OUTCOMES, "");
     assert!(repo.path().join(SUSPICIONS).exists());
     todo("suspect", SUSPICIONS, "crates/text/no-panic  repolice/rules/no-panic.md  crates/text\n");
 }
 
 #[test]
-fn todo_prove_has_one_line_for_each_package() {
+fn todo_review_has_one_line_for_each_package() {
     let repo = Repo::new();
     repo.write("repolice/rules/no-index.md", RULE);
     repo.commit();
     repo.ok(&["suspect", PAIR], &suspicions());
     repo.ok(&["suspect", "crates/list/no-index"], &suspicions());
-    repo.ok(&["close", PAIR, "1", "The list has an item."], "");
-    assert_eq!(repo.todo_prove(), format!("crates/list  crates/list/no-index 1,2  {PAIR} 2\n"));
+    repo.ok(&["wrong", PAIR, "1", "The list has an item."], "");
+    assert_eq!(repo.todo_review(), format!("crates/list  crates/list/no-index 1,2  {PAIR} 2\n"));
 }
 
 #[test]
@@ -438,27 +438,33 @@ fn a_wrong_outcome_is_refused_and_saves_nothing() {
         assert_eq!(repo.refused(args, ""), format!("{error}\n"));
     };
     refused(
-        &["close", PAIR, "1", "It is private."],
+        &["wrong", PAIR, "1", "It is private."],
         "crates/list/no-panic has no file in repolice/suspicions.",
     );
     repo.ok(&["suspect", PAIR], &suspicions());
-    refused(&["close", PAIR, "1", " "], "why is empty.");
-    refused(&["close", PAIR, "one", "It is private."], "`one` is not the number of a place.");
+    refused(&["wrong", PAIR, "1", " "], "why is empty.");
+    refused(&["wrong", PAIR, "one", "It is private."], "`one` is not the number of a place.");
     for place in ["0", "3"] {
         let error = format!("There is no place {place}. The number of places of this pair is 2.");
-        refused(&["close", PAIR, place, "It is private."], &error);
+        refused(&["wrong", PAIR, place, "It is private."], &error);
     }
-    refused(&["prove", PAIR, "1", "#12"], "`#12` is not the number of an issue, such as 12.");
+    refused(&["report", PAIR, "1", "#12"], "`#12` is not the number of an issue, such as 12.");
     assert!(!repo.path().join("repolice/outcomes").exists());
 
-    repo.ok(&["close", PAIR, "1", "It is private."], "");
-    repo.ok(&["prove", PAIR, "2", "12"], "");
+    repo.ok(&["wrong", PAIR, "1", "It is private."], "");
+    repo.ok(&["report", PAIR, "2", "12"], "");
     let saved = repo.read(OUTCOMES);
-    refused(&["close", PAIR, "1", "Again."], "Place 1 is closed already: It is private.");
-    refused(&["prove", PAIR, "1", "13"], "Place 1 is closed already: It is private.");
-    refused(&["prove", PAIR, "2", "13"], "Place 2 is proven already, in issue 12.");
+    refused(
+        &["wrong", PAIR, "1", "Again."],
+        "Place 1 has the outcome \"wrong\" already: It is private.",
+    );
+    refused(
+        &["report", PAIR, "1", "13"],
+        "Place 1 has the outcome \"wrong\" already: It is private.",
+    );
+    refused(&["report", PAIR, "2", "13"], "Place 2 is reported already, in issue 12.");
     assert_eq!(repo.read(OUTCOMES), saved);
-    for args in [&["todo"][..], &["close", PAIR, "1"]] {
+    for args in [&["todo"][..], &["wrong", PAIR, "1"]] {
         assert!(repo.refused(args, "").starts_with("Use one of these commands:"));
     }
 }

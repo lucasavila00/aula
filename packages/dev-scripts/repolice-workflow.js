@@ -1,7 +1,7 @@
 // The role "suspect" of repolice (repolice-crates/repolice-cli), as a script for the Workflow tool of Claude Code:
 // `scriptPath` is this file. It starts one Sonnet agent for each pair to check. An AI with no such tool starts the agents
 // itself, as prompts/run.md of repolice-cli says. Commit all changes before it, and change no code before it ends. Then
-// commit repolice/suspicions/. To continue a run that stopped, start it again. It does not do the role "prove": each agent
+// commit repolice/suspicions/. To continue a run that stopped, start it again. It does not do the role "review": each agent
 // of that role needs its own worktree, and the agent that has the role starts them as prompts/run.md says.
 // The functions agent, parallel and log come from the tool. A script of the tool has no files and no Node.
 export const meta = {
