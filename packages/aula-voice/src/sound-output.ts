@@ -478,7 +478,10 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       source.endOfStream();
       to.end = lastEnd(to);
       // The end of a sound before this one gave the element a length. At that length, it would end.
-    } else if (source.duration !== Infinity) source.duration = Infinity;
+    } else if (source.duration !== Infinity) {
+      source.duration = Infinity;
+      to.end = null;
+    }
   };
 
   /** Compares what the page wants with what the element does, and does the next thing. */

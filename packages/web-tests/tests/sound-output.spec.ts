@@ -163,13 +163,16 @@ const place = (page: Page) =>
     };
   });
 
-/** Waits until command `id` plays, and checks that it goes on from `from` (samples) for some time. */
+/** Waits until command `id` plays from about `from` (samples) and went on for 0.4 seconds. Each look reads all of it at the
+ * same time, and the looks are close: a short sound can end soon after. */
 async function plays(page: Page, id: number, from: number): Promise<void> {
-  await expect.poll(() => place(page), WAIT).toMatchObject({ id, moving: true, paused: false });
-  const before = await place(page);
-  expect(Math.abs(before.at - from)).toBeLessThan(0.5 * 48_000);
-  await expect.poll(async () => (await place(page)).element, WAIT).toBeGreaterThan(before.element + 0.4 * 48_000);
-  expect(await place(page)).toMatchObject({ id, moving: true, paused: false });
+  const state = async () => {
+    const { at, element, ...now } = await place(page);
+    return { ...now, isNear: Math.abs(at - from) < 0.5 * 48_000, wentOn: element - at > 0.4 * 48_000 };
+  };
+  await expect
+    .poll(state, { ...WAIT, intervals: [50] })
+    .toEqual({ id, moving: true, paused: false, isNear: true, wentOn: true });
 }
 
 /** Waits for the message that the sound of command `id` came to its limit, and gives its place. */
