@@ -137,9 +137,10 @@ impl Project {
     pub fn files(&self, local_id: &str) -> Result<Vec<String>, Failure> {
         let video = self.run.videos.iter().find(|video| video.local_id == local_id);
         let video = video.ok_or_else(|| format!("no video {local_id}"))?;
-        let RunVideo { playlist_theme, theme, thumbnail, chapters, .. } = video;
+        let RunVideo { playlist_theme, theme, thumbnail, intro, chapters, .. } = video;
         let themes = [playlist_theme.as_ref(), theme.as_ref()].into_iter().flatten();
-        let modules = [&self.run.theme, thumbnail].into_iter().chain(themes).chain(chapters);
+        let modules =
+            [&self.run.theme, thumbnail].into_iter().chain(themes).chain(intro).chain(chapters);
         let graph = &self.graph;
         let known = |path: &String| {
             graph.known(path).ok_or_else(|| format!("the graph has no file {path}").into())
@@ -191,7 +192,7 @@ impl Used {
         let mut used = Self::default();
         used.module("theme".to_owned(), &declared.theme);
         for ((_, _, at), video) in declared.json.videos().zip(&declared.videos) {
-            let RunVideo { local_id, theme, playlist_theme, thumbnail, chapters, .. } = video;
+            let RunVideo { local_id, theme, playlist_theme, thumbnail, .. } = video;
             if !local_ids.contains(local_id) {
                 continue;
             }
@@ -222,8 +223,8 @@ impl Used {
                 _ => run_targets(video.count(), &[]).map(|plan| (plan, true)),
             };
             let Ok((plan, with_thumbnail)) = plan else { continue };
-            for chapter in plan.targets.iter().filter_map(|one| one.chapter.checked_sub(1)) {
-                used.module(format!("{at}/chapters/{chapter}"), &chapters[chapter as usize]);
+            for (part, module) in plan.targets.iter().filter_map(|one| video.module(one.chapter)) {
+                used.module(format!("{at}/{part}"), module);
             }
             if with_thumbnail {
                 used.module(format!("{at}/thumbnail"), thumbnail);

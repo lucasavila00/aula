@@ -219,10 +219,9 @@ fn caption_times(Block { start, end, lines, shape, words, .. }: Block) -> Captio
     }
 }
 
-/// When the parts of the chapters `chapters`, the title card first, start.
+/// When the parts of the chapters `chapters`, the intro first, start.
 fn starts(chapters: &[VideoChapter], end: Time) -> Starts {
-    let chapters = chapters.get(1..).unwrap_or_default();
-    // Cue 0 of a chapter is its heading.
+    // Cue 0 of a chapter is its card.
     let paragraphs = |chapter: &VideoChapter| {
         chapter.cues.iter().skip(1).map(|(start, _)| start.seconds).collect()
     };
@@ -327,7 +326,7 @@ impl ChapterTexts {
 struct OfVideo<'a> {
     video: &'a Written,
     own: Arc<Own>,
-    /// The title and the paragraphs of each chapter, the title card first.
+    /// The title and the paragraphs of each chapter, the intro first.
     titles: Vec<String>,
     texts: Vec<Vec<String>>,
     /// The scene of the texts of its paragraphs. The first voice draws them.
@@ -392,7 +391,7 @@ fn place_of(video: usize, voice: usize) -> Place {
 }
 
 impl Checking {
-    /// Saves the scene of the texts of the slides of each chapter of `one`, the title card first: none for a chapter with no
+    /// Saves the scene of the texts of the slides of each chapter of `one`, the intro first: none for a chapter with no
     /// paragraph.
     async fn slide_texts(
         &self,
@@ -578,12 +577,10 @@ impl Checking {
         let Written { listed, loaded, text, thumbnail, .. } = video;
         let (local_id, voices) = (&listed.local_id, listed.voices());
         let language = self.project.declared.json.language;
-        let title = || std::iter::once(loaded.title.clone());
-        let titles: Vec<_> = title().chain(text.headings()).collect();
-        let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
+        let (titles, texts) = (text.headings(), text.paragraphs());
         let look = &loaded.look;
-        let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
-        let markdown = aula_site::video_markdown(&loaded.title, &chapters, look.notice.as_deref());
+        let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).collect();
+        let markdown = aula_site::video_markdown(&chapters, look.notice.as_deref());
         let live = [aula_voices::live_voice(language).id.to_owned()];
         let (voices, narrator, music) = match (speech, &look.music) {
             (Speech::Stored { .. }, _) => (voices, &look.narrator, None),

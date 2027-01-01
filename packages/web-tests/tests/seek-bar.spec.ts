@@ -10,7 +10,7 @@ import { fakeVoice } from "../fake-voice.ts";
 // speech until the test answers it.
 //
 // - Playback starts when the ready part passes the position by the buffer of the start rule, and
-//   the ready fill grows with each sentence: the title card alone is longer than the buffer.
+//   the ready fill grows with each sentence: the intro alone is longer than the buffer.
 // - A seek into a ready part plays with no wait; a seek outside one waits, with the indicator and
 //   the stripes of the part that is being made.
 // - The tooltip of the bar and the text of the slider give the state in words.

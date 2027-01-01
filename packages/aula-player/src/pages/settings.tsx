@@ -360,7 +360,7 @@ function MixPanel({
         <NumberField state={state} send={send} id="mix:piano" label={strings.menu.piano} />
         <NumberField state={state} send={send} id="mix:pad" label={strings.menu.pad} />
         <NumberField state={state} send={send} id="mix:bass" label={strings.menu.bass} />
-        <NumberField state={state} send={send} id="mix:card" label={strings.menu.titleCard} />
+        <NumberField state={state} send={send} id="mix:card" label={strings.menu.card} />
       </div>
       <div role="group" aria-label={strings.menu.duckTimes} className="flex flex-col">
         <span

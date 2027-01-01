@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { m } from "../src/index.ts";
 import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration, getEngine } from "aula-engine";
-import { resolvedVideo, theme } from "./test-inputs.ts";
+import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -19,7 +19,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<void> {
     theme: m.mergeTheme(theme, { picture: { card: move } }),
     chapters: [],
   });
-  const narration = estimateNarration(tested, project, [], 0);
+  const narration = estimateNarration(tested, project, [textOf(project, 0)], 0);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }
@@ -123,11 +123,11 @@ test("tracker.animate takes the animation options, as mob.animate does", async (
 
 test("bringToFront and bringToBack change the drawing order", async () => {
   await using _run = await videoRun(await pageEngine());
-  const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
   const order: string[][] = [];
-  const names = (s: m.Scene) =>
-    s.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
   await runMove((s) => {
+    const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
+    const names = (scene: m.Scene) =>
+      scene.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
     s.add(a, b, c);
     order.push(names(s));
     s.bringToFront(a);

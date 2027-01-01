@@ -84,7 +84,7 @@ export type ToSlide =
     };
 
 /** The bytes of a chapter for its slides, in the paint worker: its picture scene under `key`, and the scene of the
- * texts of its slides (null for the title card). The page never holds them. */
+ * texts of its slides (null when it has no paragraph). The page never holds them. */
 export interface SlideChapterBytes {
   key: string;
   scene: SceneFile;

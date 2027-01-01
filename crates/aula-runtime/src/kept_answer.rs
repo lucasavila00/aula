@@ -32,7 +32,7 @@ pub struct AnswerKey<'a, I> {
     language: NarrationLanguage,
     /// The number of the chapter: none for a node on the video. Then how many the video has.
     chapter: (Option<u32>, usize),
-    /// The title of the video with its place in `aula.json`, for the title card.
+    /// The title of the video with its place in `aula.json`, for the intro: its card shows it.
     title: Option<(&'a str, &'a FilePlace)>,
     /// The modules that the work starts from, the first theme first. A later theme wins.
     modules: Vec<String>,
@@ -63,12 +63,12 @@ impl<'a, I> AnswerKey<'a, I> {
         input: I,
     ) -> Option<Self> {
         let graph = &project.graph;
-        // The title card and the video have no module.
-        let own = chapter.and_then(|chapter| (chapter as usize).checked_sub(1));
-        let own = own.map(|at| video.chapters.get(at));
-        let own = own.map_or(Some(None), |module| module.map(Some))?;
+        // The video has no module, and an intro that is only the title has none.
+        let own = chapter.and_then(|chapter| video.module(chapter));
+        let own = own.map(|(_, module)| module);
         let themes = [Some(&project.declared.theme), video.playlist_theme.as_ref()];
-        let modules = themes.into_iter().chain([video.theme.as_ref(), own]).flatten();
+        let themes = themes.into_iter().chain([video.theme.as_ref()]).flatten();
+        let modules = themes.map(String::as_str).chain(own);
         let modules = modules.map(|module| graph.known(module)).collect::<Option<Vec<_>>>()?;
         let file = |id: &FileId| {
             let file = graph.file(id).ok()?;

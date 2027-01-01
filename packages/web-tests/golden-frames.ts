@@ -11,7 +11,7 @@ export interface Golden {
   name: string;
   /** The folder of the example in fixtures/. */
   example: string;
-  /** The chapter: 0 is the title card. */
+  /** The chapter: 0 is the intro. */
   chapter: number;
   /** The frame of the chapter's scene. */
   frame: number;

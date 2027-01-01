@@ -68,13 +68,9 @@ ownModule(new Error("run.ts"));
 /** Frames per second of the scenes and of a chapter run, from the engine's `constants`. */
 export const { FPS } = engineConstants;
 
-/** The name of chapter 0, the title card. */
-const TITLE = "title";
-
-/** The chapter names of a project in narration order: the title card, then the id of each
- * chapter. */
+/** The chapter names of a project in narration order: the id of each chapter, the intro first. */
 export function chapterNames(project: { readonly chapters: readonly { readonly id: string }[] }): string[] {
-  return [TITLE, ...project.chapters.map((c) => c.id)];
+  return project.chapters.map((c) => c.id);
 }
 
 /** The frames of an error from the text of its stack (V8, SpiderMonkey or JavaScriptCore), read
@@ -93,9 +89,10 @@ export const stackHost = (capabilities: Capabilities<RunStorageCapability>): Hos
 });
 
 /** The place of a define call (`AulaChapter`): the frame of its caller, as
- * `host` reads it. */
-export function definedAt(definition: { readonly call: Error }, host: Host): StackFrame {
-  return host.frames(definition.call)[1] ?? { function: "", id: "", line: 0, col: 0 };
+ * `host` reads it. The intro of a video with no module for it has its place in `aula.json`. */
+export function definedAt(definition: { readonly call: Error | FilePlace }, host: Host): FilePlace {
+  if (!(definition.call instanceof Error)) return definition.call;
+  return host.frames(definition.call)[1] ?? { id: "", line: 0, col: 0 };
 }
 
 /** The value of `key` of `e`, when `e` is an object; undefined otherwise. */

@@ -61,9 +61,17 @@ export function fixtureJson(localId: string, fields: Readonly<Record<string, unk
   const video = playlists.flatMap(({ videos }) => videos).find((one) => one.localId === localId);
   if (video == null) throw new Error(`fixtures/aula.json has no video ${localId}`);
   const own = (file: string): string => path.posix.relative(localId, file);
-  const { title, thumbnail, chapters } = video;
+  const { title, thumbnail, intro, chapters } = video;
   return aulaJson(
-    { [localId]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } },
+    {
+      [localId]: {
+        title,
+        linkId: LINK_ID,
+        thumbnail: own(thumbnail),
+        ...(intro == null ? {} : { intro: own(intro) }),
+        chapters: chapters.map(own),
+      },
+    },
     fields,
   );
 }

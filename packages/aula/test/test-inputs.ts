@@ -1,9 +1,17 @@
 // `@beff/aula/test`: the videos of a test run (#1461), of an English project with no project theme, and how a test
 // draws their chapters. The tests of this repository import it. npm does not get it.
-import type { AulaChapter, LazyVideo, ResolvedVideo, ThemePart, VideoInputs, VideoPart } from "../src/index.ts";
+import type {
+  AulaChapter,
+  AulaIntro,
+  LazyVideo,
+  ResolvedVideo,
+  ThemePart,
+  VideoInputs,
+  VideoPart,
+} from "../src/index.ts";
 import { readChapter, renderChapter, resolveChapters, resolveVideo, videoRun } from "../src/commands.ts";
 import type { Capabilities } from "@beff/diy";
-import { type RunStorageCapability, stackHost, videoText } from "aula-engine";
+import { type ChapterText, type RunStorageCapability, stackHost, videoText } from "aula-engine";
 import { chapterNarration, narrationScript, pageEngine } from "aula-engine/test";
 
 /** A module with the default export `made`, for a video that a test makes in code. */
@@ -37,19 +45,21 @@ export const theme: ThemePart = {
   },
 };
 
-/** What a test gives of a video: its own theme, and its chapters. The others are those of `EN`. */
-export interface TestVideo extends Partial<Omit<VideoInputs, "chapters" | "themes">> {
+/** What a test gives of a video: its own theme, its intro and its chapters. The others are those of `EN`. */
+export interface TestVideo extends Partial<Omit<VideoInputs, "intro" | "chapters" | "themes">> {
   readonly themes?: readonly ThemePart[] | null | undefined;
   readonly theme?: ThemePart | null | undefined;
+  readonly intro?: AulaIntro | null | undefined;
   readonly chapters?: readonly AulaChapter[] | null | undefined;
 }
 
 /** `video`, with its chapters not loaded. */
-export const lazyVideo = ({ theme: own, themes, chapters, ...video }: TestVideo): LazyVideo =>
+export const lazyVideo = ({ theme: own, themes, intro, chapters, ...video }: TestVideo): LazyVideo =>
   resolveVideo({
     ...EN,
     ...video,
     themes: [...(themes ?? []), ...(own == null ? [] : [own])].map((part) => ({ id: "theme.ts", part })),
+    intro: intro == null ? null : partOf(intro),
     chapters: (chapters ?? []).map(partOf),
   });
 
@@ -57,6 +67,13 @@ export const lazyVideo = ({ theme: own, themes, chapters, ...video }: TestVideo)
 export async function resolvedVideo(video: TestVideo): Promise<ResolvedVideo> {
   await using _run = await videoRun(await pageEngine());
   return await resolveChapters(lazyVideo(video));
+}
+
+/** The text of chapter `index` of `project` (0 is the intro). */
+export function textOf(project: ResolvedVideo, index: number): ChapterText {
+  const { value } = readChapter(project, index, {});
+  if (value == null) throw new Error(`chapter ${String(index)} did not read`);
+  return value;
 }
 
 /** Reads and draws each chapter of `project` with a narration that no narrator made: each cue takes
@@ -67,10 +84,10 @@ export async function drawChapters(
   seconds: number,
   drawn: () => Promise<void> | void,
 ): Promise<void> {
-  for (let index = 1; index <= project.chapters.length; index++) {
-    const { value: text } = readChapter(project, index, {});
-    if (text == null) throw new Error(`chapter ${String(index)} did not read`);
-    const cues = narrationScript(project.language, videoText(project, [text], stackHost(capabilities)))[1] ?? [];
+  const texts = [...project.chapters.keys()].map((index) => textOf(project, index));
+  const script = narrationScript(project.language, videoText(project, texts, stackHost(capabilities)));
+  for (const index of texts.keys()) {
+    const cues = script[index] ?? [];
     const spoken = cues.map((cue) => ({
       samples: seconds * 1000,
       words: Array.from(cue.words, (_, i) => i * 200),

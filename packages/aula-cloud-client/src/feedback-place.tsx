@@ -46,7 +46,7 @@ interface NamedSentence {
 export interface GoToSentence {
   /** Null: the page does not know the time. */
   readonly time?: string | null | undefined;
-  /** The time, or the chapter: "Ch. 2". */
+  /** The time, or the chapter: "Chapter 2". */
   readonly place: string;
   readonly onClick: (event: MouseEvent<HTMLElement>) => void;
 }

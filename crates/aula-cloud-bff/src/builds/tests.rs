@@ -969,7 +969,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let narrator = of_site["narrator"].as_str().unwrap();
     let picture = of_site["picture"].as_str().unwrap();
     assert_eq!((narrator, &player["voices"][0]["id"]), (GEORGE, &json!(GEORGE)));
-    let items = video["chapters"][0]["items"].as_array().unwrap();
+    let items = video["chapters"][1]["items"].as_array().unwrap();
     let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
     assert!(video["id"] == "one" && items.iter().any(says), "{video}");
     // Each file is an object with the hash of its bytes as its name.
@@ -998,8 +998,8 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
-        [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
-    // The first chapter starts when the title card ends.
+        [&starts["chapters"][1], &starts["paragraphs"][1][0], &starts["end"]].map(seconds);
+    // The first chapter starts when the intro ends.
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
 
     // Another build of the same commit makes the same files: the site file is the same, and so each file that it names.

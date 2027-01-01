@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::env;
+use std::iter;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -56,11 +57,10 @@ struct Video {
     voices: Vec<&'static str>,
     music: &'static str,
     captions: &'static str,
-    title_card: &'static str,
     /// A file of `FILES`.
     thumbnail: &'static str,
-    /// The length of its title card in tenths of a second.
-    card: u32,
+    /// Its heading is the title.
+    intro: Chapter,
     chapters: Vec<Chapter>,
 }
 
@@ -106,9 +106,8 @@ fn video(title: &str, chapters: Vec<Chapter>) -> Video {
         voices: vec!["aula/george", "aula/dora"],
         music: "",
         captions: "",
-        title_card: "",
         thumbnail: PICTURE,
-        card: 25,
+        intro: Chapter { id: "intro".to_owned(), tenths: Some(25), ..chapter(title, &[]) },
         chapters,
     }
 }
@@ -143,16 +142,21 @@ impl Video {
         self.chapters.iter_mut().find(|chapter| chapter.id == id).unwrap()
     }
 
+    /// The intro, then each chapter.
+    fn parts(&self) -> impl Iterator<Item = &Chapter> {
+        iter::once(&self.intro).chain(&self.chapters)
+    }
+
     fn description(&self) -> &str {
-        &self.chapters[0].says[0]
+        self.parts().flat_map(|chapter| &chapter.says).next().unwrap()
     }
 
     /// The times of its parts, which each of its voices has.
     fn starts(&self) -> Value {
         let seconds = |tenths: u32| f64::from(tenths) / 10.0;
-        let mut end = self.card;
+        let mut end = 0;
         let (mut chapters, mut paragraphs) = (Vec::new(), Vec::new());
-        for chapter in &self.chapters {
+        for chapter in self.parts() {
             chapters.push(seconds(end));
             // The heading takes three seconds, and each word 0.4.
             let mut at = end + 30;
@@ -169,7 +173,7 @@ impl Video {
 
     /// What it says and shows: its text file.
     fn text(&self) -> Value {
-        let chapters = self.chapters.iter().map(|chapter| {
+        let chapters = self.parts().map(|chapter| {
             let picture = hash(&[chapter.picture]);
             let says = chapter.says.join("\n");
             let mut items = vec![json!({ "kind": "show", "text": chapter.shows })];
@@ -183,9 +187,9 @@ impl Video {
             })
         });
         let chapters: Vec<_> = chapters.collect();
-        let settings = [self.music, self.captions, self.title_card, self.thumbnail];
+        let settings = [self.music, self.captions, self.thumbnail];
         let settings = settings.join("\n");
-        let head = hash(&[&self.title, self.description(), self.narrator, &settings]);
+        let head = hash(&[self.description(), self.narrator, &settings]);
         json!({ "id": self.id, "title": self.title, "head": head, "chapters": chapters })
     }
 }
@@ -348,12 +352,19 @@ fn many_chapters() -> (Site, Site) {
 
 const LONG: &str = "Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests";
 
+/// Gives the intro of the video on compound interest the hook `says`.
+fn hook(site: &mut Site, says: &str) {
+    let intro = &mut site.video("compound-interest").intro;
+    (intro.says, intro.tenths) = (vec![says.to_owned()], None);
+}
+
 /// The videos of `all_kinds`, with long titles and headings.
 fn long_titles() -> (Site, Site) {
     let (mut base, mut draft) = all_kinds();
     for site in [&mut base, &mut draft] {
         for video in site.videos() {
             video.title = format!("{}: {LONG}", video.title);
+            video.intro.heading.clone_from(&video.title);
             for chapter in &mut video.chapters {
                 chapter.heading = format!(
                     "{}, and all the other things that this long chapter says",
@@ -426,18 +437,18 @@ fn cases() -> Vec<Case> {
         of_money("title-and-narrator", &|site| {
             let video = site.video("simple-interest");
             (video.title, video.narrator) = ("Interest with an easy sum".to_owned(), "aula/dora");
+            video.intro.heading.clone_from(&video.title);
         }),
         of_money("music-and-thumbnail", &|site| {
             let video = site.video("simple-interest");
             (video.music, video.captions) = ("other music", "larger captions");
-            (video.title_card, video.thumbnail) = ("another title card", OTHER_PICTURE);
+            video.thumbnail = OTHER_PICTURE;
         }),
         of_money("voices", &|site| site.video("simple-interest").voices.truncate(1)),
-        // The background of the theme is in the title card and in each chapter.
+        // The background of the theme is in each chapter.
         of_money("theme", &|site| {
             for video in site.videos() {
-                video.title_card = "a dark background";
-                for chapter in &mut video.chapters {
+                for chapter in iter::once(&mut video.intro).chain(&mut video.chapters) {
                     chapter.picture = "a dark background";
                 }
             }
@@ -446,6 +457,9 @@ fn cases() -> Vec<Case> {
             let chapters = &mut site.video("compound-interest").chapters;
             chapters.remove(1);
             chapters.push(chapter("An example", &["Put 100 in the bank."]));
+        }),
+        case("intro-hook", with(&money(), |site| hook(site, "One bank pays 5 percent.")), {
+            with(&money(), |site| hook(site, "Two banks pay 5 percent, and one pays more."))
         }),
         of_money("chapter-order", &|site| {
             site.video("compound-interest").chapters.swap(1, 2);
@@ -496,7 +510,7 @@ impl Install {
         for video in site.playlists.iter().flat_map(|playlist| &playlist.videos) {
             let starts = video.starts();
             let of_voices = json!({ "aula/george": starts, "aula/dora": starts });
-            let chapters = video.chapters.iter().zip(starts["chapters"].as_array().unwrap());
+            let chapters = video.parts().zip(starts["chapters"].as_array().unwrap());
             let chapters = chapters.map(|(chapter, start)| {
                 json!({ "id": chapter.id, "heading": chapter.heading, "start": start })
             });
@@ -505,7 +519,7 @@ impl Install {
                 "description": video.description(), "seconds": starts["end"], "narrator": video.narrator,
                 "voices": video.voices, "picture": video.thumbnail,
                 "settings": {
-                    "titleCard": hash(&[video.title_card]), "music": hash(&[video.music]),
+                    "music": hash(&[video.music]),
                     "captions": hash(&[video.captions]),
                 }, "chapters": chapters.collect::<Vec<_>>(),
                 "text": self.keeps(TEXTS, &video.text()).await,
@@ -728,11 +742,12 @@ fn explainers() -> Site {
                 tenths: Some((seconds * 10.0).round() as u32),
                 ..chapter(heading, &[&format!("{heading}.")])
             });
-            // The pages of the Storybook count no title card.
+            // The pages of the Storybook do not count the intro.
+            let intro = Chapter { tenths: Some(0), ..video(&one.title, vec![]).intro };
             Video {
                 id: one.local_id.clone(),
                 link: one.local_id,
-                card: 0,
+                intro,
                 ..video(&one.title, chapters.collect())
             }
         });

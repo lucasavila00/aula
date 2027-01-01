@@ -17,7 +17,7 @@ describe("the waits and the seek bar in Portuguese (#1459)", () => {
 
   test("the loading indicator says the step in Portuguese", () => {
     expect(waitText({ kind: "video" }, PORTUGUESE)).toBe("Carregando o vídeo…");
-    expect(waitText({ kind: "picture", chapter: 0 }, PORTUGUESE)).toBe("Carregando a capa do título…");
+    expect(waitText({ kind: "picture", chapter: 0 }, PORTUGUESE)).toBe("Carregando a introdução…");
     expect(waitText({ kind: "picture", chapter: 2 }, PORTUGUESE)).toBe("Carregando o capítulo 2…");
     expect(waitText({ kind: "video" }, ENGLISH)).toBe("Loading the video…");
   });

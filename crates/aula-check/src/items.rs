@@ -146,19 +146,19 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        use aula_script::narration::{Text, Texts};
-        let texts = vec![Texts::written(text)];
-        let script = aula_script::narration::script(Text::written("T"), texts, PAUSES);
+        use aula_script::narration::Texts;
+        let texts = vec![Texts::default(), Texts::written(text)];
+        let script = aula_script::narration::script(texts, PAUSES);
         aula_script::narration::estimate(&script[1], aula_contract::NarrationLanguage::En)
     }
 
     /// The narration of `text` where word i of each cue starts at second i, at 1000 samples a
     /// second.
     fn one_word_a_second(text: &ChapterText) -> Narration {
-        use aula_script::narration::{Text, Texts, narration, script};
+        use aula_script::narration::{Texts, narration, script};
         use aula_timing::narration::Spoken;
-        let texts = vec![Texts::written(text)];
-        let lines = &script(Text::written("T"), texts, PAUSES)[1];
+        let texts = vec![Texts::default(), Texts::written(text)];
+        let lines = &script(texts, PAUSES)[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {

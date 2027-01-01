@@ -29,7 +29,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-client/contract";
-import { NO_CLOSED, playlistAt } from "../cloud/fixtures.ts";
+import { introOf, NO_CLOSED, playlistAt } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";
 import explainers from "aula-cloud-client/test-data/explainers.json" with { type: "json" };
@@ -393,11 +393,14 @@ const videosOf = (commit: string, linkOf: (localId: string) => string): TabVideo
       title,
       link: linkOf(localId),
       still: still(localId),
-      chapters: chapters.map(([heading, seconds]) => {
-        const from = start;
-        start += seconds;
-        return { id: idOf(heading), heading, start: from, link: linkOf(localId) };
-      }),
+      chapters: [
+        introOf(title, linkOf(localId)),
+        ...chapters.map(([heading, seconds], at) => {
+          const from = start;
+          start += seconds;
+          return { id: idOf(heading), number: at + 1, heading, start: from, link: linkOf(localId) };
+        }),
+      ],
       seconds: start,
     };
   }),

@@ -12,6 +12,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -115,6 +118,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -384,7 +390,7 @@ project: 1 video, 0 errors, 0 warnings, 0 notes
 exit 0
 
 [draft: check 1]
-error[wrong-argument]: no chapter '1': the video has no chapters, only the title card (0)
+error[wrong-argument]: no chapter '1': the video has no chapters, only the intro (0)
 fix: write the module of a chapter, and add its path to "chapters" of the video in aula.json
 draft: 1 error, 0 warnings, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 notes
@@ -392,12 +398,12 @@ next: fix the first error of each file, then run aula check --video draft
 exit 1
 
 [draft: timeline 1, draft: preview 1]
-error[wrong-argument]: no chapter '1': the video has no chapters, only the title card (0)
+error[wrong-argument]: no chapter '1': the video has no chapters, only the intro (0)
 fix: write the module of a chapter, and add its path to "chapters" of the video in aula.json
 exit 1
 
 [draft: check 2]
-error[wrong-argument]: no chapter '2': the video has no chapters, only the title card (0)
+error[wrong-argument]: no chapter '2': the video has no chapters, only the intro (0)
 fix: write the module of a chapter, and add its path to "chapters" of the video in aula.json
 draft: 1 error, 0 warnings, 0 notes
 project: 1 video, 1 error, 0 warnings, 0 notes
@@ -406,9 +412,12 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft (1.7 s, starts at 0.0 s)  aula.json
          0.0s Draft (card)
 
-Length: 1.7 s (title card 1.7 s)
+Length: 1.7 s (intro 1.7 s)
 draft: 0 errors, 0 warnings, 0 open moves, 0 notes
 exit 0
 
@@ -424,7 +433,7 @@ exports[`aula.json has a video with no music 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   30:9 error[bad-aula-json]: playlists[1].videos[0]: missing field \`music\`
-       fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
+       fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId", "theme" and "intro" of a video
 exit 1
 "
 `;
@@ -442,7 +451,7 @@ exports[`aula.json is cut 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   20:12 error[bad-aula-json]: playlists[1].id: EOF while parsing a value
-        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
+        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId", "theme" and "intro" of a video
 exit 1
 "
 `;
@@ -762,7 +771,7 @@ draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
-<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/one: stills/sheet-00.png, motion/sheet-00.png
 <out>/two: stills/sheet-00.png, motion/sheet-00.png
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
@@ -850,7 +859,7 @@ draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
-<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/one: stills/sheet-00.png, motion/sheet-00.png
 <out>/two: stills/sheet-00.png, motion/sheet-00.png
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
@@ -949,7 +958,7 @@ draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
-<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/one: stills/sheet-00.png, motion/sheet-00.png
 <out>/two: stills/sheet-00.png, motion/sheet-00.png
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
@@ -1032,6 +1041,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1129,6 +1141,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1240,6 +1255,9 @@ exit 1
 
 [draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1341,6 +1359,9 @@ exit 0
 exports[`kit/side.ts has a syntax error 1`] = `
 "[draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1413,6 +1434,9 @@ exports[`kit/side.ts is empty 1`] = `
 draft/two.ts
   1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1489,6 +1513,9 @@ exit 1
 exports[`kit/side.ts is not there 1`] = `
 "[draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1563,6 +1590,9 @@ exit 1
 exports[`kit/side.ts throws 1`] = `
 "[draft: timeline]
 # Draft
+
+## intro
+Draft  aula.json
             - Draft (card)
 
 ## one
@@ -1857,7 +1887,7 @@ draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   13:9 warning[test-warning]: a warning of a move
-<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/intro: stills/sheet-00.png, motion/sheet-00.png
 <out>/one: stills/sheet-00.png, motion/sheet-00.png
 <out>/two: stills/sheet-00.png, motion/sheet-00.png
 draft: 1 error, 2 warnings, 0 open moves, 0 notes

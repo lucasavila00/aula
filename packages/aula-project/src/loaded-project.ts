@@ -86,7 +86,7 @@ export async function projectVideos(
   const first = await themesOf(capabilities, [project.theme], host, load);
   if (first._tag === "Left") return first;
   const videos: Either<Diagnostic[], LazyVideo>[] = [];
-  for (const { theme, playlistTheme, thumbnail, chapters, ...video } of project.videos) {
+  for (const { theme, playlistTheme, thumbnail, intro, chapters, ...video } of project.videos) {
     const themes = await themesOf(capabilities, [playlistTheme, theme], host, load);
     if (themes._tag === "Left") {
       videos.push(themes);
@@ -96,6 +96,7 @@ export async function projectVideos(
       ...video,
       themes: [...first.right, ...themes.right],
       thumbnail: partOf(thumbnail, load),
+      intro: intro == null ? null : partOf(intro, load),
       chapters: chapters.map((chapter) => partOf(chapter, load)),
       language,
       warningsAreErrors,

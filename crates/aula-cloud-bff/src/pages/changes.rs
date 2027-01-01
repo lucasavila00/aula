@@ -12,9 +12,9 @@ use aula_cloud_rules::s2s::BaseOf;
 use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_contract::{SiteVideo, SnapshotChapter};
+use aula_contract::{SiteVideo, SnapshotChapter, chapter_number};
 
-use super::view::{View, video_at};
+use super::view::{View, number_in, video_at};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sites::Said;
@@ -138,7 +138,10 @@ impl Server {
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().filter(|video| video.state == ChangeState::Changed);
         let changed = changed.flat_map(|video| &video.chapters);
-        let many = changed.filter(|chapter| chapter.state != ChangeState::Same).count() > 10;
+        let many = changed
+            .filter(|chapter| chapter.number > 0 && chapter.state != ChangeState::Same)
+            .count()
+            > 10;
         let project = changes.project.as_ref().map(project_change);
         Ok(Some(Changes { many, line: changes.line(), videos, project }))
     }
@@ -239,15 +242,9 @@ fn parts_of(
     let settings = was.settings.as_ref().zip(is.settings.as_ref());
     // The parts of `head`, the hash of all that is not in a chapter.
     let of_head = [
-        (VideoPart::Title, was.title != is.title, texts(&was.title, &is.title)),
         (VideoPart::Description, was.description != is.description, NO_TEXT),
         (VideoPart::Narrator, was.narrator != is.narrator, texts(&was.narrator, &is.narrator)),
         (VideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),
-        (
-            VideoPart::TitleCard,
-            settings.is_some_and(|(was, is)| was.title_card != is.title_card),
-            NO_TEXT,
-        ),
         (VideoPart::Music, settings.is_some_and(|(was, is)| was.music != is.music), NO_TEXT),
         (
             VideoPart::Captions,
@@ -316,6 +313,7 @@ fn project_change(project: &ProjectDiff) -> ProjectChange {
 fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
     let chapters = video.chapters.iter().map(|chapter| ChapterChange {
         id: chapter.id.clone(),
+        number: number_in(&video.chapters, &chapter.id),
         heading: chapter.heading.clone(),
         old_heading: None,
         state: ChangeState::Same,
@@ -372,7 +370,9 @@ fn video_change(
             });
             ParagraphChange { state: paragraph.state, before, after, link }
         });
+        let of = new_at.or(old_at).into_iter().flat_map(|(of, _)| &of.video.chapters);
         ChapterChange {
+            number: chapter_number(of.map(|one| &*one.id), &chapter.id).unwrap_or_default(),
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
             old_heading: old
                 .filter(|_| chapter.parts.contains(&ChapterPart::Heading))

@@ -1,15 +1,14 @@
 // The notice of a theme (`theme.picture.notice`, #1319): its text in the notice band at the
-// bottom edge of every frame, the title card too. Every video reserves the band, with or without
+// bottom edge of every frame, the cards too. Every video reserves the band, with or without
 // a notice: the content stays above it, `toEdge` and `toCorner` take its top as the bottom edge,
 // and the facts of the stage give the band to the rules (`notice-overlap` of @beff/aula-method).
 import { expect, test } from "vitest";
 
 import { AulaChapter, m, paragraph, say, show, type Card, type Rule, type Stage } from "../src/index.ts";
-import { checkChapter, noticeText, readChapter, renderChapter, renderScene, videoRun } from "../src/commands.ts";
+import { checkChapter, noticeText, renderChapter, renderScene, videoRun } from "../src/commands.ts";
 import {
   FPS,
   estimateNarration,
-  fault,
   type FrameCommands,
   OP,
   OP_WORDS,
@@ -18,7 +17,7 @@ import {
   type SceneFile,
 } from "aula-engine";
 import { LAYER } from "./scene.ts";
-import { lazyVideo, resolvedVideo } from "./test-inputs.ts";
+import { lazyVideo, resolvedVideo, textOf } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -117,9 +116,9 @@ const over: Card = (s) => {
   s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
 };
 
-/** The scene of chapter `index` of `project` drawn (0 is the title card). */
+/** The scene of chapter `index` of `project` drawn (0 is the intro). */
 function drawnScene(project: ResolvedVideo, index: number): SceneFile {
-  const texts = index === 0 ? [] : [readChapter(project, index, {}).value ?? fault(`chapter ${index} did not read`)];
+  const texts = [...project.chapters.keys()].map((at) => textOf(project, at));
   const drawn = renderChapter(project, index, { narration: estimateNarration(tested, project, texts, index) });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
@@ -164,7 +163,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a parag
     [noticed, true],
     [plain, false],
   ] as const) {
-    // The title card (chapter 0) and chapter 1: the notice is in screen space.
+    // The intro (chapter 0) and chapter 1: the notice is in screen space.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
       const notices = readScene(tested, scene).filter(
@@ -187,7 +186,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a parag
   }
 });
 
-test("the notice is on the title card and on each chapter card, in screen space: a text over it is a pair of near texts", async () => {
+test("the notice is on the card of the intro and of each chapter, in screen space: a text over it is a pair of near texts", async () => {
   await using _run = await videoRun(await pageEngine());
   for (const index of [0, 1]) {
     const near = async (picture: NonNullable<m.ThemePart["picture"]>) =>

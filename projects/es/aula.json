@@ -15,6 +15,7 @@
             "seed": "from-request-to-video-es-419"
           },
           "thumbnail": "from-request-to-video/thumbnail.ts",
+          "intro": "from-request-to-video/intro.ts",
           "chapters": [
             "from-request-to-video/a-request-becomes-a-video.ts",
             "from-request-to-video/sources-come-first.ts",

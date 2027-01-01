@@ -139,7 +139,7 @@ struct Written {
     listed: ListedVideo,
     loaded: LoadedVideo,
     text: Arc<VideoText>,
-    /// The cues of each chapter, the title card first.
+    /// The cues of each chapter, the intro first.
     cues: Arc<Vec<Vec<Cue>>>,
     /// `None`: the command checks only some chapters.
     thumbnail: Option<ComingThumbnail>,
@@ -304,7 +304,7 @@ impl Checking {
         let step = ProjectStep::Card(CardStep { local_id });
         let ((), bytes, _) = self.step(&step).await?;
         let mut scenes = bytes.into_iter();
-        Ok(scenes.next().zip(scenes.next()).map(|(title, chapter)| ExampleCard { title, chapter }))
+        Ok(scenes.next().zip(scenes.next()).map(|(intro, chapter)| ExampleCard { intro, chapter }))
     }
 
     /// Draws the thumbnails of the videos `local_ids` into `to`, and says whether one of them stopped the engine: the next ones then

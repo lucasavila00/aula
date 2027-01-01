@@ -3,7 +3,7 @@
 // paragraph (`VideoState.paragraphs`), in the side state of the page. It shows
 // nothing until the times of the video came. The loading splash stays until the pictures in the first
 // view of the page are painted (stills.ts). The title of
-// the video is its one `h1` (id `c0`, as the title card); each chapter
+// the video is its one `h1` (id `c0`, as the card of the intro); each chapter
 // is a section with its `h2` (id `c<n>`) and for each paragraph its text, then its still below
 // its text (#1265), both in an element with the id `c<n>p<m>`: the text is
 // first, as a chapter has its `say` rows before its `show` rows. A click on a chapter of the side
@@ -78,7 +78,6 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   };
   const paints = (text: HTMLElement | null | undefined): (() => void) =>
     text == null ? () => undefined : shell.stills().article(text, video, settled);
-  const title = chapters[0]?.title ?? "";
   return (
     <div className={`${ARTICLE_PLACE} ${PAGE_PART}`}>
       <LayerCard render={<article />} className={`article ${ARTICLE}`}>
@@ -97,23 +96,26 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
                 {notice}
               </Banner>
             )}
-            <h1
-              id="c0"
-              className="m-0 scroll-mt-6 text-[32px] leading-10 font-bold tracking-tight wrap-anywhere max-wide:sr-only print:not-sr-only!"
-            >
-              {title}
-            </h1>
-            {chapters.slice(1).map((chapter, at) => {
-              const id = `c${String(at + 1)}`;
+            {chapters.map((chapter, at) => {
+              const id = `c${String(at)}`;
               return (
                 <section key={id} aria-labelledby={id}>
-                  <h2
-                    id={id}
-                    className={`mb-3 scroll-mt-6 text-[24px] leading-8 font-bold tracking-tight ${at === 0 ? "mt-10 max-wide:mt-0" : "mt-10"}`}
-                  >
-                    {`${String(at + 1)}. ${chapter.title}`}
-                  </h2>
-                  {(paragraphs[at + 1] ?? []).map((paragraph, p) => (
+                  {at === 0 ? (
+                    <h1
+                      id={id}
+                      className="m-0 mb-3 scroll-mt-6 text-[32px] leading-10 font-bold tracking-tight wrap-anywhere last:mb-0 max-wide:sr-only print:not-sr-only!"
+                    >
+                      {chapter.title}
+                    </h1>
+                  ) : (
+                    <h2
+                      id={id}
+                      className={`mt-10 mb-3 scroll-mt-6 text-[24px] leading-8 font-bold tracking-tight ${at === 1 && paragraphs[0]?.length === 0 ? "max-wide:mt-0" : ""}`}
+                    >
+                      {`${String(at)}. ${chapter.title}`}
+                    </h2>
+                  )}
+                  {(paragraphs[at] ?? []).map((paragraph, p) => (
                     <div key={p} id={`${id}p${String(p + 1)}`} className="mb-6 print:break-inside-avoid">
                       <p className="m-0">{paragraph}</p>
                       <figure

@@ -14,7 +14,7 @@
           - /url: http://app.test/acme/projects/chapter-timing/revisions/1/videos/compound-interest/feature/add-docs
         - list:
           - listitem:
-            - button "1 chapter unchanged"
+            - button "Intro and 1 chapter unchanged"
           - listitem "Chapter The formula":
             - text: The formula Changed Timing or pronunciation
             - link "Watch the chapter":

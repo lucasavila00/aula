@@ -582,7 +582,7 @@ impl Chapter {
         Chapter::new(&narration, 0, 1, background, sink)
     }
 
-    /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
+    /// The render pass of chapter `chapter` of `chapter_count` (0 is the intro) against
     /// `narration`, the narration of this chapter, on frames of colour `background`. With no `sink`, it runs on the
     /// clock and records nothing.
     pub fn new(
@@ -640,8 +640,8 @@ impl Chapter {
         &self.starts
     }
 
-    /// Whether this chapter is the title card (chapter 0).
-    pub fn is_title(&self) -> bool {
+    /// Whether this chapter is the intro of the video (chapter 0): its card shows the title.
+    pub fn is_intro(&self) -> bool {
         self.chapter == 0
     }
 
@@ -704,20 +704,22 @@ impl Chapter {
         ambient_motion: Option<&str>,
     ) {
         let place = self.here(place);
+        let module = if self.is_intro() { "AulaIntro" } else { "AulaChapter" };
         let hint = format!(
-            "give the chapter an ambient motion, one of {}: AulaChapter({{ heading, metaphor, ambientMotion: \"breathe\", timeline }}); see Ambient motion in the Chapters page",
-            AmbientMotion::names()
+            "give the chapter an ambient motion, one of {}: {}({{ …, ambientMotion: \"breathe\" }}); see Ambient motion in the Chapters page",
+            AmbientMotion::names(),
+            module,
         );
         match ambient_motion.map(|name| (name, AmbientMotion::named(name))) {
             None => self.problem(
                 "chapter-no-ambient-motion",
-                "AulaChapter: the chapter has no ambient motion".into(),
+                format!("{module}: the chapter has no ambient motion"),
                 &place,
                 &hint,
             ),
             Some((name, None)) => self.problem(
                 "chapter-bad-ambient-motion",
-                format!("AulaChapter: {name:?} is not an ambient motion"),
+                format!("{module}: {name:?} is not an ambient motion"),
                 &place,
                 &hint,
             ),
@@ -1591,7 +1593,7 @@ impl Chapter {
     }
 
     /// The pace of the chapter on the narrator's clock (the render pass, after
-    /// [`Chapter::finish`]): none for the title card, and for a narration that the narrator
+    /// [`Chapter::finish`]): none with no paragraph, and for a narration that the narrator
     /// did not count (an estimate).
     pub fn pace(&self) -> Option<&Pace> {
         self.pace.as_ref()
@@ -1647,7 +1649,7 @@ impl Chapter {
 
     /// The hook of the chapter card: the seconds from the chapter start where the speech of
     /// cue 0 starts and ends, on the frame grid. Cue 0 is the heading of a chapter, or the
-    /// project title on the title card. `None` in the text pass, which has no narration.
+    /// title of the video in the intro. `None` in the text pass, which has no narration.
     pub fn heading_cue(&self) -> Option<(f64, f64)> {
         if self.pass == Pass::Order {
             return Some((0.0, 0.0));
@@ -1697,9 +1699,9 @@ impl Chapter {
     }
 
     /// The frames of the fade of the last picture ([`LAST_FADE`]): none in the last chapter of the
-    /// video, which keeps its picture, and none on the title card, whose card takes itself off the screen.
+    /// video, which keeps its picture, and none with no paragraph: the card takes itself off the screen.
     fn fade_frames(&self) -> i64 {
-        let fades = !self.is_title() && self.chapter + 1 < self.chapter_count;
+        let fades = !self.written.paragraphs.is_empty() && self.chapter + 1 < self.chapter_count;
         if fades { self.clock.frames(LAST_FADE) } else { 0 }
     }
 
@@ -1723,7 +1725,7 @@ impl Chapter {
                 .at(last.place.clone().unwrap_or_default())
                 .hint("each paragraph is one narration cue: give it at least one say"));
         }
-        if !self.is_title() && self.written.paragraphs.is_empty() {
+        if !self.is_intro() && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error("the chapter has no paragraph")
                 .code("chapter-no-paragraph")
                 .at_opt(self.written.place.clone())

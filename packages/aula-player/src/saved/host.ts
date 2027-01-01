@@ -150,7 +150,7 @@ export function videosHost(
     const file = player.times[spoken] ?? fault(`no times of ${name} by ${spoken}`, "build the site again");
     return getTimesMemoized(capabilities, files, file);
   };
-  /** The chapter `chapter` of the video `name`: 0 is the title card. */
+  /** The chapter `chapter` of the video `name`: 0 is the intro. */
   const chapterOf = async (name: string, chapter: number): Promise<ChapterTimes> =>
     (await timesOf(name)).times.chapters[chapter] ?? fault(`${name} has no chapter ${String(chapter)}`, "report it");
   /** The scene `scene` of the video `name`. */
@@ -271,10 +271,10 @@ export function videosHost(
 
   /** The still of a paragraph, for the article. */
   const still = async ({ id, name, chapter, paragraph }: Extract<ToVideos, { kind: "still" }>): Promise<void> => {
-    const { scene, paragraphs } = await chapterOf(name, chapter + 1);
+    const { scene, paragraphs } = await chapterOf(name, chapter);
     const shows =
       paragraphs[paragraph] ??
-      fault(`chapter ${String(chapter + 1)} of ${name} has no paragraph ${String(paragraph + 1)}`, "report it");
+      fault(`chapter ${String(chapter)} of ${name} has no paragraph ${String(paragraph + 1)}`, "report it");
     if (article?.name !== scene.scene.name) article = { name: scene.scene.name, scene: read(name, scene) };
     const picture = await paintStill(capabilities, await article.scene, shows.stillSeconds);
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);

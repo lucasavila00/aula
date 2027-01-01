@@ -27,7 +27,7 @@ use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow, Revision, ShownBuild, VersionRow};
-use aula_contract::{ListedVideo, SiteVideo, SnapshotVideo, VideoPlaylist};
+use aula_contract::{ListedVideo, SiteVideo, SnapshotVideo, VideoPlaylist, chapter_number};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
@@ -558,7 +558,7 @@ fn share_of(server: &Server, project: &Project, video: &SiteVideo) -> Share {
 /// have it.
 fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let (id, number) = at.split_once('.').map_or((at, None), |(id, number)| (id, Some(number)));
-    let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
+    let chapter = chapter_number(video.chapters.iter().map(|chapter| &*chapter.id), id)?;
     let Some(number) = number else { return Some(format!("?chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
     paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&paragraph={number}"))

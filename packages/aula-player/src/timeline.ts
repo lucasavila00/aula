@@ -19,7 +19,7 @@ export function placeAt(chapters: readonly TimelineChapter[], t: number): Place 
 }
 
 /** The cues of a chapter: its heading, then one cue for each paragraph. So the number of a paragraph is
- * the index of its cue, and the title card has no paragraph. */
+ * the index of its cue. */
 type SpokenChapters = readonly {
   readonly cues: readonly { readonly start: { readonly seconds: number } }[];
 }[];

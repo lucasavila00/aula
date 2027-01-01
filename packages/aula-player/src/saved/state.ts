@@ -11,7 +11,7 @@ export interface HeardPiece extends VideoPiece {
   part: Span;
 }
 
-/** One chapter of the player's timeline: the title card or a chapter. */
+/** One chapter of the player's timeline: the intro or a chapter. */
 export interface TimelineChapter {
   title: string;
   /** Its start, in video seconds. */
@@ -92,7 +92,7 @@ export interface VideoState {
   speed: number;
   /** Null before the times of the video came. */
   theme: PlayerTheme | null | undefined;
-  /** The text of each paragraph of each chapter, by index (the title card first, with none). The article of the app
+  /** The text of each paragraph of each chapter, by index (the intro first). The article of the app
    * shows them (#1283). */
   paragraphs: string[][];
   /** The text of the video as Markdown: the article view shows it (`#markdown`). Empty before the times came. */

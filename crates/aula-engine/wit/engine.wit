@@ -25,7 +25,7 @@ interface types {
     code: option<string>,
     message: string,
     location: option<location>,
-    /// The number of the chapter that threw it; the title card is 0.
+    /// The number of the chapter that threw it; the intro is 0.
     chapter: option<u32>,
     stack: list<frame>,
     hint: option<string>,
@@ -1312,8 +1312,7 @@ interface engine {
     /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
     /// after the last one.
     lights: list<tuple<u32, u32>>,
-    /// The frame of the card: 60 % of the way to the end of its heading (of its frames on the
-    /// title card), while the title is big.
+    /// The frame of the card: 60 % of the way to the end of its heading, while the text is big.
     card-frame: u32,
     /// The review stills of the chapter, in the order of their frames.
     stills: list<still>,
@@ -1325,7 +1324,7 @@ interface engine {
   record still-embed { path: string, image: option<string>, kind: embed-kind, length: string }
   /// One review still: `L<line>` of a move (the end state of the move: the last frame before the
   /// next move starts, or before the last picture of the chapter fades out), `E<line>` of an `embed` (the first frame of its clip),
-  /// `card` of the card of a chapter or `title` of the title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
+  /// `card` of the card of the chapter (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
   /// the frame of the chapter's scene.
   record still { name: string, cue: u32, note: string, frame: u32, embed: option<still-embed> }
   /// One paragraph of a chapter: its frames `[from, to)` (from its cue, or from its first move
@@ -1397,7 +1396,7 @@ interface engine {
     replace: func(old: borrow<mobject-handle>, new: borrow<mobject-handle>) -> result<_, diagnostic>;
     time: func() -> result<f64, diagnostic>;
     /// The hook of the chapter card (render pass): the seconds from the chapter start where the
-    /// speech of cue 0 (the heading, or the project title on the title card) starts and ends,
+    /// speech of cue 0 (the heading, or the title of the video in the intro) starts and ends,
     /// on the frame grid.
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
     /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim
@@ -1451,7 +1450,7 @@ interface engine {
     timed-paragraphs: func() -> list<timed-paragraph>;
     /// The timeline of the chapter (render pass).
     timeline: func() -> drawn-timeline;
-    /// The pace of the chapter on the narrator's clock (render pass): none for the title card and
+    /// The pace of the chapter on the narrator's clock (render pass): none with no paragraph, and
     /// for a narration that the narrator did not count (an estimate).
     pace: func() -> option<pace>;
     /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
@@ -1493,9 +1492,9 @@ interface engine {
   read-scene: func(scene: list<u8>) -> result<list<scene-layer>, diagnostic>;
 
   // text rules (pure)
-  /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
-  /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
-  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, speak-title: bool, speak-headings: bool, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
+  /// The estimated narration of each chapter of a video, with no narrator: from the
+  /// written texts of its chapters, the intro first, at the rate of `language`. For the tests.
+  estimate-narration: func(language: narration-language, texts: list<chapter-text>, speak-title: bool, speak-headings: bool, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
   /// text in `message`). `frames` are its frames as the host maps and names them, the innermost first, with the frames that are not user code left out. `diagnostic` is
   /// the engine's own diagnostic (an engine rule, an `AulaError`), and `defined` the place of an

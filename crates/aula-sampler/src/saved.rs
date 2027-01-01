@@ -518,7 +518,7 @@ mod tests {
     use aula_sound::opus::encode;
     use aula_sound::stretch::stretch;
 
-    /// A chapter of 25 s with a tail, a short title card before it, and a chapter after it: the files, and their places.
+    /// A chapter of 25 s with a tail, a short intro before it, and a chapter after it: the files, and their places.
     fn video() -> (Vec<Vec<u8>>, Vec<Chapter>) {
         let chapters = [(100_000, 96_000), (1_200_000, 96_000), (600_001, 0)];
         let chapters = chapters.map(|(samples, tail)| Chapter { samples, tail }).to_vec();

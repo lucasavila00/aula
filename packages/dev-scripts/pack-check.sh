@@ -148,7 +148,7 @@ cp -r "$examples/package.json" "$examples/example-kit" "$install/kit/"
       for (const name of Object.values(times)) {
         named.add(name);
         const { chapters } = JSON.parse(read(name));
-        assert(chapters.length > 1, "the times have the title card and the chapters");
+        assert(chapters.length > 1, "the times have the intro and the chapters");
         for (const chapter of chapters) assert.strictEqual(chapter.sound.kind, "spoken");
         take(chapters);
       }

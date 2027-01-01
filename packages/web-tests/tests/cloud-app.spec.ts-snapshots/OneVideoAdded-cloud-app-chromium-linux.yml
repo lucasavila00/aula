@@ -2,6 +2,7 @@
   - heading "Changes from version 1" [level=2]
   - paragraph: 1 chapter · 0:08
   - list:
+    - listitem "Chapter First Video": First Video
     - listitem "Chapter Hello":
       - text: Hello
       - paragraph:

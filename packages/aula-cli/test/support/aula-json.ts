@@ -11,6 +11,7 @@ interface ListedVideo {
   readonly music?: { readonly seed: string } | null | undefined;
   readonly theme?: string | null | undefined;
   readonly thumbnail: string;
+  readonly intro?: string | null | undefined;
   readonly chapters: readonly string[];
 }
 

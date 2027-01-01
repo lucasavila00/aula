@@ -39,12 +39,8 @@ export default AulaChapter({
       paragraph`between the request and the screen, the agent works in five steps, and each one has its own result.`({
         sources: [METHOD],
       }),
-      say`This video follows the work between the request and the screen.`,
-      show`the person fades out; the laptop shrinks and goes to the right edge, the bubble with the Moon comes out of the place of the person at the left edge, and the robot shrinks and goes to the top centre, between the two``50%`(
-        moves.openTheGap,
-      ),
       say`The agent works in five steps:`,
-      show`the bubble and the laptop leave through the two edges, and the robot stays at the top centre``60%`(
+      show`the person and the laptop fade out, and the robot shrinks and goes to the top centre``60%`(
         moves.clearTheRow,
       ),
       say`the sources,`,

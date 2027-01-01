@@ -1,5 +1,5 @@
 [
-  { "name": "title-card", "example": "first-video", "chapter": 0, "frame": 54, "shows": "the title card of the video" },
+  { "name": "title-card", "example": "first-video", "chapter": 0, "frame": 54, "shows": "the card of the intro" },
   {
     "name": "text",
     "example": "video-fonts",

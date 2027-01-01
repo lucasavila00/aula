@@ -6,7 +6,7 @@ use std::slice;
 
 use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::{Cue, Script};
+use aula_narration::script::Cue;
 use aula_narration::unclear::UnclearWord;
 use aula_timing::pace::Pace;
 use aula_timing::timeline::{self, ChapterTimeline};
@@ -18,12 +18,6 @@ use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedCard, CheckedChapter, CheckedItem,
     CheckedVideo, VideoLength, WordNote,
 };
-
-/// The findings of a video: `own`, those of its narrator, its fonts and its lexicon, and then those of `script`.
-pub(crate) fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> {
-    let title = script.texts.first().into_iter().flatten();
-    own.into_iter().chain(script.lexicon.iter().chain(title).cloned()).collect()
-}
 
 /// The findings of the passes of one chapter in one list: the order pass (else the read), the
 /// rules of the text, the errors of the timed run, the cues with no spoken words, then the
@@ -113,16 +107,12 @@ fn chapter_seconds(drawn: &ChapterTimeline) -> f64 {
     timeline::video(slice::from_ref(drawn), FPS).end.seconds
 }
 
-/// The timeline of the whole video on the clock of the player and of `aula export`: the title card,
-/// then `chapters`. None for a check of some chapters, or when one of them is not timed.
+/// The timeline of the whole video on the clock of the player and of `aula export`. None for a check of some chapters, or when one of them is not timed.
 fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline::Video> {
     if o.scope.is_some() {
         return None;
     }
-    let timed = std::iter::once(o.title_timeline.as_ref())
-        .chain(chapters.iter().map(|c| c.timeline.as_ref()))
-        .map(|timeline| timeline.cloned())
-        .collect::<Option<Vec<_>>>()?;
+    let timed = chapters.iter().map(|c| c.timeline.clone()).collect::<Option<Vec<_>>>()?;
     Some(timeline::video(&timed, FPS))
 }
 
@@ -147,7 +137,7 @@ impl Notes {
     }
 }
 
-/// The notes of the words of `script` (the cues of each chapter, the title card first) in
+/// The notes of the words of `script` (the cues of each chapter, the intro first) in
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case.
@@ -230,7 +220,7 @@ fn paragraphs_of(items: &[TimelineEntry]) -> Vec<u32> {
     items.iter().scan(0, next).collect()
 }
 
-/// Whether the narrator speaks the card of chapter `chapter` of `script`, its first cue: 0 is the title card.
+/// Whether the narrator speaks the card of chapter `chapter` of `script`, its first cue.
 fn spoken_card(script: &[Vec<Cue>], chapter: u32) -> bool {
     script.get(chapter as usize).and_then(|cues| cues.first()).is_none_or(|card| card.spoken)
 }
@@ -240,21 +230,14 @@ fn spoken_card(script: &[Vec<Cue>], chapter: u32) -> bool {
 /// paragraphs are not.
 pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVideo {
     let notes = word_notes(&o.script, o.scope.as_deref(), &o.unclear);
-    let mut own = o.findings.clone();
-    own.extend(joined(&o.title_card));
     let found = chapters.iter().map(|c| chapter_findings(c, o.open_moves_are_errors)).collect();
-    let (own, found) = each_once(own, found);
+    let (own, found) = each_once(o.findings.clone(), found);
     let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
         title: o.title.clone(),
-        // With chapters as targets, the timeline does not have the title card.
-        title_card: o
-            .scope
-            .is_none()
-            .then(|| CheckedCard { line: None, spoken: spoken_card(&o.script, 0) }),
         length: whole
             .as_ref()
-            .map(|v| VideoLength { seconds: v.end.seconds, title_card: v.chapters[0].end.seconds }),
+            .map(|v| VideoLength { seconds: v.end.seconds, intro: v.chapters[0].end.seconds }),
         ..CheckedVideo::of_findings(o.local_id.clone(), own)
     };
     // Each chapter, with the timeline items its findings and notes go to.
@@ -269,12 +252,13 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
             card: text.and_then(|t| t.place.as_ref()).map(|p| CheckedCard {
-                line: Some(p.line),
+                // The title is in `aula.json`, and not in the module of the intro.
+                line: (c.number > 0).then_some(p.line),
                 spoken: spoken_card(&o.script, c.number),
             }),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
             ambient_motion: c.ambient_motion.clone(),
-            start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),
+            start: whole.as_ref().map(|v| v.chapters[i].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],
             notes: vec![],
@@ -296,7 +280,13 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
         built.push((chapter, items, text.and_then(|t| t.place.clone())));
     }
     for note in notes {
-        let owner = note.place.as_ref().and_then(|at| {
+        // A word with no place is one of the title.
+        let Some(at) = &note.place else {
+            let intro = built.iter_mut().find(|(chapter, ..)| chapter.number == 0);
+            intro.map_or(&mut video.notes, |(chapter, ..)| &mut chapter.notes).push(note);
+            continue;
+        };
+        let owner = {
             let same = |p: &Location| p.file == at.file && p.line == at.line;
             built.iter_mut().find_map(|(chapter, items, place)| {
                 if place.as_ref().is_some_and(same) {
@@ -307,7 +297,7 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
                 })?;
                 Some(&mut chapter.items[at].unclear)
             })
-        });
+        };
         match owner {
             Some(list) => list.push(note),
             None => video.notes.push(note),

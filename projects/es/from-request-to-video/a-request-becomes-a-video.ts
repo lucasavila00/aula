@@ -39,14 +39,8 @@ export default AulaChapter({
       paragraph`entre la petición y la pantalla, el agente trabaja en cinco pasos, y cada uno tiene su resultado.`({
         sources: [METHOD],
       }),
-      say`Este video sigue el trabajo entre la petición y la pantalla.`,
-      show`la persona desaparece; la laptop se encoge y va al borde derecho, el globo con la Luna sale del lugar de la persona en el borde izquierdo, y el robot se encoge y va arriba, al centro, entre los dos``50%`(
-        moves.openTheGap,
-      ),
       say`El agente trabaja en cinco pasos:`,
-      show`el globo y la laptop salen por los dos bordes, y el robot se queda arriba, en el centro``60%`(
-        moves.clearTheRow,
-      ),
+      show`la persona y la laptop desaparecen, y el robot se encoge y va arriba, al centro``60%`(moves.clearTheRow),
       say`las fuentes,`,
       show`una página sale del robot hacia el primer lugar de la fila, con el nombre Fuentes debajo``80%`(
         moves.sources,

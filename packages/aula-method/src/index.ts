@@ -22,7 +22,14 @@ export { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWa
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
 export { fileNames, type FileNamesOptions, type NameStyle } from "./rules/project.ts";
 export { musicSameBed, musicSameSeed } from "./rules/playlist.ts";
-export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
+export {
+  embedNoSentence,
+  heldPictureSays,
+  noIntro,
+  noMetaphor,
+  paragraphNoMove,
+  sparsePictures,
+} from "./rules/story.ts";
 export { method } from "./base.ts";
 
 /** The notes of one paragraph. */

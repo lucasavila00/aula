@@ -43,7 +43,7 @@ let failure: string | null | undefined = null;
 /** Sets up `target`: the fake voice answers from the state of this module. */
 const open = async (target: Page): Promise<void> => {
   await target.exposeFunction("narrate", async (index: number) => {
-    // The title of `VIDEO`, the first sentence of the page, is never held: the title card plays at once.
+    // The title of `VIDEO`, the first sentence of the page, is never held: the intro plays at once.
     if (index > 0) await gate?.released;
     return failure;
   });
@@ -124,7 +124,7 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
   await expect(pauseIcon()).toBeVisible();
 };
 
-/** A click on `VIDEO` with the voice held after its title: the title card plays at once, and
+/** A click on `VIDEO` with the voice held after its title: the intro plays at once, and
  * 2 s before its end the player holds for chapter 1 (#1022), with the spinner on chapter 1. Then the
  * voice answers. */
 const firstPlay = async (): Promise<void> => {
@@ -138,8 +138,8 @@ const firstPlay = async (): Promise<void> => {
   await waitsThenPlays(1, () => Promise.resolve());
 };
 
-test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the voice is late, and goes when the sound starts", async () => {
-  // The voice holds every speech but the title from the start (`beforeAll`): only the sound of the title card
+test("the first play from the start: no indicator while paused; the intro plays at once; the indicator and the ring show chapter 1 while the voice is late, and goes when the sound starts", async () => {
+  // The voice holds every speech but the title from the start (`beforeAll`): only the sound of the intro
   // is ready.
   await openPlaylist(page);
   await expect(playlistItems(page).filter({ hasText: VIDEO })).toBeVisible({
@@ -148,7 +148,7 @@ test("the first play from the start: no indicator while paused; the title card p
   await page.goBack();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(indicator()).toBeEmpty();
-  // Chapter 1 has no speech: 2 s before the end of the title card, the player holds.
+  // Chapter 1 has no speech: 2 s before the end of the intro, the player holds.
   await firstPlay();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.3);
   await expect(page.getByRole("alert")).toBeHidden();

@@ -24,7 +24,7 @@ pub enum ProjectStep<'a> {
     Load(LoadStep),
     /// Draws the thumbnail of a video: the answer is a [`DrawingAnswer`].
     Thumbnail(ThumbnailStep<'a>),
-    /// Draws the default card with the text of an example: the bytes are the scenes of its title card and of its chapter card. A
+    /// Draws the default card with the text of an example: the bytes are the scenes of its intro and of a chapter. A
     /// video with its own card has no bytes.
     Card(CardStep<'a>),
     /// Draws the texts of the slides of a video: the bytes are one scene for each chapter that has a paragraph.
@@ -82,7 +82,7 @@ pub struct SlideTextsStep {
     pub seconds: f64,
 }
 
-/// A step of the work on a chapter. A video is its `localId`, and a chapter its index: 0 is the title card.
+/// A step of the work on a chapter. A video is its `localId`, and a chapter its number: 0 is the intro.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterStep {
@@ -278,9 +278,9 @@ impl ListedVideo {
 pub struct LoadedVideo {
     /// Its title.
     pub title: String,
-    /// The name of each chapter, the title card first. A chapter that is not loaded has its number.
+    /// The name of each chapter, the intro first. A chapter that is not loaded has its number.
     pub names: Vec<String>,
-    /// The ambient motion of each chapter, the title card first.
+    /// The ambient motion of each chapter, the intro first.
     pub ambient_motions: Vec<String>,
     /// Its written text with no chapter.
     #[ts(type = "VideoText")]
@@ -295,7 +295,7 @@ pub struct LoadedVideo {
 }
 
 impl LoadedVideo {
-    /// The index of its last chapter: the number of its chapters, with no title card.
+    /// The number of its last chapter: the intro is 0.
     #[must_use]
     pub fn last_chapter(&self) -> u32 {
         self.names.len().saturating_sub(1) as u32

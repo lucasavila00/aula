@@ -44,7 +44,7 @@ pub struct ChapterDrawn {
 /// One chapter of a check, as its runs give it.
 #[derive(Clone, Debug)]
 pub(crate) struct CheckedChapter {
-    /// Its number: 1 is the first chapter.
+    /// Its number: 0 is the intro.
     pub number: u32,
     /// The name of the chapter.
     pub name: String,
@@ -78,13 +78,9 @@ pub(crate) struct CheckOptions {
     pub local_id: String,
     /// Its title.
     pub title: String,
-    /// The findings of the video: its fonts, lexicon, title and lazy parts.
+    /// The findings of the video: its fonts, lexicon and lazy parts.
     pub findings: Vec<Diagnostic>,
-    /// What the passes of the title card gave. They are findings of the video too.
-    pub title_card: ChapterFindings,
-    /// The timeline of the title card: none when it is not timed.
-    pub title_timeline: Option<ChapterTimeline>,
-    /// The narration script, the title card first.
+    /// The narration script, the intro first.
     pub script: Vec<Vec<Cue>>,
     /// The chapters of the script that are checked: all when none.
     pub scope: Option<Vec<u32>>,
@@ -102,8 +98,6 @@ pub struct CheckedVideo {
     pub local_id: String,
     /// Its title.
     pub title: String,
-    /// Its title card. None with chapters as targets, and when an error stopped the check.
-    pub title_card: Option<CheckedCard>,
     /// The findings of the video.
     pub findings: Vec<Diagnostic>,
     /// The notes of the video.
@@ -123,7 +117,6 @@ impl CheckedVideo {
         Self {
             local_id,
             title: String::new(),
-            title_card: None,
             findings,
             notes: vec![],
             chapters: vec![],
@@ -133,17 +126,17 @@ impl CheckedVideo {
     }
 }
 
-/// The length of a video in seconds, and that of its title card.
+/// The length of a video in seconds, and that of its intro.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoLength {
-    /// The seconds of the video, with its title card.
+    /// The seconds of the video, with its intro.
     pub seconds: f64,
-    /// The seconds of the title card.
-    pub title_card: f64,
+    /// The seconds of the intro: the title and the hook.
+    pub intro: f64,
 }
 
-/// The card of a video or of a chapter: the first row of its timeline.
+/// The card of a chapter: the first row of its timeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CheckedCard {
     /// The line of the heading. The title is in `aula.json`, and has no line here.
@@ -156,14 +149,14 @@ pub struct CheckedCard {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
-    /// Its number: 1 is the first chapter.
+    /// Its number: 0 is the intro.
     #[serde(skip)]
     pub number: u32,
     /// The name of the chapter.
     pub name: String,
-    /// Its heading.
+    /// Its heading. That of the intro is the title of the video.
     pub heading: String,
-    /// Its file.
+    /// Its file. That of an intro that is only the title is `aula.json`.
     pub file: String,
     /// Its card. None for a chapter that did not load.
     #[serde(skip)]
@@ -270,10 +263,6 @@ pub struct CheckedSnapshot {
     pub(crate) language: NarrationLanguage,
     /// Its theme and its music.
     pub(crate) look: VideoLook,
-    /// The narration script of its title card.
-    pub(crate) title_script: Vec<Cue>,
-    /// The scene of its title card.
-    pub(crate) title_card: Vec<u8>,
     /// What each chapter of `checked` shows, says and plays.
     pub(crate) chapters: Vec<DrawnChapter>,
 }
@@ -316,8 +305,8 @@ pub struct MusicPick {
 /// The scenes of the default card with the text of an example.
 #[derive(Clone, Debug)]
 pub struct ExampleCard {
-    /// The one of a title card.
-    pub title: Vec<u8>,
+    /// The one of an intro.
+    pub intro: Vec<u8>,
     /// The one of a chapter.
     pub chapter: Vec<u8>,
 }

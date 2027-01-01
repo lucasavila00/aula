@@ -8,7 +8,7 @@ import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration, fileAsset, getSamplerMemoized, type SceneFile } from "aula-engine";
 import { expect, test } from "vitest";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 import { photoHost } from "../fixtures/photo.ts";
@@ -87,7 +87,7 @@ async function movingScene(effects: boolean): Promise<SceneFile> {
   const project = await resolvedVideo({ title: "Move", chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
-  const narration = estimateNarration(tested, project, [read.value], 1);
+  const narration = estimateNarration(tested, project, [textOf(project, 0), read.value], 1);
   const drawn = renderChapter(project, 1, { host: photoHost, narration });
   if (drawn.value?.scene == null) throw new Error("chapter 1 did not draw");
   return drawn.value.scene;

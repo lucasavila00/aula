@@ -4,7 +4,7 @@ import { Button } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { MouseEvent } from "react";
 
-import { placeOf } from "./clock.ts";
+import { chapterName, placeOf } from "./clock.ts";
 import type { VideoParagraph } from "./generated/contract.ts";
 import { goTo } from "./player-messages.ts";
 
@@ -51,7 +51,7 @@ export function SentencePicker({
           icon={<CaretRightIcon aria-hidden="true" size={16} />}
         />
         <span className="min-w-0 text-kumo-subtle wrap-anywhere">
-          {`${String(paragraph.chapterNumber)}. ${paragraph.title}`}
+          {`${chapterName(paragraph.chapterNumber)} · ${paragraph.title}`}
         </span>
       </div>
       <p aria-live="polite" className="m-0 max-h-22 overflow-y-auto rounded-lg bg-page-canvas px-3 py-2 wrap-anywhere">

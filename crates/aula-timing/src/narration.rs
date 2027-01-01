@@ -83,7 +83,7 @@ impl Cue {
     }
 }
 
-/// The narration of one chapter (the title card or a chapter), or its estimate from the script:
+/// The narration of one chapter (the intro is one too), or its estimate from the script:
 /// its cues, in audio samples from the chapter start.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

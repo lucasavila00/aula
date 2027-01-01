@@ -22,7 +22,6 @@ export function aRequestBecomesAVideo(stepNames: StepNames) {
   const agent = robot(2.6).moveTo([5, 0.3]);
   const request = bubble(moon(0.9)).moveTo([-2.7, 1.3]);
   const computer = laptop(4.2).moveTo([0.6, 0.6]);
-  const requestAtTheEdge = bubble(moon(0.9)).moveTo([-5.4, 0.5]);
   // The five steps, their arrows (arrow i goes to step i + 1).
   const row = steps(stepNames).shift([0, -0.2]);
   const glass = magnifier(1).moveTo([-6.3, 0.6]);
@@ -55,19 +54,13 @@ export function aRequestBecomesAVideo(stepNames: StepNames) {
       s.play(computer.animate.moveTo([-0.6, 0.6]), { runTime: 0.8 });
       s.play(goAround(computer.screen, 0.9, m.PI), { runTime: 2.6 });
     },
-    openTheGap: (s: m.Scene) => {
-      s.play(m.FadeOut(asker), { runTime: 0.5 });
-      s.play(
-        agent.animate.scale(1.4 / 2.6).moveTo([0, 2.2]),
-        computer.animate.scale(0.6).moveTo([4.9, 0.5]),
-        comeOut(requestAtTheEdge, [-6.4, -0.3]),
-        { runTime: 1.2 },
-      );
-    },
     clearTheRow: (s: m.Scene) => {
-      s.play(m.FadeOut(requestAtTheEdge, { shift: [-2.5, 0] }), m.FadeOut(computer, { shift: [3, 0] }), {
-        runTime: 0.8,
-      });
+      s.play(
+        m.FadeOut(asker, { shift: [-2, 0] }),
+        m.FadeOut(computer, { shift: [0, -2] }),
+        agent.animate.scale(1.4 / 2.6).moveTo([0, 2.2]),
+        { runTime: 1 },
+      );
     },
     sources: (s: m.Scene) => {
       s.play(

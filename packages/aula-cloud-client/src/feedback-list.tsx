@@ -4,6 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, Text } from "@cloudflare/kumo";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { chapterName } from "./clock.ts";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { GoTo } from "./feedback-place.tsx";
 import type { VideoParagraph } from "./generated/contract.ts";
@@ -147,7 +148,7 @@ export function FeedbackByChapter({
       {chapters.map(([number, sentences]) => (
         <div key={number} className="flex flex-col gap-3 wrap-anywhere">
           <Text variant="secondary" size="sm" bold as="h3">
-            {`Chapter ${String(number)} · ${String(sentences[0]?.paragraph.title)}`}
+            {`${chapterName(number)} · ${String(sentences[0]?.paragraph.title)}`}
           </Text>
           <Sentences capabilities={capabilities} {...list} sentences={sentences} underLost={false} />
         </div>

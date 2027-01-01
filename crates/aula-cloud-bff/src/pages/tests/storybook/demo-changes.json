@@ -17,9 +17,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "First Video",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Hello",
               "id": "hello",
               "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs?at=hello",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -57,9 +72,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -88,6 +118,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -116,6 +147,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -153,9 +185,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -548,6 +595,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -563,6 +611,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -576,6 +625,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -613,9 +663,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -629,6 +694,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -642,6 +708,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -664,9 +731,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -680,6 +762,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -717,9 +800,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -733,6 +831,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -746,6 +845,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/chapter-added-and-removed/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -774,6 +874,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -811,9 +912,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -827,6 +943,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -840,6 +957,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -862,9 +980,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -878,6 +1011,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -915,9 +1049,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -931,6 +1080,7 @@
               "heading": "The formula of interest",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/chapter-heading/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": "The formula",
               "paragraphs": [],
               "parts": [
@@ -946,6 +1096,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -968,9 +1119,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -984,6 +1150,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -997,6 +1164,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1019,9 +1187,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1035,6 +1218,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1072,9 +1256,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1088,6 +1287,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/chapter-move-text/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -1103,6 +1303,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1125,9 +1326,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1141,6 +1357,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1154,6 +1371,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1176,9 +1394,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1192,6 +1425,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1229,9 +1463,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1245,6 +1494,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1258,6 +1508,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1286,9 +1537,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1302,6 +1568,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1315,6 +1582,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1337,9 +1605,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1353,6 +1636,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1390,9 +1674,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1406,6 +1705,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/chapter-picture/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -1421,6 +1721,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1443,9 +1744,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1459,6 +1775,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1472,6 +1789,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1494,9 +1812,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1510,6 +1843,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1547,9 +1881,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1563,6 +1912,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/chapter-timing/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -1578,6 +1928,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1600,9 +1951,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1616,6 +1982,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1629,6 +1996,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1651,9 +2019,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1667,6 +2050,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -1701,12 +2085,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "457ede5758c4097eeafdefc9999c5e96f7a1a5a6538461b65dd85001e63b3439",
+                "before": null
+              },
+              "heading": "First Video",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/first-video/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "be556df2f600ee649338d2371475004735c4a63c0054eb5a4f92aa397e15d89d",
                 "before": null
               },
               "heading": "Hello",
               "id": "hello",
               "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/first-video/feature/add-docs?at=hello",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1742,11 +2141,26 @@
             {
               "fingerprint": {
                 "after": null,
+                "before": "fa554300e8ac33313af042981494a39d583098618174f9a3918826306a71464f"
+              },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
                 "before": "2c41dd5368957e9449229c63de373a00626f0a6382ec6cff32057deff41f2814"
               },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1775,6 +2189,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1803,6 +2218,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -1837,12 +2253,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f",
+                "before": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f"
+              },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "9d2356bb7d095c99185bdb1feccea47547cbb1b7041f1f72adfd03bc7f9bae50",
                 "before": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3"
               },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2235,6 +2666,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -2250,6 +2682,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2263,6 +2696,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2300,9 +2734,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2316,6 +2765,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2329,6 +2779,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2351,9 +2802,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2367,6 +2833,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -2402,9 +2869,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2517,6 +2999,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2545,6 +3028,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2573,6 +3057,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2610,9 +3095,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2641,6 +3141,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2669,6 +3170,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2697,6 +3199,7 @@
               "heading": "When it ends",
               "id": "when-it-ends",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs?at=when-it-ends",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2734,9 +3237,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2765,6 +3283,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2793,6 +3312,7 @@
               "heading": "What stays",
               "id": "what-stays",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs?at=what-stays",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2821,6 +3341,7 @@
               "heading": "Each month",
               "id": "each-month",
               "link": "http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs?at=each-month",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2855,6 +3376,290 @@
     },
     "notPublishable": null
   },
+  "intro-hook": {
+    "base": {
+      "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+      "kind": "version",
+      "number": 1
+    },
+    "changes": {
+      "line": "1 video changed, 2 unchanged.",
+      "many": false,
+      "project": null,
+      "videos": [
+        {
+          "chapters": [
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/intro-hook/revisions/1/videos/compound-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [
+                {
+                  "after": {
+                    "seconds": 3.0,
+                    "text": [
+                      {
+                        "changed": true,
+                        "text": "Two"
+                      },
+                      {
+                        "changed": false,
+                        "text": " "
+                      },
+                      {
+                        "changed": true,
+                        "text": "banks"
+                      },
+                      {
+                        "changed": false,
+                        "text": " "
+                      },
+                      {
+                        "changed": true,
+                        "text": "pay"
+                      },
+                      {
+                        "changed": false,
+                        "text": " 5 "
+                      },
+                      {
+                        "changed": true,
+                        "text": "percent, and one pays more."
+                      }
+                    ]
+                  },
+                  "before": {
+                    "seconds": 3.0,
+                    "text": [
+                      {
+                        "changed": true,
+                        "text": "One"
+                      },
+                      {
+                        "changed": false,
+                        "text": " "
+                      },
+                      {
+                        "changed": true,
+                        "text": "bank"
+                      },
+                      {
+                        "changed": false,
+                        "text": " "
+                      },
+                      {
+                        "changed": true,
+                        "text": "pays"
+                      },
+                      {
+                        "changed": false,
+                        "text": " 5 "
+                      },
+                      {
+                        "changed": true,
+                        "text": "percent."
+                      }
+                    ]
+                  },
+                  "link": "http://app.test/acme/projects/intro-hook/revisions/1/videos/compound-interest/feature/add-docs?at=intro.1",
+                  "state": "changed"
+                }
+              ],
+              "parts": [
+                "narration"
+              ],
+              "state": "changed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "What interest is",
+              "id": "what-interest-is",
+              "link": null,
+              "number": 1,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "The formula",
+              "id": "the-formula",
+              "link": null,
+              "number": 2,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "Doubling time",
+              "id": "doubling-time",
+              "link": null,
+              "number": 3,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            }
+          ],
+          "href": "/acme/projects/intro-hook/changes/sV9Dl_1JCYPesD0pwGV1pg/feature/add-docs",
+          "link": "http://app.test/acme/projects/intro-hook/revisions/1/videos/compound-interest/feature/add-docs",
+          "linkId": "sV9Dl_1JCYPesD0pwGV1pg",
+          "localId": "compound-interest",
+          "parts": [
+            {
+              "after": null,
+              "before": null,
+              "part": "description"
+            }
+          ],
+          "seconds": 47.2,
+          "state": "changed",
+          "title": "Compound interest"
+        },
+        {
+          "chapters": [
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "A fee for a loan",
+              "id": "a-fee-for-a-loan",
+              "link": null,
+              "number": 1,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "Ten years",
+              "id": "ten-years",
+              "link": null,
+              "number": 2,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "An easy sum",
+              "id": "an-easy-sum",
+              "link": null,
+              "number": 3,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            }
+          ],
+          "href": "/acme/projects/intro-hook/changes/t1u2BuP4G40I2xu5zABl0g/feature/add-docs",
+          "link": "http://app.test/acme/projects/intro-hook/revisions/1/videos/simple-interest/feature/add-docs",
+          "linkId": "t1u2BuP4G40I2xu5zABl0g",
+          "localId": "simple-interest",
+          "parts": [],
+          "seconds": 21.7,
+          "state": "same",
+          "title": "Simple interest"
+        },
+        {
+          "chapters": [
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "What comes in",
+              "id": "what-comes-in",
+              "link": null,
+              "number": 1,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
+              "heading": "What goes out",
+              "id": "what-goes-out",
+              "link": null,
+              "number": 2,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            }
+          ],
+          "href": "/acme/projects/intro-hook/changes/u0CEgM8FjcfEwchm0Eoviw/feature/add-docs",
+          "link": "http://app.test/acme/projects/intro-hook/revisions/1/videos/your-first-budget/feature/add-docs",
+          "linkId": "u0CEgM8FjcfEwchm0Eoviw",
+          "localId": "your-first-budget",
+          "parts": [],
+          "seconds": 14.1,
+          "state": "same",
+          "title": "Your first budget"
+        }
+      ]
+    },
+    "notPublishable": null
+  },
   "long-titles": {
     "base": {
       "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
@@ -2873,9 +3678,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "First Video: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Hello, and all the other things that this long chapter says",
               "id": "hello",
               "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs?at=hello",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2913,9 +3733,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What inflation is: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same bread, and all the other things that this long chapter says",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2944,6 +3779,7 @@
               "heading": "A basket of things, and all the other things that this long chapter says",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -2972,6 +3808,7 @@
               "heading": "Your salary, and all the other things that this long chapter says",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3009,9 +3846,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is, and all the other things that this long chapter says",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3404,6 +4256,7 @@
               "heading": "The formula, and all the other things that this long chapter says",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -3419,6 +4272,7 @@
               "heading": "Doubling time, and all the other things that this long chapter says",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3432,6 +4286,7 @@
               "heading": "An example, and all the other things that this long chapter says",
               "id": "an-example",
               "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3469,9 +4324,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan, and all the other things that this long chapter says",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3485,6 +4355,7 @@
               "heading": "Ten years, and all the other things that this long chapter says",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3498,6 +4369,7 @@
               "heading": "An easy sum, and all the other things that this long chapter says",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3520,9 +4392,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in, and all the other things that this long chapter says",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3536,6 +4423,7 @@
               "heading": "What goes out, and all the other things that this long chapter says",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3573,9 +4461,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "A tour of a bank",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The tour starts",
               "id": "the-tour-starts",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -3589,6 +4492,7 @@
               "heading": "The door",
               "id": "the-door",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3652,6 +4556,7 @@
               "heading": "The desk",
               "id": "the-desk",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-desk",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3715,6 +4620,7 @@
               "heading": "The safe",
               "id": "the-safe",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-safe",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3778,6 +4684,7 @@
               "heading": "The vault",
               "id": "the-vault",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-vault",
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3841,6 +4748,7 @@
               "heading": "The screens",
               "id": "the-screens",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-screens",
+              "number": 6,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3904,6 +4812,7 @@
               "heading": "The loans",
               "id": "the-loans",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-loans",
+              "number": 7,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -3967,6 +4876,7 @@
               "heading": "The savings",
               "id": "the-savings",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-savings",
+              "number": 8,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4030,6 +4940,7 @@
               "heading": "The cards",
               "id": "the-cards",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-cards",
+              "number": 9,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4093,6 +5004,7 @@
               "heading": "The reserve",
               "id": "the-reserve",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-reserve",
+              "number": 10,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4156,6 +5068,7 @@
               "heading": "The branch",
               "id": "the-branch",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-branch",
+              "number": 11,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4219,6 +5132,7 @@
               "heading": "The auditor",
               "id": "the-auditor",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-auditor",
+              "number": 12,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4282,6 +5196,7 @@
               "heading": "The regulator",
               "id": "the-regulator",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-regulator",
+              "number": 13,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4345,6 +5260,7 @@
               "heading": "The shop",
               "id": "the-shop",
               "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-shop",
+              "number": 14,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4373,6 +5289,7 @@
               "heading": "The way out",
               "id": "the-way-out",
               "link": null,
+              "number": 14,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4410,9 +5327,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4426,6 +5358,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4439,6 +5372,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4461,9 +5395,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4477,6 +5426,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4490,6 +5440,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4512,9 +5463,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4528,6 +5494,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4565,9 +5532,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4581,6 +5563,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4594,6 +5577,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4609,11 +5593,6 @@
               "after": null,
               "before": null,
               "part": "thumbnail"
-            },
-            {
-              "after": null,
-              "before": null,
-              "part": "titleCard"
             },
             {
               "after": null,
@@ -4637,9 +5616,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4653,6 +5647,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4666,6 +5661,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4688,9 +5684,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4704,6 +5715,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4753,9 +5765,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4769,6 +5796,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4782,6 +5810,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4804,9 +5833,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4820,6 +5864,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4833,6 +5878,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4855,9 +5901,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4871,6 +5932,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -4914,12 +5976,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "457ede5758c4097eeafdefc9999c5e96f7a1a5a6538461b65dd85001e63b3439",
+                "before": null
+              },
+              "heading": "First Video",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/of-commit/revisions/1/videos/first-video/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "be556df2f600ee649338d2371475004735c4a63c0054eb5a4f92aa397e15d89d",
                 "before": null
               },
               "heading": "Hello",
               "id": "hello",
               "link": "http://app.test/acme/projects/of-commit/revisions/1/videos/first-video/feature/add-docs?at=hello",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4955,11 +6032,26 @@
             {
               "fingerprint": {
                 "after": null,
+                "before": "fa554300e8ac33313af042981494a39d583098618174f9a3918826306a71464f"
+              },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
                 "before": "2c41dd5368957e9449229c63de373a00626f0a6382ec6cff32057deff41f2814"
               },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -4988,6 +6080,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5016,6 +6109,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5050,12 +6144,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f",
+                "before": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f"
+              },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "9d2356bb7d095c99185bdb1feccea47547cbb1b7041f1f72adfd03bc7f9bae50",
                 "before": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3"
               },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/of-commit/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5448,6 +6557,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/of-commit/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -5463,6 +6573,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5476,6 +6587,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/of-commit/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5513,9 +6625,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5529,6 +6656,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5542,6 +6670,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5564,9 +6693,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5580,6 +6724,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -5611,12 +6756,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f",
+                "before": null
+              },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3",
                 "before": null
               },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5729,6 +6889,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5757,6 +6918,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=doubling-time",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5785,6 +6947,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5819,12 +6982,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "3510c7b25bbad3598223a72ec80d43029f56af11817081d3f280545a38afc93e",
+                "before": null
+              },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "d002f1075dcb4882fb9af397dd2483cebd4b4aedd9ef3a3f9cc747fe372e1836",
                 "before": null
               },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=a-fee-for-a-loan",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5853,6 +7031,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=ten-years",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5881,6 +7060,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=an-easy-sum",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5909,6 +7089,7 @@
               "heading": "When it ends",
               "id": "when-it-ends",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=when-it-ends",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5943,12 +7124,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "80d11a8a294075a4d4f23c8bc4f34419e4a72117c8fabdacb161783af6d3187c",
+                "before": null
+              },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "2633e9d285f69d8a68e6f255a90cff59059b8958a4c398a2f8c15f52e831a26c",
                 "before": null
               },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-comes-in",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -5977,6 +7173,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-goes-out",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6005,6 +7202,7 @@
               "heading": "What stays",
               "id": "what-stays",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-stays",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6033,6 +7231,7 @@
               "heading": "Each month",
               "id": "each-month",
               "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=each-month",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6081,12 +7280,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "457ede5758c4097eeafdefc9999c5e96f7a1a5a6538461b65dd85001e63b3439",
+                "before": null
+              },
+              "heading": "First Video",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
                 "after": "be556df2f600ee649338d2371475004735c4a63c0054eb5a4f92aa397e15d89d",
                 "before": null
               },
               "heading": "Hello",
               "id": "hello",
               "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=hello",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6122,11 +7336,26 @@
             {
               "fingerprint": {
                 "after": null,
+                "before": "fa554300e8ac33313af042981494a39d583098618174f9a3918826306a71464f"
+              },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
                 "before": "2c41dd5368957e9449229c63de373a00626f0a6382ec6cff32057deff41f2814"
               },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6155,6 +7384,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6183,6 +7413,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6217,12 +7448,27 @@
           "chapters": [
             {
               "fingerprint": {
+                "after": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f",
+                "before": "e5249ff8df2e232b2e22def45b42e26fc18064c4a242eedd596b3cb55cb8682f"
+              },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
                 "after": "9d2356bb7d095c99185bdb1feccea47547cbb1b7041f1f72adfd03bc7f9bae50",
                 "before": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3"
               },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6615,6 +7861,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -6630,6 +7877,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6643,6 +7891,7 @@
               "heading": "An example",
               "id": "an-example",
               "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -6680,9 +7929,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6696,6 +7960,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6709,6 +7974,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6731,9 +7997,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6747,6 +8028,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -6778,9 +8060,24 @@
             "after": null,
             "before": null
           },
+          "heading": "First Video",
+          "id": "intro",
+          "link": "http://app.test/acme/projects/one-video-added/revisions/1/videos/first-video/feature/add-docs?at=intro",
+          "number": 0,
+          "oldHeading": null,
+          "paragraphs": [],
+          "parts": [],
+          "state": "added"
+        },
+        {
+          "fingerprint": {
+            "after": null,
+            "before": null
+          },
           "heading": "Hello",
           "id": "hello",
           "link": "http://app.test/acme/projects/one-video-added/revisions/1/videos/first-video/feature/add-docs?at=hello",
+          "number": 1,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -6825,9 +8122,24 @@
             "after": null,
             "before": null
           },
+          "heading": "Compound interest",
+          "id": "intro",
+          "link": null,
+          "number": 0,
+          "oldHeading": null,
+          "paragraphs": [],
+          "parts": [],
+          "state": "same"
+        },
+        {
+          "fingerprint": {
+            "after": null,
+            "before": null
+          },
           "heading": "What interest is",
           "id": "what-interest-is",
           "link": "http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+          "number": 1,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -7220,6 +8532,7 @@
           "heading": "The formula",
           "id": "the-formula",
           "link": "http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+          "number": 2,
           "oldHeading": null,
           "paragraphs": [],
           "parts": [
@@ -7235,6 +8548,7 @@
           "heading": "Doubling time",
           "id": "doubling-time",
           "link": null,
+          "number": 3,
           "oldHeading": null,
           "paragraphs": [],
           "parts": [],
@@ -7248,6 +8562,7 @@
           "heading": "An example",
           "id": "an-example",
           "link": "http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
+          "number": 4,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -7292,9 +8607,24 @@
             "after": null,
             "before": null
           },
+          "heading": "What inflation is",
+          "id": "intro",
+          "link": null,
+          "number": 0,
+          "oldHeading": null,
+          "paragraphs": [],
+          "parts": [],
+          "state": "removed"
+        },
+        {
+          "fingerprint": {
+            "after": null,
+            "before": null
+          },
           "heading": "The same bread",
           "id": "the-same-bread",
           "link": null,
+          "number": 1,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -7323,6 +8653,7 @@
           "heading": "A basket of things",
           "id": "a-basket-of-things",
           "link": null,
+          "number": 2,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -7351,6 +8682,7 @@
           "heading": "Your salary",
           "id": "your-salary",
           "link": null,
+          "number": 3,
           "oldHeading": null,
           "paragraphs": [
             {
@@ -7400,9 +8732,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/paragraphs/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -7587,6 +8934,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7600,6 +8948,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7622,9 +8971,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7638,6 +9002,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7651,6 +9016,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7673,9 +9039,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7689,6 +9070,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7737,9 +9119,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a bond is",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A promise",
               "id": "a-promise",
               "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=a-promise",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -7768,6 +9165,7 @@
               "heading": "Its price",
               "id": "its-price",
               "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=its-price",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -7805,9 +9203,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7821,6 +9234,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7834,6 +9248,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7856,9 +9271,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7872,6 +9302,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7885,6 +9316,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7907,9 +9339,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7923,6 +9370,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -7971,9 +9419,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a bond is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A promise",
               "id": "a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -8002,6 +9465,7 @@
               "heading": "Its price",
               "id": "its-price",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -8039,9 +9503,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What a share is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A promise",
               "id": "a-promise",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -8070,6 +9549,7 @@
               "heading": "Its price",
               "id": "its-price",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -8107,9 +9587,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8123,6 +9618,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8136,6 +9632,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8158,9 +9655,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8174,6 +9686,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8187,6 +9700,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8209,9 +9723,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8225,6 +9754,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8279,9 +9809,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8295,6 +9840,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8317,9 +9863,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8333,6 +9894,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8346,6 +9908,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8368,9 +9931,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8384,6 +9962,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8397,6 +9976,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8466,9 +10046,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8482,6 +10077,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8495,6 +10091,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8517,9 +10114,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8533,6 +10145,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8546,6 +10159,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8568,9 +10182,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8584,6 +10213,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8621,9 +10251,26 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [
+                "picture"
+              ],
+              "state": "changed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8639,6 +10286,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8654,6 +10302,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8666,13 +10315,7 @@
           "link": "http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs",
           "linkId": "MPKzW4ePZ9kYKv6Qx5cuiQ",
           "localId": "compound-interest",
-          "parts": [
-            {
-              "after": null,
-              "before": null,
-              "part": "titleCard"
-            }
-          ],
+          "parts": [],
           "seconds": 42.1,
           "state": "changed",
           "title": "Compound interest"
@@ -8684,9 +10327,26 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [
+                "picture"
+              ],
+              "state": "changed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8702,6 +10362,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8717,6 +10378,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8729,13 +10391,7 @@
           "link": "http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs",
           "linkId": "S8kzhhEl1UVw-ONqI0vfig",
           "localId": "simple-interest",
-          "parts": [
-            {
-              "after": null,
-              "before": null,
-              "part": "titleCard"
-            }
-          ],
+          "parts": [],
           "seconds": 21.7,
           "state": "changed",
           "title": "Simple interest"
@@ -8747,9 +10403,26 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [
+                "picture"
+              ],
+              "state": "changed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8765,6 +10438,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": "http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [
@@ -8777,13 +10451,7 @@
           "link": "http://app.test/acme/projects/theme/revisions/1/videos/your-first-budget/feature/add-docs",
           "linkId": "yxy6aP_X3VhqKk2sncZiBg",
           "localId": "your-first-budget",
-          "parts": [
-            {
-              "after": null,
-              "before": null,
-              "part": "titleCard"
-            }
-          ],
+          "parts": [],
           "seconds": 14.1,
           "state": "changed",
           "title": "Your first budget"
@@ -8810,9 +10478,26 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Interest with an easy sum",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/title-and-narrator/revisions/1/videos/simple-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": "Simple interest",
+              "paragraphs": [],
+              "parts": [
+                "heading"
+              ],
+              "state": "changed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8826,6 +10511,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8839,6 +10525,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8850,11 +10537,6 @@
           "linkId": "mxQFAfXY2z3WYA2z4rbWnA",
           "localId": "simple-interest",
           "parts": [
-            {
-              "after": "Interest with an easy sum",
-              "before": "Simple interest",
-              "part": "title"
-            },
             {
               "after": "aula/dora",
               "before": "aula/george",
@@ -8872,9 +10554,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8888,6 +10585,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8901,6 +10599,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8923,9 +10622,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8939,6 +10653,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -8976,9 +10691,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=the-same-bread",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9007,6 +10737,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=a-basket-of-things",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9035,6 +10766,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=your-salary",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9072,9 +10804,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9088,6 +10835,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9101,6 +10849,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9123,9 +10872,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9139,6 +10903,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9152,6 +10917,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9174,9 +10940,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9190,6 +10971,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9227,9 +11009,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9243,6 +11040,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9256,6 +11054,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9284,9 +11083,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9300,6 +11114,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9313,6 +11128,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9335,9 +11151,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9351,6 +11182,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9388,9 +11220,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/video-link/revisions/1/videos/simple-interest/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": "http://app.test/acme/projects/video-link/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9419,6 +11266,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": "http://app.test/acme/projects/video-link/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9447,6 +11295,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": "http://app.test/acme/projects/video-link/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9484,9 +11333,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9515,6 +11379,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9543,6 +11408,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9580,9 +11446,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9596,6 +11477,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9609,6 +11491,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9631,9 +11514,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9647,6 +11545,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9684,9 +11583,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9700,6 +11614,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9713,6 +11628,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9741,9 +11657,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9757,6 +11688,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9770,6 +11702,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9792,9 +11725,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9808,6 +11756,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9845,9 +11794,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "What inflation is",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "The same bread",
               "id": "the-same-bread",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9876,6 +11840,7 @@
               "heading": "A basket of things",
               "id": "a-basket-of-things",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9904,6 +11869,7 @@
               "heading": "Your salary",
               "id": "your-salary",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -9941,9 +11907,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9957,6 +11938,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9970,6 +11952,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -9992,9 +11975,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10008,6 +12006,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10021,6 +12020,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10043,9 +12043,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10059,6 +12074,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10096,9 +12112,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Bank runs",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Start",
               "id": "start",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=start",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10127,6 +12158,7 @@
               "heading": "The door",
               "id": "the-door",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10155,6 +12187,7 @@
               "heading": "The desk",
               "id": "the-desk",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-desk",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10183,6 +12216,7 @@
               "heading": "The safe",
               "id": "the-safe",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-safe",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10211,6 +12245,7 @@
               "heading": "The screens",
               "id": "the-screens",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-screens",
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10239,6 +12274,7 @@
               "heading": "The people",
               "id": "the-people",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-people",
+              "number": 6,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10267,6 +12303,7 @@
               "heading": "End",
               "id": "end",
               "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=end",
+              "number": 7,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10304,9 +12341,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The old tour",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Start",
               "id": "start",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10335,6 +12387,7 @@
               "heading": "The door",
               "id": "the-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10363,6 +12416,7 @@
               "heading": "The desk",
               "id": "the-desk",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10391,6 +12445,7 @@
               "heading": "The safe",
               "id": "the-safe",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10419,6 +12474,7 @@
               "heading": "The screens",
               "id": "the-screens",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10447,6 +12503,7 @@
               "heading": "The people",
               "id": "the-people",
               "link": null,
+              "number": 6,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10475,6 +12532,7 @@
               "heading": "End",
               "id": "end",
               "link": null,
+              "number": 7,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10527,9 +12585,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The old tour",
+              "id": "intro",
+              "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=intro",
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "added"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Start",
               "id": "start",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=start",
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10558,6 +12631,7 @@
               "heading": "The door",
               "id": "the-door",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-door",
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10586,6 +12660,7 @@
               "heading": "The desk",
               "id": "the-desk",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-desk",
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10614,6 +12689,7 @@
               "heading": "The safe",
               "id": "the-safe",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-safe",
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10642,6 +12718,7 @@
               "heading": "The screens",
               "id": "the-screens",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-screens",
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10670,6 +12747,7 @@
               "heading": "The people",
               "id": "the-people",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-people",
+              "number": 6,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10698,6 +12776,7 @@
               "heading": "End",
               "id": "end",
               "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=end",
+              "number": 7,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10735,9 +12814,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "The old tour",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "removed"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "Start",
               "id": "start",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10766,6 +12860,7 @@
               "heading": "The door",
               "id": "the-door",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10794,6 +12889,7 @@
               "heading": "The desk",
               "id": "the-desk",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10822,6 +12918,7 @@
               "heading": "The safe",
               "id": "the-safe",
               "link": null,
+              "number": 4,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10850,6 +12947,7 @@
               "heading": "The screens",
               "id": "the-screens",
               "link": null,
+              "number": 5,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10878,6 +12976,7 @@
               "heading": "The people",
               "id": "the-people",
               "link": null,
+              "number": 6,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10906,6 +13005,7 @@
               "heading": "End",
               "id": "end",
               "link": null,
+              "number": 7,
               "oldHeading": null,
               "paragraphs": [
                 {
@@ -10958,9 +13058,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Simple interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "A fee for a loan",
               "id": "a-fee-for-a-loan",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10974,6 +13089,7 @@
               "heading": "Ten years",
               "id": "ten-years",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -10987,6 +13103,7 @@
               "heading": "An easy sum",
               "id": "an-easy-sum",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -11015,9 +13132,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Compound interest",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What interest is",
               "id": "what-interest-is",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -11031,6 +13163,7 @@
               "heading": "The formula",
               "id": "the-formula",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -11044,6 +13177,7 @@
               "heading": "Doubling time",
               "id": "doubling-time",
               "link": null,
+              "number": 3,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -11066,9 +13200,24 @@
                 "after": null,
                 "before": null
               },
+              "heading": "Your first budget",
+              "id": "intro",
+              "link": null,
+              "number": 0,
+              "oldHeading": null,
+              "paragraphs": [],
+              "parts": [],
+              "state": "same"
+            },
+            {
+              "fingerprint": {
+                "after": null,
+                "before": null
+              },
               "heading": "What comes in",
               "id": "what-comes-in",
               "link": null,
+              "number": 1,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],
@@ -11082,6 +13231,7 @@
               "heading": "What goes out",
               "id": "what-goes-out",
               "link": null,
+              "number": 2,
               "oldHeading": null,
               "paragraphs": [],
               "parts": [],

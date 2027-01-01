@@ -15,7 +15,7 @@ import { readChapter, videoRun } from "@beff/aula/commands";
 import { expect, test } from "vitest";
 
 import { programSpeech } from "@beff/aula-cli/test/program-voice";
-import { resolvedVideo } from "@beff/aula/test";
+import { resolvedVideo, textOf } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
 
@@ -62,7 +62,7 @@ async function cuesOf(timelines: AulaChapter["timeline"][]) {
     if (value == null) throw new Error("the chapter did not read");
     return value;
   });
-  return narrationScript("en", videoText(project, read, host)).slice(1);
+  return narrationScript("en", videoText(project, [textOf(project, 0), ...read], host)).slice(1);
 }
 
 /** The two paragraphs of the test, two sentences each, with the default pauses. */

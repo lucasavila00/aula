@@ -60,7 +60,7 @@ const SLIDES_START: SlidesState = { at: 0, settled: null, info: null, waiting: n
 
 /** The slides of the videos of the site. */
 export interface Slides {
-  /** What the page shows of timeline chapter `chapter` (0: the title card) of the video
+  /** What the page shows of timeline chapter `chapter` (0: the intro) of the video
    * `name`: the same request gives the same promise. A chapter that fails to load is a Left. */
   chapter(name: string, chapter: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>>;
   /** Paints one slide frame on the slides canvas, live. */

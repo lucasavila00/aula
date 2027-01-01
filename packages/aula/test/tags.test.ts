@@ -33,7 +33,7 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
     timeline: () => [],
     call,
   };
-  expect((await resolvedVideo({ chapters: [handChapter] })).chapters).toEqual([handChapter]);
+  expect((await resolvedVideo({ chapters: [handChapter] })).chapters[1]).toEqual(handChapter);
 });
 
 test("a value with other fields but no tag is not a chapter, and a module with no chapter is an error at its index", async () => {
@@ -43,5 +43,5 @@ test("a value with other fields but no tag is not a chapter, and a module with n
   const lazy = { ...lazyVideo({}), chapters: [partOf(chapter("one")), partOf(noTag)] };
   const resolved = await resolveChapters(lazy);
   expect([...resolved.unloaded]).toEqual([2]);
-  expect(() => resolved.chapters[1]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
+  expect(() => resolved.chapters[2]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
 });
