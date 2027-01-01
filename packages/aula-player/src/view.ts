@@ -12,17 +12,9 @@
 
 import type { Store } from "@tanstack/store";
 
-import {
-  type Behind,
-  type CaptionBlock,
-  fault,
-  FRAME_HEIGHT,
-  type Listing,
-  type NarrationLanguage,
-  NOTICE_BAND,
-} from "aula-engine";
+import { type Behind, type CaptionBlock, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 import type { Either } from "aula-contract/either";
-import type { ListedVideo, VideoPlaylist, Writing } from "aula-contract";
+import type { ListedVideo, VideoPlaylist, Writing, NarrationLanguage } from "aula-contract";
 import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";
 import {

@@ -3,21 +3,12 @@
 
 use aula_contract::typescript::File;
 use aula_contract::{
-    BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
-    PlayFile, PlayerMessage, SOUNDS_ID, START_FILE, START_ID, STARTED_SCRIPT, STILL_PLACE,
-    SnapshotVideo, SoundList, Start, VideoTimes,
+    BUILD_JSON, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, SOUNDS_ID, START_FILE,
+    START_ID, STARTED_SCRIPT, STILL_PLACE,
 };
 
 fn main() {
-    let mut file = File::default();
-    file.add::<BuildJson>();
-    file.add::<PlayFile>();
-    file.add::<SnapshotVideo>();
-    file.add::<VideoTimes>();
-    file.add::<Start>();
-    file.add::<PlayerMessage>();
-    file.add::<PageMessage>();
-    file.add::<SoundList>();
+    let mut file = File::contract();
     file.constant(
         "BUILD_JSON",
         "The file of what `aula build-cloud` made, in its folder.",

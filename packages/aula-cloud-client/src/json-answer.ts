@@ -2,20 +2,20 @@
 import type { Capabilities } from "@beff/diy";
 import { type Either, parseJson, settled } from "aula-contract/either";
 
-import type { HttpCapability } from "./capabilities.ts";
+import type { FetchCapability } from "./capabilities.ts";
 
 /** Why there is no answer: the network or the server failed, or the sign-in ended. After the end of the sign-in, the next visit
  * of the page goes to the sign-in. */
 type NoAnswer = "failed" | "signedOut";
 
-async function textAt(capabilities: Capabilities<HttpCapability>, url: string) {
+async function textAt(capabilities: Capabilities<FetchCapability>, url: string) {
   const answer = await capabilities.http(url, { redirect: "manual" });
   return { answer, text: await answer.text() };
 }
 
 /** The JSON at the link `url` of the server. */
 export async function jsonAt(
-  capabilities: Capabilities<HttpCapability>,
+  capabilities: Capabilities<FetchCapability>,
   url: string,
 ): Promise<Either<NoAnswer, unknown>> {
   const got = await settled(textAt(capabilities, url));

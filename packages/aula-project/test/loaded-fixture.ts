@@ -13,12 +13,12 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   type Host,
-  type NarrationLanguage,
   Problems,
   type RunProject,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { projectVideos } from "../src/loaded-project.ts";
 import { diskHost } from "./disk-host.ts";
 

@@ -3,7 +3,8 @@
 // (aula-engine) and paints it on the canvas of the stage, which it controls. Both
 // sides are aula's code, in the same run: the messages are read as their types.
 
-import type { Behind, CaptionColors, CaptionSize, SceneFile } from "aula-engine";
+import type { Behind, SceneFile } from "aula-engine";
+import type { CaptionColors, CaptionSize } from "aula-contract";
 
 import type { Resolution } from "../settings.ts";
 

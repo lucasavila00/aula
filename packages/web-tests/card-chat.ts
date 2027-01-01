@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
-import type { Card, Watched } from "aula-cloud-client/contract";
+import type { ChatCard, Watched } from "aula-cloud-client/contract";
 
 import { CLIENT } from "./app-server.ts";
 import { showInChat } from "./chat-host.ts";
 import { playerPagePath, VIDEO, videoPicture, videoStart } from "./hosted-media.ts";
 import { HOSTED_SITE } from "./sites.ts";
 
-export const { card: publishedCard, cardDraft: draftCard }: { card: Card; cardDraft: Card } = await import(
+export const { card: publishedCard, cardDraft: draftCard }: { card: ChatCard; cardDraft: ChatCard } = await import(
   import.meta.resolve("aula-storybook/happy-path/cards")
 );
 
@@ -21,7 +21,7 @@ export async function openChat(
   media: string,
   watch: () => Watched | object | Promise<object>,
   holdsMessages?: boolean | null | undefined,
-  shown?: Card | null | undefined,
+  shown?: ChatCard | null | undefined,
 ) {
   let watches = 0;
   const { view, ...chat } = await showInChat(page, {

@@ -5,8 +5,8 @@
 
 import { uiStrings } from "../ui-catalog/index.ts";
 
-import type { BedMix, CaptionColors, CaptionSize, NarrationLanguage } from "aula-engine";
-import type { PageMode, PlayerVoice } from "aula-contract";
+import type { BedMix } from "aula-engine";
+import type { PageMode, PlayerVoice, CaptionColors, CaptionSize, NarrationLanguage } from "aula-contract";
 import type { PlayerPage } from "../capabilities.ts";
 import type { Offered } from "../page-start.ts";
 import type { KeptCaptions } from "../parsers.ts";

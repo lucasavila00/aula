@@ -16,7 +16,8 @@ import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
-import type { ListedVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
+import type { TopBarData, TopBarDraft, TopBarLevel, TopBarUp } from "./generated/contract.ts";
+import type { ListedVideo } from "aula-contract";
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";

@@ -4,7 +4,8 @@
 //
 // The engine gives the times of the heading cue (`Heading`); all the layout and the motion are
 // here, with the same API as a chapter (`m`).
-import type { NarrationLanguage, Point } from "aula-engine";
+import type { Point } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 
 import { FadeIn, FadeOut, Succession, Wait } from "./animations.ts";
 import { Text, VGroup, type Heading, type Mobject, type Scene, type TextOptions } from "./engine.ts";

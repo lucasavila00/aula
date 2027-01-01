@@ -6,7 +6,7 @@
 //! are in `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Card, CardDraft, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
+    CardDraft, ChatCard, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
 use aula_cloud_store::records::ShownBuild;
 use aula_contract::{Start, Writing};
@@ -188,7 +188,7 @@ pub async fn linked(
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
-async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
+async fn card(server: &Server, linked: Linked) -> Result<(String, ChatCard), Failure> {
     let Linked { link, at: VideoAt { project, of, local_id, .. }, state, .. } = linked;
     let (name, address) = (project.name.clone(), project.path());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
@@ -203,7 +203,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     if matches!(of, VideoOf::Published(_)) {
         let line = format!("{title} ({name}{mark}, published): {link}");
         let title = title.clone();
-        return Ok((line, Card::Main { link, title, address, project_name: name }));
+        return Ok((line, ChatCard::Main { link, title, address, project_name: name }));
     }
     let commit = of.commit();
     let versions = server.store.versions(&project.id).await?;
@@ -239,5 +239,5 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let base = base.commit().unwrap_or("none");
     let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");
     let title = title.clone();
-    Ok((line, Card::Commit { link, title, address, project_name: name, draft, version }))
+    Ok((line, ChatCard::Commit { link, title, address, project_name: name, draft, version }))
 }

@@ -12,7 +12,7 @@ import { Capabilities } from "@beff/diy";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { Problems } from "../src/errors.ts";
 import type { Either } from "aula-contract/either";
-import type { NarrationLanguage } from "../src/generated/site.ts";
+import type { NarrationLanguage } from "aula-contract";
 import type { ScriptCue, Script, VideoText } from "../src/generated/narration.ts";
 import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";
 import { getEngineMemoized } from "../src/load.ts";

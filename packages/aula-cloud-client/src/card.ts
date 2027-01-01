@@ -27,7 +27,7 @@ import { type PlayerMessage, readPlayerMessage, START_ID, STARTED_SCRIPT } from 
 import { settled } from "aula-contract/either";
 
 import { timer } from "./timer.ts";
-import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
+import { watchedParser, type ChatCard, type Shown } from "./generated/contract.ts";
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions, type CardPlay } from "./card-view.ts";
 
 /** What a tool answers. */
@@ -58,7 +58,7 @@ const noVideo = (why: string): CardPlay => ({
 
 /** The HTML of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
-async function playerFrame(card: Card): Promise<CardPlay> {
+async function playerFrame(card: ChatCard): Promise<CardPlay> {
   const answer = await settled(app.callServerTool({ name: "watch", arguments: { link: card.link } }, NO_END));
   if (answer._tag === "Left") {
     return noVideo(answer.left instanceof Error ? answer.left.message : String(answer.left));

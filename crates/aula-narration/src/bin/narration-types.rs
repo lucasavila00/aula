@@ -7,7 +7,7 @@ use aula_script::narration::ScriptOptions;
 use serde_json::json;
 
 fn main() {
-    let mut file = File::default();
+    let mut file = File::using_contract();
     file.add::<VideoText>();
     file.add::<Script>();
     let ScriptOptions { speak_title, speak_headings, paragraph_pause, sentence_pause } =

@@ -6,7 +6,8 @@ import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { RunRow, Finding, ShownWarnings } from "./generated/contract.ts";
+import type { RunRow, ShownWarnings } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";

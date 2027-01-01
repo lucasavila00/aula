@@ -19,6 +19,7 @@ It knows the words of a player and its host: video, build, message, voice.
 | `.` | The records and the messages of a player and its host ([the contract](../../docs/contracts/build-play.md)), the data of the page of `aula speak` and `aula music`, and their readers. A reader refuses a wrong record in one line. |
 | `./either` | A failure that a caller handles is a value: `Either<E, A>`. `parseJson` gives one for a text that can be bad JSON, and `settled` for a promise that can fail. The [rules of the errors](../../AGENTS.md#errors) say when to use it. It imports nothing. |
 | `./either/types` | The declarations of `./either`, for the types that aula publishes. |
+| `./types` | The declarations of the records and the messages, for the types that aula publishes. |
 
 ## What it does not do
 

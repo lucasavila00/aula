@@ -27,9 +27,9 @@ import type {
   ChapterText,
   Diagnostic,
   Location,
-  NarrationLanguage,
   ParagraphText,
 } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { Lazy, runUserCode } from "aula-engine";
 
 /** The notes of a paragraph: plain data that a kit gives and `aula timeline` prints, in order. */

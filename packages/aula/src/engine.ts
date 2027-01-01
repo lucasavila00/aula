@@ -37,7 +37,6 @@ import {
   type NumberSettings,
   type CapStyle,
   type JointType,
-  type NarrationLanguage,
   type SayPart,
   type ClipFile,
   type Result,
@@ -74,6 +73,7 @@ import {
   type SceneFile,
   type FilePlace,
 } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { parseJson } from "aula-contract/either";
 import type { TransformOptions } from "./animations.ts";
 import type { Theme } from "./theme.ts";

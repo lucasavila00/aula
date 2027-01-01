@@ -2,8 +2,9 @@
 // (`run_log.rs`) gives only the lines after those that the page has.
 import type { Capabilities } from "@beff/diy";
 
-import type { HttpCapability } from "./capabilities.ts";
-import { type RunLog, runLogParser, type Finding, type LogLine } from "./generated/contract.ts";
+import type { FetchCapability } from "./capabilities.ts";
+import { type RunLog, runLogParser, type LogLine } from "./generated/contract.ts";
+import type { Finding } from "aula-contract";
 import { jsonAt } from "./json-answer.ts";
 
 /** What the page knows of the log now. */
@@ -22,7 +23,7 @@ export interface LogStore {
 }
 
 /** The log at the link `url`. A request that fails changes no line: the next one asks for the same lines. */
-export function logStore(capabilities: Capabilities<HttpCapability>, url: string): LogStore {
+export function logStore(capabilities: Capabilities<FetchCapability>, url: string): LogStore {
   const changes = new Set<() => void>();
   let shown: ShownLog = { lines: [], until: 0, behind: false };
   let next: RunLog["next"] = 0;

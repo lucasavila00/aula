@@ -6,7 +6,7 @@ import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
-import type { CalendarCapability, CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability, FetchCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { Face } from "./face.tsx";
 import { FormDialog } from "./form-dialog.tsx";
@@ -34,7 +34,7 @@ export function AddPerson({
   org,
   knownEmails,
 }: OrgProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | FetchCapability>;
   /** The link of the emails that the field suggests. */
   readonly knownEmails: string;
 }) {

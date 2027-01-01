@@ -118,7 +118,7 @@ function readCrate(files: ReadonlyMap<string, string>, crate: string): Module {
 
 /** Where each type is that another crate can reach, by its name, for each crate of `crates` (folders such as
  * `crates/aula-scene`) with a library. The place of a type that a crate passes along is its `pub use`. */
-export function exportedTypes(
+export function exportedRustTypes(
   files: ReadonlyMap<string, string>,
   crates: readonly string[],
 ): Map<string, Map<string, string>> {

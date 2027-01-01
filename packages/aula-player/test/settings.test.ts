@@ -1,4 +1,5 @@
-import { DEFAULT_MIX, type NarrationLanguage } from "aula-engine";
+import { DEFAULT_MIX } from "aula-engine";
+import type { NarrationLanguage } from "aula-contract";
 import { expect, test } from "vitest";
 
 import { memory } from "./fixtures/settings.ts";

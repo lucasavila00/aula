@@ -14,7 +14,7 @@ use aula_voices::live_voice;
 use serde_json::json;
 
 fn main() {
-    let mut file = File::default();
+    let mut file = File::using_contract();
     file.add::<PageData>();
     file.add::<SiteList>();
     file.add::<BedMix>();

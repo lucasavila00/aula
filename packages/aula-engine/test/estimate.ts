@@ -2,7 +2,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import { type ChapterText, fault, getEngine, type Narration, type RunStorageCapability } from "../src/index.ts";
-import type { NarrationLanguage } from "../src/generated/site.ts";
+import type { NarrationLanguage } from "aula-contract";
 import type { NarratedVideo } from "../src/text.ts";
 
 /** The estimated narration of chapter `chapter` of `project` (0 is the intro), from the written texts of its

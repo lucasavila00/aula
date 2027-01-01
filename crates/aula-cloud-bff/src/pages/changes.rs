@@ -3,9 +3,9 @@
 //! `SiteFile::changes_from` says which videos changed. The page reads what a video says only then.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, ChangeSpan, ChangeState, ChangeText, Changes, ChapterChange, ChapterPart,
-    ParagraphChange, PartChange, PlaylistChange, PlaylistPart, PlaylistPartChange, ProjectChange,
-    VideoChange, VideoPart,
+    Base, BeforeAfter, ChangeSpan, ChangeState, ChangeText, ChangedVideoPart, Changes,
+    ChapterChange, ChapterPart, ParagraphChange, PartChange, PlaylistChange, PlaylistPart,
+    PlaylistPartChange, ProjectChange, VideoChange,
 };
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::BaseOf;
@@ -242,12 +242,16 @@ fn parts_of(
     let settings = was.settings.as_ref().zip(is.settings.as_ref());
     // The parts of `head`, the hash of all that is not in a chapter.
     let of_head = [
-        (VideoPart::Description, was.description != is.description, NO_TEXT),
-        (VideoPart::Narrator, was.narrator != is.narrator, texts(&was.narrator, &is.narrator)),
-        (VideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),
-        (VideoPart::Music, settings.is_some_and(|(was, is)| was.music != is.music), NO_TEXT),
+        (ChangedVideoPart::Description, was.description != is.description, NO_TEXT),
         (
-            VideoPart::Captions,
+            ChangedVideoPart::Narrator,
+            was.narrator != is.narrator,
+            texts(&was.narrator, &is.narrator),
+        ),
+        (ChangedVideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),
+        (ChangedVideoPart::Music, settings.is_some_and(|(was, is)| was.music != is.music), NO_TEXT),
+        (
+            ChangedVideoPart::Captions,
             settings.is_some_and(|(was, is)| was.captions != is.captions),
             NO_TEXT,
         ),
@@ -259,15 +263,15 @@ fn parts_of(
         BeforeAfter { before: from.map(|(_, title)| title), after: to.map(|(_, title)| title) };
     let ids = |of: &'_ Said| of.video.chapters.iter().map(|one| one.id.clone()).collect::<Vec<_>>();
     let others = [
-        (VideoPart::Voices, was.voices != is.voices, NO_TEXT),
-        (VideoPart::Playlist, moved, playlists),
-        (VideoPart::LocalId, was.id != is.id, texts(&was.id, &is.id)),
+        (ChangedVideoPart::Voices, was.voices != is.voices, NO_TEXT),
+        (ChangedVideoPart::Playlist, moved, playlists),
+        (ChangedVideoPart::LocalId, was.id != is.id, texts(&was.id, &is.id)),
         (
-            VideoPart::ChapterOrder,
+            ChangedVideoPart::ChapterOrder,
             is_reordered(ids(old).into_iter(), ids(new).into_iter()),
             NO_TEXT,
         ),
-        (VideoPart::Settings, !known && old.video.head != new.video.head, NO_TEXT),
+        (ChangedVideoPart::Settings, !known && old.video.head != new.video.head, NO_TEXT),
     ];
     let parts = of_head.into_iter().chain(others).filter(|(_, changed, _)| *changed);
     parts.map(|(part, _, sides)| PartChange { part, sides }).collect()
