@@ -53,7 +53,7 @@ pub struct Suspicion {
     pub code: String,
     /// The sentence of the rule.
     pub rule: String,
-    /// What another person can check to see that the code breaks the rule. The sentence of the rule says what it must give.
+    /// What another agent can check to see that the code breaks the rule. The sentence of the rule says what it must give.
     pub fact: String,
 }
 

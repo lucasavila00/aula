@@ -12,7 +12,7 @@ repolice is a linter for patterns in the code that no program can find. It must 
 
 1. Read the rule. Do not read `repolice/suspicions/` and `repolice/outcomes/`: they have old answers, and you must find your own. Change no file.
 2. Take the sentences of the rule one by one, and search the package for what each one is about. Do not read the whole package. The rule is only for the code of the product. It is not for tests, stories, benchmarks, sample data, scripts that only developers run, and texts such as a README, except when the rule is about them.
-3. For each place that you find, write the fact that the sentence of the rule asks for. A fact is a thing that another person can check in one minute: an input and its result, a path, a quote. These are not facts: "this looks like a guess", "other packages do not have this". With no fact, drop the place.
+3. For each place that you find, write the fact that the sentence of the rule asks for. A fact is a thing that another agent can check in one minute: an input and its result, a path, a quote. These are not facts: "this looks like a guess", "other packages do not have this". With no fact, drop the place.
 4. Now try to show that each place is wrong. Do these checks with commands, and not from memory:
    1. Read the whole function, the lines above it (such as `#[cfg(…)]`), and the code that calls it. Does another check stop the input before or after this line? Then drop the place.
    2. Read "These do not break the rule" again, line by line. Does one line fit the place? Then drop it.

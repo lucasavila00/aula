@@ -27,7 +27,8 @@ workspace, a rule, a package.
 
 ## What it exports
 
-It is a program, so it exports no Rust. A script or an agent calls these commands. A person never does.
+It is a program, so it exports no Rust. Only agents, and their scripts, use its commands and read its files. A person sees
+only a pull request or an issue of GitHub.
 
 An agent can be wrong each time. So a suspicion only says where to look, and the second agent checks it before code
 changes. The work has two roles. Two AIs can do them at the same time, each one in its own checkout, because each role
@@ -72,11 +73,12 @@ A package with no suspicion is not sure to be correct: no agent found a problem 
 
 A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/errors.md` and the package `crates/list`
 are the pair `crates/list/errors`. Its files are `repolice/suspicions/crates/list/errors.json` and
-`repolice/outcomes/crates/list/errors.json`, and only the program writes them. All commands read the rules and the
+`repolice/outcomes/crates/list/errors.json`, and only the program adds to them. All commands read the rules and the
 packages of the last commit. The role "suspect" refuses changes with no commit.
 
-A person starts a run with `/repolice suspect` or `/repolice review` in Claude Code or OpenCode. Free text after it is an
-instruction for the run, such as the model or the number of agents. The AI then reads [`prompts/run.md`](prompts/run.md).
+The message `/repolice suspect` or `/repolice review` in Claude Code or OpenCode tells an agent to start a run. Free text
+after it is an instruction for the run, such as the model or the number of agents. The agent then reads
+[`prompts/run.md`](prompts/run.md).
 It needs no script of a tool: each AI that can start an agent with a prompt and a model can run repolice. A tool that has
 a script for it can use the script, such as `repolice-workflow.js` for the Workflow tool of Claude Code in aula.
 

@@ -1,31 +1,31 @@
-# How to use repolice
+# How to start repolice
 
-repolice is a linter for patterns in the code that no program can find, such as code in the wrong package. Agents read the code and compare it with the rules in `repolice/rules/`.
+repolice is a linter for patterns in the code that no program can find, such as code in the wrong package. Only agents use it: they compare the code with the rules in `repolice/rules/`. You send an agent a message that starts a run, and you see only pull requests and GitHub issues.
 
-It is a tool of ours, and it must show only real work:
+It must show only real work:
 
 - **A real problem** is corrected in a pull request. When that is much work, you get an issue: a report, which can wait.
 - **A wrong result** is a defect of repolice. The run stops, and you get a pull request that corrects the rule or the prompt.
 
-You start a run and merge the pull requests. You never read a list of results.
-
 ## 1. Start the search
 
-In Claude Code or OpenCode, type:
+Send this message in Claude Code or OpenCode:
 
 ```text
 /repolice suspect
 ```
 
-It opens a pull request with the places to check. Merge it, and do not read the places.
+The agent opens a pull request with data for the next step. Merge it, and do not read it.
 
 ## 2. Start the review
+
+Send this message:
 
 ```text
 /repolice review
 ```
 
-It opens a pull request for each package that it corrects. Review and merge them.
+The agent opens a pull request for each package that it corrects. Review and merge them.
 
 We recommend a strong model here, such as Opus, because this step changes the code. For step 1, a cheap model is enough, such as DeepSeek Flash.
 
@@ -42,4 +42,4 @@ With no instructions, at most three agents work at the same time. Write instruct
 
 ## Stop and continue
 
-Stop the agent when you want. To continue, type the same command again in the same checkout.
+Stop the agent when you want. To continue, send the same message again in the same checkout.

@@ -2,7 +2,7 @@
 
 This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
 
-repolice is a linter for patterns in the code that no program can find. It must show only real work. A person starts a run and merges the pull requests. They never read or judge what the agents found.
+repolice is a linter for patterns in the code that no program can find. It must show only real work. Only agents use it. A person sends the message that starts a run, and sees only pull requests and GitHub issues. Never show them a place, a list of results or a command of the program.
 
 The work has two roles. Do the one that you were asked to do. Another AI can do the other role at the same time, in its own checkout: no role waits for the other, and each one commits only its own folder. The README of `repolice-cli` names the model of each role for your AI.
 
