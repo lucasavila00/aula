@@ -19,6 +19,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const English: Story = {};
+export const CodeModeOn: Story = { args: { codeMode: true } };
 export const Languages: Story = {
   args: { language: "pt-BR" },
   play: async ({ canvasElement }) => {

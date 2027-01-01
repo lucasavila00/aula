@@ -97,7 +97,7 @@ import { DraftComments } from "./draft-comments.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { PageTabs, type TabItem } from "./page-tabs.tsx";
-import { PAGE, profileActions, Shell } from "./shell.tsx";
+import { PAGE, Shell, signOut } from "./shell.tsx";
 import { Orgs } from "./orgs.tsx";
 import { PageButton } from "./page-button.tsx";
 import { NewProjectDialog } from "./name-dialog.tsx";
@@ -1866,11 +1866,12 @@ function PersonSettings({
   bar,
   head,
   language,
+  codeMode,
 }: PersonSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Settings" />
-      <PersonSettingsSections capabilities={capabilities} language={language} />
+      <PersonSettingsSections capabilities={capabilities} language={language} codeMode={codeMode} />
     </Shell>
   );
 }
@@ -2211,7 +2212,6 @@ function Video({
 }: VideoProps & {
   readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | TimerCapability>;
 }) {
-  const { url } = usePage();
   const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
   /** The index of the paragraph of the last press, or the one that the person selected in the dialog. */
@@ -2245,7 +2245,7 @@ function Video({
             full
             data={bar}
             next={nextOf(playlist)}
-            {...profileActions(capabilities, bar, url)}
+            onSignOut={signOut(capabilities, bar)}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           >
             {bar.rights.includes("export") && <DownloadButton capabilities={capabilities} names={names} />}

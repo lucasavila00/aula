@@ -6,7 +6,7 @@ An agent writes the code of the videos. A person watches the videos, reviews the
 
 **Code mode** also shows git, the commits, the code, the builds, the runs, the queue and the warnings.
 
-A person turns code mode on in the profile menu. It is off at first. Each page of code mode has the tag **Code mode** beside its title, and its tab has the icon of the tag, so a person knows that the others can work without it.
+A person turns code mode on in the page **Settings** of their profile menu. It is off at first. Each page of code mode has the tag **Code mode** beside its title, and its tab has the icon of the tag, so a person knows that the others can work without it.
 
 ## The rules
 

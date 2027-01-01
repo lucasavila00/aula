@@ -98,7 +98,6 @@ pub fn version_of(version: &StoredVersion) -> aula_cloud_contract::PublishedVers
 pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData {
     let web_app = &server.web_app;
     TopBarData {
-        org: None,
         up: None,
         draft: None,
         user: person.map(|person| person.email.clone()),
@@ -121,7 +120,6 @@ pub fn bar_of_no_member(server: &Server, person: Option<&Person>) -> TopBarData 
 /// The top bar of a page of the organization of `member`, below `up`.
 fn bar_of(server: &Server, member: &Member, up: Option<TopBarUp>) -> TopBarData {
     TopBarData {
-        org: Some(member.org.address.to_string()),
         up,
         rights: member.role.rights(),
         ..bar_of_no_member(server, Some(&member.person))

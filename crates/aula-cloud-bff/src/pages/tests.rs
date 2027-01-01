@@ -2358,8 +2358,7 @@ async fn the_actions_of_a_project() {
     assert_eq!(props["state"], "closed");
 
     // The code mode of the person.
-    let on = json!({ "codeMode": true, "back": "/" });
-    assert_eq!(install.act("code-mode", on).await, (SEE, json!("/")));
+    install.turns_code_mode("ana", true).await;
     assert_eq!(install.page("/acme").await.1["bar"]["codeMode"], true);
 
     // An archived project keeps its address. `archived.rs` has who reads it, and what it refuses.
@@ -3060,8 +3059,7 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     assert_eq!((&none["isError"], &none["content"][0]["text"]), (&json!(true), &json!(why)));
 
     // Code mode adds the commit.
-    let on = json!({ "codeMode": true, "back": "/" });
-    install.act("code-mode", on).await;
+    install.turns_code_mode("ana", true).await;
     let (_, props) = install.page(DRAFT).await;
     assert_eq!(props["older"][3]["commit"], first);
 }

@@ -3659,7 +3659,15 @@ test("the player in its frame has the mode of the web app: from the first paint,
     NO_SOUND,
   );
   const props = (): VideoProps => inPlayer(media.url, videoTypical, "");
-  await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
+  const SETTINGS = "/-/settings";
+  await using server = await appServer(
+    app,
+    {
+      [VIDEO_PAGE]: { component: "Video", props },
+      [SETTINGS]: { component: "PersonSettings", props: () => personSettings },
+    },
+    () => true,
+  );
   appUrl = server.url;
   await page.addInitScript(() => {
     const seen: string[] = [];
@@ -3685,9 +3693,21 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await both("dark");
   expect(await modes(frame())).toEqual(["dark"]);
 
-  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
-  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  // Settings is in another tab of the browser: the page and its player change at once, and load nothing again.
+  const settings = await page.context().newPage();
+  await settings.emulateMedia({ colorScheme: "dark" });
+  await settings.goto(new URL(SETTINGS, server.url).href);
+  const select = settings.getByRole("combobox", { name: "Appearance" });
+  const choose = async (name: string, mode: string): Promise<void> => {
+    await select.click();
+    await settings.getByRole("option", { name }).click();
+    await expect(select).toHaveText(name);
+    await expect(settings.locator("html")).toHaveAttribute("data-mode", mode);
+  };
+  await expect(select).toHaveText("Automatic");
+  await choose("Light", "light");
   await both("light");
+  expect(await modes(frame())).toEqual(["dark", "light"]);
   await page.reload();
   await ready();
   await both("light");
@@ -3695,8 +3715,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
   expect([await modes(page), await modes(frame())]).toEqual([["light"], ["light"]]);
 
   // Automatic follows the computer.
-  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
-  await page.getByRole("menuitemradio", { name: "Automatic" }).click();
+  await choose("Automatic", "dark");
   await both("dark");
   await page.emulateMedia({ colorScheme: "light" });
   await both("light");
@@ -3773,6 +3792,84 @@ test("a person selects Português in Settings: the player of an English video ha
   const caption = main.locator(".caption-text");
   await expect(caption).toHaveText(/\S/u, { timeout: 60_000 });
   await expect(caption).toHaveAttribute("lang", "en");
+});
+
+test("a person changes code mode in Settings: Back and Forward show each page with the new mode", async ({ page }) => {
+  const [SETTINGS, CHANGE] = ["/-/settings", "/-/settings/actions/code-mode"];
+  let codeMode = false;
+  const inMode = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, codeMode },
+  });
+  const settings = (): PersonSettingsProps => inMode({ ...personSettings, codeMode });
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => inMode(videosCodeModeOff) },
+      [PROJECT]: { component: "Project", props: () => inMode(projectCodeModeOff) },
+      [SETTINGS]: { component: "PersonSettings", props: settings },
+      [CHANGE]: {
+        component: "PersonSettings",
+        url: SETTINGS,
+        props: (_, body) => {
+          expect(body).toEqual({ codeMode: !codeMode });
+          codeMode = !codeMode;
+          return settings();
+        },
+      },
+    },
+    () => true,
+  );
+  const ofCode = page.getByRole("tab", { name: "Code Code mode", exact: true });
+  const runs = page.getByRole("tab", { name: "Runs Code mode", exact: true });
+  const toggle = page.getByRole("switch", { name: "Code mode" });
+  await page.goto(new URL("/acme", server.url).href);
+  await expect(runs).toHaveCount(0);
+  await page.getByRole("link", { name: projectCodeModeOff.project.name }).first().click();
+  await page.waitForURL(`**${PROJECT}`);
+  await expect(page.getByRole("tab", { name: "Videos" })).toBeVisible();
+  await expect(ofCode).toHaveCount(0);
+  await page.getByRole("button", { name: projectCodeModeOff.bar.user ?? "" }).click();
+  const menu = page.getByRole("menu", { name: "Profile" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Settings", "About", "Sign out"]);
+  await expect(menu.getByRole("menuitemradio").or(menu.getByRole("menuitemcheckbox"))).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Settings" }).click();
+
+  const answer = await holdAction(page, CHANGE);
+  await expect(toggle).not.toBeChecked();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  // It shows the choice while it saves, and keeps the focus.
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toHaveAttribute("aria-readonly", "true");
+  answer();
+  await expect(toggle).not.toHaveAttribute("aria-readonly", "true");
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeFocused();
+  await page.unroute(`**${CHANGE}`);
+
+  await page.goBack();
+  await page.waitForURL(`**${PROJECT}`);
+  await expect(ofCode).toBeVisible();
+  await page.goBack();
+  await expect(runs).toBeVisible();
+  await page.waitForURL("**/acme");
+  // The pages now have the mode: the way to Settings again asks for nothing.
+  const visits = app.visits.length;
+  await page.goForward();
+  await expect(ofCode).toBeVisible();
+  await page.goForward();
+  await expect(toggle).toBeChecked();
+  expect(app.visits.length).toBe(visits);
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).not.toHaveAttribute("aria-readonly", "true");
+  await page.goBack();
+  await page.waitForURL(`**${PROJECT}`);
+  await expect(page.getByRole("tab", { name: "Videos" })).toBeVisible();
+  await expect(ofCode).toHaveCount(0);
 });
 
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
@@ -4217,15 +4314,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(issues).toContainText("No open issue");
   await same(1);
 
-  // The profile menu stays open after a choice of the mode.
   await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
-  for (const [name, mode] of [
-    ["Dark", "dark"],
-    ["Light", "light"],
-  ] as const) {
-    await page.getByRole("menuitemradio", { name }).click();
-    await expect(root).toHaveAttribute("data-mode", mode);
-  }
   await page.getByRole("menuitem", { name: "About" }).click();
   await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
   await page.keyboard.press("Escape");

@@ -30,7 +30,6 @@ type Post = typeof storyCapabilities.inertia.post;
 const bag = { capabilities: storyCapabilities };
 const bar: InstallSettingsProps["bar"] = {
   ...homePage.bar,
-  org: null,
   ...NO_RIGHTS,
   installAdmin: true,
   up: null,

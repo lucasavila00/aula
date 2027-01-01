@@ -42,13 +42,8 @@ const OF_ADMINS: [Name; 8] = [
 /// The rows that an admin cannot use.
 const OF_OWNERS: [Name; 2] = [Name::RENAME_ORG, Name::TRANSFER_ORG];
 /// The actions that each role can use.
-const OF_READERS: [Name; 5] = [
-    Name::WRITE_ISSUE,
-    Name::WRITE_COMMENT,
-    Name::ANSWER_COMMENT,
-    Name::SET_CODE_MODE,
-    Name::LEAVE_ORG,
-];
+const OF_READERS: [Name; 4] =
+    [Name::WRITE_ISSUE, Name::WRITE_COMMENT, Name::ANSWER_COMMENT, Name::LEAVE_ORG];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
@@ -184,6 +179,7 @@ impl Examples<'_> {
             Name::SET_OWNER => action_of_app!(SET_OWNER),
             Name::PERSON_SETTINGS => page!(PERSON_SETTINGS, ()),
             Name::SET_LANGUAGE => action_of_app!(SET_LANGUAGE),
+            Name::SET_CODE_MODE => action_of_app!(SET_CODE_MODE),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -207,7 +203,6 @@ impl Examples<'_> {
             Name::RETRY_RUN => action!(RETRY_RUN),
             Name::STOP_RUN => action!(STOP_RUN),
             Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
-            Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SIGN_OUT => action_of_app!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),

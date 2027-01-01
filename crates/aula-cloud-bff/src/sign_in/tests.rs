@@ -622,7 +622,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
     // browser comes back to the page of the button.
     let action = |page: Option<&str>| {
-        let request = Request::post("/acme/actions/code-mode")
+        let request = Request::post("/-/settings/actions/code-mode")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header("x-inertia", "true")

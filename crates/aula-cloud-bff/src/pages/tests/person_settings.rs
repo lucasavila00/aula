@@ -5,11 +5,12 @@ use super::*;
 
 const SETTINGS: &str = "/-/settings";
 const OF_LANGUAGE: &str = "/-/settings/actions/language";
+const OF_CODE_MODE: &str = "/-/settings/actions/code-mode";
 
 impl Install {
-    /// The answer to the choice `body` of the person with the cookie `session`, in a browser in French.
-    async fn chooses(&self, session: &str, body: Value) -> Answer {
-        let request = Request::post(OF_LANGUAGE)
+    /// The answer to the action `action` with the choice `body` of the person with the cookie `session`, in a browser in French.
+    async fn chooses(&self, session: &str, action: &str, body: Value) -> Answer {
+        let request = Request::post(action)
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::COOKIE, format!("aula-session={session}"))
@@ -19,11 +20,17 @@ impl Install {
         self.answered(request.unwrap()).await
     }
 
-    /// The language that the page Settings of the person with the cookie `session` shows.
-    async fn language_of(&self, session: &str) -> Value {
+    /// Turns the code mode of the person with the cookie `session` on or off.
+    pub async fn turns_code_mode(&self, session: &str, on: bool) {
+        let done = self.chooses(session, OF_CODE_MODE, json!({ "codeMode": on })).await;
+        assert_eq!((done.status, done.header("location")), (StatusCode::SEE_OTHER, Some(SETTINGS)));
+    }
+
+    /// The language and the code mode that the page Settings of the person with the cookie `session` shows.
+    async fn settings_of(&self, session: &str) -> (Value, Value) {
         let (component, mut props) = self.page_of(session, SETTINGS).await;
         assert_eq!(component, "PersonSettings");
-        props["language"].take()
+        (props["language"].take(), props["codeMode"].take())
     }
 
     /// The language in the start of the player at `path`, for a browser with the cookie `session` and the languages `asked`.
@@ -51,21 +58,24 @@ async fn only_the_person_changes_their_settings() {
         install.sign_in(person).await;
     }
     install.server.gives("dora", aula_cloud_rules::Role::Admin).await;
-    let chosen = install.chooses("ana", json!({ "language": "pt-BR" })).await;
+    let chosen = install.chooses("ana", OF_LANGUAGE, json!({ "language": "pt-BR" })).await;
     assert_eq!((chosen.status, chosen.header("location")), (StatusCode::SEE_OTHER, Some(SETTINGS)));
+    install.turns_code_mode("ana", true).await;
+    let of_ana = (json!("pt-BR"), json!(true));
     for other in ["bruno", "dora", "maria"] {
-        assert_eq!(install.language_of(other).await, "en", "{other}");
-        let of_ana = json!({ "language": "es", "person": "ana", "id": "ana" });
-        install.chooses(other, of_ana).await;
-        assert_eq!(install.language_of(other).await, "es", "{other}");
-        assert_eq!(install.language_of("ana").await, "pt-BR", "{other}");
+        assert_eq!(install.settings_of(other).await, (json!("en"), json!(false)), "{other}");
+        let named =
+            |field: &str, value: Value| json!({ field: value, "person": "ana", "id": "ana" });
+        install.chooses(other, OF_LANGUAGE, named("language", json!("es"))).await;
+        for on in [true, false] {
+            install.chooses(other, OF_CODE_MODE, named("codeMode", json!(on))).await;
+            assert_eq!(install.settings_of(other).await, (json!("es"), json!(on)), "{other}");
+            assert_eq!(install.settings_of("ana").await, of_ana, "{other}");
+        }
     }
     // A language that aula does not have.
-    let none = install.chooses("ana", json!({ "language": "fr" })).await;
+    let none = install.chooses("ana", OF_LANGUAGE, json!({ "language": "fr" })).await;
     assert_eq!(none.status, StatusCode::BAD_REQUEST);
-    // Code mode is another setting of the same row.
-    install.act("code-mode", json!({ "codeMode": true, "back": "/" })).await;
-    assert_eq!(install.language_of("ana").await, "pt-BR");
 }
 
 /// The player has the language of the person. With no sign-in, it has that of the browser.
@@ -78,7 +88,7 @@ async fn each_player_has_the_language_of_who_watches() {
     install.sign_in("maria").await;
     install.sql("DELETE FROM members WHERE person = 'maria'").await;
     for person in ["ana", "maria"] {
-        install.chooses(person, json!({ "language": "pt-BR" })).await;
+        install.chooses(person, OF_LANGUAGE, json!({ "language": "pt-BR" })).await;
     }
     finance.set("public-unlisted").await;
     let (link_id, site) = (finance.link_id("bonds").await, &finance.site);

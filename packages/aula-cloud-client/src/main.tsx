@@ -83,9 +83,11 @@ capabilities.appearance.subscribe(() => {
   if (frame != null) sendMode(frame, capabilities.appearance.mode());
 });
 
+/** The value below `from` at the path `names`. */
+const valueIn = (from: unknown, ...names: readonly string[]): unknown =>
+  names.reduce((value, name): unknown => Reflect.get(Object(value), name), from);
 /** A value in the state that Inertia keeps for the step of the history now. */
-const inHistory = (...names: readonly string[]): unknown =>
-  names.reduce((value: unknown, name): unknown => Reflect.get(Object(value), name), window.history.state);
+const inHistory = (...names: readonly string[]): unknown => valueIn(window.history.state, ...names);
 /** Whether the history has the data of a Video page at its step now. Its frame URL can have the
  * place of a link: a player that loads from it starts at that place again. */
 const oldVideo = (): boolean => inHistory("page", "component") === "Video";
@@ -105,9 +107,22 @@ if (oldVideo()) {
 }
 /** The path of the page on the screen. */
 let shownPath = window.location.pathname;
-// Back or forward to a Video page, before Inertia shows the old data. The page opens at the place where the person was.
+/** The code mode of the last page with a bar. */
+let codeMode: unknown;
+/** Whether the page of the step now is from before a change of the code mode: the server gives each mode other data. */
+const oldCodeMode = (): boolean => {
+  const old = inHistory("page", "props", "bar", "codeMode");
+  return old != null && codeMode != null && old !== codeMode;
+};
+const shows = (page: { url: string; props: unknown }): void => {
+  shownPath = new URL(page.url, window.location.href).pathname;
+  codeMode = valueIn(page.props, "bar", "codeMode") ?? codeMode;
+};
+// Back or forward to a Video page, or to a page of the other code mode, before Inertia shows the old data. The page opens at
+// the place where the person was.
 window.addEventListener("popstate", (event) => {
-  if (!oldVideo()) return;
+  const ofOtherMode = oldCodeMode();
+  if (!oldVideo() && !ofOtherMode) return;
   event.stopImmediatePropagation();
   const { pathname, search } = window.location;
   // The page that the person leaves can still write its own place in this step.
@@ -124,7 +139,7 @@ window.addEventListener("popstate", (event) => {
     preserveScroll: true,
     onSuccess: atPlace,
     // Another query of the same video: only its closed issues are of the query. The page stays, and its video with it.
-    ...(pathname === shownPath && { only: ["closed"], preserveState: true }),
+    ...(pathname === shownPath && !ofOtherMode && { only: ["closed"], preserveState: true }),
   });
 });
 // The sign-in ended: the server did not run the action, and the browser goes to the sign-in. Any other place says nothing
@@ -134,11 +149,11 @@ router.on("location", ({ detail: { url } }) => {
 });
 // A visit that replaces the step of the history has no `navigate`.
 router.on("success", ({ detail: { page } }) => {
-  shownPath = new URL(page.url, window.location.href).pathname;
+  shows(page);
 });
 router.on("navigate", ({ detail: { page } }) => {
   const url = new URL(page.url, window.location.href);
-  shownPath = url.pathname;
+  shows(page);
   // The place where a link starts a video (`?at=`) is only for the player, and its frame has it now: the address
   // bar loses it with no request (ADR 48).
   if (page.component === "Video" && url.searchParams.has("at"))

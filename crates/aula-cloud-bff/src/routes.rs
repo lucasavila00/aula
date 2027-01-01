@@ -105,7 +105,7 @@ impl Routes {
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
             PERSON_SETTINGS: page_handler(person_settings::page),
             SET_LANGUAGE: action_handler(person_settings::set_language),
-            SET_CODE_MODE: action_handler(actions::code_mode),
+            SET_CODE_MODE: action_handler(person_settings::set_code_mode),
             SIGN_OUT: action_handler(session::sign_out),
 
             HEALTH: endpoint_handler(health),

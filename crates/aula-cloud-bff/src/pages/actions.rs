@@ -6,8 +6,8 @@
 use aula_cloud_contract::{
     AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft, CloseIssue,
     CommentChange, CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, Retry, RunAction, SentenceOf, SetCodeMode, SetVisibility, TextErrors,
-    WriteComment, WriteIssue, is_page,
+    RenameProject, Retry, RunAction, SentenceOf, SetVisibility, TextErrors, WriteComment,
+    WriteIssue, is_page,
 };
 use aula_cloud_rules::drafts::{NO_DRAFT, is_draft};
 use aula_cloud_rules::git::CommitId;
@@ -419,14 +419,4 @@ async fn refused(
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;
     Ok(page_here(&Request { url, ..request.clone() }, &page, HeaderMap::new()))
-}
-
-pub async fn code_mode(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: SetCodeMode,
-) -> Result<Reply, Reply> {
-    app.server.set_code_mode(&view.member.person, body.code_mode).await?;
-    Ok(redirect(page_of(&app, &body.back)?))
 }

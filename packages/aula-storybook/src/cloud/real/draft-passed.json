@@ -1,7 +1,6 @@
 {
   "errors": [],
   "bar": {
-    "org": "acme",
     "home": "/acme",
     "up": {
       "project": "test123",
