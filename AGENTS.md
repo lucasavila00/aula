@@ -108,7 +108,7 @@ pnpm test:web         # Playwright
 - Do not add a fixture to `projects/`. Work that is not complete stays on a branch.
 - `first-video` uses only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
 - Run `pnpm aula check` in the project (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
-- The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. The Rust of aula lives in `crates/`. `repolice-crates/` has the Rust of repolice, which is no part of aula and moves to its own repository.
+- The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. Rust lives in `crates/`.
 
 ## The documentation
 

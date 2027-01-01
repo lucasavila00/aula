@@ -57,7 +57,7 @@ One of these must be true:
 
 If none is true, it is a module (a file or a folder). "It has another job" is a reason for a module, not for a crate, when the two jobs have the same kind.
 
-`separate.ts` has the reason of each crate and each package, and why the boundary is at that place. CI fails for one with no reason there. The crates of `repolice-crates/` are not in it: they are no part of aula or of aula-cloud.
+`separate.ts` has the reason of each crate and each package, and why the boundary is at that place. CI fails for one with no reason there.
 
 ## What a crate exports
 
