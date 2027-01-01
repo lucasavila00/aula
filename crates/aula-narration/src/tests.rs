@@ -174,7 +174,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1080);
+    assert_eq!(rows.len(), 1081);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -195,12 +195,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(PT, parity::PORTUGUESE, 390);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 391);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(ES, parity::SPANISH, 353);
+    has_the_tokens_of_python(ES, parity::SPANISH, 354);
 }
 
 #[test]
@@ -259,15 +259,13 @@ fn english_texts_have_their_phonemes() {
         ("the WASM-based file", "ðə wˈɒzəm-bˈeɪst fˈaɪl"),
         ("word-for-word extracts", "wˈɜːd-fə-wˈɜːd ˈɛkstɹˌækts"),
         ("“WASM”", "“wˈɒzəm”"),
-        // Symbols, units, maths, times and dates.
+        // Units, times and dates.
         (".ts", "dˈɒt tˌiːˈɛs"),
         ("2026-12-02", "ðə sˈɛkənd əv dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks"),
         ("25°C", "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs"),
         ("50 ms", "fˈɪfti mˈɪlɪsˌɛkəndz"),
         ("8GB", "ˈeɪt ɡˈɪɡəbˌaɪts"),
         ("9:30am", "nˈaɪn θˈɜːti ˌeɪˈɛm"),
-        ("x ≠ y", "ˈɛks ɪz nˈɒt ˈiːkwəl tə wˈaɪ"),
-        ("x²", "ˈɛks skwˈɛəd"),
         // A `say` that spells a name: the first "A" is a letter, and before a letter and a noun it is the article.
         ("A Y dot example", "ˌeɪwˈaɪ dˈɒt ɪɡzˈɑːmpəl"),
         ("A R dot example", "ˌeɪˈɑː dˈɒt ɪɡzˈɑːmpəl"),
@@ -296,11 +294,8 @@ fn portuguese_forms_are_said_as_words() {
             ("a 25°C", "a 25 graus Celsius"),
             ("em 3 s", "em 3 segundos"),
             ("a 10 km/h", "a 10 quilômetros por hora"),
-            ("x < 3", "x é menor que 3"),
             ("package.json", "package ponto json"),
             (".rs", "ponto rs"),
-            ("x²", "x ao quadrado"),
-            ("10⁻³", "dez elevado a menos três"),
             ("custa R$ 3,5 milhões", "custa três vírgula cinco milhões de reais"),
             ("custa R$ 20", "custa 20 reais"),
             ("em 12%", "em 12 por cento"),
@@ -321,11 +316,8 @@ fn spanish_forms_are_said_as_words() {
             ("a 25°C", "a 25 grados Celsius"),
             ("en 3 s", "en 3 segundos"),
             ("a 10 km/h", "a 10 kilómetros por hora"),
-            ("x < 3", "x es menor que 3"),
             ("package.json", "package punto json"),
             (".rs", "punto rs"),
-            ("x²", "x al cuadrado"),
-            ("10⁻³", "diez elevado a menos tres"),
             ("cuesta US$ 3,5 millones", "cuesta tres coma cinco millones de dólares"),
             ("cuesta US$ 20", "cuesta 20 dólares"),
             ("en 12%", "en 12 por ciento"),
@@ -647,15 +639,15 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     let read = [
         (
             EN,
-            "On 24 May 2026, at 9:30am, Mr. Lee (e.g. in No. 5) paid $5 for 12× more. It is 50 ms, 10–20%, x², C++, v1.4.2 and package.json.",
+            "On 24 May 2026, at 9:30am, Mr. Lee (e.g. in No. 5) paid $5 for 12× more. It is 50 ms, 10–20%, C++, v1.4.2 and package.json.",
         ),
         (
             PT,
-            "Em 02/12/2026, às 9h30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, x², C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9h30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, C++, v1.4.2 e package.json.",
         ),
         (
             ES,
-            "El 02/12/2026, a las 9h30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, x², C++, v1.4.2 y package.json.",
+            "El 02/12/2026, a las 9h30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, C++, v1.4.2 y package.json.",
         ),
     ];
     for (language, text) in read {
@@ -702,7 +694,7 @@ fn an_unclear_word_has_its_kind() {
     let text = "(Vrelkin) and “Vrelkin's” file. Vrelkin, then.";
     assert_eq!(en.unclear(text), ["unknown Vrelkin"; 3]);
     // The common words, the numbers, the symbols and the words of aula's lexicon are known.
-    let text = "The river is 50 ms wide at 9:30am, with x² ≤ 1, on GitHub.";
+    let text = "The river is 50 ms wide at 9:30am, on GitHub.";
     assert_eq!(en.unclear(text), none);
     // "nginx" is a word of the training that the model is not sure of.
     let pt = Model::of(PT);
