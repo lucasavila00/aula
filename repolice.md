@@ -18,6 +18,8 @@ It opens a pull request with the places to check. Do not read the places. Merge 
 /repolice prove
 ```
 
+Use a strong model here, such as Opus. This step changes the code. A cheap model, such as DeepSeek Flash, is only for step 1.
+
 It opens a pull request for each package that it corrects. Review and merge them.
 
 You can do steps 1 and 2 at the same time. Use a different checkout for each one.

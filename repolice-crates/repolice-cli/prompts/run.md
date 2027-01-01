@@ -13,14 +13,16 @@ A person starts a run with `/repolice <role> <instructions>`, for example `/repo
 - The first word is the role, `suspect` or `prove`. With another word or none, name the two roles and stop.
 - The rest is free text, and it can be absent. The person can change these things of the run with it, in their own words:
 
-  | What | With no instruction |
-  | --- | --- |
-  | The model of the agents that you start | The model of the role in the README of `repolice-cli` |
-  | The largest number of agents at the same time | The number in the steps of the role |
-  | The packages or the rules | All lines of the list |
+  | What                                          | With no instruction                                   |
+  | --------------------------------------------- | ----------------------------------------------------- |
+  | The model of the agents that you start        | The model of the role in the README of `repolice-cli` |
+  | The largest number of agents at the same time | The number in the steps of the role                   |
+  | The packages or the rules                     | All lines of the list                                 |
 
   An instruction wins over this text. A number can be a part of the name of a model: `DeepSeek V4.1 Flash 1214` is a model, and `max 12` is the number of agents.
+
 - Before you start the first agent, say in one line the model, the largest number of agents and the number of jobs.
+- The role "prove" changes the code, so it needs the strong model of the README, or one as strong. When the person names a cheap model for it, say that a cheap model is only for "suspect", and stop.
 - When you cannot do what an instruction says, for example because your tool does not have the model, say so and stop. Never use another model in its place.
 
 ## The role "suspect"

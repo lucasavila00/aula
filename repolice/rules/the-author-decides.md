@@ -17,6 +17,7 @@ These do not break the rule:
 - A form that has one meaning in each text, such as `5%`.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - The model of the voice that says how a word of a language sounds, and a note when it is not sure.
+- How a text looks, and not what it means. The captions have proper subtitle breaks: lists of small words and the capitals of a name decide where a line breaks. No word, time or sound changes, so aula chooses no meaning. The author does not write captions, so there is nothing to ask.
 - A default that the reference of the API describes, such as the pause between two sentences.
 
 **Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."

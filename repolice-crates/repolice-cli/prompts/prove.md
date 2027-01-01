@@ -16,10 +16,14 @@ A pair is `<path of the package>/<name of the rule>`. The rule is `repolice/rule
 2. Read the rules, all the places of the package together, and the code around them. One problem often has many places: make one correction for it.
 3. **Get the proof first, then change code.**
 
-   | The suspicion is about | The proof | Where it goes |
-   | --- | --- | --- |
-   | What the program does | A test that fails before the correction. Run it, and see it fail for this reason | It stays in the pull request |
-   | What a package has | The list of the callers, from a search | The text of the pull request |
+   | The suspicion is about | The proof                                                                        | Where it goes                |
+   | ---------------------- | -------------------------------------------------------------------------------- | ---------------------------- |
+   | What the program does  | A test that fails before the correction. Run it, and see it fail for this reason | It stays in the pull request |
+   | What a package has     | The list of the callers, from a search                                           | The text of the pull request |
+
+   A test is a proof only when what it expects is written down today: in a doc, in the reference of the API or in another test. A test that expects what you want to change proves nothing.
+
+   **A correction never removes a feature.** These show that it does: you must change what an existing test expects, or a person sees or hears something else, such as another break of a line. Then close the place. Close it too when the correction copies code.
 
 4. With no proof, close the place. `why` says what the code does:
 
