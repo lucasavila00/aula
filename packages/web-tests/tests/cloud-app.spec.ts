@@ -487,6 +487,13 @@ test("Rename of a draft starts in its field, and says there why it refuses an em
   }
 });
 
+/** `props` for a person with this code mode. All pages of a person have the same one: after a change, Back asks the server for the
+ * page again. */
+const inMode = <P extends { readonly bar: TopBarData }>(codeMode: boolean, props: P): P => ({
+  ...props,
+  bar: { ...props.bar, codeMode },
+});
+
 test("the tabs of a draft and of a version are in the URL and ask for no page, and the tab Commits of the code is a page", async ({
   page,
 }) => {
@@ -569,7 +576,7 @@ test("Back shows a draft and a version with the tab that was open, and a video a
         props: () => {
           const video = videoManyIssues("about:blank");
           const up = { project: "Demo videos", href: other, level: null };
-          return { ...video, bar: { ...video.bar, up } };
+          return inMode(true, { ...video, bar: { ...video.bar, up } });
         },
       },
     },
@@ -2495,7 +2502,7 @@ interface ListPage {
   /** The path, and the query that is not of the list. */
   path: string;
   component: string;
-  props: (query: URLSearchParams) => object;
+  props: (query: URLSearchParams) => { readonly bar: TopBarData };
   /** The name of its search, and the name in the query. Absent: it has no search. */
   search?: { field: string; q: string } | null | undefined;
   /** Chooses another value and then the default one, and what the first is in the query. */
@@ -2718,12 +2725,12 @@ for (const { path, component, props, search, filter, paged } of LISTS)
     await using server = await appServer(
       { version: "1.0.0", visits: [] },
       {
-        "/": { component: "Orgs", props: () => orgs },
+        "/": { component: "Orgs", props: () => inMode(true, orgs) },
         [pathname]: {
           component,
           props: (query) => {
             if (query.get("cursor") === "first") query.delete("cursor");
-            return props(query);
+            return inMode(true, props(query));
           },
           // The first page has no cursor: the server sends the browser to that URL.
           url: (query) => {
@@ -3797,17 +3804,13 @@ test("a person selects Português in Settings: the player of an English video ha
 test("a person changes code mode in Settings: Back and Forward show each page with the new mode", async ({ page }) => {
   const [SETTINGS, CHANGE] = ["/-/settings", "/-/settings/actions/code-mode"];
   let codeMode = false;
-  const inMode = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-    ...props,
-    bar: { ...props.bar, codeMode },
-  });
-  const settings = (): PersonSettingsProps => inMode({ ...personSettings, codeMode });
+  const settings = (): PersonSettingsProps => inMode(codeMode, { ...personSettings, codeMode });
   const app: App = { version: "1.0.0", visits: [] };
   await using server = await appServer(
     app,
     {
-      "/acme": { component: "Videos", props: () => inMode(videosCodeModeOff) },
-      [PROJECT]: { component: "Project", props: () => inMode(projectCodeModeOff) },
+      "/acme": { component: "Videos", props: () => inMode(codeMode, videosCodeModeOff) },
+      [PROJECT]: { component: "Project", props: () => inMode(codeMode, projectCodeModeOff) },
       [SETTINGS]: { component: "PersonSettings", props: settings },
       [CHANGE]: {
         component: "PersonSettings",
@@ -3921,7 +3924,7 @@ test("a link to a paragraph of a video: each visit loads the player one time, an
     app,
     {
       [changes]: { component: "Branch", props: () => branch },
-      [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, videoTypical) },
+      [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, inMode(branch.bar.codeMode, videoTypical)) },
     },
     () => true,
   );
