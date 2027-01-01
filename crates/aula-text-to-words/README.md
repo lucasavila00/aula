@@ -164,7 +164,8 @@ There are seven more cases:
   "art." are words too, so in `No. I left.` and `modern art. I think` the sentence ends, with no error.
 - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from an article before the number, or from
-  the noun after it. A noun with two genders needs the article: `200 caixas` is an error, and `os 200 caixas` is read.
+  the noun after it. A noun for persons is masculine: `200 atletas` is "duzentos". A noun
+  with two genders and two meanings needs the article: `200 caixas` is an error, and `os 200 caixas` is read.
   In the same way, the Spanish `1.º` needs a known noun after it, or none: "primer" or "primero". A number that names itself is masculine: `página 21`, `1, 2, 3`, a year.
 - An English number from `1000` to `2099` with no comma, when it counts a plural noun: `holds 1024 bytes`. It is a year
   in all other places, and also after "the", "in" at the start of a sentence, "since" or a month: `the 1945 elections`.

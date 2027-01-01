@@ -424,7 +424,6 @@ fn a_number_with_no_known_noun_is_an_error() {
         ("A célula se divide em 2.", "2", "dois", "duas"),
         // A noun with two genders: "o caixa" and "a caixa".
         ("Há 200 caixas eletrônicos.", "200", "duzentos", "duzentas"),
-        ("Vieram 200 atletas.", "200", "duzentos", "duzentas"),
     ] {
         assert_eq!(
             unclear(text, Portuguese),
@@ -491,6 +490,17 @@ fn the_text_gives_the_gender() {
         ("200 mil personas", Spanish, "doscientas mil personas"),
         ("os 200 caixas eletrônicos", Portuguese, "os duzentos caixas eletrônicos"),
         ("as 200 caixas de leite", Portuguese, "as duzentas caixas de leite"),
+        // A noun for persons is masculine, as for a group of men and women.
+        ("200 atletas e 200 estudantes", Portuguese, "duzentos atletas e duzentos estudantes"),
+        ("as 200 atletas", Portuguese, "as duzentas atletas"),
+        ("200 pediatras y 200 policías", Spanish, "doscientos pediatras y doscientos policías"),
+        (
+            "200 computadores e 200 eleitores",
+            Portuguese,
+            "duzentos computadores e duzentos eleitores",
+        ),
+        ("200 praças e 200 threads", Portuguese, "duzentas praças e duzentas threads"),
+        ("200 cabezas y 200 baterías", Spanish, "doscientas cabezas y doscientas baterías"),
         (
             "los 200 guardias y las 200 guardias",
             Spanish,

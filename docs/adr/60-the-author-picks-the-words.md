@@ -26,7 +26,7 @@ They are the same in English, Portuguese and Spanish.
 
 - **The error is the first choice.** A form is not read because one of its meanings is more frequent.
 - One table has all the forms, and the README of `crates/aula-text-to-words` prints it. A form that is not in the table is an error, so a text cannot be read in a way that no row describes.
-- In Portuguese and Spanish, a number with a feminine form needs an article, or a noun with one known gender. With neither, it is an error with the two forms: `200 caixas` ("o caixa" and "a caixa").
+- In Portuguese and Spanish, a number with a feminine form takes the gender from the article, then from the noun. A noun for persons is masculine: "duzentos atletas". When neither gives the gender, it is an error with the two forms: `200 caixas` ("o caixa" is the machine, and "a caixa" is the box).
 - A word that changes the meaning of a number is a part of its form: `Lei 8.078/1990`, `9:30 a. m.`. It is in the row of the table.
 
 ## Captions are under our control
