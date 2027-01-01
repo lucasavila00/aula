@@ -11,7 +11,7 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 use std::{env, iter};
 
-use aula_runtime::daemon::contract::{Answer, Place, Request, build_id, read, write};
+use aula_runtime::daemon::contract::{Answer, DaemonPlace, DaemonRequest, build_id, read, write};
 use aula_runtime::daemon::{Commands, Daemon};
 use nix::sys::signal::{SigHandler, Signal, signal};
 use rustix::fs::Mode;
@@ -47,7 +47,7 @@ pub fn run(socket: &Path, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     let daemon = Daemon {
         commands: commands(program)?,
         typescript: TYPESCRIPT,
-        place: Place::beside(socket),
+        place: DaemonPlace::beside(socket),
         max_memory,
         idle: IDLE,
         give_back,
@@ -141,7 +141,7 @@ pub fn program() -> io::Result<PathBuf> {
 }
 
 /// A connection to the daemon at `place`. `None`: no daemon runs.
-fn connect(place: &Place) -> io::Result<Option<UnixStream>> {
+fn connect(place: &DaemonPlace) -> io::Result<Option<UnixStream>> {
     match UnixStream::connect(&place.socket) {
         Ok(stream) => Ok(Some(stream)),
         Err(error)
@@ -154,7 +154,11 @@ fn connect(place: &Place) -> io::Result<Option<UnixStream>> {
 }
 
 /// A connection to the daemon at `place`. It starts the daemon of `program`, with at most `max_memory` bytes, when none runs.
-pub fn connect_or_start(place: &Place, program: &Path, max_memory: u64) -> io::Result<UnixStream> {
+pub fn connect_or_start(
+    place: &DaemonPlace,
+    program: &Path,
+    max_memory: u64,
+) -> io::Result<UnixStream> {
     place.make_folder()?;
     if let Some(stream) = connect(place)? {
         return Ok(stream);
@@ -171,7 +175,7 @@ pub fn connect_or_start(place: &Place, program: &Path, max_memory: u64) -> io::R
 
 /// Starts the daemon of `program`. The caller has the lock of `place`, and no daemon listens. The socket is there before
 /// the daemon starts, so a connection waits for the daemon.
-fn start(place: &Place, program: &Path, max_memory: u64) -> io::Result<()> {
+fn start(place: &DaemonPlace, program: &Path, max_memory: u64) -> io::Result<()> {
     // The socket of a daemon that was killed.
     or_not_there(fs::remove_file(&place.socket))?;
     let listener = UnixListener::bind(&place.socket)?;
@@ -204,7 +208,7 @@ fn or_not_there(done: io::Result<()>) -> io::Result<()> {
 
 /// The daemon of this build. `None`: no daemon runs.
 fn running() -> Result<Option<UnixStream>, Box<dyn Error>> {
-    let place = Place::of(&socket_folder(&environment()?), &build_id(&program()?)?)?;
+    let place = DaemonPlace::of(&socket_folder(&environment()?), &build_id(&program()?)?)?;
     connect(&place).map_err(|error| {
         format!("error: aula cannot open its socket {}: {error}", place.socket.display()).into()
     })
@@ -218,7 +222,7 @@ pub fn status() -> Result<i32, Box<dyn Error>> {
         println!("{NO_DAEMON}");
         return Ok(1);
     };
-    write(&mut daemon, &Request::Status)?;
+    write(&mut daemon, &DaemonRequest::Status)?;
     let Some(Answer::Status(status)) = read(&mut daemon)? else {
         return Err("error: the aula daemon ended".into());
     };
@@ -236,7 +240,7 @@ pub fn stop() -> Result<i32, Box<dyn Error>> {
         println!("{NO_DAEMON}");
         return Ok(0);
     };
-    write(&mut daemon, &Request::Stop)?;
+    write(&mut daemon, &DaemonRequest::Stop)?;
     // `Answer::Stopping`, and then the end of the connection.
     for answer in iter::from_fn(|| read::<Answer>(&mut daemon).transpose()) {
         answer?;

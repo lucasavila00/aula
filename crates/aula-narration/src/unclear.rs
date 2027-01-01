@@ -27,7 +27,7 @@ pub struct UnclearWord {
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
-/// the text: each use. `given` is the words of a script cue (`Cue::words`), which the narrator
+/// the text: each use. `given` is the words of a script cue (`ScriptCue::words`), which the narrator
 /// speaks joined with one space (`spoken`). A word that `pronounce` or
 /// the project lexicon decides has the inline form in it, so it is never in the list. Each
 /// other word is as it is written.

@@ -1,7 +1,7 @@
 //! The home page with the listed projects, and the page of a listed project, for a person with no sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
 use aula_cloud_contract::{
-    ListedHomeProps, ListedPlaylist, ListedProject, ListedProjectProps, Page, PageHead,
+    ListedHomeProps, ListedPlaylist, ListedProject, ListedProjectProps, PageHead, PageOf,
     ProjectPath, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
@@ -26,7 +26,7 @@ pub async fn home_page(
     cursor: Option<&str>,
 ) -> Result<ListedHomeProps, Reply> {
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
-    let shown: Page<(Project, Passed)> =
+    let shown: PageOf<(Project, Passed)> =
         at_url(request, shown, |page| page.previous_cursor.as_ref())?;
     let head = PageHead {
         title: "aula-cloud".to_owned(),

@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use crate::config::{G2p, Settings};
 use crate::model::{Model, Scratch};
-use crate::rate::Rate;
+use crate::rate::SampleRate;
 use crate::weights::Weights;
 
 /// The most tokens in one call.
@@ -21,29 +21,29 @@ const MAX_FRAMES: usize = 50_000;
 
 /// An error: bad input or a bad weight file. The message says what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error {
+pub struct EngineError {
     message: String,
 }
 
-impl Error {
-    pub(crate) fn new(message: impl Into<String>) -> Error {
-        Error { message: message.into() }
+impl EngineError {
+    pub(crate) fn new(message: impl Into<String>) -> EngineError {
+        EngineError { message: message.into() }
     }
 }
 
-impl core::fmt::Display for Error {
+impl core::fmt::Display for EngineError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.message)
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for EngineError {}
 
-/// The options of a call. `Options::default()` gives the defaults. There is no speed: the model's
+/// The options of a call. `SpeechOptions::default()` gives the defaults. There is no speed: the model's
 /// speed is always 1 (`model::SPEED`), because another speed adds a vowel at the end of a
 /// short input (aula issue #527).
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Options<'a> {
+pub struct SpeechOptions<'a> {
     /// The frames of each token, in place of the predicted ones.
     pub durations: Option<&'a [u32]>,
     /// The words and the marks of the sentence, with a space between them. A voice with a language model needs it, and
@@ -100,7 +100,7 @@ impl Engine {
     /// file is checked: its header, the model's settings against the engine's constants (each key
     /// that the engine relies on must be in the header's `student_config` with the engine's value),
     /// the names and shapes of its tensors, its size and its values.
-    pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
+    pub fn new(weight_file: &[u8]) -> Result<Engine, EngineError> {
         Ok(Engine::of(Weights::read(weight_file)?))
     }
 
@@ -116,12 +116,12 @@ impl Engine {
     }
 
     /// An error when the model does not read the phonemes of `writes`.
-    pub fn check_g2p(&self, writes: G2p) -> Result<(), Error> {
+    pub fn check_g2p(&self, writes: G2p) -> Result<(), EngineError> {
         let reads = self.voice.settings.g2p;
         if reads == writes {
             return Ok(());
         }
-        Err(Error::new(format!(
+        Err(EngineError::new(format!(
             "the model of the voice reads the phonemes of {}, and the text has those of {}",
             reads.name(),
             writes.name()
@@ -129,7 +129,7 @@ impl Engine {
     }
 
     /// The sample rate of the voice.
-    pub fn rate(&self) -> Rate {
+    pub fn rate(&self) -> SampleRate {
         self.voice.settings.rate
     }
 
@@ -141,30 +141,34 @@ impl Engine {
         voice.model.set_parity(parity);
     }
 
-    fn check(&self, ids: &[u32], o: &Options) -> Result<(), Error> {
+    fn check(&self, ids: &[u32], o: &SpeechOptions) -> Result<(), EngineError> {
         if ids.is_empty() {
-            return Err(Error::new("no tokens"));
+            return Err(EngineError::new("no tokens"));
         }
         if ids.len() > MAX_TOKENS {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "too many tokens: {}; the limit is {MAX_TOKENS}",
                 ids.len()
             )));
         }
         let vocab = self.voice.model.vocab;
         if let Some((i, id)) = ids.iter().enumerate().find(|&(_, &id)| id as usize >= vocab) {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "token id {id} (at {i}) is out of range: the ids are below {vocab}"
             )));
         }
         if let Some(d) = o.durations {
             if d.len() != ids.len() {
-                return Err(Error::new(format!("{} durations for {} tokens", d.len(), ids.len())));
+                return Err(EngineError::new(format!(
+                    "{} durations for {} tokens",
+                    d.len(),
+                    ids.len()
+                )));
             }
             frame_count(d)?;
         }
         if self.voice.model.knows_words() && o.words.len() != ids.len() {
-            return Err(Error::new(format!(
+            return Err(EngineError::new(format!(
                 "the voice needs the word of each token: {} words for {} tokens",
                 o.words.len(),
                 ids.len()
@@ -176,7 +180,11 @@ impl Engine {
     /// The frames of each token, without the audio. The slice is the engine's buffer, or the
     /// durations the caller passed in. It allocates only for a text that is longer than
     /// those before, and for the words of a language model.
-    pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
+    pub fn durations<'a>(
+        &'a mut self,
+        ids: &[u32],
+        o: &SpeechOptions<'a>,
+    ) -> Result<&'a [u32], EngineError> {
         self.check(ids, o)?;
         if let Some(given) = o.durations {
             return Ok(given);
@@ -187,7 +195,7 @@ impl Engine {
 
     /// The audio and the frames of each token. The equalizer of the voice (`eq` of the model's settings) has changed
     /// only its voiced frames (`voiced_filters`): [`Engine::equalize`] is the rest of it.
-    pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
+    pub fn speak(&mut self, ids: &[u32], o: &SpeechOptions) -> Result<Speech, EngineError> {
         self.check(ids, o)?;
         self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         self.voice.model.encode(ids, &mut self.scratch);
@@ -197,7 +205,7 @@ impl Engine {
         };
         let frames = frame_count(&durations)?;
         if frames == 0 {
-            return Err(Error::new("the utterance has no frames"));
+            return Err(EngineError::new("the utterance has no frames"));
         }
         let mut audio = self.voice.model.audio(ids, &durations, &mut self.scratch);
         if let Some(eq) = &self.voice.settings.eq {
@@ -225,7 +233,11 @@ impl Engine {
 
     /// The encoder output and the duration logits.
     #[cfg(test)]
-    pub(crate) fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
+    pub(crate) fn encode(
+        &mut self,
+        ids: &[u32],
+        o: &SpeechOptions,
+    ) -> Result<Encoding, EngineError> {
         self.check(ids, o)?;
         self.voice.model.read(ids, o.text, o.words, &mut self.scratch)?;
         self.voice.model.encode(ids, &mut self.scratch);
@@ -238,10 +250,12 @@ impl Engine {
 }
 
 /// The sum of the durations, if it is at most [`MAX_FRAMES`].
-fn frame_count(durations: &[u32]) -> Result<usize, Error> {
+fn frame_count(durations: &[u32]) -> Result<usize, EngineError> {
     let total = durations.iter().map(|&d| d as u64).sum::<u64>();
     if total > MAX_FRAMES as u64 {
-        return Err(Error::new(format!("too many frames: {total}; the limit is {MAX_FRAMES}")));
+        return Err(EngineError::new(format!(
+            "too many frames: {total}; the limit is {MAX_FRAMES}"
+        )));
     }
     Ok(total as usize)
 }

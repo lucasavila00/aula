@@ -10,7 +10,7 @@ import { FPS, type Narration, type TimedMove, type SceneFile, stackHost, videoTe
 import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
 import {
   chapterNarration,
-  type Cue,
+  type ScriptCue,
   KIND,
   LAYER,
   narrationScript,
@@ -23,7 +23,7 @@ import {
 const tested = await pageEngine();
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
-function narrate(cues: readonly Cue[]) {
+function narrate(cues: readonly ScriptCue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
     words: Array.from(cue.words, (_, i) => i * 300),

@@ -8,7 +8,7 @@ use aula_mobject::text::text;
 use aula_stage::Chapter;
 use aula_timing::SayPart;
 use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{NarrationCue, Word};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -28,7 +28,7 @@ fn narration() -> Narration {
         [("It", start), ("moves.", start + 24_000)]
     });
     let words = words.map(|(text, start)| Word { text: text.into(), start }).collect();
-    let cue = |text: &str, speech_start, end, words| Cue {
+    let cue = |text: &str, speech_start, end, words| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken: None,

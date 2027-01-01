@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::str::FromStr;
 
-use aula_cloud_contract::{Page, PageAfter};
+use aula_cloud_contract::{PageAfter, PageOf};
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 use url::{Position, form_urlencoded};
@@ -27,7 +27,7 @@ pub fn page<T>(
     size: usize,
     total: usize,
     read: impl FnOnce(Range<usize>) -> Vec<T>,
-) -> Result<Page<T>, String> {
+) -> Result<PageOf<T>, String> {
     let start = match cursor {
         None => 0,
         Some(cursor) => {
@@ -37,7 +37,7 @@ pub fn page<T>(
         }
     };
     let end = total.min(start + size);
-    Ok(Page {
+    Ok(PageOf {
         items: read(start..end),
         total,
         start,

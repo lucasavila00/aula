@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::Error;
+use crate::EngineError;
 use crate::tables::WINDOW;
 
 /// The key of the sample rate in `student_config`.
@@ -17,32 +17,34 @@ pub(crate) const HARMONIC_LIMIT: f64 = 2500.8;
 
 /// The sample rate of a voice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rate {
+pub enum SampleRate {
     /// 24,000 samples a second.
     Khz24,
     /// 48,000 samples a second.
     Khz48,
 }
 
-impl Rate {
+impl SampleRate {
     /// That of the settings of a model.
-    pub(crate) fn of(settings: &Value) -> Result<Rate, Error> {
+    pub(crate) fn of(settings: &Value) -> Result<SampleRate, EngineError> {
         let got = settings.get(SAMPLE_RATE);
-        let rate = [Rate::Khz24, Rate::Khz48]
+        let rate = [SampleRate::Khz24, SampleRate::Khz48]
             .into_iter()
             .find(|rate| got.and_then(Value::as_f64) == Some(rate.hertz().into()));
         rate.ok_or_else(|| {
             let got = got
                 .map_or_else(|| format!("no {SAMPLE_RATE}"), |got| format!("{SAMPLE_RATE} {got}"));
-            Error::new(format!("the model's config.json has {got}; the engine has 24000 or 48000"))
+            EngineError::new(format!(
+                "the model's config.json has {got}; the engine has 24000 or 48000"
+            ))
         })
     }
 
     /// The samples of a second.
     pub fn hertz(self) -> u32 {
         match self {
-            Rate::Khz24 => 24_000,
-            Rate::Khz48 => 48_000,
+            SampleRate::Khz24 => 24_000,
+            SampleRate::Khz48 => 48_000,
         }
     }
 
@@ -54,8 +56,8 @@ impl Rate {
     /// The window of the STFT and of the inverse STFT of the head (`head_fft` of config.json).
     pub(crate) fn fft(self) -> usize {
         match self {
-            Rate::Khz24 => 600,
-            Rate::Khz48 => 1200,
+            SampleRate::Khz24 => 600,
+            SampleRate::Khz48 => 1200,
         }
     }
 

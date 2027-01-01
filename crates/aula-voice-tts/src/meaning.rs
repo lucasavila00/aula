@@ -17,7 +17,7 @@ use aula_kernels::{Arena, gelu};
 use unicode_general_category::{GeneralCategory as Category, get_general_category};
 use unicode_normalization::UnicodeNormalization;
 
-use crate::Error;
+use crate::EngineError;
 use crate::model::GROW;
 use crate::weights::CHANNELS;
 
@@ -147,12 +147,14 @@ const LONGEST: usize = 100;
 
 impl Vocabulary {
     /// That of the text `pieces`: a piece on each line, in the order of their numbers.
-    pub fn new(pieces: &str) -> Result<Vocabulary, Error> {
+    pub fn new(pieces: &str) -> Result<Vocabulary, EngineError> {
         let numbers: HashMap<String, usize> =
             pieces.lines().enumerate().map(|(n, piece)| (piece.to_owned(), n)).collect();
         let special = |piece: &str| {
             let number = numbers.get(piece).copied();
-            number.ok_or_else(|| Error::new(format!("the vocabulary of the voice has no {piece}")))
+            number.ok_or_else(|| {
+                EngineError::new(format!("the vocabulary of the voice has no {piece}"))
+            })
         };
         let (start, end, unknown) = (special("[CLS]")?, special("[SEP]")?, special("[UNK]")?);
         // "[CLS]" and the others are no pieces of words. "ℝ" is a capital with no small letter: a vocabulary of small letters has it.
@@ -265,7 +267,7 @@ pub(crate) fn states(
     text: &str,
     words: &[u32],
     s: &mut MeaningWork,
-) -> Result<(), Error> {
+) -> Result<(), EngineError> {
     s.pieces.clear();
     s.pieces.push(vocabulary.start);
     s.edges.clear();
@@ -277,10 +279,12 @@ pub(crate) fn states(
     s.pieces.push(vocabulary.end);
     let (rows, count) = (s.pieces.len(), s.edges.len() - 1);
     if let Some(word) = words.iter().find(|&&word| word as usize > count) {
-        return Err(Error::new(format!("a token has the word {word} of a text of {count} words")));
+        return Err(EngineError::new(format!(
+            "a token has the word {word} of a text of {count} words"
+        )));
     }
     if rows > PLACES {
-        return Err(Error::new(format!(
+        return Err(EngineError::new(format!(
             "the sentence has {rows} pieces of words for the language model of the voice; the limit is {PLACES}"
         )));
     }

@@ -3,7 +3,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
-use aula_narration::script::{Cue, VideoText, narration};
+use aula_narration::script::{ScriptCue, VideoText, narration};
 use aula_timing::narration::Narration;
 use aula_timing::timeline::ChapterTimeline;
 use aula_timing::{EmbedKind, SAMPLE_RATE};
@@ -18,7 +18,7 @@ use crate::types::VideoLook;
 #[derive(Debug, Serialize, TS)]
 #[serde(tag = "step", rename_all = "kebab-case")]
 pub enum ProjectStep<'a> {
-    /// Lists the videos of the command: the answer has a [`ListedVideo`] for each one, or the errors of its themes.
+    /// Lists the videos of the command: the answer has a [`UnloadedVideo`] for each one, or the errors of its themes.
     List,
     /// Loads videos with their chapters: the answer has a [`LoadedVideo`] for each one of `videos`, or its errors.
     Load(LoadStep),
@@ -127,7 +127,11 @@ impl ChapterDrawing {
     /// # Errors
     ///
     /// `times` are not those of `cues`: a defect of aula.
-    pub fn new(cues: &[Cue], times: Vec<CueTime>, keeps: DrawKeeps) -> Result<Self, Diagnostic> {
+    pub fn new(
+        cues: &[ScriptCue],
+        times: Vec<CueTime>,
+        keeps: DrawKeeps,
+    ) -> Result<Self, Diagnostic> {
         let spoken: Vec<_> = times.into_iter().map(Into::into).collect();
         Ok(Self { narration: narration(cues, &spoken, SAMPLE_RATE)?, keeps })
     }
@@ -255,7 +259,7 @@ pub struct RulesVideo {
 /// A video whose chapters are not loaded.
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct ListedVideo {
+pub struct UnloadedVideo {
     /// Its `localId`.
     pub local_id: String,
     /// The id of its narrator, as its author wrote it.
@@ -264,7 +268,7 @@ pub struct ListedVideo {
     pub prebuilt_voices: Option<Vec<String>>,
 }
 
-impl ListedVideo {
+impl UnloadedVideo {
     /// The ids of its prebuilt voices: its narrator alone when its author wrote no list.
     #[must_use]
     pub fn voices(&self) -> &[String] {

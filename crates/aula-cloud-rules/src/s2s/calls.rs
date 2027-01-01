@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use crate::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId};
+use crate::git::{CodeChanges, Commit, CommitId, FolderEntry, RepositoryId};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -32,16 +32,16 @@ macro_rules! calls {
 
 calls! {
     MakeRepository: "/make-repository" => (),
-    Log: "/log" => Vec<Commit>,
+    CommitsOf: "/log" => Vec<Commit>,
     OneCommit: "/commit" => Option<Commit>,
     BaseOf: "/base" => Option<CommitId>,
     SquashedBy: "/squashed" => NewestCommits,
     VersionCommits: "/version-commits" => NewestCommits,
-    Tree: "/tree" => Option<Vec<Entry>>,
+    Tree: "/tree" => Option<Vec<FolderEntry>>,
     Paths: "/paths" => Option<Vec<String>>,
     ChangesOf: "/changes" => CodeChanges,
     Publish: "/publish" => Result<(), String>,
-    CloseDraft: "/close-draft" => Result<(), String>,
+    CloseDraftCall: "/close-draft" => Result<(), String>,
 }
 
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.
@@ -53,7 +53,7 @@ pub struct MakeRepository {
 
 /// The commits of a branch or of a commit id, newest first.
 #[derive(Serialize, Deserialize, TS)]
-pub struct Log {
+pub struct CommitsOf {
     /// The repository.
     pub repository: RepositoryId,
     /// A branch or a commit id.
@@ -155,7 +155,7 @@ pub struct Publish {
 
 /// Closes a draft at its head `commit`. Nothing changes when the draft is closed already. The answer says why not.
 #[derive(Serialize, Deserialize, TS)]
-pub struct CloseDraft {
+pub struct CloseDraftCall {
     /// The repository.
     pub repository: RepositoryId,
     /// The branch of the draft.

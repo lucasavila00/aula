@@ -3,15 +3,15 @@
 //! `SiteFile::changes_from` says which videos changed. The page reads what a video says only then.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, ChapterPart,
-    ParagraphChange, ParagraphText, PartChange, PlaylistChange, PlaylistPart, PlaylistPartChange,
-    ProjectChange, VideoChange, VideoPart,
+    Base, BeforeAfter, ChangeSpan, ChangeState, ChangeText, Changes, ChapterChange, ChapterPart,
+    ParagraphChange, PartChange, PlaylistChange, PlaylistPart, PlaylistPartChange, ProjectChange,
+    VideoChange, VideoPart,
 };
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::BaseOf;
 use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::VersionRow;
+use aula_cloud_store::records::StoredVersion;
 use aula_contract::{SiteVideo, SnapshotChapter, chapter_number};
 
 use super::view::{View, number_in, video_at};
@@ -185,7 +185,7 @@ impl View {
 pub async fn base_of(
     server: &Server,
     project: &Project,
-    versions: &[VersionRow],
+    versions: &[StoredVersion],
     branch: &str,
     commit: &CommitId,
 ) -> Result<Base, Failure> {
@@ -202,23 +202,23 @@ pub async fn base_of(
 }
 
 /// What the changes of `version` are from: the version before it. `versions` are those of the project.
-pub fn base_of_version(versions: &[VersionRow], version: &VersionRow) -> Base {
+pub fn base_of_version(versions: &[StoredVersion], version: &StoredVersion) -> Base {
     let before = versions.iter().find(|one| one.number == version.number - 1);
     before.map_or(Base::First, as_base)
 }
 
-fn as_base(version: &VersionRow) -> Base {
+fn as_base(version: &StoredVersion) -> Base {
     Base::Version { number: version.number, commit: version.commit.to_string() }
 }
 
 /// The version that `commit` is in the draft `branch`, or in `main`: its commit of `main`, or the commit of the draft that it
 /// published. Another draft with that commit is not the version: it has the version.
 pub fn version_at<'a>(
-    versions: &'a [VersionRow],
+    versions: &'a [StoredVersion],
     branch: &str,
     commit: &CommitId,
-) -> Option<&'a VersionRow> {
-    let is_source = |version: &VersionRow| version.draft == branch && version.source == *commit;
+) -> Option<&'a StoredVersion> {
+    let is_source = |version: &StoredVersion| version.draft == branch && version.source == *commit;
     versions.iter().find(|version| version.commit == *commit || is_source(version))
 }
 
@@ -357,7 +357,7 @@ fn video_change(
         let mut number = 0;
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
             // `starts::check` refuses a build with no time for a paragraph.
-            let text = |text: Vec<ChangeSpan>, start: Option<&f64>| ParagraphText {
+            let text = |text: Vec<ChangeSpan>, start: Option<&f64>| ChangeText {
                 seconds: *start.expect("each paragraph of a build has its time"),
                 text,
             };

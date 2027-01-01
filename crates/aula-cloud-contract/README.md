@@ -27,7 +27,7 @@ Its API has no table, no object of the bucket and no word of the protocol of Ine
 | `who`, `Who`, `Credential` | Who can ask for a path, as a type that the server gives a guard, and as data | The security schemes of an OpenAPI file |
 | `is_reserved` | The addresses that an organization cannot have, because a path of the table starts with them | |
 | The props of each page, for example `ProjectProps`, with their parts | What the server sends and a page shows | The response schemas of an OpenAPI file |
-| `Page`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
+| `PageOf`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
 | The body of each action, for example `CreateOrg`, and the errors of the forms | What the web app sends, and what a form shows after a refusal | The request schemas of an OpenAPI file |
 | `Shown`, `Watched` | What a card in a chat shows: it is a page in the frame of another program, and the tools `show` and `watch` give it its data | |
 | `code_key` | The name under which the browser keeps the changed files between two commits. The server reads it in a request, and then does not send them again | The key of a query of TanStack Query |

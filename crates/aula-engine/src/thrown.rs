@@ -5,7 +5,7 @@
 //! file, names the file and leaves out the frames that are not user code. Then
 //! [`thrown_diagnostic`] makes the diagnostic.
 
-use crate::bindings::aula::engine::types::{Diagnostic, Frame, Location, Related};
+use crate::bindings::aula::engine::types::{CallFrame, Diagnostic, Location, Related};
 use crate::bindings::exports::aula::engine::engine::Thrown;
 use crate::convert::err_code;
 
@@ -55,7 +55,7 @@ fn split_place(text: &str) -> Option<(&str, u32, u32)> {
 }
 
 /// One line of a stack as a frame (`at f (url:1:2)`), with `file:` URLs as paths. None for a line that is not a frame.
-fn parse_frame(raw: &str) -> Option<Frame> {
+fn parse_frame(raw: &str) -> Option<CallFrame> {
     let body = raw.trim().strip_prefix("at ")?;
     let (function, at) =
         body.strip_suffix(')').and_then(|b| b.rsplit_once(" (")).unwrap_or(("", body));
@@ -64,14 +64,14 @@ fn parse_frame(raw: &str) -> Option<Frame> {
         .strip_prefix("async ")
         .or_else(|| function.strip_prefix("new "))
         .unwrap_or(function);
-    Some(Frame {
+    Some(CallFrame {
         function: function.to_string(),
         location: Location { file: frame_path(file), line, col },
     })
 }
 
 /// The frames of the text of a stack of V8, the innermost first, with `file:` URLs as paths. Lines that are not frames are left out.
-pub(crate) fn stack_frames(stack: &str) -> Vec<Frame> {
+pub(crate) fn stack_frames(stack: &str) -> Vec<CallFrame> {
     stack.lines().filter_map(parse_frame).collect()
 }
 
@@ -118,7 +118,7 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
         None if own.is_some() => thrown.defined.clone(),
         None => all.first().map(|f| f.location.clone()),
     };
-    let kit: Vec<Frame> = match primary {
+    let kit: Vec<CallFrame> = match primary {
         Some(i) => all[..i].to_vec(),
         None => all.iter().skip(1).cloned().collect(),
     };
@@ -176,8 +176,8 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
 mod tests {
     use super::*;
 
-    fn frame(function: &str, file: &str, line: u32, col: u32) -> Frame {
-        Frame { function: function.into(), location: Location { file: file.into(), line, col } }
+    fn frame(function: &str, file: &str, line: u32, col: u32) -> CallFrame {
+        CallFrame { function: function.into(), location: Location { file: file.into(), line, col } }
     }
 
     fn place(l: &Location) -> (&str, u32, u32) {
@@ -218,7 +218,7 @@ mod tests {
         }
     }
 
-    fn error(name: &str, message: &str, frames: Vec<Frame>) -> Thrown {
+    fn error(name: &str, message: &str, frames: Vec<CallFrame>) -> Thrown {
         Thrown { error: true, name: name.into(), frames, ..value(message) }
     }
 

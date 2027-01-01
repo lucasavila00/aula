@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use crate::{Diagnostic, plain};
 
 /// One finding of a report.
-pub struct Entry {
+pub struct ReportEntry {
     /// The file that has it.
     pub file: Option<String>,
     /// Its line in the file: 0 with no place.
@@ -21,7 +21,7 @@ pub struct Entry {
     pub fix: Option<String>,
 }
 
-impl From<&Diagnostic> for Entry {
+impl From<&Diagnostic> for ReportEntry {
     fn from(d: &Diagnostic) -> Self {
         let location = d.location.as_ref();
         let severity = d.severity.name();
@@ -71,13 +71,13 @@ impl Printer {
     /// at most its number of findings of each code, and for each code with more, one line with the number of the others.
     pub fn lines(
         &mut self,
-        entries: &[Entry],
+        entries: &[ReportEntry],
         under: Under<'_>,
         limit: Option<Limit<'_>>,
     ) -> Vec<String> {
         // The number of findings of each code, in the order of their first one.
         let mut totals: Vec<(&str, usize)> = Vec::new();
-        let mut groups: Vec<(Option<&str>, Vec<&Entry>)> = Vec::new();
+        let mut groups: Vec<(Option<&str>, Vec<&ReportEntry>)> = Vec::new();
         for entry in entries {
             if let (Some(limit), Some(code)) = (limit, entry.code.as_deref()) {
                 let at = totals.iter().position(|(each, _)| *each == code).unwrap_or_else(|| {
@@ -103,7 +103,7 @@ impl Printer {
                 out.push(format!("{}{}", " ".repeat(indent), plain(file)));
                 indent += 2;
             }
-            for Entry { line, col, text, fix, .. } in group {
+            for ReportEntry { line, col, text, fix, .. } in group {
                 let place = match (line, col) {
                     (0, _) => String::new(),
                     (line, _) if named && under.line == Some(*line) => String::new(),
@@ -138,7 +138,7 @@ fn hanging(indent: usize, head: &str, text: &str) -> String {
 /// The text of `diagnostics` as errors that stop a command: each finding, and each fix one time.
 #[must_use]
 pub fn text(diagnostics: &[Diagnostic]) -> String {
-    let entries: Vec<Entry> = diagnostics.iter().map(Entry::from).collect();
+    let entries: Vec<ReportEntry> = diagnostics.iter().map(ReportEntry::from).collect();
     let lines = Printer::default().lines(&entries, Under::default(), None);
     lines.iter().map(|line| format!("{line}\n")).collect()
 }

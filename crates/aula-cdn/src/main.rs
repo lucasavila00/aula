@@ -165,7 +165,7 @@ fn bucket_drift(rows: &[Row]) -> Vec<String> {
 
 fn fetch(rows: &[Row]) -> Vec<String> {
     let mut failures = Vec::new();
-    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let runtime = runtime::Builder::new_current_thread().enable_time().build().expect("a runtime");
     let cache = cache();
     for row in rows {

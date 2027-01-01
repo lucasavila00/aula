@@ -3,7 +3,7 @@
 use aula_cloud_rules::drafts::call_draft;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
-use aula_cloud_store::tasks::{NoRetry, Task, TaskKind};
+use aula_cloud_store::tasks::{NoRetry, Task, TaskInput};
 use sqlx::Result;
 
 use crate::server::Server;
@@ -17,10 +17,10 @@ impl Server {
         task: &Task,
     ) -> Result<Option<String>> {
         let commit = match &task.kind {
-            TaskKind::Download(_) => {
+            TaskInput::Download(_) => {
                 return Ok(Some(format!("For the link, call download with {}.", task.id)));
             }
-            TaskKind::Build(build) => &build.commit,
+            TaskInput::Build(build) => &build.commit,
         };
         let path = project.path();
         // The build of a version is that of the draft that it published.
@@ -52,8 +52,8 @@ pub(super) fn no_retry(task: &Task, why: NoRetry) -> String {
     let name = task.name();
     match (why, &task.kind) {
         (NoRetry::Runs(run), _) => format!("run {run} makes {name} now"),
-        (NoRetry::HasResult, TaskKind::Build(_)) => format!("{name} has its site"),
-        (NoRetry::HasResult, TaskKind::Download(_)) => {
+        (NoRetry::HasResult, TaskInput::Build(_)) => format!("{name} has its site"),
+        (NoRetry::HasResult, TaskInput::Download(_)) => {
             format!("{name} has its file: call download with {}", task.id)
         }
     }

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::Kind;
+use crate::FileKind;
 use crate::project::Project;
 
 const PACKAGES: &str = "node_modules";
@@ -22,7 +22,7 @@ pub struct Reader {
     /// The folders of the packages that are links.
     linked: Vec<PathBuf>,
     /// What is at each path that `tsc` asked for.
-    kinds: HashMap<PathBuf, Option<Kind>>,
+    kinds: HashMap<PathBuf, Option<FileKind>>,
 }
 
 impl Reader {
@@ -39,14 +39,14 @@ impl Reader {
             || self.linked.iter().any(|package| path.starts_with(package))
     }
 
-    fn kind(&mut self, path: &Path) -> Option<Kind> {
+    fn kind(&mut self, path: &Path) -> Option<FileKind> {
         if path.starts_with(&self.language) {
             let found = fs::metadata(path).ok()?;
-            return Some(if found.is_dir() { Kind::Folder } else { Kind::File });
+            return Some(if found.is_dir() { FileKind::Folder } else { FileKind::File });
         }
         if !self.may(path) {
             // The folders above the project are there, and what is in them is not.
-            return self.project.graph.folder().starts_with(path).then_some(Kind::Folder);
+            return self.project.graph.folder().starts_with(path).then_some(FileKind::Folder);
         }
         if let Some(kind) = self.kinds.get(path) {
             return *kind;
@@ -58,7 +58,7 @@ impl Reader {
 
     /// The text of the file `path`.
     pub fn text(&mut self, path: &Path) -> Option<String> {
-        if self.kind(path) != Some(Kind::File) {
+        if self.kind(path) != Some(FileKind::File) {
             return None;
         }
         if path.starts_with(&self.language) {
@@ -97,11 +97,11 @@ impl Reader {
         if self.may(path) {
             for (name, kind) in self.project.graph.files.list(path).unwrap_or_default() {
                 let kind = match kind {
-                    Kind::Link => self.kind(&path.join(&name)),
+                    FileKind::Link => self.kind(&path.join(&name)),
                     kind => Some(kind),
                 };
                 match kind {
-                    Some(Kind::Folder) => directories.push(name),
+                    Some(FileKind::Folder) => directories.push(name),
                     Some(_) => files.push(name),
                     None => {}
                 }
@@ -116,8 +116,8 @@ impl Reader {
         let path = Path::new(path);
         let value = match method {
             "readFile" => self.text(path).map(Value::from),
-            "fileExists" => Some((self.kind(path) == Some(Kind::File)).into()),
-            "directoryExists" => Some((self.kind(path) == Some(Kind::Folder)).into()),
+            "fileExists" => Some((self.kind(path) == Some(FileKind::File)).into()),
+            "directoryExists" => Some((self.kind(path) == Some(FileKind::Folder)).into()),
             "getAccessibleEntries" => Some(self.entries(path)),
             "realpath" => Some(self.real(path).to_string_lossy().into()),
             // The time and the size of a file: the program of a run reads the text of each file.

@@ -13,7 +13,7 @@ import type { Assets, AssetsCapability, Highlight, HighlightCapability } from ".
 import { Problems } from "../src/errors.ts";
 import type { Either } from "aula-contract/either";
 import type { NarrationLanguage } from "../src/generated/site.ts";
-import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
+import type { ScriptCue, Script, VideoText } from "../src/generated/narration.ts";
 import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";
 import { getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
@@ -128,7 +128,7 @@ export function narrationScript(language: NarrationLanguage, text: VideoText): S
   return answer.right.cues;
 }
 
-export type { Cue };
+export type { ScriptCue };
 
 /** The speech of a cue in samples from its start: its length, and where each word and each sentence starts. `spoken` is
  * the number of words that the narrator speaks. A fake one has no sentences: then its speech has no margins. */
@@ -152,7 +152,7 @@ export function joinedSpeech(sentences: readonly SentenceSpeech[], pause: number
 
 /** The narration of each of `chapters` at `sampleRate`, as the program makes it: `spoken[i]` speaks `cues[i]`. */
 export function narrations(
-  chapters: readonly (readonly [cues: readonly Cue[], spoken: readonly Spoken[]])[],
+  chapters: readonly (readonly [cues: readonly ScriptCue[], spoken: readonly Spoken[]])[],
   sampleRate: number,
 ): Narration[] {
   const answer: Either<Diagnostic, Narration[]> = hostCall("narrations", [chapters, sampleRate]);
@@ -161,7 +161,7 @@ export function narrations(
 }
 
 /** The narration of one chapter: that of `narrations`. */
-export function chapterNarration(cues: readonly Cue[], spoken: readonly Spoken[], sampleRate: number): Narration {
+export function chapterNarration(cues: readonly ScriptCue[], spoken: readonly Spoken[], sampleRate: number): Narration {
   const [made] = narrations([[cues, spoken]], sampleRate);
   if (made == null) throw new Error("the program gave no narration");
   return made;

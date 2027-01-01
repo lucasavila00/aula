@@ -29,7 +29,7 @@ the product, for a role or for a look.
 | `page_handler`, `action_handler`, `endpoint_handler` and their types | The code that answers a path | The handlers of axum |
 | `Reply` and the functions that make one, `answer`, `Fault` | A redirect, a failure, a page with the errors of its form | `Redirect` of axum, `back()->withErrors()` of Laravel |
 | `Inertia` | It finds the row of a request, and speaks the protocol | `Router` of axum |
-| `routes!`, `Route`, `Kind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
+| `routes!`, `Route`, `RouteKind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
 
 ## What it does not do
 

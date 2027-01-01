@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice};
 use aula_narration::cue::{MeasuredCue, measured};
-use aula_narration::script::{Cue, SpokenSentence};
+use aula_narration::script::{ScriptCue, SpokenSentence};
 use aula_narration::speech::of_server;
 use aula_narration::stored::{SpeechKey, bytes};
 use aula_voices::live_voice;
@@ -133,7 +133,11 @@ impl Speaker {
 
     /// Each of `cues` measured in the speech of its sentences, after [`Self::speak`]. A cue has no file. `place` is that of the
     /// chapter.
-    pub async fn measured(&self, cues: &[Cue], place: Place) -> Result<Vec<MeasuredCue>, Failed> {
+    pub async fn measured(
+        &self,
+        cues: &[ScriptCue],
+        place: Place,
+    ) -> Result<Vec<MeasuredCue>, Failed> {
         in_order(cues.iter().map(async |cue| {
             let sentences = cue.spoken_sentences()?;
             let measures = sentences.iter().map(|one| self.narrator.measures(place, one));
@@ -218,8 +222,8 @@ mod tests {
     use cached_dag::clean;
 
     use super::*;
-    use crate::Disk;
-    use crate::daemon::Config;
+    use crate::daemon::ComputerSettings;
+    use cached_dag::Disk;
 
     #[test]
     fn an_old_sentence_that_a_command_found_stays_until_the_command_reads_it() {
@@ -234,7 +238,7 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has(&cache.folder.join("found")).unwrap());
         assert!(!cache.has(&cache.folder.join("none")).unwrap());
-        clean(&Config::default().folders(asset_cache.path()), SystemTime::now()).unwrap();
+        clean(&ComputerSettings::default().folders(asset_cache.path()), SystemTime::now()).unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());
     }

@@ -26,7 +26,7 @@ use super::{
 };
 use crate::host::Failure;
 use crate::imports::{How, Place, Written};
-use crate::{Files, Kind, lock};
+use crate::{FileKind, Files, lock};
 
 /// The real path of a file, from the folder of `aula.json`. Only [`Graph`] makes one.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -248,7 +248,7 @@ impl Graph {
     pub fn listed(&self, path: &str) -> Result<FileId, Diagnostic> {
         let at = self.path_of(path);
         let inside = |at: &Path| at.starts_with(&self.folder);
-        if inside(&at) && self.files.kind(&at) != Some(Kind::File) {
+        if inside(&at) && self.files.kind(&at) != Some(FileKind::File) {
             return Err(Diagnostic::error(format!("{path:?} does not exist"))
                 .hint("create the module, or correct the path"));
         }
@@ -462,13 +462,13 @@ impl Graph {
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        self.files.kind(path) == Some(Kind::File)
+        self.files.kind(path) == Some(FileKind::File)
     }
 
     /// The error of the import of `specifier`, a path in the project with no file. It names the file that the author wants,
     /// when there is one.
     fn missing(&self, specifier: &str, path: &Path) -> Diagnostic {
-        if self.files.kind(path) == Some(Kind::Folder) {
+        if self.files.kind(path) == Some(FileKind::Folder) {
             let folder = specifier.trim_end_matches('/');
             let fix = if self.is_file(&path.join("index.ts")) {
                 format!("write \"{folder}/index.ts\"")

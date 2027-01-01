@@ -15,7 +15,7 @@
 //! | Item | Why it is here |
 //! | --- | --- |
 //! | `Diagnostic` | One problem. The crates `miette` and `codespan` have the same |
-//! | `Location`, `Frame`, `Severity` | The parts of a problem |
+//! | `Location`, `CallFrame`, `Severity` | The parts of a problem |
 //! | `report` | The text of a list of problems: each file and each fix one time, and a limit for each code if the caller wants one |
 //! | `plural` | A count and its word |
 //! | `plain` | A text from the code of a project, safe for a terminal |
@@ -113,7 +113,7 @@ impl fmt::Display for Location {
 
 /// One frame of a JS stack below the primary location: a kit function.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Frame {
+pub struct CallFrame {
     /// The function name (may be empty).
     pub function: String,
     /// Where it is.
@@ -144,7 +144,7 @@ pub struct Diagnostic {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<u32>,
     /// Kit frames between the chapter line and the failure, innermost first.
-    pub stack: Vec<Frame>,
+    pub stack: Vec<CallFrame>,
     /// The fix.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,

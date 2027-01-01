@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aula_runtime::{Files, Kind, ReadSeek};
+use aula_runtime::{FileKind, Files, ReadSeek};
 
 /// `files`, with `read`, which gets the path of each file before its read.
 pub struct Seen<F, R> {
@@ -24,10 +24,10 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
     fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
         self.files.create(path)
     }
-    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, FileKind)>> {
         self.files.list(path)
     }
-    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(FileKind, u64)> {
         self.files.stat(path, follow)
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {

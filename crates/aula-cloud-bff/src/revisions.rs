@@ -4,7 +4,7 @@ use aula_cloud_contract::{ReadyRevision, ShownRevision};
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{Build, DraftRow, Revision, current, newest};
+use aula_cloud_store::records::{Build, DraftRow, StoredRevision, current, newest};
 
 use crate::answer::Failure;
 use crate::pages::drafts::draft_href;
@@ -24,7 +24,7 @@ impl Server {
         project: &Project,
         branch: &str,
         number: i64,
-        link: impl Fn(&Revision, &SiteFile) -> Option<String>,
+        link: impl Fn(&StoredRevision, &SiteFile) -> Option<String>,
     ) -> Result<ShownRevision, Failure> {
         let revisions = self.store.revisions(&project.id, branch).await?;
         let (head, builds) = revisions.first().ok_or("a draft has no revision")?;
@@ -48,6 +48,6 @@ impl Server {
 }
 
 /// The first of `revisions` whose videos are ready, and its build.
-pub fn ready(revisions: &[(Revision, Vec<Build>)]) -> Option<(&Revision, &Build)> {
+pub fn ready(revisions: &[(StoredRevision, Vec<Build>)]) -> Option<(&StoredRevision, &Build)> {
     revisions.iter().find_map(|(revision, builds)| Some((revision, current(builds)?)))
 }

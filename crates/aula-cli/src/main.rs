@@ -45,7 +45,7 @@
 //! | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 //! | `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
 //!
-//! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
+//! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`ComputerSettings` of
 //! [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
 //!
 //! ## Where a command runs
@@ -144,9 +144,9 @@ use std::{env, process, thread};
 
 use aula_check::project_rules::paths::resolve;
 use aula_diagnostic::{Diagnostic, report};
-use aula_runtime::command::{Command, CommandName, Isolation, Line};
+use aula_runtime::command::{Command, CommandLine, CommandName, Isolation};
 use aula_runtime::daemon::contract::build_id;
-use aula_runtime::daemon::{Config, Limits, until_over};
+use aula_runtime::daemon::{ComputerSettings, ProcessLimits, until_over};
 use aula_runtime::{Env, ThisProcess, export_cloud, host_call, music, write_player};
 use rustix::process::{getpriority_process, setpriority_process};
 
@@ -228,7 +228,7 @@ fn install(command: &Command) -> Result<i32, Box<dyn Error>> {
 fn end_over(max_memory: u64) {
     thread::spawn(move || {
         let (_runs, ended) = channel();
-        let over = until_over(process::id(), Limits::new(max_memory), &ended);
+        let over = until_over(process::id(), ProcessLimits::new(max_memory), &ended);
         eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
         process::exit(1);
     });
@@ -256,20 +256,20 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     let line = aula_runtime::command::read(&args)
         .map_err(|error| report::text(&[error]).trim_end().to_owned())?;
     let command = match line {
-        Line::Help(text) => {
+        CommandLine::Help(text) => {
             print(io::stdout().lock(), &format!("{text}\n"))?;
             return Ok(0);
         }
         // The command line has nothing to do.
-        Line::Nothing(commands) => return Err(commands.into()),
-        Line::Version => {
+        CommandLine::Nothing(commands) => return Err(commands.into()),
+        CommandLine::Version => {
             print(io::stdout().lock(), &format!("{}\n", release::version()?))?;
             return Ok(0);
         }
-        Line::Run(command) => *command,
+        CommandLine::Run(command) => *command,
     };
     let env = environment()?;
-    let config = Config::read(&env.config)?;
+    let config = ComputerSettings::read(&env.config)?;
     match command.name {
         CommandName::Daemon if command.positional == ["stop"] => daemon::stop(),
         CommandName::Daemon => daemon::status(),

@@ -15,8 +15,8 @@ use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::Chapter;
 use aula_timing::SayPart;
-use aula_timing::narration::Cue;
 use aula_timing::narration::Narration;
+use aula_timing::narration::NarrationCue;
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -27,7 +27,7 @@ macro_rules! here {
 
 /// A chapter of 10 s: a heading cue (2 s) and one paragraph cue with one say.
 fn narration() -> Narration {
-    let cue = |text: &str, speech_start, end| Cue {
+    let cue = |text: &str, speech_start, end| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken: None,

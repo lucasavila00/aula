@@ -17,7 +17,7 @@ use aula_timing::SAMPLE_RATE;
 use aula_timing::timeline::{ChapterTimeline, CuePlace};
 
 use crate::loudness::levels;
-use crate::music::{Bed, Chapter, Place};
+use crate::music::{Bed, BedChapter, ChapterPlace};
 
 /// The gain of the mix, in decibels: the layer `Headroom`, on the sum of the two channels. The loud vowels of a voice of
 /// aula, with the music under them, have a true peak over 0 dBTP. At this gain, the true peak of a video is -1 dBTP or
@@ -36,7 +36,7 @@ pub fn chapter_sound(
     bed: Option<&Bed>,
     timeline: &ChapterTimeline,
     speeches: &[Vec<f32>],
-    place: Place,
+    place: ChapterPlace,
 ) -> Result<Vec<f32>, String> {
     if speeches.len() != timeline.cues.len() {
         return Err(format!(
@@ -56,7 +56,7 @@ pub fn chapter_sound(
         Some(bed) => {
             let cues = timeline.cues.iter().zip(speeches);
             let clips = timeline.clips.iter();
-            bed.chapter(&Chapter::new(
+            bed.chapter(&BedChapter::new(
                 length as u32,
                 place,
                 cues.map(|(cue, speech)| (&*cue.pieces, levels(speech))),
@@ -108,7 +108,7 @@ fn sounds(places: &[CuePlace], speeches: &[Vec<f32>]) -> Result<Vec<(usize, Vec<
 /// One chapter of a video for [`join`]: its audio (from [`chapter_sound`]) and its length
 /// without the tail.
 #[derive(Clone, Copy, Debug)]
-pub struct Part<'a> {
+pub struct ChapterAudio<'a> {
     /// The audio of the chapter, with its tail.
     pub samples: &'a [f32],
     /// The samples of the chapter without the tail: the next chapter starts here.
@@ -118,7 +118,7 @@ pub struct Part<'a> {
 /// The audio of a video: each chapter after the one before it, at the sum of the lengths before
 /// it. The tail of a chapter is added to the start of the chapters after it. The video has the
 /// sum of the lengths: a tail after the end is cut.
-pub fn join(parts: &[Part]) -> Vec<f32> {
+pub fn join(parts: &[ChapterAudio]) -> Vec<f32> {
     let total: usize = parts.iter().map(|p| p.length as usize).sum();
     let mut out = vec![0.0f32; total];
     let mut start = 0usize;
@@ -187,7 +187,7 @@ mod tests {
             None,
             &drawn,
             &speeches,
-            Place { index: 0, count: 1, paragraph_before: false, silent_next: false },
+            ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: false },
         )
         .unwrap();
         let want = [0.0, 0.5, 0.25, 0.0, 0.0, -0.5, 0.0, 1.0, 1.0, 1.0].map(|x: f32| x * gain());
@@ -203,7 +203,7 @@ mod tests {
                 Some(&bed()),
                 drawn,
                 &speeches,
-                Place { index: 0, count: 1, paragraph_before: false, silent_next: false },
+                ChapterPlace { index: 0, count: 1, paragraph_before: false, silent_next: false },
             )
         };
         assert!(sound(&drawn, &[3, 3]).is_ok());
@@ -220,9 +220,9 @@ mod tests {
         let bed = bed();
         let speech: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
         let piece = Piece { from: 0, at: 50, samples: 100 };
-        let chapter = Chapter::new(
+        let chapter = BedChapter::new(
             300,
-            Place { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
             [(&[piece][..], levels(&speech))],
             [],
             [],
@@ -233,7 +233,7 @@ mod tests {
             Some(&bed),
             &drawn,
             std::slice::from_ref(&speech),
-            Place { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
         )
         .unwrap();
         // The tail is 2 seconds.
@@ -250,9 +250,9 @@ mod tests {
         let b = [2.0f32, 2.0, 2.0, 2.0];
         let c = [3.0f32, 3.0, 3.0];
         let out = join(&[
-            Part { samples: &a, length: 3 },
-            Part { samples: &b, length: 2 },
-            Part { samples: &c, length: 3 },
+            ChapterAudio { samples: &a, length: 3 },
+            ChapterAudio { samples: &b, length: 2 },
+            ChapterAudio { samples: &c, length: 3 },
         ]);
         assert_eq!(out, vec![1.0, 1.0, 1.0, 2.5, 2.25, 5.0, 5.0, 3.0]);
     }

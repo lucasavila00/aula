@@ -5,7 +5,7 @@ use aula_cloud_contract::OpenItems;
 use aula_cloud_store::activity::{Action, Draft, record};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::{VersionRow, latest};
+use aula_cloud_store::records::{StoredVersion, latest};
 use sqlx::Result;
 
 use crate::answer::Failure;
@@ -76,7 +76,7 @@ impl Server {
     }
 
     /// The newest published version of a project.
-    pub async fn latest(&self, project: &ProjectId) -> Result<Option<VersionRow>> {
+    pub async fn latest(&self, project: &ProjectId) -> Result<Option<StoredVersion>> {
         latest(&self.store.database, project).await
     }
 

@@ -11,11 +11,15 @@ use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
 use aula_cloud_rules::publish::{NotPublishable, PublishFacts, not_publishable};
-use aula_cloud_rules::s2s::{Call, Log, NewestCommits, OneCommit, SquashedBy, VersionCommits};
+use aula_cloud_rules::s2s::{
+    Call, CommitsOf, NewestCommits, OneCommit, SquashedBy, VersionCommits,
+};
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{self, Build, DraftRow, ShownBuild, VersionRow, current, newest};
+use aula_cloud_store::records::{
+    self, Build, DraftRow, ShownBuild, StoredVersion, current, newest,
+};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -143,9 +147,9 @@ pub async fn draft(
 /// The facts of a draft. The page of the draft and the tool `draft` both read them.
 pub struct DraftNow {
     /// The newest first, each with the runs of its build.
-    pub revisions: Vec<(records::Revision, Vec<Build>)>,
+    pub revisions: Vec<(records::StoredRevision, Vec<Build>)>,
     /// The versions of the project, the newest first.
-    pub versions: Vec<VersionRow>,
+    pub versions: Vec<StoredVersion>,
     /// The number of the newest revision whose videos are ready, and its build.
     pub ready: Option<(i64, Passed)>,
     /// What the changes are from.
@@ -163,12 +167,12 @@ pub struct DraftNow {
 
 impl DraftNow {
     /// The newest revision, and the runs of its build.
-    pub fn newest(&self) -> Result<&(records::Revision, Vec<Build>), Failure> {
+    pub fn newest(&self) -> Result<&(records::StoredRevision, Vec<Build>), Failure> {
         self.revisions.first().ok_or_else(|| "a draft has no revision".into())
     }
 
     /// The revision whose videos the page shows, or the newest one when no revision is ready.
-    fn watched(&self) -> Result<&records::Revision, Failure> {
+    fn watched(&self) -> Result<&records::StoredRevision, Failure> {
         let ready = self.ready.as_ref().map(|(number, _)| *number);
         let shown = self.revisions.iter().find(|(revision, _)| Some(revision.number) == ready);
         Ok(shown.map_or(&self.newest()?.0, |(revision, _)| revision))
@@ -336,7 +340,7 @@ pub async fn video(
         return Err(redirect(project_href(&project)));
     }
     let draft = records::draft(&app.server.store.database, &project.id, branch).await?;
-    let DraftRow { newest: records::Revision { number, commit: head, .. }, name, .. } =
+    let DraftRow { newest: records::StoredRevision { number, commit: head, .. }, name, .. } =
         draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
     let href = |link_id: &str| Some(video_href(&project, branch, link_id));
@@ -377,7 +381,7 @@ pub async fn commits(
     };
     let name = name.ok_or_else(|| missing("no draft at this link"))?;
     let repository = project.id.repository().clone();
-    let log = Log { repository, at: path.branch.clone() };
+    let log = CommitsOf { repository, at: path.branch.clone() };
     let log = server.git.call(log).await?;
     let page = page(cursor.as_deref(), ROWS_OF_PAGE, log.len(), |range| log[range].to_vec());
     let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
@@ -403,7 +407,7 @@ pub async fn commits(
 async fn with_builds(
     server: &Server,
     project: &Project,
-    versions: &[VersionRow],
+    versions: &[StoredVersion],
     commits: &[Commit],
 ) -> Result<(Vec<CommitRow>, Vec<RunRow>), Failure> {
     let (mut rows, mut tasks) = (Vec::new(), Vec::new());
@@ -434,7 +438,7 @@ impl View {
         &self,
         project: &Project,
         branch: &str,
-        (revision, builds): &(records::Revision, Vec<Build>),
+        (revision, builds): &(records::StoredRevision, Vec<Build>),
     ) -> Result<Revision, Failure> {
         let server = &self.server;
         let commit = revision.commit.as_str();
@@ -456,7 +460,7 @@ impl View {
     pub async fn squashed(
         &self,
         project: &Project,
-        versions: &[VersionRow],
+        versions: &[StoredVersion],
         call: impl Call<Answer = NewestCommits>,
     ) -> Result<SquashedCommits, Failure> {
         if !self.member.person.code_mode {
@@ -468,7 +472,7 @@ impl View {
     }
 }
 
-fn row_of(commit: &Commit, versions: &[VersionRow], check: Option<Check>) -> CommitRow {
+fn row_of(commit: &Commit, versions: &[StoredVersion], check: Option<Check>) -> CommitRow {
     let (subject, _) = commit.subject_and_body();
     let versions = versions.iter().map(|one| (&one.commit, &*one.published_by));
     CommitRow {

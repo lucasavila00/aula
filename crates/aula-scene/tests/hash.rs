@@ -18,7 +18,7 @@ use aula_scene::hash::{Hashed, hash_scene};
 use aula_scene::{Recorder, Recording, looped};
 use aula_stage::Chapter;
 use aula_timing::SayPart;
-use aula_timing::narration::{Cue, Narration};
+use aula_timing::narration::{Narration, NarrationCue};
 use sha2::{Digest, Sha256};
 
 /// The place of the call: this test file and line.
@@ -47,7 +47,7 @@ no scene: b24929272026349815545eb056abf62d2218111722723e53a53a8f7e983cdba9
 /// The scene file of a chapter of 10 s: a heading (2 s), then the moves of `play` from 2 s to 8 s. A mark in screen space
 /// is there from the start.
 fn chapter(play: impl FnOnce(&mut Chapter) -> Result<(), Diagnostic>) -> Vec<u8> {
-    let cue = |text: &str, speech_start, end| Cue {
+    let cue = |text: &str, speech_start, end| NarrationCue {
         sentences: vec![],
         text: text.into(),
         spoken: None,

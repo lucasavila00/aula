@@ -12,15 +12,15 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use crate::aula_json::{AulaJson, DeclaredVideo, PartProblem};
 
 /// The random bytes of a link id.
-pub type Random = [u8; 16];
+pub type LinkIdBytes = [u8; 16];
 
 /// The link id of the random bytes `random`: 22 characters of base64url.
-fn link_id(random: Random) -> String {
+fn link_id(random: LinkIdBytes) -> String {
     BASE64_URL_SAFE_NO_PAD.encode(random)
 }
 
 /// How to give the video `local_id` a new link id, of the random bytes `random`.
-pub fn fix(local_id: &str, random: Random) -> String {
+pub fn fix(local_id: &str, random: LinkIdBytes) -> String {
     format!("write in the video {local_id} of aula.json: \"linkId\": \"{}\"", link_id(random))
 }
 
@@ -29,7 +29,7 @@ pub fn fix(local_id: &str, random: Random) -> String {
 pub fn problems(
     json: &AulaJson,
     place: impl Fn(&str) -> Location,
-    mut random: impl FnMut() -> Random,
+    mut random: impl FnMut() -> LinkIdBytes,
 ) -> Vec<PartProblem> {
     // The first video with each link id, and its path in the file.
     let mut seen: HashMap<&str, (&str, String)> = HashMap::new();

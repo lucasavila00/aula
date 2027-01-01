@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::{
-    ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, EMAIL, PERSON, Publish,
+    ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraftCall, EMAIL, PERSON, Publish,
     READ_FILE, ReadFile, SpeechAnswer, SpeechRefusal,
 };
 use aula_cloud_store::projects::ProjectId;
@@ -131,7 +131,7 @@ impl GitBuild {
         commit: CommitId,
         person: &Person,
     ) -> Result<Result<(), String>, Failure> {
-        self.call(CloseDraft {
+        self.call(CloseDraftCall {
             repository: project.repository().clone(),
             draft: draft.to_owned(),
             commit,

@@ -3,7 +3,7 @@
 
 use aula_caption::{Block, CaptionedVideo};
 use aula_contract::{ClipKind, ClipTimes, VideoSample, VideoTimes};
-use aula_timing::timeline::{Time, Video, VideoChapter, VideoClip, scene_frames, spans};
+use aula_timing::timeline::{Time, VideoChapter, VideoClip, VideoTimeline, scene_frames, spans};
 use aula_timing::{Clock, EmbedKind, SAMPLE_RATE};
 
 /// The timeline of the video with the times `times` at `fps` video frames a second. `frames` has the number of the frames of
@@ -43,6 +43,6 @@ pub fn saved_video(times: &VideoTimes, frames: &[usize], fps: u32) -> CaptionedV
         captions.push(blocks.collect());
         chapters.push(chapter);
     }
-    let video = Video { clock, end, chapters };
+    let video = VideoTimeline { clock, end, chapters };
     CaptionedVideo { video, captions, outlines: times.outlines.clone() }
 }

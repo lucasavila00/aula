@@ -4,14 +4,14 @@ use aula_contract::{
 };
 use aula_diagnostic::{Diagnostic, Location, Severity};
 
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_narration::unclear::UnclearKind;
-use aula_script::narration::Kind;
+use aula_script::narration::CueKind;
 use aula_timing::narration::Narration;
 use aula_timing::pace::{
     Pace, PaceParagraph, PaceStretch, mean_shot, silence_share, words_a_minute,
 };
-use aula_timing::timeline::{ChapterTimeline, Clip};
+use aula_timing::timeline::{ChapterClip, ChapterTimeline};
 use aula_timing::{ChapterText, Clock, Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
 
 use crate::items::TimelineEntry;
@@ -361,7 +361,7 @@ fn snapshot() -> Snapshot {
     video.chapters[0].items.truncate(1);
     video.chapters[0].items[0].kind = ItemKind::Say;
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
-    let cue = Cue {
+    let cue = ScriptCue {
         spoken: true,
         text: "Interest is the price of money.".into(),
         words: vec![
@@ -372,7 +372,7 @@ fn snapshot() -> Snapshot {
             "of".into(),
             "money.".into(),
         ],
-        kind: Kind::Paragraph,
+        kind: CueKind::Paragraph,
         place: Some(at("a.ts", 5, 1)),
         pause: 0.5,
         plain: vec![
@@ -404,7 +404,7 @@ fn snapshot() -> Snapshot {
         },
         chapters: vec![DrawnChapter {
             script: vec![cue],
-            clips: vec![Clip {
+            clips: vec![ChapterClip {
                 path: "tone.wav".into(),
                 image: None,
                 kind: EmbedKind::Sound,

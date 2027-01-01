@@ -2,7 +2,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::command::{
-    Captions, Command, CommandName, Isolation, Line, command_help, command_list, read,
+    Command, CommandLine, CommandName, ExportCaptions, Isolation, command_help, command_list, read,
 };
 
 /// Each command with values for its required arguments.
@@ -57,13 +57,13 @@ const OPTIONS: [&[&str]; 20] = [
     &["--cloud", "https://a.test"],
 ];
 
-fn line(args: &[&str]) -> Result<Line, Diagnostic> {
+fn line(args: &[&str]) -> Result<CommandLine, Diagnostic> {
     read(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
 }
 
 fn command(args: &[&str]) -> Command {
     match line(args) {
-        Ok(Line::Run(command)) => *command,
+        Ok(CommandLine::Run(command)) => *command,
         other => panic!("{args:?} is no command: {other:?}"),
     }
 }
@@ -87,7 +87,7 @@ fn each_command_has_its_help_in_80_columns() {
         let (help, name) = (command_help(name), name.as_str());
         for args in [&[name, "--help"][..], &[name, "-h"], &["help", name], &[name, "-j", "--help"]]
         {
-            assert_eq!(line(args), Ok(Line::Help(help.clone())), "{args:?}");
+            assert_eq!(line(args), Ok(CommandLine::Help(help.clone())), "{args:?}");
         }
         let (usage, rest) = help.split_once('\n').expect("more than one line");
         assert!(command_list().contains(&format!("{usage}\n")), "{name}");
@@ -179,12 +179,12 @@ fn speak_and_music_take_an_option_more_than_one_time_and_not_with_each_other() {
 
 #[test]
 fn a_command_line_with_no_command() {
-    assert_eq!(line(&[]), Ok(Line::Nothing(command_list())));
+    assert_eq!(line(&[]), Ok(CommandLine::Nothing(command_list())));
     for help in ["help", "--help", "-h"] {
-        assert_eq!(line(&[help]), Ok(Line::Help(command_list())));
+        assert_eq!(line(&[help]), Ok(CommandLine::Help(command_list())));
     }
     for version in ["--version", "-V"] {
-        assert_eq!(line(&[version]), Ok(Line::Version));
+        assert_eq!(line(&[version]), Ok(CommandLine::Version));
     }
     for (args, message) in [
         (&["script", "."][..], "unknown command script"),
@@ -219,7 +219,7 @@ fn a_value_is_one_of_the_choices_of_its_option() {
         positional: vec!["a.mp4".to_owned()],
         fps: Some(30),
         resolution: Some(1080),
-        captions: Some(Captions::Srt),
+        captions: Some(ExportCaptions::Srt),
         ..Command::new(CommandName::Export)
     };
     assert_eq!(command(&given), expected);

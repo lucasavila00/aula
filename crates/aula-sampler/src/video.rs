@@ -147,8 +147,8 @@ impl Video {
 #[cfg(test)]
 mod tests {
     use aula_sound::library::DEFAULT_TRACK;
-    use aula_sound::mix::{Part, gain, join};
-    use aula_sound::music::{Chapter, Place};
+    use aula_sound::mix::{ChapterAudio, gain, join};
+    use aula_sound::music::{BedChapter, ChapterPlace};
     use aula_timing::SAMPLE_RATE;
     use serde_json::{Value, json};
 
@@ -196,9 +196,9 @@ mod tests {
         }
         // The sound of the export: each chapter has its own times.
         let mix = |(index, clip, light)| {
-            let chapter = Chapter::new(
+            let chapter = BedChapter::new(
                 SAMPLES,
-                Place { index, count: 2, paragraph_before: false, silent_next: false },
+                ChapterPlace { index, count: 2, paragraph_before: false, silent_next: false },
                 [],
                 clip,
                 light,
@@ -208,7 +208,7 @@ mod tests {
         };
         let second = (1, Some((120_000, 240_000)), Some((180_000, 360_000)));
         let mixes = [(0, None, None), second].map(mix);
-        let want = join(&mixes.each_ref().map(|samples| Part { samples, length: SAMPLES }));
+        let want = join(&mixes.each_ref().map(|samples| ChapterAudio { samples, length: SAMPLES }));
         let worst = played.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(
             played.len() == want.len() && worst < 5e-5,

@@ -22,7 +22,7 @@ import type {
   ProjectSettingsProps,
   TabVideos,
   TopBarData,
-  Version,
+  PublishedVersion,
   RunRow,
   RunState,
   ShownRevision,
@@ -643,7 +643,7 @@ export const videoOfOldRevision =
     };
   };
 
-const version3: Version = {
+const version3: PublishedVersion = {
   number: 3,
   draft: BRANCH,
   source: HEAD,

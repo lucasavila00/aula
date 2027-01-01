@@ -33,7 +33,7 @@ const ROW: usize = 60;
 
 /// A line of a log: a row of `run_log`, or a line of the object of the log.
 #[derive(Clone, Deserialize, Serialize)]
-pub struct Line {
+pub struct StoredLogLine {
     /// Its place in the log. The first is 1.
     pub n: i64,
     /// Its time. In the object, in whole milliseconds.
@@ -67,7 +67,7 @@ struct Unwritten {
     step: Option<String>,
     /// How much of the work is done, from 0 to 100. `None`: the run does not say it.
     percent: Option<i64>,
-    lines: Vec<Line>,
+    lines: Vec<StoredLogLine>,
 }
 
 impl News {
@@ -86,7 +86,7 @@ impl News {
     }
 
     /// The lines that are not written.
-    pub fn lines(&self) -> Vec<Line> {
+    pub fn lines(&self) -> Vec<StoredLogLine> {
         self.now().lines.clone()
     }
 
@@ -160,7 +160,8 @@ impl Log {
         }
         self.size = size;
         self.n += 1;
-        let line = Line { n: self.n, at: Utc::now(), step: self.step.clone(), text, error };
+        let line =
+            StoredLogLine { n: self.n, at: Utc::now(), step: self.step.clone(), text, error };
         self.news.now().lines.push(line);
         true
     }
@@ -168,7 +169,11 @@ impl Log {
 
 /// Writes `lines` of the log of the run `id`. A line that is there already stays: a write that the server dropped can
 /// have ended.
-pub async fn write(change: &mut PgConnection, id: RunId, lines: Vec<Line>) -> sqlx::Result<()> {
+pub async fn write(
+    change: &mut PgConnection,
+    id: RunId,
+    lines: Vec<StoredLogLine>,
+) -> sqlx::Result<()> {
     if lines.is_empty() {
         return Ok(());
     }
@@ -198,9 +203,13 @@ pub async fn write(change: &mut PgConnection, id: RunId, lines: Vec<Line>) -> sq
 }
 
 /// The lines of the run `id` after the line `after` that are in the table `run_log`.
-async fn rows(database: impl PgExecutor<'_>, id: RunId, after: i64) -> sqlx::Result<Vec<Line>> {
+async fn rows(
+    database: impl PgExecutor<'_>,
+    id: RunId,
+    after: i64,
+) -> sqlx::Result<Vec<StoredLogLine>> {
     let rows = sqlx::query_as!(
-        Line,
+        StoredLogLine,
         "SELECT n, at, step, text, error FROM run_log WHERE run = $1 AND n > $2 ORDER BY n",
         id.key(),
         after,
@@ -227,7 +236,7 @@ pub async fn keep(store: &Store, id: RunId) -> Result<(), Failure> {
 }
 
 /// The lines of the log of the run `id` after the line `after`.
-pub async fn read(store: &Store, id: RunId, after: i64) -> Result<Vec<Line>, Failure> {
+pub async fn read(store: &Store, id: RunId, after: i64) -> Result<Vec<StoredLogLine>, Failure> {
     // The rows first: when the queue moves the log between the two queries, the second one gives the hash.
     let rows = rows(&store.database, id, after).await?;
     let hash = sqlx::query_scalar!("SELECT log FROM runs WHERE id = $1", id.key());
@@ -235,7 +244,8 @@ pub async fn read(store: &Store, id: RunId, after: i64) -> Result<Vec<Line>, Fai
         return Ok(rows);
     };
     let text = store.bucket.text(&format!("{LOGS}/{hash}")).await?;
-    let mut lines = text.lines().map(serde_json::from_str).collect::<Result<Vec<Line>, _>>()?;
+    let mut lines =
+        text.lines().map(serde_json::from_str).collect::<Result<Vec<StoredLogLine>, _>>()?;
     lines.retain(|line| line.n > after);
     Ok(lines)
 }

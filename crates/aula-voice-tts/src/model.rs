@@ -9,14 +9,14 @@ use aula_kernels::{
     Arena, each_rows, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, wide,
 };
 
-use crate::Error;
+use crate::EngineError;
 use crate::config::{Parts, Settings};
 use crate::fft::Plan;
 use crate::flow::{self, CURVES, Flow, FlowWork};
 use crate::kernels::{conv, im2col_weight};
 use crate::meaning::{self, MeaningWork, Vocabulary};
 use crate::musl::{self, eight};
-use crate::rate::{BIN_HZ, HARMONIC_LIMIT, PARTS, Rate};
+use crate::rate::{BIN_HZ, HARMONIC_LIMIT, PARTS, SampleRate};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
     PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights,
@@ -24,7 +24,7 @@ use crate::weights::{
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
 // model's config.json when the engine loads it (config.rs, aula issue #792). A frequency is in Hz, so it has the same bins
-// at each sample rate ([`Rate`]).
+// at each sample rate ([`SampleRate`]).
 /// The tensors of a block of the head.
 const HEAD_BLOCK: usize = 9;
 /// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602, and for the double of them.
@@ -304,7 +304,7 @@ pub struct Model {
     pub vocab: usize,
     head_blocks: usize,
     parts: Parts,
-    rate: Rate,
+    rate: SampleRate,
     /// That of the language model, for a voice that has one.
     vocabulary: Option<Vocabulary>,
     t: Vec<Vec<f32>>,
@@ -336,7 +336,7 @@ pub(crate) fn hash32(mut value: u32) -> u32 {
 }
 
 /// The angle of a sample at bin 1, as the graph has it.
-fn angle_step(rate: Rate) -> f32 {
+fn angle_step(rate: SampleRate) -> f32 {
     (2.0 * core::f64::consts::PI / rate.fft() as f64) as f32
 }
 
@@ -344,7 +344,7 @@ fn angle_step(rate: Rate) -> f32 {
 /// are -W[k] sin(angle), angle = ((k n) mod FFT) * float32(2 pi / FFT); W = 1 / FFT for the first and
 /// the last bin, 2 / FFT for the others.
 #[cfg(test)]
-fn student_basis(rate: Rate) -> Vec<f32> {
+fn student_basis(rate: SampleRate) -> Vec<f32> {
     let (fft, bins, step) = (rate.fft(), rate.bins(), angle_step(rate));
     let mut basis = vec![0.0f32; 2 * bins * fft];
     for k in 0..bins {
@@ -362,7 +362,7 @@ fn student_basis(rate: Rate) -> Vec<f32> {
 /// The forward DFT as the graph builds it, for the bins k < INPUT_BAND_FROM: angle = ((k n) mod FFT)
 /// × float32(2 pi / FFT); row 2k is cos(angle), row 2k + 1 is -sin(angle), each over n. The bins
 /// from INPUT_BAND_FROM are not used: the head gets no source there.
-fn forward_basis(rate: Rate) -> Vec<f32> {
+fn forward_basis(rate: SampleRate) -> Vec<f32> {
     let (fft, step) = (rate.fft(), angle_step(rate));
     let mut basis = vec![0.0f32; INPUT_BAND_FROM * 2 * fft];
     for k in 0..INPUT_BAND_FROM {
@@ -480,7 +480,7 @@ fn harmonic_sum(phases: &[f32], theta: f32, harmonics: f32, present: f32) -> f32
 /// The harmonic source at the pitch `knots` (the log Hz of each frame, and one more), to `wave` [frames × hop].
 /// `pulses` gets the train of pulses at the same pitch, or it is empty. `pitches` is work space.
 fn harmonics(
-    rate: Rate,
+    rate: SampleRate,
     phases: &[f32],
     knots: &[f64],
     pitches: &mut Vec<Pitch>,
@@ -640,14 +640,14 @@ impl Model {
     }
 
     /// What the networks of the lengths and of the pitch read of a call: the states of its tokens. The ids are checked.
-    /// `text` and `words` are those of [`crate::Options`].
+    /// `text` and `words` are those of [`crate::SpeechOptions`].
     pub fn read(
         &self,
         ids: &[u32],
         text: &str,
         words: &[u32],
         s: &mut Scratch,
-    ) -> Result<(), Error> {
+    ) -> Result<(), EngineError> {
         s.grow_tokens(ids.len(), 3 * self.rate.bins());
         if !self.parts.reading {
             self.text_part(ids, self.l.reading, self.l.reading_encoder, false, s);
@@ -1040,7 +1040,7 @@ impl Model {
 
     /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into
     /// `work.noise` (its re parts, then its im parts): the samples from t × hop - pad times the
-    /// window, through the fft, over [`Rate::noise_norm`]. Before sample 0 and after the end of the call the
+    /// window, through the fft, over [`SampleRate::noise_norm`]. Before sample 0 and after the end of the call the
     /// noise goes on, so frame t is the same for every length of call.
     fn time_noise_frame(&self, t: usize, work: &mut FrameWork) {
         let (fft, bins, norm) = (self.rate.fft(), self.rate.bins(), self.rate.noise_norm());
@@ -1059,7 +1059,7 @@ impl Model {
     }
 
     /// The STFT of the train of pulses over frame t `pulses` of a call, into `work.spectrum`: for each bin its re part,
-    /// then its im part, over [`Rate::noise_norm`]. So the mean power of a bin is 1.
+    /// then its im part, over [`SampleRate::noise_norm`]. So the mean power of a bin is 1.
     fn pulse_frame(&self, t: usize, pulses: &[f32], work: &mut FrameWork) {
         let segment = take(&mut work.segment, self.rate.fft());
         let first = t * self.rate.hop();
@@ -1241,7 +1241,7 @@ impl Model {
 mod tests {
     use super::*;
 
-    const RATE: Rate = Rate::Khz24;
+    const RATE: SampleRate = SampleRate::Khz24;
     const BINS: usize = 301;
     const BINS3: usize = 3 * BINS;
 

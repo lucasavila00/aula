@@ -22,7 +22,7 @@
 //! closed, then the points (x, y in `f32`, relative to the first point of the outline): the
 //! start, then the two handles and the end of each cubic.
 //!
-//! The data of a segment ([`crate::scene::Kind`]), in words; a paint is 9 `f32`
+//! The data of a segment ([`crate::scene::SegmentKind`]), in words; a paint is 9 `f32`
 //! ([`crate::scene::Paint`]) and a placed outline is the outline and the place of its first
 //! point (x, y):
 //!
@@ -50,8 +50,8 @@
 
 use crate::sample::picture_reach;
 use crate::scene::{
-    AmbientMotionKey, Content, Kind, Layer, Paint, Picture, Place, Placed, RateClock, Scene,
-    Segment, Space, Timing, View, ViewKind, ViewSegment,
+    AmbientMotionKey, Content, Layer, OutlinePlace, Paint, Picture, Placed, RateClock, Scene,
+    Segment, SegmentKind, Space, Timing, View, ViewKind, ViewSegment,
 };
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
@@ -184,7 +184,7 @@ fn placed(p: &Placed, out: &mut Vec<u32>) {
     out.extend([p.outline, p.at[0].to_bits(), p.at[1].to_bits()]);
 }
 
-fn place(p: &Place, out: &mut Vec<u32>) {
+fn place(p: &OutlinePlace, out: &mut Vec<u32>) {
     floats(&p.position, out);
     floats(&p.scale, out);
     float(&p.angle, out);
@@ -259,25 +259,25 @@ impl Scene {
 fn segment(w: &mut Writer, s: &Segment) {
     let at = w.at();
     match &s.kind {
-        Kind::Hold { outline, paint } => {
+        SegmentKind::Hold { outline, paint } => {
             placed(outline, &mut w.words);
             floats(paint, &mut w.words);
             w.segment(s.from, kind::HOLD, at, None);
         }
-        Kind::Transform { outline, centre, ends, paint, timing } => {
+        SegmentKind::Transform { outline, centre, ends, paint, timing } => {
             w.words.push(*outline);
             floats(centre, &mut w.words);
             ends.iter().for_each(|p| place(p, &mut w.words));
             paints(paint, &mut w.words);
             w.segment(s.from, kind::TRANSFORM, at, Some(*timing));
         }
-        Kind::Morph { ends, arc, paint, timing } => {
+        SegmentKind::Morph { ends, arc, paint, timing } => {
             ends.iter().for_each(|p| placed(p, &mut w.words));
             float(arc, &mut w.words);
             paints(paint, &mut w.words);
             w.segment(s.from, kind::MORPH, at, Some(*timing));
         }
-        Kind::Partial { outline, window, paint, timing } => {
+        SegmentKind::Partial { outline, window, paint, timing } => {
             placed(outline, &mut w.words);
             let (code, width) = match window {
                 Window::Create => (window::CREATE, 0.0),
@@ -289,19 +289,19 @@ fn segment(w: &mut Writer, s: &Segment) {
             floats(paint, &mut w.words);
             w.segment(s.from, kind::PARTIAL, at, Some(*timing));
         }
-        Kind::BorderFill { outline, paint, timing } => {
+        SegmentKind::BorderFill { outline, paint, timing } => {
             placed(outline, &mut w.words);
             paints(paint, &mut w.words);
             w.segment(s.from, kind::BORDER_FILL, at, Some(*timing));
         }
-        Kind::Along { outline, route, centre, paint, timing } => {
+        SegmentKind::Along { outline, route, centre, paint, timing } => {
             placed(outline, &mut w.words);
             placed(route, &mut w.words);
             floats(centre, &mut w.words);
             floats(paint, &mut w.words);
             w.segment(s.from, kind::ALONG, at, Some(*timing));
         }
-        Kind::Keys { keys, timing } => {
+        SegmentKind::Keys { keys, timing } => {
             w.words.push(keys.len() as u32);
             for key in keys {
                 let at = key.at.to_bits();

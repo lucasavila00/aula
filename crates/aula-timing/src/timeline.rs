@@ -34,7 +34,7 @@ pub struct CuePlace {
 
 /// A clip that plays in a chapter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Clip {
+pub struct ChapterClip {
     /// The path of the file, as the `embed` item has it.
     pub path: String,
     /// The path of its picture, for a sound.
@@ -62,7 +62,7 @@ struct Drawn {
     frames: i64,
     narration: Narration,
     cues: Vec<CuePlace>,
-    clips: Vec<Clip>,
+    clips: Vec<ChapterClip>,
     moves: Vec<i64>,
     lights: Vec<(i64, i64)>,
 }
@@ -91,7 +91,7 @@ pub struct ChapterTimeline {
     /// The place of the speech of each cue.
     pub cues: Vec<CuePlace>,
     /// The clips, in order.
-    pub clips: Vec<Clip>,
+    pub clips: Vec<ChapterClip>,
     /// The frame where each move started, in order.
     pub moves: Vec<i64>,
     /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
@@ -159,7 +159,7 @@ pub struct VideoChapter {
 
 /// The timeline of a video.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Video {
+pub struct VideoTimeline {
     /// The clock of the video: the rate of its first chapter, at the fps of the video.
     pub clock: Clock,
     /// Where the video ends.
@@ -189,7 +189,7 @@ impl VideoChapter {
 
 /// The timeline of a video of `chapters` at `fps` video frames a second, at the rate of the first chapter. A chapter starts at
 /// the sum of the samples before it. Chapter `i` has the video frames from the frame of its start to the frame of the next start.
-pub fn video(chapters: &[ChapterTimeline], fps: f64) -> Video {
+pub fn video(chapters: &[ChapterTimeline], fps: f64) -> VideoTimeline {
     let clock = Clock { rate: chapters.first().map_or(1.0, |chapter| chapter.clock.rate), fps };
     let time = |sample: i64| Time::at(&clock, sample);
     let lengths = chapters.iter().map(|chapter| clock.of(&chapter.clock, chapter.samples));
@@ -197,7 +197,7 @@ pub fn video(chapters: &[ChapterTimeline], fps: f64) -> Video {
     let one = |(chapter, &(start, end)): (&ChapterTimeline, &(Time, Time))| {
         let span =
             |at: i64, samples: i64| (time(start.sample + at), time(start.sample + at + samples));
-        let clip = |clip: &Clip| {
+        let clip = |clip: &ChapterClip| {
             let (start, end) = span(clip.at, clip.samples);
             VideoClip {
                 path: clip.path.clone(),
@@ -216,7 +216,7 @@ pub fn video(chapters: &[ChapterTimeline], fps: f64) -> Video {
         }
     };
     let made = chapters.iter().zip(&spans).map(one).collect();
-    Video { clock, end: spans.last().map_or(time(0), |span| span.1), chapters: made }
+    VideoTimeline { clock, end: spans.last().map_or(time(0), |span| span.1), chapters: made }
 }
 
 #[cfg(test)]

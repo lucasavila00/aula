@@ -626,8 +626,8 @@ mod tests {
     use aula_mobject::Color;
     use aula_mobject::shapes::{arc, rectangle};
     use aula_scene::scene::{
-        Content, Kind, Layer, Placed, RateClock, Scene, Segment, ShapeKey, ShapeLayer, Space, TIME,
-        Timing,
+        Content, Layer, Placed, RateClock, Scene, Segment, SegmentKind, ShapeKey, ShapeLayer,
+        Space, TIME, Timing,
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
@@ -753,7 +753,7 @@ mod tests {
             outline: Placed { outline: 0, at: [x, 0.0] },
             paint: [1.0, 1.0, 1.0, opacity, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
-        let rect = vec![aula_scene::scene::Path {
+        let rect = vec![aula_scene::scene::OutlinePath {
             closed: true,
             points: vec![
                 [0.0, 0.0],
@@ -792,7 +792,7 @@ mod tests {
                 content: Content::Shape(ShapeLayer {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
-                        kind: Kind::Keys {
+                        kind: SegmentKind::Keys {
                             keys: vec![key(0.0, 0.0, 0.0), key(1.0, 55.0, 1.0)],
                             timing: Timing { clock: 0, a: 1.0, b: 0.0, rate: 0 },
                         },

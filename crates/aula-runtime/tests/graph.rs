@@ -12,7 +12,8 @@ use crate::seen::Seen;
 use crate::{steps, support};
 use aula_check::project_rules::paths::relative;
 use aula_runtime::command::{Command, CommandName};
-use aula_runtime::{Disk, Files, Folders};
+use aula_runtime::{Files, Folders};
+use cached_dag::Disk;
 use serde::Deserialize;
 use tempfile::TempDir;
 

@@ -18,7 +18,7 @@
 //! It is plain arithmetic in `f32` with musl's math (`libm`), so it gives the same result on each
 //! target. It runs once for each sentence: it allocates its buffers for each call (ADR 01, rule 5).
 
-use crate::Error;
+use crate::EngineError;
 use crate::fft::Plan;
 
 /// Samples a second of both sounds.
@@ -222,18 +222,18 @@ pub fn warp(
     target: &[f32],
     marks: &[u32],
     first: u32,
-) -> Result<Vec<u32>, Error> {
+) -> Result<Vec<u32>, EngineError> {
     let (rlen, tlen) = (reference.len(), target.len());
     if rlen == 0 || tlen == 0 {
-        return Err(Error::new("the warp needs two sounds that are not empty"));
+        return Err(EngineError::new("the warp needs two sounds that are not empty"));
     }
     if let Some(mark) = marks.iter().find(|&&m| m as usize > rlen) {
-        return Err(Error::new(format!(
+        return Err(EngineError::new(format!(
             "the mark {mark} is past the end of the reference ({rlen} samples)"
         )));
     }
     if first as usize > tlen {
-        return Err(Error::new(format!(
+        return Err(EngineError::new(format!(
             "the place {first} of the first mark is past the end of the target ({tlen} samples)"
         )));
     }

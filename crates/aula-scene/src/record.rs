@@ -65,7 +65,7 @@ use aula_stage::ambient_motion::Key;
 
 use crate::ids::{IdMap, IdSet};
 use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, paint_of};
-use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
+use crate::scene::{Layer, RATE_TABLE, SegmentKind, ShapeKey, Timing};
 
 /// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
@@ -90,7 +90,7 @@ impl Bez {
         if self.closed { self.v.len() } else { self.v.len().saturating_sub(1) }
     }
 
-    /// Gives `to` each point as the scene stores it ([`crate::scene::Path`]): the start, then the
+    /// Gives `to` each point as the scene stores it ([`crate::scene::OutlinePath`]): the start, then the
     /// two handles and the end of each curve.
     pub(crate) fn points(&self, mut to: impl FnMut(P)) {
         let add = |a: P, d: P| [a[0] + d[0], a[1] + d[1]];
@@ -304,13 +304,13 @@ pub(crate) struct Span {
 /// `start`, up to the next part (the first part from the start of the span).
 pub(crate) struct Part {
     pub(crate) start: usize,
-    pub(crate) kind: Kind,
+    pub(crate) kind: SegmentKind,
 }
 
 impl Span {
     /// Adds the part `kind` from recorded step `start`. It takes the place of a part that starts
     /// on the same step.
-    fn put(&mut self, start: usize, kind: Kind) {
+    fn put(&mut self, start: usize, kind: SegmentKind) {
         if self.parts.last().is_some_and(|part| part.start == start) {
             self.parts.pop();
         }
@@ -479,7 +479,7 @@ pub(crate) struct Active {
     /// (`Uncreate`) has no walk of the stage, and its leaf can leave the stage at its end.
     span: Option<usize>,
     /// The segment.
-    kind: Kind,
+    kind: SegmentKind,
     /// The look of the leaf at the start of the segment: a span that the animation opens
     /// starts with it.
     look: Look,
@@ -830,8 +830,8 @@ impl Recording {
     }
 
     /// What draws one look.
-    fn hold(&mut self, look: &Look) -> Kind {
-        Kind::Hold { outline: self.outlines.add(&look.paths), paint: paint_of(look) }
+    fn hold(&mut self, look: &Look) -> SegmentKind {
+        SegmentKind::Hold { outline: self.outlines.add(&look.paths), paint: paint_of(look) }
     }
 
     /// The leaf of open span `s` has look `l` at recorded step `f`.
@@ -927,11 +927,11 @@ impl Recording {
         let timing = course.expect("the keys have places").timing;
         let kind = match keys.pop() {
             Some(only) if keys.is_empty() => {
-                Kind::Hold { outline: only.outline, paint: only.paint }
+                SegmentKind::Hold { outline: only.outline, paint: only.paint }
             }
             last => {
                 keys.extend(last);
-                Kind::Keys { keys, timing }
+                SegmentKind::Keys { keys, timing }
             }
         };
         span.put(start, kind);
@@ -988,7 +988,7 @@ impl Recording {
 
     /// The part of a declared leaf in span `s` from recorded frame `start` ends before frame
     /// `f` (or where the span ended): the span keeps it, unless it has no frame.
-    fn end_part(&mut self, s: usize, start: usize, f: usize, kind: Kind) {
+    fn end_part(&mut self, s: usize, start: usize, f: usize, kind: SegmentKind) {
         let span = &mut self.spans[s];
         let f = if self.open.get(&span.leaf) == Some(&s) { f } else { f.min(span.end) };
         if f > start {

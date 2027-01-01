@@ -23,11 +23,11 @@
 //! The reader decodes each tensor to `f32` at load. [`weight_file`] writes a file with all
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
-use crate::Error;
+use crate::EngineError;
 use crate::config::{self, Parts, Settings};
 use crate::flow;
 use crate::meaning::{self, Table, Vocabulary};
-use crate::rate::Rate;
+use crate::rate::SampleRate;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
 use aula_kernels::transformer::Shape;
@@ -86,7 +86,7 @@ pub(crate) fn tensor_list(
     voices: usize,
     head_blocks: usize,
     parts: Parts,
-    rate: Rate,
+    rate: SampleRate,
     table: Table,
 ) -> Vec<(String, Vec<usize>)> {
     // Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
@@ -152,15 +152,17 @@ pub(crate) fn tensor_list(
     list
 }
 
-fn bad(message: impl Into<String>) -> Error {
-    Error::new(format!("bad weight file: {}", message.into()))
+fn bad(message: impl Into<String>) -> EngineError {
+    EngineError::new(format!("bad weight file: {}", message.into()))
 }
 
 impl Weights {
     /// Reads and checks a weight file.
-    pub fn read(file: &[u8]) -> Result<Weights, Error> {
+    pub fn read(file: &[u8]) -> Result<Weights, EngineError> {
         if file.len() < 4 || &file[..4] != b"AVW2" {
-            return Err(Error::new("not an engine weight file (it does not start with \"AVW2\")"));
+            return Err(EngineError::new(
+                "not an engine weight file (it does not start with \"AVW2\")",
+            ));
         }
         let length =
             file.get(4..8).ok_or_else(|| bad("the file is truncated in the header length"))?;
@@ -178,7 +180,7 @@ impl Weights {
             other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
         }
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
-        let count = |key: &str, limit: usize| -> Result<usize, Error> {
+        let count = |key: &str, limit: usize| -> Result<usize, EngineError> {
             match config.get(key).and_then(safetensors::count) {
                 Some(n) if (1..=limit).contains(&n) => Ok(n),
                 _ => {
@@ -292,7 +294,7 @@ enum Dtype {
 
 /// The `f32` values of the `bytes` of a tensor of `dtype` with `channels` output channels. The
 /// length of `bytes` is that of the tensor.
-fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error> {
+fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, EngineError> {
     Ok(match dtype {
         Dtype::F32 => aula_kernels::decode_f32_le(bytes).map_err(bad)?,
         Dtype::F16 => aula_kernels::decode_f16_le(bytes),
@@ -313,8 +315,8 @@ fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error
 /// every machine: the callers pin its SHA-256. The tensors go in the order of the engine's tensor list, in
 /// the engine's layouts; the vowel table, a buffer of the model and not a parameter, comes from
 /// `config`. The header has `student_config` with no spaces, and the keys in the order of the alphabet.
-pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
-    let raw = |m: String| Error::new(m);
+pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, EngineError> {
+    let raw = |m: String| EngineError::new(m);
     let config: Value =
         serde_json::from_slice(config).map_err(|e| raw(format!("config.json is not JSON: {e}")))?;
     if config.get("format").and_then(Value::as_str) != Some("aula-voice-raw")
@@ -367,7 +369,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let rate = Rate::of(settings)?;
+    let rate = SampleRate::of(settings)?;
     // PyTorch has the inputs of a linear layer after its outputs.
     let levels = shape_of("head.level_in.weight").map_or(0, |shape| at(shape, 1));
     let parts = Parts::of(settings, levels)?;
@@ -508,10 +510,10 @@ pub(crate) fn synthetic_weight_file_of(
         s as f64 / 4_294_967_296.0 - 0.5
     };
     let settings_json: Value = serde_json::from_str(settings).unwrap();
-    let rate = Rate::of(&settings_json).unwrap();
+    let rate = SampleRate::of(&settings_json).unwrap();
     let levels = match rate {
-        Rate::Khz24 => 35,
-        Rate::Khz48 => 43,
+        SampleRate::Khz24 => 35,
+        SampleRate::Khz48 => 43,
     };
     let parts = Parts::of(&settings_json, levels).unwrap();
     let table = Table { pieces: SYNTHETIC_VOCABULARY.lines().count(), width };

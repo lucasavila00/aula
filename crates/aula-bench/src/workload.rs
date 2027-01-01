@@ -19,7 +19,7 @@ use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, FrameSink, Play};
 use aula_timing::SayPart;
 use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{NarrationCue, Word};
 
 /// Audio samples a second of the workload's narration.
 const RATE: f64 = 24000.0;
@@ -43,7 +43,7 @@ const SENTENCES: [&str; 3] = [
 /// spoken seconds stretched by `stretch`.
 fn narration(paragraphs: usize, stretch: f64) -> Narration {
     let sample = |seconds: f64| (seconds * stretch * RATE) as i64;
-    let heading = Cue {
+    let heading = NarrationCue {
         sentences: vec![],
         text: "A request reaches the server.".into(),
         spoken: None,
@@ -61,7 +61,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
             .map(|(k, w)| Word { text: w.into(), start: sample(at + 0.3 + k as f64 * WORD) })
             .collect();
         let end = at + 0.3 + words.len() as f64 * WORD;
-        cues.push(Cue {
+        cues.push(NarrationCue {
             sentences: vec![],
             text,
             spoken: None,

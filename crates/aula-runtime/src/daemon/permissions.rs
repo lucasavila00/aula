@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::{fs, iter};
 
 use crate::command::CommandName;
-use crate::daemon::contract::Run;
+use crate::daemon::contract::CommandRun;
 use crate::hosted::cdn_files;
 use crate::{Env, Files, Folders, MayFetch};
 
@@ -56,7 +56,7 @@ impl Permissions {
     }
 }
 
-impl Run {
+impl CommandRun {
     /// This command in the sandbox. The code gets nothing else of the person: no environment variable, no certificate, and in
     /// place of the folder of the temporary files the new folder `temp`. A folder that `Permissions` opens has its real path, and
     /// it is made when it is not there. The daemon that runs the command gives it only the `Permissions`.
@@ -114,7 +114,7 @@ mod tests {
         symlink("home", root.join("link")).unwrap();
         let text = |path: &str| root.join(path).to_string_lossy().into_owned();
         let command = Command::new(CommandName::BuildCloud);
-        let run = Run {
+        let run = CommandRun {
             command: Command { positional: vec![text("link/out")], ..command.clone() },
             args: vec!["build-cloud".to_owned()],
             env: Env {
@@ -133,7 +133,7 @@ mod tests {
             speech_requests_at_once: NonZeroU32::MIN,
         };
         let sandboxed = run.clone().in_sandbox(&root.join("tmp/aula-1")).unwrap();
-        let expected = Run {
+        let expected = CommandRun {
             command: Command { positional: vec![text("home/out")], ..command },
             env: Env {
                 temp: text("tmp/aula-1"),
@@ -147,7 +147,7 @@ mod tests {
         };
         assert_eq!(sandboxed, expected);
 
-        let Run { env, command, .. } = sandboxed;
+        let CommandRun { env, command, .. } = sandboxed;
         let out = PathBuf::from(&command.positional[0]);
         let code = Permissions::files(&env).unwrap();
         let own = Permissions::own_files(&env, Some(&out)).unwrap();

@@ -24,7 +24,7 @@
 //!
 //! **Segments.** A segment draws its layer after its time `from`, up to the `from` of the next
 //! one (the first one also before its `from`). Its kind says what it stores, and what the sampler
-//! computes ([`Kind`]):
+//! computes ([`SegmentKind`]):
 //!
 //! - `hold`: one outline and one paint;
 //! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
@@ -69,7 +69,7 @@ use crate::record::{Bez, Look, Recording, Span, bez_paths, cap, join, px};
 /// One path of an outline, in pixels: the start point, then three points (two handles and the
 /// end) for each cubic. A closed path ends with the cubic back to its start.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Path {
+pub struct OutlinePath {
     /// Whether the path is closed.
     pub closed: bool,
     /// The start, then the handles and the end of each cubic.
@@ -77,7 +77,7 @@ pub struct Path {
 }
 
 /// The paths of a shape: a fill fills them all with the non-zero rule, and a stroke strokes each.
-pub type Outline = Vec<Path>;
+pub type Outline = Vec<OutlinePath>;
 
 /// An outline of the pool ([`Scene::outlines`]), and the place of its first point: the outline
 /// is relative to its first point.
@@ -123,7 +123,7 @@ pub(crate) const RATE_LOOP: u32 = 1 << 30;
 /// The place of an outline of a `transform` segment at one end: the points of the frame are
 /// `turn(angle about centre) · (scale × point + position)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Place {
+pub struct OutlinePlace {
     /// The offset, in pixels.
     pub position: [f32; 2],
     /// The scale on each axis.
@@ -135,7 +135,7 @@ pub struct Place {
 
 /// What a segment stores ([the module](self)).
 #[derive(Clone, Debug, PartialEq)]
-pub enum Kind {
+pub enum SegmentKind {
     /// One outline and one paint.
     Hold {
         /// The outline.
@@ -150,7 +150,7 @@ pub enum Kind {
         /// The centre of the turn, in pixels.
         centre: [f32; 2],
         /// The place at `u` = 0 and at `u` = 1.
-        ends: [Place; 2],
+        ends: [OutlinePlace; 2],
         /// The paint at `u` = 0 and at `u` = 1 (the stroke width in the pixels of the frame).
         paint: [Paint; 2],
         /// Its progress.
@@ -227,30 +227,34 @@ pub struct ShapeKey {
     pub paint: Paint,
 }
 
-impl Kind {
+impl SegmentKind {
     /// The outlines that it names in the pool, to change.
     pub(crate) fn outlines_mut(&mut self) -> Vec<&mut u32> {
         match self {
-            Kind::Hold { outline, .. }
-            | Kind::Partial { outline, .. }
-            | Kind::BorderFill { outline, .. } => vec![&mut outline.outline],
-            Kind::Transform { outline, .. } => vec![outline],
-            Kind::Morph { ends, .. } => ends.iter_mut().map(|p| &mut p.outline).collect(),
-            Kind::Along { outline, route, .. } => vec![&mut outline.outline, &mut route.outline],
-            Kind::Keys { keys, .. } => keys.iter_mut().map(|k| &mut k.outline.outline).collect(),
+            SegmentKind::Hold { outline, .. }
+            | SegmentKind::Partial { outline, .. }
+            | SegmentKind::BorderFill { outline, .. } => vec![&mut outline.outline],
+            SegmentKind::Transform { outline, .. } => vec![outline],
+            SegmentKind::Morph { ends, .. } => ends.iter_mut().map(|p| &mut p.outline).collect(),
+            SegmentKind::Along { outline, route, .. } => {
+                vec![&mut outline.outline, &mut route.outline]
+            }
+            SegmentKind::Keys { keys, .. } => {
+                keys.iter_mut().map(|k| &mut k.outline.outline).collect()
+            }
         }
     }
 
     /// Its progress, to change; none for a hold.
     pub(crate) fn timing_mut(&mut self) -> Option<&mut Timing> {
         match self {
-            Kind::Hold { .. } => None,
-            Kind::Transform { timing, .. }
-            | Kind::Morph { timing, .. }
-            | Kind::Partial { timing, .. }
-            | Kind::BorderFill { timing, .. }
-            | Kind::Along { timing, .. }
-            | Kind::Keys { timing, .. } => Some(timing),
+            SegmentKind::Hold { .. } => None,
+            SegmentKind::Transform { timing, .. }
+            | SegmentKind::Morph { timing, .. }
+            | SegmentKind::Partial { timing, .. }
+            | SegmentKind::BorderFill { timing, .. }
+            | SegmentKind::Along { timing, .. }
+            | SegmentKind::Keys { timing, .. } => Some(timing),
         }
     }
 }
@@ -262,7 +266,7 @@ pub struct Segment {
     /// also before it).
     pub from: f64,
     /// What it stores.
-    pub kind: Kind,
+    pub kind: SegmentKind,
 }
 
 /// A shape layer: its segments, and the ends and joins of its stroke.
@@ -630,7 +634,7 @@ impl Outlines {
                 .map(|k| [f32::from_bits(w[i + 2 * k]), f32::from_bits(w[i + 2 * k + 1])])
                 .collect();
             i += 2 * points;
-            out.push(Path { closed, points: pts });
+            out.push(OutlinePath { closed, points: pts });
         }
         out
     }
@@ -700,7 +704,7 @@ impl Recording {
     }
 
     /// The segment of a declared leaf, and its look at `u` = 0.
-    pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (Kind, Look) {
+    pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (SegmentKind, Look) {
         let timing = Timing { clock: seg.clock, a: seg.a, b: seg.b, rate: self.rate_id(&seg.rate) };
         let (kind, mut look) = match &seg.kind {
             DeclaredKind::Morph { start, end, from, to, arc } => {
@@ -717,18 +721,18 @@ impl Recording {
                     .filter(|m| !stroked || ((m[0] - m[1]).abs() < 1e-6 && m[0] > 1e-3));
                 let kind = match moved {
                     Some(m) if m == [1.0, 1.0, 0.0, 0.0] && paint[0] == paint[1] => {
-                        Kind::Hold { outline: self.outlines.add(&a), paint: paint[0] }
+                        SegmentKind::Hold { outline: self.outlines.add(&a), paint: paint[0] }
                     }
                     Some(m) => {
                         let placed = self.outlines.add(&a);
                         let at = placed.at.map(f64::from);
                         let end = [m[0] * at[0] + m[2], m[1] * at[1] + m[3]];
-                        Kind::Transform {
+                        SegmentKind::Transform {
                             outline: placed.outline,
                             centre: [0.0, 0.0],
                             ends: [
-                                Place { position: placed.at, scale: [1.0, 1.0], angle: 0.0 },
-                                Place {
+                                OutlinePlace { position: placed.at, scale: [1.0, 1.0], angle: 0.0 },
+                                OutlinePlace {
                                     position: end.map(|x| x as f32),
                                     scale: [m[0] as f32, m[1] as f32],
                                     angle: 0.0,
@@ -738,7 +742,7 @@ impl Recording {
                             timing,
                         }
                     }
-                    None => Kind::Morph {
+                    None => SegmentKind::Morph {
                         ends: [self.outlines.add(&a), self.outlines.add(&b)],
                         // The frame has y up and the pixels y down: an arc turns the other way.
                         arc: -*arc as f32,
@@ -753,12 +757,12 @@ impl Recording {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 let placed = self.outlines.add(&a);
-                let start = Place { position: placed.at, scale: [1.0, 1.0], angle: 0.0 };
-                let kind = Kind::Transform {
+                let start = OutlinePlace { position: placed.at, scale: [1.0, 1.0], angle: 0.0 };
+                let kind = SegmentKind::Transform {
                     outline: placed.outline,
                     centre: px(*about).map(|x| x as f32),
                     // The frame has y up and the pixels y down: a turn goes the other way.
-                    ends: [start, Place { angle: -*angle as f32, ..start }],
+                    ends: [start, OutlinePlace { angle: -*angle as f32, ..start }],
                     paint: [style_paint(style); 2],
                     timing,
                 };
@@ -767,7 +771,7 @@ impl Recording {
             DeclaredKind::Partial { path, style, window } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
-                let kind = Kind::Partial {
+                let kind = SegmentKind::Partial {
                     outline: self.outlines.add(&a),
                     window: *window,
                     paint: style_paint(style),
@@ -778,7 +782,7 @@ impl Recording {
             DeclaredKind::BorderFill { path, border, fill } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
-                let kind = Kind::BorderFill {
+                let kind = SegmentKind::BorderFill {
                     outline: self.outlines.add(&a),
                     paint: [style_paint(border), style_paint(fill)],
                     timing,
@@ -789,7 +793,7 @@ impl Recording {
                 let (mut a, mut r) = (Vec::new(), Vec::new());
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 bez_paths(&route.subpaths, &mut self.pool, &mut r);
-                let kind = Kind::Along {
+                let kind = SegmentKind::Along {
                     outline: self.outlines.add(&a),
                     route: self.outlines.add(&r),
                     centre: px(*centre).map(|x| x as f32),
@@ -941,28 +945,30 @@ impl Recording {
     }
 
     /// The way of a view in a part of its span: the parts of a leaf have its corners.
-    fn view_kind(&self, kind: &Kind) -> ViewKind {
+    fn view_kind(&self, kind: &SegmentKind) -> ViewKind {
         let view = |outline: &Placed| {
             let at = outline.at;
             self.view(outline.outline, |p| [p[0] + at[0], p[1] + at[1]])
         };
         match kind {
-            Kind::Hold { outline, .. } => ViewKind::Hold(view(outline)),
-            Kind::Transform { outline, ends, timing, .. } => {
-                let ends = ends.map(|Place { position, scale, .. }| {
+            SegmentKind::Hold { outline, .. } => ViewKind::Hold(view(outline)),
+            SegmentKind::Transform { outline, ends, timing, .. } => {
+                let ends = ends.map(|OutlinePlace { position, scale, .. }| {
                     self.view(*outline, |p| [0, 1].map(|k| scale[k] * p[k] + position[k]))
                 });
                 ViewKind::Move { ends, timing: *timing }
             }
-            Kind::Morph { ends, timing, .. } => {
+            SegmentKind::Morph { ends, timing, .. } => {
                 ViewKind::Move { ends: [view(&ends[0]), view(&ends[1])], timing: *timing }
             }
-            Kind::Keys { keys, timing } => {
+            SegmentKind::Keys { keys, timing } => {
                 let keys =
                     keys.iter().map(|k| ViewKey { at: k.at, view: view(&k.outline) }).collect();
                 ViewKind::Keys { keys, timing: *timing }
             }
-            Kind::Partial { .. } | Kind::BorderFill { .. } | Kind::Along { .. } => {
+            SegmentKind::Partial { .. }
+            | SegmentKind::BorderFill { .. }
+            | SegmentKind::Along { .. } => {
                 unreachable!("an animation declares only the straight moves of a view")
             }
         }

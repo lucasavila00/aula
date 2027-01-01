@@ -10,7 +10,7 @@ use std::fmt;
 
 use aula_cloud_contract::{
     ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, Issue, IssueAnswer, IssueAt,
-    IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, Page, VideoParagraph,
+    IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, PageOf, VideoParagraph,
 };
 use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::NO_DRAFT;
@@ -208,7 +208,7 @@ pub struct IssueList {
     /// The number of the open ones, and of the closed ones.
     pub open: usize,
     pub closed: usize,
-    pub page: Page<ListedIssue>,
+    pub page: PageOf<ListedIssue>,
 }
 
 /// A query of [`Listed`]: what it reads, then the issues of the list, then its end. The words are in the texts of a row of
@@ -511,7 +511,7 @@ impl Server {
         &self,
         of: &Listed<'_>,
         view: IssueView,
-        page: &Page<()>,
+        page: &PageOf<()>,
     ) -> Result<Vec<ListedRow>, Failure> {
         let rows = listed_issues!(
             r#"SELECT issues.project AS "project: ProjectId", issues.id, issues.link_id, issues.chapter, issues.number, issues.paragraph, issues.text,

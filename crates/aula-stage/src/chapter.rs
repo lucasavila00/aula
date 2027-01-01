@@ -95,7 +95,7 @@ use aula_mobject::{Anim, Color, Mob, Stage};
 use crate::ambient_motion::AmbientMotion;
 use crate::facts::StageFacts;
 use crate::timeline::wait_sample;
-use aula_timing::narration::{Cue, Narration, sample_at};
+use aula_timing::narration::{Narration, NarrationCue, sample_at};
 use aula_timing::pace::Pace;
 use aula_timing::{
     ChapterText, Clock, Embed, EmbedKind, FPS, Move, ParagraphText, Say, SayPart, has_inline_form,
@@ -428,7 +428,7 @@ pub struct TimedMove {
 /// One paragraph on the narrator's clock (the render pass).
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct TimedParagraph {
-    /// The words that the narrator spoke ([`Cue::spoken`]), or none in an estimate.
+    /// The words that the narrator spoke ([`NarrationCue::spoken`]), or none in an estimate.
     pub spoken_words: Option<usize>,
     /// The seconds of its speech: from its first word to the end of its speech.
     pub seconds: f64,
@@ -443,7 +443,7 @@ pub struct TimedParagraph {
 pub struct Chapter {
     /// The objects on screen.
     pub(crate) stage: Stage,
-    pub(crate) cues: Vec<Cue>,
+    pub(crate) cues: Vec<NarrationCue>,
     pub(crate) clock: Clock,
     pub(crate) chapter_frames: i64,
     /// Index of this chapter in the project.

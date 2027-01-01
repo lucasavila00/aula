@@ -3,16 +3,16 @@
 use aula_contract::WordSounds;
 use aula_diagnostic::Location;
 use aula_narration::cue::{joined, time};
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
-use aula_script::narration::Kind;
+use aula_script::narration::CueKind;
 
-fn cue(place: Option<Location>) -> Cue {
-    Cue {
+fn cue(place: Option<Location>) -> ScriptCue {
+    ScriptCue {
         text: "— !".into(),
         words: vec![],
         spoken: true,
-        kind: Kind::Paragraph,
+        kind: CueKind::Paragraph,
         place,
         pause: 0.0,
         plain: vec![],
@@ -38,7 +38,7 @@ fn a_cue_has_the_words_the_text_and_the_sounds_of_each_sentence() {
     let [words, plain] =
         [["a", "[b](/bˈiː/)", "c.", "d"], ["a", "", "c.", "d"]].map(|list| list.map(String::from));
     let sounds = |word: u32, sounds: &str| WordSounds { word, sounds: sounds.into() };
-    let cue = |plain: &[String], sentences: &[u32]| Cue {
+    let cue = |plain: &[String], sentences: &[u32]| ScriptCue {
         words: words.to_vec(),
         plain: plain.to_vec(),
         ipa: vec![sounds(2, "sˈiː"), sounds(3, "dˈiː")],

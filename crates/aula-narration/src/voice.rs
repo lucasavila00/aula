@@ -10,7 +10,7 @@
 //! 1. It gets `g2p_file` and `weight_file` of the language, and puts them in the asset cache.
 //! 2. It keeps one `Models`. The first sentence reads a model, and all the sentences of the process use the same weights. Each
 //!    sentence that runs at the same time as another one has a work space of its own.
-//! 3. It calls `Voice::read` for each part of a text and `Voice::speech` for each sentence, with `SENTENCE_MEMORY` of free memory.
+//! 3. It calls `LiveVoice::read` for each part of a text and `LiveVoice::speech` for each sentence, with `SENTENCE_MEMORY` of free memory.
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -24,7 +24,7 @@ use aula_diagnostic::Diagnostic;
 use cached_dag::{LockFiles, kept_file};
 
 use crate::models::{TextModel, VoiceModel, failed, g2p_file, weight_file};
-use crate::script::{Part, SpokenSentence, VideoText};
+use crate::script::{ChapterScript, SpokenSentence, VideoText};
 use crate::speech::{Frames, MeasuredSentence, ModelInput, SentenceSpeech, SentenceTime, predict};
 use crate::stored::{self, SpeechKey};
 
@@ -136,7 +136,7 @@ impl Models {
 }
 
 /// The live voice of a language, for a thread.
-pub struct Voice {
+pub struct LiveVoice {
     /// The language.
     pub language: NarrationLanguage,
     /// The paths of the model files of the G2P and of the voice in the asset cache.
@@ -149,7 +149,7 @@ pub struct Voice {
     files: Arc<dyn LockFiles>,
 }
 
-impl Voice {
+impl LiveVoice {
     /// That of `language`, whose model files are in the asset cache `cache`. `files` reaches this folder.
     #[must_use]
     pub fn new(
@@ -180,7 +180,7 @@ impl Voice {
     /// # Errors
     ///
     /// The G2P cannot be read. A problem of the text is in the part.
-    pub fn read(&self, text: &VideoText, part: usize) -> Result<Part, Diagnostic> {
+    pub fn read(&self, text: &VideoText, part: usize) -> Result<ChapterScript, Diagnostic> {
         self.reads(|model| Ok(text.read(part, &mut model.reader())))
     }
 

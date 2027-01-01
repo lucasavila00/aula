@@ -514,7 +514,7 @@ fn second(sample: usize) -> f64 {
 mod tests {
     use super::*;
     use crate::loader::Request;
-    use aula_sound::mix::{Part, join};
+    use aula_sound::mix::{ChapterAudio, join};
     use aula_sound::opus::encode;
     use aula_sound::stretch::stretch;
 
@@ -542,8 +542,9 @@ mod tests {
         };
         let files: Vec<Vec<f32>> = files.iter().zip(chapters).map(decode).collect();
         let parts = files.iter().zip(chapters);
-        let parts: Vec<Part> =
-            parts.map(|(samples, chapter)| Part { samples, length: chapter.samples }).collect();
+        let parts: Vec<ChapterAudio> = parts
+            .map(|(samples, chapter)| ChapterAudio { samples, length: chapter.samples })
+            .collect();
         let mut sound = join(&parts);
         if f64::from(rate) != SAMPLE_RATE {
             let resampler = Resampler::new(SAMPLE_RATE as u32, rate).unwrap();

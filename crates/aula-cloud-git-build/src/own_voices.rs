@@ -24,8 +24,8 @@ use aula_narration::models::{g2p_file, weight_file};
 use aula_narration::script::{SpokenSentence, one_sentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
-use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
-use cached_dag::{Disk, Error, LockFiles, Node, Queue, Runner, machine};
+use aula_narration::voice::{LiveVoice, Models, SENTENCE_MEMORY};
+use cached_dag::{Disk, LockFiles, Node, NodeError, Queue, Runner, machine};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use reqwest::Client;
@@ -79,20 +79,20 @@ pub enum Failed {
     Stopped,
 }
 
-impl From<Error> for Failed {
-    fn from(error: Error) -> Self {
+impl From<NodeError> for Failed {
+    fn from(error: NodeError) -> Self {
         Self::Broken(match error {
-            Error::TooLarge(large) => format!("no memory for {}", large.what),
+            NodeError::TooLarge(large) => format!("no memory for {}", large.what),
             // The panic is in the log.
-            Error::Panic(_) => "a defect of aula: a sentence panicked".to_owned(),
-            Error::File(why) => why,
+            NodeError::Panic(_) => "a defect of aula: a sentence panicked".to_owned(),
+            NodeError::File(why) => why,
         })
     }
 }
 
 /// A sentence to speak: the one node of the graph.
 struct Sentence {
-    voice: Voice,
+    voice: LiveVoice,
     sentence: SpokenSentence,
 }
 
@@ -155,7 +155,7 @@ impl OwnVoices {
             http: install.http.clone(),
             app: install.app.origin().ascii_serialization(),
             cache: install.cache.clone(),
-            runner: Runner::new(&queue, 0, Arc::new(Disk), Arc::clone(&models)),
+            runner: Runner::new(&queue, 0, Arc::new(Disk::default()), Arc::clone(&models)),
             models,
             coming: Mutex::default(),
             stopping,
@@ -177,8 +177,8 @@ impl OwnVoices {
     ) -> Spoken {
         let sentence = one_sentence(text, ipa, language);
         let sentence = sentence.map_err(Failed::Refused)?;
-        let (models, files) = (Arc::clone(&self.models), Arc::new(Disk));
-        let voice = Voice::new(language, self.cache.clone(), models, files);
+        let (models, files) = (Arc::clone(&self.models), Arc::new(Disk::default()));
+        let voice = LiveVoice::new(language, self.cache.clone(), models, files);
         let file = voice.speech_file(&sentence);
         let task = || {
             let coming = Coming { voices: Arc::clone(self), file: file.clone() };
@@ -211,7 +211,7 @@ impl OwnVoices {
 
     /// Puts the model file `file` in the asset cache when it is not there.
     async fn get(&self, file: HostedFile) -> Result<(), Failed> {
-        let files: Arc<dyn LockFiles> = Arc::new(Disk);
+        let files: Arc<dyn LockFiles> = Arc::new(Disk::default());
         let started = Download::start(&files, &self.cache, &file, |path| File::open(path));
         let Some(mut download) = started.await.map_err(Failed::Broken)? else { return Ok(()) };
         let url = file.url();

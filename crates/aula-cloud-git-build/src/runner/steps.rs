@@ -123,11 +123,11 @@ impl From<io::Error> for BuildFailure {
 }
 
 /// A kept file that cannot be read, locked or written is an error of the system too.
-impl From<cached_dag::Error> for BuildFailure {
-    fn from(error: cached_dag::Error) -> Self {
+impl From<cached_dag::NodeError> for BuildFailure {
+    fn from(error: cached_dag::NodeError) -> Self {
         match error {
-            cached_dag::Error::File(error) => Self::stopped(error),
-            cached_dag::Error::TooLarge(_) | cached_dag::Error::Panic(_) => {
+            cached_dag::NodeError::File(error) => Self::stopped(error),
+            cached_dag::NodeError::TooLarge(_) | cached_dag::NodeError::Panic(_) => {
                 unreachable!("the build runner has no nodes")
             }
         }

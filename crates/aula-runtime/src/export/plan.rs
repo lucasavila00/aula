@@ -1,11 +1,11 @@
 //! The plan of an export: its files, and the arguments of each ffmpeg.
 
 use super::srt::{for_ffmpeg, srt};
-use crate::command::Captions;
+use crate::command::ExportCaptions;
 use aula_caption::CaptionedVideo;
 use aula_contract::{NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::Diagnostic;
-use aula_timing::timeline::{Video, VideoChapter};
+use aula_timing::timeline::{VideoChapter, VideoTimeline};
 use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
 
@@ -87,7 +87,7 @@ pub struct ExportOptions<'a> {
     /// The names of the chapters.
     pub chapters: &'a [String],
     /// `--captions`: a track when none.
-    pub captions: Option<Captions>,
+    pub captions: Option<ExportCaptions>,
     /// The size and the colours of the captions.
     pub theme: ThemeCaptions,
     /// The notice of the video.
@@ -266,7 +266,7 @@ pub fn sound_args(wav: &str, clips: &[HeardClip], folder: &str, out: &str) -> Ve
 
 /// The clips of `video` that can have sound, in order.
 #[must_use]
-pub fn heard_clips(video: &Video) -> Vec<HeardClip> {
+pub fn heard_clips(video: &VideoTimeline) -> Vec<HeardClip> {
     let clips = video.chapters.iter().flat_map(|chapter| &chapter.clips);
     let heard = clips.map(|clip| HeardClip {
         file: clip.path.clone(),
@@ -312,9 +312,9 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     let CaptionedVideo { video, captions: blocks, outlines } = all;
     let theme = options.theme;
     let language = subtitle_language(options.language);
-    let captions_mode = options.captions.unwrap_or(Captions::Track);
-    let burn = captions_mode == Captions::Picture;
-    let track = captions_mode == Captions::Track;
+    let captions_mode = options.captions.unwrap_or(ExportCaptions::Track);
+    let burn = captions_mode == ExportCaptions::Picture;
+    let track = captions_mode == ExportCaptions::Track;
     let work = |file: &str| format!("{}/{file}", options.work);
     let chapters: Vec<(String, ExportChapter)> = options
         .chapters
@@ -362,7 +362,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     );
     let text = srt(blocks.iter().flatten());
     let captions = (work("captions.srt"), for_ffmpeg(&text));
-    let own_file = (captions_mode == Captions::Srt).then(|| {
+    let own_file = (captions_mode == ExportCaptions::Srt).then(|| {
         (format!("{}.srt", options.out.strip_suffix(".mp4").unwrap_or(options.out)), text)
     });
 
@@ -423,7 +423,7 @@ mod tests {
 
     /// The arguments of the video of the last chapter of `video`.
     fn args(video: &CaptionedVideo) -> String {
-        let steps = plan(video, Some(Captions::Track));
+        let steps = plan(video, Some(ExportCaptions::Track));
         let (file, chapter) = steps.chapters.last().unwrap();
         chapter_args(chapter, VideoFormat::new(Some(720), None), "/s", file).join(" ")
     }
@@ -451,7 +451,7 @@ mod tests {
         assert!(ffmpeg.contains("-i /s/clip.mp4 "), "{ffmpeg}");
         assert!(ffmpeg.contains("enable='between(n,30,59)'"), "{ffmpeg}");
         assert!(ffmpeg.ends_with(CODEC), "{ffmpeg}");
-        let last = plan(&video, Some(Captions::Track)).ffmpeg.join(" ");
+        let last = plan(&video, Some(ExportCaptions::Track)).ffmpeg.join(" ");
         assert!(last.contains("-c:v copy -c:a copy"), "{last}");
 
         let clips = heard_clips(&video.video);
@@ -486,7 +486,7 @@ mod tests {
             clips,
         };
         CaptionedVideo {
-            video: Video {
+            video: VideoTimeline {
                 clock: Clock { rate: 48000.0, fps: 60.0 },
                 end: time(4.0),
                 chapters: vec![chapter(0.0, Vec::new()), chapter(2.0, clips)],
@@ -497,7 +497,7 @@ mod tests {
     }
 
     /// The plan of `video` with `--captions <captions>`. The captions are off in the theme.
-    fn plan(video: &CaptionedVideo, captions: Option<Captions>) -> ExportPlan {
+    fn plan(video: &CaptionedVideo, captions: Option<ExportCaptions>) -> ExportPlan {
         let (size, colors) = (CaptionSize::Medium, CaptionColors::WhiteOnDark);
         let options = ExportOptions {
             work: "/w",
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn captions_in_the_picture_are_draw_commands() {
-        let steps = plan(&video(vec![]), Some(Captions::Picture));
+        let steps = plan(&video(vec![]), Some(ExportCaptions::Picture));
         let captions = &steps.chapters[0].1.captions;
         assert_eq!(captions.len(), 1);
         assert_eq!((captions[0].from, captions[0].to), (0, 90));

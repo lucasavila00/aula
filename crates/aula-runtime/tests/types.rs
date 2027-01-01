@@ -15,7 +15,8 @@ use crate::seen::Seen;
 use crate::support::TestHost;
 use crate::{steps, stop, support};
 use aula_runtime::command::CommandName;
-use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, ReadSeek, RunError, RunStop};
+use aula_runtime::{FileKind, Files, Folders, Kept, Program, ReadSeek, RunError, RunStop};
+use cached_dag::Disk;
 
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
@@ -494,13 +495,13 @@ impl Files for Memory {
         assert!(first || name == "aula.json", "a second read of {name}");
         Ok(text.clone().into_bytes())
     }
-    fn list(&self, _: &Path) -> io::Result<Vec<(String, Kind)>> {
+    fn list(&self, _: &Path) -> io::Result<Vec<(String, FileKind)>> {
         unused()
     }
-    fn stat(&self, path: &Path, _: bool) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, _: bool) -> io::Result<(FileKind, u64)> {
         match self.files.get(path) {
-            Some(text) => Ok((Kind::File, text.len() as u64)),
-            None if self.folders.contains(path) => Ok((Kind::Folder, 0)),
+            Some(text) => Ok((FileKind::File, text.len() as u64)),
+            None if self.folders.contains(path) => Ok((FileKind::Folder, 0)),
             None => Err(io::ErrorKind::NotFound.into()),
         }
     }

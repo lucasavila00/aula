@@ -10,7 +10,7 @@ use std::{fs, io};
 
 use aula_cloud_rules::drafts::{is_behind, is_draft};
 use aula_cloud_rules::git::{
-    CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed,
+    CodeEntryKind, Commit, CommitId, FolderEntry, RepositoryId, Signature, Squashed,
 };
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
@@ -236,7 +236,7 @@ impl Repository {
     }
 
     /// The entries of the folder `id`, in the order of git. The id of a commit gives its root folder.
-    pub fn tree(&self, id: &str) -> io::Result<Option<Vec<Entry>>> {
+    pub fn tree(&self, id: &str) -> io::Result<Option<Vec<FolderEntry>>> {
         let data = match self.object(id)? {
             Some((Kind::Tree, data)) => data,
             Some((Kind::Commit, _)) => {
@@ -255,7 +255,7 @@ impl Repository {
                 EntryKind::Link => CodeEntryKind::Symlink,
                 EntryKind::Commit => CodeEntryKind::Gitlink,
             };
-            Entry { name: entry.filename.to_string(), id: entry.oid.to_string(), kind }
+            FolderEntry { name: entry.filename.to_string(), id: entry.oid.to_string(), kind }
         });
         Ok(Some(entries.collect()))
     }

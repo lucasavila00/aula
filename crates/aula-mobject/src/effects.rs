@@ -240,7 +240,7 @@ fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
 
 /// The shape of [`circumscribe`] (Manim's `shape` argument).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Frame {
+pub enum CircumscribeFrame {
     /// A `SurroundingRectangle`.
     Rectangle,
     /// A circle through the corners of the bounding box, `buff` outside.
@@ -251,7 +251,7 @@ pub enum Frame {
 #[derive(Clone, Copy, Debug)]
 pub struct CircumscribeOpts {
     /// The shape around the object.
-    pub shape: Frame,
+    pub shape: CircumscribeFrame,
     /// Fade the shape in (else it is drawn).
     pub fade_in: bool,
     /// Fade the shape out (else it is undrawn).
@@ -272,10 +272,10 @@ pub struct CircumscribeOpts {
 /// and fades out or is undrawn in the second half.
 pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
     let frame = match o.shape {
-        Frame::Rectangle => {
+        CircumscribeFrame::Rectangle => {
             surrounding_rectangle(std::slice::from_ref(mob), o.color, [o.buff; 2], 0.0)
         }
-        Frame::Circle => {
+        CircumscribeFrame::Circle => {
             let radius = mob.width().hypot(mob.height()) / 2.0 + o.buff;
             circle(radius).move_to(mob.get_center())
         }
@@ -801,7 +801,7 @@ mod tests {
     fn circumscribe_leaves_nothing_on_the_stage() {
         let r = rectangle(2.0, 1.0);
         for (fade_in, fade_out) in [(false, false), (true, false), (false, true), (true, true)] {
-            for shape in [Frame::Rectangle, Frame::Circle] {
+            for shape in [CircumscribeFrame::Rectangle, CircumscribeFrame::Circle] {
                 let mut stage = Stage::default();
                 stage.add(&r);
                 let o = CircumscribeOpts {
@@ -826,7 +826,7 @@ mod tests {
         let r = rectangle(3.0, 4.0);
         let mut stage = Stage::default();
         let o = CircumscribeOpts {
-            shape: Frame::Circle,
+            shape: CircumscribeFrame::Circle,
             fade_in: false,
             fade_out: false,
             time_width: 0.3,

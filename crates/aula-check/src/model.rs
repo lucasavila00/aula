@@ -6,7 +6,7 @@ use std::slice;
 
 use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::Cue;
+use aula_narration::script::ScriptCue;
 use aula_narration::unclear::UnclearWord;
 use aula_timing::pace::Pace;
 use aula_timing::timeline::{self, ChapterTimeline};
@@ -108,7 +108,7 @@ fn chapter_seconds(drawn: &ChapterTimeline) -> f64 {
 }
 
 /// The timeline of the whole video on the clock of the player and of `aula export`. None for a check of some chapters, or when one of them is not timed.
-fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline::Video> {
+fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline::VideoTimeline> {
     if o.scope.is_some() {
         return None;
     }
@@ -142,7 +142,7 @@ impl Notes {
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case.
 pub(crate) fn word_notes(
-    script: &[Vec<Cue>],
+    script: &[Vec<ScriptCue>],
     scope: Option<&[u32]>,
     unclear: &[Vec<Vec<UnclearWord>>],
 ) -> Vec<WordNote> {
@@ -221,7 +221,7 @@ fn paragraphs_of(items: &[TimelineEntry]) -> Vec<u32> {
 }
 
 /// Whether the narrator speaks the card of chapter `chapter` of `script`, its first cue.
-fn spoken_card(script: &[Vec<Cue>], chapter: u32) -> bool {
+fn spoken_card(script: &[Vec<ScriptCue>], chapter: u32) -> bool {
     script.get(chapter as usize).and_then(|cues| cues.first()).is_none_or(|card| card.spoken)
 }
 
