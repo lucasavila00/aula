@@ -57,6 +57,7 @@
 
 pub mod binary;
 pub mod hash;
+mod ids;
 mod keys;
 mod layers;
 mod looping;

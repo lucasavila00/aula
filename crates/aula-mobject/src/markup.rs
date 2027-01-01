@@ -20,16 +20,17 @@ pub struct Marked {
     pub gradients: Vec<(String, [String; 2])>,
 }
 
-/// An error in markup: what is wrong, and how to fix it.
+/// An error in markup. `message` says what is wrong, with the names of the tags that take part in
+/// it, and `hint` says what to write: the author can fix each one with no other text.
 #[derive(Debug, PartialEq)]
 pub struct MarkupError {
     /// What is wrong.
     pub message: String,
-    /// How to fix it.
-    pub hint: Option<&'static str>,
+    /// How to fix it: what to write.
+    pub hint: &'static str,
 }
 
-fn error(message: String, hint: Option<&'static str>) -> MarkupError {
+fn error(message: String, hint: &'static str) -> MarkupError {
     MarkupError { message, hint }
 }
 
@@ -85,8 +86,17 @@ fn attributes_of(tag: &str) -> &'static [&'static [&'static str]] {
     }
 }
 
+/// How to write the attributes of `tag`.
+fn written(tag: &str) -> &'static str {
+    match tag {
+        "span" => "use foreground, weight or style, for example <span foreground=\"#FF0000\">",
+        "gradient" => "write <gradient from=\"#RRGGBB\" to=\"#RRGGBB\">",
+        _ => "write the tag with no attribute, or use <span>",
+    }
+}
+
 /// The attributes `name="value"` or `name='value'` of the text of an opening `tag`, each with the first name of its
-/// group. All of the text must be attributes that the tag has.
+/// group. All of the text must be attributes that the tag has, and `<gradient>` has `from` and `to`.
 fn attributes(tag: &str, text: &str) -> Result<Vec<(&'static str, String)>, MarkupError> {
     let mut out: Vec<(&'static str, String, &str)> = vec![];
     let mut rest = text.trim_start();
@@ -94,14 +104,7 @@ fn attributes(tag: &str, text: &str) -> Result<Vec<(&'static str, String)>, Mark
         let end = rest.find(|c: char| c == '=' || c.is_whitespace()).unwrap_or(rest.len());
         let name = &rest[..end];
         let Some(group) = attributes_of(tag).iter().find(|group| group.contains(&name)) else {
-            let hint = match tag {
-                "span" => {
-                    "use foreground, weight or style, for example <span foreground=\"#FF0000\">"
-                }
-                "gradient" => "write <gradient from=\"#RRGGBB\" to=\"#RRGGBB\">",
-                _ => "write the tag with no attribute, or use <span>",
-            };
-            return Err(error(format!("<{tag}> has no attribute {name:?}"), Some(hint)));
+            return Err(error(format!("<{tag}> has no attribute {name:?}"), written(tag)));
         };
         let value = rest[end..].trim_start().strip_prefix('=').map(str::trim_start);
         let quoted = value.and_then(|value| {
@@ -109,10 +112,10 @@ fn attributes(tag: &str, text: &str) -> Result<Vec<(&'static str, String)>, Mark
             value[1..].split_once(quote)
         });
         let Some((value, after)) = quoted else {
-            let written = value.unwrap_or("").split_whitespace().next().unwrap_or("");
+            let given = value.unwrap_or("").split_whitespace().next().unwrap_or("");
             return Err(error(
-                format!("the value of {name} in <{tag}> has no quotes: {name}={written}"),
-                Some("write the value between two quotes, for example foreground=\"#FF0000\""),
+                format!("the value of {name} in <{tag}> has no quotes: {name}={given}"),
+                "write the value between two quotes, for example foreground=\"#FF0000\"",
             ));
         };
         if let Some((_, _, first)) = out.iter().find(|(one, _, _)| *one == group[0]) {
@@ -121,12 +124,22 @@ fn attributes(tag: &str, text: &str) -> Result<Vec<(&'static str, String)>, Mark
             } else {
                 format!("<{tag}> has {first} and {name}, which are two names of one attribute")
             };
-            return Err(error(message, Some("write it one time")));
+            return Err(error(message, "write it one time"));
         }
         out.push((group[0], value.to_string(), name));
         rest = after.trim_start();
     }
-    Ok(out.into_iter().map(|(group, value, _)| (group, value)).collect())
+    let out: Vec<(&'static str, String)> =
+        out.into_iter().map(|(group, value, _)| (group, value)).collect();
+    // A colour that is not there is not a colour that is wrong: the error names the attribute.
+    if tag == "gradient" {
+        for name in ["from", "to"] {
+            if attr(&out, name).is_none() {
+                return Err(error(format!("<{tag}> has no attribute {name:?}"), written(tag)));
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The value of the attribute whose group starts with `name`.
@@ -140,13 +153,13 @@ fn slant(value: &str) -> Result<String, MarkupError> {
     if matches!(name.as_str(), "NORMAL" | "ITALIC" | "OBLIQUE") {
         return Ok(name);
     }
-    Err(error(format!("the style {value:?} is not a slant"), Some("use normal, italic or oblique")))
+    Err(error(format!("the style {value:?} is not a slant"), "use normal, italic or oblique"))
 }
 
 /// A colour of markup, as written: one of Manim's hex forms.
 fn color(value: &str) -> Result<String, MarkupError> {
     channels(value, 1.0).map(|_| value.to_string()).map_err(|_| {
-        error(format!("the colour {value:?} is not a hex colour"), Some("write it as #RRGGBB"))
+        error(format!("the colour {value:?} is not a hex colour"), "write it as #RRGGBB")
     })
 }
 
@@ -170,20 +183,35 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
             if !TAGS.contains(&name.as_str()) {
                 return Err(error(
                     format!("the tag <{name}> is not available"),
-                    Some("use <b>, <i>, <span> or <gradient>"),
+                    "use <b>, <i>, <span> or <gradient>",
                 ));
             }
             if close {
                 if !attr_text.trim().is_empty() {
-                    let written = attr_text.trim();
+                    let given = attr_text.trim();
                     return Err(error(
-                        format!("</{name}> has the text {written:?}, and a closing tag has none"),
-                        Some("write the attributes in the opening tag"),
+                        format!("</{name}> has the text {given:?}, and a closing tag has none"),
+                        "write the attributes in the opening tag",
                     ));
                 }
-                let top = open.pop().filter(|t| t.tag == name);
-                let Some(top) = top else {
-                    return Err(error(format!("</{name}> closes no open <{name}>"), None));
+                let top = match open.pop() {
+                    Some(top) if top.tag == name => top,
+                    // `<name>` is open, and a tag in it is still open too.
+                    Some(top) if open.iter().any(|t| t.tag == name) => {
+                        return Err(error(
+                            format!(
+                                "</{name}> comes before </{0}>, and <{0}> is still open",
+                                top.tag
+                            ),
+                            "close the tags in the reverse order in which they opened",
+                        ));
+                    }
+                    _ => {
+                        return Err(error(
+                            format!("</{name}> closes no open <{name}>"),
+                            "write the opening tag before it, or remove the closing tag",
+                        ));
+                    }
                 };
                 let slot = slots.pop().unwrap_or(0);
                 let key = format!("[{}:{length}]", top.start);
@@ -204,7 +232,12 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                 "amp" => "&",
                 "quot" => "\"",
                 "apos" => "'",
-                _ => return Err(error(format!("unknown entity &{entity};"), None)),
+                _ => {
+                    return Err(error(
+                        format!("unknown entity &{entity};"),
+                        "use &lt; &gt; &amp; &quot; or &apos;, or write the character itself",
+                    ));
+                }
             };
             push(&mut out, chunk, &mut length);
             i = next;
@@ -220,7 +253,10 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
         i += len;
     }
     if let Some(unclosed) = open.last() {
-        return Err(error(format!("<{}> is not closed", unclosed.tag), None));
+        return Err(error(
+            format!("<{}> is not closed", unclosed.tag),
+            "write its closing tag: </b> closes <b>",
+        ));
     }
     closed.sort_by_key(|(slot, _, _)| *slot);
     for (_, tag, key) in closed {
@@ -229,8 +265,9 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
             "b" => out.weights.push((key, "BOLD".into())),
             "i" => out.slants.push((key, "ITALIC".into())),
             "gradient" => {
-                let from = color(attr(a, "from").unwrap_or(""))?;
-                let to = color(attr(a, "to").unwrap_or(""))?;
+                // `attributes` refused a gradient without one of them.
+                let both = |name| attr(a, name).expect("a gradient has `from` and `to`");
+                let (from, to) = (color(both("from"))?, color(both("to"))?);
                 out.gradients.push((key, [from, to]));
             }
             _ => {
@@ -323,7 +360,7 @@ mod tests {
         ] {
             let error = markup(bad).unwrap_err();
             assert_eq!(error.message, message, "{bad}");
-            assert!(error.hint.is_some(), "{bad}");
+            assert!(!error.hint.is_empty(), "{bad}");
         }
         let two = "<span font_weight = 'bold'\n  fgcolor=\"#FF0000\">x</span>";
         let read = markup(two).unwrap();
@@ -331,5 +368,45 @@ mod tests {
             (read.weights, read.colors),
             (vec![pair("[0:1]", "BOLD")], vec![pair("[0:1]", "#FF0000")],)
         );
+    }
+
+    #[test]
+    fn an_error_says_what_is_wrong_and_what_to_write() {
+        for (bad, message, hint) in [
+            (
+                "a &nbsp; b",
+                "unknown entity &nbsp;",
+                "use &lt; &gt; &amp; &quot; or &apos;, or write the character itself",
+            ),
+            (
+                "x</b>",
+                "</b> closes no open <b>",
+                "write the opening tag before it, or remove the closing tag",
+            ),
+            (
+                "<b><i>x</b></i>",
+                "</b> comes before </i>, and <i> is still open",
+                "close the tags in the reverse order in which they opened",
+            ),
+            (
+                "<i>x</b>",
+                "</b> closes no open <b>",
+                "write the opening tag before it, or remove the closing tag",
+            ),
+            ("<b>x<i>y", "<i> is not closed", "write its closing tag: </b> closes <b>"),
+            (
+                "<gradient to=\"#FF0000\">x</gradient>",
+                "<gradient> has no attribute \"from\"",
+                "write <gradient from=\"#RRGGBB\" to=\"#RRGGBB\">",
+            ),
+            (
+                "<gradient from=\"#FF0000\">x</gradient>",
+                "<gradient> has no attribute \"to\"",
+                "write <gradient from=\"#RRGGBB\" to=\"#RRGGBB\">",
+            ),
+        ] {
+            let error = markup(bad).unwrap_err();
+            assert_eq!((error.message, error.hint), (message.to_owned(), hint), "{bad}");
+        }
     }
 }

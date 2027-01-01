@@ -56,7 +56,6 @@ use std::rc::Rc;
 use aula_diagnostic::Location;
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::{DeclaredClock, DeclaredSegment, Parent};
-use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::zoomed::Zoomed;
@@ -64,6 +63,7 @@ use aula_mobject::{ImageFile, Mob, P, SCALE};
 use aula_stage::FrameSink;
 use aula_stage::ambient_motion::Key;
 
+use crate::ids::{IdMap, IdSet};
 use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, paint_of};
 use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
