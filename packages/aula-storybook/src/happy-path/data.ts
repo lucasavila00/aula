@@ -671,7 +671,7 @@ export const version = versionWith(explainerChanges["happy-path-version"], {
 export const history: HistoryProps = {
   ...projectTab,
   versions: [
-    { ...version3, draftName: DRAFT, summary: explainerChanges["happy-path-version"].changes.line },
+    { ...version3, draftName: DRAFT, summary: "1 video changed, 9 unchanged." },
     {
       ...version3,
       number: 2,

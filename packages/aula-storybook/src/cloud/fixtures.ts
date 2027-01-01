@@ -935,12 +935,12 @@ const typicalVersions: VersionRow[] = [
   versionRow(
     version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
     "Add the doubling example",
-    "1 video changed, 2 unchanged.",
+    "1 video added, 1 removed, 1 changed, 2 unchanged.",
   ),
   versionRow(
     version(3, "ben@acme.test", "2026-12-17T10:00:00Z"),
     "Fix the voice of the formula",
-    "1 video added, 1 removed, 2 unchanged.",
+    "1 video added, 1 removed.",
   ),
   versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", "1 video added, 1 unchanged."),
   versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", "The first version."),

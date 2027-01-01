@@ -6,7 +6,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -789,7 +788,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -1038,7 +1036,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -1245,7 +1242,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -1452,7 +1448,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -1663,7 +1658,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -1870,7 +1864,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -2077,7 +2070,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -2858,7 +2850,6 @@
       "kind": "first"
     },
     "changes": {
-      "line": "3 videos added.",
       "many": false,
       "project": null,
       "videos": [
@@ -3383,7 +3374,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -3667,7 +3657,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -4450,7 +4439,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 3 unchanged.",
       "many": true,
       "project": null,
       "videos": [
@@ -5521,7 +5509,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -5740,7 +5727,6 @@
       "kind": "none"
     },
     "changes": {
-      "line": "There is no version to compare with.",
       "many": false,
       "project": null,
       "videos": []
@@ -5757,7 +5743,6 @@
       "number": 1
     },
     "changes": {
-      "line": "No video changed.",
       "many": false,
       "project": null,
       "videos": [
@@ -5973,7 +5958,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -6753,7 +6737,6 @@
       "kind": "first"
     },
     "changes": {
-      "line": "3 videos added.",
       "many": false,
       "project": null,
       "videos": [
@@ -7277,7 +7260,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -8726,7 +8708,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -9102,7 +9083,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 3 unchanged. The project changed.",
       "many": false,
       "project": {
         "description": null,
@@ -9402,7 +9382,6 @@
       "number": 1
     },
     "changes": {
-      "line": "2 videos removed, 3 unchanged. The project changed.",
       "many": false,
       "project": {
         "description": null,
@@ -9786,7 +9765,6 @@
       "number": 1
     },
     "changes": {
-      "line": "No video changed. The project changed.",
       "many": false,
       "project": {
         "description": null,
@@ -10008,7 +9986,6 @@
       "number": 1
     },
     "changes": {
-      "line": "No video changed. The project changed.",
       "many": false,
       "project": {
         "description": {
@@ -10245,7 +10222,6 @@
       "number": 1
     },
     "changes": {
-      "line": "3 videos changed.",
       "many": false,
       "project": null,
       "videos": [
@@ -10472,7 +10448,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -10685,7 +10660,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 3 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -11003,7 +10977,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -11214,7 +11187,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -11577,7 +11549,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -11788,7 +11759,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video removed, 3 unchanged.",
       "many": false,
       "project": null,
       "videos": [
@@ -12106,7 +12076,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed.",
       "many": false,
       "project": null,
       "videos": [
@@ -12579,7 +12548,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video added, 1 removed.",
       "many": false,
       "project": null,
       "videos": [
@@ -13052,7 +13020,6 @@
       "number": 1
     },
     "changes": {
-      "line": "1 video changed, 2 unchanged.",
       "many": false,
       "project": null,
       "videos": [
