@@ -28,8 +28,9 @@ watches. The two must sound the same.
 | `levels` and `Powers` of `loudness` | How loud and how dark a speech is. The music follows it, and the page must know it before the voice speaks. The levels of a paragraph come from the `Powers` of each of its sentences, with no sound |
 | `chapter_sound` and `join` of `mix` | The whole sound of a chapter and of a video, for a file |
 | `gain` of `mix` | The page adds the parts itself, and must end at the same level |
-| Module `resample` | A voice, a speech server and the speakers of a computer each have their own rate. With one filter for all, the voice in the page has the samples of the build |
+| Module `resample` | A voice, a speech server and the music each have their own rate. With one filter for all, the voice in the page has the samples of the build |
 | Module `stretch` | The player plays a video faster, and the voice keeps its pitch |
+| Module `flac` | The player gives its audio element the samples themselves, in the one format with no loss that each browser takes in pieces |
 | Module `opus` | The file of a final sound. The page asks for the bytes of the next seconds, so it needs the size of a packet, and how many packets a new decoder must read first |
 
 The feature `test-support` adds the whole stretch, a take from made samples and the gains of the equalizer: the tests of

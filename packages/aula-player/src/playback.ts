@@ -9,8 +9,8 @@
 // The effects (play or pause the sound, tell the paint worker where the position is, start the audio
 // clock) follow a change of state, in player.ts. The worker gets the place after each seek, when the
 // position goes into another chapter, and one time for each second of play (`FOLLOW`): it loads the files and makes the sound
-// in a window of seconds after the position. A paused player sends nothing. The sound and its clock are in an audio worklet
-// (worklet.ts): it plays from a position, it pauses, and it stalls at the end of the ready part. The page shows what `moment` gives: the play
+// in a window of seconds after the position. A paused player sends nothing. The sound output of @beff/aula-voice
+// has the sound and its clock: it plays from a position, it pauses, and it stalls at the end of the ready part. The page shows what `moment` gives: the play
 // button, the time, the caption and the loading indicator come only from the state.
 //
 // The states:
@@ -36,10 +36,9 @@
 // position are ready (or the rest of the video, when less is left). While it plays, it holds when
 // less than `BUFFER` seconds after the position are ready (#1022): a slow voice or a slow
 // network. The hold is the state `waiting`, with the indicator and its reason. The
-// sound falls to 0 in `FADE` (worklet.ts) where it plays, before the ready part ends, so it never
-// plays up to a gap. Ready means that the worklet has the samples: the sound that
+// sound stops before the ready part ends. Ready means that the output has the samples: the sound that
 // the page sent and the limit (feed.ts). If the page's thread stops for longer than the ready part
-// (a hold could not come), the sound still stalls at the end of the ready part, with its fade, and
+// (a hold could not come), the sound still stalls at the end of the ready part, and
 // it waits.
 
 import type { TimelineChapter } from "./saved/state.ts";
@@ -258,7 +257,7 @@ function step(state: State, event: Event): State {
       if (!wants(state)) return state;
       return settle(stopAt(state, positionOf(state, played), state.asked), facts);
     case "changed":
-      // The sound plays on: the worklet takes the new sound, and it stalls if the ready part ends.
+      // The sound plays on: the output takes the new sound, and it stalls if the ready part ends.
       if (state.kind === "playing") return state;
       return wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state;
     case "stalled":

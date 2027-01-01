@@ -78,7 +78,6 @@ const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-E
 /** A page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text. */
 async function useVoice(page: Page, context: BrowserContext, headers: Readonly<Record<string, string>>): Promise<void> {
   const folder = dirname(fileURLToPath(import.meta.resolve("@beff/aula-voice")));
-  let brokenWorklet = true;
   await using site = await siteServer(folder, (path, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
     if (path === "/") {
@@ -92,11 +91,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
       response.end("<!DOCTYPE html>");
       return true;
     }
-    if (!brokenWorklet || !path.startsWith("/voice-worklet-")) return false;
-    brokenWorklet = false;
-    response.writeHead(503);
-    response.end();
-    return true;
+    return false;
   });
   const asked: string[] = [];
   await context.route(`${HOSTED_ORIGIN}/**`, async (route) => {
@@ -132,40 +127,39 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   const kept = await page.evaluate(async () => (await (await caches.open("aula-assets")).keys()).map(({ url }) => url));
   expect(kept.toSorted()).toEqual([...URLS, other].toSorted());
 
-  // The script of the output does not load the first time. The next click loads it.
   await speak(page, "Hello to all.");
-  expect(await ended(page, 1)).toMatch(/voice-worklet-\w+\.js did not load$/);
-  await speak(page, "Hello to all.");
-  expect(await ended(page, 2)).toBe("ended");
+  expect(await ended(page, 1)).toBe("ended");
   const first = await heard(page);
   expect(first).toBeGreaterThan(0.5);
+  // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits.
+  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))("Hello to all.", {});
+  const played = await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples]));
+  const loud = (values: ArrayLike<number>): number => Array.from(values).findIndex((value) => Math.abs(value) > 0.01);
+  const from = loud(played) - loud(voiced);
+  const differences = Array.from(voiced, (value, i) => Math.abs(value - (played[from + i] ?? NaN)));
+  expect(Math.max(...differences)).toBeLessThan(0.0001);
 
   // A stop, a long time before the end.
   await speak(page, "A bank keeps a part of each deposit. ".repeat(20));
   await expect.poll(() => heard(page)).toBeGreaterThan(first + 0.5);
   await page.evaluate(() => window.voice.stop());
-  expect(await ended(page, 3)).toBe("ended");
-  // The fall of the sound, and the samples that were on their way to the recorder.
+  expect(await ended(page, 2)).toBe("ended");
+  // The end of the sound, and the samples that were on their way to the recorder.
   await page.waitForTimeout(500);
   const stopped = await heard(page);
   await page.waitForTimeout(500);
   expect(await heard(page)).toBe(stopped);
 
   // Each build of the voice has the samples of the one without threads, in Node.
-  const samples = (await textVoice({ language: "en" }))("Hello to all.", {});
-  expect(await soundOf(page, "Hello to all.")).toBe(
-    createHash("sha256")
-      .update(samples[0] ?? "")
-      .digest("hex"),
-  );
+  expect(await soundOf(page, "Hello to all.")).toBe(createHash("sha256").update(voiced).digest("hex"));
 
   await speak(page, "Write to __init__ now.");
-  expect(await ended(page, 4)).toBe(
+  expect(await ended(page, 3)).toBe(
     'the text: "__init__" is not clear: it is not a form that aula reads aloud\n' +
       "fix: write the words that a person says; or give its sounds in `ipa`, with the number of the word",
   );
   await speak(page, " ");
-  expect(await ended(page, 5)).toBe("the text has no words");
+  expect(await ended(page, 4)).toBe("the text has no words");
   await page.evaluate(() => {
     window.voice.close();
     window.voice.close();

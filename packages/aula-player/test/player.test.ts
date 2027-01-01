@@ -1,11 +1,11 @@
-// The player with a fake of the videos (saved/host.ts), a fake audio clock and the real processor of the sound.
+// The player with a fake of the videos (saved/host.ts), a fake audio clock and a fake output of the sound.
 
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
-import { type FromOutput, soundOutput, type ToOutput } from "@beff/aula-voice/prepared";
+import { type FromOutput, SOUND_RATE, soundOutput, type ToOutput } from "@beff/aula-voice/prepared";
 import { resolvedVideo } from "@beff/aula/test";
 import {
   type CaptionBlock,
@@ -34,7 +34,7 @@ import { statePost } from "../src/saved/state-post.ts";
 import type { HeardPiece, Place, PlayedClip, VideoState } from "../src/saved/state.ts";
 import { transferables } from "../src/workers/transfer.ts";
 import { emptyDocument, FILES, syncChannel, unused } from "./fixtures/page-bag.ts";
-import { soundProcessor } from "./fixtures/sound.ts";
+import { bytesOf, fakeSound } from "./fixtures/sound.ts";
 
 /** A worker thread that never answers: the videos of the test answer on their port instead. */
 const silentWorker = (): Worker =>
@@ -45,10 +45,10 @@ const silentWorker = (): Worker =>
     terminate: () => undefined,
   }) as unknown as Worker;
 
-/** The output rate of the fake audio: 1000 samples a second. The pieces of the sound are at it. */
-const OUT = 1000;
+/** The samples in a second of the sound. */
+const OUT = SOUND_RATE;
 /** The samples of a piece of the fake sound. */
-const PIECE = 250;
+const PIECE = OUT / 4;
 
 /** A chapter of the fake video. */
 interface Part {
@@ -193,7 +193,8 @@ function setup(real?: Parts | null | undefined) {
       return kept(pieces, JSON.stringify([index, speed, level, voice, size]), () => ({
         index,
         start: index * PIECE,
-        samples: new Float32Array(size).fill(level),
+        length: size,
+        bytes: bytesOf(new Float32Array(size).fill(level)),
         part,
       }));
     });
@@ -231,7 +232,7 @@ function setup(real?: Parts | null | undefined) {
   const transcripts: string[][] = [];
   /** The chapters and the length of each seek bar that the view drew. */
   const bars: { starts: number[]; duration: number }[] = [];
-  /** The audio clock: the samples that the worklet made. */
+  /** The audio clock: the samples that the output played. */
   let made = 0;
   let time = 0;
   /** The clock's state: the browser can stop it. */
@@ -240,30 +241,28 @@ function setup(real?: Parts | null | undefined) {
   const hearers: ((message: FromOutput) => void)[] = [];
   /** The starts of the clock that the player asked for. */
   const resumes: number[] = [];
-  /** Every message of the page to the worklet, and the messages that the worklet did not take yet:
-   * it takes them before each block, as an audio thread does. */
+  /** Every message of the page to the output, and the messages that it did not take yet: it takes them before each block. */
   const sent: ToOutput[] = [];
   const pending: ToOutput[] = [];
-  /** The worklet: the real processor, on the fake clock. */
-  const worklet = soundProcessor(OUT, (message) => {
+  const output = fakeSound((message) => {
     for (const hearer of hearers) hearer(message);
   });
-  /** Each sample that the worklet made. */
+  /** The first sample of each millisecond that the output played. */
   const out: number[] = [];
   const take = (): void => {
-    for (const message of pending.splice(0)) worklet.send(message);
+    for (const message of pending.splice(0)) output.send(message);
   };
   const audio = {
     time: () => time,
-    /** The audio thread renders `seconds` of sound, in blocks of 128 samples. */
+    /** The audio thread renders `seconds` of sound, in blocks of a millisecond. */
     advance: (seconds: number) => {
       if (clock !== "running") return;
-      for (let left = Math.round(seconds * OUT); left > 0; left -= 128) {
+      for (let left = Math.round(seconds * OUT); left > 0; left -= OUT / 1000) {
         take();
-        const count = Math.min(128, left);
+        const count = Math.min(OUT / 1000, left);
         made += count;
         time = made / OUT;
-        out.push(...worklet.render(count));
+        out.push(output.render(count)[0] ?? NaN);
       }
       take();
     },
@@ -335,7 +334,7 @@ function setup(real?: Parts | null | undefined) {
     },
     audio: {
       loaded: () => Promise.resolve(),
-      close: () => Promise.resolve(),
+      close: () => undefined,
       resume: () => {
         resumes.push(time);
         return Promise.resolve();
@@ -344,10 +343,6 @@ function setup(real?: Parts | null | undefined) {
         listeners.push(listener);
       },
       check: () => undefined,
-      rate: () => OUT,
-      made: (listener) => {
-        listener(OUT);
-      },
       now: () => time,
       heard: (at) => real?.heard(at) ?? Math.max(0, time - audio.latency),
       running: () => clock === "running",
@@ -438,13 +433,6 @@ function setup(real?: Parts | null | undefined) {
     transcripts,
   };
 }
-
-/** The largest step between two samples of `values`. */
-const largest = (values: readonly number[]): number =>
-  values.reduce((most, value, i) => (i === 0 ? 0 : Math.max(most, Math.abs(value - (values[i - 1] ?? 0)))), 0);
-
-/** The output samples of one fade of the sound output: 0.01 s. */
-const F = 10;
 
 /** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
 const captioned = (text: string): Part => ({
@@ -566,32 +554,73 @@ function redCanvas() {
   };
 }
 
-/** The audio of the page on a context that measures its time from blocks of 10 ms, and up to 2 ms wrong. */
-function blockAudio() {
+/** The output of the page on an element that tells its time in steps of 10 ms, and up to 2 ms wrong. */
+function steppedAudio() {
   const at = { page: 0 };
-  const context = {
+  let started = 0;
+  let paused = true;
+  let place = 0;
+  const events = new Map<string, () => void>();
+  const listen = (type: string, listener: () => void): void => {
+    events.set(type, listener);
+  };
+  const buffer = {
+    updating: false,
+    timestampOffset: 0,
+    appendBuffer: () => undefined,
+    remove: () => undefined,
+    addEventListener: listen,
+  };
+  const element = {
     get currentTime() {
-      return Math.floor(at.page / 10) / 100 + 0.02;
+      const block = Math.floor((at.page - started) / 10);
+      return place + (paused ? 0 : block / 100 + 0.002 * Math.sin(block * 2.4));
     },
-    state: "running",
-    audioWorklet: { addModule: () => new Promise(() => undefined) },
-    baseLatency: 0.01,
-    outputLatency: 0.03,
-    addEventListener: () => undefined,
-    createGain: () => ({ gain: { value: 1 }, connect: () => undefined }),
-    getOutputTimestamp: () => {
-      const block = Math.floor(at.page / 10);
-      return { contextTime: block / 100 - 0.03 + 0.002 * Math.sin(block * 2.4), performanceTime: block * 10 };
+    set currentTime(to: number) {
+      place = to;
     },
+    get paused() {
+      return paused;
+    },
+    play: () => {
+      paused = false;
+      started = at.page;
+      return Promise.resolve();
+    },
+    pause: () => {
+      paused = true;
+    },
+    addEventListener: listen,
   };
   const browser = {
-    navigator: { userAgent: "Chrome" },
-    AudioContext: function () {
-      return context;
+    performance: { now: () => at.page },
+    URL: { createObjectURL: () => "blob:" },
+    Audio: function () {
+      return element;
+    },
+    MediaSource: function () {
+      return {
+        readyState: "open",
+        addEventListener: listen,
+        addSourceBuffer: () => buffer,
+        endOfStream: () => undefined,
+      };
     },
   };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the browser subset that `heard` uses
-  const audio = soundOutput(browser as unknown as Parameters<typeof soundOutput>[0], "");
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the browser subset that the output uses
+  const audio = soundOutput(browser as unknown as Parameters<typeof soundOutput>[0]);
+  events.get("sourceopen")?.();
+  audio.send({
+    kind: "audio",
+    generation: 1,
+    pieces: [{ index: 0, start: 0, length: 10 * SOUND_RATE, bytes: new Uint8Array() }],
+    drop: [],
+    limit: 10 * SOUND_RATE,
+    last: true,
+  });
+  events.get("updateend")?.();
+  audio.send({ kind: "play", id: 1, at: 0 });
+  events.get("seeked")?.();
   return { at, audio };
 }
 
@@ -617,9 +646,12 @@ describe("the player", () => {
         tips.push(canvas.tip());
         return Promise.resolve(null);
       }, unused);
-      const { at, audio: sound } = blockAudio();
+      const { at, audio: sound } = steppedAudio();
       const { player, publish, audio } = setup({
-        heard: (time) => sound.heard(time),
+        heard: (time) => {
+          sound.check();
+          return sound.heard(time);
+        },
         show: (seconds, ambientSeconds) =>
           client.show({ kind: "show", index: 0, seconds, ambientSeconds, behind: "world" }),
       });
@@ -1182,26 +1214,24 @@ describe("the player", () => {
     expect(plays()).toEqual([0, 0.3]);
   });
 
-  test("a page thread that is late: the sound falls to 0 before the end of the ready part, and starts again with no step", async () => {
+  test("a page thread that is late: the sound stops at the end of the ready part, and starts again there", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, plays, out, audio } = setup();
     player.choose("a", true);
     publish([4], [heard(4, 2)]);
     audio.advance(3);
     expect(player.tick(0, 0)).toMatchObject({ now: 2, playback: "playing", waiting: true });
-    expect(out[1890]).toBeCloseTo(0.1, 6);
-    expect(out[1999]).toBeLessThanOrEqual(Math.fround(0.1 / F));
+    expect(out[1999]).toBeCloseTo(0.1, 6);
     expect(out.slice(2000, 3000)).toEqual(Array.from({ length: 1000 }, () => 0));
     publish([4], [done(4)]);
     expect(plays()).toEqual([0, 2]);
     audio.advance(0.5);
     expect(player.tick(0, 0)?.now).toBeCloseTo(2.5);
-    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
   test("a sentence spoken while the video plays: the page sends only its pieces, in the same generation, and the sound does not move", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { player, publish, plays, audios, loads, out, audio } = setup();
+    const { player, publish, plays, audios, loads, audio } = setup();
     player.choose("a", true);
     // The scene comes first: it is prepared before the sound.
     publish([4], [heard(4, 0)]);
@@ -1222,10 +1252,9 @@ describe("the player", () => {
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
     expect(player.tick(0, 0)).toMatchObject({ now: 4, playback: "ended" });
-    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
-  test("another mix: the sound falls and waits for its new pieces, then plays from the same place", async () => {
+  test("another mix: the sound waits for its new pieces, then plays from the same place", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, out, audio } = setup();
     player.choose("a", true);
@@ -1240,7 +1269,6 @@ describe("the player", () => {
     audio.advance(0.5);
     expect(player.tick(0, 0)?.now).toBeCloseTo(at + 0.5);
     expect(out.at(-1)).toBeCloseTo(0.05, 6);
-    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
   test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", async () => {
@@ -1258,7 +1286,7 @@ describe("the player", () => {
     audio.advance(1.5);
     expect(player.tick(0, 0)?.now).toBeCloseTo(1.9);
     expect(frames.at(-1)).toBeCloseTo(1.9 * 60);
-    // The position that the paint worker gets is the sound that the worklet makes: 0.2 s ahead.
+    // The position that the paint worker gets is the sound that the output plays: 0.2 s ahead.
     expect(player.position()).toBeCloseTo(2.1);
   });
 

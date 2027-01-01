@@ -154,8 +154,6 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       send: unused,
       listen: unused,
       volume: unused,
-      rate: unused,
-      made: unused,
     },
     page: {
       channel: () => {

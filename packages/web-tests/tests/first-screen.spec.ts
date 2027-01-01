@@ -23,14 +23,14 @@ async function firstScreen(page: Page): Promise<void> {
   await expect(large(page).locator("svg:visible")).toHaveClass(/icon-play/);
   await expect(page.locator(".back10")).toBeHidden();
   await expect(page.locator(".forward10")).toBeHidden();
-  expect(await page.evaluate(() => window.videoSounds)).toBe(0);
+  expect(await page.evaluate(() => window.sounds.length)).toBe(0);
 }
 
 /** Checks that the video plays: its sound, and the picture of a chapter. */
 async function plays(page: Page, chapter: string): Promise<void> {
   await expect(main(page)).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The worklet says that the sound started after the player plays.
-  await expect.poll(() => page.evaluate(() => window.videoSounds)).toBe(1);
+  // The sound starts after the player plays.
+  await expect.poll(() => page.evaluate(() => window.sounds.length)).toBe(1);
   await expect(canvas(page)).toHaveAttribute("data-index", chapter);
 }
 

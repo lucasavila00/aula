@@ -8,9 +8,8 @@ import { Answers } from "./answers.ts";
 import type { SpokenText, VoiceOptions } from "./generated/text-voice.ts";
 import { hearWorker, type PageWorker } from "./page-worker.ts";
 import type { Voice } from "./public.ts";
-import { keepRunning, placeOfSound, type SoundOutput } from "./sound-output.ts";
-import type { SentenceSound } from "./text-voice.ts";
-import type { FromTextVoice, ToTextVoice, VoiceModule } from "./text-voice-worker.ts";
+import { placeOfSound, SOUND_RATE, type SoundOutput } from "./sound-output.ts";
+import type { FromTextVoice, SpokenSentence, ToTextVoice, VoiceModule } from "./text-voice-worker.ts";
 
 /** What a voice uses of the page. */
 export interface VoicePage {
@@ -19,14 +18,11 @@ export interface VoicePage {
   readonly script: string;
   readonly module: VoiceModule;
   readonly output: SoundOutput;
-  /** The samples as an audio buffer of the browser, `AUDIO_RATE` samples a second. */
+  /** The samples as an audio buffer of the browser, `SOUND_RATE` samples a second. */
   readonly buffer: (samples: Float32Array<ArrayBuffer>) => AudioBuffer;
   /** Resolves after `milliseconds`. */
   readonly wait: (milliseconds: number) => Promise<void>;
 }
-
-/** The samples in a second of the speech of `audio`: those that the model makes. */
-export const AUDIO_RATE = 48_000;
 
 /** The seconds of speech that the output has before the voice makes no more: a minute of it is about 11 MB. A page in the
  * background gets its turn one time a second or less often, and a slow computer needs some seconds for a long sentence. */
@@ -52,7 +48,7 @@ class VoiceCalls {
   /** The first one speaks, and gets the requests. The others are its threads. */
   readonly #workers: PageWorker<ToTextVoice, FromTextVoice>[] = [];
   /** The first one is that of the open of the voice. */
-  readonly #answers = new Answers<SentenceSound | null | undefined>();
+  readonly #answers = new Answers<SpokenSentence | null | undefined>();
   /** Why the voice speaks no more: a worker stopped, or the page closed it. */
   #ended: Error | null | undefined = null;
   #texts = 0;
@@ -98,15 +94,17 @@ class VoiceCalls {
     if (this.#ended != null) throw this.#ended;
   }
 
-  /** The speech of each sentence of `text`, at `rate` samples a second. */
-  async *sentences(text: SpokenText, rate: number): AsyncGenerator<{ sound: SentenceSound; last: boolean }> {
+  /** The speech of each sentence of `text`: its samples, or its piece of a sound that `plays`. */
+  async *sentences(text: SpokenText, plays: boolean): AsyncGenerator<{ sound: SpokenSentence; last: boolean }> {
     const id = ++this.#texts;
+    let start = 0;
     for (let sentence = 0; ; sentence++) {
       this.check();
-      this.#workers[0]?.postMessage({ kind: "speak", id, text, sentence, rate }, []);
+      this.#workers[0]?.postMessage({ kind: "speak", id, text, sentence, start: plays ? start : null }, []);
       const sound = await this.#answers.next();
       if (sound == null) throw new Error("the worker gave no sound for a sentence");
       const last = sentence + 1 === sound.sentences;
+      start += sound.length;
       yield { sound, last };
       if (last) return;
     }
@@ -138,14 +136,10 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
   output.listen((message) => {
     if (playing == null || message.id !== playing.id) return;
     if (message.kind === "segment") playing.clock = message;
-    else if (message.at === playing.length) stop();
+    // The browser stopped the sound, for example for a call: the text does not go on.
+    else if (message.kind === "stopped" || message.at === playing.length) stop();
   });
-  keepRunning(
-    output,
-    () => playing != null,
-    (error) => playing?.fail(error),
-  );
-  /** Looks at the clock while `mine` plays: WebKit does not tell each change of it. */
+  /** Reads the clock while `mine` plays. */
   const watch = async (mine: Playing): Promise<void> => {
     while (plays(mine)) {
       output.check();
@@ -155,26 +149,26 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
 
   /** Gives the output each sentence of `text`, until `mine` does not play any more. The output drops those that played. */
   const play = async (mine: Playing, text: SpokenText): Promise<void> => {
-    const rate = output.rate();
     let index = 0;
     let start = 0;
     /** The number and the end of each sentence that the output has. */
     let there: { readonly index: number; readonly limit: number }[] = [];
-    const played = (): number => placeOfSound(mine.clock, output.now(), rate);
-    for await (const { sound, last } of calls.sentences(text, rate)) {
+    const played = (): number => placeOfSound(mine.clock, output.now(), SOUND_RATE);
+    for await (const { sound, last } of calls.sentences(text, true)) {
       if (!plays(mine)) return;
-      const { samples } = sound;
-      const limit = start + samples.length;
+      const { length, bytes } = sound;
+      if (bytes == null) throw new Error("the worker gave no piece for a sentence");
+      const limit = start + length;
       if (last) mine.length = limit;
-      const pieces = [{ index, start, samples }];
+      const pieces = [{ index, start, length, bytes }];
       const now = played();
       const drop = there.filter((one) => one.limit <= now).map((one) => one.index);
       there = [...there.filter((one) => one.limit > now), { index, limit }];
-      output.send({ kind: "audio", generation: mine.id, rate, pieces, drop, limit });
-      if (index === 0) output.send({ kind: "play", id: mine.id, at: 0, limit });
+      output.send({ kind: "audio", generation: mine.id, pieces, drop, limit, last });
+      if (index === 0) output.send({ kind: "play", id: mine.id, at: 0 });
       index++;
       start = limit;
-      const isAhead = (): boolean => plays(mine) && start - played() > AHEAD * rate;
+      const isAhead = (): boolean => plays(mine) && start - played() > AHEAD * SOUND_RATE;
       if (!last) while (isAhead()) await page.wait(LOOK);
     }
   };
@@ -200,7 +194,10 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     stop,
     audio: async (text, how) => {
       const parts: Float32Array[] = [];
-      for await (const { sound } of calls.sentences({ text, options: how }, AUDIO_RATE)) parts.push(sound.samples);
+      for await (const { sound } of calls.sentences({ text, options: how }, false)) {
+        if (sound.samples == null) throw new Error("the worker gave no samples for a sentence");
+        parts.push(sound.samples);
+      }
       const samples = new Float32Array(parts.reduce((length, part) => length + part.length, 0));
       let at = 0;
       for (const part of parts) {
@@ -212,7 +209,7 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     close: () => {
       stop();
       calls.end(new Error("the voice is closed: load it again with loadVoice"));
-      void output.close();
+      output.close();
     },
   };
 }

@@ -55,11 +55,12 @@ export interface LoadRequest {
   last: number;
 }
 
-/** A piece of the sound of the player: `samples` from its sample `start`. The pieces follow each other with no gap. */
+/** A piece of the sound of the player: `length` samples from its sample `start`, as FLAC in MP4 (`bytes`). The pieces follow each other with no gap. */
 export interface VideoPiece {
   index: number;
   start: number;
-  samples: Float32Array<ArrayBuffer>;
+  length: number;
+  bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** The open video of the module: a module has one. */
@@ -149,14 +150,15 @@ export class SavedVideo {
   /** Makes the next piece after the position: null when no piece can be made now. */
   make(): VideoPiece | null | undefined {
     const e = this.#exports;
-    const length = e.saved_make();
-    this.#check(length);
-    if (length === 0) return null;
+    const size = e.saved_make();
+    this.#check(size);
+    if (size === 0) return null;
     const at = e.saved_piece_ptr();
     return {
       index: e.saved_piece_index(),
       start: e.saved_piece_start(),
-      samples: new Float32Array(e.memory.buffer.slice(at, at + 4 * length)),
+      length: e.saved_piece_samples(),
+      bytes: new Uint8Array(e.memory.buffer.slice(at, at + size)),
     };
   }
 

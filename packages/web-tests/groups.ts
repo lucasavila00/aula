@@ -12,7 +12,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -31,7 +31,6 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
   "sounds.spec.ts": ["chromium", "firefox", "webkit"],
   "voice.spec.ts": ["chromium", "firefox", "webkit"],
-  "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
   "video-page.spec.ts": ["chromium", "firefox", "webkit"],
@@ -118,7 +117,6 @@ export const GROUPS: readonly Group[] = [
       "picture-textures.spec.ts",
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
-      "audio-render.spec.ts",
       "speed.spec.ts",
       "view-moves.spec.ts",
       "downloads.spec.ts",

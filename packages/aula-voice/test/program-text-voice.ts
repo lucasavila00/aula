@@ -22,7 +22,7 @@ export async function textVoice(options: VoiceOptions) {
     const id = ++texts;
     const sentences: Float32Array[] = [];
     for (let count = 1; sentences.length < count;) {
-      const spoken = opened.right.speak(id, { text, options: how }, sentences.length, 48_000);
+      const spoken = opened.right.speak(id, { text, options: how }, sentences.length);
       if (spoken._tag === "Left") throw new Error(spoken.left);
       count = spoken.right.sentences;
       sentences.push(spoken.right.samples);

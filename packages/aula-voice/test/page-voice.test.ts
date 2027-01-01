@@ -2,8 +2,7 @@ import { settled } from "aula-contract/either";
 import { expect, test } from "vitest";
 
 import { pageVoice } from "../src/page-voice.ts";
-import type { SoundOutput } from "../src/sound-output.ts";
-import type { FromOutput, ToOutput } from "../src/sound-worklet.ts";
+import type { FromOutput, SoundOutput, ToOutput } from "../src/sound-output.ts";
 import type { FromAnyWorker } from "../src/page-worker.ts";
 import type { FromTextVoice, ToTextVoice } from "../src/text-voice-worker.ts";
 
@@ -23,39 +22,26 @@ async function fakeVoice() {
   let closed = 0;
   const answer = (message: FromTextVoice | FromAnyWorker, worker: number): void => workers[worker]?.(message);
   let hear: (message: FromOutput) => void = () => undefined;
-  let changed: () => void = () => undefined;
-  let running = true;
   let time = 0;
-  const resumes: PromiseWithResolvers<void>[] = [];
   const unused = (): never => {
     throw new Error("the voice does not use it");
   };
   const output: SoundOutput = {
-    resume: () => {
-      if (running) return Promise.resolve();
-      const resume = Promise.withResolvers<void>();
-      resumes.push(resume);
-      return resume.promise;
-    },
+    resume: () => Promise.resolve(),
     loaded: () => Promise.resolve(),
     close: () => {
       closed++;
-      return Promise.resolve();
     },
-    rate: () => 48_000,
     send: (message) => sent.push(message),
     listen: (listener) => {
       hear = listener;
     },
-    changed: (listener) => {
-      changed = listener;
-    },
+    changed: unused,
     check: () => undefined,
     now: () => time,
     heard: unused,
-    running: () => running,
+    running: () => true,
     volume: unused,
-    made: unused,
   };
   const opened = pageVoice(
     {
@@ -93,9 +79,14 @@ async function fakeVoice() {
     sentences: () => asked.flatMap((one) => (one.kind === "speak" ? [[one.id, one.sentence]] : [])),
     sent,
     ended: () => [ended.size, closed],
-    /** The worker speaks the next sentence, `samples` samples of a text of `sentences` sentences. */
-    speech: async (samples: number, sentences: number) => {
-      answer({ kind: "sentence", sound: { samples: new Float32Array(samples), sentences } }, 0);
+    /** The worker speaks the next sentence, `length` samples of a text of `sentences` sentences: a piece, or its samples. */
+    speech: async (length: number, sentences: number) => {
+      const request = asked.findLast((one) => one.kind === "speak");
+      const sound =
+        request?.start == null
+          ? { sentences, length, samples: new Float32Array(length), bytes: null }
+          : { sentences, length, samples: null, bytes: new Uint8Array(1) };
+      answer({ kind: "sentence", sound }, 0);
       await flush();
     },
     /** The worker with the number `worker`, 0 for the one that speaks, gives the page `message`. */
@@ -103,12 +94,10 @@ async function fakeVoice() {
       answer(message, worker);
       await flush();
     },
-    /** The system stops the clock of the output, or it runs again. */
-    clock: (runs: boolean) => {
-      running = runs;
-      changed();
+    /** The system stops the sound, for example for a call. */
+    stopped: () => {
+      hear({ kind: "stopped", id: sent.findLast((message) => message.kind === "play")?.id ?? 0 });
     },
-    resumes,
     /** The sound of the last play command moves, and comes to the audio time `seconds`. */
     plays: async (seconds: number) => {
       const id = sent.findLast((message) => message.kind === "play")?.id ?? 0;
@@ -133,11 +122,11 @@ test("a text plays after its first sentence, and ends with the sound of its last
   });
   await fake.speech(100, 2);
   expect(fake.sent.map(({ kind }) => kind)).toEqual(["audio", "play"]);
-  expect(fake.sent[1]).toMatchObject({ at: 0, limit: 100 });
+  expect(fake.sent[1]).toMatchObject({ at: 0 });
   // The sound waits for the second sentence.
   fake.stalled(100);
   await fake.speech(50, 2);
-  expect(fake.sent[2]).toMatchObject({ kind: "audio", limit: 150, pieces: [{ index: 1, start: 100 }] });
+  expect(fake.sent[2]).toMatchObject({ kind: "audio", limit: 150, last: true, pieces: [{ index: 1, start: 100 }] });
   expect([ended, fake.sentences()]).toEqual([
     false,
     [
@@ -160,7 +149,7 @@ test("a new text and a stop end the one before, and the voice makes no more of i
   await fake.speech(100, 3);
   expect(fake.sent.at(-1)?.kind).toBe("pause");
   await fake.speech(70, 2);
-  expect(fake.sent.at(-1)).toMatchObject({ kind: "play", limit: 70 });
+  expect(fake.sent.at(-1)).toMatchObject({ kind: "play" });
   fake.voice.stop();
   await second;
   await fake.speech(70, 2);
@@ -211,22 +200,13 @@ test("the page starts a worker for each thread of the voice, and an error of one
   await expect(fake.voice.speak("Two.")).rejects.toThrow("unreachable");
 });
 
-test("a clock that the system stops starts again, and one that does not is the error of the text", async () => {
+test("a sound that the system stops ends the text", async () => {
   const fake = await fakeVoice();
-  const spoken = settled(fake.voice.speak("One."));
-  await fake.speech(100, 1);
-  fake.clock(false);
-  expect(fake.resumes).toHaveLength(1);
-  fake.resumes[0]?.resolve();
-  fake.clock(true);
-  expect(fake.resumes).toHaveLength(1);
-  fake.clock(false);
-  fake.resumes[1]?.reject(new Error("no device"));
-  expect(await spoken).toMatchObject({ left: { message: "no device" } });
+  const spoken = fake.voice.speak("One. Two.");
+  await fake.speech(100, 2);
+  fake.stopped();
+  await spoken;
   expect(fake.sent.at(-1)?.kind).toBe("pause");
-  // No text plays: the clock can stop.
-  fake.clock(false);
-  expect(fake.resumes).toHaveLength(2);
 });
 
 test("a long text has some seconds of speech ready, and the output drops the sentences that played", async () => {

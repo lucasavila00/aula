@@ -15,12 +15,12 @@
 // | `PreparedVoice` | The voice with no worker, for a program that is no page | `InferenceSession` of ONNX Runtime Web |
 // | `compiledWasm` | The compiled module of a response, also from a server that sends no type of WebAssembly | |
 // | `keptFile`, `keptResponse`, `FileStore` | The weights are about 30 MB: the page keeps them, checks their SHA-256, and drops the older versions of the file | `env.useBrowserCache` of Transformers.js |
-// | `soundOutput`, `serveSound`, `SoundOutput` | The one audio context and audio worklet of a page: the page's side, and the worklet's side | `Tone.Player` of Tone.js |
-// | `keepRunning`, `placeOfSound` | The output starts again after a call or a page in the background, and the place of its sound now. `loadVoice` uses both too | |
-// | `ToOutput`, `FromOutput`, `SoundPiece` | The messages of the two sides of the output. `src/sound-worklet.ts` says what each one does. | |
+// | `soundOutput`, `SoundOutput`, `AudioBrowser` | The one audio element of a page, and what it uses of the browser | `Tone.Player` of Tone.js |
+// | `placeOfSound`, `SOUND_RATE` | The place of the sound of the output now, and the samples in a second of each sound | |
+// | `ToOutput`, `FromOutput`, `SoundPiece` | The messages of the page and of the output. `src/sound-output.ts` says what each one does. | |
 // | `VoiceScope` | The part of the scope of a worker that `serveVoice` uses | |
 //
-// Three scripts of a page use it:
+// Two scripts of a page use it:
 //
 // ```ts
 // // voice-worker.ts: the script of a worker. `compile` loads and compiles a WebAssembly file.
@@ -28,13 +28,6 @@
 //
 // const compile = (url: URL) => WebAssembly.compileStreaming(fetch(url));
 // serveVoice(self, compile);
-// ```
-//
-// ```ts
-// // sound-worklet.ts: the script of the audio worklet.
-// import { serveSound } from "@beff/aula-voice/prepared";
-//
-// serveSound({ sampleRate, AudioWorkletProcessor, registerProcessor, get currentFrame() { return currentFrame; } });
 // ```
 //
 // ```ts
@@ -53,24 +46,22 @@
 // });
 // const samples = await voice.speak(sentence); // 48,000 samples a second
 //
-// // In a click. `resample` is of the page: the output plays the samples as they are, at the rate of the device.
-// const output = soundOutput(window, soundWorkletUrl);
+// // In a click. `pack` is of the page: it gives the samples as FLAC in MP4 (crates/aula-sound/src/flac.rs).
+// const output = soundOutput(window);
 // void output.resume();
-// const sound = resample(samples, output.rate());
-// output.send({ kind: "audio", generation: 1, rate: output.rate(), pieces: [{ index: 0, start: 0, samples: sound }], drop: [], limit: sound.length });
-// output.send({ kind: "play", id: 1, at: 0, limit: sound.length });
+// const { length } = samples;
+// output.send({ kind: "audio", generation: 1, pieces: [{ index: 0, start: 0, length, bytes: pack(samples) }], drop: [], limit: length, last: true });
+// output.send({ kind: "play", id: 1, at: 0 });
 // ```
 export { compiledWasm } from "./compiled-wasm.ts";
 export { keptFile, keptResponse } from "./kept-files.ts";
 export { openVoice } from "./open-voice.ts";
 export { PreparedVoice } from "./prepared-voice.ts";
-export { keepRunning, placeOfSound, soundOutput } from "./sound-output.ts";
-export { serveSound } from "./sound-worklet.ts";
+export { placeOfSound, SOUND_RATE, soundOutput } from "./sound-output.ts";
 export { voiceAt } from "./voice-port.ts";
 export { serveVoice } from "./voice-worker.ts";
 
 export type { FileStore } from "./kept-files.ts";
-export type { SoundOutput } from "./sound-output.ts";
-export type { FromOutput, SoundPiece, ToOutput } from "./sound-worklet.ts";
+export type { AudioBrowser, FromOutput, SoundOutput, SoundPiece, ToOutput } from "./sound-output.ts";
 export type { Voice } from "./voice-port.ts";
 export type { VoiceScope } from "./voice-worker.ts";

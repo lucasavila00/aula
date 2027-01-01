@@ -176,15 +176,15 @@ test(
   "a new version of the player: a file that the page needs loads the page again, and the video plays",
   { tag: "@chromium" },
   async ({ page }) => {
-    // The new version comes just before the page asks for its audio worklet.
+    // The new version comes just before the page asks for its paint worker.
     let asked = 0;
-    let worklet = false;
+    let worker = false;
     await using site = await versions(
       "player",
-      () => worklet,
+      () => worker,
       (path, deploy) => {
-        worklet = path.includes("sound-worklet") && asked++ === 0;
-        if (worklet) deploy();
+        worker = path.includes("paint-worker") && asked++ === 0;
+        if (worker) deploy();
       },
     );
     const loads = countLoads(page);
