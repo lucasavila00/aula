@@ -462,7 +462,7 @@ fn json_text(value: &Value) -> String {
 /// `student_config` of a model that fits the engine, for tests.
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
-pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
+pub(crate) const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
     "breath_noise": true, "channels": 192, "context": false, "dropout": 0.1,
     "duration_labels": "own-sound", "durations": "flow", "encoder_layers": 4, "energy_mean": -4.0, "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0,
     "feedforward": 640, "g2p": "aula-en", "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8,
@@ -489,7 +489,7 @@ pub fn synthetic_weight_file(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec
 /// [`synthetic_weight_file`] with the `student_config` JSON `settings` in its header.
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
-pub fn synthetic_weight_file_with(
+pub(crate) fn synthetic_weight_file_with(
     settings: &str,
     edit: impl Fn(&mut String, &mut Vec<usize>),
 ) -> Vec<u8> {

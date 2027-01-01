@@ -1,6 +1,6 @@
 //! The font resolver: the one place where a text gets its face. Every text that the engine
 //! shapes or measures (`m.Text` and the texts made of it, the text parts of `m.Tex`,
-//! `m.Code`, `m.DecimalNumber`, the cards) asks [`choose`] for its
+//! `m.Code`, `m.DecimalNumber`, the cards) asks `choose` for its
 //! face, in this order:
 //!
 //! 1. the family that the text names (`font`);
@@ -52,9 +52,9 @@ use rustybuzz::{Face, Variation};
 /// The house font, the default family.
 pub const HOUSE: &str = "Nunito Sans";
 /// The name of the mono role (Manim's `font="Monospace"`).
-pub(crate) const MONOSPACE: &str = "Monospace";
+const MONOSPACE: &str = "Monospace";
 /// The built-in monospace family.
-pub(crate) const MONOSPACE_FONT: &str = "JetBrains Mono";
+const MONOSPACE_FONT: &str = "JetBrains Mono";
 /// The weight of a normal text (Manim's `NORMAL`, CSS's 400).
 pub(crate) const NORMAL: u16 = 400;
 /// The weight of Manim's `BOLD` (CSS's 700): the default weight of a heading.
@@ -62,7 +62,7 @@ pub const BOLD: u16 = 700;
 /// The lightest weight of the house font's semibold face (Manim's `SEMIBOLD`).
 const HOUSE_SEMIBOLD: u16 = 600;
 /// The tangent of the shear of a faux italic.
-pub(crate) const SLANT: f64 = 0.2;
+const SLANT: f64 = 0.2;
 
 static REGULAR: &[u8] = include_bytes!("../fonts/NunitoSans-Regular.ttf");
 static SEMIBOLD: &[u8] = include_bytes!("../fonts/NunitoSans-SemiBold.ttf");
@@ -307,7 +307,7 @@ fn instance(file: &'static Kept, weight: u16, italic: bool) -> &'static Face<'st
 }
 
 /// The problem of a file that is not a TrueType or OpenType font, by its first bytes.
-pub(crate) fn sfnt(bytes: &[u8]) -> Result<(), String> {
+fn sfnt(bytes: &[u8]) -> Result<(), String> {
     match bytes.get(..4) {
         Some([0, 1, 0, 0] | b"OTTO" | b"true") => Ok(()),
         Some(b"wOF2" | b"wOFF") => Err(
@@ -492,7 +492,7 @@ impl FontError {
 }
 
 /// The face of a text: its glyphs, the shear of a faux italic, and for a built-in face the
-/// face that draws the characters it lacks. [`choose`] and [`house_normal`] make one.
+/// face that draws the characters it lacks. `choose` and [`house_normal`] make one.
 #[derive(Clone, Copy)]
 pub struct Chosen {
     face: &'static Face<'static>,
@@ -517,7 +517,7 @@ impl Chosen {
 
 /// The face of a text of `role` that names `font` (none: the family of its role), for
 /// `weight` (none: the weight of its role) and `slant`: the resolver (see the module).
-pub fn choose(
+pub(crate) fn choose(
     font: Option<&str>,
     role: TextRole,
     weight: Option<u16>,
@@ -610,21 +610,21 @@ pub fn choose(
 pub(crate) mod tests {
     use super::*;
 
-    pub(crate) static SERIF: &[u8] =
+    static SERIF: &[u8] =
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Regular.ttf"));
     /// Noto Serif Bold at 2048 units per em (the other faces have 1000).
-    pub(crate) static SERIF_BOLD: &[u8] =
+    static SERIF_BOLD: &[u8] =
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Bold.ttf"));
-    pub(crate) static SERIF_ITALIC: &[u8] =
+    static SERIF_ITALIC: &[u8] =
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Italic.ttf"));
-    pub(crate) static SANS_MONO: &[u8] = include_bytes!(concat!(
+    static SANS_MONO: &[u8] = include_bytes!(concat!(
         env!("AULA_FIXTURES"),
         "/video-fonts/fonts/NotoSansMono-Regular.ttf"
     ));
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 
-    pub(crate) fn file(family: &str, weight: Option<u16>, italic: bool, bytes: &[u8]) -> FontFile {
+    fn file(family: &str, weight: Option<u16>, italic: bool, bytes: &[u8]) -> FontFile {
         FontFile {
             family: family.into(),
             weight,
@@ -657,7 +657,7 @@ pub(crate) mod tests {
     }
 
     /// Runs `f` with the built-in faces forbidden: a use of one fails the test.
-    pub(crate) fn without_builtin_faces<T>(f: impl FnOnce() -> T) -> T {
+    fn without_builtin_faces<T>(f: impl FnOnce() -> T) -> T {
         FORBIDDEN.with(|x| x.set(true));
         let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
         FORBIDDEN.with(|x| x.set(false));

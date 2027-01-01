@@ -64,7 +64,7 @@
 //! is an engine bug at the move.
 //!
 //! **A move has one clock.** The updaters run on the tape, after the animations of each step
-//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of
+//! (`STEPS` for each frame), and they get no time. [`Chapter::time`] in a move is the start of
 //! the move plus the Manim seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
@@ -102,7 +102,7 @@ use aula_timing::{
 };
 
 /// The least seconds of one part of a move: below it, the narration waits.
-pub(crate) const MIN_PART: f64 = 0.5;
+const MIN_PART: f64 = 0.5;
 /// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
 const EMBED_TAIL: i64 = 15;
 /// The seconds of the fade of the last picture of a chapter: the end of the silence at the end of
@@ -167,7 +167,7 @@ pub trait FrameSink {
     /// move ends. A step is a frame, or a part of one ([`FrameSink::steps`]).
     fn frame(&mut self, mobjects: &[Mob], at: Option<f64>);
     /// The next `count` calls of [`FrameSink::frame`] are the steps of one play or one wait in
-    /// which code can change a shape: [`STEPS`] for each frame. `curve` is the speed curve of all
+    /// which code can change a shape: `STEPS` for each frame. `curve` is the speed curve of all
     /// the animations of the play, when they have the same one and the same length.
     /// [`FrameSink::played`] ends the steps.
     fn steps(&mut self, _count: usize, _curve: Option<Rate>) {}
@@ -242,7 +242,7 @@ pub type ClipFile = Result<(EmbedKind, f64), String>;
 /// The steps of each frame of a play or a wait in which code can change a shape (an updater,
 /// `always_redraw`, an animation of the host): the code runs 240 times each second. The sink keeps
 /// only the shapes that the movement needs, so a scene has no fixed rate.
-pub const STEPS: i64 = 4;
+const STEPS: i64 = 4;
 
 /// Animations played together (Manim `self.play`).
 pub struct Play {
@@ -447,7 +447,7 @@ pub struct Chapter {
     pub(crate) clock: Clock,
     pub(crate) chapter_frames: i64,
     /// Index of this chapter in the project.
-    pub(crate) chapter: usize,
+    chapter: usize,
     chapter_count: usize,
     frame: i64,
     /// Outside a move, the part of a frame from `frame` to the step that runs: -0.75 to 0.
@@ -641,7 +641,7 @@ impl Chapter {
     }
 
     /// Whether this chapter is the intro of the video (chapter 0): its card shows the title.
-    pub fn is_intro(&self) -> bool {
+    pub(crate) fn is_intro(&self) -> bool {
         self.chapter == 0
     }
 
@@ -1146,7 +1146,7 @@ impl Chapter {
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.
-    pub(crate) fn seconds(&self, sample: i64) -> f64 {
+    fn seconds(&self, sample: i64) -> f64 {
         self.clock.frame_seconds(self.frame_of(sample))
     }
 

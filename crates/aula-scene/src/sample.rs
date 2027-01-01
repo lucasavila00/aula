@@ -202,13 +202,13 @@ pub struct Frame<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct OwnedFrame {
     /// The commands of the frame, with their clear first.
-    pub commands: Vec<u32>,
+    commands: Vec<u32>,
     /// The outlines between keys of the frame.
-    pub geometry: Vec<u32>,
+    geometry: Vec<u32>,
     /// The words of its scene (a text scene only; empty for a picture frame).
-    pub words: Vec<u32>,
+    words: Vec<u32>,
     /// The word where each outline of its scene starts (a text scene only).
-    pub outlines: Vec<u32>,
+    outlines: Vec<u32>,
 }
 
 /// How far past rest the ambient motion of a slide's text goes, in times the ambient motion of its picture
@@ -222,7 +222,7 @@ pub struct OwnedFrame {
 /// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
 /// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
 /// the frame (14.22 units) even at that most: 10.8 × 1.06 = 11.4.
-pub(crate) const TEXT_DEPTH: f64 = 3.0;
+const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.

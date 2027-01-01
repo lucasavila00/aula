@@ -128,7 +128,7 @@ pub fn file_name(bytes: &[u8]) -> String {
 }
 
 /// The id of the intro of a video, which is its chapter 0: the title, and then the hook. No other chapter can have it.
-pub const INTRO: &str = "intro";
+const INTRO: &str = "intro";
 
 /// The number of the chapter `id` of a video whose chapters have `ids`: the intro is 0, and the others count from 1. `None`:
 /// the video does not have it.
@@ -558,7 +558,7 @@ pub struct SiteVideo {
     pub voices: Vec<String>,
     /// The name of its picture in [`FILES`].
     pub picture: String,
-    /// Its chapters, in order. The first one is the intro ([`INTRO`]).
+    /// Its chapters, in order. The first one is the intro (`INTRO`).
     pub chapters: Vec<SiteChapter>,
     /// The name of what it says and shows, in [`TEXTS`]. When it is the same in two builds, the video did not change.
     pub text: String,
@@ -746,7 +746,7 @@ pub struct SnapshotVideo {
     pub title: String,
     /// The hash of what is not in a chapter: its thumbnail and its settings.
     pub head: String,
-    /// Each chapter. The first one is the intro ([`INTRO`]).
+    /// Each chapter. The first one is the intro (`INTRO`).
     pub chapters: Vec<SnapshotChapter>,
 }
 
@@ -991,9 +991,9 @@ pub enum ShownView {
 #[serde(rename_all = "camelCase")]
 pub struct Paragraph {
     /// The number of its chapter. The intro is 0.
-    pub chapter_number: u32,
+    chapter_number: u32,
     /// Its number in the chapter. The first is 1.
-    pub number: u32,
+    number: u32,
 }
 
 /// The start of the name of the frame of a player. The mode of the page comes after it: `aula-mode-dark`.

@@ -183,7 +183,7 @@ pub extern "C" fn start_threads(count: u32) {
 
 /// The address of `len` bytes for the next call.
 #[unsafe(no_mangle)]
-pub extern "C" fn stage(len: u32) -> u32 {
+extern "C" fn stage(len: u32) -> u32 {
     with(|s| {
         s.staged = vec![0; len as usize];
         s.staged.as_ptr() as usize as u32
@@ -192,7 +192,7 @@ pub extern "C" fn stage(len: u32) -> u32 {
 
 /// Takes the staged options of the page: the length of the JSON of its files.
 #[unsafe(no_mangle)]
-pub extern "C" fn open_voice() -> i32 {
+extern "C" fn open_voice() -> i32 {
     status(|s| {
         let VoiceOptions { language, lexicon, unclear } = json(s, "loadVoice")?;
         let entries: Vec<_> = lexicon
@@ -211,13 +211,13 @@ pub extern "C" fn open_voice() -> i32 {
 
 /// The address of the JSON of the files.
 #[unsafe(no_mangle)]
-pub extern "C" fn files_ptr() -> u32 {
+extern "C" fn files_ptr() -> u32 {
     with(|s| s.files.as_ptr() as usize as u32)
 }
 
 /// Takes the staged text model.
 #[unsafe(no_mangle)]
-pub extern "C" fn load_text_model() -> i32 {
+extern "C" fn load_text_model() -> i32 {
     status(|s| {
         s.text_model = Some(TextModel::new(s.asked().language, &std::mem::take(&mut s.staged))?);
         Ok(0)
@@ -226,7 +226,7 @@ pub extern "C" fn load_text_model() -> i32 {
 
 /// Takes the staged weight file of the voice.
 #[unsafe(no_mangle)]
-pub extern "C" fn load_voice() -> i32 {
+extern "C" fn load_voice() -> i32 {
     status(|s| {
         s.voice = Some(VoiceModel::new(s.asked().language, &std::mem::take(&mut s.staged))?);
         Ok(0)
@@ -235,7 +235,7 @@ pub extern "C" fn load_voice() -> i32 {
 
 /// Takes the staged text: the number of its sentences. A text with nothing to say is one silence.
 #[unsafe(no_mangle)]
-pub extern "C" fn read_text() -> i32 {
+extern "C" fn read_text() -> i32 {
     status(|s| {
         let SpokenText { sentences, options } = json(s, "speak")?;
         let sentences: Vec<&str> = sentences.iter().map(String::as_str).collect();
@@ -248,7 +248,7 @@ pub extern "C" fn read_text() -> i32 {
 
 /// Speaks a sentence of the text: the number of its samples.
 #[unsafe(no_mangle)]
-pub extern "C" fn speak(sentence: u32) -> i32 {
+extern "C" fn speak(sentence: u32) -> i32 {
     status(|s| {
         if s.sentences.is_empty() {
             s.samples = vec![0.0; default_gap() as usize];
@@ -271,13 +271,13 @@ pub extern "C" fn speak(sentence: u32) -> i32 {
 
 /// The address of the samples of the last [`speak`].
 #[unsafe(no_mangle)]
-pub extern "C" fn samples_ptr() -> u32 {
+extern "C" fn samples_ptr() -> u32 {
     with(|s| s.samples.as_ptr() as usize as u32)
 }
 
 /// Packs the samples of the last [`speak`] as a piece of a sound, from its sample `start`: the number of its bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn pack(start: u32) -> u32 {
+extern "C" fn pack(start: u32) -> u32 {
     with(|s| {
         s.packed = flac::piece(&s.samples, start.into());
         s.packed.len() as u32
@@ -286,18 +286,18 @@ pub extern "C" fn pack(start: u32) -> u32 {
 
 /// The address of the bytes of the last [`pack`].
 #[unsafe(no_mangle)]
-pub extern "C" fn packed_ptr() -> u32 {
+extern "C" fn packed_ptr() -> u32 {
     with(|s| s.packed.as_ptr() as usize as u32)
 }
 
 /// The address of the message of the last error.
 #[unsafe(no_mangle)]
-pub extern "C" fn error_ptr() -> u32 {
+extern "C" fn error_ptr() -> u32 {
     with(|s| s.error.as_ptr() as usize as u32)
 }
 
 /// The length in bytes of the message of the last error.
 #[unsafe(no_mangle)]
-pub extern "C" fn error_len() -> u32 {
+extern "C" fn error_len() -> u32 {
     with(|s| s.error.len() as u32)
 }

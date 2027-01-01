@@ -24,7 +24,7 @@ use crate::{Env, Files, ThisProcess};
 
 /// The asset cache of the person who runs a test.
 #[cfg(test)]
-pub fn own_cache() -> PathBuf {
+pub(crate) fn own_cache() -> PathBuf {
     use std::env::var_os;
     let home = || Path::new(&var_os("HOME").expect("a home folder")).join(".cache/aula/assets");
     var_os("AULA_CACHE").map_or_else(home, PathBuf::from)

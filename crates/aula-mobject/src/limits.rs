@@ -13,7 +13,7 @@ use crate::mobject::Mob;
 /// The most levels of nested groups: a group in a group in a group, and so on.
 pub(crate) const GROUP_DEPTH: usize = 500;
 /// The most levels of nested animations (`AnimationGroup`, `Succession`, `LaggedStart`).
-pub const ANIMATION_DEPTH: usize = 100;
+const ANIMATION_DEPTH: usize = 100;
 /// The most curves of the own path of one object. The frame is 854 pixels wide.
 pub const CURVES: usize = 100_000;
 
@@ -136,7 +136,7 @@ fn spaced(digits: &str) -> String {
     out
 }
 
-/// The error when an animation that holds `anims` is nested deeper than [`ANIMATION_DEPTH`].
+/// The error when an animation that holds `anims` is nested deeper than `ANIMATION_DEPTH`.
 pub fn animation_depth(anims: &[Anim]) -> Result<(), Breach> {
     let levels = 1 + anims.iter().map(Anim::depth).max().unwrap_or(0);
     if levels <= ANIMATION_DEPTH {

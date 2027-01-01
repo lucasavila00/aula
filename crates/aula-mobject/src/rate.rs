@@ -29,7 +29,7 @@ impl std::fmt::Debug for Rate {
 
 impl Rate {
     /// The value at `t`.
-    pub fn at(&self, t: f64) -> f64 {
+    pub(crate) fn at(&self, t: f64) -> f64 {
         match self {
             Rate::Named(n) => n.function()(t),
             Rate::Custom(f) => f(t),
@@ -38,7 +38,7 @@ impl Rate {
 
     /// Whether `other` is the same function: two functions of the host are the same when they give
     /// the same table ([`Rate::table`]).
-    pub fn same(&self, other: &Rate) -> bool {
+    pub(crate) fn same(&self, other: &Rate) -> bool {
         match (self, other) {
             (Rate::Named(a), Rate::Named(b)) => a == b,
             (Rate::Custom(a), Rate::Custom(b)) => Rc::ptr_eq(a, b) || self.table() == other.table(),
@@ -164,27 +164,27 @@ fn sigmoid(x: f64) -> f64 {
 }
 
 /// Constant speed.
-pub fn linear(t: f64) -> f64 {
+pub(crate) fn linear(t: f64) -> f64 {
     t
 }
 
 /// Manim's default inflection of `smooth` and of the rates made from it.
-pub(crate) const INFLECTION: f64 = 10.0;
+const INFLECTION: f64 = 10.0;
 /// Manim's default `pause_ratio` of `there_and_back_with_pause`.
-pub(crate) const PAUSE_RATIO: f64 = 1.0 / 3.0;
+const PAUSE_RATIO: f64 = 1.0 / 3.0;
 
 /// Manim's `smootherstep`: `6t⁵ - 15t⁴ + 10t³`.
-pub(crate) fn smootherstep(t: f64) -> f64 {
+fn smootherstep(t: f64) -> f64 {
     6.0 * t.powi(5) - 15.0 * t.powi(4) + 10.0 * t.powi(3)
 }
 
 /// Manim's `smoothererstep`: `35t⁴ - 84t⁵ + 70t⁶ - 20t⁷`.
-pub(crate) fn smoothererstep(t: f64) -> f64 {
+fn smoothererstep(t: f64) -> f64 {
     35.0 * t.powi(4) - 84.0 * t.powi(5) + 70.0 * t.powi(6) - 20.0 * t.powi(7)
 }
 
 /// Manim's `running_start(t, pull_factor)`: goes back by `pull_factor` first, then forward.
-pub(crate) fn running_start_with(t: f64, pull_factor: f64) -> f64 {
+fn running_start_with(t: f64, pull_factor: f64) -> f64 {
     let mt = 1.0 - t;
     15.0 * t.powi(2) * mt.powi(4) * pull_factor
         + 20.0 * t.powi(3) * mt.powi(3) * pull_factor
@@ -194,12 +194,12 @@ pub(crate) fn running_start_with(t: f64, pull_factor: f64) -> f64 {
 }
 
 /// Manim's `running_start`: goes back by 0.5 first, then forward.
-pub(crate) fn running_start(t: f64) -> f64 {
+fn running_start(t: f64) -> f64 {
     running_start_with(t, -0.5)
 }
 
 /// Manim's `smooth(t, inflection)`: slow start and end.
-pub(crate) fn smooth_with(t: f64, inflection: f64) -> f64 {
+fn smooth_with(t: f64, inflection: f64) -> f64 {
     let error = sigmoid(-inflection / 2.0);
     ((sigmoid(inflection * (t - 0.5)) - error) / (1.0 - 2.0 * error)).clamp(0.0, 1.0)
 }
@@ -210,37 +210,37 @@ pub fn smooth(t: f64) -> f64 {
 }
 
 /// Manim's `rush_into(t, inflection)`: the first half of `smooth`, stretched.
-pub(crate) fn rush_into_with(t: f64, inflection: f64) -> f64 {
+fn rush_into_with(t: f64, inflection: f64) -> f64 {
     2.0 * smooth_with(t / 2.0, inflection)
 }
 
 /// Starts slow, ends fast.
-pub(crate) fn rush_into(t: f64) -> f64 {
+fn rush_into(t: f64) -> f64 {
     rush_into_with(t, INFLECTION)
 }
 
 /// Manim's `rush_from(t, inflection)`: the second half of `smooth`, stretched.
-pub(crate) fn rush_from_with(t: f64, inflection: f64) -> f64 {
+fn rush_from_with(t: f64, inflection: f64) -> f64 {
     2.0 * smooth_with(t / 2.0 + 0.5, inflection) - 1.0
 }
 
 /// Starts fast, ends slow.
-pub(crate) fn rush_from(t: f64) -> f64 {
+fn rush_from(t: f64) -> f64 {
     rush_from_with(t, INFLECTION)
 }
 
 /// Decelerates into the end.
-pub(crate) fn slow_into(t: f64) -> f64 {
+fn slow_into(t: f64) -> f64 {
     (1.0 - (1.0 - t) * (1.0 - t)).sqrt()
 }
 
 /// Two smooth halves.
-pub(crate) fn double_smooth(t: f64) -> f64 {
+fn double_smooth(t: f64) -> f64 {
     if t < 0.5 { 0.5 * smooth(2.0 * t) } else { 0.5 * (1.0 + smooth(2.0 * t - 1.0)) }
 }
 
 /// Manim's `there_and_back(t, inflection)`: `smooth` to the end at the middle, then back.
-pub(crate) fn there_and_back_with(t: f64, inflection: f64) -> f64 {
+fn there_and_back_with(t: f64, inflection: f64) -> f64 {
     smooth_with(if t < 0.5 { 2.0 * t } else { 2.0 * (1.0 - t) }, inflection)
 }
 
@@ -251,7 +251,7 @@ pub fn there_and_back(t: f64) -> f64 {
 
 /// Manim's `there_and_back_with_pause(t, pause_ratio)`: to the end, a pause of `pause_ratio`
 /// of the time there, and back.
-pub(crate) fn there_and_back_with_pause_ratio(t: f64, pause_ratio: f64) -> f64 {
+fn there_and_back_with_pause_ratio(t: f64, pause_ratio: f64) -> f64 {
     let a = 2.0 / (1.0 - pause_ratio);
     if t < 0.5 - pause_ratio / 2.0 {
         smooth(a * t)
@@ -263,7 +263,7 @@ pub(crate) fn there_and_back_with_pause_ratio(t: f64, pause_ratio: f64) -> f64 {
 }
 
 /// Goes to the end, stays for the middle third, and comes back (`pause_ratio` 1/3).
-pub(crate) fn there_and_back_with_pause(t: f64) -> f64 {
+fn there_and_back_with_pause(t: f64) -> f64 {
     there_and_back_with_pause_ratio(t, PAUSE_RATIO)
 }
 
@@ -287,7 +287,7 @@ impl Named {
     }
 
     /// The function with `argument` ([`Named::at`]), on 0..=1.
-    pub fn with(self, argument: Option<f64>) -> Result<Rc<dyn Fn(f64) -> f64>, String> {
+    fn with(self, argument: Option<f64>) -> Result<Rc<dyn Fn(f64) -> f64>, String> {
         let Some(x) = argument else {
             return Ok(Rc::new(self.function()));
         };
@@ -307,35 +307,35 @@ impl Named {
 // --- the ease functions of easings.net, as in Manim --------------------------------------
 
 /// `ease_in_sine`.
-pub(crate) fn ease_in_sine(t: f64) -> f64 {
+fn ease_in_sine(t: f64) -> f64 {
     1.0 - (t * PI / 2.0).cos()
 }
 /// `ease_out_sine`.
-pub(crate) fn ease_out_sine(t: f64) -> f64 {
+fn ease_out_sine(t: f64) -> f64 {
     (t * PI / 2.0).sin()
 }
 /// `ease_in_out_sine`.
-pub(crate) fn ease_in_out_sine(t: f64) -> f64 {
+fn ease_in_out_sine(t: f64) -> f64 {
     -((PI * t).cos() - 1.0) / 2.0
 }
 /// `ease_in_quad`.
-pub(crate) fn ease_in_quad(t: f64) -> f64 {
+fn ease_in_quad(t: f64) -> f64 {
     t * t
 }
 /// `ease_out_quad`.
-pub(crate) fn ease_out_quad(t: f64) -> f64 {
+fn ease_out_quad(t: f64) -> f64 {
     1.0 - (1.0 - t) * (1.0 - t)
 }
 /// `ease_in_out_quad`.
-pub(crate) fn ease_in_out_quad(t: f64) -> f64 {
+fn ease_in_out_quad(t: f64) -> f64 {
     if t < 0.5 { 2.0 * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(2) / 2.0 }
 }
 /// `ease_in_cubic`.
-pub(crate) fn ease_in_cubic(t: f64) -> f64 {
+fn ease_in_cubic(t: f64) -> f64 {
     t * t * t
 }
 /// `ease_out_cubic`.
-pub(crate) fn ease_out_cubic(t: f64) -> f64 {
+fn ease_out_cubic(t: f64) -> f64 {
     1.0 - (1.0 - t).powi(3)
 }
 /// `ease_in_out_cubic`.
@@ -343,39 +343,39 @@ pub(crate) fn ease_in_out_cubic(t: f64) -> f64 {
     if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
 }
 /// `ease_in_quart`.
-pub(crate) fn ease_in_quart(t: f64) -> f64 {
+fn ease_in_quart(t: f64) -> f64 {
     t.powi(4)
 }
 /// `ease_out_quart`.
-pub(crate) fn ease_out_quart(t: f64) -> f64 {
+fn ease_out_quart(t: f64) -> f64 {
     1.0 - (1.0 - t).powi(4)
 }
 /// `ease_in_out_quart`.
-pub(crate) fn ease_in_out_quart(t: f64) -> f64 {
+fn ease_in_out_quart(t: f64) -> f64 {
     if t < 0.5 { 8.0 * t.powi(4) } else { 1.0 - (-2.0 * t + 2.0).powi(4) / 2.0 }
 }
 /// `ease_in_quint`.
-pub(crate) fn ease_in_quint(t: f64) -> f64 {
+fn ease_in_quint(t: f64) -> f64 {
     t.powi(5)
 }
 /// `ease_out_quint`.
-pub(crate) fn ease_out_quint(t: f64) -> f64 {
+fn ease_out_quint(t: f64) -> f64 {
     1.0 - (1.0 - t).powi(5)
 }
 /// `ease_in_out_quint`.
-pub(crate) fn ease_in_out_quint(t: f64) -> f64 {
+fn ease_in_out_quint(t: f64) -> f64 {
     if t < 0.5 { 16.0 * t.powi(5) } else { 1.0 - (-2.0 * t + 2.0).powi(5) / 2.0 }
 }
 /// `ease_in_expo`.
-pub(crate) fn ease_in_expo(t: f64) -> f64 {
+fn ease_in_expo(t: f64) -> f64 {
     if t == 0.0 { 0.0 } else { 2f64.powf(10.0 * t - 10.0) }
 }
 /// `ease_out_expo`.
-pub(crate) fn ease_out_expo(t: f64) -> f64 {
+fn ease_out_expo(t: f64) -> f64 {
     if t == 1.0 { 1.0 } else { 1.0 - 2f64.powf(-10.0 * t) }
 }
 /// `ease_in_out_expo`.
-pub(crate) fn ease_in_out_expo(t: f64) -> f64 {
+fn ease_in_out_expo(t: f64) -> f64 {
     if t == 0.0 {
         0.0
     } else if t == 1.0 {
@@ -387,15 +387,15 @@ pub(crate) fn ease_in_out_expo(t: f64) -> f64 {
     }
 }
 /// `ease_in_circ`.
-pub(crate) fn ease_in_circ(t: f64) -> f64 {
+fn ease_in_circ(t: f64) -> f64 {
     1.0 - (1.0 - t * t).sqrt()
 }
 /// `ease_out_circ`.
-pub(crate) fn ease_out_circ(t: f64) -> f64 {
+fn ease_out_circ(t: f64) -> f64 {
     (1.0 - (t - 1.0).powi(2)).sqrt()
 }
 /// `ease_in_out_circ`.
-pub(crate) fn ease_in_out_circ(t: f64) -> f64 {
+fn ease_in_out_circ(t: f64) -> f64 {
     if t < 0.5 {
         (1.0 - (1.0 - (2.0 * t).powi(2)).sqrt()) / 2.0
     } else {
@@ -404,17 +404,17 @@ pub(crate) fn ease_in_out_circ(t: f64) -> f64 {
 }
 const C1: f64 = 1.70158;
 /// `ease_in_back`.
-pub(crate) fn ease_in_back(t: f64) -> f64 {
+fn ease_in_back(t: f64) -> f64 {
     let c3 = C1 + 1.0;
     c3 * t * t * t - C1 * t * t
 }
 /// `ease_out_back`.
-pub(crate) fn ease_out_back(t: f64) -> f64 {
+fn ease_out_back(t: f64) -> f64 {
     let c3 = C1 + 1.0;
     1.0 + c3 * (t - 1.0).powi(3) + C1 * (t - 1.0).powi(2)
 }
 /// `ease_in_out_back`.
-pub(crate) fn ease_in_out_back(t: f64) -> f64 {
+fn ease_in_out_back(t: f64) -> f64 {
     let c2 = C1 * 1.525;
     if t < 0.5 {
         (2.0 * t).powi(2) * ((c2 + 1.0) * 2.0 * t - c2) / 2.0
@@ -423,7 +423,7 @@ pub(crate) fn ease_in_out_back(t: f64) -> f64 {
     }
 }
 /// `ease_in_elastic`.
-pub(crate) fn ease_in_elastic(t: f64) -> f64 {
+fn ease_in_elastic(t: f64) -> f64 {
     let c4 = 2.0 * PI / 3.0;
     if t == 0.0 || t == 1.0 {
         t
@@ -432,7 +432,7 @@ pub(crate) fn ease_in_elastic(t: f64) -> f64 {
     }
 }
 /// `ease_out_elastic`.
-pub(crate) fn ease_out_elastic(t: f64) -> f64 {
+fn ease_out_elastic(t: f64) -> f64 {
     let c4 = 2.0 * PI / 3.0;
     if t == 0.0 || t == 1.0 {
         t
@@ -441,7 +441,7 @@ pub(crate) fn ease_out_elastic(t: f64) -> f64 {
     }
 }
 /// `ease_in_out_elastic`.
-pub(crate) fn ease_in_out_elastic(t: f64) -> f64 {
+fn ease_in_out_elastic(t: f64) -> f64 {
     let c5 = 2.0 * PI / 4.5;
     if t == 0.0 || t == 1.0 {
         t
@@ -452,11 +452,11 @@ pub(crate) fn ease_in_out_elastic(t: f64) -> f64 {
     }
 }
 /// `ease_in_bounce`.
-pub(crate) fn ease_in_bounce(t: f64) -> f64 {
+fn ease_in_bounce(t: f64) -> f64 {
     1.0 - ease_out_bounce(1.0 - t)
 }
 /// `ease_out_bounce`.
-pub(crate) fn ease_out_bounce(t: f64) -> f64 {
+fn ease_out_bounce(t: f64) -> f64 {
     let (n1, d1) = (7.5625, 2.75);
     if t < 1.0 / d1 {
         n1 * t * t
@@ -469,7 +469,7 @@ pub(crate) fn ease_out_bounce(t: f64) -> f64 {
     }
 }
 /// `ease_in_out_bounce`.
-pub(crate) fn ease_in_out_bounce(t: f64) -> f64 {
+fn ease_in_out_bounce(t: f64) -> f64 {
     if t < 0.5 {
         (1.0 - ease_out_bounce(1.0 - 2.0 * t)) / 2.0
     } else {

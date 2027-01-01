@@ -378,7 +378,7 @@ const PT_CHARS_PER_SECOND: f64 = 15.2;
 const ES_CHARS_PER_SECOND: f64 = 15.8;
 
 /// Audio samples per second of the estimate.
-pub(crate) const ESTIMATE_RATE: f64 = 100.0;
+const ESTIMATE_RATE: f64 = 100.0;
 
 /// The characters a second of the voice of aula that speaks `language`.
 fn chars_per_second(language: NarrationLanguage) -> f64 {

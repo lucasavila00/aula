@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT runs.task AS \"task: TaskId\", state AS \"state: StateColumn\", step, percent, error, report,\n                 (SELECT place FROM queue WHERE run = runs.id) AS place, created_at, started_at, ended_at,\n                 asked_by AS \"asked_by: PersonId\", platform,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,\n                 (SELECT id FROM runs AS later WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1)\n                   AS \"next: RunId\"\n               FROM runs\n               WHERE runs.id = $1",
+  "query": "SELECT runs.task AS \"task: TaskId\", state AS \"state: StateColumn\", step, percent, error, report,\n                 (SELECT place FROM queue WHERE run = runs.id) AS place, started_at, ended_at,\n                 asked_by AS \"asked_by: PersonId\", platform,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,\n                 (SELECT id FROM runs AS later WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1)\n                   AS \"next: RunId\"\n               FROM runs\n               WHERE runs.id = $1",
   "describe": {
     "columns": [
       {
@@ -77,17 +77,6 @@
       },
       {
         "ordinal": 7,
-        "name": "created_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "runs",
-            "name": "created_at"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
         "name": "started_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -98,7 +87,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "ended_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -109,7 +98,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "asked_by: PersonId",
         "type_info": "Text",
         "origin": {
@@ -120,7 +109,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "platform",
         "type_info": "Text",
         "origin": {
@@ -131,19 +120,19 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 11,
         "name": "person!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 13,
+        "ordinal": 12,
         "name": "stopped_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 14,
+        "ordinal": 13,
         "name": "next: RunId",
         "type_info": "Int8",
         "origin": "Expression"
@@ -162,7 +151,6 @@
       true,
       true,
       null,
-      false,
       true,
       true,
       false,
@@ -172,5 +160,5 @@
       null
     ]
   },
-  "hash": "0d8e2b8d909b4ea47fe19affebc6b9b725f01ec0016779091bbbf8f58f7df531"
+  "hash": "ceea53ef7b4816f4a171d3e6d1cc61b35dd674cadc51dd48d4d8b9b9cc26b8cc"
 }

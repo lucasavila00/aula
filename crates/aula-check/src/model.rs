@@ -130,10 +130,7 @@ fn lower_first(word: &str) -> String {
 /// The warnings of `unclear`, the words of each chapter of the script whose sounds can be wrong, for the chapters in `scope`. A
 /// video has one warning for each word, at its first use. A word with a capital first letter (the start of a sentence) and the
 /// same word in lower case are one word.
-pub(crate) fn sound_warnings(
-    scope: Option<&[u32]>,
-    unclear: &[Vec<UnclearWord>],
-) -> Vec<Vec<Diagnostic>> {
+fn sound_warnings(scope: Option<&[u32]>, unclear: &[Vec<UnclearWord>]) -> Vec<Vec<Diagnostic>> {
     let mut seen = HashSet::new();
     let chapters = unclear.iter().enumerate().map(|(index, words)| {
         let words = words.iter().filter(|_| in_scope(scope, index));

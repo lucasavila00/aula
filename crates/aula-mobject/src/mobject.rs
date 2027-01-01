@@ -209,18 +209,18 @@ pub struct SceneNode {
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
     /// The letter of a glyph of a text or a formula ([`Mob::letter`]); 0 for another node.
-    pub(crate) letter: u64,
+    letter: u64,
     /// Functions run on each step of each play and wait (Manim updaters), each with an
     /// optional key for [`Mob::remove_updater`] and its [`Clock`]. Not copied by [`Mob::copy`].
-    pub(crate) updaters: Vec<Hook>,
+    updaters: Vec<Hook>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
-    pub(crate) updating_suspended: bool,
+    updating_suspended: bool,
     /// Manim's `target` (`generate_target`, `MoveToTarget`). Not copied by [`Mob::copy`].
-    pub(crate) target: Option<Mob>,
+    target: Option<Mob>,
     /// Manim's `saved_state` (`save_state`, `Restore`). Not copied by [`Mob::copy`].
-    pub(crate) saved_state: Option<Mob>,
+    saved_state: Option<Mob>,
     /// Manim's `z_index`: the frame draws the members of the stage sorted by it (stable).
-    pub(crate) z_index: f64,
+    z_index: f64,
 }
 
 /// The corners of a box with no points: each point is outside it.
@@ -237,7 +237,7 @@ fn grow(corners: &mut [P; 2], p: P) {
 
 impl SceneNode {
     /// The children, in drawing order.
-    pub fn children(&self) -> &[Mob] {
+    pub(crate) fn children(&self) -> &[Mob] {
         &self.children
     }
 
@@ -280,8 +280,8 @@ pub(crate) struct Content {
 /// One updater of a node: its optional key ([`Mob::remove_updater`]), its function and its
 /// [`Clock`]. The count of live updaters ([`updaters_alive`]) follows each one.
 pub(crate) struct Hook {
-    pub(crate) key: Option<u32>,
-    pub(crate) f: Updater,
+    key: Option<u32>,
+    f: Updater,
 }
 
 impl Hook {
@@ -657,14 +657,6 @@ impl Mob {
     pub fn get_center(&self) -> P {
         self.critical([0.0, 0.0])
     }
-    /// Centre x.
-    pub fn x(&self) -> f64 {
-        self.get_center()[0]
-    }
-    /// Centre y.
-    pub fn y(&self) -> f64 {
-        self.get_center()[1]
-    }
     /// Bounding-box width.
     pub fn width(&self) -> f64 {
         self.bounds().map_or(0.0, |(lo, hi)| hi[0] - lo[0])
@@ -678,19 +670,19 @@ impl Mob {
         self.critical([-1.0, 0.0])
     }
     /// Midpoint of the right side.
-    pub fn get_right(&self) -> P {
+    pub(crate) fn get_right(&self) -> P {
         self.critical([1.0, 0.0])
     }
     /// Midpoint of the top side.
-    pub fn get_top(&self) -> P {
+    fn get_top(&self) -> P {
         self.critical([0.0, 1.0])
     }
     /// Midpoint of the bottom side.
-    pub fn get_bottom(&self) -> P {
+    pub(crate) fn get_bottom(&self) -> P {
         self.critical([0.0, -1.0])
     }
     /// Smallest x.
-    pub fn left(&self) -> f64 {
+    pub(crate) fn left(&self) -> f64 {
         self.get_left()[0]
     }
     /// Largest x.
@@ -698,7 +690,7 @@ impl Mob {
         self.get_right()[0]
     }
     /// Largest y.
-    pub fn top(&self) -> f64 {
+    pub(crate) fn top(&self) -> f64 {
         self.get_top()[1]
     }
     /// Smallest y.
@@ -853,13 +845,7 @@ impl Mob {
     /// Manim's `next_to(other, direction, buff, aligned_edge)`: the critical point of
     /// `self` in `aligned_edge - direction` goes `buff` past the critical point of `other`
     /// in `aligned_edge + direction`.
-    pub(crate) fn next_to_aligned(
-        &self,
-        other: &Mob,
-        direction: P,
-        buff: f64,
-        aligned_edge: P,
-    ) -> Mob {
+    fn next_to_aligned(&self, other: &Mob, direction: P, buff: f64, aligned_edge: P) -> Mob {
         let target = other.critical(aligned_edge.add(direction));
         self.next_to_point_aligned(target, direction, buff, aligned_edge)
     }
@@ -870,13 +856,7 @@ impl Mob {
     }
 
     /// Manim's `next_to(point, direction, buff, aligned_edge)`.
-    pub(crate) fn next_to_point_aligned(
-        &self,
-        target: P,
-        direction: P,
-        buff: f64,
-        aligned_edge: P,
-    ) -> Mob {
+    fn next_to_point_aligned(&self, target: P, direction: P, buff: f64, aligned_edge: P) -> Mob {
         let here = self.critical(aligned_edge.sub(direction));
         self.shift(target.sub(here).add(direction.mul(buff)))
     }
@@ -1003,7 +983,7 @@ impl Mob {
     }
 
     /// Fill and stroke colour of the family (Manim `set_color`).
-    pub fn set_color(&self, color: Color) -> Mob {
+    pub(crate) fn set_color(&self, color: Color) -> Mob {
         self.each_style(|s| {
             s.fill = color;
             s.stroke = color;
@@ -1019,7 +999,7 @@ impl Mob {
     }
 
     /// Manim `fade(darkness)`: multiplies both opacities by `1 - darkness`.
-    pub fn fade(&self, darkness: f64) -> Mob {
+    pub(crate) fn fade(&self, darkness: f64) -> Mob {
         self.each_style(|s| {
             s.fill_opacity *= 1.0 - darkness;
             s.stroke_opacity *= 1.0 - darkness;
@@ -1238,7 +1218,7 @@ impl Mob {
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).
-    pub fn suspend_updating(&self) {
+    pub(crate) fn suspend_updating(&self) {
         self.suspend_updating_of(true);
     }
 
@@ -1251,7 +1231,7 @@ impl Mob {
     }
 
     /// Resumes the updaters of the family and runs them once (Manim `resume_updating`).
-    pub fn resume_updating(&self) {
+    pub(crate) fn resume_updating(&self) {
         self.resume_updating_of(true);
     }
 
@@ -1825,12 +1805,12 @@ mod tests {
         holder.become_copy_of(&other);
         assert_eq!(holder.children(), kept);
         assert!((holder.child(0).width() - 2.0).abs() < 1e-9);
-        assert!((holder.child(0).x() - 3.0).abs() < 1e-9);
+        assert!((holder.child(0).get_center()[0] - 3.0).abs() < 1e-9);
         assert!((holder.child(1).height() - 3.0).abs() < 1e-9);
         assert_eq!(holder.child(1).style().fill_opacity, 0.5);
         // The looks are copies: a change of `other` does not change `holder`.
         other.child(0).shift([1.0, 0.0]);
-        assert!((holder.child(0).x() - 3.0).abs() < 1e-9);
+        assert!((holder.child(0).get_center()[0] - 3.0).abs() < 1e-9);
 
         let three = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0), rectangle(1.0, 1.0)]);
         holder.become_copy_of(&three);
@@ -1886,10 +1866,10 @@ mod tests {
             m.shift([0.5, 0.0]);
         });
         r.update_of(true);
-        assert!((r.x() - 1.0).abs() < 1e-9);
+        assert!((r.get_center()[0] - 1.0).abs() < 1e-9);
         r.suspend_updating();
         r.update_of(true);
-        assert!((r.x() - 1.0).abs() < 1e-9);
+        assert!((r.get_center()[0] - 1.0).abs() < 1e-9);
         assert_eq!(r.copy().node().updaters.len(), 0);
     }
 
@@ -1908,7 +1888,7 @@ mod tests {
         assert_eq!(p.get_center(), [1.5, 0.0]);
         let a = rectangle(1.0, 1.0).shift([3.0, 2.0]);
         let b = rectangle(2.0, 2.0).align_to(&a, [0.0, 1.0]);
-        assert!((b.top() - a.top()).abs() < 1e-9 && b.x().abs() < 1e-9);
+        assert!((b.top() - a.top()).abs() < 1e-9 && b.get_center()[0].abs() < 1e-9);
         let l = crate::shapes::line([0.0, 0.0], [1.0, 0.0])
             .put_start_and_end_on([1.0, 1.0], [1.0, 3.0]);
         assert!((l.end()[1] - 3.0).abs() < 1e-9 && (l.end()[0] - 1.0).abs() < 1e-9);

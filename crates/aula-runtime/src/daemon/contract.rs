@@ -118,7 +118,7 @@ pub struct Status {
     /// The build id of its program.
     pub build_id: String,
     /// The version of TypeScript of its program.
-    pub typescript: String,
+    pub(crate) typescript: String,
     /// The path of its log.
     pub log: String,
     /// The commands that run, in the order of their start.

@@ -77,13 +77,13 @@ impl Pictures {
 
     /// The number of textures made since the load.
     #[cfg(test)]
-    pub(crate) fn made(&self) -> usize {
+    fn made(&self) -> usize {
         self.made
     }
 
     /// The size of level 0 of the texture of picture `index`.
     #[cfg(test)]
-    pub(crate) fn size(&self, index: usize) -> Option<(u16, u16)> {
+    fn size(&self, index: usize) -> Option<(u16, u16)> {
         let levels = self.textures.get(index)?.as_ref()?;
         levels.0.first().map(|p| (p.width(), p.height()))
     }

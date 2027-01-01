@@ -14,7 +14,7 @@ use crate::record::Recording;
 use crate::scene::{Segment, SegmentKind};
 
 /// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
-pub(crate) const SCENE_BYTES: usize = 1_000_000;
+const SCENE_BYTES: usize = 1_000_000;
 
 /// `bytes` with gzip: the form of a scene file.
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {

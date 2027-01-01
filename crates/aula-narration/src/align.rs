@@ -24,7 +24,7 @@ pub(crate) struct Span {
     /// Its first sample.
     pub(crate) start: i64,
     /// The sample after its last one.
-    pub(crate) end: i64,
+    end: i64,
 }
 
 /// The span of each word whose sounds read alone are `read[i]`, from `spoken`, the sounds of the
