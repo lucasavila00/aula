@@ -661,6 +661,79 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     }
 }
 
+/// A first word that is a name and another word has an error in each language. Each of its readings, in `pronounce`, ends it.
+#[test]
+fn a_first_word_with_two_readings_is_an_error_until_the_author_chooses() {
+    let of = |word: &str, [first, name]: [&str; 2]| {
+        let message = format!(
+            "{word:?} has two readings at the start of a sentence: \"{first}\" or \"{name}\""
+        );
+        ("say-two-readings", 5, message)
+    };
+    for (language, sentence, word, sounds) in [
+        (EN, "Nice is a city in France.", "Nice", ["nˈaɪs", "nˈiːs"]),
+        (
+            EN,
+            "Polish-speaking people live here.",
+            "Polish-speaking",
+            ["pˈɒlɪʃ spˈiːkɪŋ", "pˈəʊlɪʃ spˈiːkɪŋ"],
+        ),
+        (EN, "Job's house fell.", "Job's", ["ʤˈɒbz", "ʤˈəʊbz"]),
+        (ES, "Lee llegó tarde.", "Lee", ["lˈee", "lˈi"]),
+        (ES, "Lee, ven a las 3h00.", "Lee", ["lˈee", "lˈi"]),
+        (ES, "¿Lee llegó?", "Lee", ["lˈee", "lˈi"]),
+        (ES, "«Lee llegó».", "Lee", ["lˈee", "lˈi"]),
+        (ES, "Pete abrió |nginx=ˈentʃin ˈekis|.", "Pete", ["pˈete", "pˈit"]),
+        (ES, "Pope escribió el poema.", "Pope", ["pˈope", "pˈowp"]),
+        (ES, "Cole ganó el premio.", "Cole", ["kˈole", "kˈol"]),
+    ] {
+        let model = Model::of(language);
+        let read = |lexicon: &[(&str, &str)], text: &str| {
+            let script = model.script(video("A", lexicon, "A", &[text]));
+            let errors: Vec<_> = errors(&script.texts[1])
+                .into_iter()
+                .map(|(code, line, text)| (code.to_owned(), line, text.to_owned()))
+                .collect();
+            (errors, unclear(script).pop().unwrap())
+        };
+        let (found, notes) = read(&[], &format!("Uno. {sentence}"));
+        let (code, line, message) = of(word, sounds);
+        assert_eq!(found, [(code.to_owned(), line, message)], "{sentence}");
+        // The error says all about the word.
+        assert!(notes.iter().all(|note| !note.contains(word)), "{notes:?}");
+        for sounds in sounds {
+            let chosen = sentence.replacen(word, &format!("|{word}={sounds}|"), 1);
+            assert_eq!(read(&[], &chosen).0, [], "{chosen}");
+            assert_eq!(read(&[(word, sounds)], sentence).0, [], "{sentence}");
+        }
+    }
+}
+
+/// The capital letter of these first words hides nothing.
+#[test]
+fn a_first_word_with_one_reading_is_no_error() {
+    for (language, text) in [
+        (
+            EN,
+            "A bank lends money. I see. Read the docs. Use the same key. Objects fall. Live data comes from the \
+             server. Will it work? It is Lee. The Polish word is here. JSON is a format. 3 pipes failed. May we?",
+        ),
+        (
+            PT,
+            "O agente lê. E você? A porta abre. Jogo novo na loja. Jogo bola. Gosto de café. Governo novo assume. \
+             Este é o caso. Olho por olho. Não. 3 pinos sobem. Lee chegou tarde.",
+        ),
+        (
+            ES,
+            "A las nueve llueve. Y así acaba. No. Se cae. El gato duerme. Si llueve, para. Ayer Lee llegó. Mide la \
+             línea. Abre la puerta. Más agua cae. 3 pinos suben. Las llaves giran.",
+        ),
+    ] {
+        let script = Model::of(language).script(video("A", &[], "A", &[text]));
+        assert_eq!(errors(&script.texts[1]), []);
+    }
+}
+
 #[test]
 fn a_bad_entry_of_the_lexicon_is_an_error_at_the_video_and_the_others_apply() {
     let en = Model::of(EN);
