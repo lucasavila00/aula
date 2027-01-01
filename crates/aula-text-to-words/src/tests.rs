@@ -789,7 +789,7 @@ fn an_apostrophe_beside_a_hyphen_is_in_the_word() {
         ("man-o'-war-12", "man o' war twelve"),
         ("a 3-man-o'-war fleet", "a three man o' war fleet"),
         ("a 19th-man-o'-war", "a nineteenth man o' war"),
-        ("man-o'-war-19th", "man-o'-war nineteenth"),
+        ("Friday-the-13th", "Friday the thirteenth"),
         ("β-man-o'-war", "beta man-o'-war"),
         ("rock-'n'-roll&jazz", "rock-'n'-roll and jazz"),
     ] {

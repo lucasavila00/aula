@@ -571,7 +571,8 @@ fn english_ordinals(found: &Found<'_>) -> Result<String, No> {
         return unclear::ENDING.refuse(English);
     }
     let words = format!(
-        "{before} {}{}",
+        "{} {}{}",
+        before.replace('-', " "),
         english_ordinal(number.whole),
         found.part("more").replace('-', " ")
     );
