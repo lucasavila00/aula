@@ -38,20 +38,32 @@ impl Reader<'_> {
     ///
     /// A reading of the text is not right, or a sentence is too long for the model.
     pub(crate) fn read(&mut self, text: &str) -> Result<TextReading, Diagnostic> {
-        let written = text;
-        let (text, given) = crate::lexicon::say(text, self.front_end)?;
-        self.g2p.read(&text, &given).map_err(|SentenceTooLarge| sentence_too_long(written, &most()))
+        let (words, given) = crate::lexicon::say(text, self.front_end)?;
+        let reading = self.g2p.read(&words, &given);
+        reading.map_err(|SentenceTooLarge| sentence_too_long(text, &most()))
+    }
+
+    /// The reading of `words`, the words of a text as they are said. `given` are those that have their phonemes.
+    ///
+    /// # Errors
+    ///
+    /// A sentence is too long for the model.
+    pub(crate) fn read_words(
+        &mut self,
+        words: &str,
+        given: &[Given],
+    ) -> Result<TextReading, Diagnostic> {
+        let reading = self.g2p.read(words, given);
+        reading.map_err(|SentenceTooLarge| sentence_too_long(words, &most()))
     }
 
     /// The phonemes of each of `words`, the written words of a sentence, when the G2P reads it alone.
     pub(crate) fn each_word(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
+        let said = crate::lexicon::say_each(words, self.front_end)?;
         let read = |(text, given): (String, Vec<Given>)| {
-            let reading = self.g2p.read(&text, &given);
-            reading
-                .map(|one| one.phonemes)
-                .map_err(|SentenceTooLarge| sentence_too_long(&text, &most()))
+            self.read_words(&text, &given).map(|one| one.phonemes)
         };
-        crate::lexicon::say_each(words, self.front_end)?.into_iter().map(read).collect()
+        said.into_iter().map(read).collect()
     }
 
     /// The phonemes of `text`.

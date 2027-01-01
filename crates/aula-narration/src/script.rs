@@ -14,11 +14,13 @@ use aula_script::narration::{self, Kind, Line, Options, Text, Texts};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
+use aula_voice_g2p::neural::Guess;
 use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
+use crate::first_word::two_readings;
 use crate::lexicon::{self, FrontEnd, ServerText, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
@@ -341,30 +343,24 @@ impl Read {
     }
 
     /// The error of each part of the text with no clear words, the error of each sentence of `line`, the cue of this text,
-    /// that is too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose reading is not
-    /// clear.
+    /// that is too long for one call of the voice ([`speech::over_limit`]) or whose first word has two readings
+    /// ([`two_readings`]), and the words of the cue whose reading is not clear. A word with an error is not one of them.
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
         let unread = unread_words(&words, reader.front_end, Source::Video);
         let mut guesses = vec![];
-        let mut too_long = vec![];
+        let mut unsaid = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
             // A sentence with an error has no sound.
             if unread.iter().any(|(word, _)| (start..end).contains(word)) {
                 continue;
             }
-            let text = line.words[start..end].join(" ");
-            let problem = match reader.read(&text) {
-                Err(error) => Some(error),
-                Ok(reading) => {
-                    guesses.extend(reading.guesses);
-                    speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes)
-                }
-            };
-            too_long.extend(problem.map(|problem| (start, problem)));
+            let sentence = &line.words[start..end];
+            let problem = hear(sentence, &mut guesses, reader).err();
+            unsaid.extend(problem.map(|problem| (start, problem)));
         }
-        let problems = unread.into_iter().chain(too_long);
+        let problems = unread.into_iter().chain(unsaid);
         let problems = problems.map(|(word, problem)| problem.at_opt(self.place_of(word)));
         (problems.collect(), unclear(&line.words, &guesses, reader.front_end))
     }
@@ -376,6 +372,25 @@ impl Read {
             .phonemes(&self.said.spoken)
             .map_or(true, |phonemes| phonemes.chars().any(tokens::is_sound))
     }
+}
+
+/// Reads `sentence`, its written words, and adds its guesses to `guesses`.
+///
+/// # Errors
+///
+/// The sentence is too long for one call of the voice, or its first word has two readings.
+fn hear(
+    sentence: &[String],
+    guesses: &mut Vec<Guess>,
+    reader: &mut Reader<'_>,
+) -> Result<(), Diagnostic> {
+    let text = sentence.join(" ");
+    let reading = reader.read(&text)?;
+    let long = speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes);
+    let two = if long.is_none() { two_readings(sentence, &reading, reader)? } else { None };
+    let first = |guess: &Guess| two.as_ref().is_some_and(|two| two.has(&guess.word));
+    guesses.extend(reading.guesses.into_iter().skip_while(first));
+    long.or_else(|| two.map(|two| two.error())).map_or(Ok(()), Err)
 }
 
 impl SpokenParagraph {
