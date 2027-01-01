@@ -101,6 +101,10 @@ impl Narrator {
     pub async fn script(&self, place: Place, text: &Arc<VideoText>) -> Result<Script, Failed> {
         text.check_length(self.voice.language)?;
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
+        if text.has_silent_card() {
+            let got = self.weights.clone().await;
+            got.map_err(|failed| no_file(&failed).at(text.place().clone()))?;
+        }
         let read = async |part| {
             let (text, place) = (Arc::clone(text), Place { chapter: part, ..place });
             run!(self.runner, place, ReadScript { text, part })
@@ -171,6 +175,9 @@ pub(crate) fn script_alone(
     text: &VideoText,
 ) -> Result<Script, Diagnostic> {
     get_alone(process, call.g2p())?;
+    if text.has_silent_card() {
+        get_alone(process, call.weights())?;
+    }
     let (cache, files) = (process.env.cache.clone(), lock_files(&process.files()));
     let voice = LiveVoice::new(call.language, cache, Arc::<Models>::default(), files);
     let parts = (0..text.parts()).map(|part| voice.read(text, part)).collect::<Result<_, _>>()?;

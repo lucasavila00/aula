@@ -154,7 +154,7 @@ fn mix(minutes: u32) -> u64 {
             Some(&bed),
             &timeline,
             &[speech],
-            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: false },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: None },
         )
         .expect("a sound");
         encode(&sound).expect("a file")

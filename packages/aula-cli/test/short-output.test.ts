@@ -50,27 +50,27 @@ Two Columns (2.0 s, starts at 0.0 s)  aula.json
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
-A bank in two columns (11.5 s, starts at 2.0 s)  two-columns/a-bank-in-two-columns.ts
+A bank in two columns (12.7 s, starts at 2.0 s)  two-columns/a-bank-in-two-columns.ts
     6    0.0s A bank in two columns (card, not spoken)
-   22    2.4s paragraph
-   23    2.5s   say  A bank owns loans. On the other side,
-   24    2.5s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    5.9s   say  it owes deposits.
-   29    5.9s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33    9.1s paragraph
-   34    9.2s   say  So
-   35    9.5s   say  the gap between them is equity.
-   36    9.5s   show the gold equity block pulses (25%)
+   22    3.5s paragraph
+   23    3.7s   say  A bank owns loans. On the other side,
+   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   28    7.1s   say  it owes deposits.
+   29    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   33   10.2s paragraph
+   34   10.4s   say  So
+   35   10.6s   say  the gap between them is equity.
+   36   10.6s   show the gold equity block pulses (25%)
 
 Pace: 120 words a minute (18 words in 9.0 s of narration)
   Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 20% (1.8 s)
-  Longest silence: 1.8 s at 7.4 s  two-columns/a-bank-in-two-columns.ts:22
-  Longest still picture: 3.5 s at 5.9 s  two-columns/a-bank-in-two-columns.ts:29
+  Longest silence: 1.8 s at 8.6 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.7 s at 0.0 s  two-columns/a-bank-in-two-columns.ts:6
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 
-Length: 13.5 s (intro 2.0 s)
+Length: 14.6 s (intro 2.0 s)
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
       stderr: "",

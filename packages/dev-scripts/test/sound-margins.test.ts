@@ -148,6 +148,7 @@ function cueOf(sentences: readonly string[]): ScriptCue {
     says: [],
     kind: "paragraph",
     spoken: true,
+    readSeconds: 0,
     pause: 0,
   };
 }

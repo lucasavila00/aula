@@ -4136,8 +4136,9 @@ export interface Heading {
   readonly theme: Theme;
   /** Seconds from the chapter start where the speech of the heading starts, on the frame grid: 0 when nobody speaks it. */
   readonly start: number;
-  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. 1.4 when nobody speaks it: the
-   * first sound of the chapter comes 1.1 seconds later, or when the card ends. */
+  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. When nobody speaks
+   * it: 0.8, plus the seconds that the voice of aula needs to say it. The first sound of the chapter then comes 1.1 seconds later, or
+   * when the card ends. */
   readonly end: number;
 }
 

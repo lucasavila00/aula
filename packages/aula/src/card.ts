@@ -1,4 +1,4 @@
-// The chapter card: the default `card` of a project (`card`). While the heading is spoken, or for 1.4 seconds when nobody speaks it, the
+// The chapter card: the default `card` of a project (`card`). While the heading is spoken, or for the time to read it when nobody speaks it, the
 // heading is big in the middle, with "Chapter 2" above it. Then the card fades out. The card of the intro
 // (chapter 0) has only the title.
 //

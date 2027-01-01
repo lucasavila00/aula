@@ -100,7 +100,7 @@ impl ChapterToMix {
             index: self.index as u32,
             count: self.count as u32,
             paragraph_before: before.is_some_and(|cues| cues.len() > 1),
-            silent_next: next.is_some_and(|card| !card.spoken),
+            silent_next: next.and_then(ScriptCue::silent_card),
         }
     }
 

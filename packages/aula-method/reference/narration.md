@@ -44,7 +44,7 @@ aula makes all the silence.
 | After each paragraph | `theme.narration.paragraphPauseSeconds` (2.0) |
 | After one paragraph, in place of the value of the theme | `paragraphPauseSeconds` of the paragraph |
 | After the last paragraph of a chapter, and after the title | 1 second. A `paragraphPauseSeconds` of that paragraph itself wins |
-| A card that nobody speaks, from its start to the first word | 2.5 seconds |
+| A card that nobody speaks, from its start to the first word | 1.9 seconds, plus [the time to read its text](#the-cards) |
 | After a heading that the narrator speaks | 1.5 seconds |
 | After the last paragraph of a video | None: the video ends |
 
@@ -52,7 +52,7 @@ The smallest pause between two sentences or two paragraphs is 0.35 seconds: each
 
 In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
-So about 3.5 seconds pass from the last word of a chapter to the first word of the next one.
+So about 2.9 seconds, plus the time to read the heading, pass from the last word of a chapter to the first word of the next one.
 
 A pause is longer only when the narration waits for a move, or for a card of the project that is longer than `m.card`.
 
@@ -72,6 +72,8 @@ Two options of the theme decide which cards the narrator speaks:
 | `speakHeadings` | The card of each chapter, with its heading | `true` | `false` |
 
 With `false`, the card shows its text in silence: the text has no word times and no captions, and aula does not check its words. The music rises under the card.
+
+The time to read the text of a silent card is the time that the voice of aula needs to say it. aula predicts this time and makes no sound. It is the same with each narrator, so a silent card costs nothing. A longer text has a longer card.
 
 The theme of a project or of a video can change each option, as each other field of the theme:
 

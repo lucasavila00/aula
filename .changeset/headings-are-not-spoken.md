@@ -10,7 +10,6 @@
 
 **Now:** `speakTitle` and `speakHeadings` decide it. `m.theme` has `true` for both. `method` has `speakHeadings: false`: the card of a chapter shows its heading in silence. To hear the headings again, give `narration: { speakHeadings: true }` in your theme.
 
-- With the method, about 3.5 seconds pass from the last word of a chapter to the first word of the next one. The card is there for 2.5 of them.
 - The first sentence of a chapter must be clear without its heading (Scripts 9 of the method). Read the script with `aula timeline --words`.
 - `aula timeline` says `(card, not spoken)` for a silent card, and it has a row for the title card. `--words` has a line `--- 2. Words become times (card, not spoken) ---` before each chapter.
 - The music rises under a silent card, and it is low again at the first word.

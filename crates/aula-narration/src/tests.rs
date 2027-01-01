@@ -574,6 +574,56 @@ fn a_card_that_is_not_spoken_has_its_text_and_no_words_and_no_problem() {
     }
 }
 
+/// The seconds that the voice of `language` needs for the heading `heading`, which nobody speaks.
+fn read_seconds(language: NarrationLanguage, lexicon: &[(&str, &str)], heading: &str) -> f64 {
+    cached(&live_voice(language).weights);
+    let mut text = video("Yes", lexicon, heading, &["Si."]);
+    text["speakHeadings"] = json!(false);
+    let [title, card, _] = cues(Model::of(language).script(text));
+    assert_eq!(title.read_seconds, 0.0);
+    card.read_seconds
+}
+
+#[test]
+fn a_card_that_is_not_spoken_has_the_predicted_time_of_its_speech() {
+    let speech = |language, heading: &str| {
+        let model = Model::of(language);
+        let [_, card, _] = cues(model.script(video("Yes", &[], heading, &["Si."])));
+        let times = card.spoken_sentences().unwrap().into_iter();
+        let times = times.map(|one| model.0.time(&one).unwrap());
+        f64::from(card.time(times.collect()).unwrap().samples) / aula_timing::SAMPLE_RATE
+    };
+    for (language, short, long) in [
+        (EN, "Go", "The picture waits for its words. Then it goes on"),
+        (PT, "Ar", "Os objetos antes das palavras"),
+        (ES, "Sol", "Una petición se convierte en un video"),
+    ] {
+        let [short, long] = [short, long].map(|heading| {
+            let silent = read_seconds(language, &[], heading);
+            println!("{heading}: {silent:.2} s");
+            assert_eq!(silent, speech(language, heading), "{heading}");
+            silent
+        });
+        // The card comes in for 0.8 s: one word has the 1.4 s that a viewer needs for a card.
+        assert!(short >= 0.6 && long > 2.0 * short, "{short} {long}");
+    }
+    // A reading counts, as it does in a card that is spoken.
+    let longer = [("Plots", "ˈplɒts ˈplɒts ˈplɒts")];
+    assert!(read_seconds(EN, &longer, "Plots") > read_seconds(EN, &[], "Plots") + 0.5);
+}
+
+#[test]
+fn a_card_that_is_not_spoken_and_that_no_rule_reads_has_a_time_and_no_problem() {
+    // A word that no rule reads counts as its letters and its numbers.
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 0.3, "{a} {b}");
+    near(read_seconds(EN, &[], "24/7"), read_seconds(EN, &[], "24 7"));
+    near(read_seconds(EN, &[], "The Ca2+ in a cell"), read_seconds(EN, &[], "The Ca 2 in a cell"));
+    // A first word with two readings, and a text that is too long for one call of the voice.
+    assert!(read_seconds(EN, &[], "Lee pipes") > 0.6);
+    assert!(read_seconds(EN, &[], &"a long title ".repeat(60)) > 30.0);
+    assert_eq!(read_seconds(EN, &[], "..."), 0.0);
+}
+
 #[test]
 fn a_change_of_an_option_changes_the_key_of_the_parts_that_it_decides() {
     let keys = |title: bool, headings: bool| {
