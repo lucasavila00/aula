@@ -1,7 +1,8 @@
 //! The undo of an agent: it archives an issue on a video or a comment on a draft that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
 //! has the rules.
 
-use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, record};
+use aula_cloud_rules::{Action, OnDraft};
+use aula_cloud_store::activity::{Actor, draft_of, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, lock};
 
@@ -96,7 +97,7 @@ impl Server {
         let Some(comment) = comment.fetch_optional(&self.store.database).await? else {
             return Ok(None);
         };
-        let draft = Draft::of(&self.store.database, &project.id, &comment.branch).await?;
+        let draft = draft_of(&self.store.database, &project.id, &comment.branch).await?;
         Ok(Some(Written {
             what: "comment",
             action: Action::CommentArchived(OnDraft { draft, comment: id.to_owned() }),

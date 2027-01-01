@@ -1,7 +1,7 @@
 //! The runs: those of the lists, the one that a person or an agent names by its number, and their pages.
 //! `aula_cloud_store::runs` stops a run and moves it, and `aula_cloud_store::tasks` retries its build or its download.
 
-use aula_cloud_contract::{PageAfter, RUN, Refusal, RunPath, RunQuery};
+use aula_cloud_contract::{NotPassed, PageAfter, RUN, Refusal, RunPath, RunQuery};
 use aula_cloud_rules::RunState;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::downloads::{DownloadOptions, captions};
@@ -43,7 +43,7 @@ pub struct ListedRun {
     pub percent: Option<i64>,
     pub step: Option<String>,
     /// Why it did not pass, in one line.
-    pub why: Option<String>,
+    pub why: Option<NotPassed>,
     /// The hash of its report, when it ended.
     pub report: Option<String>,
     pub warnings: i64,
@@ -58,11 +58,11 @@ pub struct ListedRun {
     pub stopped_by: Option<String>,
 }
 
-/// Why a run did not pass, in one line: `stopped_by` is the email of the person who stopped it, and `error` the first line of its
+/// Why a run did not pass: `stopped_by` is the email of the person who stopped it, and `error` the first line of its
 /// error.
-pub fn why(stopped_by: Option<&str>, error: Option<&str>) -> Option<String> {
-    let stopped = stopped_by.map(|person| format!("stopped by {person}"));
-    stopped.or_else(|| error.map(str::to_owned))
+pub fn why(stopped_by: Option<&str>, error: Option<&str>) -> Option<NotPassed> {
+    let stopped = stopped_by.map(|person| NotPassed::StoppedBy { person: person.to_owned() });
+    stopped.or_else(|| error.map(|error| NotPassed::Failed { error: error.to_owned() }))
 }
 
 /// The runs of the end of a query, which can name each column of `runs` and `tasks`.
@@ -85,7 +85,7 @@ macro_rules! runs {
         .map(|row| {
             let options = row.narrator.zip(row.height).zip(row.fps).zip(row.captions);
             let options = options.map(|(((narrator, height), fps), column)| {
-                DownloadOptions { narrator, height, fps, captions: captions(&column) }.text()
+                DownloadOptions { narrator, height, fps, captions: captions(&column) }.shown()
             });
             let file = row.title.zip(options);
             ListedRun {

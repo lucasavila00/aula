@@ -1,9 +1,9 @@
 //! The MP4 files of the videos: the requests of people and agents, and the state of each one. Each function only writes rows,
 //! and the queue of the git + build server makes the files. `docs/contracts/stored-data.md` has the table `downloads`.
 
-use aula_cloud_contract::{DownloadState, DownloadsQuery, PageAfter};
-use aula_cloud_rules::RunState;
-use aula_cloud_store::activity::{Action, Actor, OnTask, record};
+use aula_cloud_contract::{DownloadState, DownloadsQuery, NotPassed, PageAfter};
+use aula_cloud_rules::{Action, RunState};
+use aula_cloud_store::activity::{Actor, on_task, record};
 use aula_cloud_store::downloads::{self, DownloadOptions};
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
@@ -59,7 +59,7 @@ pub struct Download {
     place: Option<i64>,
     pub percent: Option<i64>,
     /// Why it did not pass, in one line.
-    pub why: Option<String>,
+    pub why: Option<NotPassed>,
     /// The email of the person who asked for it.
     pub person: String,
     /// The column `platform`.
@@ -153,7 +153,7 @@ impl Server {
         });
         let mut change = self.store.database.begin().await?;
         let asked = ask(&mut change, &self.store.bucket, project, &file, by, New::Asked).await?;
-        let on = OnTask::of(&mut *change, &asked.task).await?;
+        let on = on_task(&mut *change, &asked.task).await?;
         record(&mut change, by, &Action::DownloadRequested(on)).await?;
         change.commit().await?;
         Ok(asked)
@@ -261,7 +261,7 @@ impl Server {
         let mut change = self.store.database.begin().await?;
         let task = Task::read(&mut change, id).await?;
         let task = task.ok_or_else(|| format!("there is no download {id}"))?;
-        let on = OnTask::of(&mut *change, &task).await?;
+        let on = on_task(&mut *change, &task).await?;
         record(&mut change, by, &Action::FileDownloaded { on, size }).await?;
         change.commit().await?;
         Ok(())

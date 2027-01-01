@@ -100,9 +100,9 @@ pub fn bar_of_person(server: &Server, person: &Person) -> TopBarData {
     bar_of_no_member(server, Some(person), person.language)
 }
 
-/// The top bar of a page of the Install Admin Panel, which is in English for each person.
+/// The top bar of a page of the Install Admin Panel.
 pub fn bar_of_install_admin(server: &Server, person: &Person) -> TopBarData {
-    bar_of_no_member(server, Some(person), NarrationLanguage::En)
+    bar_of_no_member(server, Some(person), person.language)
 }
 
 /// The top bar of a page for who is not a member of its organization. `person`: who signed in, if someone did.

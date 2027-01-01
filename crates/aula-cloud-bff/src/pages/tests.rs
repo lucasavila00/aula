@@ -142,12 +142,31 @@ pub fn from_its_page(path: &str, body: &mut Value) {
     }
 }
 
-/// The text of a row of an activity.
-fn text_of_action(row: &Value) -> String {
-    let text = &row["text"];
-    [&text["before"], &text["link"]["name"], &text["after"]]
-        .map(|part| part.as_str().unwrap_or_default())
-        .concat()
+/// The action of a row of an activity, with the names that the page shows: `draftRenamed: Intro, Fix the intro, Finance`.
+fn said(row: &Value) -> String {
+    const NAMES: [&str; 13] = [
+        "setting", "org", "name", "was", "became", "email", "role", "visibility", "draftName",
+        "videoTitle", "makes", "projectName", "closedText",
+    ];
+    fn shown(value: &Value) -> String {
+        match value {
+            Value::String(text) => text.clone(),
+            Value::Object(made) if made["kind"] == "build" => shown(&made["commit"]),
+            Value::Object(made) if made["kind"] == "download" => {
+                let file = json!([made["title"], made["version"], made["options"]]);
+                file.as_array().unwrap().iter().map(shown).collect::<Vec<_>>().join(", ")
+            }
+            Value::Object(options) if options.contains_key("voice") => {
+                ["voice", "height", "fps", "captions"].map(|name| shown(&options[name])).join(", ")
+            }
+            Value::Object(setting) => shown(&setting["value"]),
+            other => other.to_string(),
+        }
+    }
+    let action = &row["action"];
+    let names = NAMES.iter().filter_map(|name| action.get(name)).map(shown);
+    let names = names.collect::<Vec<_>>().join(", ");
+    format!("{}: {names}", action["kind"].as_str().unwrap())
 }
 
 impl Install {
@@ -1116,7 +1135,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         let count: i64 =
             sqlx::query_scalar(sql).fetch_one(&install.server.store.database).await.unwrap();
         let props = install.activity_of("ana", "all").await;
-        (count, text_of_action(&props["activity"]["items"][0]))
+        (count, said(&props["activity"]["items"][0]))
     };
     let first = install.commit("ana/first", "first").await;
     let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
@@ -1142,7 +1161,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &json!({ "text": why })));
         assert_eq!(page["url"], video);
     }
-    assert_eq!(activity().await, (2, "wrote an issue on the video Bonds in finance".to_owned()));
+    assert_eq!(activity().await, (2, "issueCreated: Bonds, finance".to_owned()));
     let issues = async |path: &str| install.page(path).await.1["issues"].take();
     let shown = issues(video).await;
     let (ana, bruno) = (shown[0]["id"].clone(), shown[1]["id"].clone());
@@ -1607,12 +1626,12 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
     let props = install.activity_of("ana", "all").await;
     let items = &props["activity"]["items"].as_array().unwrap()[..6];
-    let texts: Vec<_> = items.iter().map(text_of_action).collect();
+    let texts: Vec<_> = items.iter().map(said).collect();
     let platforms = items.iter().map(|item| item["platform"].as_str().unwrap());
     let rows: Vec<_> = platforms.zip(texts.iter().map(String::as_str)).collect();
-    let on = |did: &str| format!("{did} on the draft homework in finance");
-    let (started, closed) = (on("commented"), on("closed a comment"));
-    let again = on("opened a comment again");
+    let on = |did: &str| format!("{did}: homework, finance");
+    let (started, closed) = (on("commentStarted"), on("commentClosed"));
+    let again = on("commentReopened");
     assert_eq!(
         rows,
         [
@@ -2003,8 +2022,8 @@ async fn an_agent_archives_only_the_comments_that_it_wrote() {
     let props = install.activity_of("ana", "all").await;
     let row = &props["activity"]["items"][0];
     assert_eq!(
-        (&row["person"], &row["platform"], &*text_of_action(row)),
-        (&json!(ANA), &json!("mcp"), "archived a comment on the draft homework in finance")
+        (&row["person"], &row["platform"], &*said(row)),
+        (&json!(ANA), &json!("mcp"), "commentArchived: homework, finance")
     );
 
     // Nobody answers an archived comment, and no comment is open.
@@ -2171,20 +2190,20 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
 
     let props = install.activity_of("ana", "all").await;
     let items = &props["activity"]["items"].as_array().unwrap()[..4];
-    let texts: Vec<_> = items.iter().map(text_of_action).collect();
+    let texts: Vec<_> = items.iter().map(said).collect();
     let platforms = items.iter().map(|item| item["platform"].as_str().unwrap());
     let rows: Vec<_> = platforms.zip(texts.iter().map(String::as_str)).collect();
-    let wrote = "wrote an issue on the video Bonds in finance";
+    let wrote = "issueCreated: Bonds, finance";
     assert_eq!(
         rows,
         [
             ("web", wrote),
-            ("mcp", "archived an issue on the video Bonds in finance"),
+            ("mcp", "issueArchived: Bonds, finance"),
             ("mcp", wrote),
             ("mcp", wrote),
         ]
     );
-    let href = props["activity"]["items"][0]["text"]["link"]["href"].as_str().unwrap();
+    let href = props["activity"]["items"][0]["href"].as_str().unwrap();
     assert!(href.ends_with(video), "{href}");
 
     // The same time is another paragraph with another voice, and the same paragraph has another time.
@@ -2581,35 +2600,35 @@ async fn the_activity_of_all_projects() {
         assert!(items.iter().all(|item| item["person"] == ANA));
         // Only a push is of the agent here.
         for item in items {
-            let text = text_of_action(item);
+            let text = said(item);
             let pushed =
-                text.starts_with("changed the draft") || text.starts_with("created the draft");
+                text.starts_with("draftPushed") || text.starts_with("draftCreated");
             assert_eq!(item["platform"], if pushed { "mcp" } else { "web" }, "{text}");
         }
-        items.iter().map(text_of_action).collect()
+        items.iter().map(said).collect()
     };
     // A retry of a build is only in code mode.
     let props = install.activity_of("ana", "all").await;
     assert_eq!(
         texts(&props)[2..4],
         [
-            "published the draft Fix the intro in Finance course",
-            "renamed the draft Intro to Fix the intro in Finance course",
+            "draftPublished: Fix the intro, Finance course",
+            "draftRenamed: Intro, Fix the intro, Finance course",
         ]
     );
     install.sql("UPDATE person_settings SET code_mode = TRUE").await;
     let props = install.activity_of("ana", "all").await;
     let first = [
-        "archived the project Other",
-        "closed the draft fifth in Finance course",
-        "published the draft Fix the intro in Finance course",
+        "projectArchived: Other",
+        "draftClosed: fifth, Finance course",
+        "draftPublished: Fix the intro, Finance course",
         &format!("retried {title} in Finance course"),
-        "renamed the draft Intro to Fix the intro in Finance course",
-        "changed the draft Intro in Finance course",
-        "created the draft Intro in Finance course",
-        "changed the address of the project Finance course from finance to course",
-        "renamed the project Finance to Finance course",
-        "created the project Other",
+        "draftRenamed: Intro, Fix the intro, Finance course",
+        "draftPushed: Intro, Finance course",
+        "draftCreated: Intro, Finance course",
+        "projectAddressChanged: Finance course, finance, course",
+        "projectRenamed: Finance, Finance course",
+        "projectCreated: Other",
     ];
     assert_eq!(texts(&props), first);
     // The two pushes after the first one are one row. Each link is of the address that the project has now.
@@ -2631,7 +2650,7 @@ async fn the_activity_of_all_projects() {
     let items = props["activity"]["items"].as_array().unwrap();
     let shown: Vec<_> = items
         .iter()
-        .map(|item| (item["times"].as_u64().unwrap(), item["text"]["link"]["href"].as_str()))
+        .map(|item| (item["times"].as_u64().unwrap(), item["href"].as_str()))
         .collect();
     assert_eq!(shown, rows);
     // A new row does not move the rows of the next page.
@@ -2679,12 +2698,12 @@ async fn the_activity_of_one_person_and_of_all() {
     let rows = |props: &Value| -> Vec<Value> {
         let items = props["activity"]["items"].as_array().unwrap().iter();
         items
-            .map(|row| json!([row["person"], row["platform"], text_of_action(row), row["times"]]))
+            .map(|row| json!([row["person"], row["platform"], said(row), row["times"]]))
             .collect()
     };
     let made =
-        |by: &str, address: &str| json!([by, "web", format!("created the project {address}"), 1]);
-    let pushed = |times: u8| json!([ANA, "mcp", "changed the draft Intro in finance", times]);
+        |by: &str, address: &str| json!([by, "web", format!("projectCreated: {address}"), 1]);
+    let pushed = |times: u8| json!([ANA, "mcp", "draftPushed: Intro, finance", times]);
     let (_, mine) = install.page("/acme/activity").await;
     let first: Vec<_> = ["a9", "a8", "a7", "a6", "a5", "a4", "a3", "a2", "a1"]
         .map(|address| made(ANA, address))
@@ -3137,7 +3156,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     assert_eq!(install.page(page).await.1["closed"], closed);
     let activity = install.activity_of("ana", "all").await;
     let closes = activity["activity"]["items"].as_array().unwrap().iter();
-    let closes = closes.filter(|row| text_of_action(row).starts_with("closed the draft"));
+    let closes = closes.filter(|row| said(row).starts_with("draftClosed"));
     assert_eq!(closes.count(), 1);
 
     // A push opens the draft again, and a refused close names nobody.

@@ -12,8 +12,8 @@ use aula_cloud_contract::{
 
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
-use aula_cloud_rules::{DraftState, Platform};
-use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
+use aula_cloud_rules::{Action, DraftState, OnDraft, Platform};
+use aula_cloud_store::activity::{Actor, draft_of, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, lock};
 use aula_cloud_store::records::draft;
@@ -246,7 +246,7 @@ impl Server {
         {
             return Ok(Err(NotWritten::WrongCommit(why)));
         }
-        let draft = Draft::of(&mut *change, &project.id, branch).await?;
+        let draft = draft_of(&mut *change, &project.id, branch).await?;
         let on = OnDraft { draft, comment: comment.clone() };
         let (did, action) = match write {
             Write::Start(CommentOn { commit, sentence }) => {

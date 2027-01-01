@@ -4275,6 +4275,8 @@ for (const language of ["pt-BR", "es"] as const)
       .boundingBox();
     const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
     expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
+    const more = await page.getByRole("button", { name: /^(Mais|Más) sobre / }).first().boundingBox();
+    expect(Math.abs(more!.y + more!.height / 2 - publish!.y - publish!.height / 2)).toBeLessThan(2);
     await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: button }).click();
     const writing = page.getByRole("dialog", { name: newComment });

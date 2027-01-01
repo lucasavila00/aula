@@ -154,7 +154,7 @@ async fn only_an_admin_opens_the_pages() {
         .await;
     assert_eq!(props["commit"]["build"]["retryable"], json!(false));
     let activity = install.activity_of("ana", "all").await;
-    assert_eq!(activity["activity"]["items"][0]["text"]["link"]["href"], "/acme/projects/finance");
+    assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
     // A person with no sign-in sees no project, also when an admin sees it. (`closed` compares with a project
     // that does not exist.)

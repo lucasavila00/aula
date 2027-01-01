@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    COMMIT, CommitPath, LevelOf, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps,
+    COMMIT, CommitPath, LevelOf, ListQuery, NotPassed, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps,
     QueuedRun, RAW_RUN_LOG, RUN_LOG, Refusal, RunDetail, RunPath, RunProps, RunQuery, RunQueue,
     RunRow, RunsProps, ShownWarnings, TaskKind, TopBarLevel,
 };
@@ -131,7 +131,7 @@ fn row_of(project: &Project, run: &ListedRun) -> RunRow {
         place: run.place,
         percent: run.percent,
         step: run.step.clone(),
-        error: run.why.clone(),
+        error: run.why.as_ref().map(NotPassed::to_string),
         warning_count: run.warnings,
         person: run.person.clone(),
         platform: platform(&run.platform),

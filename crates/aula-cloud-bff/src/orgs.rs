@@ -5,8 +5,8 @@
 //! organization, and who owns it. `people.rs` adds and removes a person, and changes the other roles.
 
 use aula_cloud_contract::{AddressRefusal, PersonChoice, is_reserved};
-use aula_cloud_rules::Role;
-use aula_cloud_store::activity::{Action, Actor, record_of_org};
+use aula_cloud_rules::{Action, Role};
+use aula_cloud_store::activity::{Actor, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
 use aula_cloud_store::people::PersonId;
 use sqlx::{PgConnection, Result};

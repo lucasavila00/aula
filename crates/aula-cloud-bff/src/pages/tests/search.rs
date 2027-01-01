@@ -358,7 +358,7 @@ async fn the_activity_by_the_names_in_a_row() {
         let (_, props) = install.page(&at(&page, cursor)).await;
         let rows = props["activity"]["items"].as_array().unwrap().iter();
         let rows: Vec<_> =
-            rows.map(|row| (text_of_action(row), row["times"].as_u64().unwrap())).collect();
+            rows.map(|row| (said(row), row["times"].as_u64().unwrap())).collect();
         (rows, props["activity"]["nextCursor"].clone())
     };
     let row = |text: &str, times| (text.to_owned(), times);

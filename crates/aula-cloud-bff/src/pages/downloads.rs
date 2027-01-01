@@ -94,7 +94,7 @@ async fn row(
         title: download.title.clone(),
         link,
         version: download.version.clone(),
-        options: download.options.text(),
+        options: download.options.shown().to_string(),
         person: download.person.clone(),
         platform: platform(&download.platform),
         asked_at: iso(download.created_at),

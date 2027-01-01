@@ -970,31 +970,34 @@ function DraftActions({
           {counted(strings.draft.openComments, openComments, strings)}
         </PageButton>
       )}
-      {state !== "published" && rights.includes("publishDraft") && (
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={notPublishable != null}
-          loading={publish.pending}
-          onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
-        >
-          {fill(strings.draft.publish, { number: newest.number })}
-        </Button>
-      )}
-      <InfoMenu strings={strings} name={name} info={info}>
-        {rights.includes("renameDraft") && (
-          <DropdownMenu.Item onClick={() => setRenaming(true)}>{strings.draft.rename}</DropdownMenu.Item>
-        )}
-        {state === "open" && rights.includes("closeDraft") && (
-          <DropdownMenu.Item
-            variant="danger"
-            disabled={close.pending}
-            onClick={() => void close.submit({ address, branch, commit, back: url })}
+      {/* One group: with no space for it, the two take the next line together. */}
+      <div className="flex items-center gap-2">
+        {state !== "published" && rights.includes("publishDraft") && (
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={notPublishable != null}
+            loading={publish.pending}
+            onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
           >
-            {strings.draft.close}
-          </DropdownMenu.Item>
+            {fill(strings.draft.publish, { number: newest.number })}
+          </Button>
         )}
-      </InfoMenu>
+        <InfoMenu strings={strings} name={name} info={info}>
+          {rights.includes("renameDraft") && (
+            <DropdownMenu.Item onClick={() => setRenaming(true)}>{strings.draft.rename}</DropdownMenu.Item>
+          )}
+          {state === "open" && rights.includes("closeDraft") && (
+            <DropdownMenu.Item
+              variant="danger"
+              disabled={close.pending}
+              onClick={() => void close.submit({ address, branch, commit, back: url })}
+            >
+              {strings.draft.close}
+            </DropdownMenu.Item>
+          )}
+        </InfoMenu>
+      </div>
       <RenameDialog
         capabilities={capabilities}
         strings={strings}

@@ -2,7 +2,8 @@
 //! `aula_cloud_store::records` has the rows.
 
 use aula_cloud_contract::OpenItems;
-use aula_cloud_store::activity::{Action, Draft, record};
+use aula_cloud_rules::{Action, Draft};
+use aula_cloud_store::activity::{draft_of, record};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{StoredVersion, latest};
@@ -102,7 +103,7 @@ impl Server {
         let Some(was) = was else { return Ok(false) };
         if was != name {
             let Draft { project, project_name, branch, draft_name: became } =
-                Draft::of(&mut *change, project, branch).await?;
+                draft_of(&mut *change, project, branch).await?;
             let action = Action::DraftRenamed { project, project_name, branch, was, became };
             record(&mut change, by.in_web_app(), &action).await?;
         }

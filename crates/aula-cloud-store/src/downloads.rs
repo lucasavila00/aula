@@ -1,7 +1,7 @@
 //! The MP4 files of the videos: the options of a file, and its place in the bucket. `docs/contracts/stored-data.md` has the
 //! table.
 
-use aula_cloud_rules::DownloadCaptions;
+use aula_cloud_rules::{DownloadCaptions, FileOptions};
 use aula_voices::voice;
 use sqlx::PgExecutor;
 
@@ -22,15 +22,10 @@ pub struct DownloadOptions {
 }
 
 impl DownloadOptions {
-    /// The options for a person: `George, 1080p, 60 fps`.
-    pub fn text(&self) -> String {
-        let Self { narrator, height, fps, captions } = self;
-        let captions = match captions {
-            DownloadCaptions::Track => "",
-            DownloadCaptions::Picture => ", captions in the picture",
-            DownloadCaptions::Off => ", no captions",
-        };
-        format!("{}, {height}p, {fps} fps{captions}", voice_name(narrator))
+    /// The options for a person, with the name of the voice.
+    pub fn shown(&self) -> FileOptions {
+        let Self { ref narrator, height, fps, captions } = *self;
+        FileOptions { voice: voice_name(narrator), height, fps, captions }
     }
 }
 

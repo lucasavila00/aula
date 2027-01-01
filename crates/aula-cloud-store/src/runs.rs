@@ -7,14 +7,14 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_rules::RunState;
+use aula_cloud_rules::{Action, RunState};
 use aula_contract::Finding;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{PgConnection, Result};
 
-use crate::activity::{Action, Actor, OnRun, record};
+use crate::activity::{Actor, on_run, record};
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
 use crate::records::StateColumn;
@@ -247,7 +247,7 @@ impl Store {
         let mut log = Log::open(&mut *change, run.id).await?;
         log.errors(&error);
         log::write(&mut change, run.id, log.news().lines()).await?;
-        let on = OnRun::of(&mut *change, run).await?;
+        let on = on_run(&mut *change, run).await?;
         record(&mut change, by, &Action::RunStopped(on)).await?;
         change.commit().await?;
         run.tell_end(RunState::Stopped, &report.errors, &report.steps);
@@ -262,7 +262,7 @@ impl Store {
             run.id.key(),
         );
         if moved.execute(&mut *change).await?.rows_affected() == 1 {
-            let on = OnRun::of(&mut *change, run).await?;
+            let on = on_run(&mut *change, run).await?;
             record(&mut change, by, &Action::RunMovedToTop(on)).await?;
             change.commit().await?;
         }

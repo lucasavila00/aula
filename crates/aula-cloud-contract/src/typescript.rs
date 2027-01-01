@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_rules::{InstallSetting, Role};
+use aula_cloud_rules::{Role};
 use aula_contract::typescript::using_contract;
 use aula_inertia::typescript::Declaration;
 
@@ -42,13 +42,6 @@ pub fn typescript() -> String {
     app.parser::<InstallSettingsErrors>(
         "installSettingsErrorsParser",
         "The parser of the errors of the form of the page Settings of the Install Admin Panel.",
-    );
-    let labels: BTreeMap<_, _> =
-        InstallSetting::ALL.into_iter().map(|setting| (setting, setting.label())).collect();
-    app.file().constant(
-        "INSTALL_SETTING_LABELS",
-        "The name that people read of each setting of the install.",
-        &labels,
     );
     let roles = [Role::Reader, Role::Writer, Role::Admin, Role::Owner];
     let rights: BTreeMap<_, _> = roles.into_iter().map(|role| (role, role.rights())).collect();

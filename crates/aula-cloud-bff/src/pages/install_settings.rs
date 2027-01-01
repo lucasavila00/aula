@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 
 use crate::answer::Reply;
 use aula_cloud_contract::{
-    INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps,
+    INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps, WrongSetting,
 };
-use aula_cloud_rules::{AgentSetup, InstallSetting};
-use aula_cloud_store::install_activity::{InstallAction, record};
+use aula_cloud_rules::{InstallAction, InstallSetting, SettingValue};
+use aula_cloud_store::install_activity::record;
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
 use aula_inertia::{Request, page_again, redirect};
@@ -79,14 +79,14 @@ fn form_of(settings: Settings) -> InstallSettingsForm {
 
 /// The errors of a form, while it is read.
 #[derive(Default)]
-struct Errors(BTreeMap<InstallSetting, String>);
+struct Errors(BTreeMap<InstallSetting, WrongSetting>);
 
 impl Errors {
     /// The whole number of a field. A wrong one gives an error, and then the settings are not used.
     fn count(&mut self, setting: InstallSetting, text: &str) -> NonZeroU32 {
         let number = text.trim().parse::<NonZeroU32>().ok().filter(|number| number.get() <= MOST);
         number.unwrap_or_else(|| {
-            self.0.insert(setting, "Type a whole number from 1 to 1,000,000.".to_owned());
+            self.0.insert(setting, WrongSetting::Count);
             NonZeroU32::MIN
         })
     }
@@ -95,7 +95,7 @@ impl Errors {
     fn dollars(&mut self, setting: InstallSetting, text: &str) -> Dollars {
         let amount = Dollars::of_text(text.trim()).filter(|amount| *amount >= CENT);
         amount.unwrap_or_else(|| {
-            self.0.insert(setting, "Type an amount from 0.01 to 1,000,000.".to_owned());
+            self.0.insert(setting, WrongSetting::Dollars);
             Dollars::ZERO
         })
     }
@@ -108,7 +108,7 @@ fn settings_of(form: InstallSettingsForm) -> Result<Settings, InstallSettingsErr
     let setups = &form.agent_setups;
     let is_twice = |setup| setups.iter().filter(|one| *one == setup).count() > 1;
     if setups.is_empty() || setups.iter().any(is_twice) {
-        errors.0.insert(Of::AgentSetups, "Choose each way one time, and one or more.".to_owned());
+        errors.0.insert(Of::AgentSetups, WrongSetting::Setups);
     }
     let settings = Settings {
         builds_per_person_per_hour: errors
@@ -135,61 +135,33 @@ fn settings_of(form: InstallSettingsForm) -> Result<Settings, InstallSettingsErr
     if errors.0.is_empty() { Ok(settings) } else { Err(InstallSettingsErrors(errors.0)) }
 }
 
-/// The value of a setting.
-#[derive(PartialEq)]
-enum Value {
-    Count(NonZeroU32),
-    Megabytes(NonZeroU32),
-    Dollars(Dollars),
-    Switch(bool),
-    Setups(Vec<AgentSetup>),
-}
-
-impl Value {
-    fn of(settings: &Settings, setting: InstallSetting) -> Self {
-        use InstallSetting as Of;
-        match setting {
-            Of::BuildsPerPersonPerHour => Self::Count(settings.builds_per_person_per_hour),
-            Of::GitTokensPerPersonPerHour => Self::Count(settings.git_tokens_per_person_per_hour),
-            Of::McpToolCallsPerPersonPerHour => {
-                Self::Count(settings.mcp_tool_calls_per_person_per_hour)
-            }
-            Of::SpeechCallsPerPersonPerHour => {
-                Self::Count(settings.speech_calls_per_person_per_hour)
-            }
-            Of::SpeechDollarsPerPersonPerHour => {
-                Self::Dollars(settings.speech_dollars_per_person_per_hour)
-            }
-            Of::SpeechDollarsPerPersonPerDay => {
-                Self::Dollars(settings.speech_dollars_per_person_per_day)
-            }
-            Of::SpeechDollarsPerPersonPerWeek => {
-                Self::Dollars(settings.speech_dollars_per_person_per_week)
-            }
-            Of::MaxFileMegabytes => Self::Megabytes(settings.max_file_megabytes),
-            Of::MaxProjectMediaMegabytes => Self::Megabytes(settings.max_project_media_megabytes),
-            Of::CanCreateOrgs => Self::Switch(settings.can_create_orgs),
-            Of::CanAutoJoin => Self::Switch(settings.can_auto_join),
-            Of::AgentSetups => Self::Setups(settings.agent_setups.clone()),
+/// The value of `setting` in `settings`.
+fn value_of(settings: &Settings, setting: InstallSetting) -> SettingValue {
+    use InstallSetting as Of;
+    use SettingValue as Value;
+    match setting {
+        Of::BuildsPerPersonPerHour => Value::Count(settings.builds_per_person_per_hour.get()),
+        Of::GitTokensPerPersonPerHour => Value::Count(settings.git_tokens_per_person_per_hour.get()),
+        Of::McpToolCallsPerPersonPerHour => {
+            Value::Count(settings.mcp_tool_calls_per_person_per_hour.get())
         }
-    }
-
-    /// The text of the activity.
-    fn text(&self) -> String {
-        match self {
-            Self::Count(number) => number.to_string(),
-            Self::Megabytes(number) => format!("{number} MB"),
-            // Not rounded to cents: each change shows.
-            Self::Dollars(amount) => format!("${amount}"),
-            Self::Switch(is_on) => if *is_on { "on" } else { "off" }.to_owned(),
-            Self::Setups(setups) => {
-                let name = |setup: &AgentSetup| match setup {
-                    AgentSetup::Claude => "Claude",
-                    AgentSetup::ClaudeTeam => "Claude Team",
-                };
-                setups.iter().map(name).collect::<Vec<_>>().join(", then ")
-            }
+        Of::SpeechCallsPerPersonPerHour => {
+            Value::Count(settings.speech_calls_per_person_per_hour.get())
         }
+        Of::SpeechDollarsPerPersonPerHour => {
+            Value::Dollars(settings.speech_dollars_per_person_per_hour)
+        }
+        Of::SpeechDollarsPerPersonPerDay => {
+            Value::Dollars(settings.speech_dollars_per_person_per_day)
+        }
+        Of::SpeechDollarsPerPersonPerWeek => {
+            Value::Dollars(settings.speech_dollars_per_person_per_week)
+        }
+        Of::MaxFileMegabytes => Value::Megabytes(settings.max_file_megabytes.get()),
+        Of::MaxProjectMediaMegabytes => Value::Megabytes(settings.max_project_media_megabytes.get()),
+        Of::CanCreateOrgs => Value::Switch(settings.can_create_orgs),
+        Of::CanAutoJoin => Value::Switch(settings.can_auto_join),
+        Of::AgentSetups => Value::Setups(settings.agent_setups.clone()),
     }
 }
 
@@ -201,13 +173,9 @@ impl Server {
         let was = Settings::read(&mut *change).await?;
         settings.write(&mut change).await?;
         for setting in InstallSetting::ALL {
-            let [was, became] = [&was, &settings].map(|of| Value::of(of, setting));
+            let [was, became] = [&was, &settings].map(|of| value_of(of, setting));
             if was != became {
-                let action = InstallAction::SettingChanged {
-                    setting: setting.label().to_owned(),
-                    was: was.text(),
-                    became: became.text(),
-                };
+                let action = InstallAction::SettingChanged { setting, was, became };
                 record(&mut change, &by.person.id, &action).await?;
             }
         }

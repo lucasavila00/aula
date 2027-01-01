@@ -64,7 +64,7 @@ impl Install {
         let (_, props) = self.page_of("maria", ACTIVITY).await;
         let rows = props["activity"]["items"].as_array().unwrap();
         let text = |row: &Value, field: &str| row[field].as_str().unwrap().to_owned();
-        rows.iter().map(|row| (text(row, "person"), text_of_action(row))).collect()
+        rows.iter().map(|row| (text(row, "person"), said(row))).collect()
     }
 }
 
@@ -402,14 +402,14 @@ async fn the_activity_of_the_install_is_in_pages() {
     }
     let texts = |props: &Value| {
         let rows = props["activity"]["items"].as_array().unwrap();
-        rows.iter().map(text_of_action).collect::<Vec<_>>()
+        rows.iter().map(said).collect::<Vec<_>>()
     };
     let (_, first) = install.page_of("maria", ACTIVITY).await;
     assert_eq!(texts(&first).len(), 10);
     let next = first["activity"]["nextCursor"].as_str().unwrap();
     let (_, last) = install.page_of("maria", &format!("{ACTIVITY}?cursor={next}")).await;
     let changed =
-        |from: u32| format!("changed the setting “Builds per hour” from {from} to {}", from + 1);
+        |from: u32| format!("settingChanged: buildsPerPersonPerHour, {from}, {}", from + 1);
     assert_eq!(texts(&last), [changed(11), changed(10)]);
 }
 

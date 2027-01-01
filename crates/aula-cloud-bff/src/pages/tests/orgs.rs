@@ -891,7 +891,7 @@ async fn members(install: &Install, org: &str) -> Vec<String> {
 async fn done(install: &Install) -> Vec<String> {
     let (_, props) = install.page("/acme/activity?view=all").await;
     let items = props["activity"]["items"].as_array().unwrap();
-    let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), text_of_action(row));
+    let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), said(row));
     items.iter().map(text).collect()
 }
 
@@ -1091,13 +1091,13 @@ async fn a_rename_of_an_organization_is_in_the_activity() {
     rename("videos", "Videos").await;
     let (_, props) = install.page_of("bruno", "/videos/activity?view=all").await;
     let items = props["activity"]["items"].as_array().unwrap();
-    let rows: Vec<_> = items.iter().map(|row| (&row["person"], text_of_action(row))).collect();
+    let rows: Vec<_> = items.iter().map(|row| (&row["person"], said(row))).collect();
     let who = &json!(ANA);
     assert_eq!(
         rows,
         [
-            (who, "changed the address of the organization Videos from acme to videos".to_owned()),
-            (who, "renamed the organization ACME to Videos".to_owned()),
+            (who, "orgAddressChanged: Videos, acme, videos".to_owned()),
+            (who, "orgRenamed: ACME, Videos".to_owned()),
         ]
     );
 }
