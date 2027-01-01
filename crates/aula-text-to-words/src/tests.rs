@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE};
+use crate::facts::{FRACTIONS, Facts, GREEK, SIGNS_BEFORE, find};
 use crate::forms::{FORMS, Table, WORDS};
 use crate::unclear::{REFUSALS, REFUSED};
 use crate::{Unclear, text_to_words, units};
@@ -63,7 +63,7 @@ fn each_number() {
     }
 }
 
-/// Each value of the rows with a list: a unit, a currency, a month, an hour, a short word, a power, a sign.
+/// Each value of the rows with a list: a unit, a currency, a month, an hour, a short word, a letter, a sign.
 #[test]
 fn each_value_of_each_row() {
     for language in LANGUAGES {
@@ -110,45 +110,15 @@ fn each_value_of_each_row() {
         texts.extend(facts.labels.iter().map(|(label, _)| {
             if *label == "s." { "s. XIX".into() } else { format!("{label} 105") }
         }));
-        for (name, words) in facts.functions {
-            for text in [format!("{name}(x)"), format!("{name}²θ"), format!("{name} θ = 3")] {
-                assert!(says(&text, language).starts_with(words), "{text}");
-            }
-        }
-        // `Ω` alone is also the ohm.
-        texts.extend(
-            GREEK
-                .iter()
-                .flat_map(|(letters, _)| letters.chars())
-                .map(|letter| format!("{letter} = 3")),
-        );
+        texts.extend(GREEK.iter().flat_map(|(letters, _)| letters.chars()).map(String::from));
         texts.extend(
             FRACTIONS.iter().flat_map(|(sign, slash, _)| [sign.to_string(), format!("2 {slash}")]),
         );
         texts.extend(SIGNS_BEFORE.iter().map(|sign| format!("{sign}5")));
-        texts.extend((1..1000).map(|power| format!("10{}", raised(power))));
-        texts.extend((1..1000).map(|power| format!("x⁻{} = 3", raised(power))));
         for text in texts {
             says(&text, language);
         }
     }
-}
-
-/// `power` as small digits above the line.
-fn raised(power: u32) -> String {
-    let digits = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
-    power
-        .to_string()
-        .chars()
-        .filter_map(|c| c.to_digit(10))
-        .map(|digit| digits[digit as usize])
-        .collect()
-}
-
-#[test]
-fn a_power_of_two_digits_is_a_number() {
-    assert_eq!(says("10²³", English), "ten to the power of twenty three");
-    assert_eq!(says("10² + 10³", English), "ten squared plus ten cubed");
 }
 
 /// The names of the units that are not the prefix and the unit side by side.
@@ -290,51 +260,124 @@ fn a_colon_between_numbers_is_no_time_alone() {
     }
 }
 
-/// Two or three letters beside a sign are a product, a name or a word, when no list has them.
+/// aula reads numbers, and not mathematics or chemistry. The error has all of the formula.
 #[test]
-fn letters_side_by_side_in_a_formula_are_an_error() {
-    for (text, part, form) in [
-        ("V = abc", "abc", "a b c"),
-        ("Let F = ma here.", "ma", "m a"),
-        ("tax = 5", "tax", "t a x"),
-        ("PV = nRT", "nRT", "n R T"),
-        ("E = mc²", "mc²", "m c²"),
-        ("E=mc²", "E=mc²", "E = m c²"),
-        ("y = 3ab", "3ab", "3a b"),
-        ("y = ab/c", "ab/c", "a b over c"),
-        ("The mass² is large.", "mass²", "m a s s²"),
+fn a_formula_is_an_error() {
+    for (text, part) in [
+        ("The line is y = 3x + 2.", "y = 3x + 2"),
+        ("Then 2+2=4, or not.", "2+2=4"),
+        ("Now 3 × 4 = 12.", "3 × 4 = 12"),
+        ("E = mc²", "E = mc²"),
+        ("It grows with x², always.", "x²"),
+        ("There are 10²³ of them.", "10²³"),
+        ("We get (2πr) here.", "2πr"),
+        ("The root √2 is here.", "√2"),
+        ("Take f(x).", "f(x)"),
+        ("It is O(n log n) here.", "O(n log n)"),
+        ("Drink H₂O.", "H₂O"),
+        ("The bond C=C is double.", "C=C"),
     ] {
-        let unclear = read(text, English).unwrap_err();
-        let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
-        assert_eq!(one.text, part, "{text}");
-        let proposed: Vec<_> = one.fix.split('"').skip(1).step_by(2).collect();
-        assert_eq!(proposed[0], form, "{text}");
-        says(&format!("x = {form}"), English);
-        for form in &proposed[1..] {
-            says(form, English);
-        }
-    }
-    for language in [Portuguese, Spanish] {
-        let unclear = read("V = abc", language).unwrap_err();
-        for form in unclear[0].fix.split('"').skip(1).step_by(2) {
-            says(form, language);
+        for language in LANGUAGES {
+            let unclear = read(text, language).unwrap_err();
+            let unclear: Vec<_> = unclear.iter().filter(|one| one.text == part).collect();
+            let [one] = unclear[..] else { panic!("{text}: {unclear:?}") };
+            assert!(one.reason.contains("mathematics or chemistry"), "{text}: {}", one.reason);
         }
     }
     for (text, words) in [
-        ("V = a b c", "V equals a b c"),
-        ("V = IR", "V equals IR"),
-        ("x = pi", "x equals pi"),
-        ("A = 2pi", "A equals two pi"),
-        ("A = pi²", "A equals pi squared"),
-        ("C = 2πr", "C equals two pi r"),
-        ("y = sin²θ", "y equals sine squared theta"),
-        ("3 × the size", "three times the size"),
-        ("v = dx/dt", "v equals d x over d t"),
-        ("speed = distance ÷ time", "speed equals distance divided by time"),
+        ("It is −5 or ~40.", "It is minus five or about forty."),
+        ("(±2 °C), 12× and ½.", "(plus or minus two degrees Celsius), twelve times and half."),
+        (
+            "(9.81 m/s²) on 5 km².",
+            "(nine point eight one metres per second squared) on five square kilometres.",
+        ),
+        ("The number π, and β-lactam.", "The number pi, and beta lactam."),
     ] {
         assert_eq!(says(text, English), words);
     }
-    assert!(read("y = sin x", Spanish).is_err());
+}
+
+/// A pause is `—`.
+#[test]
+fn a_dash_between_spaces_is_an_error() {
+    for (text, part) in [
+        ("A dog - not a cat.", "-"),
+        ("A dog – not a cat.", "–"),
+        ("A dog -- not a cat.", "--"),
+        ("It is 10 – 20 here.", "10 – 20"),
+    ] {
+        for language in LANGUAGES {
+            let unclear = read(text, language).unwrap_err();
+            let one = unclear.iter().find(|one| one.text == part).unwrap();
+            assert!(one.fix.contains("\"—\" for a pause"), "{text}: {}", one.fix);
+        }
+    }
+    assert_eq!(says("A dog — not a cat — ran.", English), "A dog — not a cat — ran.");
+}
+
+/// A word of small letters has the same words alone and in each sentence. Two things are no words, and are not in this test:
+/// an abbreviation with a point, and the sign of a unit, a scale or an hour, which belongs to its number (`5 km`, `$5 bn`,
+/// `9 am`).
+#[test]
+fn a_word_is_the_same_in_each_sentence() {
+    let sentences = |language| match language {
+        English => {
+            "She got a tan a week later. The sin I hide. I log a bug, and he logs e too. The cost is n log n. \
+                    So tan x is sin x over cos x. An exp a day. We ln a file. It is 2 May 2020, or the 5 km log a team has."
+        }
+        Portuguese => {
+            "O log e o erro. Calcule o sen e o cos e a tan a seguir. O tg e o ln o chamam. Em 2 de maio de 2020 o log a \
+                    abrir é de 5 km. Custa R$ 5 milhões e o log o diz."
+        }
+        Spanish => {
+            "El log y el error. No es tan a menudo. Es tan o más alto. Sen y cos e ln o log a mano. El 2 de mayo de 2020 \
+                    el log a leer es de 5 km. Cuesta US$ 5 millones y es tan y tan caro."
+        }
+    };
+    let short = "a e o y I n x log tan sin sen cos tg ln exp lg pi";
+    for language in LANGUAGES {
+        let facts = Facts::of(language);
+        let mut texts = vec![sentences(language).to_string()];
+        texts.extend(
+            FORMS
+                .iter()
+                .filter(|form| form.example.0 == language)
+                .map(|form| form.example.1.to_string()),
+        );
+        for word in facts.function_words.split_whitespace().chain(short.split(' ')) {
+            let beside = ["a", "e", "o", "y", "I", "n", "x", "5", "β"];
+            texts.extend(beside.map(|one| format!("{one} {word} {one}")));
+        }
+        for text in texts {
+            // A number with no noun can be an error.
+            let Ok(spoken) = text_to_words(&text, language, &[]) else { continue };
+            for form in spoken {
+                let written = &text[form.written.clone()];
+                let number = written.contains(|c: char| c.is_ascii_digit());
+                let said: Vec<_> = form.words.split_whitespace().map(crate::marks::plain).collect();
+                for raw in written.split(' ') {
+                    let word = crate::marks::plain(raw);
+                    let short =
+                        facts.abbreviation(raw).or_else(|| find(facts.labels, raw)).is_some();
+                    let sign = facts.scales.iter().any(|(scale, _)| *scale == word)
+                        || units::unit(word, language).is_some()
+                        || matches!(word, "am" | "pm");
+                    if !word.chars().all(char::is_lowercase)
+                        || word.is_empty()
+                        || raw.ends_with('.') && short
+                        || number && sign
+                    {
+                        continue;
+                    }
+                    let alone = read(word, language).unwrap();
+                    assert!(
+                        alone.split(' ').all(|one| said.contains(&one)),
+                        "{text}: {word} is {said:?}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// "1024 bytes" is a year or a quantity. A word before it, or a round number, makes it clear.
@@ -408,7 +451,7 @@ fn the_text_gives_the_gender() {
             Portuguese,
             "página vinte e um, de um a vinte e dois, e um, dois, três.",
         ),
-        ("Em 1822, x = 2.", Portuguese, "Em mil oitocentos e vinte e dois, x é igual a dois."),
+        ("Em 1822, o livro.", Portuguese, "Em mil oitocentos e vinte e dois, o livro."),
         ("½ xícara e ½ quilo", Portuguese, "meia xícara e meio quilo"),
         ("½ taza y ½ kilo", Spanish, "media taza y medio kilo"),
         (

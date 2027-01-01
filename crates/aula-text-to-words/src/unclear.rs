@@ -154,9 +154,9 @@ refusals! {
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 km""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
     FORMULA: "it has the form of mathematics or chemistry, and aula does not read them",
-        [r#"write the words, for example "x squared", or keep it in the captions with `pronounce`"#,
-         r#"write the words, for example "x ao quadrado", or keep it in the captions with `pronounce`"#,
-         r#"write the words, for example "x al cuadrado", or keep it in the captions with `pronounce`"#];
+        [r#"write the words, for example "x squared""#,
+         r#"write the words, for example "x ao quadrado""#,
+         r#"write the words, for example "x al cuadrado""#];
     DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
         [r#"write "—" for a pause, "10–20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
@@ -269,10 +269,10 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
-    refused(r"{W}(?:[-–]{W})+", ALL, EN_DASH, "Monday–Friday"),
+    refused(r"{W}(?:-{W})*–{W}(?:[-–]{W})*", ALL, EN_DASH, "Monday–Friday"),
     refused(r"--?|–|{N} (?:--?|–) {N}", ALL, DASH, "10 – 20"),
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
-    refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅]|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅]{PART}", ALL, FORMULA, "x²"),
+    refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
     refused(r"(?:Mon|Tues?|Wed|Thurs?|Thu|Fri)\.", &[English], SHORT_DAY, "Fri."),
 ];

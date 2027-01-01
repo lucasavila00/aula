@@ -19,7 +19,7 @@ export default AulaChapter({
       show`los rótulos 1024 y 3,5 aparecen``25%`((s) => {
         s.play(m.FadeIn(files), m.FadeIn(version));
       }),
-      say`El área crece con x² cuando el lado se duplica.`,
+      say`El área crece con x al cuadrado cuando el lado se duplica.`,
       show`un cuadrado crece abajo``25%`((s) => {
         s.play(m.Create(square));
       }),

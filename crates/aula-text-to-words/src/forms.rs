@@ -10,7 +10,9 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{CLAUSE, CLOSING, FINAL, ends, has_number, is_short_word, plain, starts_sentence};
+use crate::marks::{
+    CLAUSE, CLOSING, FINAL, ends, has_number, is_short_word, plain, starts_sentence,
+};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
 use crate::unclear::No::{self, OtherForm};

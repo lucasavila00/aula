@@ -85,7 +85,7 @@ The narration speaks the title and the paragraph of the intro, then the paragrap
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
-Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` with LaTeX is an error.
+aula does not read mathematics or chemistry. Write the formula as words in `say`, and draw it with `m.MathTex`. A `say` with a formula or with LaTeX is an error.
 
 ## Requirements
 
@@ -115,23 +115,29 @@ The step is only for convenience: you write `$20`, and the caption shows `$20`. 
 | Ordinal | `22nd`, `2ª` | "twenty second" |
 | Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
-| Mathematics | `y = 3x + 2`, `V = a b c`, `3 × 4 = 12`, `10⁻³` | "y equals three x plus two" |
+| Number with a sign | `~40`, `-5`, `12×` | "about forty", "minus five", "twelve times" |
+| Fraction | `½`, `2½` | "half", "two and a half" |
+| Greek letter | `π`, `β-lactam` | "pi", "beta lactam" |
 
 In English, a number from `1000` to `2099` with no comma is a year: `in 1945`, `the 1945 elections`. Write a quantity with its comma: `1,024 files`.
 
-In a formula, letters with a space between them are said one by one (`E = m c²`), and four letters or more are a word (`x = speed`).
+A word of small letters is always itself. "log", "sin" and "tan" are words, and the words beside them do not change them. For a function of mathematics, write its full name: "the sine of x".
 
-A form with more than one meaning is the error `say-unread` of `aula check` and of `aula speak`. The error gives the forms to write in its place:
+A pause is `—`.
+
+A form with more than one meaning, and a formula, is the error `say-unread` of `aula check` and of `aula speak`. The error gives the forms to write in its place:
 
 | Not read | Why | Write one of these |
 | --- | --- | --- |
-| `10-20` | A range, a score, a difference or a code | `10–20`, `10 − 20`, "ten twenty" |
+| `10-20` | A range, a score, a difference or a code | `10–20`, "ten minus twenty", "ten twenty" |
+| `10 – 20`, `a dog - not a cat` | A range, a minus or a pause | `10–20`, `a dog — not a cat`, or the words |
 | `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
 | `1/3` | A fraction or a date | `⅓`, "one third" |
 | `1024 files` in English | A year or a quantity | `1,024 files`, or a comma after a year: `By 1990, prices` |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
-| `V = abc`, `mc²` | A product, a name or a word | `V = a b c`, `m c²`, or the full name: `V = volume` |
+| `y = 3x + 2`, `x²`, `f(x)`, `H₂O` | Mathematics or chemistry | the words: "x squared" |
+| `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `the U.S. Army`, `Apple Inc. Chairman` | The point ends the sentence or not | `US`, "Incorporated" |
@@ -139,7 +145,7 @@ A form with more than one meaning is the error `say-unread` of `aula check` and 
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
 
-To keep a form in the captions, give its sounds: `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}`.
+To keep a form in the captions, a formula too, give its sounds: `${pronounce("x²", { ipa: "ˈɛks ˈskwɛəd" })}`.
 
 aula's lexicon fixes words that the G2P reads badly. To hear how a voice says a word, speak its sentence alone: [`aula speak <out> --video <id> <chapter>:<line>`](./cli.md#speak). Give each other word its reading in one of these places:
 
