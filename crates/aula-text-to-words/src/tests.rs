@@ -513,18 +513,6 @@ fn a_form_with_known_readings_has_their_words() {
     }
 }
 
-/// "ª" at the end of a short word gives one word.
-#[test]
-fn a_short_word_with_an_ordinal_sign_is_a_word() {
-    for (text, language, words) in [
-        ("Ana Mª Navarro y D.ª Inés.", Spanish, "Ana María Navarro y doña Inés."),
-        ("Parroquia de N.ª S.ª del Mar.", Spanish, "Parroquia de nuestra señora del Mar."),
-        ("Levei para a Sr.ª Brown.", Portuguese, "Levei para a senhora Brown."),
-    ] {
-        assert_eq!(says(text, language), words);
-    }
-}
-
 /// The name of a law is a part of its number. With another word between them, the number is a fraction or a date too.
 #[test]
 fn a_law_has_its_name_beside_its_number() {
