@@ -547,8 +547,7 @@ exports[`check --json gives an error of a playlist theme one time 1`] = `
       "stack": [],
       "related": []
     }
-  ],
-  "notes": []
+  ]
 }
 "
 `;
@@ -1844,8 +1843,7 @@ exports[`the forms of a command with a missing thumbnail and chapter 1`] = `
       "hint": "create the module, or correct the path",
       "related": []
     }
-  ],
-  "notes": []
+  ]
 }
 exit 1
 
