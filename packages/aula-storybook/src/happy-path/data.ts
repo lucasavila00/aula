@@ -599,7 +599,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
   return {
     ...ofVersion,
     bar: {
-      ...page({ project: PROJECT_NAME, href: projectHref, level: { title: DRAFT, href } }).bar,
+      ...page({ project: PROJECT_NAME, href: projectHref, level: { of: { kind: "draft", name: DRAFT }, href } }).bar,
       draft: { state: "open", href, revision: NEWEST },
     },
     commit: HEAD,
@@ -671,7 +671,7 @@ export const version = versionWith(explainerChanges["happy-path-version"], {
 export const history: HistoryProps = {
   ...projectTab,
   versions: [
-    { ...version3, draftName: DRAFT, summary: "1 video changed, 9 unchanged." },
+    { ...version3, draftName: DRAFT, changes: { added: 0, removed: 0, changed: 1, same: 9, project: false } },
     {
       ...version3,
       number: 2,
@@ -680,7 +680,7 @@ export const history: HistoryProps = {
       publishedBy: BEN,
       date: "2026-12-17T11:00:00Z",
       commit: BASE,
-      summary: "1 video added, 9 unchanged.",
+      changes: { added: 1, removed: 0, changed: 0, same: 9, project: false },
     },
     {
       ...version3,
@@ -689,7 +689,7 @@ export const history: HistoryProps = {
       draft: "ana-first-videos-1212",
       date: "2026-12-12T11:00:00Z",
       commit: "91c3f0d27be64a58f1709ce2d4b86a35e07f1c9d",
-      summary: "The first version.",
+      changes: null,
     },
   ],
 };

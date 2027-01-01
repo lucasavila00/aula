@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use aula_cloud_git::Version;
 use aula_cloud_rules::publish::{DraftRefusal, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
-use aula_cloud_rules::sites::SiteFile;
+use aula_cloud_rules::sites::{ChangeCounts, SiteFile};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current_site, open_comments};
@@ -13,6 +13,7 @@ use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
 use aula_contract::link_id;
+use sqlx::types::Json;
 use sqlx::{PgConnection, Result};
 
 use crate::GitBuild;
@@ -147,17 +148,17 @@ impl GitBuild {
                 videos.join(", "),
             )));
         }
-        let summary = match site_before(&mut *change, project, *number).await? {
+        let changes = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
-                site.changes_from(Some(&before)).counts().to_string()
+                Some(Json(site.changes_from(Some(&before)).counts()))
             }
-            None => "The first version.".to_owned(),
+            None => None,
         };
         let by = Actor::web(&person);
         // The caller has the lock of the project, so no other call writes the version at the same time.
         sqlx::query!(
-            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, changes)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
             project.key(),
             i64::try_from(*number)?,
@@ -167,7 +168,7 @@ impl GitBuild {
             version.title,
             by.person.key(),
             time_of(version.time),
-            summary,
+            changes as Option<Json<ChangeCounts>>,
         )
         .execute(&mut *change)
         .await?;

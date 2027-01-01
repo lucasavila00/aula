@@ -97,6 +97,7 @@ const {
   videoOfOpenDraft,
   videoOfPublishedDraft,
   videoOfUnlisted,
+  videoOfVersion,
   videoTypical,
   welcome,
 }: {
@@ -123,6 +124,7 @@ const {
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
   videoOfUnlisted: VideoProps;
+  videoOfVersion: VideoProps;
   videoTypical: VideoProps;
   welcome: WelcomeProps;
 } = await import(FIXTURES);
@@ -917,7 +919,7 @@ test("the name of a draft is in the bar of its video, and on a phone in the line
   const { bar } = videoOfOpenDraft;
   const { up } = bar;
   if (up?.level == null) throw new Error("the bar has no draft");
-  const level = { ...up.level, title: name };
+  const level = { ...up.level, of: { kind: "draft", name } };
   let revision: ShownRevision | null | undefined = bar.draft?.revision;
   const props = () => ({
     ...videoOfOpenDraft,
@@ -2443,7 +2445,11 @@ test("the bar gives the full name of a project and of a draft that it cuts", asy
     { version: "1.0.0", visits: [] },
     {
       "/acme/one": withUp({ project, href: "/acme", level: null }),
-      "/acme/two": withUp({ project, href: "/acme", level: { title: draft, href: "/acme/draft" } }),
+      "/acme/two": withUp({
+        project,
+        href: "/acme",
+        level: { of: { kind: "draft", name: draft }, href: "/acme/draft" },
+      }),
     },
     () => true,
   );
@@ -4174,6 +4180,115 @@ for (const language of ["pt-BR", "es"] as const)
 
     await open("/authorize");
     await expect(main.locator("h1 + *")).toHaveText(texts.consent);
+  });
+
+/** Texts of the page of a video, of the issues, of the comments and of the versions. */
+const VIDEO_TEXTS = {
+  "pt-BR": {
+    issues: ["Issues", "Quais issues", "Em aberto", "Fechadas"],
+    more: /^Mais sobre a issue de /,
+    ask: ["Pedir ao agente", "Fechar"],
+    close: ["Fechar esta issue", "Por que você a está fechando?", "Fechar issue"],
+    chapter: /^Capítulo 1 · /,
+    share: "Compartilhar",
+    comments: ["Comentários no rascunho", "3 comentários em aberto em outras partes do rascunho"],
+    draftIssues: "Issues que o rascunho fecha",
+    newComment: ["Novo comentário", "Comentar no rascunho", "Comentário", "Salvar"],
+    versions: "1 vídeo alterado, 9 sem mudanças.",
+    first: "A primeira versão.",
+    published: /^Publicada por .* · do rascunho /,
+    up: "Versão 2",
+  },
+  es: {
+    issues: ["Incidencias", "Qué incidencias", "Abiertas", "Cerradas"],
+    more: /^Más sobre la incidencia de /,
+    ask: ["Pedir al agente", "Cerrar"],
+    close: ["Cerrar esta incidencia", "¿Por qué la cierras?", "Cerrar incidencia"],
+    chapter: /^Capítulo 1 · /,
+    share: "Compartir",
+    comments: ["Comentarios en el borrador", "3 comentarios abiertos en otras partes del borrador"],
+    draftIssues: "Incidencias que cierra el borrador",
+    newComment: ["Nuevo comentario", "Comentar en el borrador", "Comentario", "Guardar"],
+    versions: "1 video cambiado, 9 sin cambios.",
+    first: "La primera versión.",
+    published: /^Publicada por .* · del borrador /,
+    up: "Versión 2",
+  },
+} as const;
+
+for (const language of ["pt-BR", "es"] as const)
+  test(`a video, its issues, its comments and the versions are in the language of the person: ${language}`, async ({
+    page,
+  }) => {
+    const texts = VIDEO_TEXTS[language];
+    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+      ...props,
+      bar: { ...props.bar, language, codeMode: false },
+    });
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/issues": { component: "Issues", props: () => inLanguage(projectIssues) },
+        "/video": { component: "Video", props: () => inLanguage(withNoPlayer(videoManyIssues(""))) },
+        "/draft-video": {
+          component: "Video",
+          props: () => inLanguage(withNoPlayer({ ...videoOfDraft(""), otherOpenComments: 3 })),
+        },
+        "/of-version": { component: "Video", props: () => inLanguage(withNoPlayer(videoOfVersion)) },
+        "/draft": { component: "Branch", props: () => inLanguage(draftInReview) },
+        "/history": { component: "History", props: () => inLanguage(happyHistory) },
+      },
+      () => true,
+    );
+    const open = (path: string) => page.goto(new URL(path, server.url).href);
+    const [issues, which, opened, closed] = texts.issues;
+    await open("/issues");
+    const list = page.getByRole("region", { name: issues, exact: true });
+    const choice = list.getByRole("tablist", { name: which });
+    await expect(choice.getByRole("tab").first()).toContainText(opened);
+    await expect(choice.getByRole("tab").last()).toContainText(closed);
+    await list.getByRole("button", { name: texts.more }).first().click();
+    await expect(page.getByRole("menuitem")).toHaveText([...texts.ask]);
+    await page.getByRole("menuitem", { name: texts.ask[1] }).click();
+    const [title, why, action] = texts.close;
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog.getByRole("textbox", { name: why })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: action })).toBeVisible();
+
+    await open("/video");
+    await expect(page.getByRole("banner").getByRole("button", { name: texts.share })).toBeVisible();
+    await expect(page.getByRole("heading", { name: texts.chapter })).toBeVisible();
+
+    await open("/draft-video");
+    const [comments, others] = texts.comments;
+    const below = page.getByRole("region", { name: comments, exact: true });
+    await expect(below.getByRole("link", { name: others, exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: texts.draftIssues, exact: true })).toBeVisible();
+
+    await open("/draft?tab=comments");
+    const [button, newComment, label, save] = texts.newComment;
+    // On a phone the buttons of the draft take two lines: they do not cover the line above them.
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const closes = await page
+      .getByRole("link", { name: /^(A publicação fecha|La publicación cierra) 2 / })
+      .boundingBox();
+    const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
+    expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: button }).click();
+    const writing = page.getByRole("dialog", { name: newComment });
+    await expect(writing.getByRole("textbox", { name: label })).toBeVisible();
+    await expect(writing.getByRole("button", { name: save })).toBeVisible();
+
+    await open("/history");
+    const versions = page.getByRole("main").getByRole("listitem");
+    await expect(versions.first()).toContainText(texts.versions);
+    await expect(versions.first().getByText(texts.published)).toBeVisible();
+    await expect(versions.last()).toContainText(texts.first);
+
+    await open("/of-version");
+    await expect(page.getByRole("banner").getByTitle(texts.up, { exact: true })).toBeVisible();
   });
 
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of

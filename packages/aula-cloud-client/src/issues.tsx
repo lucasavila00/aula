@@ -1,6 +1,7 @@
 // The issues of a published video, in the list below it, and the issues that a draft closes: in a tab of its page and below
 // its video. The closed ones are in closed-issues.tsx, and the list of a project is in project-issues.tsx.
 import type { Capabilities } from "@beff/diy";
+import { fill, plural } from "aula-ui/ui-catalog";
 import { Badge, Empty } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
@@ -61,9 +62,7 @@ export function useClosing(
         capabilities={capabilities}
         strings={strings}
         textKey={{ kind: "closeIssue", org, address: closing.address, issue: closing.issue.id }}
-        title="Close this issue"
-        label="Why do you close it?"
-        action="Close issue"
+        {...strings.issues.close}
         pending={action.pending}
         open={open}
         onOpenChange={setOpen}
@@ -129,15 +128,15 @@ export function VideoIssues({
     menu: !rights.includes("closeIssue")
       ? null
       : {
-          name: `the issue of ${issue.person}`,
+          label: fill(strings.issues.more, { person: issue.person }),
           items: [
             {
-              name: "Ask agent",
+              name: strings.prompts.askAgent,
               onClick: () =>
                 prompt.ask(issuePrompt(strings, { org, address }, issue, issue.place == null ? "gone" : "inVideo")),
             },
             {
-              name: "Close",
+              name: strings.feedback.close,
               onClick: () => {
                 video.way.forget();
                 close(address, issue);
@@ -147,9 +146,14 @@ export function VideoIssues({
         },
   });
   return (
-    <section aria-label="Issues">
+    <section aria-label={strings.issues.issues}>
       <div className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-        <ListHead strings={strings} heading="Issues" search={list.search} choice={list.choiceWith(open.length)}>
+        <ListHead
+          strings={strings}
+          heading={strings.issues.issues}
+          search={list.search}
+          choice={list.choiceWith(open.length)}
+        >
           {video.way.button}
         </ListHead>
         {list.closed != null ? (
@@ -167,8 +171,8 @@ export function VideoIssues({
           <EmptyList
             strings={strings}
             search={list.search}
-            title="No open issue"
-            description={archived ? null : "To write one, press the speech balloon in the controls of the video."}
+            title={strings.issues.none.open}
+            description={archived ? null : strings.issues.writeBelow}
           />
         ) : (
           <FeedbackByChapter
@@ -178,7 +182,7 @@ export function VideoIssues({
             words={words}
             video={video}
             rows={open.map((issue) => ({ item: itemOf(issue), at: issue.place }))}
-            lost={open.filter(({ place }) => place == null).length === 1 ? "Lost its sentence" : "Lost their sentences"}
+            lost={plural(strings.issues.lost, open.filter(({ place }) => place == null).length, strings.language)}
           />
         )}
         {list.controls}
@@ -222,15 +226,17 @@ export function DraftIssuesLine({
 }
 
 /** What the draft says at the sentence of an issue. */
-function draftSentence({ paragraph, says }: DraftIssue): FeedbackSentence {
+function draftSentence({ feedback }: CloudStrings, { paragraph, says }: DraftIssue): FeedbackSentence {
   if (says?.kind === "changed") {
     return {
       kind: "changed",
-      before: { name: "Published", spans: says.before },
-      after: { name: "Draft", spans: says.after },
+      before: { name: feedback.published, spans: says.before },
+      after: { name: feedback.draft, spans: says.after },
     };
   }
-  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: "Draft" } : { kind: "says", text: paragraph };
+  return says?.kind === "gone"
+    ? { kind: "gone", text: paragraph, by: feedback.draft }
+    : { kind: "says", text: paragraph };
 }
 
 /** The place of the sentence in the draft. Null: the draft does not have it, or it is not known. */
@@ -249,9 +255,9 @@ export function DraftIssues({
   readonly draft: Pick<BranchProps, "org" | "address" | "state" | "issues">;
 }) {
   return (
-    <section aria-label="Issues" className="max-w-[880px]">
+    <section aria-label={strings.issues.issues} className="max-w-[880px]">
       {issues.length === 0 ? (
-        <Empty title={state === "published" ? "This draft closed no issue" : "This draft closes no issue"} />
+        <Empty title={state === "published" ? strings.issues.noneOfPublished : strings.issues.noneOfDraft} />
       ) : (
         <FeedbackList
           capabilities={capabilities}
@@ -263,7 +269,7 @@ export function DraftIssues({
               ...feedbackOf({ org, address }, issue),
               place: {
                 video: { title: issue.title, seconds: at?.seconds, href: at?.link },
-                sentence: draftSentence(issue),
+                sentence: draftSentence(strings, issue),
               },
             };
           })}
@@ -290,7 +296,7 @@ export function DraftVideoIssues({
   readonly video: BelowVideo;
 }) {
   if (issues.length === 0) return null;
-  const heading = "Issues that the draft closes";
+  const heading = strings.issues.draftCloses;
   return (
     <section aria-label={heading} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead strings={strings} heading={heading} />
@@ -303,7 +309,7 @@ export function DraftVideoIssues({
           item: {
             ...feedbackOf({ org, address }, issue),
             // The video at the time of the row says the sentence that did not change.
-            place: issue.says?.kind === "same" ? null : { sentence: draftSentence(issue) },
+            place: issue.says?.kind === "same" ? null : { sentence: draftSentence(strings, issue) },
           },
           at: inDraft(issue),
         }))}

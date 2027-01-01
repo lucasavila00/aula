@@ -5,8 +5,8 @@ use crate::answer::Reply;
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
-    CursorQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
-    OrgPath, ProjectPath, Refusal, RefusedAction, Revision, RunRow, SearchQuery, TopBarLevel,
+    CursorQuery, DraftIssue, DraftQuery, DraftsQuery, LevelOf, OrgDraftsProps, OrgPath,
+    ProjectPath, Refusal, RefusedAction, Revision, RunRow, SearchQuery, TopBarLevel,
     VideoDiffProps,
 };
 use aula_cloud_rules::DraftState;
@@ -59,8 +59,11 @@ fn video_href(project: &Project, branch: &str, link_id: &str) -> String {
 /// The level above the pages of the branch `branch` with the name `name`: its draft, or History for `main`.
 pub fn level_of(project: &Project, branch: &str, name: &str) -> TopBarLevel {
     match branch {
-        "main" => TopBarLevel { title: "History".to_owned(), href: history_href(project) },
-        _ => TopBarLevel { title: name.to_owned(), href: draft_href(project, branch) },
+        "main" => TopBarLevel { of: LevelOf::History, href: history_href(project) },
+        _ => TopBarLevel {
+            of: LevelOf::Draft { name: name.to_owned() },
+            href: draft_href(project, branch),
+        },
     }
 }
 
@@ -355,7 +358,7 @@ pub async fn video(
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_level(&project, level_of(&project, branch, &name)),
         video,
-        from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(&project, branch) },
+        from: level_of(&project, branch, &name),
         base,
     })
 }

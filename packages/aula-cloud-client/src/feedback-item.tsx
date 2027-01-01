@@ -16,6 +16,7 @@ import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { PageLink } from "./page-link.tsx";
 import { CodeId } from "./videos.tsx";
+import { fill } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The words of a person or of their agent. */
@@ -57,8 +58,8 @@ export interface Feedback extends FeedbackText {
   /** Null: the person can do nothing with it. */
   readonly menu?:
     | {
-        /** What the menu is about, for a screen reader: "the issue of ana@example.com". */
-        readonly name: string;
+        /** The label of its button: "More about the issue of ana@example.com". */
+        readonly label: string;
         readonly items: readonly FeedbackMenuItem[];
       }
     | null
@@ -72,7 +73,11 @@ interface Marking {
 }
 
 /** The email of a person: what is before the @ is strong. A long one is cut at its end. */
-function Name({ said: { person, platform }, words }: Marking & { readonly said: FeedbackText }) {
+function Name({
+  strings,
+  said: { person, platform },
+  words,
+}: Marking & { readonly strings: CloudStrings; readonly said: FeedbackText }) {
   const at = person.lastIndexOf("@");
   return (
     <span className="flex max-w-full min-w-0 items-center gap-2">
@@ -86,7 +91,7 @@ function Name({ said: { person, platform }, words }: Marking & { readonly said: 
       </span>
       {platform === "mcp" && (
         <Badge variant="secondary" className="flex-none">
-          Agent
+          {strings.feedback.agent}
         </Badge>
       )}
     </span>
@@ -129,19 +134,21 @@ function Step({
 
 /** What an answer or a publish did, with its icon. */
 const EVENT = {
-  close: { word: "Closed", Icon: CheckCircleIcon, colour: "bg-kumo-success-tint text-kumo-success" },
-  open: { word: "Opened again", Icon: ArrowCounterClockwiseIcon, colour: "bg-kumo-info-tint text-kumo-info" },
-  publish: { word: "Closed", Icon: RocketLaunchIcon, colour: "bg-kumo-success-tint text-kumo-success" },
+  close: { Icon: CheckCircleIcon, colour: "bg-kumo-success-tint text-kumo-success" },
+  open: { Icon: ArrowCounterClockwiseIcon, colour: "bg-kumo-info-tint text-kumo-info" },
+  publish: { Icon: RocketLaunchIcon, colour: "bg-kumo-success-tint text-kumo-success" },
 } as const;
 
 function EventStep({
+  strings,
   did,
   children,
 }: {
+  readonly strings: CloudStrings;
   readonly did: keyof typeof EVENT;
   readonly children?: ReactNode | null | undefined;
 }) {
-  const { word, Icon, colour } = EVENT[did];
+  const { Icon, colour } = EVENT[did];
   return (
     <Step
       icon={
@@ -151,7 +158,7 @@ function EventStep({
       }
     >
       <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="flex-none font-medium text-kumo-default">{word}</span>
+        <span className="flex-none font-medium text-kumo-default">{strings.feedback.did[did]}</span>
         {children}
       </div>
     </Step>
@@ -178,7 +185,7 @@ function Answer({
         <Step icon={<Face email={person} agent={platform === "mcp"} size={24} />} close={did != null}>
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex min-h-6 min-w-0 items-center gap-2">
-              <Name said={answer} words={words} />
+              <Name strings={strings} said={answer} words={words} />
               <Day capabilities={capabilities} strings={strings} time={time} />
             </div>
             <p className="m-0 whitespace-pre-wrap text-kumo-default">
@@ -187,8 +194,8 @@ function Answer({
           </div>
         </Step>
         {did != null && (
-          <EventStep did={did}>
-            {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
+          <EventStep strings={strings} did={did}>
+            {revision != null && <Badge variant="outline">{fill(strings.draft.revision, { number: revision })}</Badge>}
           </EventStep>
         )}
       </>
@@ -196,13 +203,13 @@ function Answer({
   }
   const { version, time, draft } = answer;
   return (
-    <EventStep did="publish">
+    <EventStep strings={strings} did="publish">
       <PageLink
         capabilities={capabilities}
         to="/{org}/projects/{address}/history/{version}"
         params={{ org, address, version }}
       >
-        <Marked text={`Version ${String(version)}`} words={words} />
+        <Marked text={fill(strings.versions.version, { number: version })} words={words} />
       </PageLink>
       {draft != null && <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />}
       <Day capabilities={capabilities} strings={strings} time={time} />
@@ -210,11 +217,11 @@ function Answer({
   );
 }
 
-function Menu({ menu: { name, items } }: { readonly menu: NonNullable<Feedback["menu"]> }) {
+function Menu({ menu: { label, items } }: { readonly menu: NonNullable<Feedback["menu"]> }) {
   const more = useRef<HTMLButtonElement>(null);
   return (
     <span className="-my-1 -mr-2 flex flex-none self-start">
-      <MoreMenu label={`More about ${name}`} button={more}>
+      <MoreMenu label={label} button={more}>
         {items.map((item) => (
           <DropdownMenu.Item key={item.name} onClick={() => item.onClick(more.current)}>
             {item.name}
@@ -249,10 +256,10 @@ export function FeedbackItem({
       <Face email={said.person} agent={said.platform === "mcp"} size={32} />
       <div className="flex min-h-8 min-w-0 items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-x-2 upto640:flex-col upto640:items-start upto640:gap-y-1">
-          <Name said={said} words={words} />
+          <Name strings={strings} said={said} words={words} />
           <span className="flex flex-none items-center gap-2">
             <Day capabilities={capabilities} strings={strings} time={said.time} />
-            {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
+            {revision != null && <Badge variant="outline">{fill(strings.draft.revision, { number: revision })}</Badge>}
             {codeMode && (
               <span className="text-kumo-subtle">
                 <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
@@ -269,7 +276,7 @@ export function FeedbackItem({
         {place != null && (
           <div className="mt-6 flex flex-col">
             {place === "whole draft" ? (
-              <WholeDraft />
+              <WholeDraft strings={strings} />
             ) : (
               <PlaceBox
                 capabilities={capabilities}
@@ -286,7 +293,7 @@ export function FeedbackItem({
             {drafts.map((draft) => (
               <Step key={draft.branch} icon={<GitBranchIcon size={16} aria-hidden="true" />}>
                 <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2">
-                  <span className="flex-none text-kumo-default">Closes with</span>
+                  <span className="flex-none text-kumo-default">{strings.feedback.closesWith}</span>
                   <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />
                 </div>
               </Step>

@@ -22,6 +22,7 @@ import type {
   RunProps,
   RunRow,
   RunsProps,
+  TopBarLevel,
   TabVideos,
   VersionProps,
 } from "aula-cloud-client/contract";
@@ -789,15 +790,15 @@ const barBelow = (level: NonNullable<Bar["up"]>["level"]): Bar =>
     level,
   });
 /** The level of a draft of the project. */
-const draftLevel = ({ name, branch }: Pick<StoryDraft, "name" | "branch">) => ({
-  title: name,
+const draftLevel = ({ name, branch }: Pick<StoryDraft, "name" | "branch">): TopBarLevel => ({
+  of: { kind: "draft", name },
   href: cloudApp.href({
     to: "/{org}/projects/{address}/drafts/{...branch}",
     params: { org: "acme", address: ADDRESS, branch },
   }),
 });
-const RUNS_LEVEL = {
-  title: "Runs",
+const RUNS_LEVEL: TopBarLevel = {
+  of: { kind: "runs" },
   href: cloudApp.href({ to: "/{org}/projects/{address}/runs", params: { org: "acme", address: ADDRESS } }),
 };
 
