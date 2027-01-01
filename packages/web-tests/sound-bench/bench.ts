@@ -2,8 +2,9 @@
 // It needs a sound server whose default output plays nothing (server.sh), and `load` takes all the processors: run it in CI
 // (.github/workflows/sound-bench.yml), not on a computer where a person works.
 //
-//   node sound-bench/bench.ts <file of the sounds> load <loops>   1 minute each: an audio worklet, the page twice, a native player.
-//                                                                `loops` is the busy loops for each processor
+//   node sound-bench/bench.ts <file of the sounds> load <loops> <weight>   1 minute each: an audio worklet, the page twice, a native player.
+//                                                                `loops` is the busy loops for each processor, and `weight` is their share of
+//                                                                it, where the browser has 100
 //   node sound-bench/bench.ts <file of the sounds> sync           the picture and the sound in each browser, and two references
 //
 // The controls: an audio worklet, the old way, must have gaps, or the load is too small to prove a thing and the run fails. A gap of
@@ -20,7 +21,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { build } from "rolldown";
 
-const [file = "", mode = "", loops = ""] = process.argv.slice(2);
+const [file = "", mode = "", loops = "", weight = ""] = process.argv.slice(2);
 const RATE = 48_000;
 /** The sounds that the example `bench-sounds` of crates/aula-sound printed. */
 const [tone = "", marked = ""] = readFileSync(file, "utf8").split("\n");
@@ -134,7 +135,7 @@ async function underLoad(name: string, start: () => Promise<() => Promise<unknow
   await wait(1_000);
   // The load is another application for the system, as on a desktop: it has its own share of the processors.
   const loop = `for ((i = 0; i < ${String(Number(loops) * availableParallelism())}; i++)); do while :; do :; done & done; wait`;
-  const scope = ["systemd-run", "--scope", "--quiet", "--property=RuntimeMaxSec=60"];
+  const scope = ["systemd-run", "--scope", "--quiet", "--property=RuntimeMaxSec=60", `--property=CPUWeight=${weight}`];
   const load = spawn("sudo", ["-n", ...scope, "bash", "-c", loop], { stdio: ["ignore", "ignore", "inherit"] });
   await once(load, "close");
   const sounds = await Promise.all(recorders.map((one) => one.stop()));
@@ -286,7 +287,7 @@ async function picture(name: string, type: typeof chromium): Promise<void> {
 }
 
 if (mode === "load") {
-  console.log(`${String(availableParallelism())} processors, ${loops} busy loops for each`);
+  console.log(`${String(availableParallelism())} processors, ${loops} busy loops for each, with the weight ${weight}`);
   const control = await underLoad("an audio worklet in Firefox", inFirefox(""));
   await underLoad("the page in Firefox", inFirefox("?sound=tone"));
   await underLoad("the page in Firefox", inFirefox("?sound=tone"));

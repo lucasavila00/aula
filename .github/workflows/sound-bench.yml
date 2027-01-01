@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [load]
-        run: [1, 2, 3]
+        run: [300, 1000, 10000]
         include:
           - mode: sync
             run: 1
@@ -47,7 +47,9 @@ jobs:
       - run: cargo run --release --locked -p aula-sound --example bench-sounds > "$RUNNER_TEMP/sounds"
       # The sound server of a Linux desktop, in place of PulseAudio.
       - run: pulseaudio --kill || true; sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-x11
-      - run: sound-bench/server.sh node sound-bench/bench.ts "$RUNNER_TEMP/sounds" "$MODE" 4
+      # The browser and the load are two scopes of systemd next to each other: the load has the larger share of the processors.
+      - run: sudo -E systemd-run --scope --quiet --property=CPUWeight=100 --uid="$(id -u)" --gid="$(id -g)" env "PATH=$PATH" "HOME=$HOME" sound-bench/server.sh node sound-bench/bench.ts "$RUNNER_TEMP/sounds" "$MODE" 4 "$WEIGHT"
         working-directory: packages/web-tests
         env:
           MODE: ${{ matrix.mode }}
+          WEIGHT: ${{ matrix.run }}
