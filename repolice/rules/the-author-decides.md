@@ -27,6 +27,7 @@ These do not break the rule:
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.
 - A difference that no person can see or hear, such as a size that is rounded to a whole pixel.
 - An input that no author gives: a value that other code of aula makes, a case that exists only in a comment or in a test, or a file that somebody must write byte by byte.
+- A setting that a command does not use, because it has no effect on what this command makes.
 - A value that another part of aula refuses before or after this code, with an error that is clear.
 - An error that names the wrong value, when only the scene of the author has the right one, such as the name of a vertex of their graph.
 

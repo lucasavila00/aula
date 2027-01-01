@@ -30,7 +30,7 @@ These do not break the rule:
 - A `pub use` or an `export … from`. It gives a definition of another package again, and is no second definition.
 - A TypeScript export that only tests use, and a type that has the same name in two packages. A lint finds them.
 - A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.
-- A type that a program generates from another one.
+- A type that a program generates from another one, and two definitions that the compiler compares: one is made from all the fields of the other, or a `match` names each of its values.
 - An export of a package that npm publishes, because nobody here uses it. Its users are in other repositories.
 
 A README can hide the problem: "It also has …" gives the package a second kind. The package has only the first one, and each thing of the second kind breaks the rule.
