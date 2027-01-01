@@ -77,11 +77,11 @@ pub(crate) struct Encoding {
 /// thread of its own.
 ///
 /// ```no_run
-/// use aula_voice_tts::{Engine, Options};
+/// use aula_voice_tts::{Engine, SpeechOptions};
 ///
 /// let weights: Vec<u8> = std::fs::read("student.avw").unwrap();
 /// let mut engine = Engine::new(&weights).unwrap();
-/// let speech = engine.speak(&[0, 50, 83, 156, 0], &Options::default()).unwrap();
+/// let speech = engine.speak(&[0, 50, 83, 156, 0], &SpeechOptions::default()).unwrap();
 /// assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.rate().hop());
 /// ```
 pub struct Engine {
