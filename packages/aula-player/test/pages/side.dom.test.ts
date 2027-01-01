@@ -4,7 +4,6 @@ import type { Listing, SiteListVideo } from "aula-engine";
 import { playlistListing, video } from "../fixtures/listing.ts";
 import { LOADED, openPage, showIntro, showSync, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
-import { AULA_URL } from "../../src/markup.ts";
 import type { Moment } from "../../src/player.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the
@@ -202,7 +201,12 @@ test("the page of a video on aula-cloud has no way out of its folder in each of 
     expect(document.querySelectorAll(".up-link")).toHaveLength(0);
     const hrefs = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
     // The mark of aula in the controls opens the website of aula.
-    expect(hrefs).toEqual([AULA_URL, "/site/intro/", "/site/intro/article/", "/site/intro/slides/"]);
+    expect(hrefs).toEqual([
+      "https://lucasavila00.github.io/aula/",
+      "/site/intro/",
+      "/site/intro/article/",
+      "/site/intro/slides/",
+    ]);
   }
 });
 

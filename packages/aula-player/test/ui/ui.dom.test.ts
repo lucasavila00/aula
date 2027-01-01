@@ -10,12 +10,12 @@ import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore } from "../../src/settings.ts";
 import { commit } from "../../src/pages/mount.tsx";
-import { focusPlayer, Page } from "../../src/view.ts";
+import { Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
-import { AWAKE_MS, shownVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
+import { shownVoice, setting, type UiEvent } from "../../src/ui/state.ts";
 import { fakeOutside, MAEVE, memory, THEME } from "../fixtures/settings.ts";
 import { started, voices } from "../fixtures/voices.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
@@ -132,7 +132,14 @@ const open = (fake: Fake, full: Element | null | undefined, offered?: Offered | 
     },
     // The page's own focus in the player: React commits the new state, then the element gets it.
     focus: (target) => {
-      focusPlayer(dom.player, target, commit);
+      commit();
+      const parts = new Map<string, string>([
+        ["settings", ".settings-button"],
+        ["next", ".end-screen a"],
+        ["context", ".context-menu [role=menuitem]"],
+      ]);
+      const selector = parts.get(target) ?? `[data-item="${target}"]`;
+      dom.player.querySelector<HTMLElement>(selector)?.focus();
     },
   });
   const ui = createUi(dom, edge, started("en"));
@@ -754,12 +761,12 @@ test("during play the controls hide 3 s after the last move of the mouse: one ti
   fake.clock.now = 2000;
   move();
   // One timer for both moves.
-  expect(fake.timers.map(({ ms }) => ms)).toEqual([AWAKE_MS]);
-  fake.clock.now = AWAKE_MS;
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([3000]);
+  fake.clock.now = 3000;
   fake.timers[0]?.run();
   expect(player().getAttribute("data-controls")).toBe("shown");
-  expect(fake.timers.map(({ ms }) => ms)).toEqual([AWAKE_MS, 2000]);
-  fake.clock.now = 2000 + AWAKE_MS;
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([3000, 2000]);
+  fake.clock.now = 2000 + 3000;
   fake.timers[1]?.run();
   expect(player().getAttribute("data-controls")).toBe("hidden");
 });
@@ -796,7 +803,7 @@ test("full screen on a phone held upright: the page asks for landscape, and a to
   await settled();
   expect(fake.screen).toEqual(["request"]);
   expect(toast()).toBe(TURN_TEXT);
-  expect(fake.timers.map(({ ms }) => ms)).toEqual([TURN_MS]);
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([4000]);
   fake.timers[0]?.run();
   expect(toast()).toBe("");
   // A lock that occurs: no toast.

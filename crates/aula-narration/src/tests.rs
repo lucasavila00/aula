@@ -783,8 +783,8 @@ fn an_unclear_word_has_its_kind() {
     assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
     assert_eq!(pt.unclear("O café e o pão estão na mesa."), none);
     let es = Model::of(ES);
-    let text = "¿Vrelkin usa GB a las 3h00? El laser corta el metal.";
-    assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure laser"]);
+    let text = "¿Vrelkin usa GB a las 3h00? El wifi se cayó durante la llamada.";
+    assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure cayó"]);
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
 }
 

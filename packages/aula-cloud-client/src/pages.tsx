@@ -1053,7 +1053,7 @@ function DraftActions({
  * an action was refused, its tabs (Changes from its base, the first one,
  * the Videos of its newest passed build, its Comments, and the Issues that it closes), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its base. */
-export function Branch({
+function Branch({
   capabilities,
   bar,
   head,
@@ -1334,7 +1334,7 @@ function Commits({
 /** One commit: what it is in one head, with the state of its newest build, its parent, its branch and its files, then its
  * build, the changes of its videos, and the code diff against its parent. A page of code mode: it is the same with code mode
  * off. */
-export function Commit({
+function Commit({
   capabilities,
   bar,
   head,
@@ -2447,7 +2447,7 @@ function ProjectSettings({
  * the page of a draft (Changes from the version before it, the default, and its Videos). A version
  * is read-only: it has no Publish and no Close. Code mode adds the ids, the commits that it
  * squashed, and the code diff against the version before it. */
-export function Version({
+function Version({
   capabilities,
   bar,
   head,
@@ -2669,7 +2669,7 @@ function Watch({
 }
 
 /** The page of the changes of one video of a draft or of a version. */
-export function VideoDiff({
+function VideoDiff({
   capabilities,
   bar,
   head,

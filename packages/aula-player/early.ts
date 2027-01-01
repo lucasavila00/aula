@@ -18,7 +18,7 @@ import { build } from "rolldown";
 
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
-import type { VoiceRequestConfig } from "./src/voice-request.ts";
+import { startVoiceRequest, type VoiceRequestConfig } from "./src/voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled into one classic script that
  * runs `startVoiceRequest` on `window`. */
@@ -28,7 +28,7 @@ export function voiceScript(): Promise<string> {
     videoMark: VIDEO_PAGE_MARK,
   };
   return headScript(
-    `import { startVoiceRequest } from "./src/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`,
+    `import { ${startVoiceRequest.name} } from "./src/voice-request.ts";\n${startVoiceRequest.name}(window, ${JSON.stringify(config)});\n`,
   );
 }
 

@@ -6,20 +6,10 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, m, paragraph, say, show, type Card, type Rule, type Stage } from "../src/index.ts";
 import { checkChapter, noticeText, renderChapter, renderScene, videoRun } from "../src/commands.ts";
-import {
-  FPS,
-  estimateNarration,
-  type FrameCommands,
-  OP,
-  OP_WORDS,
-  getSamplerMemoized,
-  readScene,
-  type SceneFile,
-} from "aula-engine";
-import { LAYER } from "./scene.ts";
+import { FPS, type FrameCommands, OP, OP_WORDS, getSamplerMemoized, type SceneFile } from "aula-engine";
 import { lazyVideo, resolvedVideo, textOf } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, LAYER, pageEngine, readScene } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

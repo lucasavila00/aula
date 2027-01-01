@@ -42,14 +42,14 @@ export interface Setting<T> {
 /** The speeds of the player, in the order of the menu (#1151): the video plays this many times
  * faster, with the pitch of the voice kept. The menu has one option for each, so a new speed is
  * one edit here. */
-export const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 /** True when `speed` is one of the speeds of the player. */
 const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known === speed);
 
 /** The sizes of the picture while the video plays, as a share of the width and of the height of the stage. */
-export const RESOLUTIONS = [1, 0.75, 0.5, 0.25] as const;
+const RESOLUTIONS = [1, 0.75, 0.5, 0.25] as const;
 export type Resolution = (typeof RESOLUTIONS)[number];
 
 /** True when `resolution` is one of the sizes of the picture. */
@@ -362,7 +362,7 @@ function json(text: string): unknown {
 
 /** The kept choice of `setting` of a video with the voices `voices`: the video's value when it has
  * no key, or when its kept value is not valid here (and then its key stays). */
-export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices: readonly string[]): Choice<T> {
+function readSetting<T>(store: SettingStore, setting: Setting<T>, voices: readonly string[]): Choice<T> {
   const text = store.getItem(setting.key);
   if (text == null) return VIDEO;
   const parsed = setting.parse(json(text), voices);
@@ -385,7 +385,7 @@ export const readSettings = (store: SettingStore, voices: readonly string[]): Ch
 
 /** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes
  * it. */
-export function writeSetting<T>(store: SettingStore, setting: Setting<T>, choice: Choice<T>): void {
+function writeSetting<T>(store: SettingStore, setting: Setting<T>, choice: Choice<T>): void {
   if (choice._tag === "video") store.removeItem(setting.key);
   else store.setItem(setting.key, JSON.stringify(setting.keep(choice.value)));
 }

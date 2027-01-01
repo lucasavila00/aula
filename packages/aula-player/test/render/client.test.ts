@@ -2,10 +2,9 @@ import { Capabilities } from "@beff/diy";
 import type { ClockCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
-import { renderClient } from "../../src/render/client.ts";
-import { type Auto, type AutoFrame, autoResolution } from "../../src/render/resolution.ts";
+import { type Auto, autoResolution } from "../../src/render/resolution.ts";
 import { type ScreenCapability, screenGate } from "../../src/render/screen-gate.ts";
-import { unused } from "../fixtures/page-bag.ts";
+import { fakeRenderer, unused } from "../fixtures/page-bag.ts";
 import type { Prepared } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula/commands";
 import { pageEngine } from "aula-engine/test";
@@ -24,14 +23,14 @@ test("a worker that needs more than one refresh for each picture gets every seco
   /** The paints that are not done, with the time when each one ends, in refreshes. */
   const paints: { ends: number; done: () => void }[] = [];
   let takes = quick;
-  const client = renderClient((message) => {
+  const client = fakeRenderer((message) => {
     if (message.kind !== "show") throw new Error("only pictures");
     asked.push(message.seconds);
     return new Promise<Prepared | null | undefined>((resolve) => {
       const done = (): void => resolve(null);
       paints.push({ ends: refresh + takes(asked.length), done });
     });
-  }, unused);
+  });
   /** The refreshes between two pictures, over `count` refreshes. */
   const play = async (count: number): Promise<number[]> => {
     const from = asked.length;
@@ -61,12 +60,11 @@ test("a worker that needs more than one refresh for each picture gets every seco
 test("the delay to the screen is the refreshes until a paint ends and one more; it follows the page in steps smaller than a frame", async () => {
   await using _run = await videoRun(await pageEngine());
   let done: (() => void) | null | undefined = null;
-  const client = renderClient(
+  const client = fakeRenderer(
     () =>
       new Promise<Prepared | null | undefined>((resolve) => {
         done = () => resolve(null);
       }),
-    unused,
   );
   let time = 0;
   /** Plays `count` pictures: each one is painted before the refresh `late` after its own, `interval`
@@ -117,14 +115,14 @@ test("a browser that needs two refreshes to show each picture is never far behin
     }),
   );
   const asked: number[] = [];
-  const client = renderClient(async (message) => {
+  const client = fakeRenderer(async (message) => {
     if (message.kind !== "show") throw new Error("only pictures");
     asked.push(message.seconds);
     behind += 1;
     most = Math.max(most, behind);
     await gate();
     return null;
-  }, unused);
+  });
   for (let i = 0; i < 6000; i++) {
     refresh += 1;
     // The worker gets an animation frame when the browser shows a picture.
@@ -147,15 +145,13 @@ function computer(hz: number, work: number, pixels: number, side: number) {
   let auto: Auto = autoResolution(side);
   let time = 0;
   const paints: { ends: number; done: () => void }[] = [];
-  const client = renderClient(
-    (message) =>
-      message.kind === "show"
-        ? new Promise<Prepared | null | undefined>((resolve) => {
-            const takes = work + pixels * auto.share() ** 2;
-            paints.push({ ends: time + (takes * 1000) / hz, done: () => resolve(null) });
-          })
-        : Promise.resolve(null),
-    unused,
+  const client = fakeRenderer((message) =>
+    message.kind === "show"
+      ? new Promise<Prepared | null | undefined>((resolve) => {
+          const takes = work + pixels * auto.share() ** 2;
+          paints.push({ ends: time + (takes * 1000) / hz, done: () => resolve(null) });
+        })
+      : Promise.resolve(null),
   );
   return {
     share: () => auto.share(),
@@ -173,7 +169,7 @@ function computer(hz: number, work: number, pixels: number, side: number) {
       time += seconds * 1000;
     },
     /** `seconds` of animation frames. Gives each size that the picture had. */
-    play: async (seconds: number, changes: Partial<AutoFrame>): Promise<number[]> => {
+    play: async (seconds: number, changes: Partial<Parameters<Auto["frame"]>[0]>): Promise<number[]> => {
       const shares = [auto.share()];
       for (let i = 0; i < seconds * hz; i++) {
         time += 1000 / hz;

@@ -212,7 +212,7 @@ const SPANISH: Words = Words {
         ("png", "ˌpeˌeneˈxe"),
         ("svg", "ˌeseˌbeˈxe"),
         ("txt", "ˌteˌekisˈte"),
-        ("yml", "ˌʝeˌemeˈele"),
+        ("yml", "ˌʃeˌemeˈele"),
     ],
     exact: &[
         ("js", "ˌxotaˈese"),

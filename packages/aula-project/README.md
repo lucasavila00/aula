@@ -17,7 +17,7 @@ It knows the words of a project: video, chapter, theme, thumbnail, slide, playli
 | --- | --- |
 | `projectVideos`, `loadedVideo` | The videos of a project, each with the problems of its load as an `Either` |
 | `drawingScene`, `drawnCode`, `DrawInput` | The scene of a thumbnail, and of the code that a person gives to `aula draw` |
-| `slideTextScene`, `slideTextScenes` | The scene of the text of each slide |
+| `slideTextScenes` | The scene of the text of each slide |
 | `playlistChecks` | It runs the hook `playlist` of the rules on the loaded videos |
 
 Only for tests: `./test/loaded-fixture` loads a fixture video, and `./test/texts` has the texts that it needs.

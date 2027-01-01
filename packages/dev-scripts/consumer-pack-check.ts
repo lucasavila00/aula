@@ -22,7 +22,7 @@ import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 
-import { ASSET_EXTENSIONS } from "aula-engine";
+import { ASSET_EXTENSIONS } from "aula-engine/test";
 
 import { aulaJson, videoIn } from "@beff/aula-cli/test/aula-json";
 

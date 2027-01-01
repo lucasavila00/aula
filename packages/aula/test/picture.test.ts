@@ -5,12 +5,12 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { fileAsset, type Host, stackFrames } from "aula-engine";
+import { type Host, stackFrames } from "aula-engine";
 import { AulaChapter, m, paragraph, say, show, type TimelineItem, type Rule } from "../src/index.ts";
 import { checkChapter, videoRun } from "../src/commands.ts";
 import { sceneOf } from "./scene.ts";
 import { resolvedVideo, theme } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { fileAsset, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

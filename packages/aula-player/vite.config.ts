@@ -1,8 +1,5 @@
-import { fileURLToPath } from "node:url";
-
-import { appBuild } from "./vite.ts";
+// Only `vite preview` reads this file: the browser tests of web-tests serve their sites with it. `appType: "mpa"`
+// answers an unknown path with 404, as a static host does. The build is scripts/build.ts.
 import { defineConfig } from "vite";
 
-const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
-
-export default defineConfig(appBuild({ root: here("."), outDir: here("dist/site") }));
+export default defineConfig({ appType: "mpa" });

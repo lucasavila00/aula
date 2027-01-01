@@ -6,7 +6,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import { type AssetsCapability, getSamplerMemoized, type RunStorageCapability } from "aula-engine";
 
 /** The file of a picture, and the size of its largest bitmap in pixels. */
-export interface BitmapJob {
+interface BitmapJob {
   file: Uint8Array;
   width: number;
   height: number;

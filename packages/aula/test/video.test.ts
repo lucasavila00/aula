@@ -2,12 +2,12 @@
 // part: for each field the nearest value wins, and the font files and the words of the lexicon add up.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, fileAsset, runUserCode, stackFrames } from "aula-engine";
+import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
 import { AulaChapter, m, paragraph, say } from "../src/index.ts";
 import { resolveChapters, videoRun } from "../src/commands.ts";
 import { lazyVideo, partOf, resolvedVideo } from "./test-inputs.ts";
 import type { Card } from "../src/index.ts";
-import { pageEngine } from "aula-engine/test";
+import { fileAsset, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

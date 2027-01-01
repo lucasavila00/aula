@@ -1,5 +1,4 @@
-// The Vite configuration of the app's one build (packages/aula-player, ADR 04): its
-// vite.config.ts calls `appBuild` with its folder and output.
+// The Vite configuration of the builds of this package (ADR 04): scripts/build.ts gives them their folder and output.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -14,6 +13,7 @@ import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } f
 import { BROWSER_TARGETS, BROWSERS } from "aula-ui/browsers";
 import { CLASSES } from "./classes.ts";
 import { versionScript, voiceScript } from "./early.ts";
+import { playerFile } from "./src/player-file.ts";
 import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
@@ -176,8 +176,8 @@ function importHelper(): Plugin {
     enforce: "pre",
     load: (id) =>
       id === "\0vite/preload-helper.js"
-        ? `import { playerFile } from ${JSON.stringify(here("src/player-file.ts"))};
-export const __vitePreload = (load, files, importer) => playerFile(new URL(files[0], importer).href, load);`
+        ? `import { ${playerFile.name} } from ${JSON.stringify(here("src/player-file.ts"))};
+export const __vitePreload = (load, files, importer) => ${playerFile.name}(new URL(files[0], importer).href, load);`
         : null,
   };
 }
@@ -357,14 +357,11 @@ const sharedName = (name: string, last: string | null | undefined): string =>
  * never mixes it with the files of a new build (#504). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
- * has a `<base href>` at the site root, so the build works at each path. The site has a page for
- * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
- * 404, as a static host does. */
+ * has a `<base href>` at the site root, so the build works at each path. */
 export function appBuild(options: { root: string; outDir: string }): UserConfig {
   return {
     root: options.root,
     base: "./",
-    appType: "mpa",
     // The facts of the build (src/build-facts.ts) and the names of the files of the workers.
     define: {
       "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),

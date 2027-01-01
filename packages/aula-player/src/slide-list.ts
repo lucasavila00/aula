@@ -46,7 +46,7 @@ const SLIDE_MOVE_TAU = 0.0727;
  * with `T` = `SLIDE_MOVE_SECONDS`. It is fast at the start (90 % at 0.6 s), turns with a round
  * knee, and has a long, soft tail that uses all of the 8 s: no corner and no jerk. 0 before
  * the click, 1 from `T` on. */
-export function slideMoveShare(seconds: number): number {
+function slideMoveShare(seconds: number): number {
   if (seconds <= 0) return 0;
   if (seconds >= SLIDE_MOVE_SECONDS) return 1;
   return (seconds * (SLIDE_MOVE_TAU + SLIDE_MOVE_SECONDS)) / (SLIDE_MOVE_SECONDS * (SLIDE_MOVE_TAU + seconds));

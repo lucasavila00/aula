@@ -117,7 +117,7 @@ function screenDelay() {
 }
 
 /** The render task on `run` and `caption`, two calls of the paint worker. */
-export function renderClient(
+function renderClient(
   run: (message: ToRender) => Promise<Prepared | null | undefined>,
   caption: RenderLike["caption"],
 ): RenderLike {

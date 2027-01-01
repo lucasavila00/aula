@@ -47,7 +47,7 @@ const offline = 8769;
 // Playwright starts (the `test` script, and a step of CI). Here `vite preview` only serves them,
 // and only the servers of the selected groups start: a site that is not built stops its server
 // with an error.
-// The sites are served by `vite preview` with `appType: "mpa"` (aula-player's vite.ts): as a static
+// The sites are served by `vite preview` with `appType: "mpa"` (aula-player's vite.config.ts): as a static
 // host, it answers a path that is not a file of the site with 404, not with a page.
 //
 // A project is `<group>-<browser>`, for example `pages-firefox`. `--project '*-firefox'` runs all

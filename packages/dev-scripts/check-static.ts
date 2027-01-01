@@ -13,7 +13,7 @@
 // - the READMEs of the crates;
 // - the types and the boundary test;
 // - the formatting, the method rule table and the lint;
-// - DIY and knip.
+// - DIY and the two runs of knip (knip.jsonc).
 // Each group keeps the output of its checks and prints it when the group ends, so the output of two
 // groups does not mix.
 // Cargo never deletes the files of old builds. So, outside CI, the command ends with `cargo clean` when `target/` is
@@ -127,6 +127,13 @@ const knip: Check = {
   commands: [pnpm("knip")],
   components: true,
 };
+/** An export that only tests, stories or scripts of a developer use (knip.jsonc). */
+const productExports: Check = {
+  name: "exports with a user",
+  fix: `no code of the product uses the exports above outside their file (pnpm knip:product). Delete each one that nothing else uses, with its tests. Remove the word "export" when only its own file uses it: a test then checks it through what the product uses. Move code that only tests need to the folder test/, behind the entry "./test" of the package when another package needs it`,
+  commands: [pnpm("knip:product")],
+  components: true,
+};
 /** What each crate and package can import (imports.ts), and the other rules of the structure. */
 const boundary: Check[] = hasBoundaryTest
   ? [
@@ -139,12 +146,23 @@ const boundary: Check[] = hasBoundaryTest
     ]
   : [];
 /** The order of the summary. */
-const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, ...boundary, lint, diy, knip];
+const checks: Check[] = [
+  format,
+  ...rust,
+  ...readmes,
+  ...methodRuleTable,
+  typecheck,
+  ...boundary,
+  lint,
+  diy,
+  knip,
+  productExports,
+];
 const rustGroups: Check[][] = [rust, readmes];
 const jsGroups: Check[][] = [
   [typecheck, ...boundary],
   [format, ...methodRuleTable, lint],
-  [diy, knip],
+  [diy, knip, productExports],
 ];
 const part = process.argv[2] ?? "all";
 const groups = { all: [...rustGroups, ...jsGroups], rust: rustGroups, js: jsGroups }[part];

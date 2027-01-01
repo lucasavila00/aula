@@ -37,7 +37,7 @@ import {
 import { SCREEN_STYLE, screenBox, spans } from "./markup.ts";
 
 /** The time from the first paint to the spinner. */
-export const SPINNER_DELAY_MS = 500;
+const SPINNER_DELAY_MS = 500;
 
 /** The time in which the spinner appears. */
 const SPINNER_FADE_MS = 200;

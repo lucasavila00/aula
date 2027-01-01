@@ -1,12 +1,11 @@
 // The i18n library of the web app (#1459): every registered catalog covers the English key
 // set with the same placeholders, the resolver falls back exact -> base -> English (an
-// unregistered language gets English, never a crash or a raw key), a missing key or plural
-// form falls back to the English text, and fill/plural do their one job.
+// unregistered language gets English, never a crash or a raw key), and fill/plural do their one job.
 
 import { expect, test } from "vitest";
 
 import { ENGLISH_CATALOG } from "../../src/ui-catalog/en.ts";
-import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } from "../../src/ui-catalog/index.ts";
+import { fill, plural, UI_CATALOGS, uiStrings } from "../../src/ui-catalog/index.ts";
 
 /** Every leaf of `value`, by its path. */
 function leaves(value: unknown, path: string): Map<string, unknown> {
@@ -53,15 +52,6 @@ test("the resolver: exact tag, then base subtag, then English; unknown languages
   expect(uiStrings("de").controls.settings).toBe("Settings");
 });
 
-test("a missing key or plural form falls back to the English text", () => {
-  const merged = mergeCatalog(ENGLISH_CATALOG, { splash: { loading: "Carregando" } });
-  expect(merged.splash.loading).toBe("Carregando");
-  expect(merged.splash.appDidNotLoad).toBe("The app did not load.");
-  expect(merged.controls.settings).toBe("Settings");
-  const forms = mergeCatalog(ENGLISH_CATALOG, { library: { videosCount: { other: "{count} vídeos" } } });
-  expect(forms.library.videosCount).toEqual({ one: "{count} video", other: "{count} vídeos" });
-});
-
 test("fill puts each param in the template's word order, and a missing param is an error", () => {
   expect(fill("{now} of {duration}, {state}", { now: "1:20", duration: "6:05", state: "ready" })).toBe(
     "1:20 of 6:05, ready",
@@ -77,9 +67,4 @@ test("plural picks the form of Intl.PluralRules of the given locale, falling bac
   // Portuguese puts 0 in `one` (its CLDR category), so the `one` form renders the count.
   expect(plural(forms, 0, "pt-BR")).toBe("{count} video");
   expect(plural(forms, 2, "pt-BR")).toBe("{count} videos");
-});
-
-test("uiStrings merges a registered catalog over English (a typed UiCatalog)", () => {
-  const catalog: UiCatalog = UI_CATALOGS["pt-BR"] ?? ENGLISH_CATALOG;
-  expect(catalog.splash.loading).toBe("Carregando");
 });

@@ -30,7 +30,7 @@ The required `language` of the project's `aula.json` sets the language of every 
 | --- | --- |
 | en | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (British) |
 | pt-BR | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (Brazilian) |
-| es | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (Latin American) |
+| es | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (Latin American, with the "sh" of Buenos Aires for ll and y) |
 
 A number counts as its spoken words. The rules of the method and their values for each language are in [Editorial rules](./kits.md#editorial-rules).
 
@@ -240,12 +240,12 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 | Glides | `j` pa**i**, `w` ma**u**, `j̃` mã**e**, `w̃` pã**o** |
 | Consonants | `b d f ɡ k l m n p s t v z`, `ɲ` ni**nh**o, `ʎ` fi**lh**o, `ʃ` **ch**á, `ʒ` **j**á, `tʃ` **t**ia, `dʒ` **d**ia, `ɾ` ca**r**o, `r` po**r**ta, `x` **r**ato |
 
-**Spanish** (Latin American):
+**Spanish** (Latin American, with the "sh" of Buenos Aires):
 
 | Kind | Sounds |
 | --- | --- |
 | Vowels | `a e i o u`, `j` b**i**en, `w` b**u**eno |
-| Consonants | `b d f ɡ k l m n p s t`, `ɲ` ni**ñ**o, `tʃ` **ch**ico, `ʝ` **ll**uvia, `x` **j**ota, `ɾ` pe**r**o, `r` pe**rr**o, `ʃ` **sh**ow |
+| Consonants | `b d f ɡ k l m n p s t`, `ɲ` ni**ñ**o, `tʃ` **ch**ico, `ʝ` **hi**elo, `x` **j**ota, `ɾ` pe**r**o, `r` pe**rr**o, `ʃ` **ll**uvia, **y**o, **sh**ow |
 
 `θ` is not a sound of these voices: write `s`.
 

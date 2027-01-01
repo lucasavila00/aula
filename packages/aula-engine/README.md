@@ -21,14 +21,13 @@ The main entry:
 | `getEngineMemoized`, `getEngine`, `EngineClient` | The engine, loaded one time for a run |
 | `stackHost`, `engineCall`, `diagnosticOf`, `runUserCode` and the rest of `run.ts` and `user-code.ts` | The run of the code of a chapter. An error of this code becomes a problem at its line |
 | `AulaError`, `Problems`, `fault` | An error with its fix |
-| `resolveAsset`, `fileAsset`, `ASSET_EXTENSIONS` | A file that a video imports: a picture, a clip or a font |
+| `resolveAsset` | A file that a video imports: a picture, a clip or a font |
 | `getTexMemoized`, `texClientOf` | A formula as outlines. MathJax makes them |
 | `videoText`, `badReadings` | The text that the narrator reads, and the rules of a lexicon |
 | `getSamplerMemoized`, `SceneSampler`, `SamplerModule` | The commands of a frame, from a saved scene. The sound and the files of a saved video come from the same module |
 | `captionAt`, `CaptionBlock` | The caption and its word at a time |
 | `once`, `memoryStorage`, `Lazy` | A value that is made one time in a run |
 | `ORIGIN`, `FRAME_WIDTH`, `OP`, `TRACKS` and the other constants | The constants of the Rust crates |
-| `readScene`, `estimateNarration` | Only for tests: the layers of a scene, and a narration with no voice |
 | The types | Those of the WIT file, and those of the data that `aula-site` and `aula-check` write |
 
 The other entries:
@@ -41,7 +40,7 @@ The other entries:
 | `./core-module` | How bytes go into a small WebAssembly module and an error comes out. The sampler uses it, and so do the voices of `@beff/aula-voice` |
 | `./built-files` | The paths of the files in `src/generated/` that a build or a test of another package reads |
 | `./types` | The declarations of this package. `@beff/aula` has a copy of them on npm |
-| `./test` | Only for tests: it loads the engine from the disk |
+| `./test` | Only for tests: it loads the engine from the disk, and has the layers of a scene (`readScene`), a narration with no voice (`estimateNarration`) and the asset of a file with no loader (`fileAsset`) |
 
 The builds of other packages run two commands of this one, with `pnpm --filter aula-engine <command>`:
 

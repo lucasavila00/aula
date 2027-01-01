@@ -59,6 +59,7 @@ async function setup(folder: string): Promise<{ worktree: string; subfolder: str
         "check:static": `node ${path.join(ROOT, "packages/dev-scripts/check-static.ts")}`,
         "diy:check": "true",
         knip: "true",
+        "knip:product": "true",
         "format:check": "oxfmt --check src",
         lint: "oxlint --deny-warnings src",
         typecheck: "tsc --noEmit -p .",

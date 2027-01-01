@@ -3,8 +3,11 @@ import { expect, test } from "vitest";
 
 import { pageVoice } from "../src/page-voice.ts";
 import type { FromOutput, SoundOutput, ToOutput } from "../src/sound-output.ts";
-import type { FromAnyWorker } from "../src/page-worker.ts";
+import type { WorkerScope } from "../src/page-worker.ts";
 import type { FromTextVoice, ToTextVoice } from "../src/text-voice-worker.ts";
+
+/** What the worker of each voice tells the page. */
+type FromAnyWorker = Parameters<WorkerScope<unknown, never>["postMessage"]>[0];
 
 // The page's side of a voice that speaks a text, on a fake worker and a fake output. The real ones speak in the browser test
 // (packages/web-tests/tests/voice.spec.ts).

@@ -35,7 +35,7 @@
   "scripts": {
     "prepare": "beff -p beff.json && pnpm build",
     "build:parsers": "beff -p beff.json",
-    "build": "vite build && vite build -c vite.sounds.config.ts",
+    "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

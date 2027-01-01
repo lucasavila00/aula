@@ -5,9 +5,8 @@ import { expect, test } from "vitest";
 import { m } from "../src/index.ts";
 import { renderChapter, videoRun } from "../src/commands.ts";
 import { traceScene } from "../src/chapter-run.ts";
-import { estimateNarration } from "aula-engine";
 import { resolvedVideo, textOf, theme } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { estimateNarration, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
