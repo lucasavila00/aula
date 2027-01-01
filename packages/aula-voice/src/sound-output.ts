@@ -8,7 +8,9 @@
 //   and gives the element only those near the place, because a browser keeps only some megabytes.
 // - The regions: each generation of the sound has its own part of the element's timeline, far from the others. The element
 //   plays the old generation until the start of the new one is there, then it jumps. So no change waits for a removal.
-// - The limit: the element gets no piece that ends after the limit. It stops at the end of the last piece that it has.
+// - The limit: the element gets no piece that ends after the limit. The output stops it at the end of the last piece that it
+//   has. After the last piece of the sound comes one second of silence, and the source never ends: a browser would stop the
+//   element there on its own, give it a length, and WebKit can fail when a piece comes after that.
 // - The clock: audio time moves as the clock of the page, and goes to what the element plays. At each change, the
 //   output tells a segment: from audio time `time`, the place is `at`, and it moves or it stops. Between two segments the
 //   place is exact from the last one.
@@ -204,7 +206,7 @@ interface Region {
   parts: Part[];
   limit: number;
   last: boolean;
-  /** The end of the sound that the element knows: it stops there. Null while more can come. */
+  /** The place of the silence after the last piece, when the element has it. */
   end?: number | null | undefined;
 }
 
@@ -227,10 +229,13 @@ type Doing =
 /** True when `part` can play: it ends before the limit. At the end of the sound, each piece can. */
 const canPlay = ({ limit, last }: Region, { start, length }: Part): boolean => last || start + length <= limit + SLACK;
 
-/** The end of the sound that `region` has without a gap from place `at`, in the element. */
-function addedEnd(region: Region, at: number): number {
-  let end = at;
-  for (const part of region.parts) if (part.added && part.start <= end) end = Math.max(end, part.start + part.length);
+/** The end of the sound that `region` has in the element at place `at`, or from there without a gap. It is before `at` when
+ * the element went on into the silence after it. */
+function addedEnd({ parts }: Region, at: number): number {
+  const added = parts.filter((part) => part.added);
+  let end =
+    added.reduce((most, { start, length }) => (start <= at + 1 ? Math.max(most, start + length) : most), 0) || at;
+  for (const { start, length } of added) if (start <= end) end = Math.max(end, start + length);
   return end;
 }
 
@@ -244,6 +249,10 @@ function joined(pieces: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   }
   return bytes;
 }
+
+/** One second of silence, as a piece. */
+const silentSecond = (): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(SOUND_START.match(/../g) ?? [], (byte) => parseInt(byte, 16));
 
 /** The parts that the page or the element still has. */
 const keptParts = (parts: readonly Part[]): Part[] => parts.filter(({ bytes, added }) => bytes != null || added);
@@ -404,8 +413,6 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     const end = addedEnd(to, at);
     if (end <= at || end < Math.min(at + READY * SOUND_RATE, lastEnd(to))) return;
     const second = to.base + at / SOUND_RATE;
-    // Chromium tells the element the new length of the sound later than the source, and cuts a seek at the old one.
-    if (!(element.duration > second)) return;
     if (next != null) {
       if (region !== silence) old.push([region.base, region.base + REGION / 2]);
       region = to;
@@ -428,7 +435,14 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     if (!hasSilence) {
       hasSilence = true;
       if (buffer.timestampOffset !== 0) buffer.timestampOffset = 0;
-      buffer.appendBuffer(Uint8Array.from(SOUND_START.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
+      buffer.appendBuffer(silentSecond());
+      return;
+    }
+    // More sound came after the end: the silence goes, and a seek makes the element forget it.
+    if (to.end != null && to.end < lastEnd(to)) {
+      goal = Math.min(at, to.end);
+      buffer.remove(to.base + to.end / SOUND_RATE, to.base + REGION / 2);
+      to.end = null;
       return;
     }
     // The pieces that follow each other go in one change: on a slow page, the sound must get ahead of the place fast.
@@ -438,11 +452,6 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       const { start, length, bytes } = part;
       if (part.added || bytes == null || !canPlay(to, part) || start + length <= at || start >= near) continue;
       if (run.length > 0 && start !== runEnd) break;
-      if (to.end != null && start >= to.end - SLACK) {
-        // The element stops at the end that it knew, or stopped there. A seek makes it go on.
-        goal = at;
-        to.end = null;
-      }
       part.added = true;
       run.push(bytes);
       runEnd = start + length;
@@ -472,15 +481,11 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
       buffer.remove(to.base + first.start / SOUND_RATE, to.base + end / SOUND_RATE - 0.001);
       return;
     }
-    if (source.readyState !== "open") return;
-    // Without this, a browser waits for more sound before the last samples.
-    if (to.last && to.parts.length > 0 && addedEnd(to, at) >= to.limit - SLACK) {
-      source.endOfStream();
+    // Without the silence, a browser waits for more sound before the last samples.
+    if (to.last && to.end == null && to.parts.length > 0 && addedEnd(to, at) >= to.limit - SLACK) {
       to.end = lastEnd(to);
-      // The end of a sound before this one gave the element a length. At that length, it would end.
-    } else if (source.duration !== Infinity) {
-      source.duration = Infinity;
-      to.end = null;
+      buffer.timestampOffset = to.base + to.end / SOUND_RATE;
+      buffer.appendBuffer(silentSecond());
     }
   };
 
@@ -489,11 +494,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     // What the browser or the system did.
     if (doing.kind === "playing" && element.paused) {
       doing = { kind: "still" };
-      // At the end of its pieces, the element stops itself: the goal is there. A late piece can be there already, so the
-      // element does not say `ended`.
-      const end = region.end ?? addedEnd(region, told());
-      if (goal == null && (element.ended || told() >= end - SLACK)) goal = toNext(told());
-      else if (goal == null && want) {
+      if (goal == null && want) {
         want = false;
         change(told(), false);
         tell({ kind: "stopped", id });
@@ -520,14 +521,14 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     if (!want || goal != null || doing.kind !== "playing" || element.paused || element.seeking) return;
     const at = told();
     const end = addedEnd(region, at);
-    if (!segment.moving) {
-      // The sound starts when the time of the element moves.
-      if (at > segment.at + 1 && end > at) change(at, true);
-      return;
+    // The sound came to the end of its pieces, maybe before the first look at it. It waits there for the next piece: alone,
+    // WebKit would jump over the start of it by the time of the wait. There, the time of the element stops some hundredths of
+    // a second before the end.
+    if (at >= end || (segment.moving && place() >= end && at >= end - JUMP * SOUND_RATE)) goal = toNext(end);
+    // The sound starts when the time of the element moves.
+    else if (!segment.moving) {
+      if (at > segment.at + 1) change(at, true);
     }
-    // The sound waits for its next piece. Alone, WebKit would jump over the start of it by the time of the wait. There, the
-    // time of the element stops some hundredths of a second before the end.
-    if (region.end == null && place() >= end && at >= end - JUMP * SOUND_RATE) goal = toNext(end);
     // After a break, the sound moves again when the time of the element does.
     else if (!clock.measure(page(), segment.time + (at - segment.at) / SOUND_RATE)) change(at, false);
   };
@@ -570,7 +571,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
     });
   };
   // The step after these reads the element.
-  for (const name of ["play", "pause", "ended", "durationchange"] as const) on(name, () => undefined);
+  for (const name of ["play", "pause"] as const) on(name, () => undefined);
   on("timeupdate", look);
   on("error", () => {
     throw new Error(`The browser cannot play the sound: ${element.error?.message ?? ""}. Reload the page.`);
@@ -599,6 +600,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
         // The element has the source: the URL would hold its memory.
         if (url != null) browser.URL.revokeObjectURL(url);
         const own = made.addSourceBuffer(TYPE);
+        made.duration = Infinity;
         buffer = own;
         own.addEventListener("updateend", () => {
           enter(() => undefined);
@@ -613,6 +615,7 @@ export function soundOutput(browser: AudioBrowser): SoundOutput {
                 (i) => buffered.start(i) <= second && second < buffered.end(i),
               );
             hasSilence &&= has(0.5);
+            if (region.end != null && !has(region.base + region.end / SOUND_RATE + 0.5)) region.end = null;
             for (const part of region.parts)
               part.added &&= has(region.base + (part.start + part.length / 2) / SOUND_RATE);
             region.parts = keptParts(region.parts);

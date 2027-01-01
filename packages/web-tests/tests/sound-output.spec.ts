@@ -288,6 +288,27 @@ outputTest(
   },
 );
 
+outputTest("a piece that comes after the end plays from its start, each time", async ({ page, open }) => {
+  await page.getByRole("button").click();
+  for (let id = 1; id < 7; id++) {
+    await page.evaluate((text) => window.give(text, 0, 1, { last: true }), id);
+    // So near to the end that the page can look at the sound for the first time after it.
+    await play(page, id, open - 0.1 * 48_000);
+    expect(await stalls(page, id)).toBe(open);
+    await page.evaluate((text) => window.give(text, 1, 2, { last: true }), id);
+    await plays(page, id, open);
+    const starts = await page.evaluate(
+      ([command, end]) =>
+        window.told.flatMap((one) =>
+          one.kind === "segment" && one.id === command && !one.moving && one.at >= end ? [one.at] : [],
+        ),
+      [id, open] as const,
+    );
+    expect(new Set(starts)).toEqual(new Set([open]));
+  }
+  expect(await page.evaluate(() => window.failures)).toEqual([]);
+});
+
 outputTest("a seek that the page did not make goes back to the sound", async ({ page, open }) => {
   await page.evaluate(() => window.give(1, 0, 3, {}));
   await page.getByRole("button").click();

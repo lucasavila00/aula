@@ -603,7 +603,6 @@ function steppedAudio() {
         readyState: "open",
         addEventListener: listen,
         addSourceBuffer: () => buffer,
-        endOfStream: () => undefined,
       };
     },
   };
