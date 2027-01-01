@@ -38,6 +38,7 @@ pnpm install
 
 ## Code
 
+- Each thing has one place: a setting, a list, a decision, a component. The owner asks for a change one time, and it is correct in the whole product, with no test of each screen. Before you write a thing, search for it in the full repository. Do not add a second one that is a little different: change the one that exists. repolice checks this ([the rule](repolice/rules/one-place-for-each-thing.md)).
 - A project is a folder with an `aula.json`. `aula.json` lists the videos, each with its title, its music and the paths of its chapters, its thumbnail and its theme: only these are code. `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - `IMPORTS` (`packages/dev-scripts/imports.ts`) says what a crate of `crates/` or a package can use. CI fails on all other uses. Each line says in `why` for what reason its imports are correct. A crate or a package with no line there or in `SEPARATE` (`packages/dev-scripts/separate.ts`, which says its kind (library, logic or app) and why it is separate) fails CI: correct its imports first, then add its two lines. Add a name to a line only when the use belongs to the job of that crate or package. Put new logic in the engine (Rust).
 - Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`typescript` of `crates/aula-contract`](crates/aula-contract/src/typescript.rs) has the list of the files).

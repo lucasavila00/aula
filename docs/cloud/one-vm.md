@@ -128,7 +128,7 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 | Use one organization for all, as a team does | Make your organization. In **Install Admin Panel**, turn off **People can make organizations** and turn on **Organizations can add everyone who signs in**. Then choose a role in **Everyone who signs in joins**, on the page **Settings** of your organization. |
 | Change the limits of a person | Open **Install Admin Panel**: refer to [the settings](install.md#the-settings). |
 | Use aula-cloud in a team of Claude | The owner of the team adds the connector one time, and you change **Ways to connect** in **Install Admin Panel**: refer to [A team of Claude](install.md#a-team-of-claude). |
-| Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server), and its name and URL to `speechServers` in `aula-cloud-git-build.jsonc`. |
+| Have more voices than those of aula | Add [a speech server](install.md#the-speech-server), and its name and URL to `speechServers` in `aula-cloud-git-build.jsonc`. |
 | Use another mail account | Change it in Keycloak: **Realm settings**, then **Email**. Keycloak reads the mail account of `.env` only at its first start. |
 | Change `KEYCLOAK_ADMIN_PASSWORD` | Change the password in Keycloak, in the menu of the `admin`. It also comes from `.env` only at the first start. |
 

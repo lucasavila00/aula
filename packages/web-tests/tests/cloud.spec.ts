@@ -1519,6 +1519,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
       expect(local.hasObject(`cdn/${wrong}`)).toBe(false);
+      // The host has the right bytes again: the project in Spanish needs this file.
+      cloud.host.corrupt.delete(`/${CDN_FOLDER}${wrong}`);
       // The token has no end of its own. A changed token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -4048,14 +4050,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     for (const { name, language, voice } of others) {
       await expect
-        .poll(
-          async () => {
-            const now = await draftOf(name, "first");
-            return now.includes(BUILDING) ? "" : now;
-          },
-          { timeout: 90_000, intervals: [1000] },
-        )
-        .toContain(linkOfDraft(name));
+        .poll(async () => (await draftOf(name, "first")).includes(BUILDING), { timeout: 90_000, intervals: [1000] })
+        .toBe(false);
+      expect(await draftOf(name, "first")).toContain(linkOfDraft(name));
       const { start } = await videoPage(linkOfDraft(name), session);
       expect(start.player).toMatchObject({ language, narrator: voice, voices: [{ id: voice }] });
       await page.goto(linkOfDraft(name));

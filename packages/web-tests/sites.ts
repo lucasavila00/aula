@@ -19,9 +19,6 @@ export const FIXTURES_SITE = here("site/fixtures");
 /** The Spanish fixture: `aula build` in fixtures/language-es. */
 export const SPANISH_SITE = here("site/spanish");
 
-/** The Portuguese fixture: `aula build` in fixtures/language-pt-br. */
-export const PORTUGUESE_SITE = here("site/portuguese");
-
 /** The port of the server of `SPANISH_SITE`. */
 export const SPANISH_PORT = "8771";
 
