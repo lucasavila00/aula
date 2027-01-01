@@ -26,7 +26,6 @@ The commands of a person or an agent:
 | `pnpm build:cloud-images` | The two Docker images of aula-cloud | The jobs `cloud` and `one-vm`, and a release |
 | `pnpm bench`, `pnpm bench:fps`, `pnpm bench:stress` | [The benchmarks](#benchmarks) and [the stress bench](#the-stress-bench) | `bench` and `bench:stress`, only by hand |
 | `pnpm api-surface <crate>` | All that a crate exports, in one Markdown file ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)) | No |
-| `pnpm repolice <command>` | It runs [repolice](https://github.com/lucasavila00/repolice), a linter whose rules are free-form text, at the commit that `package.json` names. The README of repolice says how a person starts a run. aula has only the rules and the results, in `repolice/` | No |
 | `node packages/dev-scripts/cloud-sample.ts` | Two sample videos in the aula-cloud of `compose.yaml` ([the guide](../../docs/cloud/compose.md)) | No |
 
 The scripts that only CI and a release call:
