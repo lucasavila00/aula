@@ -158,7 +158,7 @@ describe("events in an unusual order", () => {
   });
 
   test("playback holds with fewer than 2 seconds of sound ready at each speed: at 3× they are 6 video seconds", () => {
-    const at = (ready: number): State => next(playing(), { type: "frame", facts: { ...f(1, ready), speed: 3 } });
+    const at = (ready: number): State => next(playing(), { type: "moved", facts: { ...f(1, ready), speed: 3 } });
     expect(at(6.9).kind).toBe("waiting");
     expect(at(7).kind).toBe("playing");
   });

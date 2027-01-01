@@ -1425,7 +1425,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(loading.data, json!({ "state": "loading" }));
     install.start_queue();
     assert_eq!(install.ended(id).await.0, "Passed");
-    // The card of an open draft opens the page of the draft.
+    // The card of an open draft opens the page of the video.
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
     let open = open.ok().unwrap();
     let open = &open.data["cards"][0];
@@ -1433,7 +1433,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         open["draft"],
         json!({ "name": "One", "state": "open", "revision": 1, "newest": 1, "ready": null })
     );
-    assert_eq!(open["page"], format!("{app}{DRAFT}"));
+    assert_eq!(open["link"], json!(link));
 
     // The player of an open draft and of a published video has the write button, not that of a published draft.
     let takes = async |link: &str| {
@@ -1520,7 +1520,6 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let published =
         json!({ "name": "One", "state": "published", "revision": 1, "newest": 1, "ready": null });
     assert_eq!((&cards[0]["draft"], &cards[0]["version"]), (&published, &json!(1)));
-    assert_eq!((&cards[0]["page"], &cards[1]["page"]), (&cards[0]["link"], &cards[1]["link"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
     assert!(
         text.contains(" (finance · version 1, draft draft, revision 1, the newest · base none): "),
