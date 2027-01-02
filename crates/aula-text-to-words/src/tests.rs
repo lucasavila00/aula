@@ -54,6 +54,19 @@ fn the_example_of_each_row() {
     }
 }
 
+/// A point between a number and two digits is a decimal, a version or a time in each language.
+#[test]
+fn a_portuguese_number_with_a_point_has_all_its_readings() {
+    for (text, readings) in [
+        ("É 3.14.", "três ponto um quatro | três ponto catorze | três e catorze"),
+        ("É 3.05.", "três ponto zero cinco | três e cinco"),
+        ("É 30.75.", "trinta ponto sete cinco | trinta ponto setenta e cinco"),
+    ] {
+        assert_eq!(told(&read(text, Portuguese).unwrap_err()[0]), readings, "{text}");
+    }
+    assert_eq!(says("É 3.5.", Portuguese), "É três ponto cinco.");
+}
+
 /// All the numbers to 9,999 have words, and two numbers never have the same ones.
 #[test]
 fn each_number() {
@@ -977,17 +990,4 @@ fn a_dollar_sign_is_in_a_price_or_it_is_an_error() {
     // The words beside a `$` decide nothing: each one is an error of its own.
     let unclear = read("It was $.50, and now it is $.75.", English).unwrap_err();
     assert_eq!(unclear.iter().map(|one| &*one.text).collect::<Vec<_>>(), ["$.50", "$.75"]);
-}
-
-/// A point between a number and two digits is a decimal, a version or a time in each language.
-#[test]
-fn a_portuguese_number_with_a_point_has_all_its_readings() {
-    for (text, readings) in [
-        ("É 3.14.", "três ponto um quatro | três ponto catorze | três e catorze"),
-        ("É 3.05.", "três ponto zero cinco | três e cinco"),
-        ("É 30.75.", "trinta ponto sete cinco | trinta ponto setenta e cinco"),
-    ] {
-        assert_eq!(told(&read(text, Portuguese).unwrap_err()[0]), readings, "{text}");
-    }
-    assert_eq!(says("É 3.5.", Portuguese), "É três ponto cinco.");
 }
