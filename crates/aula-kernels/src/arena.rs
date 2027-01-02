@@ -12,8 +12,6 @@ use std::ptr::NonNull;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use aula_diagnostic::count;
-
 /// Every block this arena hands out is aligned to at most this.
 const ALIGN: usize = 16;
 
@@ -90,10 +88,10 @@ impl Arena {
         let used = self.inner.at.load(Ordering::Relaxed);
         panic!(
             "the arena is too small for {} bytes (align {}): {} of {} bytes are already in use",
-            count(layout.size()),
-            count(layout.align()),
-            count(used),
-            count(self.inner.cap)
+            layout.size(),
+            layout.align(),
+            used,
+            self.inner.cap
         );
     }
 }

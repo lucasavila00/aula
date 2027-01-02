@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts) and AulaChapter.
 
-import { count } from "./numbers.ts";
+import { count as countText } from "./numbers.ts";
 import { currentEngine, currentRun, engine, register, runTex, runShuffled } from "./run-engine.ts";
 import {
   AulaError,
@@ -1565,7 +1565,7 @@ export class Mobject {
     if (a.length !== b.length) {
       wrong(
         "interpolate",
-        `the mobjects have ${count(a.length)} and ${count(b.length)} points`,
+        `the mobjects have ${countText(a.length)} and ${countText(b.length)} points`,
         "call mobject1.alignData(mobject2) first",
       );
     }
@@ -1834,7 +1834,7 @@ export class Mobject {
    * `addSmoothCurveTo(handle2, anchor)` (Manim `add_smooth_curve_to`). */
   addSmoothCurveTo(...points: Point[]): this {
     if (points.length !== 1 && points.length !== 2) {
-      return wrong("addSmoothCurveTo", `give 1 or 2 points; got ${count(points.length)}`);
+      return wrong("addSmoothCurveTo", `give 1 or 2 points; got ${countText(points.length)}`);
     }
     const anchor = points.at(-1) ?? ORIGIN;
     if (this.hasNewPathStarted()) return this.addLineTo(anchor);
@@ -1937,7 +1937,7 @@ export class Mobject {
   /** Adds a subpath of whole curves (Manim `add_subpath`). */
   addSubpath(points: readonly Point[]): this {
     if (points.length % 4 !== 0) {
-      wrong("addSubpath", `points must have four points for each curve; got ${count(points.length)}`);
+      wrong("addSubpath", `points must have four points for each curve; got ${countText(points.length)}`);
     }
     return this.appendPoints(points);
   }

@@ -24,7 +24,7 @@
 //! | `count`, `plural` | A count, and a count with its word: `1,000 files` |
 //! | `duration_text` | A length of time: `12.4 s` or `1 h 2 min 3 s` |
 //! | `position_text` | A place in a video or in a chapter: `64.5 s` |
-//! | `file_size`, `FileSize`, `FileSizeUnit` | The size of a file, rounded up: `2 KB`, `1.2 MB` or `84 MB`. The pages of aula-cloud get the amount, its decimals and the unit, and write them in the language |
+//! | `file_size`, `FileSize` | The size of a file, rounded up: `2 KB`, `1.2 MB` or `84 MB`. The pages of aula-cloud get the amount, its decimals and the unit, and write them in the language |
 //! | `memory`, `Memory` | An amount of memory: `1.3 GB` |
 //! | `KILOBYTE`, `MEGABYTE`, `GIGABYTE` | The bytes of each unit: a file has units of 1,000, and memory of 1024 |
 //! | `plain` | A text from the code of a project, safe for a terminal |
@@ -49,8 +49,8 @@ mod related;
 pub mod report;
 
 pub use numbers::{
-    FileSize, FileSizeUnit, GIGABYTE, KILOBYTE, MEGABYTE, Memory, count, duration_text, file_size,
-    memory, plural, position_text,
+    FileSize, GIGABYTE, KILOBYTE, MEGABYTE, Memory, count, duration_text, file_size, memory,
+    plural, position_text,
 };
 
 /// `text`, which comes from the code of a project, with each control character escaped (`\u{1b}`): only a newline and a tab

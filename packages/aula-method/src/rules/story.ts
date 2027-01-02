@@ -12,8 +12,8 @@ export const noIntro: Rule<NoOptions> = {
   summary: "A video with more than one chapter has no hook after its title.",
   options: {},
   create: () => ({
-    chapter({ number, count, paragraphs }, report) {
-      if (number === 0 && count > 1 && paragraphs.length === 0)
+    chapter(chapter, report) {
+      if (chapter.number === 0 && chapter.count > 1 && chapter.paragraphs.length === 0)
         report({
           message: "the video has no hook after its title",
           hint: 'write one with AulaIntro in intro.ts, and name it in aula.json: "intro": "<localId>/intro.ts" (Scripts 9 of RULES.md)',

@@ -144,8 +144,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-typescript"],
   },
   "crates/aula-kernels": {
-    why: "It has the number loops that the voice model, the text-to-phonemes model and the music share. It works on slices of numbers. If it knew one of its users, the others would load that user too. The error of its full memory has counts, in the form of aula-diagnostic.",
-    imports: ["crates/aula-diagnostic"],
+    why: "It has the number loops that the voice model, the text-to-phonemes model and the music share. It works on slices of numbers. If it knew one of its users, the others would load that user too.",
+    imports: [],
   },
   "crates/aula-media": {
     why: "It says what a file is from its first bytes, and reads and writes WAV. The engine asks for pictures, and the `aula` program asks for clips. It gives a problem as plain text, because only the caller knows the path and the line of the chapter. The text has the size of a file, in the form of aula-diagnostic. Its tests read the clips and the pictures of the fixture videos.",
@@ -280,8 +280,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-kernels", "crates/aula-text-to-words"],
   },
   "crates/aula-voice-tts": {
-    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels. Its errors have counts, in the form of aula-diagnostic.",
-    imports: ["crates/aula-diagnostic", "crates/aula-kernels"],
+    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels.",
+    imports: ["crates/aula-kernels"],
   },
   "crates/aula-voices": {
     why: "It is the table of the voices of aula, with the facts on them, for example which language a voice speaks. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. The program that needs a voice reports a wrong one, so this crate has no error text. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too. The test downloads these files into the asset cache, and cached-dag gives it the lock of each one.",

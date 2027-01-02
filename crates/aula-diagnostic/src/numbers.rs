@@ -69,7 +69,7 @@ pub fn position_text(seconds: f64) -> String {
 
 /// The unit of the size of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-pub enum FileSizeUnit {
+pub(crate) enum FileSizeUnit {
     /// 1,000 bytes.
     #[serde(rename = "KB")]
     Kilobytes,
@@ -83,11 +83,11 @@ pub enum FileSizeUnit {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
 pub struct FileSize {
     /// How many of the unit.
-    pub amount: f64,
+    pub(crate) amount: f64,
     /// How many digits `amount` has after the point: 1 from 1 MB to below 10 MB, else 0.
-    pub decimals: u8,
+    pub(crate) decimals: u8,
     /// The unit of `amount`.
-    pub unit: FileSizeUnit,
+    pub(crate) unit: FileSizeUnit,
 }
 
 /// The size of a file of `bytes` bytes. It is always rounded up, so a file over a limit never has the number of the limit.

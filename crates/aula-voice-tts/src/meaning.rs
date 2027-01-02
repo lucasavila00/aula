@@ -11,7 +11,6 @@
 
 use std::collections::HashMap;
 
-use aula_diagnostic::count;
 use aula_kernels::layer_norm_eps;
 use aula_kernels::transformer::{StackWork, attend, linear, take};
 use aula_kernels::{Arena, gelu};
@@ -278,18 +277,15 @@ pub(crate) fn states(
     }
     s.edges.push(s.pieces.len());
     s.pieces.push(vocabulary.end);
-    let (rows, said) = (s.pieces.len(), s.edges.len() - 1);
-    if let Some(word) = words.iter().find(|&&word| word as usize > said) {
+    let (rows, count) = (s.pieces.len(), s.edges.len() - 1);
+    if let Some(word) = words.iter().find(|&&word| word as usize > count) {
         return Err(EngineError::new(format!(
-            "a token has the word {word} of a text of {} words",
-            count(said)
+            "a token has the word {word} of a text of {count} words"
         )));
     }
     if rows > PLACES {
         return Err(EngineError::new(format!(
-            "the sentence has {} pieces of words for the language model of the voice; the limit is {}",
-            count(rows),
-            count(PLACES)
+            "the sentence has {rows} pieces of words for the language model of the voice; the limit is {PLACES}"
         )));
     }
     s.blocks.grow(rows);
@@ -314,7 +310,7 @@ pub(crate) fn states(
         read(table);
         linear(table, rows, width, &w[4], Some(&w[5]), INNER, x, false, &mut s.blocks.stack.gemm);
     }
-    let means = take(&mut s.words, said * STATES);
+    let means = take(&mut s.words, count * STATES);
     let (mean, scale) = (&w[after], &w[after + 1]);
     for b in 0..LAYERS {
         let t = &w[before + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
