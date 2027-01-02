@@ -26,7 +26,7 @@ size on the ways to write a number, a date or a price.
 
 It does not know the text better than its author. It writes only what has one meaning, so that the author can write `5%`
 and the caption shows `5%`. It leaves each other choice to the author. The words beside a form do not
-change it, with one exception: the English `I` asks directly after a word with a capital letter.
+change it, with one exception: the English `I` asks only directly after a word with a capital letter.
 
 It is one crate because the forms of a text and its marks are one set of rules: a point is a part of `3.14`, and it ends the
 sentence after `3.`. It needs no model.
@@ -34,9 +34,8 @@ sentence after `3.`. It needs no model.
 ## What it refuses
 
 - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-  probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A rule of the table gives
-  all the readings of its form. One function, `decide`, takes those of all the rules that match, and no rule comes before
-  another one: one reading is the words, and two are an error.
+  probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. One
+  function, `decide`, takes the readings of all the rules that match: one reading is the words, and two are an error.
 - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
@@ -83,7 +82,6 @@ each one.
 | whole number | all | `4,500` | four thousand five hundred |
 | digits | all | `007` | zero zero seven; or oh oh seven |
 | decimal | all | `3.14` | three point one four; or three point fourteen; or three fourteen |
-| decimal with a point | pt | `3.5` | três ponto cinco |
 | number and scale | pt es | `200 mil` | duzentos mil; or duzentas mil |
 | number with a sign | all | `~40` | about forty |
 | ordinal | en | `22nd` | twenty second |
@@ -122,13 +120,11 @@ each one.
 | compound | en | `mid-19th-century` | mid nineteenth century |
 | version | all | `v1.4` | version one point four |
 | name with a dot | all | `package.json` | package dot json |
-| and | all | `R&D` | R and D |
+| and | all | `Q&A` | Q and A |
 | Latin words | all | `et al` | et al |
 | and, or | all | `and/or` | and or |
 | number sign | pt es | `nº` | número |
 | label | all | `§ 5–7` | section five to seven |
-| Roman number | all | `VI` | six; or the sixth; or vee eye |
-| number or the word I | en | `George I` | George one; or George the first; or George, I |
 | law | pt es | `Lei 8.078/1990` | Lei oito mil e setenta e oito de mil novecentos e noventa |
 | Greek letter | all | `β-lactam` | beta lactam |
 
@@ -164,7 +160,7 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `$P_t$` | all | `$` is not in a price that aula reads |
 | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 
-There are eleven more cases:
+There are twelve more cases:
 
 - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin B.`
@@ -174,11 +170,15 @@ There are eleven more cases:
 - `404` in Portuguese and Spanish: a quantity, or digit by digit.
 - An English unit or currency: `16 GB` is "sixteen gigabytes", or "sixteen gigabyte" as in "a 16 GB stick". A unit with no number
   is singular or plural too: `the kg`.
+- A Portuguese number with a point that does not separate groups of three digits: `3.5`, `R$ 3.50`. The comma is the mark of a
+  decimal.
 - A round number of millions in Portuguese and Spanish: "quatro milhões" or "quatro milhões de".
 - The Spanish `1.º` and `3.º`: "primer" or "primero".
 - A whole number and a fraction in Portuguese and Spanish: `2½`.
-- A word in capital letters that is a correct Roman number asks: `George V`, `século XIX`, `CD`. A hyphen or a dash separates two
-  words: `X-ray`. The English `I` asks directly after a word with a capital letter: `World War I`, `Then I left`.
+- A word in capital letters that is a correct Roman number: `George V`, `século XIX`, `CD`. A word is a run of letters and
+  digits, and each other mark separates two words: `X-ray`, `DC-10` and `V&VI` ask, and `V8` does not. The word as it is, in small
+  letters, is one of the readings: "mix" for `MIX`. The English `I` asks only directly after a word with a capital letter, with no
+  pause between them: `World War I`, `Then I left`.
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
 

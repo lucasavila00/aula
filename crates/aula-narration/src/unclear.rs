@@ -189,6 +189,18 @@ pub(crate) fn of_text(
     source: Source,
     mut reader: Option<&mut Reader<'_>>,
 ) -> Diagnostic {
+    // How to give a reading that is not in the lines.
+    let sounds = match source {
+        _ if !can_have_sounds(source, &text) => String::new(),
+        Source::Say | Source::Heading => {
+            format!("; or keep it in the captions with {}", to_copy(source, &text, "…"))
+        }
+        Source::Title => {
+            format!("; or keep it with {} in theme.narration.lexicon", to_copy(source, &text, "…"))
+        }
+        Source::Request => "; or give its sounds in `ipa`, with the number of the word".to_owned(),
+    };
+    let other = format!("for another reading, write the words that a person says{sounds}");
     match why {
         words::Why::Readings(readings) => {
             let has_sounds = can_have_sounds(source, &text);
@@ -209,22 +221,9 @@ pub(crate) fn of_text(
                 format!("\n  {}. {line}", at + 1)
             };
             let lines: String = readings.iter().enumerate().map(line).collect();
-            Diagnostic::error(format!("{text:?} has {count}{place}{lines}")).code(CODE)
+            Diagnostic::error(format!("{text:?} has {count}{place}{lines}")).code(CODE).hint(other)
         }
         words::Why::Unread { reason, fix } => {
-            let sounds = match source {
-                _ if !can_have_sounds(source, &text) => String::new(),
-                Source::Say | Source::Heading => {
-                    format!("; or keep it in the captions with {}", to_copy(source, &text, "…"))
-                }
-                Source::Title => format!(
-                    "; or keep it with {} in theme.narration.lexicon",
-                    to_copy(source, &text, "…")
-                ),
-                Source::Request => {
-                    "; or give its sounds in `ipa`, with the number of the word".to_owned()
-                }
-            };
             Diagnostic::error(format!("{text:?} is not clear: {reason}"))
                 .code(CODE)
                 .hint(format!("{fix}{sounds}"))
@@ -253,7 +252,7 @@ pub(crate) fn of_text(
                     lines.map(|(at, line)| format!("\n  {}. {line}", at + 1)).collect();
                 format!("{text:?} {what}. Pick one:{lines}")
             };
-            Diagnostic::error(message).code(CODE)
+            Diagnostic::error(message).code(CODE).hint(other)
         }
         words::Why::InnerEnd => {
             let end = match source {

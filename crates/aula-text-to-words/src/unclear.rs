@@ -9,7 +9,7 @@ use crate::forms;
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// It has these readings, each with the words of the whole text. They are all that it can be.
+    /// It has these readings, each with the words of the whole text.
     Readings(Vec<String>),
     /// It has no reading that the step can write.
     Unread {
@@ -39,7 +39,8 @@ pub(crate) enum No {
     Refused(Refusal),
 }
 
-/// A reason, and what to write in each language. Each text between quotation marks is a form that has a row.
+/// A reason, and what to write in each language. Each text between quotation marks, but not the mark "—", is a
+/// form that has a row.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,
@@ -107,6 +108,9 @@ refusals! {
     // Only Spanish refuses it.
     GROUPS: "three digits after a point or a comma are a thousand or a decimal",
         ["", "", r#"write "3000" for a thousand, or "3,14" for a decimal"#];
+    // Only Portuguese refuses it.
+    POINT: "in Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits",
+        ["", r#"write "3,14" for the number, or "3h14" for a time"#, ""];
     ONE_THOUSAND: "a person says only the word of the thousand",
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
