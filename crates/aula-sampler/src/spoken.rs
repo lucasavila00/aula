@@ -15,7 +15,7 @@ use std::ops::Range;
 
 use aula_diagnostic::count;
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, BedChapter, ChapterPlace, silent_card};
+use aula_sound::music::{Bed, BedChapter, ChapterPlace};
 use aula_sound::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
@@ -72,6 +72,8 @@ enum Music {
 #[derive(Clone, Debug)]
 pub struct Spoken {
     chapters: Vec<Script>,
+    /// The place of each chapter in the video.
+    places: Vec<ChapterPlace>,
     /// The sample of the video where each chapter starts.
     starts: Vec<usize>,
     /// The speech of each sentence that is spoken and near the player.
@@ -117,7 +119,10 @@ impl Spoken {
             }
         }
         let music = if music { Music::Loading } else { Music::None };
-        Ok(Spoken { chapters, starts, speeches: BTreeMap::new(), music })
+        let places = ChapterPlace::of_all(chapters.iter().map(|own| {
+            (own.cues.iter().map(|cue| &*cue.pieces), own.clips.iter().map(|clip| clip.0))
+        }));
+        Ok(Spoken { chapters, places, starts, speeches: BTreeMap::new(), music })
     }
 
     /// Takes the stems of the music.
@@ -249,17 +254,9 @@ impl Spoken {
     /// The chapter `index` for the music.
     fn chapter(&self, index: usize) -> BedChapter {
         let chapter = &self.chapters[index];
-        let silent = |next: &Script| {
-            silent_card(next.samples as u32, next.cues.iter().map(|cue| &*cue.pieces))
-        };
         BedChapter::new(
             chapter.samples as u32,
-            ChapterPlace {
-                index: index as u32,
-                count: self.chapters.len() as u32,
-                paragraph_before: index > 0 && self.chapters[index - 1].cues.len() > 1,
-                silent_next: self.chapters.get(index + 1).and_then(silent),
-            },
+            self.places[index],
             chapter.cues.iter().map(|cue| (&*cue.pieces, cue.levels)),
             chapter.clips.iter().copied(),
             chapter.lights.iter().copied(),
@@ -276,7 +273,7 @@ mod tests {
     use aula_sound::library::DEFAULT_TRACK;
     use aula_sound::loudness::levels;
     use aula_sound::mix::{ChapterAudio, chapter_sound, gain, join};
-    use aula_sound::music::{Ducks, Mix, Take};
+    use aula_sound::music::{Ducks, Mix, SilentCard, Take};
     use aula_sound::stretch::stretch;
     use aula_timing::narration::Narration;
     use aula_timing::timeline::{ChapterClip, ChapterTimeline, CuePlace};
@@ -416,7 +413,7 @@ mod tests {
                 index: index as u32,
                 count: 3,
                 paragraph_before: index > 0,
-                silent_next: (index == 1).then_some(80_000),
+                silent_next: (index == 1).then_some(SilentCard { sound: Some(80_000) }),
             };
             let sound = chapter_sound(bed, &timeline, &speeches, place).unwrap();
             (sound, timeline.samples as u32)

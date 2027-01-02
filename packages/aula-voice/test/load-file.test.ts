@@ -1,7 +1,7 @@
 import { FileError } from "aula-ui/crash";
 import { expect, test } from "vitest";
 
-import { fileBytes } from "../src/player-file.ts";
+import { fileBytes } from "../src/load-file.ts";
 
 const URL_OF_FILE = "https://videos.example/a.gz";
 

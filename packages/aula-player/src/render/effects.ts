@@ -291,9 +291,9 @@ export function light<P extends PathLike, I>(
   put(context, part.image, box, large, 1, "source-over");
 }
 
-/** Lays all the effects over `picture`. The smooth step ends at two times the small size, and each pixel of it is then a
- * square: nobody sees it in a soft picture, and it takes a third of the time with no graphics card. A picture of two
- * times the small size or less needs only the smooth step. */
+/** Lays all the effects over `picture`. The smooth step ends at two times the size of their copy, and each pixel of it is
+ * then a square: nobody sees it in a soft picture, and it takes a third of the time with no graphics card. A picture of two
+ * times the copy or less needs only the smooth step. */
 export function lay<P extends PathLike, I>(effects: Effects<P, I>, picture: ContextLike<P, I>): void {
   const copy = copyOf(effects);
   const { image } = effects.canvases(CANVAS.OVER, copy.width, copy.height);

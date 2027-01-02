@@ -373,14 +373,15 @@
 //! | The check of a video | The load of the project. |
 //! | The speech of a sentence, by each voice | The script of its video. [It does not wait for the checks](../../docs/adr/79-speech-never-waits-for-the-checks.md). |
 //! | The picture of a chapter | The speech of that chapter. |
-//! | The saved files of a chapter | The pictures of all the chapters by its voice, and the music. When nobody speaks the next card, the music of a chapter goes on to the first word after it. |
+//! | The saved files of a chapter | The pictures of all the chapters by its voice, and the music. When nobody speaks the card of the next chapter, the music of a chapter needs the time of the first word or clip of that one. |
 //! | The site, `build.json` or the MP4 file | The checks with no error, and all the chapters. |
 //!
 //! When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):
 //!
 //! 1. The checks.
-//! 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
-//!    pictures wait in memory.
+//! 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So fewer
+//!    pictures wait in memory. Those of the chapters by one voice wait there until the last one is drawn, and the queue does not
+//!    count their memory.
 //! 3. The order of the videos, the voices, the chapters and the sentences.
 //!
 //! The order changes no file and no text: `src/orders.rs` builds a project in other orders.

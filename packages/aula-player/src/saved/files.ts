@@ -3,14 +3,13 @@
 // slides. It keeps no sound (`partRequest`).
 
 import type { Capabilities } from "@beff/diy";
+import { fileBytes } from "@beff/aula-voice/prepared";
 import { fault, once, type RunStorageCapability, type SceneFile } from "aula-engine";
 import { settled } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
 import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-contract";
 import { FileError } from "aula-ui/crash";
 import { countText } from "aula-ui/numbers";
-
-import { fileBytes } from "../player-file.ts";
 
 /** The request of the bytes `first` to `last` of a file. It does not use the HTTP cache: when the cache has some parts of
  * a file, and the player asks for two parts at one time, Chromium can end an answer too soon, with no error. */

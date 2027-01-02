@@ -6,6 +6,7 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
+import { fileBytes } from "@beff/aula-voice/prepared";
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";
@@ -13,7 +14,6 @@ import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
-import { fileBytes } from "./player-file.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { placeAt, siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";

@@ -25,8 +25,8 @@ use aula_narration::cue::{CueTime, MeasuredCue, joined};
 use aula_narration::script::{ScriptCue, SpokenSentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
-use aula_sound::music::{ChapterPlace, silent_card};
-use aula_timing::timeline::{SceneTimeline, Time, VideoChapter};
+use aula_sound::music::ChapterPlace;
+use aula_timing::timeline::{ChapterTimeline, SceneTimeline, Time, VideoChapter};
 use aula_timing::{EmbedKind, FPS};
 use cached_dag::{both, in_order};
 use serde_json::{Value, to_vec};
@@ -318,7 +318,8 @@ impl ChapterTexts {
         made
     }
 
-    /// The texts in the order of the chapters. After an error, those of the chapters before it: the others did not all start.
+    /// The texts in the order of the chapters. After an error, those of the chapters up to it. In one run
+    /// a later chapter started, and in another run it did not, so the texts of the later ones are never there.
     pub(super) fn printed(self) -> Vec<Printed> {
         let last = self.failed.get();
         let chapters = self.printed.into_inner().into_iter();
@@ -537,9 +538,8 @@ impl Checking {
         let OfVideo { video, own, titles, texts, slide_texts, markdown, music, .. } = one;
         let Written { loaded, .. } = video;
         let (look, language) = (&loaded.look, self.project.declared.json.language);
-        let count = video.cues.len();
         let chapters = async {
-            let drawn = in_order((0..count).map(async |chapter| {
+            let drawn = in_order((0..video.cues.len()).map(async |chapter| {
                 let place = Place { chapter, ..place };
                 saving.texts.ended(place, self.drawn(saving, one, known, place).await)
             }));
@@ -553,18 +553,10 @@ impl Checking {
             if !problems.is_empty() {
                 return Err(Failed::Problems(problems.concat()));
             }
-            // The music of a chapter needs the first word of the next one.
-            let silent = |DrawnChapter { timeline, .. }: &DrawnChapter| {
-                let chapter = &timeline.chapter;
-                silent_card(chapter.samples as u32, chapter.cues.iter().map(|cue| &*cue.pieces))
-            };
-            let at = |index: usize| ChapterPlace {
-                index: index as u32,
-                count: count as u32,
-                paragraph_before: index > 0 && video.cues[index - 1].len() > 1,
-                silent_next: made.get(index + 1).and_then(silent),
-            };
-            let places: Vec<_> = (0..count).map(at).collect();
+            let places = ChapterPlace::of_all(made.iter().map(|one| {
+                let ChapterTimeline { cues, clips, .. } = &one.timeline.chapter;
+                (cues.iter().map(|cue| &*cue.pieces), clips.iter().map(|clip| clip.at as u32))
+            }));
             in_order(made.into_iter().zip(places).enumerate().map(
                 async |(chapter, (drawn, at))| {
                     let place = Place { chapter, ..place };

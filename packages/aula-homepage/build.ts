@@ -105,7 +105,8 @@ const messages = (html: string): string => {
 
 const isIcon = (name: string): name is IconName => Object.hasOwn(ICONS, name);
 
-/** The icons of a page: each `<icon>` becomes the icon of aula-ui with its name and its classes. */
+/** The icons of a page: each `<icon name="…" class="…"></icon>`, in this exact form, becomes the icon of aula-ui with its name and
+ * its classes. Another form stays in the page, and test/build.test.ts finds it. */
 const icons = (html: string): string =>
   html.replace(/<icon name="([^"]*)" class="([^"]*)"><\/icon>/g, (_, name: string, className: string) => {
     if (!isIcon(name)) throw new Error(`aula-ui has no icon "${name}"`);
