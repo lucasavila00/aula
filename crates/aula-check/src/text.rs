@@ -172,7 +172,7 @@ fn loaded(c: &ChapterCheck) -> bool {
 
 /// `aula timeline`: the title with the findings of the video, then each
 /// chapter with its items, the findings under them, and its pace when it has one; then the pace of the video
-/// when more than one chapter has a pace, the length of the video, and `count_line`. `types` are the findings of the types of the command: they are first.
+/// when it has one, the length of the video, and `count_line`. `types` are the findings of the types of the command: they are first.
 pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: &str) -> String {
     let mut printer = Printer::default();
     let mut head = printer.lines(&entries(types), Under::default(), None);
@@ -188,8 +188,7 @@ pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: 
             out.push_str(&pace_text(pace));
         }
     }
-    let paces = v.chapters.iter().filter(|c| c.pace.is_some()).count();
-    if let Some(pace) = v.video.as_ref().filter(|_| paces > 1) {
+    if let Some(pace) = &v.video {
         out.push_str("\n## Pace of the video\n");
         out.push_str(&pace_text(pace));
     }

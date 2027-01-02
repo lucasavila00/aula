@@ -98,6 +98,15 @@ Pace: 124 words a minute (24 words in 11.6 s of narration)
   Mean shot length: none
   Waits: 0 (0.0 s)
 
+## Pace of the video
+Pace: 124 words a minute (24 words in 11.6 s of narration)
+  Longest paragraph: 22 words, 9.3 s  held-picture/held.ts:9
+  Silence: 13% (1.5 s)
+  Longest silence: 1.3 s at 1.2 s  held-picture/held.ts:5
+  Longest still picture: 9.1 s at 2.5 s  held-picture/held.ts:13
+  Mean shot length: none
+  Waits: 0 (0.0 s)
+
 Length: 13.6 s (intro 2.0 s)
 held-picture: 0 errors, 3 warnings, 0 open moves
 exit 0

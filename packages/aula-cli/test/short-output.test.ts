@@ -72,6 +72,15 @@ Pace: 123 words a minute (18 words in 8.8 s of narration)
   Mean shot length: 3.4 s (2 shots)
   Waits: 0 (0.0 s)
 
+## Pace of the video
+Pace: 123 words a minute (18 words in 8.8 s of narration)
+  Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
+  Silence: 21% (1.8 s)
+  Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.6 s at 0.0 s  two-columns/a-bank-in-two-columns.ts:6
+  Mean shot length: 3.4 s (2 shots)
+  Waits: 0 (0.0 s)
+
 Length: 14.3 s (intro 1.9 s)
 two-columns: 0 errors, 0 warnings, 0 open moves
 `,

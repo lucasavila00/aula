@@ -184,6 +184,15 @@ Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
+## Pace of the video
+Pace: 120 words a minute (150 words in 1 min 15 s of narration)
+  Longest paragraph: 60 words, 24.1 s  a.ts:4
+  Silence: 16% (12.3 s)
+  Longest silence: 2.5 s at 10.0 s
+  Longest still picture: none
+  Mean shot length: 7.5 s (4 shots)
+  Waits: 1 (0.4 s)
+
 Length: 1 min 20 s (intro 4.9 s)
 v: 1 error, 3 warnings, 0 open moves"
     );
