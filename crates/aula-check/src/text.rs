@@ -107,11 +107,10 @@ fn stretch_text(stretch: Option<&PaceStretch>) -> String {
     })
 }
 
-/// The line of the length of the video: whole seconds from a minute, as `duration_text`.
+/// The line of the length of the video and of its intro.
 fn length_text(length: &VideoLength) -> String {
-    let digits = if length.seconds < 60.0 { 1 } else { 0 };
-    let intro = length.intro;
-    format!("Length: {} (intro {intro:.digits$} s)\n", duration_text(length.seconds, 1))
+    let VideoLength { seconds, intro } = length;
+    format!("Length: {} (intro {})\n", duration_text(*seconds, 1), duration_text(*intro, 1))
 }
 
 /// The pace report of a chapter or of the video.

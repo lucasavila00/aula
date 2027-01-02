@@ -223,7 +223,7 @@ finance/
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
 - It prints the pace of each chapter and of the video: the words and the time of the narration, with no title and no silent card. A video with one chapter and no hook does not print the pace of the video: it is that of the chapter.
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
-- `Length: 4 min 52 s (intro 15 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
+- `Length: 4 min 52 s (intro 15.0 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
 - With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning or open move of another paragraph. `check` and `preview` do the same.
 - An error in a file that more than one chapter imports is one error, below the title of the video.
