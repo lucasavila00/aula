@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use aula_caption::{Block, captioned};
 use aula_cdn::Pin;
-use aula_check::steps::{ChapterDrawing, DrawKeeps, SceneDrawn, SlideParagraph, SlideTextsStep};
+use aula_check::steps::{ChapterDrawing, DrawKeeps, ParagraphToDraw, SceneDrawn, SlideTextsStep};
 use aula_check::types::MusicPick;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
@@ -402,7 +402,7 @@ impl Checking {
         one: &OfVideo<'_>,
         place: Place,
     ) -> Result<Vec<Option<SavedScene>>, Failed> {
-        let paragraph = |cue: &ScriptCue| SlideParagraph {
+        let paragraph = |cue: &ScriptCue| ParagraphToDraw {
             text: cue.text.clone(),
             sentences: cue.sentences.clone(),
         };

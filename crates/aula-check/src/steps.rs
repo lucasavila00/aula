@@ -69,9 +69,9 @@ pub struct DrawingAnswer {
     pub pictures: Vec<String>,
 }
 
-/// The text of a paragraph of a slide.
+/// A paragraph that a slide shows.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct SlideParagraph {
+pub struct ParagraphToDraw {
     /// The text as written.
     pub text: String,
     /// The first word of each sentence.
@@ -85,7 +85,7 @@ pub struct SlideTextsStep {
     /// The `localId` of the video.
     pub local_id: String,
     /// The paragraphs of each chapter.
-    pub chapters: Vec<Vec<SlideParagraph>>,
+    pub chapters: Vec<Vec<ParagraphToDraw>>,
     /// The seconds of the scene that show one paragraph.
     pub seconds: f64,
 }
