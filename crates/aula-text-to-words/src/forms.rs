@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use regex_lite::{Captures, Regex};
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find};
+use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, SIGNS_BEFORE, find};
 use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal};
@@ -69,7 +69,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("digits", r"0[0-9]+", ALL, digits, (English, "007", "zero zero seven | oh oh seven")),
     form("decimal", r"{N}", ALL, decimal, (English, "3.14", "three point one four | three point fourteen | three fourteen")),
     form("number and scale", r"(?P<n>{N}) (?P<scale>{LONG_SCALE})", PT_ES, scaled, (Portuguese, "200 mil", "duzentos mil | duzentas mil")),
-    form("number with a sign", r"(?P<sign>[<>≤≥≈~±+−-])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
+    form("number with a sign", r"(?P<sign>[{BEFORE}])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
     form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "22nd", "twenty second")),
     form("ordinal", r"(?P<n>[1-9][0-9]{0,2})(?P<end>\.?[ºª])", PT_ES, ordinals, (Portuguese, "2ª", "segunda")),
     form("ordinal", r"(?P<n>[1-9][0-9]{0,2})(?P<end>\.?er|ero|ro|do|to|mo|vo|no|ra|da|ta|ma|va|na)", ES, ordinals, (Spanish, "3er", "tercer")),
@@ -79,13 +79,13 @@ pub(crate) const FORMS: &[Form] = &[
     form("product or size", r"{N} ?[xX×] ?{N}(?: ?[xX×] ?{N})*", ALL, times_or_by, (English, "3 x 4", "three times four | three by four")),
     form("range", r"(?P<a>{N})–(?P<b>{N}|0[0-9])", ALL, range, (English, "10–20", "ten to twenty | ten twenty")),
     // Money and quantities
-    form("money", r"(?P<sign>[<>≈~±+−-])?(?P<money>{MONEY}) ?(?P<a>{N})(?:[-–](?:{MONEY})?(?P<b>{N}))?(?: ?(?P<scale>{SCALE}))?(?P<per>/[{A}]+)?", ALL, money, (English, "$3.50", "three dollar fifty | three dollars and fifty cents")),
-    form("money", r"(?P<a>{N})(?:–(?P<b>{N}))? ?(?P<money>{MONEY})(?P<per>/[{A}]+)?", PT_ES, money, (Spanish, "20,50 €", "veinte euros con cincuenta céntimos")),
-    form("money", r"(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cents")),
-    form("quantity", r"(?P<sign>[<>≤≥≈~±+−-])?(?P<a>{N})(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metre per second squared | nine point eight one metres per second squared")),
-    form("quantity", r"(?P<a>{N}) ?(?P<first>[%°a-zA-Z]{1,2})[-–](?P<b>{N})(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "10%–20%", "ten to twenty percent")),
-    form("quantity", r"(?P<n>[1-9][0-9]?) (?P<x>{SLASHED}) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "1 1/2 km", "one and a half kilometre | one and a half kilometres")),
-    form("quantity", r"(?P<n>{I})? ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "2½ km", "two and a half kilometre | two and a half kilometres")),
+    form("money", r"(?P<sign>[{BEFORE}])?(?P<money>{MONEY}) ?(?P<a>{N})(?:[-–](?:{MONEY})?(?P<b>{N}))?(?: ?(?P<scale>{SCALE}))?(?P<per>/[{A}]+)?", ALL, money, (English, "$3.50", "three dollar fifty | three dollars and fifty cents")),
+    form("money", r"(?P<sign>[{BEFORE}])?(?P<a>{N})(?:–(?P<b>{N}))? ?(?P<money>{MONEY})(?P<per>/[{A}]+)?", PT_ES, money, (Spanish, "20,50 €", "veinte euros con cincuenta céntimos")),
+    form("money", r"(?P<sign>[{BEFORE}])?(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cents")),
+    form("quantity", r"(?P<sign>[{BEFORE}])?(?P<a>{N})(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metre per second squared | nine point eight one metres per second squared")),
+    form("quantity", r"(?P<sign>[{BEFORE}])?(?P<a>{N}) ?(?P<first>[%°a-zA-Z]{1,2})[-–](?P<b>{N})(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "10%–20%", "ten to twenty percent")),
+    form("quantity", r"(?P<sign>[{BEFORE}])?(?P<n>[1-9][0-9]?) (?P<x>{SLASHED}) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "1 1/2 km", "one and a half kilometre | one and a half kilometres")),
+    form("quantity", r"(?P<sign>[{BEFORE}])?(?P<n>{I})? ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "2½ km", "two and a half kilometre | two and a half kilometres")),
     form("unit", r"{UNIT}", ALL, unit_alone, (English, "km/h", "kilometre per hour | kilometres per hour")),
     // Dates and times
     form("date", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?(?P<end>st|nd|rd|th)?(?:,? (?P<y>{Y}))?", EN, month_first, (English, "May 2, 2020", "May the second, twenty twenty")),
@@ -198,6 +198,7 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{H}", r"(?:[01]?[0-9]|2[0-3])".to_string()),
         ("{GREEK}", greek),
         ("{SIGN}", SIGNS.iter().collect()),
+        ("{BEFORE}", SIGNS_BEFORE.iter().collect()),
         ("{FR}", FRACTIONS.iter().map(|(sign, _, _)| *sign).collect()),
         ("{SLASHED}", alternatives(FRACTIONS.iter().map(|(_, slashed, _)| *slashed))),
         ("{MONEY}", alternatives(facts.money.iter().map(|money| money.sign))),
@@ -626,7 +627,7 @@ fn mixed_quantity(found: &Found<'_>) -> Readings {
     if units::is_letter_or_word(symbol, English) {
         return unclear::UNIT_LETTER.refuse();
     }
-    let number = mixed(found)?;
+    let number = facts.sign_before(found.part("sign")) + &mixed(found)?;
     one_or_many(|one| Some(format!("{number} {}", quantity_unit(symbol, one, facts)?.0)))
 }
 
@@ -912,7 +913,8 @@ fn cents(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, found.number("n")?);
     let name = if facts.language == English { "cent" } else { "centavo" };
     let end = if number.is_one(facts.language) { "" } else { "s" };
-    reading(format!("{} {name}{end}", number.words(facts, Masculine)))
+    let sign = facts.sign_before(found.part("sign"));
+    reading(format!("{sign}{} {name}{end}", number.words(facts, Masculine)))
 }
 
 /// A year as people say it, from the part `name`.

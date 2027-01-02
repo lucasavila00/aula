@@ -152,7 +152,15 @@ fn each_value_of_each_row() {
                 .into_iter()
                 .filter(|text| language == English || !text.starts_with('2'))
         }));
-        texts.extend(SIGNS_BEFORE.iter().map(|sign| format!("{sign}5")));
+        let money = facts.money[0].sign;
+        texts.extend(SIGNS_BEFORE.iter().flat_map(|sign| {
+            [
+                format!("{sign}5"),
+                format!("{sign}{money}5"),
+                format!("{sign}5¢"),
+                format!("{sign}5 km"),
+            ]
+        }));
         for text in texts {
             known(&text, language);
         }
@@ -583,6 +591,17 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
     }
 }
 
+#[test]
+fn a_sign_is_before_each_form_of_a_price() {
+    for (text, language, words) in [
+        ("≤50¢", English, "at most fifty cents"),
+        ("~20 €", Spanish, "cerca de veinte euros"),
+        ("≤US$ 20", Portuguese, "no máximo vinte dólares"),
+    ] {
+        assert_eq!(read(text, language).as_deref(), Ok(words));
+    }
+}
+
 /// `404` is a quantity or a code.
 #[test]
 fn a_number_with_a_zero_inside_is_a_code_or_a_quantity() {
@@ -608,6 +627,7 @@ fn a_measure_is_singular_or_plural() {
         ("I bought the 16 GB.", "sixteen gigabyte | sixteen gigabytes"),
         ("Place point a 5 cm from point b.", "five centimetre | five centimetres"),
         ("It costs $5.", "five dollar | five dollars"),
+        ("It costs ≤$5.", "at most five dollar | at most five dollars"),
         ("It costs $3.50.", "three dollar fifty | three dollars and fifty cents"),
         ("The $5 million deal.", "five million dollar | five million dollars"),
         ("Write the kg.", "kilogram | kilograms"),
