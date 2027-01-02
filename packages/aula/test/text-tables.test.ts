@@ -265,7 +265,9 @@ test("an entry of a number table or a number matrix is a number or an object of 
   const typed = () => m.IntegerTable([["", 2]]);
   expect(typed).toThrow('IntegerTable: the entry "" is not a number');
   const { IntegerTable, DecimalTable, IntegerMatrix, DecimalMatrix } = m;
-  for (const [name, make] of Object.entries({ IntegerTable, DecimalTable, IntegerMatrix, DecimalMatrix })) {
+  type Make = (entries: m.NumberEntry[][]) => { getEntries(): m.Mobject };
+  const all: Record<string, Make> = { IntegerTable, DecimalTable, IntegerMatrix, DecimalMatrix };
+  for (const [name, make] of Object.entries(all)) {
     for (const text of ["", "3", "0x10"]) {
       const made = (): unknown => Reflect.apply(make, undefined, [[[text, 2]]]);
       expect(made).toThrow(`${name}: the entry ${JSON.stringify(text)} is not a number`);
