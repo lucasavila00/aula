@@ -259,6 +259,22 @@ test("Table: grid, labels, lines, cells and create", async () => {
   );
 });
 
+test("an entry of a number table or a number matrix is a number or an object of m, and a text is an error", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // @ts-expect-error -- a text is no entry of a number table
+  const typed = () => m.IntegerTable([["", 2]]);
+  expect(typed).toThrow('IntegerTable: the entry "" is not a number');
+  const { IntegerTable, DecimalTable, IntegerMatrix, DecimalMatrix } = m;
+  for (const [name, make] of Object.entries({ IntegerTable, DecimalTable, IntegerMatrix, DecimalMatrix })) {
+    for (const text of ["", "3", "0x10"]) {
+      const made = (): unknown => Reflect.apply(make, undefined, [[[text, 2]]]);
+      expect(made).toThrow(`${name}: the entry ${JSON.stringify(text)} is not a number`);
+    }
+    expect(make([[m.Text("none"), 2]]).getEntries().length).toBe(2);
+  }
+  expect(m.IntegerTable([[m.VGroup(), 2]]).getEntries().length).toBe(2);
+});
+
 test("a letter that is not an alignment, and too few letters or sizes, are an error of a grid and of a table", async () => {
   await using _run = await videoRun(await pageEngine());
   const grid = (options: m.GridOptions) => () => m.VGroup(m.Square(), m.Circle()).arrangeInGrid(options);

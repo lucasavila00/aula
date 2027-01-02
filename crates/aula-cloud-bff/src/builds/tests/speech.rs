@@ -470,12 +470,16 @@ async fn a_person_has_so_many_sentences_in_one_hour_with_each_voice() {
     }
     // Another URL has the same count.
     let again = install.narration_url().await;
-    let limit =
-        "Sentence limit reached: 2 sentences in one hour for ana@acme.com. Try again after ";
+    let after = "SELECT to_char((MIN(at) + interval '1 hour 1 minute') AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') FROM starts WHERE kind = 'sentence'";
+    let after: String =
+        sqlx::query_scalar(after).fetch_one(&install.server.store.database).await.unwrap();
+    let limit = format!(
+        "Sentence limit reached: 2 sentences in one hour for ana@acme.com. Try again after {after}. "
+    );
     for (url, voice) in [(&url, VOICE), (&again, "aula/george")] {
         let said = install.asks(url, voice, OTHERS[0]).await;
         assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
-        assert!(said.text().starts_with(limit), "{}", said.text());
+        assert!(said.text().starts_with(&limit), "{}", said.text());
     }
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
     // The oldest sentence is out of the hour.

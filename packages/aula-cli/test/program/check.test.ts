@@ -1117,6 +1117,8 @@ test(
       "I met [Dr. Lee] there.",
       "He joined the U.S. Army.",
       "Then John F. Kennedy won.",
+      "Open C:\\\\Users\\\\ana now.",
+      'Open ${pronounce("C:\\\\Users", { ipa: "ˈjuːzəz" })} now.',
     ];
     await using signs = await writtenProject({
       "aula.json": aulaJson(ONE, {}),
@@ -1136,8 +1138,10 @@ test(
              fix: write "US"; or keep it in the captions with pronounce("U.S.", { ipa: "…" })
         14:5 error[say-unclear]: "F." is not clear: a sentence ends there, or its mark belongs to a short word
              fix: end the \`say\` there, and write the rest in the next one; or write the full word
-      one: 5 errors, 0 warnings
-      project: 1 video, 5 errors, 0 warnings
+        15:5 error[say-unclear]: "C:\\\\Users\\\\ana" is not clear: it is not a form that aula reads aloud
+             fix: write the words that a person says; or keep it in the captions with pronounce("C:\\\\Users\\\\ana", { ipa: "…" })
+      one: 6 errors, 0 warnings
+      project: 1 video, 6 errors, 0 warnings
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

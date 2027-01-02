@@ -29,6 +29,8 @@ import { type ParagraphOptions, Paragraph } from "./text-layouts.ts";
 
 /** An entry of a table or a matrix: a string, a number or a mobject. */
 export type Entry = string | number | Mobject;
+/** An entry of a table or a matrix of numbers: a number or a mobject. */
+export type NumberEntry = number | Mobject;
 
 /** The options of an entry that `elementToMobject` of the author makes: those of any text, formula
  * or number. */
@@ -372,15 +374,28 @@ export const MathTable: TableFunction<TexOptions> = tableOf({ elementToMobject: 
 /** A Table of mobjects as they are (Manim `MobjectTable`). */
 export const MobjectTable: TableFunction<TexOptions, Mobject> = tableOf({ elementToMobject: entryText((s) => Tex(s)) });
 /** A Table of `Integer` entries (Manim `IntegerTable`). */
-export const IntegerTable: TableFunction<DecimalNumberOptions> = tableOf({ elementToMobject: numberEntry(Integer) });
+export const IntegerTable: TableFunction<DecimalNumberOptions, NumberEntry> = tableOf({
+  elementToMobject: numberEntry("IntegerTable", Integer),
+});
 /** A Table of `DecimalNumber` entries with one decimal place (Manim `DecimalTable`). */
-export const DecimalTable: TableFunction<DecimalNumberOptions> = tableOf({
-  elementToMobject: numberEntry(DecimalNumber),
+export const DecimalTable: TableFunction<DecimalNumberOptions, NumberEntry> = tableOf({
+  elementToMobject: numberEntry("DecimalTable", DecimalNumber),
   elementToMobjectConfig: { numDecimalPlaces: 1 },
 });
 
-function numberEntry(make: (n: number, o: DecimalNumberOptions) => Mobject): ElementToMobject<DecimalNumberOptions> {
-  return (item, config) => (item instanceof Mobject ? item : make(Number(item), config));
+function numberEntry(
+  name: string,
+  make: (n: number, o: DecimalNumberOptions) => Mobject,
+): ElementToMobject<DecimalNumberOptions> {
+  return (item, config) => {
+    if (item instanceof Mobject) return item;
+    if (typeof item === "number") return make(item, config);
+    return wrong(
+      name,
+      `the entry ${JSON.stringify(item)} is not a number`,
+      'write a number (3, not "3"), or an object of m: m.Text("none"), or m.VGroup() for an empty cell',
+    );
+  };
 }
 
 /** The options of Matrix (Manim's keyword arguments). */
@@ -524,12 +539,14 @@ function matrixOf(defaults: MatrixOptions<ElementConfig> & OwnEntries) {
 }
 
 /** A Matrix of `DecimalNumber` entries with one decimal place (Manim `DecimalMatrix`). */
-export const DecimalMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({
-  elementToMobject: numberEntry(DecimalNumber),
+export const DecimalMatrix: MatrixFunction<DecimalNumberOptions, NumberEntry> = matrixOf({
+  elementToMobject: numberEntry("DecimalMatrix", DecimalNumber),
   elementToMobjectConfig: { numDecimalPlaces: 1 },
 });
 /** A Matrix of `Integer` entries (Manim `IntegerMatrix`). */
-export const IntegerMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({ elementToMobject: numberEntry(Integer) });
+export const IntegerMatrix: MatrixFunction<DecimalNumberOptions, NumberEntry> = matrixOf({
+  elementToMobject: numberEntry("IntegerMatrix", Integer),
+});
 /** A Matrix of mobjects as they are (Manim `MobjectMatrix`). */
 export const MobjectMatrix: MatrixFunction<TexOptions, Mobject> = matrixOf({
   elementToMobject: entryText((s) => Tex(s)),

@@ -1574,12 +1574,19 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
     let remote = json!({ "address": "acme/finance" });
     assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
-    for (limit, setting) in [
+    let after = async |kind: &str| -> String {
+        let after = "SELECT to_char((MIN(at) + interval '1 hour 1 minute') AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') FROM starts WHERE kind = $1";
+        let after = sqlx::query_scalar(after).bind(kind);
+        after.fetch_one(&install.server.store.database).await.unwrap()
+    };
+    for (kind, limit, setting) in [
         (
+            "token",
             "Token limit reached: 1 write token in one hour for ana@acme.com.\nTry again after ",
             "Git tokens per hour",
         ),
         (
+            "tool",
             "Tool call limit reached: 5 MCP tool calls in one hour for ana@acme.com.\nTry again after ",
             "Tool calls per hour",
         ),
@@ -1587,10 +1594,13 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         let (status, refused) = install.tool("remote", remote.clone()).await;
         assert_eq!((status, &refused["isError"]), (StatusCode::OK, &json!(true)));
         let text = refused["content"][0]["text"].as_str().unwrap();
-        assert!(text.starts_with(limit), "{text}");
-        let place =
-            format!(" The page Settings of the Install Admin Panel has this limit: {setting}.");
-        assert!(text.ends_with(&place), "{text}");
+        let after = after(kind).await;
+        assert_eq!(
+            text,
+            format!(
+                "{limit}{after}. The page Settings of the Install Admin Panel has this limit: {setting}."
+            )
+        );
     }
 }
 

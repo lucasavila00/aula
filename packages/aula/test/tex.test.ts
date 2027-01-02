@@ -102,6 +102,11 @@ test("Tex reads text mode, with math between $ signs", async () => {
   const t = m.Tex("Area is $\\pi r^2$");
   // "Areais" (6 letters), then π, r and 2.
   expect(t.submobjects[0]?.submobjects.length).toBe(9);
+  // A backslash belongs to the one character after it: `\\$` starts math, and `\$` is a dollar sign.
+  const glyphs = (text: string) => m.Tex(text).submobjects[0]?.submobjects.length;
+  expect(glyphs("first line\\\\$x$")).toBe(glyphs("first line\\\\ $x$"));
+  expect(glyphs("\\$5")).toBe(2);
+  expect(() => m.Tex("a \\\\\\$b$")).toThrow("has an odd number of $ signs");
 });
 
 test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", async () => {

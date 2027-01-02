@@ -205,6 +205,13 @@ type FieldCheck = (at: string, value: unknown, call: Error) => void;
 /** True for an object that is not an array. */
 const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
+/** Throws for a key of `value` that is not one of `fields`: the check of each object of a theme that has a closed set of keys. */
+function checkKeys(at: string, value: object, fields: object): void {
+  const names = Object.keys(fields);
+  const fix = names.length === 0 ? "give it no field" : `give only the fields ${names.join(", ")}`;
+  for (const key of Object.keys(value)) if (!names.includes(key)) fault(`${at} has no field ${key}`, fix);
+}
+
 const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
@@ -232,11 +239,15 @@ const weight: FieldCheck = (at, value) => {
   weightNumber(at, value);
 };
 
+/** The keys of a font file. */
+const FONT_FIELDS: { readonly [F in keyof FontFile]-?: true } = { family: true, file: true, weight: true, style: true };
+
 const fonts: FieldCheck = (at, value, call) => {
   const usage = 'import bold from "./fonts/Poppins-Bold.ttf"; fonts: [{ family: "Poppins", weight: 700, file: bold }]';
   if (!Array.isArray(value)) fault(`${at} must be a list`, usage);
   for (const [i, font] of (value as readonly unknown[]).entries()) {
     const here = `${at}[${String(i)}]`;
+    if (isObject(font)) checkKeys(here, font, FONT_FIELDS);
     const field = (key: string): unknown => (isObject(font) ? Reflect.get(font, key) : undefined);
     const name = field("family");
     const file = field("file");
@@ -456,6 +467,15 @@ function mergeSettings(earlier: RuleSettingValue, later: RuleSettingValue): Rule
   };
 }
 
+/** The keys of a rule. */
+const RULE_FIELDS: { readonly [F in keyof Rule]-?: true } = {
+  summary: true,
+  severity: true,
+  options: true,
+  languages: true,
+  create: true,
+};
+
 /** The check of `rules`: a record from a rule id to a rule, one of the three severities, or
  * `[severity, options]`. */
 const rules: FieldCheck = (at, value) => {
@@ -464,6 +484,15 @@ const rules: FieldCheck = (at, value) => {
   if (!isObject(value)) fault(`${at} must be an object of rules by id`, usage);
   for (const [id, entry] of Object.entries(value)) {
     if (isRule(entry)) {
+      const here = `${at}[${JSON.stringify(id)}]`;
+      checkKeys(here, entry, RULE_FIELDS);
+      const languages: unknown = entry.languages;
+      if (isObject(languages)) {
+        checkKeys(`${here}.languages`, languages, DEFAULT_VOICES);
+        for (const [language, options] of Object.entries(languages)) {
+          if (isObject(options)) checkKeys(`${here}.languages[${JSON.stringify(language)}]`, options, entry.options);
+        }
+      }
       const severity: unknown = Reflect.get(entry, "severity");
       if (severity != null && !isSeverity(severity)) {
         fault(
@@ -496,15 +525,9 @@ function checkThemePart(at: string, part: unknown, call: Error, field: string): 
       fault(`${at}a theme has no group ${group}`, `give only rules and the groups ${Object.keys(table).join(", ")}`);
     }
     if (!isObject(fields)) fault(`${at}${field}.${group} must be an object of fields`, usage);
+    checkKeys(`${at}${field}.${group}`, fields, fieldChecks);
     for (const [fieldName, value] of Object.entries(fields)) {
-      const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
-      if (check == null) {
-        fault(
-          `${at}${field}.${group} has no field ${fieldName}`,
-          `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
-        );
-      }
-      check(`${at}${field}.${group}.${fieldName}`, value, call);
+      fieldChecks[fieldName]?.(`${at}${field}.${group}.${fieldName}`, value, call);
     }
   }
 }

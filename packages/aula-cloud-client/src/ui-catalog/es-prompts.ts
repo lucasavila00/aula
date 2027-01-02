@@ -97,7 +97,7 @@ export const SPANISH_PROMPTS: CatalogStrings<typeof ENGLISH_PROMPTS> = {
       "1. Mira tu computadora: cuánta memoria tiene, y si tiene ffmpeg.",
       "2. Con 7 GB de memoria o más, y con ffmpeg: clona el proyecto y ejecuta aula export. Para una voz del servidor, crea una URL de narración con la herramienta make_narration_url, y ejecuta aula export con ella.",
       "3. Con menos memoria, o sin ffmpeg: usa la herramienta export de aula-cloud.",
-      "4. Solo tu computadora puede crear 4K, con --resolution 2160. En ~/.config/aula/config.jsonc, define limits.maxMemoryGigabytes como 8 o más, según la memoria de tu computadora: sin esa configuración, aula usa 4. Si tu computadora no puede crear 4K, dime por qué, y pregúntame antes de crear un archivo más pequeño.",
+      "4. Solo tu computadora puede crear 4K, con --resolution 2160. En ~/.config/aula/config.jsonc, define limits.maxMemoryGigabytes como 7 o más, según la memoria de tu computadora: sin esa configuración, aula usa 4. Si tu computadora no puede crear 4K, dime por qué, y pregúntame antes de crear un archivo más pequeño.",
       "5. Dime cuál de las dos formas usaste, y dame el archivo o su enlace.",
     ].join("\n"),
   },

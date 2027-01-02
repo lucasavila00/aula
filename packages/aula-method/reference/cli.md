@@ -500,7 +500,7 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
 - With less memory, aula does less work at the same time, and is slower. Work that is larger than the limit is the error `not-enough-memory`, for example a video at 2160 in 1 GB. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
-- A change needs no restart. A wrong file stops each command, with an error that names the setting.
+- A change needs no restart. A wrong file stops each command, with an error that names the setting. `null` is not a value: delete the setting.
 
 ## Diagnostics
 
@@ -568,7 +568,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 
 | Group | Codes |
 | --- | --- |
-| Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading` |
+| Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading` |
 | The API | `camera-frame-shape`, `camera-frame-child`, `zoomed-display-fixed`, `loop-no-formula`, `loop-shape`, `loop-in-function`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-not-on-path`, `mobject-zero-axis`, `group-cycle`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-path` |
 | Types | `TS<number>`: an error of the TypeScript compiler, for example `TS2322` ([The types](#the-types)) |
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |

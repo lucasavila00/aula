@@ -290,7 +290,8 @@ impl Display for Refusal {
     }
 }
 
-/// The time `time` for an agent: `2026-12-18 14:05 UTC`.
-fn minute(time: &str) -> String {
+/// The time `time` (ISO 8601) in the message of a limit: `2026-12-18 14:05 UTC`.
+#[must_use]
+pub fn minute(time: &str) -> String {
     format!("{} UTC", time.get(..16).unwrap_or(time).replace('T', " "))
 }

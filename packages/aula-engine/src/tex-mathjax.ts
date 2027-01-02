@@ -302,9 +302,17 @@ function collect(host: TexHost, shapes: Shapes, name: Formula, root: LiteElement
 }
 
 /** Text-mode LaTeX (`Tex`) as math: the text between `$` signs stays math, the rest goes in
- * `\text{…}`. */
+ * `\text{…}`. A backslash belongs to the one character after it: `\$` is a dollar sign, and `\\$` starts math. */
 function textMode(host: TexHost, s: string): string {
-  const pieces = s.split(/(?<!\\)\$/);
+  const pieces: string[] = [];
+  let open = "";
+  for (const [read] of s.matchAll(/\\?[^]/gu)) {
+    if (read === "$") {
+      pieces.push(open);
+      open = "";
+    } else open += read;
+  }
+  pieces.push(open);
   if (pieces.length % 2 === 0) fail(host, "Tex", `"${s}" has an odd number of $ signs`);
   return pieces.map((piece, i) => (i % 2 === 1 ? `{${piece}}` : piece === "" ? "" : `\\text{${piece}}`)).join("");
 }

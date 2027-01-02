@@ -2833,7 +2833,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     // The two ways, and the rule of the agent.
     await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
-    for (const fact of ["With 7 GB of memory or more", "make_narration_url", "can make 4K"])
+    for (const fact of [
+      "With 7 GB of memory or more",
+      "make_narration_url",
+      "set limits.maxMemoryGigabytes to 7 or more",
+    ])
       await expect(download).toContainText(fact);
     await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");
@@ -3976,7 +3980,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(tokenRefused.text).toContain(
         `Token limit reached: ${tokens.toLocaleString("en")} write tokens in one hour for ${email}.`,
       );
-      expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
+      expect(tokenRefused.text).toMatch(/Try again after \d{4}-\d\d-\d\d \d\d:\d\d UTC\./);
     },
   );
 

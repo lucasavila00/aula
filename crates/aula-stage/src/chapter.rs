@@ -808,13 +808,6 @@ impl Chapter {
                 &place,
                 "give the next words of the narration, or delete the say",
             );
-        } else if let Some(found) = latex_in(text) {
-            self.problem(
-                "say-latex",
-                format!("say: the text has LaTeX ({found}); the narration speaks say text as it is"),
-                &place,
-                "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
-            );
         } else if text.trim() != text {
             self.problem(
                 "say-spaces",
@@ -1769,18 +1762,9 @@ impl Chapter {
     }
 }
 
-/// The first LaTeX command in say text: `\frac`. The step that writes a text as words decides what a `$` is.
-fn latex_in(text: &str) -> Option<String> {
-    text.match_indices('\\').find_map(|(at, _)| {
-        let name = text[at + 1..].chars().take_while(char::is_ascii_alphabetic);
-        let name: String = name.collect();
-        (!name.is_empty()).then(|| format!("\\{name}"))
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{TapePart, compress, latex_in, split, tape};
+    use super::{TapePart, compress, split, tape};
 
     /// Parts with these frames on the tape, one step for each.
     fn on_tape(tapes: &[i64]) -> Vec<TapePart> {
@@ -1846,12 +1830,5 @@ mod tests {
         assert_eq!(compress(10, &on_tape(&[8, 4]), &[8, 5]), Err((4, 5)));
         let times = compress(10, &on_tape(&[4, 2]), &[2, 2]).unwrap();
         assert_eq!(times, [9.5, 10.0, 10.5, 11.0, 12.0, 13.0]);
-    }
-
-    #[test]
-    fn latex_in_say_text() {
-        assert_eq!(latex_in(r"the ratio \frac{a}{b}").as_deref(), Some(r"\frac"));
-        assert_eq!(latex_in("$.50 for a share, and $.75 for a bond"), None);
-        assert_eq!(latex_in("P at time t"), None);
     }
 }

@@ -102,6 +102,12 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => mergedPart({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
     "theme.picture.fonts[0].file: give an imported file, not null",
   );
+  const font = { family: "A", file: fileAsset("a.ttf") };
+  expect(() => mergedPart({ picture: { fonts: [{ ...font, weigth: 700 }] } })).toThrow(
+    "m.mergeTheme: theme.picture.fonts[0] has no field weigth",
+  );
+  // In a font, null is a key that is not there.
+  expect(() => mergedPart({ picture: { fonts: [{ ...font, weight: null, style: undefined }] } })).not.toThrow();
   expect(() => mergedPart({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
   expect(() => mergedPart({ captions: { size: "huge" } })).toThrow(
     'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
@@ -271,6 +277,14 @@ test("a rule setting checks its severity, options and option types at the comple
   );
   expect(() => mergedPart({ rules: [] })).toThrow("theme.rules must be an object of rules by id");
   expect(() => mergedPart({ rules: { "slow-move": {} } })).toThrow('theme.rules["slow-move"] is not a rule');
+  const rule = (more: object) => () => mergedPart({ rules: { "slow-move": { ...slowRule, ...more } } });
+  expect(rule({ severty: "error" })).toThrow('m.mergeTheme: theme.rules["slow-move"] has no field severty');
+  expect(rule({ languages: { "pt-br": {} } })).toThrow('theme.rules["slow-move"].languages has no field pt-br');
+  expect(rule({ languages: { es: { speed: 4 } } })).toThrow(
+    'theme.rules["slow-move"].languages["es"] has no field speed',
+  );
+  expect(rule({ severity: null, languages: null })).not.toThrow();
+  expect(rule({ languages: { es: null, "pt-BR": { factor: 4 } } })).not.toThrow();
   const noOptions: Rule = { summary: "A rule reports a finding.", options: {}, create: () => ({}) };
   const rootNo = { rules: { "layout-brief": noOptions } };
   expect(() => lazyVideo({ themes: [rootNo], theme: { rules: { "layout-brief": ["warn", { gap: 1 }] } } })).toThrow(

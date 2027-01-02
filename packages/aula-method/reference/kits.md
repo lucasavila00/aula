@@ -186,7 +186,7 @@ The theme of a video is these parts, in order. For each field, the nearest part 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
 
 - The theme module lays `method`, the kit and the values of the project over each other with `m.mergeTheme`. A theme module of a playlist and the `theme` of a video give only what they change, and aula lays it over.
-- An unknown field or a wrong value is an error at the call.
+- An unknown field, also of a font or a rule, or a wrong value is an error at the call.
 - Give one meaning to each colour in all videos. Write the meanings in the doc comment of the palette.
 
 ### The theme of the project and the two contracts
