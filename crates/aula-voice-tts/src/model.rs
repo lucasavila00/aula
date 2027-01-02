@@ -749,7 +749,7 @@ impl Model {
             let relative = ((i - start) as f32 + 0.5) / owned as f32;
             features[3 * i] = relative;
             features[3 * i + 1] = 1.0 - relative;
-            features[3 * i + 2] = musl::logf(1.0 + owned as f32) / 4.0;
+            features[3 * i + 2] = libm::logf(1.0 + owned as f32) / 4.0;
         }
         // Frame transformer A, and that of the text part of the network of the pitch.
         if self.parts.reading {
