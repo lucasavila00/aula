@@ -180,7 +180,6 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
 
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 
-/** The frames of each example, in the order of frames.json. */
 /** The golden frame `name` of frames.json. */
 function goldenNamed(name: string): Golden {
   const golden = FRAMES.find((one) => one.name === name);
@@ -188,6 +187,7 @@ function goldenNamed(name: string): Golden {
   return golden;
 }
 
+/** The frames of each example, in the order of frames.json. */
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
 /** The paint worker of the page. */
