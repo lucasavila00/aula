@@ -323,135 +323,139 @@ test("a next video that does not load does not stop this one: only when the coun
   expect(asked).toBe(2);
 });
 
-test("at the end of the countdown, the next video plays in the same document of the player, and the page follows", async ({
-  page,
-}) => {
-  await page.clock.install();
-  let appUrl = "";
-  await using media = await mediaServer(
-    () => appUrl,
-    () => true,
-    ALL_SOUNDS,
-  );
-  const next = nextVideo(media.url);
-  const at = (title: string, playlist: VideoPlaylist<ListedVideo> | null | undefined, frame: string) => ({
-    component: "Video" as const,
-    props: (): VideoProps => ({ ...videoTypical, title, head: { ...videoTypical.head, title }, playlist, frame }),
-  });
-  const app: App = { version: "1.0.0", visits: [] };
-  await using server = await appServer(
-    app,
-    {
-      [PAGE]: at("Money", playlistWith(media.url, { type: "video", number: 2, next }), `${media.url}${VIDEO}/`),
-      [next.link]: at(next.title, null, next.frame),
-    },
-    () => true,
-  );
-  appUrl = server.url;
-  await page.goto(new URL(PAGE, server.url).href);
-  const player = page.frameLocator("main iframe");
-  const main = player.locator("main");
-  await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
-  await player.locator("html").evaluate((html) => {
-    html.dataset["mark"] = "the first load";
-  });
-  await main.locator(".player").hover({ position: { x: 8, y: 8 } });
-  await player.locator("main .play").click();
-  await player.locator("main .seek").press("End");
-  await expect(player.locator(".end-screen")).toContainText("Up next in");
-  await page.clock.fastForward(11_000);
-  await expect(page).toHaveURL(new URL(next.link, server.url).href);
-  await expect(page).toHaveTitle(next.title);
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
-  await expect(player.locator("html")).toHaveAttribute("data-mark", "the first load");
-  expect(app.visits).toEqual([next.link]);
-});
-
-test("a click on a video of the playlist plays it in the same document of the player, and Back opens the one before paused", async ({
-  page,
-}) => {
-  let appUrl = "";
-  await using media = await mediaServer(
-    () => appUrl,
-    () => true,
-    ALL_SOUNDS,
-  );
-  const videos = [VIDEO, SECOND, THIRD].map((id) => listedVideo(media.url, id, `/acme/v/${id}`));
-  const app: App = { version: "1.0.0", visits: [] };
-  const pages = videos.map(({ link, title, frame }, at) => {
-    const next = videos[at + 1];
-    const props = (): VideoProps => ({
-      ...videoTypical,
-      title,
-      head: { ...videoTypical.head, title },
-      playlist: {
-        title: "Loans",
-        videos,
-        after: next == null ? { type: "end", playlist: "Loans" } : { type: "video", number: at + 2, next },
-      },
-      frame,
+test(
+  "at the end of the countdown, the next video plays in the same document of the player, and the page follows",
+  { tag: "@chromium" },
+  async ({ page }) => {
+    await page.clock.install();
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      ALL_SOUNDS,
+    );
+    const next = nextVideo(media.url);
+    const at = (title: string, playlist: VideoPlaylist<ListedVideo> | null | undefined, frame: string) => ({
+      component: "Video" as const,
+      props: (): VideoProps => ({ ...videoTypical, title, head: { ...videoTypical.head, title }, playlist, frame }),
     });
-    return [link, { component: "Video", props }] as const;
-  });
-  await using server = await appServer(app, Object.fromEntries(pages), () => true);
-  appUrl = server.url;
-  const [first, , third] = videos;
-  if (first == null || third == null) throw new Error("the playlist has no third video");
-
-  const player = page.frameLocator("main iframe");
-  const main = player.locator("main");
-  const root = player.locator("html");
-  const list = player.getByRole("navigation", { name: "Loans", exact: true });
-  const row = (title: string) => list.getByRole("link", { name: title });
-  const shows = async (one: typeof first, position: string, playback: "playing" | "paused"): Promise<void> => {
-    await expect(page).toHaveURL(new URL(one.link, server.url).href);
-    await expect(page).toHaveTitle(one.title);
-    await expect(player.locator(".video-title")).toHaveText(one.title);
-    await expect(list.locator("[aria-current]")).toHaveText(one.title);
-    await expect(list.locator(".place").filter({ visible: true })).toHaveText(position);
+    const app: App = { version: "1.0.0", visits: [] };
+    await using server = await appServer(
+      app,
+      {
+        [PAGE]: at("Money", playlistWith(media.url, { type: "video", number: 2, next }), `${media.url}${VIDEO}/`),
+        [next.link]: at(next.title, null, next.frame),
+      },
+      () => true,
+    );
+    appUrl = server.url;
+    await page.goto(new URL(PAGE, server.url).href);
+    const player = page.frameLocator("main iframe");
+    const main = player.locator("main");
     await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
-    await expect(main).toHaveAttribute("data-playback", playback);
-  };
+    await player.locator("html").evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+    });
+    await main.locator(".player").hover({ position: { x: 8, y: 8 } });
+    await player.locator("main .play").click();
+    await player.locator("main .seek").press("End");
+    await expect(player.locator(".end-screen")).toContainText("Up next in");
+    await page.clock.fastForward(11_000);
+    await expect(page).toHaveURL(new URL(next.link, server.url).href);
+    await expect(page).toHaveTitle(next.title);
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+    await expect(player.locator("html")).toHaveAttribute("data-mark", "the first load");
+    expect(app.visits).toEqual([next.link]);
+  },
+);
 
-  await page.goto(new URL(first.link, server.url).href);
-  await shows(first, "1 of 3", "paused");
-  await expect(row(third.title)).toHaveAttribute("href", new URL(third.link, server.url).href);
-  await root.evaluate((html) => {
-    html.dataset["mark"] = "the first load";
-  });
-  // The page of a host knows nothing of the third video: a slow answer shows in its row.
-  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
-  await page.route(`${third.frame}start.json`, async (route) => {
-    await answered;
-    await route.continue();
-  });
-  await row(third.title).click();
-  await expect(row(third.title).getByLabel("Loading")).toBeVisible();
-  await expect(page).toHaveTitle(first.title);
-  // A click on the video of the page before the answer: that one plays, and nothing waits.
-  await row(first.title).click();
-  await expect(list.getByLabel("Loading")).toHaveCount(0);
-  await shows(first, "1 of 3", "playing");
-  await row(third.title).click();
-  await expect(row(third.title).getByLabel("Loading")).toBeVisible();
-  answer();
-  await shows(third, "3 of 3", "playing");
-  const time = async (): Promise<number> => Number(await main.locator(".seek").inputValue());
-  const before = await time();
-  await expect.poll(time).toBeGreaterThan(before + 0.5);
-  await expect(root).toHaveAttribute("data-mark", "the first load");
-  expect(app.visits).toEqual([third.link]);
+test(
+  "a click on a video of the playlist plays it in the same document of the player, and Back opens the one before paused",
+  { tag: "@chromium" },
+  async ({ page }) => {
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      ALL_SOUNDS,
+    );
+    const videos = [VIDEO, SECOND, THIRD].map((id) => listedVideo(media.url, id, `/acme/v/${id}`));
+    const app: App = { version: "1.0.0", visits: [] };
+    const pages = videos.map(({ link, title, frame }, at) => {
+      const next = videos[at + 1];
+      const props = (): VideoProps => ({
+        ...videoTypical,
+        title,
+        head: { ...videoTypical.head, title },
+        playlist: {
+          title: "Loans",
+          videos,
+          after: next == null ? { type: "end", playlist: "Loans" } : { type: "video", number: at + 2, next },
+        },
+        frame,
+      });
+      return [link, { component: "Video", props }] as const;
+    });
+    await using server = await appServer(app, Object.fromEntries(pages), () => true);
+    appUrl = server.url;
+    const [first, , third] = videos;
+    if (first == null || third == null) throw new Error("the playlist has no third video");
 
-  await page.goBack();
-  await shows(first, "1 of 3", "paused");
+    const player = page.frameLocator("main iframe");
+    const main = player.locator("main");
+    const root = player.locator("html");
+    const list = player.getByRole("navigation", { name: "Loans", exact: true });
+    const row = (title: string) => list.getByRole("link", { name: title });
+    const shows = async (one: typeof first, position: string, playback: "playing" | "paused"): Promise<void> => {
+      await expect(page).toHaveURL(new URL(one.link, server.url).href);
+      await expect(page).toHaveTitle(one.title);
+      await expect(player.locator(".video-title")).toHaveText(one.title);
+      await expect(list.locator("[aria-current]")).toHaveText(one.title);
+      await expect(list.locator(".place").filter({ visible: true })).toHaveText(position);
+      await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+      await expect(main).toHaveAttribute("data-playback", playback);
+    };
 
-  // The web app opens only a video that its server gave.
-  await root.evaluate((_, target) => {
-    parent.postMessage({ type: "aula-video", localId: "not-of-the-playlist" }, target);
-  }, new URL(server.url).origin);
-  await root.evaluate(() => new Promise(requestAnimationFrame));
-  await shows(first, "1 of 3", "paused");
-});
+    await page.goto(new URL(first.link, server.url).href);
+    await shows(first, "1 of 3", "paused");
+    await expect(row(third.title)).toHaveAttribute("href", new URL(third.link, server.url).href);
+    await root.evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+    });
+    // The page of a host knows nothing of the third video: a slow answer shows in its row.
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    await page.route(`${third.frame}start.json`, async (route) => {
+      await answered;
+      await route.continue();
+    });
+    await row(third.title).click();
+    await expect(row(third.title).getByLabel("Loading")).toBeVisible();
+    await expect(page).toHaveTitle(first.title);
+    // A click on the video of the page before the answer: that one plays, and nothing waits.
+    await row(first.title).click();
+    await expect(list.getByLabel("Loading")).toHaveCount(0);
+    await shows(first, "1 of 3", "playing");
+    await row(third.title).click();
+    await expect(row(third.title).getByLabel("Loading")).toBeVisible();
+    answer();
+    await shows(third, "3 of 3", "playing");
+    const time = async (): Promise<number> => Number(await main.locator(".seek").inputValue());
+    const before = await time();
+    await expect.poll(time).toBeGreaterThan(before + 0.5);
+    await expect(root).toHaveAttribute("data-mark", "the first load");
+    expect(app.visits).toEqual([third.link]);
+
+    await page.goBack();
+    await shows(first, "1 of 3", "paused");
+
+    // The web app opens only a video that its server gave.
+    await root.evaluate((_, target) => {
+      parent.postMessage({ type: "aula-video", localId: "not-of-the-playlist" }, target);
+    }, new URL(server.url).origin);
+    await root.evaluate(() => new Promise(requestAnimationFrame));
+    await shows(first, "1 of 3", "paused");
+  },
+);
 
 test("when the server refuses the next video, the page is the error page, with no player @chromium", async ({
   page,

@@ -10,6 +10,29 @@ export async function press(target: Locator, frame?: FrameLocator | null | undef
   await target.click();
 }
 
+/** Seeks to the second `second` of the video. */
+export const seekTo = (page: Page, second: number): Promise<void> =>
+  page.locator(".seek").evaluate((bar: HTMLInputElement, to) => {
+    bar.value = String(to);
+    bar.dispatchEvent(new Event("change", { bubbles: true }));
+  }, second);
+
+/** Seeks in the paused video of `page` to a second where `clip` shows, and gives it. The time of a clip depends on the voice. A
+ * clip of the fixture `embed-clip` has 1.6 s, and each step is shorter. */
+export async function showClip(page: Page, clip: Locator): Promise<number> {
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await expect(page.locator(".seek")).not.toHaveAttribute("max", "0");
+  const length = Number(await page.locator(".seek").getAttribute("max"));
+  let at = 0;
+  while (await clip.isHidden()) {
+    at += 1.5;
+    expect(at).toBeLessThan(length);
+    await seekTo(page, at);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  return at;
+}
+
 /** Picks 2× in the Speed row of the settings menu of `page`, and closes the menu: a video that
  * plays to its end then takes half the time (speed.spec.ts checks the rate and the pitch). */
 export const twiceSpeed = (page: Page): Promise<void> => pickSetting(page, [/^Speed/], "2×");

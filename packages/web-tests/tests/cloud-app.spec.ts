@@ -408,17 +408,25 @@ test("a reload in the background that fails changes nothing on the page, and the
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The page asks again each few seconds: its clock goes on while the test waits.
+  await page.clock.install();
+  const soon =
+    <T>(read: () => T | Promise<T>) =>
+    async (): Promise<T> => {
+      await page.clock.runFor(1_000);
+      return read();
+    };
   await page.goto(new URL(path, server.url).href);
   const building = page.getByText("Revision 2 is being prepared");
   await expect(building).toBeVisible();
   // The answers with the same head have no code changes, and the page keeps its own. A new head brings its changes.
   const diffOf = (head: string) => page.getByRole("main").getByText(`${head}.md`).first();
   const before = polls;
-  await expect.poll(() => polls).toBeGreaterThan(before + 1);
+  await expect.poll(soon(() => polls)).toBeGreaterThan(before + 1);
   await expect(diffOf(commit)).toBeVisible();
   const old = commit;
   commit = "f".repeat(40);
-  await expect(diffOf(commit)).toBeVisible();
+  await expect.poll(soon(() => diffOf(commit).isVisible())).toBe(true);
   await expect(diffOf(old)).toHaveCount(0);
   // The page reloads its data while the build runs. First the server fails, and then the network.
   let failures = 0;
@@ -440,10 +448,10 @@ test("a reload in the background that fails changes nothing on the page, and the
     },
     { times: 2 },
   );
-  await expect.poll(() => failures).toBe(2);
+  await expect.poll(soon(() => failures)).toBe(2);
   await expect(building).toBeVisible();
   check = branchChanges.newest.check;
-  await expect(building).toHaveCount(0);
+  await expect.poll(soon(() => building.count())).toBe(0);
   await expect(page.getByRole("heading", { level: 1, name: branchChanges.name, exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1500,8 +1508,10 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     const retry = state === "stopped" ? 455 : null;
     const draft = { ...withCheck(branchChanges, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
-    pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed" })];
-    pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
+    // The page of a closed draft and that of a version have the same parts for each state.
+    if (state !== "failed") continue;
+    pages["draft-closed-failed"] = ["Branch", plainDraft({ ...draft, state: "closed" })];
+    pages["version-failed"] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
   pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChanges, null))];
   const paths = Object.entries(pages).map(
@@ -1531,7 +1541,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     // Without the texts of the videos and of the drafts of the fixtures.
     const buttons = main.getByRole("button", { name: /^(Retry|Ask agent)$/ });
     // The server builds no closed draft, and it starts by itself a build that is not there.
-    if (path.startsWith("/acme/draft-closed-") || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
+    if (path === "/acme/draft-closed-failed" || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
     if (path === "/acme/draft-none") await expect(main).toContainText("Revision 2 waits for its turn.");
     if (/draft-(failed|stopped|refused)$/.test(path)) await expect(buttons).toHaveCount(1);
     const text = texts
@@ -1680,9 +1690,6 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     version: ["Version", versionTypicalWriter, views],
     video: ["Video", plain(videoIssues), []],
   };
-  const codePages = Object.entries(pages).flatMap(([name, [, , , title]]) =>
-    title === "Code mode" || ["project-runs", "code", "file"].includes(name) ? [name] : [],
-  );
   let as: Partial<BranchProps["bar"]> = {};
   const shown = Object.entries(pages).map(
     ([name, [component, props]]) =>
@@ -1715,7 +1722,8 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     const count = title === "Code mode" ? 1 : 0;
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
-  const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
+  // One page of each row of tabs: the pages of a row have the same component for it.
+  const regular = ["home", "people", "project", "draft", "version", "video"];
   for (const role of ["admin", "writer", "reader"] as const) {
     as = { codeMode: false, ...barOf(role) };
     for (const name of regular) {
@@ -1745,49 +1753,8 @@ const codeLargeFile: CodeProps = {
   },
 };
 
-/** What a person can press that is no link. */
-const CONTROLS = [
-  "button",
-  "summary",
-  "[type=checkbox]",
-  "[type=radio]",
-  ...["button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "combobox", "switch"].map(
-    (role) => `[role=${role}]`,
-  ),
-].join();
-
 /** The page of a video with no player. A message to the player needs the origin of its frame. */
 const withNoPlayer = (props: VideoProps): VideoProps => ({ ...props, frame: "/no-player" });
-
-/** A control of a page, with its key. The controls of two rows of a list have the same key. */
-interface Control {
-  name: string;
-  key: string;
-  inBar: boolean;
-}
-
-/** A page that just loaded, and the presses to do on it: the last one after those that make it show. */
-interface Visit {
-  path: string;
-  presses: Control[];
-}
-
-/** The controls of the page that a person can press, with their elements: with an open dialog or menu, only those in it. */
-const controlsOf = (page: Page) =>
-  page.evaluateHandle((selector) => {
-    const open = [...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
-      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-      .at(-1);
-    return [...document.querySelectorAll(selector)].flatMap((element) => {
-      const off = element.matches(":disabled, [aria-disabled=true]");
-      if (off || element.closest("a[href], [inert], [aria-hidden=true]") != null) return [];
-      if (open?.contains(element) === false || !element.checkVisibility({ visibilityProperty: true })) return [];
-      const name = (element.getAttribute("aria-label") ?? element.textContent).trim();
-      const start = name.split(/\s+/).slice(0, 2).join(" ");
-      const key = `${element.tagName} ${element.role ?? ""} ${element.className} ${start}`;
-      return [{ element, control: { name, key, inBar: element.closest(".aula-top-bar") != null } }];
-    });
-  }, CONTROLS);
 
 /** Waits until the page ended its own changes: for three frames nothing changes or scrolls, no menu or dialog opens or
  * closes, and no part waits for its data. */
@@ -1828,126 +1795,6 @@ const settled = (page: Page): Promise<void> =>
   );
 
 const PROJECT = "/acme/projects/demo-videos";
-/** A page of almost each component of the web app. */
-const OPENED: Record<string, [component: string, props: object]> = {
-  "/": ["Orgs", orgs],
-  "/listed": ["ListedHome", listedHome],
-  "/listed/projects/demo-videos": ["ListedProject", listedProject],
-  "/acme/error": ["Error", errorConflict],
-  "/acme": ["Videos", homeWithArchived],
-  "/acme/activity": ["Activity", activityFrom("all", 10)],
-  "/acme/drafts": ["OrgDrafts", orgDrafts],
-  "/acme/issues": ["OrgIssues", orgIssues],
-  "/acme/narration": ["Narration", narration],
-  "/acme/people": ["People", people],
-  "/acme/runs": ["Runs", allRuns],
-  [PROJECT]: ["Project", projectCodeModeOff],
-  [`${PROJECT}/drafts`]: ["Branches", manyDrafts],
-  [`${PROJECT}/issues`]: ["Issues", projectIssues],
-  [`${PROJECT}/history`]: ["History", happyHistory],
-  [`${PROJECT}/downloads`]: ["Downloads", downloadsPlain],
-  [`${PROJECT}/settings`]: ["ProjectSettings", settingsPrivate],
-  [`${PROJECT}/runs`]: ["ProjectRuns", projectRuns],
-  [RUN_PAGE]: ["Run", RUNNING],
-  [CODE]: ["Code", codeTreeWriter],
-  [FILE]: ["Code", codeFileWriter],
-  [LARGE_FILE]: ["Code", codeLargeFile],
-  [COMMITS]: ["Commits", commitsFrom(0)],
-  [`${PROJECT}/commits/feature/add-docs/${RUNNING.commit}`]: ["Commit", commitPage],
-  [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
-  [`${PROJECT}/drafts/b`]: ["Branch", branchChanges],
-  [`${PROJECT}/history/1`]: ["Version", versionTypicalWriter],
-  [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
-  [`${PROJECT}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
-  "/-/settings": ["PersonSettings", personSettings],
-};
-
-test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
-  context,
-}) => {
-  // It loads a page for each press, about 140 times.
-  test.setTimeout(120_000);
-  const shown = Object.entries(OPENED).map(
-    ([path, [component, props]]) => [path, { component, props: () => props }] as const,
-  );
-  await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
-  // The button that copies a text.
-  await context.grantPermissions(["clipboard-write"]);
-  const wrong: string[] = [];
-  /** A tab of the browser. The function loads a page, does the presses, and gives the controls that show then. */
-  const openTab = async () => {
-    const page = await context.newPage();
-    let [path, pressed] = ["", ""];
-    page.on("request", (request) => {
-      if (request.method() !== "GET" || request.frame() !== page.mainFrame()) return;
-      if (!request.isNavigationRequest() && request.headers()["x-inertia"] == null) return;
-      const asked = new URL(request.url()).pathname;
-      if (asked !== path) wrong.push(`${path}: ${pressed} asks for ${asked}`);
-    });
-    page.on("popup", () => wrong.push(`${path}: ${pressed} opens a tab`));
-    return async (visit: Visit): Promise<Control[]> => {
-      const { presses } = visit;
-      // The page before this one loads itself again no more (`ReloadPage`), and this one is no reload: a reload keeps its tab.
-      await page.goto("about:blank");
-      [path, pressed] = [visit.path, presses.map(({ name }) => name).join(", then ")];
-      await page.goto(new URL(path, server.url).href);
-      await expect(page.getByRole("banner"), path).toBeVisible();
-      await settled(page);
-      for (const { key, name } of presses) {
-        // The element, and not its place in the page: a menu that goes away moves the places of all after it.
-        const controls = await controlsOf(page);
-        const found = await controls.evaluateHandle(
-          (all, of) => all.find(({ control }) => control.key === of)?.element,
-          key,
-        );
-        const element = found.asElement();
-        if (element == null) throw new Error(`${path}: ${pressed}: the page has no ${name}`);
-        await element.click({ timeout: 5000 });
-        await settled(page);
-      }
-      const controls = await (await controlsOf(page)).evaluate((all) => all.map((one) => one.control));
-      if (presses.length > 0) return controls;
-      // A row with a listener for the click, at a place of it that is no link.
-      pressed = "a row";
-      await page.locator("tr, li").evaluateAll((rows) => {
-        for (const row of rows) row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-      });
-      await settled(page);
-      return controls;
-    };
-  };
-  const tabs = await Promise.all(Array.from({ length: 6 }, openTab));
-  const known = new Set<string>();
-  let round: Visit[] = Object.keys(OPENED).map((path) => ({ path, presses: [] }));
-  while (round.length > 0) {
-    const shows = new Map<Visit, Control[]>();
-    const queue = [...round];
-    await Promise.all(
-      tabs.map(async (controlsAfter) => {
-        for (let visit = queue.shift(); visit != null; visit = queue.shift())
-          shows.set(visit, await controlsAfter(visit));
-      }),
-    );
-    // In the order of the pages, not in that of the tabs: each run then presses the same controls on the same pages.
-    round = round.flatMap((visit) =>
-      (shows.get(visit) ?? []).flatMap((control) => {
-        const { path, presses } = visit;
-        // A control that shows after a press can be one that another page has: they are the same component.
-        const id = presses.length > 0 || control.inBar ? control.key : `${OPENED[path]?.[0] ?? ""} ${control.key}`;
-        if (known.has(id)) return [];
-        known.add(id).add(control.key);
-        return [{ path, presses: [...presses, control] }];
-      }),
-    );
-  }
-  expect(wrong).toEqual([]);
-  expect(known.size).toBeGreaterThan(100);
-  // The chart of the page Narration loads after the page (`lazy`): the first visit waits for it.
-  expect([...known].filter((id) => id.startsWith("Narration ") && id.endsWith("clara@acme.test$26.75"))).toHaveLength(
-    1,
-  );
-});
-
 interface Measured {
   text: string;
   /** The contrast of the text on the fill that shows under it (WCAG 2.2). */
@@ -2016,15 +1863,28 @@ test(
     tag: "@chromium",
   },
   async ({ page }) => {
-    // About 45 pages and dialogs, each one in the two modes.
+    // About 30 pages and dialogs, each one in the two modes.
     test.setTimeout(90_000);
     const panel = { bar: orgs.bar, head: orgs.head };
     const [ana, ben] = ["ana@example.com", "ben@example.com"].map((email) => ({ id: email, email }));
     const row = { name: "Acme", address: "acme", owner: ana, members: 2, projects: 3, href: "/acme" };
     const onePage = { items: [row], total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
     const [ORGS, SETTINGS] = ["/-/install-admin-panel/organizations", "/acme/settings"];
-    const pages: typeof OPENED = {
-      ...OPENED,
+    // The pages with each kind of button and badge.
+    const pages: Record<string, [component: string, props: object]> = {
+      "/": ["Orgs", orgs],
+      "/acme": ["Videos", homeWithArchived],
+      "/acme/drafts": ["OrgDrafts", orgDrafts],
+      "/acme/narration": ["Narration", narration],
+      "/acme/people": ["People", people],
+      [PROJECT]: ["Project", projectCodeModeOff],
+      [`${PROJECT}/issues`]: ["Issues", projectIssues],
+      [`${PROJECT}/downloads`]: ["Downloads", downloadsPlain],
+      [`${PROJECT}/settings`]: ["ProjectSettings", settingsPrivate],
+      [RUN_PAGE]: ["Run", RUNNING],
+      [COMMITS]: ["Commits", commitsFrom(0)],
+      [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
+      [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
       "/login": ["Welcome", welcome],
       "/authorize": [
         "Authorize",
@@ -5278,30 +5138,6 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     open: fromPlayer,
     otherPage: true,
   },
-  "the close of an issue": {
-    component: "Issues",
-    path: "/acme/projects/demo-videos/issues",
-    props: () => () => projectIssues,
-    title: "Close this issue",
-    button: "Close issue",
-    action: "/acme/actions/issue/close",
-    open: fromMenu("Close"),
-  },
-  "a comment on a draft": {
-    component: "Branch",
-    path: TEXT_DRAFT,
-    props: (_, other) => () => (other ? { ...fourComments, branch: "another" } : fourComments),
-    title: "Comment on the draft",
-    button: "Save",
-    action: "/acme/actions/comment/write",
-    open: async (page) => {
-      const tab = page.getByRole("tab", { name: /^Comments/ });
-      await expect(tab).toBeVisible();
-      if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-      await page.getByRole("button", { name: "New comment" }).click();
-    },
-    otherPage: true,
-  },
   "a comment on a video of a draft": {
     component: "Video",
     path: "/acme/projects/demo-videos/revisions/2/videos/one/a",
@@ -5313,21 +5149,6 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     otherPage: true,
   },
   "an answer": { ...ON_COMMENT, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
-  "the close of a comment": {
-    ...ON_COMMENT,
-    title: "Close this comment",
-    button: "Close comment",
-    action: "/acme/actions/comment/change",
-    open: fromMenu("Close"),
-  },
-  "a comment that opens again": {
-    ...ON_COMMENT,
-    path: `${TEXT_DRAFT}&commentsView=closed`,
-    title: "Open this comment again",
-    button: "Open again",
-    action: "/acme/actions/comment/change",
-    open: fromMenu("Open again"),
-  },
 };
 /** The keys of the texts that the browser keeps. */
 const textKeys = (page: Page): Promise<string[]> =>

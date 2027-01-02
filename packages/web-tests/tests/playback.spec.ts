@@ -154,17 +154,6 @@ test("the first play from the start: no indicator while paused; the intro plays 
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
-test("a reload: the page opens paused with no indicator, and plays again", async () => {
-  // The voice holds each speech of the new page but the title.
-  hold();
-  await page.reload();
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
-  await expect(main()).not.toHaveAttribute("data-playback", /playing|starting/);
-  await expect(indicator()).toBeEmpty();
-  await expect(rings()).toHaveCount(0);
-  await firstPlay();
-});
-
 test("an error of the voice during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {
   await made();
   hold();

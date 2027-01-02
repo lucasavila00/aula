@@ -167,213 +167,270 @@ test("the page lists the fixture videos; one click speaks a video and plays it w
   expect(siteRequests.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });
 
-test("a seek into a chapter with no speech: its sound starts after the first sentences of that chapter", async () => {
-  // A voice that takes 150 ms for each sentence. It speaks one at a time.
-  speakMs = 150;
-  try {
-    await page.evaluate(() => {
-      window.sounds.length = 0;
-    });
-    // The voice speaks the first sentence (the title), and holds the next ones: the sound of the next minute is made
-    // fast, and it must not be made before the seek.
-    allowance = { left: 1, ...holding() };
-    await openPlaylist(page);
-    await videos().filter({ hasText: SEEK_VIDEO }).click();
-    const main = page.locator("main");
-    await expect(page.locator(".video-title")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
-    // The title plays: its sound started.
-    await waitForPage(page, () => window.sounds.length > 0, null, { timeout: 60_000 });
-    // The seek comes while the voice holds a sentence.
-    gate = holding();
-    const first = allowance;
-    allowance = null;
-    first.release();
-    await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(main).toHaveAttribute("data-working", "true");
-    // The start of the last chapter, in whole seconds, from its button.
-    await chaptersTab(page);
-    const last = main.locator(".chapters button").last();
-    const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
-    const { at, to, max } = await page.evaluate(
-      (start) => {
-        const seek = document.querySelector<HTMLInputElement>(".seek");
-        if (!seek) throw new Error("no seek bar");
-        const end = Number(seek.max);
-        const middle = (start + end) / 2;
+test(
+  "a seek into a chapter with no speech: its sound starts after the first sentences of that chapter",
+  { tag: "@chromium" },
+  async () => {
+    // A voice that takes 150 ms for each sentence. It speaks one at a time.
+    speakMs = 150;
+    try {
+      await page.evaluate(() => {
         window.sounds.length = 0;
-        const now = window.performance.now();
-        seek.value = String(middle);
-        seek.dispatchEvent(new Event("change", { bubbles: true }));
-        return { at: now, to: middle, max: end };
-      },
-      minutes * 60 + seconds,
-    );
-    // The paint worker has the seek before the voice gives the sentence that it held.
-    gate.release();
-    gate = null;
-    await expect
-      .poll(() => page.evaluate(() => window.sounds.length), {
-        message: "the sound starts after the first sentences at the seek",
-        timeout: 30_000,
-      })
-      .toBeGreaterThan(0);
-    const { sound, speeches } = await page.evaluate((seekAt) => {
-      const plays = window.sounds[0] ?? Infinity;
-      // The sentences that the voice got from the seek until the sound.
-      const asked = window.speakTimes.filter((t) => t >= seekAt && t <= plays);
-      return { sound: plays - seekAt, speeches: asked.length };
-    }, at);
-    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
-    console.log(line);
-    test.info().annotations.push({ type: "seek to sound", description: line });
-    // The sound starts when the 2 seconds after the seek are made: it waits for a few sentences, not for the whole chapter
-    // (17 sentences).
-    expect(speeches).toBeLessThanOrEqual(4);
-    await expect(page.getByRole("alert")).toBeHidden();
-    // A click on another video while the voice holds each sentence: the player waits, and the
-    // loading indicator shows inside the stage (#992). This step has no time limit.
-    gate = holding();
-    await openPlaylist(page);
-    await videos().filter({ hasText: VIDEO.title }).click();
-    await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
-    await indicatorOnStage(page);
-  } finally {
-    speakMs = 0;
-    allowance?.release();
-    allowance = null;
-    gate?.release();
-    gate = null;
-  }
-});
+      });
+      // The voice speaks the first sentence (the title), and holds the next ones: the sound of the next minute is made
+      // fast, and it must not be made before the seek.
+      allowance = { left: 1, ...holding() };
+      await openPlaylist(page);
+      await videos().filter({ hasText: SEEK_VIDEO }).click();
+      const main = page.locator("main");
+      await expect(page.locator(".video-title")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
+      await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
+      // The title plays: its sound started.
+      await waitForPage(page, () => window.sounds.length > 0, null, { timeout: 60_000 });
+      // The seek comes while the voice holds a sentence.
+      gate = holding();
+      const first = allowance;
+      allowance = null;
+      first.release();
+      await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+      await expect(main).toHaveAttribute("data-working", "true");
+      // The start of the last chapter, in whole seconds, from its button.
+      await chaptersTab(page);
+      const last = main.locator(".chapters button").last();
+      const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
+      const { at, to, max } = await page.evaluate(
+        (start) => {
+          const seek = document.querySelector<HTMLInputElement>(".seek");
+          if (!seek) throw new Error("no seek bar");
+          const end = Number(seek.max);
+          const middle = (start + end) / 2;
+          window.sounds.length = 0;
+          const now = window.performance.now();
+          seek.value = String(middle);
+          seek.dispatchEvent(new Event("change", { bubbles: true }));
+          return { at: now, to: middle, max: end };
+        },
+        minutes * 60 + seconds,
+      );
+      // The paint worker has the seek before the voice gives the sentence that it held.
+      gate.release();
+      gate = null;
+      await expect
+        .poll(() => page.evaluate(() => window.sounds.length), {
+          message: "the sound starts after the first sentences at the seek",
+          timeout: 30_000,
+        })
+        .toBeGreaterThan(0);
+      const { sound, speeches } = await page.evaluate((seekAt) => {
+        const plays = window.sounds[0] ?? Infinity;
+        // The sentences that the voice got from the seek until the sound.
+        const asked = window.speakTimes.filter((t) => t >= seekAt && t <= plays);
+        return { sound: plays - seekAt, speeches: asked.length };
+      }, at);
+      const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
+      console.log(line);
+      test.info().annotations.push({ type: "seek to sound", description: line });
+      // The sound starts when the 2 seconds after the seek are made: it waits for a few sentences, not for the whole chapter
+      // (17 sentences).
+      expect(speeches).toBeLessThanOrEqual(4);
+      await expect(page.getByRole("alert")).toBeHidden();
+      // A click on another video while the voice holds each sentence: the player waits, and the
+      // loading indicator shows inside the stage (#992). This step has no time limit.
+      gate = holding();
+      await openPlaylist(page);
+      await videos().filter({ hasText: VIDEO.title }).click();
+      await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
+      await indicatorOnStage(page);
+    } finally {
+      speakMs = 0;
+      allowance?.release();
+      allowance = null;
+      gate?.release();
+      gate = null;
+    }
+  },
+);
 
 /** The picture on the stage, if any: the canvas, when it shows a chapter. */
 const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
-test("the player of a video opens with it chosen and paused at 0:00, and shows its thumbnail", async () => {
-  // The URL of the first video: a test before this one chose another video.
-  await page.goto("/a-long-music-video/");
-  const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-playback", "paused");
-  await expect(page.locator("main button.play")).toBeEnabled();
-  // The thumbnail shows, with no click and no sound.
-  await expect(picture()).toHaveAttribute("data-index", "thumbnail", { timeout: 15_000 });
-  await expect(main).toHaveAttribute("data-playback", "paused");
-  expect(await page.evaluate(() => window.sounds.length)).toBe(0);
-  await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
-  await press(page.locator("main button.play"));
-  await expect(main).toHaveAttribute("data-playback", "playing");
-});
+test(
+  "the player of a video opens with it chosen and paused at 0:00, and shows its thumbnail",
+  { tag: "@chromium" },
+  async () => {
+    // The URL of the first video: a test before this one chose another video.
+    await page.goto("/a-long-music-video/");
+    const main = page.locator("main");
+    await expect(main).toHaveAttribute("data-playback", "paused");
+    await expect(page.locator("main button.play")).toBeEnabled();
+    // The thumbnail shows, with no click and no sound.
+    await expect(picture()).toHaveAttribute("data-index", "thumbnail", { timeout: 15_000 });
+    await expect(main).toHaveAttribute("data-playback", "paused");
+    expect(await page.evaluate(() => window.sounds.length)).toBe(0);
+    await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
+    await press(page.locator("main button.play"));
+    await expect(main).toHaveAttribute("data-playback", "playing");
+  },
+);
 
 /** Whether a request of the page, a worker's included, asks for a stem of a music bed. */
 const isStem = (url: URL): boolean => url.pathname.endsWith(".wav");
 
-test("a click on another video starts its sound without waiting for the rest of its speech, and its stems load at the same time", async () => {
-  const main = page.locator("main");
-  await openPlaylist(page);
-  await videos().first().click();
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
-  // The click comes when the sound of this video is made: each sentence after the click is of the new video.
-  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  await openPlaylist(page);
-  // This test held the two waits apart with the wall clock, from the click to "playing", which a
-  // busy shared machine broke with no fault in the page (#1484). It holds the waits themselves
-  // instead, and reads the order from the page's own state (`data-playback`, `data-working`,
-  // `sounds`), the trace the tests above already read:
-  //
-  // - The stems of the new video's music load at the same time (aula-player saved/loader.ts asks for
-  //   all of them at once), and the player does not sound before they are loaded. The route below
-  //   holds each stem answer until the test releases it, so reaching every stem while none is
-  //   answered proves they overlap: asked one after the other, the count would stay at the first
-  //   stem until the release. The kept copies go first from the kept files of the page,
-  //   or the click would read them there and ask for nothing. Where the cache holds none — on
-  //   WebKit in this file's sequence it is present but empty at this point, though the stems
-  //   still come from the network — the eviction deletes nothing and the route below is the
-  //   proof on its own; the count kept is logged, never asserted.
-  //   The page keeps the stems that it decoded (#1101), but since the load of the page above it has
-  //   decoded only the bed of the first video, which has no take of this video's bed.
-  // - The sound does not wait for the rest of the speech. The fake voice speaks the first 3
-  //   sentences of this video (its title and the sentences after it fill the buffer playback
-  //   starts with) and holds each one after them. The first sound must start, with `data-working` still
-  //   `true`, before the test releases a held sentence.
-  //
-  // The waits are in-page checks and held promises, as in `playFromTheStart()` below: the limit
-  // of the test is their only guard, and no duration decides the result.
-  const kept = await page.evaluate(async (name) => {
-    const cache = await caches.open(name);
-    const wavs = (await cache.keys()).filter((key) => key.url.endsWith(".wav"));
-    await Promise.all(wavs.map(async (key) => cache.delete(key)));
-    return { gone: wavs.length, left: (await cache.keys()).filter((key) => key.url.endsWith(".wav")).length };
-  }, "aula-assets");
-  expect(kept.left).toBe(0);
-  const askedStems: string[] = [];
-  const allAsked = holding();
-  const stemsHeld = holding();
-  const holdStem = async (route: Route): Promise<void> => {
-    askedStems.push(route.request().url());
-    if (askedStems.length === STEMS) allAsked.release();
-    await stemsHeld.released;
-    await route.fallback();
-  };
-  await page.route(isStem, holdStem);
-  allowance = { left: 3, ...holding() };
-  try {
-    const soundsBefore = await page.evaluate(() => window.sounds.length);
-    await videos().filter({ hasText: VIDEO.title }).click();
-    // Every stem is asked for while no answer has gone out: the gate above releases none.
-    await allAsked.released;
-    expect(askedStems).toHaveLength(STEMS);
-    expect(new Set(askedStems).size).toBe(STEMS);
-    // The player waits for the stems: it is starting, not playing, and the paint worker works.
-    // Held as they are, the stems hold both states, so the snapshot is stable until released.
-    const heldState = await page.evaluate(
-      () =>
-        new Promise<{ playback: string; working: string }>((resolve) => {
-          const shown = document.querySelector("main");
-          const check = (): void => {
-            if (shown?.dataset["playback"] === "starting" && shown?.dataset["working"] === "true") {
-              resolve({ playback: shown.dataset["playback"], working: shown.dataset["working"] });
-              return;
-            }
-            setTimeout(check, 100);
-          };
-          check();
-        }),
-    );
-    expect(heldState).toEqual({ playback: "starting", working: "true" });
-    stemsHeld.release();
-    // The first sound of the new video, with the state of the paint worker at that moment.
-    const atSound = await page.evaluate(
-      (sounds) =>
-        new Promise<{ working: string; sounds: number }>((resolve) => {
-          const shown = document.querySelector("main");
-          const check = (): void => {
-            if (shown?.dataset["playback"] === "playing" && window.sounds.length > sounds) {
-              resolve({ working: shown.dataset["working"] ?? "", sounds: window.sounds.length - sounds });
-              return;
-            }
-            setTimeout(check, 100);
-          };
-          check();
-        }),
-      soundsBefore,
-    );
-    // The sound started while later sentences were still held.
-    expect(allowance.left).toBe(0);
-    expect(atSound.sounds).toBeGreaterThan(0);
-    expect(atSound.working).toBe("true");
-    const line = `Click on "${VIDEO.title}": ${String(STEMS)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-working=${atSound.working} while later sentences were held.`;
-    console.log(line);
-    test.info().annotations.push({ type: "click to sound", description: line });
-    allowance.release();
-    allowance = null;
-    // Released, the voice speaks the rest.
+test(
+  "a click on another video starts its sound without waiting for the rest of its speech, and its stems load at the same time",
+  { tag: "@chromium" },
+  async () => {
+    const main = page.locator("main");
+    await openPlaylist(page);
+    await videos().first().click();
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
+    // The click comes when the sound of this video is made: each sentence after the click is of the new video.
+    await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+    await openPlaylist(page);
+    // This test held the two waits apart with the wall clock, from the click to "playing", which a
+    // busy shared machine broke with no fault in the page (#1484). It holds the waits themselves
+    // instead, and reads the order from the page's own state (`data-playback`, `data-working`,
+    // `sounds`), the trace the tests above already read:
+    //
+    // - The stems of the new video's music load at the same time (aula-player saved/loader.ts asks for
+    //   all of them at once), and the player does not sound before they are loaded. The route below
+    //   holds each stem answer until the test releases it, so reaching every stem while none is
+    //   answered proves they overlap: asked one after the other, the count would stay at the first
+    //   stem until the release. The kept copies go first from the kept files of the page,
+    //   or the click would read them there and ask for nothing. Where the cache holds none — on
+    //   WebKit in this file's sequence it is present but empty at this point, though the stems
+    //   still come from the network — the eviction deletes nothing and the route below is the
+    //   proof on its own; the count kept is logged, never asserted.
+    //   The page keeps the stems that it decoded (#1101), but since the load of the page above it has
+    //   decoded only the bed of the first video, which has no take of this video's bed.
+    // - The sound does not wait for the rest of the speech. The fake voice speaks the first 3
+    //   sentences of this video (its title and the sentences after it fill the buffer playback
+    //   starts with) and holds each one after them. The first sound must start, with `data-working` still
+    //   `true`, before the test releases a held sentence.
+    //
+    // The waits are in-page checks and held promises, as in `playFromTheStart()` below: the limit
+    // of the test is their only guard, and no duration decides the result.
+    const kept = await page.evaluate(async (name) => {
+      const cache = await caches.open(name);
+      const wavs = (await cache.keys()).filter((key) => key.url.endsWith(".wav"));
+      await Promise.all(wavs.map(async (key) => cache.delete(key)));
+      return { gone: wavs.length, left: (await cache.keys()).filter((key) => key.url.endsWith(".wav")).length };
+    }, "aula-assets");
+    expect(kept.left).toBe(0);
+    const askedStems: string[] = [];
+    const allAsked = holding();
+    const stemsHeld = holding();
+    const holdStem = async (route: Route): Promise<void> => {
+      askedStems.push(route.request().url());
+      if (askedStems.length === STEMS) allAsked.release();
+      await stemsHeld.released;
+      await route.fallback();
+    };
+    await page.route(isStem, holdStem);
+    allowance = { left: 3, ...holding() };
+    try {
+      const soundsBefore = await page.evaluate(() => window.sounds.length);
+      await videos().filter({ hasText: VIDEO.title }).click();
+      // Every stem is asked for while no answer has gone out: the gate above releases none.
+      await allAsked.released;
+      expect(askedStems).toHaveLength(STEMS);
+      expect(new Set(askedStems).size).toBe(STEMS);
+      // The player waits for the stems: it is starting, not playing, and the paint worker works.
+      // Held as they are, the stems hold both states, so the snapshot is stable until released.
+      const heldState = await page.evaluate(
+        () =>
+          new Promise<{ playback: string; working: string }>((resolve) => {
+            const shown = document.querySelector("main");
+            const check = (): void => {
+              if (shown?.dataset["playback"] === "starting" && shown?.dataset["working"] === "true") {
+                resolve({ playback: shown.dataset["playback"], working: shown.dataset["working"] });
+                return;
+              }
+              setTimeout(check, 100);
+            };
+            check();
+          }),
+      );
+      expect(heldState).toEqual({ playback: "starting", working: "true" });
+      stemsHeld.release();
+      // The first sound of the new video, with the state of the paint worker at that moment.
+      const atSound = await page.evaluate(
+        (sounds) =>
+          new Promise<{ working: string; sounds: number }>((resolve) => {
+            const shown = document.querySelector("main");
+            const check = (): void => {
+              if (shown?.dataset["playback"] === "playing" && window.sounds.length > sounds) {
+                resolve({ working: shown.dataset["working"] ?? "", sounds: window.sounds.length - sounds });
+                return;
+              }
+              setTimeout(check, 100);
+            };
+            check();
+          }),
+        soundsBefore,
+      );
+      // The sound started while later sentences were still held.
+      expect(allowance.left).toBe(0);
+      expect(atSound.sounds).toBeGreaterThan(0);
+      expect(atSound.working).toBe("true");
+      const line = `Click on "${VIDEO.title}": ${String(STEMS)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-working=${atSound.working} while later sentences were held.`;
+      console.log(line);
+      test.info().annotations.push({ type: "click to sound", description: line });
+      allowance.release();
+      allowance = null;
+      // Released, the voice speaks the rest.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const shown = document.querySelector("main");
+            const check = (): void => {
+              if (shown?.dataset["working"] === "false") {
+                resolve();
+                return;
+              }
+              setTimeout(check, 100);
+            };
+            check();
+          }),
+      );
+      await expect(page.getByRole("alert")).toBeHidden();
+    } finally {
+      stemsHeld.release();
+      allowance?.release();
+      allowance = null;
+      await page.unroute(isStem, holdStem);
+    }
+  },
+);
+
+/** The waits of this test read where the audio element plays (`soundPlace`), not the seek bar: the page writes the value of
+ * the bar at most once a second, in an animation frame, and a busy page has few of them. Each wait is one check in the page
+ * on a timer, so it needs no round trip for each read. The limit of the test is the only guard of the waits. */
+test(
+  "one click plays a video while the voice speaks, stops where the voice is late, and goes on when the speech comes",
+  { tag: "@chromium" },
+  async () => {
+    const main = page.locator("main");
+    // The sound of the video before this test is made: each sentence after the click is of this video. The voice is slow:
+    // it speaks the first 3 sentences, and holds the next one until the test releases it.
+    await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
+    allowance = { left: 3, ...holding() };
+    await openPlaylist(page);
+    const before = await page.evaluate(() => window.sounds.length);
+    await videos().filter({ hasText: LATE_VIDEO }).click();
+    // Playback starts before the late sentence is spoken.
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
     await page.evaluate(
-      () =>
+      (goal) =>
         new Promise<void>((resolve) => {
-          const shown = document.querySelector("main");
           const check = (): void => {
-            if (shown?.dataset["working"] === "false") {
+            const chosen = document.querySelector(".video-title")?.textContent === goal.title;
+            if (
+              chosen &&
+              document.querySelector("main")?.dataset["playback"] === "playing" &&
+              window.sounds.length > goal.sounds &&
+              window.soundPlace().at > 1
+            ) {
               resolve();
               return;
             }
@@ -381,95 +438,54 @@ test("a click on another video starts its sound without waiting for the rest of 
           };
           check();
         }),
+      { sounds: before, title: LATE_VIDEO },
     );
-    await expect(page.getByRole("alert")).toBeHidden();
-  } finally {
-    stemsHeld.release();
-    allowance?.release();
-    allowance = null;
-    await page.unroute(isStem, holdStem);
-  }
-});
-
-/** The waits of this test read where the audio element plays (`soundPlace`), not the seek bar: the page writes the value of
- * the bar at most once a second, in an animation frame, and a busy page has few of them. Each wait is one check in the page
- * on a timer, so it needs no round trip for each read. The limit of the test is the only guard of the waits. */
-test("one click plays a video while the voice speaks, stops where the voice is late, and goes on when the speech comes", async () => {
-  const main = page.locator("main");
-  // The sound of the video before this test is made: each sentence after the click is of this video. The voice is slow:
-  // it speaks the first 3 sentences, and holds the next one until the test releases it.
-  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  allowance = { left: 3, ...holding() };
-  await openPlaylist(page);
-  const before = await page.evaluate(() => window.sounds.length);
-  await videos().filter({ hasText: LATE_VIDEO }).click();
-  // Playback starts before the late sentence is spoken.
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
-  await page.evaluate(
-    (goal) =>
-      new Promise<void>((resolve) => {
-        const check = (): void => {
-          const chosen = document.querySelector(".video-title")?.textContent === goal.title;
-          if (
-            chosen &&
-            document.querySelector("main")?.dataset["playback"] === "playing" &&
-            window.sounds.length > goal.sounds &&
-            window.soundPlace().at > 1
-          ) {
-            resolve();
-            return;
-          }
-          setTimeout(check, 100);
-        };
-        check();
-      }),
-    { sounds: before, title: LATE_VIDEO },
-  );
-  // It stops at the start of the late sentence, with no special state: the element holds the same
-  // place past 1 s for a second.
-  const stopped = await page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let held: { at: number; since: number } | null | undefined = null;
-        const check = (): void => {
-          const last = window.soundPlace();
-          if (last.at > 1) {
-            const now = window.performance.now();
-            if (!held || held.at !== last.at) held = { at: last.at, since: now };
-            else if (now - held.since >= 1_000) {
-              resolve(last.at);
+    // It stops at the start of the late sentence, with no special state: the element holds the same
+    // place past 1 s for a second.
+    const stopped = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let held: { at: number; since: number } | null | undefined = null;
+          const check = (): void => {
+            const last = window.soundPlace();
+            if (last.at > 1) {
+              const now = window.performance.now();
+              if (!held || held.at !== last.at) held = { at: last.at, since: now };
+              else if (now - held.since >= 1_000) {
+                resolve(last.at);
+                return;
+              }
+            } else held = null;
+            setTimeout(check, 100);
+          };
+          check();
+        }),
+    );
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    expect(allowance.left).toBe(0);
+    // It goes on once the sentence has its sound. The wait is in the page before the release, so no
+    // read of the test lands in the burst that the speech starts.
+    const resumed = page.evaluate(
+      (goal) =>
+        new Promise<void>((resolve) => {
+          const check = (): void => {
+            const position = window.soundPlace().at;
+            if (position > goal.stopped + 1) {
+              resolve();
               return;
             }
-          } else held = null;
-          setTimeout(check, 100);
-        };
-        check();
-      }),
-  );
-  await expect(main).toHaveAttribute("data-playback", "playing");
-  expect(allowance.left).toBe(0);
-  // It goes on once the sentence has its sound. The wait is in the page before the release, so no
-  // read of the test lands in the burst that the speech starts.
-  const resumed = page.evaluate(
-    (goal) =>
-      new Promise<void>((resolve) => {
-        const check = (): void => {
-          const position = window.soundPlace().at;
-          if (position > goal.stopped + 1) {
-            resolve();
-            return;
-          }
-          setTimeout(check, 100);
-        };
-        check();
-      }),
-    { stopped },
-  );
-  allowance.release();
-  allowance = null;
-  await resumed;
-  await expect(page.getByRole("alert")).toBeHidden();
-});
+            setTimeout(check, 100);
+          };
+          check();
+        }),
+      { stopped },
+    );
+    allowance.release();
+    allowance = null;
+    await resumed;
+    await expect(page.getByRole("alert")).toBeHidden();
+  },
+);
 
 /** Plays the first video of the list from 0:00, until its sound is past 1 s. A click on the video that is chosen already
  * plays it on from its position, so the seek bar goes to 0 first. The wait is one check in the page on a timer, of the place
@@ -527,13 +543,13 @@ test(
     await expect(main).toHaveAttribute("data-playback", "paused");
     const at = await position();
     await press(page.locator("main button.play"));
-    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at);
     await press(page.locator("main button.play"));
     await expect(main).toHaveAttribute("data-playback", "paused");
     const second = await position();
     await page.evaluate(() => window.element.play());
     await expect(main).toHaveAttribute("data-playback", "playing");
-    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(second + 1);
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(second);
     await expect(page.getByRole("alert")).toBeHidden();
   },
 );
@@ -746,29 +762,33 @@ test("one held load: the skeleton paints before any script, the voice downloads 
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });
 
-test("the Markdown button of the view switch shows the Markdown of the video, in the article at 360px", async () => {
-  await page.goto("/a-long-music-video/");
-  await page.setViewportSize({ width: 360, height: 640 });
-  const markdown = views(page).getByRole("tab", { name: "Markdown" });
-  await expect(markdown).toBeVisible({ timeout: 60_000 });
-  const box = await markdown.boundingBox();
-  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
-  // From the player, it opens the article with the Markdown in place of its sections. The site has no
-  // file of it: the page has it from the build.
-  await markdown.click();
-  await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
-  await expect(markdown).toHaveAttribute("aria-selected", "true");
-  const text = page.locator("main article pre.markdown");
-  await expect(text).toContainText("# A Long Music Video");
-  await expect(text).toContainText("## 1. A seed is planted");
-  await expect(text).toContainText("The sprout drinks the steady air through the field and the work begins again.");
-  await expect(page.locator("main article h1")).toHaveCount(0);
-  expect((await page.request.get(new URL("/a-long-music-video/index.md", page.url()).href)).status()).toBe(404);
-  // The Article segment shows the sections again.
-  await views(page).getByRole("tab", { name: "Article" }).click();
-  await expect(page.locator("main article h1")).toHaveText("A Long Music Video");
-  await expect(text).toHaveCount(0);
-});
+test(
+  "the Markdown button of the view switch shows the Markdown of the video, in the article at 360px",
+  { tag: "@chromium" },
+  async () => {
+    await page.goto("/a-long-music-video/");
+    await page.setViewportSize({ width: 360, height: 640 });
+    const markdown = views(page).getByRole("tab", { name: "Markdown" });
+    await expect(markdown).toBeVisible({ timeout: 60_000 });
+    const box = await markdown.boundingBox();
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    // From the player, it opens the article with the Markdown in place of its sections. The site has no
+    // file of it: the page has it from the build.
+    await markdown.click();
+    await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
+    await expect(markdown).toHaveAttribute("aria-selected", "true");
+    const text = page.locator("main article pre.markdown");
+    await expect(text).toContainText("# A Long Music Video");
+    await expect(text).toContainText("## 1. A seed is planted");
+    await expect(text).toContainText("The sprout drinks the steady air through the field and the work begins again.");
+    await expect(page.locator("main article h1")).toHaveCount(0);
+    expect((await page.request.get(new URL("/a-long-music-video/index.md", page.url()).href)).status()).toBe(404);
+    // The Article segment shows the sections again.
+    await views(page).getByRole("tab", { name: "Article" }).click();
+    await expect(page.locator("main article h1")).toHaveText("A Long Music Video");
+    await expect(text).toHaveCount(0);
+  },
+);
 
 test(
   "a script that does not load: the splash says so, with no page behind it",

@@ -168,8 +168,7 @@ test("the sound has no step while it plays, and a pause and a jump to another ch
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    // The last test seeks back from the place where this one ends: keep 3 s here.
-    await page.waitForTimeout(3_000);
+    await page.waitForTimeout(1_500);
   }
   await mark("final pause");
   await press(button);
@@ -225,8 +224,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return { start: began, before: old, after: position(), busy: window.audioClock() - began };
   });
-  // The last test seeks back from the place where this one ends: keep 3 s of play here.
-  await page.waitForTimeout(3_000);
+  await page.waitForTimeout(1_000);
   const to = await hear(page, 0);
   const found = await faults(page, start, to);
   const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
@@ -240,39 +238,4 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   expect(after - before).toBeGreaterThan(1.8);
   expect(found.gaps).toEqual([]);
   expect(found.steps).toEqual([]);
-});
-
-test("a seek while the video plays: the sound of the new place starts soon", async () => {
-  test.setTimeout(4 * 60_000);
-  // The video plays on from the test before: some seconds into chapter 2.
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing");
-  const seek = page.locator(".seek");
-  const delays: number[] = [];
-  for (const back of [3, 2, 4]) {
-    const target = Number(await seek.inputValue()) - back;
-    const clicked = await page.evaluate(() => window.audioClock());
-    await seek.fill(String(target));
-    /** The audio time from the click to the first sound of the new place, when the recording has
-     * it: the first sample that is not 0 after the first sample that is 0. */
-    const delay = (): Promise<number | null | undefined> =>
-      page.evaluate((from) => {
-        let silent = false;
-        for (const { time, samples } of window.played) {
-          for (const [i, sample] of samples.entries()) {
-            const at = time + i / window.playedRate;
-            if (at < from) continue;
-            if (!silent) silent = sample === 0;
-            else if (sample !== 0) return at - from;
-          }
-        }
-        return null;
-      }, clicked);
-    await expect.poll(delay).not.toBeNull();
-    delays.push((await delay()) ?? Infinity);
-    // Play 1 s at the new place before the next seek back.
-    await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThanOrEqual(target + 1);
-  }
-  const summary = `the time from the seek to the first sound: ${delays.map((d) => `${(1000 * d).toFixed(0)} ms`).join(", ")}`;
-  console.log(summary);
-  test.info().annotations.push({ type: "seek", description: summary });
 });

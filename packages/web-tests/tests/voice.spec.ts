@@ -89,10 +89,10 @@ function differencesOf(voiced: Float32Array, played: readonly number[]) {
 /** The headers that make a page cross-origin isolated: `loadVoice` then takes the voice with threads. */
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
-/** A page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text. */
-async function useVoice(page: Page, context: BrowserContext, headers: Readonly<Record<string, string>>): Promise<void> {
+/** The address of a page that loads the voice, on a server with `headers`, and the files that it asked for from the host. */
+async function voicePage(context: BrowserContext, headers: Readonly<Record<string, string>>) {
   const folder = dirname(fileURLToPath(import.meta.resolve("@beff/aula-voice")));
-  await using site = await siteServer(folder, (path, response) => {
+  const site = await siteServer(folder, (path, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
     if (path === "/") {
       for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
@@ -116,8 +116,30 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
       headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream" },
     });
   });
+  return { url: site.url, asked, [Symbol.asyncDispose]: () => site[Symbol.asyncDispose]() };
+}
+
+/** Waits until the page has the voice, and gives the number of its threads. */
+async function threadsOf(page: Page): Promise<number> {
+  await expect(page.getByRole("button")).toBeEnabled({ timeout: 10_000 });
+  const threads = await page.evaluate(() => (crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1));
+  expect(page.workers()).toHaveLength(threads);
+  return threads;
+}
+
+/** The speech of `text` in Node, with no threads. */
+async function inNode(text: string): Promise<Float32Array> {
+  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))([text], {});
+  return voiced;
+}
+
+const sha256 = (samples: Float32Array): string => createHash("sha256").update(samples).digest("hex");
+
+// A page loads the voice from an empty and from a full cache, speaks, stops, and gets the error of a text.
+test("a page speaks a text", async ({ page, context }) => {
+  await using site = await voicePage(context, {});
+  const { asked } = site;
   await page.addInitScript(recordSound);
-  const button = page.getByRole("button");
 
   // It stays open: WebKit drops the kept files of a private session when its last page closes. It keeps older files of the
   // voice, and a file that is no version of them.
@@ -133,11 +155,8 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   );
 
   await page.goto(site.url);
-  await expect(button).toBeEnabled({ timeout: 10_000 });
+  expect(await threadsOf(page)).toBe(1);
   expect(asked.toSorted()).toEqual(URLS.toSorted());
-  const threads = await page.evaluate(() => (crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1));
-  expect(threads > 1).toBe(headers === ISOLATION);
-  expect(page.workers()).toHaveLength(threads);
   const kept = await page.evaluate(async () => (await (await caches.open("aula-assets")).keys()).map(({ url }) => url));
   expect(kept.toSorted()).toEqual([...URLS, other].toSorted());
 
@@ -148,7 +167,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   expect(await ended(page, 1)).toBe("ended");
   // The element played each sample of the voice one time and in order: the samples of the voice in Node, in 16 bits. The last
   // ones come to the recorder after the end of the element.
-  const [voiced = new Float32Array()] = (await textVoice({ language: "en" }))(["Hello to all."], {});
+  const voiced = await inNode("Hello to all.");
   const differences = async () =>
     differencesOf(voiced, await page.evaluate(() => window.played.flatMap(({ samples }) => [...samples])));
   await expect.poll(differences, { timeout: 10_000 }).toEqual({ missing: 0, atStart: 0, atEnd: 0, wrong: 0 });
@@ -170,8 +189,7 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
   await page.waitForTimeout(500);
   expect(await time()).toBe(stopped);
 
-  // Each build of the voice has the samples of the one without threads, in Node.
-  expect(await soundOf(page, "Hello to all.")).toBe(createHash("sha256").update(voiced).digest("hex"));
+  expect(await soundOf(page, "Hello to all.")).toBe(sha256(voiced));
 
   await speak(page, "Write to __init__ now.");
   expect(await ended(page, 3)).toBe(
@@ -188,19 +206,23 @@ async function useVoice(page: Page, context: BrowserContext, headers: Readonly<R
 
   // The second visit downloads nothing. Its voice says nothing in the place of a part that is not clear.
   await page.goto(`${site.url}?unclear=silence`);
-  await expect(button).toBeEnabled({ timeout: 10_000 });
+  await expect(page.getByRole("button")).toBeEnabled({ timeout: 10_000 });
   expect(asked).toHaveLength(URLS.length);
   expect(await soundOf(page, "We meet on 3/4 at the bank.")).toBe(await soundOf(page, "We meet on, at the bank."));
   const nothing = await page.evaluate(async () => [...(await window.voice.audio("3/4.")).getChannelData(0)]);
   expect(nothing).toEqual(Array.from({ length: 0.65 * 48_000 }, () => 0));
   await speak(page, "3/4.");
   expect(await ended(page, 1)).toBe("ended");
-}
-
-test("a page speaks a text", async ({ page, context }) => {
-  await useVoice(page, context, {});
 });
 
-test("a page with cross-origin isolation speaks a text with threads", async ({ page, context }) => {
-  await useVoice(page, context, ISOLATION);
+test("a page with cross-origin isolation speaks a text with threads, with the same samples", async ({
+  page,
+  context,
+}) => {
+  await using site = await voicePage(context, ISOLATION);
+  await page.goto(site.url);
+  expect(await threadsOf(page)).toBeGreaterThan(1);
+  expect(await soundOf(page, "Hello to all.")).toBe(sha256(await inNode("Hello to all.")));
+  await speak(page, "Hello to all.");
+  expect(await ended(page, 1)).toBe("ended");
 });

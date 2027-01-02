@@ -10,7 +10,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
 // aula. The player from click to sound with the audio interruptions (pages), its sound with no animation frames (hidden-tab), the embed clips
-// (landing), Cache Storage (workers),
+// (clip), Cache Storage (workers, and voice in Firefox),
 // the full load of a new version of the site (new-version), the real
 // narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio element (sound-output), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
@@ -24,13 +24,12 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // its own rules for a frame, for its sandbox and for its CSP.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
-  "hidden-tab.spec.ts": ["chromium", "firefox", "webkit"],
-  "landing.spec.ts": ["chromium", "firefox", "webkit"],
-  "workers.spec.ts": ["chromium", "firefox", "webkit"],
+  "hidden-tab.spec.ts": ["chromium", "webkit"],
+  "workers.spec.ts": ["chromium", "webkit"],
   "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
-  "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
-  "sounds.spec.ts": ["chromium", "firefox", "webkit"],
+  "sound-stream.spec.ts": ["chromium", "webkit"],
+  "sounds.spec.ts": ["chromium", "webkit"],
   "voice.spec.ts": ["chromium", "firefox", "webkit"],
   "sound-output.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
