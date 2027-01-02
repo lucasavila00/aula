@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-voice",
-  "version": "0.64.0",
+  "version": "0.64.1",
   "description": "A voice that speaks a text in a web page, and the output that plays its sound.",
   "license": "MIT",
   "keywords": [
