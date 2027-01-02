@@ -145,6 +145,8 @@ type FileNamesOptions = {
 - A letter can have an accent, and a name can have digits.
 - The rule does not read `node_modules`, a name that starts with a dot, or a folder that has its own `aula.json`.
 
+In the message of your own rule, `count(words)` of `@beff/aula` writes a count (`1,000`), and `durationText(seconds, digits)` writes a length of time (`12.4 s`, or `4 min 12 s`).
+
 To write another rule of the project, use the hook `project`. Its argument has the type `ProjectFacts`, and `matchesGlob(pattern, path)` compares a path with a pattern:
 
 ```ts

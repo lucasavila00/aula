@@ -6,8 +6,8 @@
 
 The one form of what a program of aula says to a person or to an agent: a problem, the report of many problems, and each number
 in a message. A problem has the place, the severity, the code, what is wrong and the fix. A number is a count, a length of time,
-the size of a file or an amount of memory. Each program and each server of aula uses this form, so the same problem and the same
-number look the same at each place.
+the size of a file or an amount of memory. The programs and the servers of aula use this form, so that the same problem and the
+same number look the same at each place.
 
 ## What it refuses
 
@@ -27,9 +27,10 @@ number look the same at each place.
 | `report` | The text of a list of problems: each file and each fix one time, and a limit for each code if the caller wants one |
 | `count`, `plural` | A count, and a count with its word: `1,000 files` |
 | `duration_text` | A length of time: `12.4 s` or `1 h 2 min 3 s` |
-| `position_text` | The place of a line in a chapter: `64.5 s` |
-| `file_size`, `FileSize`, `FileSizeUnit` | The size of a file, rounded up: `2 KB`, `1.2 MB` or `84 MB`. 1 KB is 1,000 bytes. The pages of aula-cloud get the amount and the unit, and write them in the language |
-| `memory`, `Memory` | A measured amount of memory: `1.3 GB`. 1 GB is 1024³ bytes, as in the limit of a container |
+| `position_text` | A place in a video or in a chapter: `64.5 s` |
+| `file_size`, `FileSize`, `FileSizeUnit` | The size of a file, rounded up: `2 KB`, `1.2 MB` or `84 MB`. The pages of aula-cloud get the amount, its decimals and the unit, and write them in the language |
+| `memory`, `Memory` | An amount of memory: `1.3 GB` |
+| `KILOBYTE`, `MEGABYTE`, `GIGABYTE` | The bytes of each unit: a file has units of 1,000, and memory of 1024 |
 | `plain` | A text from the code of a project, safe for a terminal |
 | `causes` | A Rust error and its causes, in one line |
 

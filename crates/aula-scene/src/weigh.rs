@@ -5,8 +5,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
-use aula_diagnostic::Location;
-use aula_diagnostic::{file_size, plural};
+use aula_diagnostic::{Location, MEGABYTE, file_size, plural};
 use aula_mobject::limits::Breach;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
@@ -15,7 +14,7 @@ use crate::record::Recording;
 use crate::scene::{Segment, SegmentKind};
 
 /// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
-const SCENE_BYTES: usize = 1_000_000;
+const SCENE_BYTES: usize = MEGABYTE as usize;
 
 /// `bytes` with gzip: the form of a scene file.
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -41,6 +40,8 @@ pub fn gunzip(file: &[u8]) -> io::Result<Vec<u8>> {
 pub struct Weight {
     /// The bytes of the scene after gzip.
     pub bytes: usize,
+    /// The most that a scene can have, for a person: `1.0 MB`.
+    pub limit: String,
     /// The lines that show objects, the largest first.
     pub lines: Vec<LineWeight>,
 }
@@ -69,7 +70,7 @@ impl Weight {
         let head = format!(
             "this scene takes {} after gzip, and the limit is {}",
             file_size(self.bytes as u64),
-            file_size(SCENE_BYTES as u64)
+            self.limit
         );
         let line = self.lines.first();
         let breach = Breach {
@@ -188,6 +189,6 @@ impl Recording {
             .map(|(place, line)| line.weight(self.places[place as usize].clone()))
             .collect();
         lines.sort_by_key(|l| std::cmp::Reverse(l.bytes));
-        Weight { bytes, lines }
+        Weight { bytes, limit: file_size(SCENE_BYTES as u64).to_string(), lines }
     }
 }

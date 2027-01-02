@@ -48,8 +48,17 @@ export class CallbackError extends Error {
 const rangeOf = (first: Error | null | undefined): RangeError | null | undefined =>
   [first, first?.cause].find((error) => error instanceof RangeError);
 
-/** The diagnostic of the error `first`, which stopped an engine that holds `bytes` of memory, after `panic`. */
-function stopDiagnostic(first: Error, bytes: number, panic: string | null | undefined): Diagnostic {
+/** The most bytes of a wasm32 memory. */
+const MOST_MEMORY = 2 ** 32;
+
+/** The diagnostic of the error `first`, which stopped an engine that holds `bytes` of memory, after `panic`. `memoryText` writes
+ * an amount of memory. */
+function stopDiagnostic(
+  first: Error,
+  bytes: number,
+  panic: string | null | undefined,
+  memoryText: (bytes: number) => string,
+): Diagnostic {
   const range = rangeOf(first);
   if (range != null) {
     // The same error as a function of the chapter that calls itself with no call of the engine.
@@ -66,7 +75,7 @@ function stopDiagnostic(first: Error, bytes: number, panic: string | null | unde
   if (first.message.includes("unreachable")) {
     return diagnostic(
       "limit-memory",
-      `the engine needs more memory than it can have: it holds ${(Math.floor((bytes / 2 ** 30) * 10) / 10).toFixed(1)} GB, and the limit is 4 GB`,
+      `the engine needs more memory than it can have: it holds ${memoryText(bytes)}, and the limit is ${memoryText(MOST_MEMORY)}`,
       "make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters",
     );
   }
@@ -81,13 +90,20 @@ export class EngineStop {
   readonly #host: Pick<EngineHost, "takePanic">;
   readonly #bytes: () => number;
   readonly #end: () => void;
+  readonly #memoryText: (bytes: number) => string;
 
   /** `host` is the host of the instance, `bytes` gives the memory that it holds, and `end` ends it: it then frees no
-   * handle. */
-  constructor(host: Pick<EngineHost, "takePanic">, bytes: () => number, end: () => void) {
+   * handle. `memoryText` is that of an engine that runs. */
+  constructor(
+    host: Pick<EngineHost, "takePanic">,
+    bytes: () => number,
+    end: () => void,
+    memoryText: (bytes: number) => string,
+  ) {
     this.#host = host;
     this.#bytes = bytes;
     this.#end = end;
+    this.#memoryText = memoryText;
   }
 
   /** What stopped the engine, when something did. */
@@ -95,7 +111,7 @@ export class EngineStop {
     if (this.#first == null) return undefined;
     // Made at the first read: when the call stack was full, there was no room for it before. Its stack has the
     // line of the call.
-    this.#error ??= new AulaError(stopDiagnostic(this.#first, this.#bytes(), this.#host.takePanic()));
+    this.#error ??= new AulaError(stopDiagnostic(this.#first, this.#bytes(), this.#host.takePanic(), this.#memoryText));
     return this.#error;
   }
 

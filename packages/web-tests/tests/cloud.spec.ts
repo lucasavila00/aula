@@ -2834,7 +2834,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "the tab Issues has the open and the closed issues, and a row opens the video at its sentence",
     async () => {
       await page.goto(`${ORG}/projects/finance`);
-      await page.getByRole("tab", { name: "Issues", exact: true }).click();
+      await page.getByRole("tab", { name: "Issues, 0 open" }).click();
       await expect(page.getByText("No open issue", { exact: true })).toBeVisible();
       await page.getByRole("tab", { name: "Closed 1" }).click();
       const issues = page.getByRole("region", { name: "Issues", exact: true });
@@ -2842,7 +2842,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(issues).toContainText("The next chapter says it.");
       await expect(page).toHaveURL(`${ORG}/projects/finance/issues?view=closed`);
       await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
-      await page.getByRole("tab", { name: "Open", exact: true }).click();
+      await page.getByRole("tab", { name: "Open 0" }).click();
       await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
       // The home page has the same number, and its link opens the tab.
       await page.goto(ORG);
@@ -2993,7 +2993,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     // The two ways, and the rule of the agent.
     await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
-    for (const fact of ["With 8 GB of memory or more", "make_narration_url", "can make 4K"])
+    for (const fact of ["With 7 GB of memory or more", "make_narration_url", "can make 4K"])
       await expect(download).toContainText(fact);
     await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");
@@ -3397,7 +3397,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
         const publish = page.getByRole("button", { name: PUBLISH });
         await expect(publish).toBeEnabled();
-        await page.getByRole("tab", { name: "Comments", exact: true }).click();
+        await page.getByRole("tab", { name: "Comments, 0 open" }).click();
         await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
         const started = page.getByRole("dialog", { name: "Comment on the draft" });
         await page.getByRole("button", { name: "New comment" }).click();

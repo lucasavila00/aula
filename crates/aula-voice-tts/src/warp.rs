@@ -20,6 +20,7 @@
 
 use crate::EngineError;
 use crate::fft::Plan;
+use aula_diagnostic::count;
 
 /// Samples a second of both sounds.
 pub const WARP_RATE: u32 = 24_000;
@@ -229,12 +230,14 @@ pub fn warp(
     }
     if let Some(mark) = marks.iter().find(|&&m| m as usize > rlen) {
         return Err(EngineError::new(format!(
-            "the mark {mark} is past the end of the reference ({rlen} samples)"
+            "the mark {mark} is past the end of the reference ({} samples)",
+            count(rlen)
         )));
     }
     if first as usize > tlen {
         return Err(EngineError::new(format!(
-            "the place {first} of the first mark is past the end of the target ({tlen} samples)"
+            "the place {first} of the first mark is past the end of the target ({} samples)",
+            count(tlen)
         )));
     }
     let plan = Plan::new(FFT);

@@ -78,7 +78,10 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
         return Err("the sentence has no sound".into());
     };
     let count = *count as usize;
-    let short = || format!("a sentence of {count} tokens has only {} numbers", call.len());
+    let short = || {
+        let (tokens, numbers) = (aula_diagnostic::count(count), aula_diagnostic::count(call.len()));
+        format!("a sentence of {tokens} tokens has only {numbers} numbers")
+    };
     let (tokens, text) = call.split_at_checked(3 * count).ok_or_else(short)?;
     let (ids, rest) = tokens.split_at(count);
     let (frames, words) = rest.split_at(count);

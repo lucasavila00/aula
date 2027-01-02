@@ -152,7 +152,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--ignore-memory",
         value: None,
         choices: &[],
-        about: "export at --resolution 2160 with less than 8 GB of memory: it can be very slow, or fail (default: an error)",
+        about: "export at --resolution 2160 with less memory than it needs: it can be very slow, or fail (default: an error)",
     },
     OptionRow {
         name: "--base",

@@ -28,6 +28,7 @@ use crate::config::{self, Parts, Settings};
 use crate::flow;
 use crate::meaning::{self, Table, Vocabulary};
 use crate::rate::SampleRate;
+use aula_diagnostic::count;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
 use aula_kernels::transformer::Shape;
@@ -169,8 +170,9 @@ impl Weights {
         let length = u32::from_le_bytes([length[0], length[1], length[2], length[3]]) as usize;
         let text = file.get(8..8 + length).ok_or_else(|| {
             bad(format!(
-                "the header length is {length} bytes, but the file is truncated after {} bytes",
-                file.len()
+                "the header length is {} bytes, but the file is truncated after {} bytes",
+                count(length),
+                count(file.len())
             ))
         })?;
         let header: Value = serde_json::from_slice(text)
@@ -180,23 +182,24 @@ impl Weights {
             other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
         }
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
-        let count = |key: &str, limit: usize| -> Result<usize, EngineError> {
+        let number = |key: &str, limit: usize| -> Result<usize, EngineError> {
             match config.get(key).and_then(safetensors::count) {
                 Some(n) if (1..=limit).contains(&n) => Ok(n),
-                _ => {
-                    Err(bad(format!("the config's {key} must be a whole number from 1 to {limit}")))
-                }
+                _ => Err(bad(format!(
+                    "the config's {key} must be a whole number from 1 to {}",
+                    count(limit)
+                ))),
             }
         };
-        let vocab = count("vocab", MAX_VOCAB)?;
-        let voices = count("voices", MAX_VOICES)?;
-        let channels = count("channels", 1 << 16)?;
+        let vocab = number("vocab", MAX_VOCAB)?;
+        let voices = number("voices", MAX_VOICES)?;
+        let channels = number("channels", 1 << 16)?;
         if channels != CHANNELS {
             return Err(bad(format!(
                 "the config's channels is {channels}; the engine needs {CHANNELS}"
             )));
         }
-        let head_blocks = count("head_blocks", MAX_HEAD_BLOCKS)?;
+        let head_blocks = number("head_blocks", MAX_HEAD_BLOCKS)?;
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
@@ -264,7 +267,7 @@ impl Weights {
             let bytes = file.get(at..at + size).ok_or_else(|| {
                 bad(format!(
                     "the file is truncated in the tensor \"{name}\" ({} bytes)",
-                    file.len()
+                    count(file.len())
                 ))
             })?;
             let values = decode(dtype, bytes, channels)?;
@@ -276,8 +279,9 @@ impl Weights {
         }
         if at != file.len() {
             return Err(bad(format!(
-                "the size is {} bytes; the header gives {at} bytes",
-                file.len()
+                "the size is {} bytes; the header gives {} bytes",
+                count(file.len()),
+                count(at)
             )));
         }
         Ok(Weights { vocab, head_blocks, settings, vocabulary, list: expected, tensors })

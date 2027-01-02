@@ -141,7 +141,7 @@ fn a_file_that_has_too_many_pixels() {
     let mut png = example("photo.png");
     png[16..20].copy_from_slice(&be32(8000));
     png[20..24].copy_from_slice(&be32(8000));
-    assert_eq!(problem(&png), "is 8000×8000 pixels, and the limit is 36 million");
+    assert_eq!(problem(&png), "is 8,000×8,000 pixels, and the limit is 36,000,000");
 }
 
 #[test]

@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use std::{env, fs};
 
 use aula_cloud_rules::git::CommitId;
+use aula_diagnostic::{MEGABYTE, file_size};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::http::FileLimit;
@@ -178,8 +179,9 @@ fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::
     }
     let FileLimit { megabytes, place } = limit;
     if let Some(path) = large_file(&git, new, megabytes.get())? {
+        let most = file_size(u64::from(megabytes.get()) * MEGABYTE);
         return Ok(Verdict::Refused(format!(
-            "`{path}` has more than {megabytes} MB: make it smaller, and take it out of each commit of this push. {place}"
+            "`{path}` has more than {most}: make it smaller, and take it out of each commit of this push. {place}"
         )));
     }
     Ok(Verdict::Accepted { draft: draft.to_owned(), commit: new.clone() })
@@ -193,7 +195,7 @@ fn large_file(git: &Git<'_>, new: &CommitId, most: u32) -> io::Result<Option<Str
         git.run(&args.concat(), "")
     };
     // The filter leaves out each file of this size or more, and git prints its id after a `~`.
-    let filter = format!("--filter=blob:limit={}", u64::from(most) * 1_000_000 + 1);
+    let filter = format!("--filter=blob:limit={}", u64::from(most) * MEGABYTE + 1);
     let listed = list(&[&filter, "--filter-print-omitted"])?;
     let Some(id) = listed.lines().find_map(|line| line.strip_prefix('~')) else {
         return Ok(None);

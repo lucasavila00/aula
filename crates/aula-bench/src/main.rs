@@ -93,8 +93,8 @@ fn main() {
     row(&format!("draw {} frames at 1280×720 (after frame 0)", drawn.len()), draw_time, draw_used);
     let per = |t: Duration, n: usize| t.as_secs_f64() * 1000.0 / n.max(1) as f64;
     println!(
-        "\nScene: {:.2} MiB. Sample: {:.3} ms a frame. Draw: {:.2} ms a frame.",
-        scene.len() as f64 / 1048576.0,
+        "\nScene: {}. Sample: {:.3} ms a frame. Draw: {:.2} ms a frame.",
+        aula_diagnostic::file_size(scene.len() as u64),
         per(sample_time, frames as usize - 1),
         per(draw_time, drawn.len())
     );

@@ -837,7 +837,7 @@ impl GuestMobjectHandle for MobjectRes {
             crate::convert::err_code(
                 format!(
                     "{l}: points must be one point or four points for each curve (a multiple of 4); got {}",
-                    ps.len()
+                    aula_diagnostic::count(ps.len())
                 ),
                 Some(
                     "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",

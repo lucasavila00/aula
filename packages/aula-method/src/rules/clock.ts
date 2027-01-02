@@ -1,7 +1,7 @@
 // The rules of the narrator's clock (RULES.md, Scripts): each reads the seconds of the moves and
 // of the speech of a chapter, on the clock of `aula check`, `timeline`, `preview` and `export`.
 
-import type { Rule } from "@beff/aula";
+import { count, durationText, type Rule } from "@beff/aula";
 
 /** `slow-move`: a move that runs `factor` times its length in Manim, or more. A move whose
  * plays are all at the floor of half a second is not the choice of the move. */
@@ -13,7 +13,7 @@ export const slowMove: Rule<{ factor: number }> = {
       const { seconds, manim } = move;
       if (move.atFloor || manim <= 0 || seconds < factor * manim) return;
       report({
-        message: `this move runs ${seconds.toFixed(1)} s, ${(seconds / manim).toFixed(1)} times its ${manim.toFixed(1)} s in Manim: it moves slowly`,
+        message: `this move runs ${durationText(seconds, 1)}, ${(seconds / manim).toFixed(1)} times its ${durationText(manim, 1)} in Manim: it moves slowly`,
         hint: "give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, write its run times in Manim, as { runTime: 3 }",
       });
     },
@@ -28,7 +28,7 @@ export const narrationWaits: Rule<{ seconds: number }> = {
     timedMove(move, report) {
       if (move.narrationWaits < seconds) return;
       report({
-        message: `the narration waits ${move.narrationWaits.toFixed(1)} s for this move`,
+        message: `the narration waits ${durationText(move.narrationWaits, 1)} for this move`,
         hint: "give its say more words, or give the move fewer parts or a smaller share",
       });
     },
@@ -47,9 +47,9 @@ export const longParagraph: Rule<{ maxWords: number }> = {
         const words = p.spokenWords;
         if (words == null || words <= maxWords) return;
         report({
-          message: `this paragraph speaks ${String(words)} words (${p.seconds.toFixed(0)} s) with no pause`,
+          message: `this paragraph speaks ${count(words)} words (${durationText(p.seconds, 0)}) with no pause`,
           at: chapter.paragraphs[i]?.place,
-          hint: `split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most ${String(maxWords)} words`,
+          hint: `split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most ${count(maxWords)} words`,
         });
       });
     },
@@ -73,12 +73,12 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
           .filter((k) => p.moves.some((m) => m.say === k) || p.embeds.some((e) => e.say === k));
         pictures.forEach((from, n) => {
           const until = (pictures[n + 1] ?? p.says.length) - 1;
-          const count = until - from + 1;
-          if (count < 2) return;
+          const lines = until - from + 1;
+          if (lines < 2) return;
           const seconds = (timed.says[until + 1] ?? 0) - (timed.says[from] ?? 0);
           if (seconds > options.seconds)
             report({
-              message: `this picture holds for ${seconds.toFixed(0)} s of speech across ${String(count)} spoken lines`,
+              message: `this picture holds for ${durationText(seconds, 0)} of speech across ${count(lines)} spoken lines`,
               at: p.says[until]?.place,
               hint: "add a show for a later spoken line, or shorten the words on this still picture",
             });
@@ -89,16 +89,18 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
 };
 
 /** `heavy-object`: the objects that one line shows take more than `maxBytes` bytes of the scene
- * after gzip. The limit of a chapter is 1 MB (`limit-scene`). */
+ * after gzip. A chapter has a limit too (`limit-scene`). */
 export const heavyObject: Rule<{ maxBytes: number }> = {
   summary: "The objects that one line shows take more bytes of the scene, after gzip, than the maximum.",
   options: { maxBytes: 250_000 },
   create: ({ maxBytes }) => ({
     timedChapter(chapter, report) {
-      for (const line of chapter.scene?.lines ?? []) {
+      const scene = chapter.scene;
+      if (scene == null) return;
+      for (const line of scene.lines) {
         if (line.bytes <= maxBytes) continue;
         report({
-          message: `the objects of this line take ${line.size} of the scene after gzip, and a chapter can have 1 MB: ${line.cause}`,
+          message: `the objects of this line take ${line.size} of the scene after gzip, and a chapter can have ${scene.limit}: ${line.cause}`,
           at: line.place,
           hint: line.fix,
         });
@@ -120,8 +122,8 @@ export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
       const rate = pace.wordsAMinute;
       if (Math.round(rate) <= maxWordsAMinute) return;
       report({
-        message: `this chapter speaks ${rate.toFixed(0)} words a minute (${String(pace.words)} words in ${pace.seconds.toFixed(0)} s)`,
-        hint: `cut words, not pauses: remove words, or split a long paragraph; at most ${String(maxWordsAMinute)} words a minute`,
+        message: `this chapter speaks ${count(Math.round(rate))} words a minute (${count(pace.words)} words in ${durationText(pace.seconds, 0)})`,
+        hint: `cut words, not pauses: remove words, or split a long paragraph; at most ${count(maxWordsAMinute)} words a minute`,
       });
     },
   }),

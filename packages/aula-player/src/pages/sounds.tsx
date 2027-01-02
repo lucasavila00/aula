@@ -2,7 +2,7 @@
 // words and a button that plays it. One sound plays at a time, and none before the person asks for it.
 import { Button, LayerCard } from "@cloudflare/kumo";
 import type { SoundFile, SoundList } from "aula-contract";
-import { clockOf } from "aula-ui/clock";
+import { durationText } from "aula-ui/numbers";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { useState } from "react";
@@ -44,7 +44,7 @@ function Sound({
         <p className="m-0 text-pretty wrap-anywhere">{text}</p>
         <p className="m-0 flex flex-wrap gap-x-3 text-sm wrap-anywhere text-kumo-subtle">
           {from == null ? null : <span>{from}</span>}
-          <span>{clockOf(Math.max(1, Math.round(seconds)))}</span>
+          <span>{durationText(seconds * 1000, { language: "en" })}</span>
           <a className="text-accent" href={urlOf(file)}>
             {file}
           </a>

@@ -1470,9 +1470,9 @@ interface engine {
 
   /// The bytes of a scene, and the files of its pictures: the scene has only their names.
   record scene-file { bytes: list<u8>, pictures: list<scene-picture> }
-  /// The size of a scene: its `bytes` after gzip, and what each line of the chapter puts in it (the
+  /// The size of a scene: its `bytes` after gzip, the most that a scene can have for a person (`limit`), and what each line of the chapter puts in it (the
   /// largest first).
-  record scene-weight { bytes: u32, lines: list<line-weight> }
+  record scene-weight { bytes: u32, limit: string, lines: list<line-weight> }
   /// What the objects that one line of the chapter shows put in the scene: the line of the call
   /// that first showed them (`place`), their `bytes` after gzip and the same for a
   /// person (`size`), what takes the most of these
@@ -1526,6 +1526,12 @@ interface engine {
   /// True when `path` matches the glob pattern `pattern`: `*` is any text in one name, `**` is any
   /// folders, `?` is one character, `[a-z]` is one character of a set, and `{a,b}` is one of its parts.
   matches-glob: func(pattern: string, path: string) -> bool;
+  /// A count for a person: `1,000`.
+  count-text: func(number: u32) -> string;
+  /// A length of time for a person: `12.4 s` with `digits` digits after the point. From a minute, in whole seconds: `4 min 12 s`.
+  duration-text: func(seconds: f64, digits: u32) -> string;
+  /// An amount of memory that is there, for a person: `3.9 GB`.
+  memory-text: func(bytes: f64) -> string;
 }
 
 world aula {

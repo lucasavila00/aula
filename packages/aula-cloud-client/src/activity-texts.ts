@@ -8,7 +8,8 @@ import type {
   ActivityRow,
   AgentSetup,
   DownloadOutcome,
-  InstallAction,
+  FileSize,
+  InstallActivityRow,
   Makes,
   OnTask,
   SettingValue,
@@ -123,13 +124,13 @@ export function saidOf(
   return said(text, { name: action.name }, null);
 }
 
-/** The value of a setting. An amount is not rounded to cents: each change shows. */
-function settingText(strings: CloudStrings, setting: SettingValue): string {
+/** The value of a setting, whose `size` the server gives when it is in megabytes. An amount is not rounded to cents: each change shows. */
+function settingText(strings: CloudStrings, setting: SettingValue, size: FileSize | null | undefined): string {
   switch (setting.kind) {
     case "count":
       return countText(setting.value, strings);
     case "megabytes":
-      return `${countText(setting.value, strings)} MB`;
+      return size == null ? "" : fileSizeText(size, strings);
     case "dollars":
       return `$${String(setting.value)}`;
     case "switch":
@@ -143,13 +144,19 @@ export const setupsText = ({ panel }: Pick<CloudStrings, "panel">, setups: reado
   setups.map((setup) => SETUPS[setup].name).reduce((first, second) => fill(panel.setupsInOrder, { first, second }));
 
 /** What the install admin did. */
-export function saidOfAdmin(strings: CloudStrings, action: InstallAction): Said {
+export function saidOfAdmin(
+  strings: CloudStrings,
+  { action, wasSize, becameSize }: Pick<InstallActivityRow, "action" | "wasSize" | "becameSize">,
+): Said {
   const { did, firstOwner } = strings.activity;
   const { settings, noneOfOrgs } = strings.panel;
   const text = did[action.kind];
   switch (action.kind) {
     case "settingChanged": {
-      const [was, became] = [settingText(strings, action.was), settingText(strings, action.became)];
+      const [was, became] = [
+        settingText(strings, action.was, wasSize),
+        settingText(strings, action.became, becameSize),
+      ];
       return said(text, { setting: settings[action.setting], was, became }, null);
     }
     case "ownerChanged": {

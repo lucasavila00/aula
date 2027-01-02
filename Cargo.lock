@@ -209,6 +209,7 @@ dependencies = [
 name = "aula-browser-voice"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-script",
  "aula-sound",
  "aula-timing",
@@ -230,6 +231,7 @@ dependencies = [
 name = "aula-cdn"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "cached-dag",
  "sha2 0.10.9",
  "tokio",
@@ -329,6 +331,7 @@ version = "0.1.0"
 dependencies = [
  "async-compression",
  "aula-cloud-rules",
+ "aula-diagnostic",
  "axum",
  "futures-util",
  "gix",
@@ -469,6 +472,7 @@ dependencies = [
 name = "aula-kernels"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "libm",
  "rayon",
  "serde_json",
@@ -581,6 +585,7 @@ version = "0.1.0"
 dependencies = [
  "aula-caption",
  "aula-contract",
+ "aula-diagnostic",
  "aula-mobject",
  "aula-scene",
  "aula-sound",
@@ -640,6 +645,7 @@ version = "0.1.0"
 dependencies = [
  "aula-cdn",
  "aula-contract",
+ "aula-diagnostic",
  "aula-kernels",
  "aula-media",
  "aula-timing",
@@ -713,6 +719,7 @@ dependencies = [
 name = "aula-voice-tts"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-kernels",
  "libm",
  "serde_json",

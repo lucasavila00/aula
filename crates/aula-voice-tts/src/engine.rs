@@ -13,6 +13,7 @@ use crate::config::{G2p, Settings};
 use crate::model::{Model, Scratch};
 use crate::rate::SampleRate;
 use crate::weights::Weights;
+use aula_diagnostic::count;
 
 /// The most tokens in one call.
 const MAX_TOKENS: usize = 10_000;
@@ -147,22 +148,24 @@ impl Engine {
         }
         if ids.len() > MAX_TOKENS {
             return Err(EngineError::new(format!(
-                "too many tokens: {}; the limit is {MAX_TOKENS}",
-                ids.len()
+                "too many tokens: {}; the limit is {}",
+                count(ids.len()),
+                count(MAX_TOKENS)
             )));
         }
         let vocab = self.voice.model.vocab;
         if let Some((i, id)) = ids.iter().enumerate().find(|&(_, &id)| id as usize >= vocab) {
             return Err(EngineError::new(format!(
-                "token id {id} (at {i}) is out of range: the ids are below {vocab}"
+                "token id {id} (at {i}) is out of range: the ids are below {}",
+                count(vocab)
             )));
         }
         if let Some(d) = o.durations {
             if d.len() != ids.len() {
                 return Err(EngineError::new(format!(
                     "{} durations for {} tokens",
-                    d.len(),
-                    ids.len()
+                    count(d.len()),
+                    count(ids.len())
                 )));
             }
             frame_count(d)?;
@@ -170,8 +173,8 @@ impl Engine {
         if self.voice.model.knows_words() && o.words.len() != ids.len() {
             return Err(EngineError::new(format!(
                 "the voice needs the word of each token: {} words for {} tokens",
-                o.words.len(),
-                ids.len()
+                count(o.words.len()),
+                count(ids.len())
             )));
         }
         Ok(())
@@ -254,7 +257,9 @@ fn frame_count(durations: &[u32]) -> Result<usize, EngineError> {
     let total = durations.iter().map(|&d| d as u64).sum::<u64>();
     if total > MAX_FRAMES as u64 {
         return Err(EngineError::new(format!(
-            "too many frames: {total}; the limit is {MAX_FRAMES}"
+            "too many frames: {}; the limit is {}",
+            count(total),
+            count(MAX_FRAMES)
         )));
     }
     Ok(total as usize)

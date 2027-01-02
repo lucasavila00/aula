@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
 fearless_simd = "1.3"
@@ -17,7 +18,6 @@ i_overlay = { version = "9.2", default-features = false }
 vello_cpu = { version = "0.5", default-features = false, features = ["std", "png", "u8_pipeline"] }
 
 [dev-dependencies]
-aula-diagnostic.workspace = true
 aula-mobject = { path = "../aula-mobject", features = ["test-support"] }
 aula-stage.workspace = true
 aula-timing.workspace = true

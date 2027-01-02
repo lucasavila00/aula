@@ -143,6 +143,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use aula_diagnostic::count;
 use aula_kernels::{Biquad, Filter, decibels};
 
 use crate::loudness::{Levels, bands, loudness, mean_decibels};
@@ -392,10 +393,10 @@ fn stem_samples(track: &str, wav: &[u8]) -> Result<Vec<i16>, String> {
         return Err("not mono".into());
     }
     if rate != STEM_RATE {
-        return Err(format!("not {STEM_RATE} samples a second"));
+        return Err(format!("not {} samples a second", count(STEM_RATE)));
     }
     if samples.len() != track.loop_samples as usize {
-        return Err(format!("{} samples, not {}", samples.len(), track.loop_samples));
+        return Err(format!("{} samples, not {}", count(samples.len()), count(track.loop_samples)));
     }
     Ok(samples)
 }

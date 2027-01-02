@@ -96,6 +96,8 @@ import type { Capabilities } from "@beff/diy";
 import { placeOfSound } from "@beff/aula-voice/prepared";
 import type { Paragraph } from "aula-contract";
 import { type Behind, type CaptionBlock, captionAt } from "aula-engine";
+import { clockOf } from "aula-ui/clock";
+import { durationText } from "aula-ui/numbers";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -606,8 +608,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       at,
     );
     if (ready >= Math.min(at + BUFFER * speed, current.duration)) return;
+    const length = (seconds: number): string => durationText(seconds * 1000, { language: "en" });
     throw new Error(
-      `the paint worker stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER * speed)} s: it would wait with no end`,
+      `the paint worker stopped with ${length(ready - at)} ready after its place (${clockOf(at)} of ${clockOf(current.duration)}), and the player waits for ${length(BUFFER * speed)}: it would wait with no end`,
     );
   };
 

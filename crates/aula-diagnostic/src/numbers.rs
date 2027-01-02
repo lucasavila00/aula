@@ -1,15 +1,21 @@
-//! The text of each kind of number for a person: a count, a length of time, the size of a file and an amount of memory. No other
-//! place in Rust writes such a text. `packages/aula-ui/src/numbers.ts` has the same forms for the web pages, with the separators of
-//! the language. The tests of the two have the same numbers and texts.
+//! The text of each kind of number for a person: a count, a length of time, a place in a chapter, the size of a file and an amount of
+//! memory. `packages/aula-ui/src/numbers.ts` writes a count, a length of time and the size of a file for the web pages, with the
+//! separators of the language.
 //!
 //! The size of a file is decimal: 1 MB is 1,000,000 bytes, as in the file manager of a computer and on the page of a download. Memory is
-//! binary: 1 GB is 1024³ bytes, as in the limit of a container and in the setting `limits.maxMemoryGigabytes`. So a limit of memory has
-//! the number that the person wrote.
+//! binary: 1 GB is 1024³ bytes, as in the limit of a container and in the setting `limits.maxMemoryGigabytes`.
 
 use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
 use ts_rs::TS;
+
+/// One kilobyte of a file, in bytes.
+pub const KILOBYTE: u64 = 1000;
+/// One megabyte of a file, in bytes.
+pub const MEGABYTE: u64 = 1000 * KILOBYTE;
+/// One gigabyte of memory, in bytes.
+pub const GIGABYTE: u64 = 1 << 30;
 
 /// The whole number `number`, with a comma between the groups of three digits: `1,000`.
 #[must_use]
@@ -31,14 +37,20 @@ pub fn plural(number: usize, one: &str, many: &str) -> String {
     format!("{} {}", count(number), if number == 1 { one } else { many })
 }
 
+/// `number` with `digits` digits after the point. A half goes up, as `Math.round` of the web pages.
+fn half_up(number: f64, digits: usize) -> f64 {
+    let scale = 10_f64.powi(digits as i32);
+    (number * scale).round() / scale
+}
+
 /// A length of time: `12.4 s` with `digits` digits after the point. From a minute, it is in whole seconds: `4 min 12 s` or
 /// `1 h 2 min 3 s`.
 #[must_use]
 pub fn duration_text(seconds: f64, digits: usize) -> String {
-    let short = format!("{seconds:.digits$}");
+    let short = half_up(seconds, digits);
     // 59.96 is `60.0` with one digit: that is a minute.
-    if short.parse::<f64>().is_ok_and(|shown| shown < 60.0) {
-        return format!("{short} s");
+    if short < 60.0 {
+        return format!("{short:.digits$} s");
     }
     let whole = seconds.round() as u64;
     let (hours, minutes, seconds) = (whole / 3600, whole / 60 % 60, whole % 60);
@@ -48,11 +60,11 @@ pub fn duration_text(seconds: f64, digits: usize) -> String {
     format!("{} h {minutes} min {seconds} s", count(hours))
 }
 
-/// The place of a word or of a line in a chapter: `64.5 s`. It is not a length of time: an author writes it in the code of the chapter,
-/// which has seconds, and two lines can have less than a second between them.
+/// A place in a video or in a chapter, in seconds from its start: `64.5 s`. It is not a length of time: the code of a chapter has
+/// seconds, and two places can have less than a second between them.
 #[must_use]
 pub fn position_text(seconds: f64) -> String {
-    format!("{seconds:.1} s")
+    format!("{:.1} s", half_up(seconds, 1))
 }
 
 /// The unit of the size of a file.
@@ -70,8 +82,10 @@ pub enum FileSizeUnit {
 /// fields, and write them in the language.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
 pub struct FileSize {
-    /// How many of the unit. It has one decimal below 10 MB, and is whole in the other sizes.
+    /// How many of the unit.
     pub amount: f64,
+    /// How many digits `amount` has after the point: 1 from 1 MB to below 10 MB, else 0.
+    pub decimals: u8,
     /// The unit of `amount`.
     pub unit: FileSizeUnit,
 }
@@ -79,23 +93,28 @@ pub struct FileSize {
 /// The size of a file of `bytes` bytes. It is always rounded up, so a file over a limit never has the number of the limit.
 #[must_use]
 pub fn file_size(bytes: u64) -> FileSize {
+    let round = |step: u64| bytes.div_ceil(step) as f64;
     // One byte more is `1.0 MB`, not `1,000 KB`.
-    if bytes <= 999_000 {
-        return FileSize { amount: bytes.div_ceil(1000) as f64, unit: FileSizeUnit::Kilobytes };
+    if bytes <= 999 * KILOBYTE {
+        return FileSize { amount: round(KILOBYTE), decimals: 0, unit: FileSizeUnit::Kilobytes };
     }
-    let tenths = bytes.div_ceil(100_000);
-    let amount = if tenths < 100 { tenths as f64 / 10.0 } else { bytes.div_ceil(1_000_000) as f64 };
-    FileSize { amount, unit: FileSizeUnit::Megabytes }
+    let tenths = round(MEGABYTE / 10);
+    if tenths < 100.0 {
+        return FileSize { amount: tenths / 10.0, decimals: 1, unit: FileSizeUnit::Megabytes };
+    }
+    FileSize { amount: round(MEGABYTE), decimals: 0, unit: FileSizeUnit::Megabytes }
 }
 
 impl Display for FileSize {
     fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
-        let Self { amount, unit } = *self;
-        match unit {
-            FileSizeUnit::Kilobytes => write!(text, "{} KB", count(amount as u64)),
-            FileSizeUnit::Megabytes if amount < 10.0 => write!(text, "{amount:.1} MB"),
-            FileSizeUnit::Megabytes => write!(text, "{} MB", count(amount as u64)),
-        }
+        let Self { amount, decimals, unit } = *self;
+        let shown = format!("{amount:.*}", usize::from(decimals));
+        let (whole, rest) = shown.split_at(shown.find('.').unwrap_or(shown.len()));
+        let unit = match unit {
+            FileSizeUnit::Kilobytes => "KB",
+            FileSizeUnit::Megabytes => "MB",
+        };
+        write!(text, "{}{rest} {unit}", count(whole))
     }
 }
 
@@ -108,14 +127,13 @@ pub enum Memory {
     Needs,
 }
 
-/// A measured amount of memory: `1.3 GB`. The value of a setting is not measured: write it as the person wrote it.
+/// An amount of memory, measured or from a setting: `1.3 GB`. It always has one decimal.
 #[must_use]
 pub fn memory(bytes: u64, what: Memory) -> String {
-    const GIGABYTE: u128 = 1 << 30;
-    let tenths = u128::from(bytes) * 10;
+    let (tenths, gigabyte) = (u128::from(bytes) * 10, u128::from(GIGABYTE));
     let tenths = match what {
-        Memory::Has => tenths / GIGABYTE,
-        Memory::Needs => tenths.div_ceil(GIGABYTE),
+        Memory::Has => tenths / gigabyte,
+        Memory::Needs => tenths.div_ceil(gigabyte),
     };
     format!("{}.{} GB", count(tenths / 10), tenths % 10)
 }
@@ -137,9 +155,12 @@ mod tests {
             ["12.4 s", "45 s", "1 min 0 s", "2 min 0 s", "4 min 12 s", "1 h 2 min 3 s"]
         );
 
-        let of_pages = [0.4, 45.0, 59.6, 64.0, 3723.0].map(|seconds| duration_text(seconds, 0));
-        assert_eq!(of_pages, ["0 s", "45 s", "1 min 0 s", "1 min 4 s", "1 h 2 min 3 s"]);
-        assert_eq!(position_text(64.46), "64.5 s");
+        let of_pages = [0.0, 0.4, 0.5, 2.5, 45.0, 59.5, 64.0, 3723.0];
+        assert_eq!(
+            of_pages.map(|seconds| duration_text(seconds, 0)),
+            ["0 s", "0 s", "1 s", "3 s", "45 s", "1 min 0 s", "1 min 4 s", "1 h 2 min 3 s"]
+        );
+        assert_eq!([0.0, 0.25, 64.46].map(position_text), ["0.0 s", "0.3 s", "64.5 s"]);
 
         let sizes = [
             (0, "0 KB"),
@@ -160,7 +181,7 @@ mod tests {
         }
 
         for (bytes, has, needs) in
-            [(4 << 30, "4.0 GB", "4.0 GB"), ((4 << 30) + 1, "4.0 GB", "4.1 GB")]
+            [(4 * GIGABYTE, "4.0 GB", "4.0 GB"), (4 * GIGABYTE + 1, "4.0 GB", "4.1 GB")]
         {
             assert_eq!([memory(bytes, Memory::Has), memory(bytes, Memory::Needs)], [has, needs]);
         }

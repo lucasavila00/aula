@@ -13,6 +13,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
+aula-diagnostic.workspace = true
 # musl's sin and cos, of f32 and f64 (the workspace already has libm 0.2.16).
 libm = "=0.2.16"
 # `float_roundtrip`: a number of a voice file is the nearest float64, so the sound is the same.

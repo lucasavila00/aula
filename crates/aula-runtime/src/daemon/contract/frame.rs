@@ -2,21 +2,28 @@
 
 use std::io::{self, ErrorKind, Read, Write};
 
+use aula_diagnostic::{MEGABYTE, file_size};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// The largest message in bytes. A longer length is a defect or another program.
-const MOST: usize = 64_000_000;
+const MOST: u64 = 64 * MEGABYTE;
+
+/// The error of a message that is larger than [`MOST`].
+fn too_large() -> io::Error {
+    let text = format!("the message is larger than {}", file_size(MOST));
+    io::Error::new(ErrorKind::InvalidData, text)
+}
 
 /// Writes `message`.
 ///
 /// # Errors
 ///
-/// The write fails, or the message is larger than 64 MB.
+/// The write fails, or the message is larger than `MOST`.
 pub fn write(to: &mut impl Write, message: &impl Serialize) -> io::Result<()> {
     let body = serde_json::to_vec(message)?;
-    if body.len() > MOST {
-        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MB"));
+    if body.len() as u64 > MOST {
+        return Err(too_large());
     }
     let length = u32::try_from(body.len()).map_err(io::Error::other)?;
     let mut whole = length.to_le_bytes().to_vec();
@@ -41,11 +48,11 @@ pub fn read<T: DeserializeOwned>(from: &mut impl Read) -> io::Result<Option<T>> 
         }
     }
     from.read_exact(&mut length[1..])?;
-    let length = u32::from_le_bytes(length) as usize;
-    if length > MOST {
-        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MB"));
+    let length = u32::from_le_bytes(length);
+    if u64::from(length) > MOST {
+        return Err(too_large());
     }
-    let mut body = vec![0; length];
+    let mut body = vec![0; length as usize];
     from.read_exact(&mut body)?;
     serde_json::from_slice(&body)
         .map(Some)

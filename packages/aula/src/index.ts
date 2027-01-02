@@ -25,6 +25,7 @@ export {
 export { AulaDrawing } from "./drawing.ts";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
+export { count, durationText } from "./numbers.ts";
 export { endsSentence, matchesGlob } from "./rules.ts";
 
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of

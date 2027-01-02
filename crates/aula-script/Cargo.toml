@@ -9,12 +9,12 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
+aula-diagnostic.workspace = true
 aula-text-to-words.workspace = true
 aula-timing.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-aula-diagnostic.workspace = true
 aula-timing = { path = "../aula-timing", features = ["test-support"] }
 
 [lints]

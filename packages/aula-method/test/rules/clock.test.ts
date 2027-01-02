@@ -303,7 +303,7 @@ test.each([
       code: "heavy-object",
       message: expect.stringMatching(
         new RegExp(
-          `^the objects of this line take (\\d+ KB|\\d\\.\\d MB) of the scene after gzip, and a chapter can have 1 MB: ${cause}$`,
+          `^the objects of this line take (\\d+ KB|\\d\\.\\d MB) of the scene after gzip, and a chapter can have 1\\.0 MB: ${cause}$`,
         ),
       ),
       hint: expect.stringContaining(fix),

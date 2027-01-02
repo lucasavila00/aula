@@ -743,7 +743,7 @@ impl Tools {
         write!(
             text,
             "\nThe log, the last {} of {} lines:",
-            lines.len() - first,
+            count(lines.len() - first),
             count(lines.len())
         )?;
         for line in &lines[first..] {
@@ -941,12 +941,12 @@ impl Tools {
         };
         let link = download_url(server, &project, download.id, Utc::now() + DOWNLOAD)?;
         Ok(Ok(format!(
-            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, call download again: the file is there until {} UTC.\n{link}",
+            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {}. For a new link, call download again: the file is there until {} UTC.\n{link}",
             download.title,
             download.version,
             download.options.shown(),
             file_size(size.try_into()?),
-            DOWNLOAD.num_minutes(),
+            duration_text(DOWNLOAD.as_seconds_f64(), 0),
             until.format("%Y-%m-%d %H:%M"),
         )))
     }
