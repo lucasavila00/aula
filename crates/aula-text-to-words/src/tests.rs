@@ -486,8 +486,7 @@ fn a_word_is_the_same_in_each_sentence() {
 fn a_word_is_said_as_it_is_written() {
     for language in LANGUAGES {
         let facts = Facts::of(language);
-        let lists =
-            [facts.short_months, facts.numbered, facts.lettered, "am pm AM PM St ie eg Mrs Ms"];
+        let lists = [facts.short_months, "am pm AM PM St ie eg Mrs Ms"];
         let mut words: Vec<_> =
             lists.iter().flat_map(|list| list.split_whitespace()).map(str::to_owned).collect();
         let short = facts.short.iter().chain(facts.pointed).flat_map(|(ways, _)| ways.split(','));
@@ -680,13 +679,7 @@ fn a_number_with_a_gender_is_an_error() {
     ] {
         assert_eq!(told(&read(text, Spanish).unwrap_err()[0]), doubt, "{text}");
     }
-    for (language, text) in [
-        (English, "After the World War I left."),
-        (Portuguese, "São 2½."),
-        (Spanish, "Son 2½."),
-        (Portuguese, "Na fase I."),
-        (Spanish, "El nivel I."),
-    ] {
+    for (language, text) in [(Portuguese, "São 2½."), (Spanish, "Son 2½.")] {
         assert!(matches!(read(text, language).unwrap_err()[0].why, Why::Unread { .. }), "{text}");
     }
 }
@@ -763,7 +756,7 @@ fn a_final_mark_inside_a_text_is_an_error() {
         ("(It ends.) Then it starts.", "ends.)"),
         ("Wait… now.", "Wait…"),
         ("It is 9.5. Then 3.", "9.5."),
-        ("Vitamin C. Then go.", "C."),
+        ("Vitamin B. Then go.", "B."),
         ("She said no. 5 came.", "no."),
         ("9. open the file", "9."),
         ("Fica a 43%. a pé.", "43%."),
@@ -875,9 +868,9 @@ fn a_short_form_is_an_error_with_each_full_word() {
     }
     // A word or a letter of the language, at the end of its sentence.
     for (text, language) in [
-        ("Eat vitamin C.", English),
+        ("Eat vitamin B.", English),
         ("Ella dijo que no.", Spanish),
-        ("Tome vitamina C.", Portuguese),
+        ("Tome vitamina B.", Portuguese),
     ] {
         assert_eq!(says(text, language), text);
     }
@@ -995,4 +988,69 @@ fn a_dollar_sign_is_in_a_price_or_it_is_an_error() {
     // The words beside a `$` decide nothing: each one is an error of its own.
     let unclear = read("It was $.50, and now it is $.75.", English).unwrap_err();
     assert_eq!(unclear.iter().map(|one| &*one.text).collect::<Vec<_>>(), ["$.50", "$.75"]);
+}
+
+/// A correct Roman number in capital letters asks at each place.
+#[test]
+fn a_roman_number_is_the_choice_of_the_author() {
+    for (text, language, readings) in [
+        ("Napoleon III ruled.", English, "three | the third | eye eye eye"),
+        ("King George V ruled.", English, "five | the fifth | vee"),
+        ("George V's crown.", English, "five's | the fifth's | vee's"),
+        ("It was George V—the king.", English, "five — the | the fifth — the | vee — the"),
+        ("It was George V--the king.", English, "five — the | the fifth — the | vee — the"),
+        ("George V'll come.", English, "five'll | the fifth'll | vee'll"),
+        ("Malcolm X spoke.", English, "ten | the tenth | ex"),
+        ("It is Chapter V.", English, "five | the fifth | vee"),
+        ("Eat vitamin C.", English, "one hundred | the one hundredth | see"),
+        ("An X-ray is here.", English, "ten-ray | the tenth-ray | ex-ray"),
+        ("A CD is here.", English, "four hundred | the four hundredth | see dee"),
+        (
+            "It is from MMXX.",
+            English,
+            "two thousand and twenty | twenty twenty | the two thousand and twentieth | em em ex ex",
+        ),
+        ("O século XIX.", Portuguese, "dezenove | décimo nono | décima nona | xis i xis"),
+        ("Carlos I reinou.", Portuguese, "um | primeiro | primeira | i"),
+        ("Carlos V reinó.", Spanish, "cinco | quinto | quinta | ve"),
+        ("Es MM.", Spanish, "dos mil | dosmilésimo | dosmilésima | eme eme"),
+        ("King George I ruled.", English, "George one | George the first | George, I"),
+        ("The king (George I) came.", English, "George one | George the first | George, I"),
+        (
+            "It was George I—the king.",
+            English,
+            "George one—the | George the first—the | George, I—the",
+        ),
+        ("World War I ended.", English, "War one | War the first | War, I"),
+        ("World War I's end.", English, "War one's | War the first's | War, I's"),
+        ("World War I-era songs.", English, "War one-era | War the first-era | War, I-era"),
+        ("King \"George\" I ruled.", English, "George\" one | George\" the first | George\", I"),
+        ("King Łukasz I ruled.", English, "Łukasz one | Łukasz the first | Łukasz, I"),
+        ("Then I left.", English, "Then one | Then the first | Then, I"),
+        ("My iPhone I like.", English, "iPhone one | iPhone the first | iPhone, I"),
+    ] {
+        let unclear = read(text, language).unwrap_err();
+        let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+        assert_eq!(told(one), readings, "{text}");
+    }
+    for text in ["CD-12", "3-CD", "β-D", "§ IV"] {
+        for language in LANGUAGES {
+            assert!(read(&format!("a {text} a"), language).is_err(), "{text}");
+        }
+    }
+    for (text, words) in [
+        ("The V8 has it.", "The V eight has it."),
+        ("The D3 has it.", "The D three has it."),
+        ("The X11 has it.", "The X eleven has it."),
+        ("The M1 has it.", "The M one has it."),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+    for text in ["In Paris, I saw it.", "He saw “Paris,” I know."] {
+        assert_eq!(says(text, English), text);
+    }
+    for text in ["Then, I saw x and v, and I left.", "I saw the xi of civic life."] {
+        assert_eq!(says(text, English), text);
+    }
+    assert_eq!(says("Tem 5 V.", Portuguese), "Tem cinco volts.");
 }

@@ -22,10 +22,8 @@ pub(crate) struct Facts {
     pub(crate) pointed: &'static [Short],
     /// A sign that is read only before a number: `§ 5`.
     pub(crate) labels: &'static [(&'static str, &'static str)],
-    /// The nouns after which each Roman number is a number: "Chapter V".
-    pub(crate) numbered: &'static str,
-    /// The nouns after which one letter can also be a letter: "Class C".
-    pub(crate) lettered: &'static str,
+    /// The names of the letters of a Roman number: C, D, I, L, M, V and X.
+    pub(crate) letters: [(char, &'static str); 7],
     /// The signs before a number, in the order of [`SIGNS_BEFORE`].
     pub(crate) before: [&'static str; 10],
     pub(crate) prefixes_of_year: &'static str,
@@ -136,11 +134,6 @@ impl Facts {
         let word = (is_word || !same.is_empty()).then(|| letters.to_owned());
         Some(Full { words: words.into_iter().map(str::to_owned).collect(), word })
     }
-}
-
-/// True when `word` is one of the words of `list`.
-pub(crate) fn has(list: &str, word: &str) -> bool {
-    !word.is_empty() && list.split_whitespace().any(|one| one == word)
 }
 
 /// What `list` gives for `word`.

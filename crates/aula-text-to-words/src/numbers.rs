@@ -309,7 +309,8 @@ pub(crate) fn english_ordinal(n: u64) -> String {
     format!("{before} {last}").trim_start().to_string()
 }
 
-const PORTUGUESE_ORDINALS: [[&str; 10]; 3] = [
+const PORTUGUESE_ORDINALS: [[&str; 10]; 4] = [
+    ["", "milésimo", "segundo milésimo", "terceiro milésimo", "", "", "", "", "", ""],
     [
         "",
         "centésimo",
@@ -339,7 +340,8 @@ const PORTUGUESE_ORDINALS: [[&str; 10]; 3] = [
         "nono",
     ],
 ];
-const SPANISH_ORDINALS: [[&str; 10]; 3] = [
+const SPANISH_ORDINALS: [[&str; 10]; 4] = [
+    ["", "milésimo", "dosmilésimo", "tresmilésimo", "", "", "", "", "", ""],
     [
         "",
         "centésimo",
@@ -370,20 +372,20 @@ const SPANISH_ORDINALS: [[&str; 10]; 3] = [
     ],
 ];
 
-/// The ordinal of `n`, 1 to 999, in Portuguese or Spanish: "vigésima segunda".
+/// The ordinal of `n`, 1 to 3,999, in Portuguese or Spanish: "vigésima segunda".
 pub(crate) fn ordinal(n: u64, language: Language, feminine: bool) -> String {
     let table =
         if language == Language::Portuguese { &PORTUGUESE_ORDINALS } else { &SPANISH_ORDINALS };
-    let digits = [n / 100, n / 10 % 10, n % 10];
+    let digits = [n / 1000, n / 100 % 10, n / 10 % 10, n % 10];
     let words = table.iter().zip(digits).map(|(words, digit)| words[digit as usize]);
-    let words = words.filter(|word| !word.is_empty()).map(|word| match word.strip_suffix('o') {
+    let words = words.flat_map(str::split_whitespace).map(|word| match word.strip_suffix('o') {
         Some(stem) if feminine => format!("{stem}a"),
         _ => word.to_string(),
     });
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// The value of the Roman number `text`, when it is a correct one.
+/// The value of the Roman number `text`, when it is a correct one: 1 to 3,999.
 pub(crate) fn roman(text: &str) -> Option<u64> {
     const PARTS: [(&str, u64); 13] = [
         ("M", 1000),
@@ -414,5 +416,5 @@ pub(crate) fn roman(text: &str) -> Option<u64> {
             left -= size;
         }
     }
-    (rest.is_empty() && value > 0 && correct == text).then_some(value)
+    (rest.is_empty() && (1..4000).contains(&value) && correct == text).then_some(value)
 }

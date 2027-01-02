@@ -181,7 +181,7 @@ fn python(data: &str, language: NarrationLanguage) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let en = Model::of(EN);
     let rows = python(parity::ENGLISH, EN);
-    assert_eq!(rows.len(), 1219);
+    assert_eq!(rows.len(), 960);
     for (text, phonemes) in rows {
         assert_eq!(en.read(text), phonemes, "{text}");
     }
@@ -202,12 +202,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(PT, parity::PORTUGUESE, 395);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 317);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    has_the_tokens_of_python(ES, parity::SPANISH, 362);
+    has_the_tokens_of_python(ES, parity::SPANISH, 280);
 }
 
 #[test]
@@ -959,6 +959,56 @@ fn each_reading_of_an_error_can_be_copied() {
             assert!(title.cues[0][0].words.join(" ").contains(&given), "{line}");
         }
     }
+}
+
+/// The lines of a Roman number have the sounds of the number and of the letters, and the author copies each one as it is.
+#[test]
+fn each_line_of_a_roman_number_can_be_copied() {
+    let mut letters = vec![];
+    for (language, text) in [
+        (EN, "Malcolm X spoke."),
+        (EN, "A CD is here."),
+        (EN, "An X-ray is here."),
+        (EN, "King George I ruled."),
+        (PT, "No século XIX choveu."),
+        (ES, "Carlos V reinó."),
+        (ES, "Hay un CD ahí."),
+        (PT, "Comprei um CD hoje."),
+    ] {
+        let model = Model::of(language);
+        let errors_of = |text: &str| model.script(video("A", &[], "A", &["Uno.", text])).texts;
+        let found = errors_of(text);
+        let [("say-unclear", _, message)] = errors(&found[1])[..] else {
+            panic!("{text}: {found:?}")
+        };
+        let (part, _) = message[1..].split_once('"').unwrap();
+        letters.extend(lines_of(message).last().map(|line| (*line).to_owned()));
+        for line in lines_of(message) {
+            let fixed = match copied(line) {
+                Some((word, sounds)) => text.replacen(word, &format!("|{word}={sounds}|"), 1),
+                None => {
+                    let words = line.strip_prefix("write \"").unwrap().trim_end_matches('"');
+                    text.replacen(part, words, 1)
+                }
+            };
+            assert_eq!(errors(&errors_of(&fixed)[1]), [], "{line}");
+        }
+    }
+    let letters_of =
+        |word, ipa, names| format!("pronounce({word:?}, {{ ipa: \"{ipa}\" }}) for {names:?}");
+    assert_eq!(
+        letters,
+        [
+            letters_of("X", "ˈɛks", "ex"),
+            letters_of("CD", "ˈsiː ˈdiː", "see dee"),
+            letters_of("X-ray", "ˈɛks ˈɹeɪ", "ex-ray"),
+            "write \"George, I\"".to_owned(),
+            letters_of("XIX", "ˈʃiz ˈi ˈʃis", "xis i xis"),
+            letters_of("V", "ˈbe", "ve"),
+            letters_of("CD", "ˈse ˈde", "ce de"),
+            letters_of("CD", "ˈse ˈde", "cê dê"),
+        ]
+    );
 }
 
 /// Each line of the error of a short form is correct as it is: the author copies it, and the text has no error. This goes over each
