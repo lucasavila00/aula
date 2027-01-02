@@ -87,6 +87,16 @@ test("a chapter is ready on the seek bar, and plays, only when its bitmaps are t
 
 test("a bitmap worker that does not start in 30 seconds shows the error screen", async ({ page }) => {
   await page.clock.install();
+  // The clock of Playwright catches an error of a timer, so the page would not get it: each timer runs in a microtask.
+  await page.addInitScript(() => {
+    const { setTimeout: later } = window;
+    Object.assign(window, {
+      setTimeout: (then: () => void, milliseconds: number) =>
+        later(() => {
+          queueMicrotask(then);
+        }, milliseconds),
+    });
+  });
   // The request for the script of the worker gets no answer.
   const asked = Promise.withResolvers<void>();
   await page.route(`**/${playerChunk("bitmap-worker")}`, () => {
