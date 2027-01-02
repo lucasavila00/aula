@@ -22,6 +22,8 @@ mod tree;
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
+use aula_diagnostic::count;
+
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, points_equal, sign};
@@ -1452,8 +1454,10 @@ impl Mob {
         let (r, c) = (rows, cols);
         if product(&[("rows", r), ("cols", c)], CURVES)? < mobs.len() {
             return Err(format!(
-                "{r} rows and {c} columns have too few cells for {} submobjects",
-                mobs.len()
+                "{} rows and {} columns have too few cells for {} submobjects",
+                count(r),
+                count(c),
+                count(mobs.len())
             ));
         }
         let [buff_x, buff_y] = o.buff;
@@ -1724,7 +1728,7 @@ fn grid_sizes(
         _ => vec![None; n],
     };
     if list.len() != n {
-        return Err(format!("{name} has {} values for {n}", list.len()));
+        return Err(format!("{name} has {} values for {}", count(list.len()), count(n)));
     }
     Ok(list
         .into_iter()

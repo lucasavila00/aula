@@ -12,6 +12,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
+aula-diagnostic.workspace = true
 i_overlay = { version = "9.2", default-features = false }
 rustybuzz.workspace = true
 valo-pathops.workspace = true

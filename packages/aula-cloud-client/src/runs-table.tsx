@@ -3,6 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
+import { countText, durationText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import type { ReactNode } from "react";
 
@@ -14,7 +15,7 @@ import { LocalTime } from "./local-time.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
-import { actorOf, duration } from "./page-texts.ts";
+import { actorOf } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { makesText, notPassedText } from "./run-texts.ts";
 import { RunMenu } from "./run-actions.tsx";
@@ -40,7 +41,7 @@ export function RunTime({
       <span className={place == null ? "sr-only" : ""}>
         {place == null ? strings.runs.duration : strings.runs.waits}
       </span>
-      {duration(milliseconds)}
+      {durationText(milliseconds, strings)}
     </span>
   );
 }
@@ -359,7 +360,7 @@ export function RunsList({
               {strings.runs.queue}
             </Text>
             <Text variant="secondary" as="span">
-              {fill(strings.runs.running, { count: queue.running })}
+              {fill(strings.runs.running, { count: countText(queue.running, strings) })}
             </Text>
           </div>
           <RunsTable strings={strings} scope={scope} menus>

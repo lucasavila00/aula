@@ -8,16 +8,9 @@ import type { CloudInertiaCapability, CloudShellCapability } from "./capabilitie
 import type { OpenItems, PeopleProps, TopBarData } from "./generated/contract.ts";
 import { PageTabs, type TabItem } from "./page-tabs.tsx";
 import { Shell } from "./shell.tsx";
-import { fill } from "aula-ui/ui-catalog";
 import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
 export type HomeTab = "projects" | "drafts" | "issues" | "activity" | "narration" | "people" | "runs" | "settings";
-
-/** The number of the open items of a tab. With none, the tab has no number. */
-const counterOf = (strings: CloudStrings, label: string, count: number): TabItem<HomeTab>["counter"] =>
-  count === 0
-    ? null
-    : { count, name: fill(strings.home.openOf, { tab: label, count: count.toLocaleString(strings.language) }) };
 
 /** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and Narration, then People
  * for an organization admin, Runs with code mode on, and Settings for a person who can change one. The tab of this page stays when a person turns
@@ -43,13 +36,13 @@ function HomeTabs({
       id: "drafts",
       link: { to: "/{org}/drafts", params: { org } },
       label: strings.home.drafts,
-      counter: counterOf(strings, strings.home.drafts, openItems.drafts),
+      counter: { count: openItems.drafts, of: "open" },
     },
     {
       id: "issues",
       link: { to: "/{org}/issues", params: { org } },
       label: strings.home.issues,
-      counter: counterOf(strings, strings.home.issues, openItems.issues),
+      counter: { count: openItems.issues, of: "open" },
     },
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: strings.home.activity },
     { id: "narration", link: { to: "/{org}/narration", params: { org } }, label: strings.home.narration },

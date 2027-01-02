@@ -11,6 +11,7 @@ use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::TaskInput;
 use aula_contract::Finding;
+use aula_diagnostic::duration_text;
 use sqlx::Connection as _;
 use tokio::time::timeout;
 
@@ -72,9 +73,11 @@ impl Running {
                         State::Stopped => How::Stopped(failure.errors),
                     }
                 }
-                Err(_) => How::Stopped(vec![Finding::text(format!(
-                    "the run stopped: it ran for more than 60 minutes. {AGAIN}"
-                ))]),
+                Err(_) => {
+                    let most = duration_text(MOST.as_secs_f64(), 0);
+                    let text = format!("the run stopped: it ran for more than {most}. {AGAIN}");
+                    How::Stopped(vec![Finding::text(text)])
+                }
             },
         };
         (self, how)

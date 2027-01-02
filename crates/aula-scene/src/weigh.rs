@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
-use aula_diagnostic::Location;
-use aula_mobject::limits::{Breach, grouped};
+use aula_diagnostic::{Location, MEGABYTE, file_size, plural};
+use aula_mobject::limits::Breach;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
 use crate::binary::layer_bytes;
@@ -14,7 +14,7 @@ use crate::record::Recording;
 use crate::scene::{Segment, SegmentKind};
 
 /// The most bytes of a scene after gzip: a viewer downloads it before the chapter plays.
-const SCENE_BYTES: usize = 1_000_000;
+const SCENE_BYTES: usize = MEGABYTE as usize;
 
 /// `bytes` with gzip: the form of a scene file.
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -35,21 +35,13 @@ pub fn gunzip(file: &[u8]) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// `bytes` as KB, with a space between the groups of three digits.
-fn kb(bytes: usize) -> String {
-    format!("{} KB", grouped(bytes.div_ceil(1000)))
-}
-
-/// `n` of `thing`, with an `s` when `n` is not 1.
-fn count(n: usize, thing: &str) -> String {
-    format!("{} {thing}{}", grouped(n), if n == 1 { "" } else { "s" })
-}
-
 /// The size of a scene (the module doc).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Weight {
     /// The bytes of the scene after gzip.
     pub bytes: usize,
+    /// The most that a scene can have, for a person: `1.0 MB`.
+    pub limit: String,
     /// The lines that show objects, the largest first.
     pub lines: Vec<LineWeight>,
 }
@@ -61,6 +53,8 @@ pub struct LineWeight {
     pub place: Location,
     /// Their bytes after gzip.
     pub bytes: usize,
+    /// These bytes for a person: `400 KB`.
+    pub size: String,
     /// What takes the most of these bytes.
     pub cause: String,
     /// The fix of the cause.
@@ -75,14 +69,14 @@ impl Weight {
         }
         let head = format!(
             "this scene takes {} after gzip, and the limit is {}",
-            kb(self.bytes),
-            kb(SCENE_BYTES)
+            file_size(self.bytes as u64),
+            self.limit
         );
         let line = self.lines.first();
         let breach = Breach {
             message: match line {
                 Some(l) => {
-                    format!("{head}. The objects of this line take {}: {}", kb(l.bytes), l.cause)
+                    format!("{head}. The objects of this line take {}: {}", l.size, l.cause)
                 }
                 None => head,
             },
@@ -122,25 +116,26 @@ impl Line {
         let (cause, fix) = if again >= once && again >= moves {
             let cause = format!(
                 "code draws an outline of {} again, and the scene keeps {} of it",
-                count(self.curves_again, "curve"),
-                count(self.shapes.max(self.flashes), "shape")
+                plural(self.curves_again, "curve", "curves"),
+                plural(self.shapes.max(self.flashes), "shape", "shapes")
             );
             (cause, DRAWN_AGAIN)
         } else if once >= moves {
             let cause = format!(
                 "the outlines of {} have {}",
-                count(self.objects, "object"),
-                count(self.curves_once, "curve")
+                plural(self.objects, "object", "objects"),
+                plural(self.curves_once, "curve", "curves")
             );
             (cause, FEWER_POINTS)
         } else {
             let cause = format!(
                 "the scene keeps the moves of {}, each one alone",
-                count(self.objects, "object")
+                plural(self.objects, "object", "objects")
             );
             (cause, ONE_GROUP)
         };
-        LineWeight { place, bytes: again + once + moves, cause, fix }
+        let bytes = again + once + moves;
+        LineWeight { place, bytes, size: file_size(bytes as u64).to_string(), cause, fix }
     }
 }
 
@@ -194,6 +189,6 @@ impl Recording {
             .map(|(place, line)| line.weight(self.places[place as usize].clone()))
             .collect();
         lines.sort_by_key(|l| std::cmp::Reverse(l.bytes));
-        Weight { bytes, lines }
+        Weight { bytes, limit: file_size(SCENE_BYTES as u64).to_string(), lines }
     }
 }

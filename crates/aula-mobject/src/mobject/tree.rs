@@ -18,8 +18,9 @@ use std::ops::Deref;
 use std::rc::{Rc, Weak};
 
 use super::{Mob, STRUCTURE, Shared};
-use crate::limits::{Breach, GROUP_DEPTH, grouped};
+use crate::limits::{Breach, GROUP_DEPTH};
 use crate::looping;
+use aula_diagnostic::count;
 
 /// The children of a node, in drawing order, each one time.
 #[derive(Default)]
@@ -282,8 +283,8 @@ fn depth(group: &Mob, levels: usize) -> Breach {
         message: format!(
             "this {} is nested {} levels deep; the limit is {}",
             group.class_name(),
-            grouped(levels),
-            grouped(GROUP_DEPTH)
+            count(levels),
+            count(GROUP_DEPTH)
         ),
         hint: "add the objects to one group as a flat list; do not put the group in a new group at each step of a loop",
         code: "limit-group-depth",

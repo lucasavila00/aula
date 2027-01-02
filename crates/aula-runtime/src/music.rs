@@ -7,7 +7,7 @@ use std::path::Path;
 use aula_cdn::{Pin, hosted_file};
 use aula_check::project_rules::paths::resolve;
 use aula_contract::{SoundFile, SoundList};
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, duration_text};
 use aula_sound::library::{CREDIT, DEFAULT_TRACK, LICENSE, TRACKS, Track, pick};
 use aula_timing::SAMPLE_RATE;
 use serde::Serialize;
@@ -104,8 +104,8 @@ fn facts(track: &Track) -> TrackFacts {
 fn list(library: &Library) -> String {
     let line = |track: &Track| {
         let Track { id, key, bpm, .. } = track;
-        let (seconds, words) = (track.loop_seconds(), track.words());
-        format!("{id:<9}  {key}, {bpm} beats a minute, a loop of {seconds} s. {words}")
+        let (length, words) = (duration_text(track.loop_seconds(), 2), track.words());
+        format!("{id:<9}  {key}, {bpm} beats a minute, a loop of {length}. {words}")
     };
     let mut lines: Vec<_> = TRACKS.iter().map(line).collect();
     let Library { license, license_url, notice_url, credit, .. } = library;

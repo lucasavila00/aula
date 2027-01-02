@@ -1736,7 +1736,13 @@ const LARGE_FILE = "/acme/projects/demo-videos/blob/main/src/large.tsx";
 const RAW_FILE = "/acme/projects/demo-videos/raw/8831a6c/src/pages.tsx";
 const codeLargeFile: CodeProps = {
   ...codeFileWriter,
-  file: { kind: "text", text: "export const one = 1;\n", size: 2_000_000, url: RAW_FILE },
+  file: {
+    kind: "text",
+    text: "export const one = 1;\n",
+    size: 2_000_000,
+    fileSize: { amount: 2, decimals: 1, unit: "MB" },
+    url: RAW_FILE,
+  },
 };
 
 /** What a person can press that is no link. */
@@ -3547,6 +3553,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
           action: { kind: "projectCreated", project: "finance", name: "Finance" },
           href: null,
           outcome: null,
+          fileSize: null,
           times: 1,
           time: `2026-12-${time}:00.000Z`,
         })),
@@ -4201,8 +4208,16 @@ for (const language of ["pt-BR", "es"] as const)
               was: { kind: "dollars", value: 10 },
               became: { kind: "dollars", value: 12.5 },
             },
+            wasSize: null,
+            becameSize: null,
           },
-          { person: "ben@acme.test", time, action: { kind: "adminAdded", email: "clara@acme.test" } },
+          {
+            person: "ben@acme.test",
+            time,
+            action: { kind: "adminAdded", email: "clara@acme.test" },
+            wasSize: null,
+            becameSize: null,
+          },
         ],
         previousCursor: null,
         nextCursor: null,

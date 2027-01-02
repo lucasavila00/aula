@@ -1,5 +1,6 @@
 //! The setting `limits.maxMemoryGigabytes`.
 
+use aula_diagnostic::GIGABYTE;
 use serde::{Deserialize, Serialize};
 
 /// The setting `limits.maxMemoryGigabytes` of a computer and of aula-cloud: the most memory of one process of aula, with the programs
@@ -9,10 +10,13 @@ use serde::{Deserialize, Serialize};
 pub struct MaxMemoryGigabytes(f64);
 
 impl MaxMemoryGigabytes {
+    /// That of a computer whose person gives none.
+    pub const OF_A_COMPUTER: Self = Self(4.0);
+
     /// The bytes. One gigabyte is 2^30 bytes, as for Docker.
     #[must_use]
     pub fn bytes(self) -> u64 {
-        (self.0 * f64::from(1 << 30)) as u64
+        (self.0 * GIGABYTE as f64) as u64
     }
 }
 

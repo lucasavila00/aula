@@ -2,6 +2,7 @@
 // `.labeled`, `.shape_matchers` and `.boolean_ops`, and `graphing.functions`. The shapes are
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
+import { count } from "./numbers.ts";
 import { engine, register } from "./run-engine.ts";
 import { BLUE, RED } from "./generated/colors-palette.ts";
 
@@ -695,7 +696,7 @@ export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonM
   const configs = isList(arcConfig) ? arcConfig : undefined;
   const single = isList(arcConfig) ? undefined : arcConfig;
   if (configs != null && configs.length !== n) {
-    wrong("ArcPolygon", `arcConfig has ${String(configs.length)} entries for ${String(n)} vertices`);
+    wrong("ArcPolygon", `arcConfig has ${count(configs.length)} entries for ${count(n)} vertices`);
   }
   const arcs = vs.map((v, k) => {
     const c: ArcBetweenPointsOptions =

@@ -9,6 +9,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
+use aula_diagnostic::plural;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::answer::Failure;
@@ -178,9 +179,9 @@ pub async fn count_call(
 ) -> Result<Result<(), String>, Failure> {
     let tools = settings.mcp_tool_calls_per_person_per_hour;
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
-        let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
+        let calls = plural(tools.get() as usize, "MCP tool call", "MCP tool calls");
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour for {}.\nTry again after {}. {}",
+            "Tool call limit reached: {calls} in one hour for {}.\nTry again after {}. {}",
             person.email,
             after.format("%H:%M"),
             InstallSetting::McpToolCallsPerPersonPerHour.place()
@@ -197,9 +198,9 @@ pub async fn count_sentence(
 ) -> Result<Result<(), String>, Failure> {
     let calls = settings.speech_calls_per_person_per_hour;
     if let Some(after) = over(server, "sentence", &person.id, calls.get()).await? {
-        let sentences = if calls.get() == 1 { "sentence" } else { "sentences" };
+        let sentences = plural(calls.get() as usize, "sentence", "sentences");
         return Ok(Err(format!(
-            "Sentence limit reached: {calls} {sentences} in one hour for {}. Try again after {}. {}",
+            "Sentence limit reached: {sentences} in one hour for {}. Try again after {}. {}",
             person.email,
             minute(after),
             InstallSetting::SpeechCallsPerPersonPerHour.place()
@@ -216,9 +217,9 @@ pub async fn count_token(
 ) -> Result<Result<(), String>, Failure> {
     let tokens = settings.git_tokens_per_person_per_hour;
     if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
-        let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
+        let write = plural(tokens.get() as usize, "write token", "write tokens");
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour for {}.\nTry again after {}. {}",
+            "Token limit reached: {write} in one hour for {}.\nTry again after {}. {}",
             person.email,
             after.format("%H:%M"),
             InstallSetting::GitTokensPerPersonPerHour.place()

@@ -9,7 +9,7 @@
 use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::{Diagnostic, Location, count, duration_text};
 use aula_script::narration::{
     self, CueKind, ScriptLine, ScriptOptions, Text, Texts, sentence_starts,
 };
@@ -212,7 +212,7 @@ impl ScriptCue {
         let Self { words, plain, .. } = self;
         let error = |message| Diagnostic::error(message).code("speech-sentences");
         if words.len() != plain.len() {
-            let (words, plain) = (words.len(), plain.len());
+            let (words, plain) = (count(words.len()), count(plain.len()));
             return Err(error(format!("a cue of {words} words has {plain} plain words")));
         }
         if words.is_empty() {
@@ -291,7 +291,10 @@ fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize)>, 
     let starts: Vec<usize> = starts.iter().map(|&s| s as usize).collect();
     let ordered = starts.windows(2).all(|w| w[0] < w[1]);
     if starts.first() != Some(&0) || !ordered || starts.last().is_some_and(|&l| l >= count) {
-        return Err(format!("the sentence starts {starts:?} do not fit a cue of {count} words"));
+        return Err(format!(
+            "the sentence starts {starts:?} do not fit a cue of {} words",
+            aula_diagnostic::count(count)
+        ));
     }
     let ends = starts.iter().skip(1).copied().chain([count]);
     Ok(starts.iter().copied().zip(ends).collect())
@@ -681,7 +684,7 @@ impl VideoText {
     ///
     /// # Errors
     ///
-    /// The narration is longer than 1 hour.
+    /// The narration is longer than `MOST_SECONDS`.
     pub fn check_length(&self, language: NarrationLanguage) -> Result<(), Diagnostic> {
         let paragraph = |one: &SpokenParagraph| {
             let says: Vec<String> = one.says().collect();
@@ -698,11 +701,9 @@ impl VideoText {
         if seconds <= MOST_SECONDS {
             return Ok(());
         }
-        let minutes = (seconds / 60.0).ceil() as u64;
+        let (length, most) = (duration_text(seconds.ceil(), 0), duration_text(MOST_SECONDS, 0));
         Err(Diagnostic::error(format!(
-            "the narration of this video is about {} h {} min; the limit is 1 hour",
-            minutes / 60,
-            minutes % 60
+            "the narration of this video is about {length}; the limit is {most}"
         ))
         .code("narration-too-long"))
     }

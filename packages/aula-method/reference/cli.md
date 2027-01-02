@@ -217,12 +217,12 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
-- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
+- The first row of a chapter is its card: `4    0.0 s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
 - It prints the pace of each chapter and of the video: the words and the time of the narration, with no title and no silent card. A video with one chapter and no hook does not print the pace of the video: it is that of the chapter.
-- The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
+- The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 75.0 s)`.
 - `Length: 4 min 52 s (intro 15.0 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
 - With `<chapter>:<line>`, it prints only the paragraph that holds that line. It shows and counts each error of the chapter, because an error stops the time of the whole chapter. It shows and counts no warning or open move of another paragraph. `check` and `preview` do the same.
@@ -376,9 +376,9 @@ Open the picture with your image tool.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
 - `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
-A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
+A 4K export (`--resolution 2160`) needs 7 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
 
-- On your computer, set `"limits": { "maxMemoryGigabytes": 8 }` in `~/.config/aula/config.jsonc`.
+- On your computer, set `"limits": { "maxMemoryGigabytes": 7 }` in `~/.config/aula/config.jsonc`.
 - Use `--resolution 1440`.
 - Pass `--ignore-memory` to export with the memory that is there. aula makes as many chapters at a time as fit. When one chapter does not fit, the export still stops with an error.
 
@@ -519,7 +519,7 @@ double-the-side.ts
 - A chapter whose code runs for 60 s ends the command. Only this text prints, with no place, and the exit code is 1:
 
 ```text
-error: a chapter ran for 60 s and did not end
+error: a chapter ran for 1 min 0 s and did not end
   fix: look for a loop with no end in the code of the chapter
 ```
 

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use aula_check::project_rules::paths::resolve;
 use aula_contract::{PLAYER_FOLDER, PLAYER_LIST, PlayerList};
-use aula_diagnostic::{Diagnostic, plural};
+use aula_diagnostic::{Diagnostic, file_size, plural};
 use serde::Deserialize;
 
 use crate::chapters::Failed;
@@ -114,7 +114,7 @@ fn write_files(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Fai
         let bytes = player.read(&path)?;
         let path = path.strip_prefix(PLAYER_FOLDER).unwrap_or(&path);
         write_in(files, out, path, &bytes).map_err(refused)?;
-        size += bytes.len();
+        size += bytes.len() as u64;
         list.push(path.to_owned());
     }
     let count = plural(list.len(), "file", "files");
@@ -122,5 +122,5 @@ fn write_files(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Fai
     let list = serde_json::to_vec(&PlayerList { full, lite, files: list })
         .map_err(|error| Failed::Isolate(error.to_string()))?;
     write_in(files, out, PLAYER_LIST, &list).map_err(refused)?;
-    Ok(format!("the player: {count}, {} kB", size.div_ceil(1024)))
+    Ok(format!("the player: {count}, {}", file_size(size)))
 }

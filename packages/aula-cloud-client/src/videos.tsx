@@ -7,6 +7,7 @@ import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
+import { counted, durationText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import { type ReactNode, useState } from "react";
 
@@ -16,7 +17,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import { PageLink } from "./page-link.tsx";
 import { CommitRef } from "./git-parts.tsx";
 import { Filled } from "./filled.tsx";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** An id of code mode: the `localId` of a video or the id of a chapter. */
 export function CodeId({ children }: { readonly children: ReactNode }) {
@@ -33,7 +34,7 @@ function Thumbnail({
   capabilities: Capabilities<CloudInertiaCapability>;
   video: TabVideo;
 }) {
-  const length = clockOf(video.seconds);
+  const length = durationText(video.seconds * 1000, strings);
   return (
     <InertiaLink
       capabilities={capabilities}
@@ -113,7 +114,8 @@ function VideoItem({
 }
 
 /** The sum of the lengths of the videos. */
-const totalOf = (videos: readonly TabVideo[]): string => clockOf(videos.reduce((sum, video) => sum + video.seconds, 0));
+const totalOf = (strings: CloudStrings, videos: readonly TabVideo[]): string =>
+  durationText(videos.reduce((sum, video) => sum + video.seconds, 0) * 1000, strings);
 
 /** The videos of one passed build: how many and how long, then one row for each video. `build`
  * names the commit of the build in code mode; the caller leaves it out when the line
@@ -138,7 +140,7 @@ export function VideoList({
   build: boolean;
 }) {
   if (current == null) return null;
-  const total = totalOf(current.videos);
+  const total = totalOf(strings, current.videos);
   return (
     <section aria-label={strings.draft.videos} className="flex flex-col gap-3">
       <Text variant="secondary">

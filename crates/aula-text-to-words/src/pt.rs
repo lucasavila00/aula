@@ -8,7 +8,7 @@ use crate::short::{PORTUGUESE_POINTED, PORTUGUESE_SHORT};
 pub(crate) const FACTS: Facts = Facts {
     language: Language::Portuguese,
     whole: r"(?:[1-9][0-9]{0,2}(?:\.[0-9]{3})+|0|[1-9][0-9]{0,3})",
-    number: r"(?:{I}(?:,[0-9]+)?)",
+    number: r"(?:{I}(?:,[0-9]+)?|[0-9]+\.[0-9]+)",
     money: &[
         Money {
             sign: "R$",
@@ -86,8 +86,15 @@ pub(crate) const FACTS: Facts = Facts {
         ("§", "parágrafo"),
         ("§§", "parágrafos"),
     ],
-    numbered: "artigo ato canto capítulo capítulos cena inciso incisos livro século séculos tomo título volume",
-    lettered: "anexo apêndice classe fase figura grau grupo nível parte seção tabela tipo",
+    letters: [
+        ('C', "cê"),
+        ('D', "dê"),
+        ('I', "i"),
+        ('L', "ele"),
+        ('M', "eme"),
+        ('V', "vê"),
+        ('X', "xis"),
+    ],
     before: [
         "menos de",
         "no máximo",

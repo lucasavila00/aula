@@ -5,6 +5,7 @@ use std::time::Duration;
 use tokio::time::{Instant, sleep};
 
 use crate::Failure;
+use aula_diagnostic::duration_text;
 
 /// The longest wait of a server for one of them.
 pub const LONGEST: Duration = Duration::from_mins(5);
@@ -25,7 +26,7 @@ pub(crate) enum Refused {
 impl Refused {
     /// No answer came in [`ONE_TRY`].
     pub(crate) fn no_answer() -> Self {
-        Self::NotYet(format!("no answer in {} seconds", ONE_TRY.as_secs()))
+        Self::NotYet(format!("no answer in {}", duration_text(ONE_TRY.as_secs_f64(), 0)))
     }
 }
 
@@ -46,10 +47,7 @@ async fn wait_and_say<T>(
     mut say: impl FnMut(String),
 ) -> Result<T, Failure> {
     let end = Instant::now() + longest;
-    let time = match longest.as_secs() {
-        seconds @ ..60 => format!("{seconds} seconds"),
-        seconds => format!("{} minutes", seconds / 60),
-    };
+    let time = duration_text(longest.as_secs_f64(), 0);
     let mut said = None;
     loop {
         let reason = match open().await {

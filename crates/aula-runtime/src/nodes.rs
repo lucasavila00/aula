@@ -16,7 +16,7 @@ use aula_check::steps::{
 use aula_contract::asset_cache::{
     CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER,
 };
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Memory, memory};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{ChapterScript, ScriptCue, SpokenSentence, VideoText};
 use aula_narration::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
@@ -458,16 +458,10 @@ fn not_kept() -> ! {
     unreachable!("no file keeps the output of this VideoNode")
 }
 
-/// The bytes in GB, for a person.
-fn gigabytes(bytes: u64) -> f64 {
-    bytes as f64 / f64::from(1 << 30)
-}
-
 /// The error of work that never fits, with `fix`.
 pub fn too_large(TooLarge { what, needs, most_memory }: &TooLarge, fix: &str) -> Diagnostic {
-    let (needs, all) = (gigabytes(*needs), gigabytes(*most_memory));
-    let error =
-        format!("{what} needs about {needs:.1} GB of memory, and aula can use {all:.1} GB here");
+    let (needs, all) = (memory(*needs, Memory::Needs), memory(*most_memory, Memory::Has));
+    let error = format!("{what} needs about {needs} of memory, and aula can use {all} here");
     Diagnostic::error(error).code("not-enough-memory").hint(fix)
 }
 
@@ -506,7 +500,7 @@ mod tests {
         let error = too_large(&error.expect_err("it never fits"), "use less");
         assert_eq!(
             error.message,
-            "a chapter at --resolution 2160 needs about 1.3 GB of memory, and aula can use 1.0 GB here"
+            "a chapter at --resolution 2160 needs about 1.4 GB of memory, and aula can use 1.0 GB here"
         );
         let runtime = new_runtime().map_err(|failure| failure.message).expect("a runtime");
         let made = runtime.block_on(guarded::<()>(async { panic!("no video") }));

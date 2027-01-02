@@ -9,20 +9,20 @@
         - link "Compound interest":
           - /url: /acme/projects/first-version/changes/2GAD1QEIFbH_rKsAFlfjIw/feature/add-docs
         - button "Show Compound interest"
-        - text: Added 4 chapters · 0:48
+        - text: Added 4 chapters · 48 s
         - link "Watch":
           - /url: http://app.test/acme/projects/first-version/revisions/1/videos/compound-interest/feature/add-docs
       - listitem "Simple interest":
         - link "Simple interest":
           - /url: /acme/projects/first-version/changes/tl80uNB1Jk8gIAdHItLrGA/feature/add-docs
         - button "Show Simple interest"
-        - text: Added 4 chapters · 0:29
+        - text: Added 4 chapters · 29 s
         - link "Watch":
           - /url: http://app.test/acme/projects/first-version/revisions/1/videos/simple-interest/feature/add-docs
       - listitem "Your first budget":
         - link "Your first budget":
           - /url: /acme/projects/first-version/changes/bEB_AnlW1rv3gypcstuUnA/feature/add-docs
         - button "Show Your first budget"
-        - text: Added 4 chapters · 0:25
+        - text: Added 4 chapters · 25 s
         - link "Watch":
           - /url: http://app.test/acme/projects/first-version/revisions/1/videos/your-first-budget/feature/add-docs

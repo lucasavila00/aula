@@ -4,6 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { Combobox, LayerCard, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
+import { counted, countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import { useState } from "react";
 
@@ -15,7 +16,7 @@ import type { InstallOrgRow, InstallPersonRow, PersonChoice } from "./generated/
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageLink } from "./page-link.tsx";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** A cell of a fact. A phone has the fact below the name. */
 const FACT = "upto640:hidden";
@@ -163,12 +164,8 @@ export function OrgsTable({
                   <Marked text={address} words={words} />
                 </Table.Cell>
                 <Table.Cell className={FACT}>{owner}</Table.Cell>
-                <Table.Cell className={`text-right tabular-nums ${FACT}`}>
-                  {members.toLocaleString(strings.language)}
-                </Table.Cell>
-                <Table.Cell className={`text-right tabular-nums ${FACT}`}>
-                  {projects.toLocaleString(strings.language)}
-                </Table.Cell>
+                <Table.Cell className={`text-right tabular-nums ${FACT}`}>{countText(members, strings)}</Table.Cell>
+                <Table.Cell className={`text-right tabular-nums ${FACT}`}>{countText(projects, strings)}</Table.Cell>
               </Table.Row>
             );
           })}

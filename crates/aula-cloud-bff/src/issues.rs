@@ -21,6 +21,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing, chapter_number};
+use aula_diagnostic::position_text;
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
@@ -351,7 +352,7 @@ pub struct Paragraph<'a> {
 
 impl fmt::Display for Paragraph<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:.1} s: {:?}", self.seconds, self.text)
+        write!(f, "{}: {:?}", position_text(self.seconds), self.text)
     }
 }
 

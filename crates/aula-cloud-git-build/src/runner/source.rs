@@ -4,6 +4,7 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
+use aula_diagnostic::file_size;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 use semver::Version;
@@ -18,7 +19,7 @@ use crate::runner::{BuildFailure, Commit, Say, Step, Work};
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
 /// The largest file that the server reads into its memory.
-const LARGEST: u64 = 64 << 20;
+const LARGEST: u64 = 64_000_000;
 
 /// Writes the files of `commit` in the new folder `project`.
 pub async fn checkout(
@@ -69,7 +70,7 @@ pub fn text(project: &Path, path: &str) -> io::Result<Option<String>> {
     let mut text = String::new();
     file.take(LARGEST + 1).read_to_string(&mut text)?;
     if text.len() as u64 > LARGEST {
-        return Err(io::Error::other(format!("it has more than {} MB", LARGEST >> 20)));
+        return Err(io::Error::other(format!("it has more than {}", file_size(LARGEST))));
     }
     Ok(Some(text))
 }

@@ -9,7 +9,7 @@ use crate::forms;
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// It has these readings, each with the words of the whole text. They are all that it can be.
+    /// It has these readings, each with the words of the whole text.
     Readings(Vec<String>),
     /// It has no reading that the step can write.
     Unread {
@@ -39,7 +39,8 @@ pub(crate) enum No {
     Refused(Refusal),
 }
 
-/// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
+/// A reason, and what to write in each language. Each text between quotation marks, but not the mark "—", is a
+/// form that has a row.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,
@@ -107,6 +108,9 @@ refusals! {
     // Only Spanish refuses it.
     GROUPS: "three digits after a point or a comma are a thousand or a decimal",
         ["", "", r#"write "3000" for a thousand, or "3,14" for a decimal"#];
+    // Only Portuguese refuses it.
+    POINT: "in Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits",
+        ["", r#"write "3,14" for the number, or "3h14" for a time"#, ""];
     ONE_THOUSAND: "a person says only the word of the thousand",
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
@@ -142,16 +146,6 @@ refusals! {
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
     INCHES: "the mark after the number is inches, minutes or a quotation mark",
         [r#"write the word, for example "twelve inches""#, r#"write the word, for example "doze polegadas""#, r#"write the word, for example "doce pulgadas""#];
-    ROMAN: "a Roman number is \"the third\" or \"three\", and `I` is also a letter",
-        [r#"write the words, for example "Napoleon the Third" or "Rocky two""#,
-         r#"write the words, for example "Napoleão terceiro" or "Pio doze""#,
-         r#"write the words, for example "Napoleón tercero" or "Alfonso trece""#];
-    ROMAN_LETTER: "it is a Roman number or a letter",
-        [r#"write the number, for example "Class 10", or the word "letter" before a letter"#,
-         r#"write the number, for example "Classe 10", or the word "letra" before a letter"#,
-         r#"write the number, for example "Clase 10", or the word "letra" before a letter"#];
-    WORLD_WAR: "`I` is the number of the war or the word \"I\"",
-        [r#"write "World War One""#, "write the words", "write the words"];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
         [r#"write the word, for example "Monday to Friday""#, r#"write the word, for example "de segunda a sexta""#, r#"write the word, for example "de lunes a viernes""#];
     IMPOSSIBLE: "this date or time does not exist",
@@ -169,9 +163,9 @@ refusals! {
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 kilometres""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
     FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
-        [r#"write the words, for example "x squared" or "Control C", and draw a formula with m.MathTex"#,
-         r#"write the words, for example "x ao quadrado" or "Control C", and draw a formula with m.MathTex"#,
-         r#"write the words, for example "x al cuadrado" or "Control C", and draw a formula with m.MathTex"#];
+        [r#"write the words, for example "x squared" or "Control S", and draw a formula with m.MathTex"#,
+         r#"write the words, for example "x ao quadrado" or "Control S", and draw a formula with m.MathTex"#,
+         r#"write the words, for example "x al cuadrado" or "Control S", and draw a formula with m.MathTex"#];
     DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
         [r#"write "—" for a pause, "10 to 20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,

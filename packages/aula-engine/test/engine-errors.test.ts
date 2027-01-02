@@ -18,6 +18,7 @@ function engineThatThrows(error: () => Error, panic?: string | null | undefined)
     host,
     () => 4000 * 2 ** 20,
     () => calls.push("end"),
+    (bytes) => `${String(bytes)} bytes`,
   );
   const engine = diagnosticErrors(
     new WeakSet(),
@@ -68,7 +69,7 @@ test("the error of a trap says what the limit is and what to do", () => {
       said(() => new WebAssembly.RuntimeError("wasm trap: integer divide by zero")),
     ].join("\n\n"),
   ).toMatchInlineSnapshot(`
-    "limit-memory: the engine needs more memory than it can have: it holds 4000 MB, and the limit is 4096 MB
+    "limit-memory: the engine needs more memory than it can have: it holds 4194304000 bytes, and the limit is 4294967296 bytes
     make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters
 
     engine-stopped: the engine stopped: panicked at crates/a.rs:1:2: index out of bounds

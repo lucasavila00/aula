@@ -15,7 +15,7 @@ use aula_cloud_store::records::{
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::stored::{RunReport, StepTime};
 use aula_contract::SiteVideo;
-use aula_diagnostic::plural;
+use aula_diagnostic::{duration_text, plural};
 use chrono::Utc;
 
 use super::{Answer, BranchInput, ProjectInput, Tools, state_name};
@@ -339,14 +339,14 @@ pub(super) async fn issues_text(
     Ok(text)
 }
 
-/// What a build that is not ended does, and the seconds since its push.
+/// What a build that is not ended does, and the time since its push.
 fn building(build: &Build) -> String {
     let doing = match build.state {
         RunState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };
-    let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
-    format!("building: {doing}, {since} s")
+    let since = Utc::now().signed_duration_since(build.created_at).as_seconds_f64();
+    format!("building: {doing}, {}", duration_text(since, 0))
 }
 
 /// The first errors of a run, and the number of the others.
@@ -384,7 +384,7 @@ fn steps_text(steps: &[StepTime]) -> String {
     if steps.is_empty() {
         return String::new();
     }
-    let seconds = |ms| format!("{:.0} s", Duration::from_millis(ms).as_secs_f64());
+    let seconds = |ms| duration_text(Duration::from_millis(ms).as_secs_f64(), 0);
     let each: Vec<_> =
         steps.iter().map(|one| format!("{} {}", one.step, seconds(one.ms))).collect();
     let total = seconds(steps.iter().map(|one| one.ms).sum());

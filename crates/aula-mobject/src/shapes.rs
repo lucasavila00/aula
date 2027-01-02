@@ -1080,7 +1080,10 @@ pub fn star(
         Some(r) => r,
         None => {
             if density <= 0.0 || density >= n as f64 / 2.0 {
-                return Err(format!("density {density} does not fit {n} points"));
+                return Err(format!(
+                    "density {density} does not fit {} points",
+                    aula_diagnostic::count(n)
+                ));
             }
             let outer_angle = TAU * density / n as f64;
             let inverse_x =

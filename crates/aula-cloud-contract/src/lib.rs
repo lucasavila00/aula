@@ -77,6 +77,7 @@ use aula_cloud_rules::{
 use aula_contract::{
     Dollars, Finding, ListedVideo, NarrationLanguage, Start, VideoPlaylist, Writing,
 };
+use aula_diagnostic::FileSize;
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -1094,8 +1095,8 @@ data! {
     pub enum DownloadState {
         /// The run did not pass. `place` and `percent` are those of `RunRow`.
         Run { state: RunState, place: Option<i64>, percent: Option<i64> },
-        /// `size` is in bytes. The file is at `href` until the time `until` (ISO 8601).
-        Ready { size: i64, until: String, href: String },
+        /// The file is at `href` until the time `until` (ISO 8601).
+        Ready { size: FileSize, until: String, href: String },
         /// The file is not there any more.
         Expired,
     }
@@ -2137,12 +2138,12 @@ data! {
         pub kind: CodeEntryKind,
     }
     /// What is at the path of a file.
-    #[serde(tag = "kind")]
+    #[serde(tag = "kind", rename_all_fields = "camelCase")]
     pub enum CodeFile {
-        /// `size` is in bytes, and `url` gives the bytes.
-        Text { text: String, size: usize, url: String },
-        Binary { size: usize, url: String },
-        /// More than 4 MiB.
+        /// `size` is in bytes, and `file_size` is the same size for a person. `url` gives the bytes.
+        Text { text: String, size: usize, file_size: FileSize, url: String },
+        Binary { size: usize, file_size: FileSize, url: String },
+        /// More bytes than the page shows.
         TooLarge,
         Folder,
         Missing,
@@ -2194,6 +2195,8 @@ data! {
         pub href: Option<String>,
         /// How a request for a file ended. Null for each other action, and while it is not known.
         pub outcome: Option<DownloadOutcome>,
+        /// The size of the file of `fileDownloaded`. Null for each other action.
+        pub file_size: Option<FileSize>,
         /// How many times in a row they did it.
         pub times: usize,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
@@ -2205,8 +2208,8 @@ data! {
         Made {
             /// How long it took.
             milliseconds: i64,
-            /// The bytes of the file.
-            size: i64,
+            /// The size of the file.
+            size: FileSize,
         },
         NotMade {
             /// Null with code mode off.
@@ -2431,6 +2434,10 @@ data! {
         /// The email of the install admin.
         pub person: String,
         pub action: InstallAction,
+        /// The old value of a setting in megabytes. Null for each other action.
+        pub was_size: Option<FileSize>,
+        /// Its new value.
+        pub became_size: Option<FileSize>,
         /// As [`ActivityRow::time`].
         pub time: String,
     }

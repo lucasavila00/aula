@@ -2,6 +2,7 @@
 // conversions. A colour that a shape takes is a `"#RRGGBB"` string; a ManimColor gives one with
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
+import { count } from "./numbers.ts";
 import { engine, runRandom, SeededRandom } from "./run-engine.ts";
 import * as palette from "./generated/colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
@@ -47,7 +48,7 @@ function parse(value: ParsableManimColor | undefined | null, alpha: number): Rgb
     return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, alpha];
   if (typeof value === "string") return engine().colorChannels(hexOfString(value), alpha);
   if (value.length !== 3 && value.length !== 4) {
-    return fault(`ManimColor: a list of numbers must have 3 or 4 numbers; got ${String(value.length)}`);
+    return fault(`ManimColor: a list of numbers must have 3 or 4 numbers; got ${count(value.length)}`);
   }
   const floats = value.every((x) => x <= 1);
   const scaled = floats ? [...value] : value.map((x) => x / 255);

@@ -215,7 +215,7 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 /** `count` points on a straight line across the frame. */
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
-test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 10_000 }, async () => {
+test("a path of 100,000 curves draws, and one more curve is an error at the call", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   expect(
     await firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1),
@@ -227,7 +227,7 @@ test("a path of 100 000 curves draws, and one more curve is an error at the call
     return moving((s) => s.add(wave));
   }, 1);
   expect(found).toEqual({
-    message: "this VMobject has 100 001 curves; the limit is 100 000",
+    message: "this VMobject has 100,001 curves; the limit is 100,000",
     hint: "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show",
     line,
   });
@@ -240,7 +240,7 @@ const grid = (count: number): m.Mobject[] =>
   );
 
 test(
-  "a move that shows 20 000 shapes draws, and one more shape is an error at the play",
+  "a move that shows 20,000 shapes draws, and one more shape is an error at the play",
   { timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
@@ -256,7 +256,7 @@ test(
       1,
     );
     expect(found).toEqual({
-      message: "this move shows 20 001 shapes at one time; the limit is 20 000",
+      message: "this move shows 20,001 shapes at one time; the limit is 20,000",
       hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
       line,
     });
@@ -268,7 +268,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
   const axes = m.Axes();
   const curve = axes.plot((x) => x);
   const line = m.Line([0, 0], [1, 0]);
-  const over = "must be a whole number up to 100 000; got the number 100001";
+  const over = "must be a whole number up to 100,000; got the number 100001";
   const wrong: [make: () => unknown, message: string][] = [
     [() => m.Arc({ numComponents: -1 }), "Arc: numComponents must be a whole number >= 2; got the number -1"],
     [() => m.Arc({ numComponents: 2.5 }), "Arc: numComponents must be a whole number >= 2; got the number 2.5"],
@@ -281,20 +281,20 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     [() => m.RegularPolygon(100_001), `RegularPolygon: n ${over}`],
     [() => m.RegularPolygram(-1), "RegularPolygram: numVertices must be a whole number >= 1; got the number -1"],
     [() => m.Star(100_001), `Star: n ${over}`],
-    [() => m.Star(60_000), "this Star has 120 000 curves; the limit is 100 000"],
+    [() => m.Star(60_000), "this Star has 120,000 curves; the limit is 100,000"],
     [() => m.DashedVMobject(m.Circle(), { numDashes: 100_001 }), `DashedVMobject: numDashes ${over}`],
     [
       () => m.DashedLine([0, 0], [1, 0], { dashLength: 1e-7 }),
-      "DashedLine: the number of dashes (length / dashLength * dashedRatio) must be a whole number up to 100 000; got the number 5000000",
+      "DashedLine: the number of dashes (length / dashLength * dashedRatio) must be a whole number up to 100,000; got the number 5000000",
     ],
     [
       () => m.Square().roundCorners({ componentsPerRoundedCorner: 50_000 }),
-      "this Square has 200 000 curves; the limit is 100 000",
+      "this Square has 200,000 curves; the limit is 100,000",
     ],
     [
-      // 65 536 * 65 536 is 0 in 32 bits.
+      // 65,536 * 65,536 is 0 in 32 bits.
       () => m.RegularPolygon(65_536).roundCorners({ componentsPerRoundedCorner: 65_536 }),
-      "this RegularPolygon has 4 294 967 295 curves; the limit is 100 000",
+      "this RegularPolygon has 4,294,967,295 curves; the limit is 100,000",
     ],
     [() => m.Square().insertNCurves(-1), "insertNCurves: n must be a whole number >= 0; got the number -1"],
     [
@@ -312,15 +312,15 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     [() => axes.plotImplicitCurve((x) => x, { maxQuads: 100_001 }), `ImplicitFunction: maxQuads ${over}`],
     [
       () => m.StreamLines(() => [1, 1], { dt: 1e-9 }),
-      "StreamLines: virtualTime has a step of 1e-9, which gives 3 000 000 001 values; the limit is 100 000",
+      "StreamLines: virtualTime has a step of 1e-9, which gives more than 100,000 values",
     ],
     [
       () => m.Rectangle({ gridXstep: 1e-6 }),
-      "Rectangle: gridXstep has a step of 0.000001, which gives 4 000 000 values; the limit is 100 000",
+      "Rectangle: gridXstep has a step of 0.000001, which gives more than 100,000 values",
     ],
     [
       () => m.NumberLine({ xRange: [2, 3, 1e-6], includeTip: true }),
-      "NumberLine: xRange has a step of 0.000001, which gives 1 000 000 values; the limit is 100 000",
+      "NumberLine: xRange has a step of 0.000001, which gives more than 100,000 values",
     ],
     [() => axes.plot((x) => x, { xRange: [0, 1, 0] }), "plot: xRange must have a step > 0; got the number 0"],
     [
@@ -329,7 +329,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     ],
     [
       () => m.PointCloudDot({ density: 1000 }),
-      "PointCloudDot: radius (in steps of 1 / density) has a step of 0.001, which gives 12 571 640 values; the limit is 100 000",
+      "PointCloudDot: radius (in steps of 1 / density) has a step of 0.001, which gives more than 100,000 values",
     ],
     [
       () => m.ParametricFunction((t) => [t, t], { tRange: [0, 1, -1] }),
@@ -337,7 +337,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     ],
     [
       () => m.FunctionGraph((x) => x, { xRange: [0, 1, 1e-9] }),
-      "FunctionGraph: xRange has a step of 1e-9, which gives 1 000 000 000 values; the limit is 100 000",
+      "FunctionGraph: xRange has a step of 1e-9, which gives more than 100,000 values",
     ],
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
@@ -356,7 +356,7 @@ test("counts that multiply have one limit for their product", async () => {
   const wrong: [make: () => unknown, message: string][] = [
     [
       () => cells.arrangeInGrid({ rows: 2 ** 30 }),
-      "Mobject.arrangeInGrid: rows must be a whole number up to 100 000; got the number 1073741824",
+      "Mobject.arrangeInGrid: rows must be a whole number up to 100,000; got the number 1073741824",
     ],
     [
       () => cells.arrangeInGrid({ rows: NaN }),
@@ -371,42 +371,42 @@ test("counts that multiply have one limit for their product", async () => {
       "Mobject.arrangeInGrid: cols must be a whole number >= 0; got the number -1",
     ],
     [
-      // 65 536 * 65 536 is 0 in 32 bits.
+      // 65,536 * 65,536 is 0 in 32 bits.
       () => cells.arrangeInGrid({ rows: 65_536, cols: 65_536 }),
-      "Mobject.arrangeInGrid: rows × cols is 65 536 × 65 536 = 4 294 967 296; the limit is 100 000",
+      "Mobject.arrangeInGrid: rows × cols is 65,536 × 65,536 = 4,294,967,296; the limit is 100,000",
     ],
     [
       () => m.ArrowVectorField(([x]) => [x, 1], { xRange: [0, 999, 1], yRange: [0, 100, 1] }),
-      "ArrowVectorField: xRange × yRange is 1 000 × 101 = 101 000; the limit is 100 000",
+      "ArrowVectorField: xRange × yRange is 1,000 × 101 = 101,000; the limit is 100,000",
     ],
     [
       () => m.StreamLines(() => [1, 0], { xRange: [0, 90_000, 1], yRange: [0, 90_000, 1] }),
-      "StreamLines: xRange × yRange is 90 001 × 90 001 = 8 100 180 001; the limit is 100 000",
+      "StreamLines: xRange × yRange is 90,001 × 90,001 = 8,100,180,001; the limit is 100,000",
     ],
     [
       () => m.StreamLines(() => [1, 0], { nRepeats: 100_000 }),
-      "StreamLines: nRepeats × xRange × yRange is 100 000 × 33 × 17 = 56 100 000; the limit is 100 000",
+      "StreamLines: nRepeats × xRange × yRange is 100,000 × 33 × 17 = 56,100,000; the limit is 100,000",
     ],
     [
       () => m.StreamLines(() => [1, 0], { dt: 0.0001 }),
-      "StreamLines: nRepeats × xRange × yRange × virtualTime / dt is 1 × 33 × 17 × 30 001 = 16 830 561; the limit is 5 000 000",
+      "StreamLines: nRepeats × xRange × yRange × virtualTime / dt is 1 × 33 × 17 × 30,001 = 16,830,561; the limit is 5,000,000",
     ],
     [
       spring(10_000),
-      "Graph: the vertices × the vertices × iterations is 101 × 101 × 10 000 = 102 010 000; the limit is 50 000 000",
+      "Graph: the vertices × the vertices × iterations is 101 × 101 × 10,000 = 102,010,000; the limit is 50,000,000",
     ],
-    [() => m.thickDiagonal(317), "thickDiagonal: dim × dim is 317 × 317 = 100 489; the limit is 100 000"],
+    [() => m.thickDiagonal(317), "thickDiagonal: dim × dim is 317 × 317 = 100,489; the limit is 100,000"],
     [
       () => m.Text("\t\ta", { tabWidth: 60_000 }),
-      "Text: the tabs × tabWidth is 2 × 60 000 = 120 000; the limit is 100 000",
+      "Text: the tabs × tabWidth is 2 × 60,000 = 120,000; the limit is 100,000",
     ],
     [
       () => m.Code({ codeString: "\t\ta", tabWidth: 60_000 }),
-      "Code: the tabs × tabWidth is 2 × 60 000 = 120 000; the limit is 100 000",
+      "Code: the tabs × tabWidth is 2 × 60,000 = 120,000; the limit is 100,000",
     ],
     [
       () => m.Square().repeat(30_000),
-      "Mobject.repeat: count × the curves of the object is 30 000 × 4 = 120 000; the limit is 100 000",
+      "Mobject.repeat: count × the curves of the object is 30,000 × 4 = 120,000; the limit is 100,000",
     ],
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
@@ -419,7 +419,7 @@ test("counts that multiply have one limit for their product", async () => {
 
 test("curves added to a path of many curves keep the path", async () => {
   await using _run = await videoRun(await pageEngine());
-  // 60 000 * 100 000 does not fit 32 bits.
+  // 60,000 * 100,000 does not fit 32 bits.
   const flat = m.Line([0, 0], [1, 0]).insertNCurves(59_999);
   expect(flat.insertNCurves(40_000).getNumCurves()).toBe(100_000);
   expect(flat.getEnd()[0]).toBeCloseTo(1, 9);

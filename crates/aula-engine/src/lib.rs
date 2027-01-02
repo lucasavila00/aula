@@ -34,6 +34,7 @@
 //! | `check-file` | The error of a file that a chapter gives to a picture, a clip or a font |
 //! | `thrown-diagnostic`, `stack-frames` | An error that the code of a chapter throws, as a problem at its line |
 //! | `ends-sentence`, `matches-glob` | Two questions of the rules of a project |
+//! | `count-text`, `duration-text`, `memory-text` | A number in the message of a rule or of an error of TypeScript, in the one form of aula-diagnostic |
 //! | `read-scene`, `estimate-narration` | Only for the tests of the TypeScript packages |
 //! | `host` | What the engine calls in JavaScript: a function of the chapter by its number, and the message of a panic |
 //!
@@ -1416,7 +1417,7 @@ impl Guest for Component {
             return Err(crate::convert::err_code(
                 format!(
                     "Mobject.setPoints: points must be one point or four points for each curve (a multiple of 4); got {}",
-                    ps.len()
+                    aula_diagnostic::count(ps.len())
                 ),
                 Some(
                     "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",
@@ -2020,8 +2021,8 @@ impl Guest for Component {
                 return Err(wrong(
                     "TransformMatchingTex",
                     &format!("the keys of {param}"),
-                    &format!("one for each of its {n} parts"),
-                    format!("{} keys", keys.len()),
+                    &format!("one for each of its {}", aula_diagnostic::plural(n, "part", "parts")),
+                    aula_diagnostic::plural(keys.len(), "key", "keys"),
                 ));
             }
         }
@@ -2491,6 +2492,15 @@ impl Guest for Component {
     }
     fn matches_glob(pattern: String, path: String) -> bool {
         glob_match::glob_match(&pattern, &path)
+    }
+    fn count_text(number: u32) -> String {
+        aula_diagnostic::count(number)
+    }
+    fn duration_text(seconds: f64, digits: u32) -> String {
+        aula_diagnostic::duration_text(seconds, digits as usize)
+    }
+    fn memory_text(bytes: f64) -> String {
+        aula_diagnostic::memory(bytes as u64, aula_diagnostic::Memory::Has)
     }
 }
 

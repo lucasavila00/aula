@@ -143,6 +143,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use aula_diagnostic::count;
 use aula_kernels::{Biquad, Filter, decibels};
 
 use crate::loudness::{Levels, bands, loudness, mean_decibels};
@@ -392,10 +393,10 @@ fn stem_samples(track: &str, wav: &[u8]) -> Result<Vec<i16>, String> {
         return Err("not mono".into());
     }
     if rate != STEM_RATE {
-        return Err(format!("not {STEM_RATE} samples a second"));
+        return Err(format!("not {} samples a second", count(STEM_RATE)));
     }
     if samples.len() != track.loop_samples as usize {
-        return Err(format!("{} samples, not {}", samples.len(), track.loop_samples));
+        return Err(format!("{} samples, not {}", count(samples.len()), count(track.loop_samples)));
     }
     Ok(samples)
 }
@@ -1160,9 +1161,9 @@ mod tests {
         stereo[22] = 2;
         assert_eq!(why(MAJOR_125, &stereo), format!("{prefix}not mono"));
         let fast = aula_media::pcm_wav(&samples, 48_000);
-        assert_eq!(why(MAJOR_125, &fast), format!("{prefix}not 24000 samples a second"));
+        assert_eq!(why(MAJOR_125, &fast), format!("{prefix}not 24,000 samples a second"));
         let short = aula_media::pcm_wav(&samples[1..], STEM_RATE);
-        assert_eq!(why(MAJOR_125, &short), format!("{prefix}737279 samples, not 737280"));
+        assert_eq!(why(MAJOR_125, &short), format!("{prefix}737,279 samples, not 737,280"));
         assert_eq!(why(MAJOR_125, &[0; 10]), format!("{prefix}not a WAV file"));
         assert_eq!(why("jazz", &file), format!("{prefix}the library has no track jazz"));
     }

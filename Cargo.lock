@@ -209,6 +209,7 @@ dependencies = [
 name = "aula-browser-voice"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-script",
  "aula-sound",
  "aula-timing",
@@ -230,6 +231,7 @@ dependencies = [
 name = "aula-cdn"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "cached-dag",
  "sha2 0.10.9",
  "tokio",
@@ -283,7 +285,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-inertia",
  "aula-site",
- "aula-timing",
  "aula-voices",
  "aws-lc-rs",
  "axum",
@@ -317,6 +318,7 @@ version = "0.1.0"
 dependencies = [
  "aula-cloud-rules",
  "aula-contract",
+ "aula-diagnostic",
  "aula-inertia",
  "schemars 1.2.3",
  "serde",
@@ -329,6 +331,7 @@ version = "0.1.0"
 dependencies = [
  "async-compression",
  "aula-cloud-rules",
+ "aula-diagnostic",
  "axum",
  "futures-util",
  "gix",
@@ -427,6 +430,7 @@ name = "aula-diagnostic"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "ts-rs",
 ]
 
 [[package]]
@@ -477,6 +481,7 @@ dependencies = [
 name = "aula-media"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "roxmltree",
 ]
 
@@ -484,6 +489,7 @@ dependencies = [
 name = "aula-mobject"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "i_overlay",
  "rustybuzz",
  "valo-pathops",
@@ -578,6 +584,7 @@ version = "0.1.0"
 dependencies = [
  "aula-caption",
  "aula-contract",
+ "aula-diagnostic",
  "aula-mobject",
  "aula-scene",
  "aula-sound",
@@ -637,6 +644,7 @@ version = "0.1.0"
 dependencies = [
  "aula-cdn",
  "aula-contract",
+ "aula-diagnostic",
  "aula-kernels",
  "aula-media",
  "aula-timing",

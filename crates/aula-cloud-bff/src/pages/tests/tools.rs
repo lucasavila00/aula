@@ -223,14 +223,14 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     );
     let says = install.says("draft", of("ana/theme")).await;
     let (before, after) = says.split_once("npm ci, ").unwrap();
-    let (seconds, after) = after.split_once(' ').unwrap();
-    assert!(seconds.parse::<u32>().is_ok(), "{says}");
     let of_theme = format!(
         "Use the new theme (ana/theme) in acme/finance: revision 1 @{theme}, pushed by {ANA}\n"
     );
     assert_eq!(before, format!("{of_theme}  building: "));
     let page = format!("\n  draft page: {drafts}/ana/theme");
-    assert_eq!(after, format!("s {waits}. Call draft again after 15 seconds{page}"));
+    let end = format!(" {waits}. Call draft again after 15 seconds{page}");
+    let length = after.strip_suffix(&end).expect(&says);
+    assert!(length.ends_with(" s"), "{says}");
 
     // The build passes, and changes nothing.
     let done =

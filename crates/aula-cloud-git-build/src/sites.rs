@@ -19,6 +19,7 @@ use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::stored::SITES;
 use aula_contract::{FILES, PLAYS, PlayFile, TEXTS, file_type};
+use aula_diagnostic::{MEGABYTE, file_size};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use sha2::{Digest as _, Sha256};
 
@@ -72,10 +73,12 @@ pub async fn send(
         }
         let bytes: u64 =
             sizes.iter().filter(|(name, _)| name.contains('.')).map(|(_, size)| size).sum();
-        if bytes > u64::from(most.get()) * 1_000_000 {
+        let most = u64::from(most.get()) * MEGABYTE;
+        if bytes > most {
             return Err(BuildFailure::failed(format!(
-                "the clips and the pictures of all the videos of this project have more than {most} MB together: \
+                "the clips and the pictures of all the videos of this project have more than {} together: \
                  make them smaller, or move some of the videos to another project. {}",
+                file_size(most),
                 InstallSetting::MaxProjectMediaMegabytes.place()
             )));
         }

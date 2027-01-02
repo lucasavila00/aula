@@ -381,7 +381,7 @@ async fn a_build_has_the_memory_of_the_install() {
     let code = "const held = new Uint8Array(1.2 * 2 ** 30).fill(1);\nwhile (held[0] === 1);\n";
     server.files.insert("video-theme.ts".into(), video_theme(code));
     let failure = server.build(&server.commit(|_| ()), "large").await.result.unwrap_err();
-    let error = "error: the run used more than its 1 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
+    let error = "error: the run used more than its 1.0 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
     assert!(failure.to_string().contains(error), "{failure}");
 }
 

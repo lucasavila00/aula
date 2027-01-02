@@ -19,6 +19,8 @@
 //! The code uses only additions, multiplications, divisions and square roots (its own sine and
 //! Bessel function), so every machine gives the same bits.
 
+use aula_diagnostic::count;
+
 /// Taps of the filter, when the rate goes up: the export's `filter_size`.
 const TAPS: usize = 256;
 /// The cutoff, as a part of the lower Nyquist frequency: the export's `cutoff`.
@@ -103,14 +105,22 @@ impl Resampler {
     /// when the rates have more than 4096 phases.
     pub fn new(input: u32, output: u32) -> Result<Resampler, String> {
         if input == 0 || output == 0 {
-            return Err(format!("no resampler from {input} to {output} samples a second"));
+            return Err(format!(
+                "no resampler from {} to {} samples a second",
+                count(input),
+                count(output)
+            ));
         }
         let g = gcd(u64::from(input), u64::from(output));
         let step = (u64::from(input) / g) as usize;
         let phases = (u64::from(output) / g) as usize;
         if phases > MAX_PHASES {
             return Err(format!(
-                "the sound cannot go from {input} to {output} samples a second: the rates have {phases} phases, and the resampler has at most {MAX_PHASES}"
+                "the sound cannot go from {} to {} samples a second: the rates have {} phases, and the resampler has at most {}",
+                count(input),
+                count(output),
+                count(phases),
+                count(MAX_PHASES)
             ));
         }
         // swresample: `factor = min(out * cutoff / in, 1)`, `filter_length = ceil(size / factor)`,

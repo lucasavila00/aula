@@ -129,7 +129,6 @@ The step is only for convenience: you write `5%`, and the caption shows `5%`. It
 | Date | `2020-05-02`, `May 2, 2020`, `May 1968` | "May the second, twenty twenty" |
 | Time | `9:30 am`, `2:30 pm` (`14h30` in Portuguese and Spanish) | "nine thirty AM" |
 | Ordinal | `22nd`, `2ª` | "twenty second" |
-| Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
 | Number with a sign | `~40`, `-5`, `12×` | "about forty", "minus five", "twelve times" |
 | Fraction in English | `½`, `2½` | "half", "two and a half" |
@@ -149,9 +148,11 @@ When aula knows the readings, the error gives a line for each one. Copy a line i
 error[say-unclear]: "200" has 2 readings
   1. pronounce("200", { ipa: "duˈzẽtʊs" }) for "duzentos"
   2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("200", { ipa: "…" })
 ```
 
 - The captions keep the written word. aula does not look for another reading of a word with `pronounce`. So `pronounce("Dr.", { ipa: "ˈdɒktə" })` keeps a short word with its point, also in the middle of a `say`.
+- The line `fix` is for a reading that is not in the lines.
 - For the title, each line is an entry of the [video lexicon](#the-video-lexicon).
 - `pronounce` takes one word. For a form of more words (`200 mil caixas`), a line gives the words to write.
 
@@ -159,7 +160,7 @@ When aula knows no reading, the error says what to write:
 
 ```text
 error[say-unclear]: "x²" is not clear: it is a formula, or it has a sign of one, and aula does not read it
-  fix: write the words, for example "x squared" or "Control C", and draw a formula with m.MathTex; or keep it in the captions with pronounce("x²", { ipa: "…" })
+  fix: write the words, for example "x squared" or "Control S", and draw a formula with m.MathTex; or keep it in the captions with pronounce("x²", { ipa: "…" })
 ```
 
 These forms are not read:
@@ -173,7 +174,8 @@ These forms are not read:
 | `in 1945`, `1024 files`, `room 110` in English | A year, a code or a quantity | `1,024 files`, "nineteen forty five", "one ten" |
 | `404` in Portuguese and Spanish | A quantity, or digit by digit | the words |
 | `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
-| `3.14` in English | A decimal, a version or a time | the words |
+| `3.14` in English and Spanish | A decimal, a version or a time | the words |
+| `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
 | `5 m` in English | Metres or million | the words |
@@ -181,7 +183,7 @@ These forms are not read:
 | `the kg` | "kilogram" or "kilograms" | the word |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
-| `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+C` | A formula, or a text with a sign of a formula | the words: "x squared", "Control C" |
+| `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
@@ -189,6 +191,8 @@ These forms are not read:
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
+| `George V`, `século XIX`, `DC-10`, `V&VI`: a word in capital letters that is a correct Roman number | The number, the ordinal, a year from 1000 in English, the letters, or the word as it is ("mix" for `MIX`) | the words, or the word with its sounds |
+| `World War I`, `Then I left` in English: the `I` directly after a word with a capital letter, with no comma or other pause between them | "one", "the first" or the word "I" | "World War One", `Then, I left`, or `I` with its sounds |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
@@ -205,9 +209,11 @@ The short form of a word or of a phrase is an error. The error asks with each me
 "Dr" is a short form of more than one word. Pick one:
   1. write "Doctor"
   2. write "Drive"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("Dr", { ipa: "…" })
 "art." is a short form, or the word "art" and the end of the sentence. Pick one:
   1. write "article"
   2. pronounce("art", { ipa: "ˈɑːt" }) and then the point, for "art"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("art.", { ipa: "…" })
 ```
 
 | The short form | It is an error |

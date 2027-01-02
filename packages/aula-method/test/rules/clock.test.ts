@@ -277,7 +277,7 @@ test.each([
   ],
   [
     "one shape has very many points",
-    "the outlines of 1 object have 29 999 curves",
+    "the outlines of 1 object have 29,999 curves",
     "draw fewer points",
     (s: m.Scene) => {
       play(s, m.FadeIn(zigzag(30_000, 0)));
@@ -303,7 +303,7 @@ test.each([
       code: "heavy-object",
       message: expect.stringMatching(
         new RegExp(
-          `^the objects of this line take \\d+ KB of the scene after gzip, and a chapter can have 1 MB: ${cause}$`,
+          `^the objects of this line take (\\d+ KB|\\d\\.\\d MB) of the scene after gzip, and a chapter can have 1\\.0 MB: ${cause}$`,
         ),
       ),
       hint: expect.stringContaining(fix),
@@ -318,7 +318,7 @@ test("a scene of more than 1 MB after gzip is an error", async () => {
     severity: "error",
     code: "limit-scene",
     message: expect.stringMatching(
-      /^this scene takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
+      /^this scene takes \d\.\d MB after gzip, and the limit is 1\.0 MB\. The objects of this line take (\d+ KB|\d\.\d MB): code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
     ),
     location: { line: played },
   });

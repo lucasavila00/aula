@@ -22,7 +22,7 @@ pub const LOOK: Duration = Duration::from_millis(10);
 const LAST_ROOM: usize = 4 << 30;
 
 /// The most text that the code of a project writes with `console`, in bytes.
-const PRINTED: usize = 16 << 20;
+const PRINTED: usize = 16_000_000;
 
 /// The limits of the code of one isolate, and what the isolates of a run share.
 #[derive(Clone)]

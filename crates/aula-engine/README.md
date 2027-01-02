@@ -38,6 +38,7 @@ The crate has no Rust API. Its interface is `wit/engine.wit`, and the TypeScript
 | `check-file` | The error of a file that a chapter gives to a picture, a clip or a font |
 | `thrown-diagnostic`, `stack-frames` | An error that the code of a chapter throws, as a problem at its line |
 | `ends-sentence`, `matches-glob` | Two questions of the rules of a project |
+| `count-text`, `duration-text`, `memory-text` | A number in the message of a rule or of an error of TypeScript, in the one form of aula-diagnostic |
 | `read-scene`, `estimate-narration` | Only for the tests of the TypeScript packages |
 | `host` | What the engine calls in JavaScript: a function of the chapter by its number, and the message of a panic |
 

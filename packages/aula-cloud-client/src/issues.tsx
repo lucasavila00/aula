@@ -1,6 +1,7 @@
 // The issues of a published video, in the list below it, and the issues that a draft closes: in a tab of its page and below
 // its video. The closed ones are in closed-issues.tsx, and the list of a project is in project-issues.tsx.
 import type { Capabilities } from "@beff/diy";
+import { counted } from "aula-ui/numbers";
 import { fill, plural } from "aula-ui/ui-catalog";
 import { Badge, Empty } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
@@ -26,7 +27,7 @@ import { issuePrompt } from "./prompts.ts";
 import { ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 import { matches } from "./search.ts";
 import type { BelowVideo } from "./way-back.tsx";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The warning of a published video whose open issues lost their paragraphs. */
 export function LostIssues({ strings, count }: { readonly strings: CloudStrings; readonly count: number }) {

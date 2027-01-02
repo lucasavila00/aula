@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 aula-caption.workspace = true
 aula-contract.workspace = true
+aula-diagnostic.workspace = true
 aula-scene.workspace = true
 aula-sound.workspace = true
 aula-timing.workspace = true

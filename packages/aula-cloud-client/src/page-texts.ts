@@ -1,7 +1,6 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import type { PageLink } from "aula-inertia";
-import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
@@ -21,8 +20,9 @@ import type {
   VideoChange,
 } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
+import { counted, countText, durationText } from "aula-ui/numbers";
 import { fill, plural } from "aula-ui/ui-catalog";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** An issue, in each list of issues. */
 export type Issue = Omit<OpenIssue, "place">;
@@ -58,17 +58,6 @@ export const codeLink = (
     to: "/{org}/projects/{address}/tree/{...path}",
     params: { org, address, path: path === "" ? ref : `${ref}/${path}` },
   };
-};
-
-/** A time in milliseconds as GitHub writes it: `4s`, `1m 4s`, `1h 2m 3s`. */
-export const duration = (ms: number): string => {
-  const seconds = Math.floor(ms / 1000);
-  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
-  return [
-    hours > 0 ? `${String(hours)}h ` : "",
-    seconds >= 60 ? `${String(minutes)}m ` : "",
-    `${String(seconds % 60)}s`,
-  ].join("");
 };
 
 /** Whether a run is not ended. */
@@ -157,9 +146,7 @@ const countsLine = (
   states
     .filter((state) => countOf(state) > 0)
     .map((state, at) =>
-      at === 0
-        ? first(state)
-        : withState(strings, state, countOf(state), countOf(state).toLocaleString(strings.language)),
+      at === 0 ? first(state) : withState(strings, state, countOf(state), countText(countOf(state), strings)),
     )
     .join(", ");
 
@@ -208,9 +195,10 @@ export function changesLine(strings: CloudStrings, base: Base, { videos, project
   });
 }
 
-/** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
+/** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3 min 10 s". */
 export function videoRowLine(strings: CloudStrings, video: VideoChange): string {
-  if (video.state !== "changed") return `${chapterCount(strings, video.chapters)} · ${clockOf(video.seconds)}`;
+  if (video.state !== "changed")
+    return `${chapterCount(strings, video.chapters)} · ${durationText(video.seconds * 1000, strings)}`;
   const chapters = (state: ChangeState) => video.chapters.filter((chapter) => chapter.state === state);
   const counts = countsLine(
     strings,

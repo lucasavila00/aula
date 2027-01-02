@@ -481,6 +481,7 @@ pub use music::music;
 pub use player::write_player;
 pub use update::INSTALL_COMMAND;
 
+use aula_diagnostic::{Memory, duration_text, file_size, memory};
 use serde::{Deserialize, Serialize};
 
 use crate::command::Command;
@@ -670,19 +671,20 @@ impl fmt::Display for RunError {
         match self {
             Self::Code(error) => f.write_str(error),
             Self::Memory(limit) => {
-                write!(f, "error: the code used more than {} MB of JavaScript memory", limit >> 20)
+                let limit = memory(*limit as u64, Memory::Has);
+                write!(f, "error: the code used more than {limit} of JavaScript memory")
             }
             Self::Step(limit) => write!(
                 f,
-                "error: a chapter ran for {} s and did not end\n  \
+                "error: a chapter ran for {} and did not end\n  \
                  fix: look for a loop with no end in the code of the chapter",
-                limit.as_secs_f64()
+                duration_text(limit.as_secs_f64(), 0)
             ),
             Self::Printed(limit) => write!(
                 f,
-                "error: the code of the project printed more than {} MB with console\n  \
+                "error: the code of the project printed more than {} with console\n  \
                  fix: remove the call of console that a loop repeats",
-                limit >> 20
+                file_size(*limit as u64)
             ),
             Self::Stopped => f.write_str("the run was stopped"),
         }

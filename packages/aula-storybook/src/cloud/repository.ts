@@ -38,7 +38,9 @@ export const codeChangesOf = (before: Files, after: Files): CodeChanges => ({
 });
 
 const textOf = (text: string | null | undefined): CodeFile | null | undefined =>
-  text == null ? null : { kind: "text", text, size: text.length, url: "#" };
+  text == null
+    ? null
+    : { kind: "text", text, size: text.length, fileSize: { amount: 1, decimals: 0, unit: "KB" }, url: "#" };
 
 /** The Code page of `repo` at the folder `path`, or at its file `file`. */
 export function codeAt(

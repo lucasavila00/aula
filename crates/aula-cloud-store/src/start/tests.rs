@@ -20,18 +20,18 @@ async fn wait_for(longest: Duration, answers: &[&str]) -> (String, Vec<String>) 
 async fn after_5_minutes_the_error_has_the_last_reason() {
     let start = Instant::now();
     let (error, lines) = wait_for(LONGEST, &["refused", "refused", "starting"]).await;
-    assert_eq!(error, "it was not ready after 5 minutes: starting");
+    assert_eq!(error, "it was not ready after 5 min 0 s: starting");
     assert_eq!(start.elapsed(), LONGEST);
     // One line for each new reason.
-    let line = |reason| format!("aula-cloud waits for it, for 5 minutes at most: {reason}");
+    let line = |reason| format!("aula-cloud waits for it, for 5 min 0 s at most: {reason}");
     assert_eq!(lines, [line("refused"), line("starting")]);
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_shorter_wait_says_its_time() {
     let (error, lines) = wait_for(Duration::from_secs(30), &["refused"]).await;
-    assert_eq!(error, "it was not ready after 30 seconds: refused");
-    assert_eq!(lines, ["aula-cloud waits for it, for 30 seconds at most: refused"]);
+    assert_eq!(error, "it was not ready after 30 s: refused");
+    assert_eq!(lines, ["aula-cloud waits for it, for 30 s at most: refused"]);
 }
 
 #[tokio::test(start_paused = true)]

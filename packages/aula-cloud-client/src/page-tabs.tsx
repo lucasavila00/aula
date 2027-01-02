@@ -3,6 +3,9 @@
 import type { Capabilities } from "@beff/diy";
 import { Tabs } from "@cloudflare/kumo";
 
+import { countText } from "aula-ui/numbers";
+import { fill } from "aula-ui/ui-catalog";
+
 import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { InertiaLink, type Target } from "aula-inertia/react";
@@ -15,8 +18,8 @@ export type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
   readonly link: Target<CloudDecl>;
-  /** A number after the label. A screen reader reads `name` in the place of the two. */
-  readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
+  /** How many things its page has, or how many of them are open. */
+  readonly counter?: { readonly count: number; readonly of: "all" | "open" } | null | undefined;
   /** The tag of a tab of the page on the screen. That of a page comes from its path (page-tag.tsx). */
   readonly kind?: PageKind | null | undefined;
 };
@@ -25,17 +28,25 @@ export type TabItem<Id extends string> = {
 const tagOf = ({ link, kind }: TabItem<string>): PageKind | null | undefined =>
   link.to == null ? kind : kindOf(link.to);
 
-/** What a screen reader reads for a tab with a number: the words of the number, and those of the tag. */
-const nameOfTab = (strings: CloudStrings, tab: TabItem<string>, counter: string): string => {
+/** What a screen reader reads for a tab with a number: the label with the number, and the words of the tag. With no counter it
+ * reads what is on the screen. */
+const nameOfTab = (
+  strings: CloudStrings,
+  tab: TabItem<string>,
+): { readonly "aria-label": string } | null | undefined => {
+  const { label, counter } = tab;
+  if (counter == null) return null;
+  const text = counter.of === "open" ? strings.home.openOf : strings.draft.countOf;
+  const name = fill(text, { tab: label, count: countText(counter.count, strings) });
   const tag = tagOf(tab);
-  return tag == null ? counter : `${counter}, ${strings.badges[tag]}`;
+  return { "aria-label": tag == null ? name : `${name}, ${strings.badges[tag]}` };
 };
 
 /** The words of a tab, its number, and the icon of the tag of a page that not each person sees. */
 function TabLabel({ strings, tab }: { readonly strings: CloudStrings; readonly tab: TabItem<string> }) {
   const { label, counter } = tab;
   const tag = tagOf(tab);
-  const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
+  const words = counter == null ? label : <WordCount strings={strings} word={label} count={counter.count} />;
   if (tag == null) return words;
   return (
     <span className="flex items-center gap-1.5">
@@ -88,12 +99,7 @@ export function PageTabs<Id extends string>({
           label: <TabLabel strings={strings} tab={tab} />,
           nativeButton: false,
           render: (
-            <InertiaLink
-              capabilities={capabilities}
-              inPage={inPage}
-              {...tab.link}
-              {...(tab.counter == null ? {} : { "aria-label": nameOfTab(strings, tab, tab.counter.name) })}
-            />
+            <InertiaLink capabilities={capabilities} inPage={inPage} {...tab.link} {...nameOfTab(strings, tab)} />
           ),
         }))}
       />

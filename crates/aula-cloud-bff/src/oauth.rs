@@ -21,6 +21,7 @@ mod token;
 use std::sync::Arc;
 
 use aula_cloud_contract::{AUTHORIZE, MCP, OAUTH_RESOURCE, REGISTER, TOKEN};
+use aula_diagnostic::file_size;
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
@@ -37,7 +38,7 @@ use crate::session::id_of;
 use crate::sign_in::{Person, Renewed};
 
 /// The most bytes that the server reads of the body of a request that it refuses.
-const MOST_READ: usize = 8 << 20;
+const MOST_READ: usize = 8_000_000;
 
 /// What a client must know of the OAuth server.
 pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ()) -> Response {
@@ -199,7 +200,7 @@ async fn read(body: Body, most: usize) -> Result<Bytes, OAuthError> {
         }
     }
     if size > most {
-        let reason = format!("The body has more than {most} bytes");
+        let reason = format!("The body has more than {}", file_size(most as u64));
         return Err(OAuthError::body(StatusCode::PAYLOAD_TOO_LARGE, &reason));
     }
     Ok(kept.into())

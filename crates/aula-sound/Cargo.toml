@@ -13,6 +13,7 @@ test-support = []
 
 [dependencies]
 aula-cdn.workspace = true
+aula-diagnostic.workspace = true
 aula-kernels.workspace = true
 aula-media.workspace = true
 aula-timing.workspace = true

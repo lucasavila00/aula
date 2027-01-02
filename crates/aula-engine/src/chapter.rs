@@ -481,11 +481,12 @@ impl GuestFinishedChapter for FinishedRes {
             .map(|l| LineWeight {
                 place: crate::convert::location(&l.place),
                 bytes: l.bytes as u32,
+                size: l.size.clone(),
                 cause: l.cause.clone(),
                 fix: l.fix.to_string(),
             })
             .collect();
-        SceneWeight { bytes: self.weight.bytes as u32, lines }
+        SceneWeight { bytes: self.weight.bytes as u32, limit: self.weight.limit.clone(), lines }
     }
 
     fn trace(&self) -> String {

@@ -3,6 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
+import { fileSizeText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -18,7 +19,7 @@ import { downloadPrompt } from "./prompts.ts";
 import { actorOf, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
-import { optionsText, sizeText } from "./run-texts.ts";
+import { optionsText } from "./run-texts.ts";
 import { PageLink } from "./page-link.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
@@ -75,7 +76,7 @@ function DownloadStateCell({
         <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
           <StateIcon state={state.kind === "ready" ? "passed" : "none"} size={16} />
           {state.kind === "ready"
-            ? fill(strings.downloads.ready, { size: sizeText(strings, state.size) })
+            ? fill(strings.downloads.ready, { size: fileSizeText(state.size, strings) })
             : strings.downloads.expired}
         </span>
       )}

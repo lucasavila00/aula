@@ -828,7 +828,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server puts the build in the queue when git accepts the push: the tool draft shows it before its
       // build ends.
       expect(await draftOf("finance", "maria/two-columns")).toMatch(
-        /^two columns \(maria\/two-columns\) in acme\/finance: revision 1 @[0-9a-f]{40}, pushed by alice@example\.com\n {2}building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds\n {2}draft page: \S+$/,
+        /^two columns \(maria\/two-columns\) in acme\/finance: revision 1 @[0-9a-f]{40}, pushed by alice@example\.com\n {2}building: [a-zA-Z: ]+, (\d+ min )?\d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds\n {2}draft page: \S+$/,
       );
     },
   );
@@ -1052,11 +1052,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // its first step) and the seconds since the push.
       for (const line of building)
         expect(line.split("\n")[1]).toMatch(
-          /^ {2}building: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds$/,
+          /^ {2}building: [a-zA-Z: ]+(, \d+\/\d+ cues)?, (\d+ min )?\d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds$/,
         );
       // After the build, the time of each step, from the push to the store of the site.
       const times =
-        "queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)";
+        "queue (\\d+ min )?\\d+ s · git checkout (\\d+ min )?\\d+ s · npm ci (\\d+ min )?\\d+ s · aula program (\\d+ min )?\\d+ s · build (\\d+ min )?\\d+ s · store (\\d+ min )?\\d+ s \\(total (\\d+ min )?\\d+ s\\)";
       const passed = (numbers: string) =>
         expect.stringMatching(new RegExp(`^ {2}passed ${numbers.replace(/[()]/g, "\\$&")}: ${times}$`));
       for (const [name, draftName, heading] of [
@@ -2370,7 +2370,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       new RegExp(`^/acme/projects/finance/blob/${broken}/.+\\.ts$`),
     );
     const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
+    await expect(steps).toContainText(/npm ci passed\s*(\d+ min )?\d+ s\s*aula program passed\s*(\d+ min )?\d+ s/);
     await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
@@ -2993,7 +2993,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     // The two ways, and the rule of the agent.
     await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
-    for (const fact of ["With 8 GB of memory or more", "make_narration_url", "can make 4K"])
+    for (const fact of ["With 7 GB of memory or more", "make_narration_url", "can make 4K"])
       await expect(download).toContainText(fact);
     await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");
@@ -3397,7 +3397,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
         const publish = page.getByRole("button", { name: PUBLISH });
         await expect(publish).toBeEnabled();
-        await page.getByRole("tab", { name: "Comments", exact: true }).click();
+        await page.getByRole("tab", { name: "Comments, 0 open" }).click();
         await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
         const started = page.getByRole("dialog", { name: "Comment on the draft" });
         await page.getByRole("button", { name: "New comment" }).click();

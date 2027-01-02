@@ -28,7 +28,7 @@ use aula_cloud_store::{Failure, random};
 use aula_contract::{
     Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };
-use aula_diagnostic::causes;
+use aula_diagnostic::{causes, duration_text};
 use aula_voices::{own_voices, voices_of_others};
 use axum::body::Body;
 use axum::extract::{self, State};
@@ -307,9 +307,9 @@ impl Speech {
                 Ok(Ok(())) => return Ok(server.clone()),
                 Ok(Err(why)) => why,
                 Err(_) => format!(
-                    "the speech server \"{}\" gives no list in {} seconds",
+                    "the speech server \"{}\" gives no list in {}",
                     server.name,
-                    CHECK.as_secs()
+                    duration_text(CHECK.as_secs_f64(), 0)
                 ),
             }
         } else {

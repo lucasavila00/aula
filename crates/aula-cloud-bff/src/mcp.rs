@@ -19,8 +19,7 @@ use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskInput};
 use aula_contract::{Dollars, Finding, NarrationLanguage, ServerVoice};
-use aula_diagnostic::plural;
-use aula_timing::duration_text;
+use aula_diagnostic::{count, duration_text, file_size, plural};
 use axum::http::request::Parts;
 use chrono::Utc;
 use rmcp::model::{
@@ -40,7 +39,6 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
 use crate::comments::{CommentOn, Write};
-use crate::downloads::size_text;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, SPEECH, download_url, narration_url};
 use crate::issues::{Named, NewIssue, Sentence, WrittenText, paragraph, voice_of};
@@ -724,7 +722,7 @@ impl Tools {
         }
         if let Some(start) = run.started_at {
             let took = run.ended_at.unwrap_or_else(Utc::now) - start;
-            write!(text, ", {}", duration_text(took.num_seconds() as f64, 0))?;
+            write!(text, ", {}", duration_text(took.as_seconds_f64(), 0))?;
         }
         write!(text, ". {} asked for it.", run.person)?;
         if let Some(why) = why(run.stopped_by.as_deref(), run.error.as_deref()) {
@@ -742,7 +740,12 @@ impl Tools {
         }
         let (lines, _) = self.server.log(*id, 0).await?;
         let first = lines.len().saturating_sub(LINES_OF_RUN);
-        write!(text, "\nThe log, the last {} of {} lines:", lines.len() - first, lines.len())?;
+        write!(
+            text,
+            "\nThe log, the last {} of {} lines:",
+            count(lines.len() - first),
+            count(lines.len())
+        )?;
         for line in &lines[first..] {
             write!(text, "\n{}", plain(line))?;
         }
@@ -938,12 +941,12 @@ impl Tools {
         };
         let link = download_url(server, &project, download.id, Utc::now() + DOWNLOAD)?;
         Ok(Ok(format!(
-            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {} minutes. For a new link, call download again: the file is there until {} UTC.\n{link}",
+            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {}. For a new link, call download again: the file is there until {} UTC.\n{link}",
             download.title,
             download.version,
             download.options.shown(),
-            size_text(size),
-            DOWNLOAD.num_minutes(),
+            file_size(size.try_into()?),
+            duration_text(DOWNLOAD.as_seconds_f64(), 0),
             until.format("%Y-%m-%d %H:%M"),
         )))
     }

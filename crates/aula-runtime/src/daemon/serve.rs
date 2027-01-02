@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
 use crate::{Kept, RunStop};
+use aula_diagnostic::duration_text;
 use cached_dag::{CLEAN_EVERY, clean, machine};
 
 use crate::daemon::commands::{Commands, Writer, answer};
@@ -344,7 +345,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: CommandRun) -> io::Result<
     let code = commands.run(kept, run, (reader, writer), &stop, gone, Some(&place.log));
     // The client still gets what is written.
     close();
-    let ms = start.elapsed().as_millis();
+    let time = duration_text(start.elapsed().as_secs_f64(), 3);
     let mut state = shared.state();
     state.running.remove(&number);
     state.quiet_since = Instant::now();
@@ -352,7 +353,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: CommandRun) -> io::Result<
     // After this line, the status does not have the command. The lock is still held: the line comes before that of the end
     // of the daemon.
     shared.log.line(&match &code {
-        Ok(Some(code)) => format!("run {number}: ended with {code} in {ms} ms"),
+        Ok(Some(code)) => format!("run {number}: ended with {code} in {time}"),
         Ok(None) => format!("run {number}: stopped"),
         Err(error) => format!("run {number}: did not start: {error}"),
     });

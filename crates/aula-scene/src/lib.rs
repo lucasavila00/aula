@@ -40,7 +40,7 @@
 //!   within 0.1 pixels (`keys.rs`), on the speed curve of the play. So a scene has no frame rate.
 //! - The scene stores a loop (`looping.rs`) as one round of its animation, whose clock
 //!   starts again and again, and one layer that places the round.
-//! - A chapter that keeps too many outlines stops at 1 GiB (`RECORDING_BYTES`, `record.rs`). The limit of the finished
+//! - A chapter that keeps too many outlines stops at 1 GB (`RECORDING_BYTES`, `record.rs`). The limit of the finished
 //!   scene is 1 MB after gzip (`SCENE_BYTES`, `weigh.rs`).
 //! - The scene has the hash of the file of each picture, and not the file.
 //!
