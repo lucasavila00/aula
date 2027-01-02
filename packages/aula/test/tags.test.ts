@@ -41,7 +41,7 @@ test("a value with other fields but no tag is not a chapter, and a module with n
   const { _tag: _chapterTag, ...noTag } = chapter("one");
   expect(isAulaChapter(noTag)).toBe(false);
   const lazy = { ...lazyVideo({}), chapters: [partOf(chapter("one")), partOf(noTag)] };
-  const resolved = await resolveChapters(lazy);
+  const resolved = await resolveChapters(lazy, {});
   expect([...resolved.unloaded]).toEqual([2]);
   expect(() => resolved.chapters[2]?.timeline()).toThrow("the default export of the module is not an AulaChapter");
 });

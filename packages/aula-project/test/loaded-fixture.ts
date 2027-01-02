@@ -90,7 +90,7 @@ export async function loadFixtures(
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const videos = loaded.right.map((video) => {
     if (video._tag === "Left") throw new Problems(video.left);
-    return resolveChapters(video.right);
+    return resolveChapters(video.right, host);
   });
   return { videos: await Promise.all(videos), host };
 }

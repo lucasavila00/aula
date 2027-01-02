@@ -128,7 +128,7 @@ pub fn file_name(bytes: &[u8]) -> String {
 }
 
 /// The id of the intro of a video, which is its chapter 0: the title, and then the hook. No other chapter can have it.
-const INTRO: &str = "intro";
+pub const INTRO: &str = "intro";
 
 /// The number of the chapter `id` of a video whose chapters have `ids`: the intro is 0, and the others count from 1. `None`:
 /// the video does not have it.

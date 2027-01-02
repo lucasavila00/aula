@@ -78,3 +78,7 @@ export function aulaError(
 export function fault(message: string, hint?: string | null | undefined, cause?: Error | null | undefined): never {
   throw aulaError(message, hint, cause);
 }
+
+/** True for an object that is not an array, from JavaScript with no types. */
+export const isObject = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v != null && !Array.isArray(v);

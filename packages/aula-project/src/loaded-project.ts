@@ -3,8 +3,8 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { LazyVideo, ResolvedVideo, ThemeFile, VideoInputs, VideoPart } from "@beff/aula";
-import { resolveChapters, resolveVideo, themePartProblems } from "@beff/aula/commands";
+import type { LazyVideo, ThemeFile, VideoInputs, VideoPart } from "@beff/aula";
+import { isTheme, resolveVideo, themePartProblems, wrongDefaultExport } from "@beff/aula/commands";
 import {
   diagnosticOf,
   type Host,
@@ -23,10 +23,6 @@ import type { Either } from "aula-contract/either";
 /** Imports the module `file` of a project, as `RunProject` names it: its exports. */
 export type LoadModule = (file: string) => Promise<unknown>;
 
-/** The error of the default export of the module `name`. */
-const badModule = (name: string, message: string, hint?: string | null | undefined): Diagnostic =>
-  error(message, { code: "bad-module", location: { file: name, line: 1, col: 0 }, hint });
-
 /** The theme part that the module `path` exports (#1433). A Left has the error of the import, or what is wrong in the
  * theme. */
 async function themePartOf(
@@ -37,13 +33,15 @@ async function themePartOf(
 ): Promise<Either<Diagnostic[], ThemeFile>> {
   const loaded = await importUserModule(async () => await load(path));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, "", host)] };
-  const name = host.name(path) ?? path;
   const exported = propertyOf(loaded.right, "default");
-  if (typeof exported !== "object" || exported == null || Array.isArray(exported)) {
-    const hint = "write `export default { ... }` with the fields of the theme, or `export default {}`";
-    return { _tag: "Left", left: [badModule(name, "the default export of the module is not a theme", hint)] };
+  if (!isTheme(exported)) {
+    const wrong = wrongDefaultExport("theme", path, host);
+    return { _tag: "Left", left: [diagnosticOf(capabilities, wrong, path, host)] };
   }
-  const problems = themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
+  const location = { file: host.name(path) ?? path, line: 1, col: 0 };
+  const problems = themePartProblems(exported).map(({ message, hint }) =>
+    error(message, { code: "bad-module", location, hint }),
+  );
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `themePartProblems` has validated the export as a theme part above.
   return { _tag: "Right", right: { id: path, part: exported } };
@@ -72,7 +70,7 @@ export async function themesOf(
   return { _tag: "Right", right: themes };
 }
 
-/** The videos of `project`, in order, with their chapters not loaded (`loadedVideo`): it imports only their themes. A Left of a
+/** The videos of `project`, in order, with their chapters not loaded (`resolveChapters`): it imports only their themes. A Left of a
  * video has the errors of its themes, and the other videos load. A Left of all has those of the theme of the project. The
  * caller has an aula run open (`videoRun`). */
 export async function projectVideos(
@@ -109,16 +107,4 @@ export async function projectVideos(
     );
   }
   return { _tag: "Right", right: videos };
-}
-
-/** `video` with its chapters (`resolveChapters`); a Left has the error of two chapters with one id. */
-export async function loadedVideo(
-  capabilities: Capabilities<RunStorageCapability>,
-  video: LazyVideo,
-  host: Host,
-): Promise<Either<Diagnostic[], ResolvedVideo>> {
-  const loaded = await importUserModule(() => resolveChapters(video));
-  if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, video.place.id, host)] };
-  return loaded;
 }

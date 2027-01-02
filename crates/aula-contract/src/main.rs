@@ -3,7 +3,7 @@
 
 use aula_contract::typescript::contract;
 use aula_contract::{
-    BUILD_JSON, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, SOUNDS_ID, START_FILE,
+    BUILD_JSON, FILES, INTRO, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, SOUNDS_ID, START_FILE,
     START_ID, STARTED_SCRIPT, STILL_PLACE,
 };
 
@@ -35,6 +35,11 @@ fn main() {
         "STILL_PLACE",
         "The empty place for the picture of the video in the loading screen of a player page.",
         &STILL_PLACE,
+    );
+    file.constant(
+        "INTRO",
+        "The id of the intro of a video, which is its chapter 0. No other chapter can have it.",
+        &INTRO,
     );
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
     file.constant(

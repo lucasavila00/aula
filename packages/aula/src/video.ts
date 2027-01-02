@@ -16,8 +16,9 @@ import {
   propertyOf,
   type FilePlace,
 } from "aula-engine";
-import type { NarrationLanguage } from "aula-contract";
-import { type AulaChapter, INTRO_ID, isAulaChapter, isAulaIntro, type Weight } from "./engine.ts";
+import { INTRO, type NarrationLanguage } from "aula-contract";
+import { type ExportHost, exportPlace, wrongDefaultExport } from "./default-export.ts";
+import { type AulaChapter, isAulaChapter, isAulaIntro, type Weight } from "./engine.ts";
 import {
   theme as defaultTheme,
   isRule,
@@ -55,17 +56,6 @@ export interface VideoPart {
   /** Imports the module, and gives its exports. */
   readonly load: () => Promise<unknown>;
 }
-
-/** The error of the default export of `part`, which must be the result of `name`. */
-const badPart = (part: VideoPart, name: string): AulaError =>
-  new AulaError(
-    error(`the default export of the module is not an ${name}`, {
-      code: "bad-module",
-      hint: `write \`export default ${name}(…)\` in the module: aula.json lists it`,
-    }),
-    null,
-    { id: part.file, line: 1, col: 0 },
-  );
 
 /** What `aula.json` gives a video: `resolveVideo` derives the video of a run from it. */
 export interface VideoInputs {
@@ -116,7 +106,7 @@ function unloadedChapter(number: number, thrown: unknown): AulaChapter {
   const call = new Error("AulaChapter");
   return {
     _tag: "AulaChapter",
-    id: number === 0 ? INTRO_ID : String(number),
+    id: number === 0 ? INTRO : String(number),
     heading: "",
     headingParts: [],
     headingCall: call,
@@ -134,8 +124,8 @@ type LoadedChapter = AulaChapter | { readonly thrown: unknown };
 
 /** The intro of `video`: the chapter whose heading is the title. With no module, it has only the title, and its place is that
  * of the title in `aula.json`. */
-async function loadIntro({ title, place, intro }: LazyVideo): Promise<LoadedChapter> {
-  const heading = { id: INTRO_ID, heading: title, headingParts: [{ text: title }] };
+async function loadIntro({ title, place, intro }: LazyVideo, host: ExportHost): Promise<LoadedChapter> {
+  const heading = { id: INTRO, heading: title, headingParts: [{ text: title }] };
   if (intro == null) {
     const none = { metaphor: "", ambientMotion: "off", timeline: () => [] } as const;
     return { _tag: "AulaChapter", ...heading, ...none, headingCall: place, call: place };
@@ -143,50 +133,55 @@ async function loadIntro({ title, place, intro }: LazyVideo): Promise<LoadedChap
   const loaded = await importUserModule(intro.load);
   if (loaded._tag === "Left") return { thrown: loaded.left };
   const made = propertyOf(loaded.right, "default");
-  if (!isAulaIntro(made)) return { thrown: badPart(intro, "AulaIntro") };
+  if (!isAulaIntro(made)) return { thrown: wrongDefaultExport("intro", intro.file, host) };
   return { ...made, _tag: "AulaChapter", ...heading, headingCall: made.call };
 }
 
 /** The chapter of `part`. */
-async function loadChapter(part: VideoPart): Promise<LoadedChapter> {
+async function loadChapter(part: VideoPart, host: ExportHost): Promise<LoadedChapter> {
   const loaded = await importUserModule(part.load);
   if (loaded._tag === "Left") return { thrown: loaded.left };
   const chapter = propertyOf(loaded.right, "default");
-  return isAulaChapter(chapter) ? chapter : { thrown: badPart(part, "AulaChapter") };
+  return isAulaChapter(chapter) ? chapter : { thrown: wrongDefaultExport("chapter", part.file, host) };
 }
 
 /** `video` with its chapters: it loads each chapter of `only` (numbers, 0 is the intro; every
  * chapter when null). A chapter that is not asked for, or whose module does not load, keeps its
- * place (`unloaded`): its run throws, so its error is a finding of that chapter alone. Two loaded
- * chapters with one id throw. */
+ * place (`unloaded`): its run throws, so its error is a finding of that chapter alone. Two
+ * chapters with one id throw, at the default export of the later one: the id of the intro is known without a load. `host`
+ * gives the places of the default exports. */
 export async function resolveChapters(
   video: LazyVideo,
+  host: ExportHost,
   only?: readonly number[] | null | undefined,
 ): Promise<ResolvedVideo> {
   const notAsked = new Error(`chapter not loaded: aula asked for chapters ${String(only)} only`);
   const chapters = await Promise.all(
     [null, ...video.chapters].map(async (part, number): Promise<LoadedChapter> => {
       if (only != null && !only.includes(number)) return { thrown: notAsked };
-      return part == null ? await loadIntro(video) : await loadChapter(part);
+      return part == null ? await loadIntro(video, host) : await loadChapter(part, host);
     }),
   );
   const unloaded = new Set(chapters.flatMap((chapter, i) => ("thrown" in chapter ? [i] : [])));
-  const seen = new Map<string, string>();
-  for (const chapter of chapters) {
-    if ("thrown" in chapter) continue;
+  const named = (number: number, heading: string): string => `chapter ${number} ${JSON.stringify(heading)}`;
+  const seen = new Map<string, string>([[INTRO, named(0, video.title)]]);
+  for (const [index, { file }] of video.chapters.entries()) {
+    const number = index + 1;
+    const chapter = chapters[number];
+    if (chapter == null || "thrown" in chapter) continue;
     const { id, heading } = chapter;
     const first = seen.get(id);
     if (first != null) {
       throw new AulaError(
-        error(
-          `two chapters of the video have the id ${JSON.stringify(id)}: ${JSON.stringify(first)} and ${JSON.stringify(heading)}`,
-          { code: "id-duplicate", hint: "give each chapter its own id" },
-        ),
+        error(`two chapters of the video have the id ${JSON.stringify(id)}: ${first} and ${named(number, heading)}`, {
+          code: "id-duplicate",
+          hint: `give chapter ${number} another id`,
+        }),
         null,
-        video.place,
+        exportPlace(file, host),
       );
     }
-    seen.set(id, heading);
+    seen.set(id, named(number, heading));
   }
   const { intro: _intro, ...of } = video;
   return {

@@ -15,7 +15,7 @@ It knows the words of a project: video, chapter, theme, thumbnail, slide, playli
 
 | Export | Why a loader has it |
 | --- | --- |
-| `projectVideos`, `loadedVideo` | The videos of a project, each with the problems of its load as an `Either` |
+| `projectVideos` | The videos of a project, each with the problems of its themes as an `Either` |
 | `drawingScene`, `drawnCode`, `DrawInput` | The scene of a thumbnail, and of the code that a person gives to `aula draw` |
 | `slideTextScenes` | The scene of the text of each slide |
 | `playlistChecks` | It runs the hook `playlist` of the rules on the loaded videos |

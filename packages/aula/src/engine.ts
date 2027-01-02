@@ -3849,9 +3849,6 @@ function spokenHeading(value: unknown, call: Error): { text: string; parts: read
 /** An id: lowercase letters and digits, in words joined by one `-`. */
 const ID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The id of the intro, chapter 0: no other chapter has it. */
-export const INTRO_ID = "intro";
-
 /** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
  * in words joined by one `-`. */
 function checkId(name: string, id: unknown, call: Error): void {

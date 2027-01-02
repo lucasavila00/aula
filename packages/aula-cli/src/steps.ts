@@ -35,7 +35,7 @@ import {
   videoText,
 } from "aula-engine";
 import { type Either, settled } from "aula-contract/either";
-import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
+import { drawingScene, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";
 import type { ProjectCapability } from "./bare/host.ts";
@@ -115,7 +115,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     const key = JSON.stringify([localId, chapter]);
     const before = chapters.get(key);
     if (before != null) return before;
-    const now = resolveChapters(video(localId), [chapter]);
+    const now = resolveChapters(video(localId), host, [chapter]);
     chapters.set(key, now);
     return now;
   };
@@ -132,14 +132,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     localIds,
     chapters: numbers,
   }: LoadStep): Promise<Either<readonly Diagnostic[], LoadedVideo>[]> => {
-    // The errors of a video are at its title in `aula.json` when its chapters are not the ones that the person asked for.
-    const loading = localIds
-      .map(video)
-      .map(async (each) =>
-        numbers == null
-          ? valueOf(await loadedVideo(capabilities, each, host))
-          : await resolveChapters(each, [...numbers]),
-      );
+    const loading = localIds.map(video).map((each) => resolveChapters(each, host, numbers));
     const errors = new Set<unknown>();
     return await Promise.all(
       (await Promise.all(loading)).map(async (one): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
