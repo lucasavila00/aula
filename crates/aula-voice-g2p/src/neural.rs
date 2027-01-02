@@ -26,7 +26,7 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
-use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
+use aula_text_to_words::{Language, OPENING, Unclear, composed, is_end_mark, text_to_words};
 use fancy_regex::Regex;
 use serde_json::Value;
 
@@ -72,42 +72,14 @@ fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pattern).expect("a valid pattern"))
 }
 
-/// A letter with a mark that is written as two characters, as one: the letters that the model knows.
-fn composed(text: &str) -> String {
-    const MARKS: &[(char, &str, &str)] = &[
-        ('\u{300}', "aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
-        ('\u{301}', "aeiouyAEIOU", "áéíóúýÁÉÍÓÚ"),
-        ('\u{302}', "aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
-        ('\u{303}', "aonAON", "ãõñÃÕÑ"),
-        ('\u{304}', "aeiou", "āēīōū"),
-        ('\u{308}', "aeiouAOU", "äëïöüÄÖÜ"),
-        ('\u{327}', "cC", "çÇ"),
-    ];
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        let found = MARKS.iter().find(|(mark, _, _)| *mark == c).and_then(|(_, from, to)| {
-            let last = out.chars().last()?;
-            from.chars().zip(to.chars()).find(|(f, _)| *f == last).map(|(_, t)| t)
-        });
-        if let Some(letter) = found {
-            out.pop();
-            out.push(letter);
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// `text` with one way to write each mark, as the model reads it.
 pub fn clean(text: &str) -> String {
     static QUOTED: OnceLock<Regex> = OnceLock::new();
     static DASH: OnceLock<Regex> = OnceLock::new();
-    let mut text = composed(text)
+    let text = composed(text)
         .replace(['’', '‘', '´', '`'], "'")
         .replace(['«', '»', '„'], "\"")
         .replace("...", "…");
-    text.retain(|c| !matches!(c, '\u{ad}' | '\u{200b}'));
     // 'quoted' words, not the end of "boys'".
     let quoted = r#"(?<![\p{L}\p{N}_\x{e001}])'(?=[\p{L}\p{N}_\x{e000}])([^"]*?[\p{L}\p{N}_.,!?…\x{e001}])'(?![\p{L}\p{N}_\x{e000}])"#;
     let text = regex(&QUOTED, quoted).replace_all(&text, "\"$1\"");
@@ -153,7 +125,7 @@ fn prepared(text: &str, given: &[Given], language: Language) -> (Vec<char>, Vec<
     let mut at = 0;
     for Given { written, .. } in given {
         marked.push_str(&text[at..written.start]);
-        let word = readable(&text[written.clone()]);
+        let word = readable(&composed(&text[written.clone()]));
         let word = if word.is_empty() { STAND_IN } else { &word };
         marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
         at = written.end;

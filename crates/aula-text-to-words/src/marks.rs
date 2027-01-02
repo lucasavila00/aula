@@ -34,9 +34,10 @@ pub fn lower_first(word: &str) -> String {
     letters.next().map(|c| c.to_lowercase().chain(letters).collect()).unwrap_or_default()
 }
 
-/// `word` with one character for each letter and its accent, and with no character that has no width.
-pub(crate) fn composed(word: &str) -> String {
-    unicode_normalization::UnicodeNormalization::nfc(word)
+/// `text` in the composed form of Unicode (NFC), and with no character that has no width. The rules of the words and the
+/// models of the sounds read a text in this form.
+pub fn composed(text: &str) -> String {
+    unicode_normalization::UnicodeNormalization::nfc(text)
         .filter(|c| !matches!(c, '\u{ad}' | '\u{200b}' | '\u{feff}'))
         .collect()
 }

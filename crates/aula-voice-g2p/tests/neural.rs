@@ -45,7 +45,8 @@ fn each_mark_has_one_form() {
         ("a well-known  \n thing", "a well-known thing"),
         ("cafe\u{301}, fac\u{327}ade, A\u{300}", "café, façade, À"),
         ("«Oi»", "\"Oi\""),
-        ("a soft\u{ad}hyphen", "a softhyphen"),
+        ("s\u{30c}koda, E\u{304}", "škoda, Ē"),
+        ("a soft\u{ad}hyphen, \u{feff}a\u{200b}b", "a softhyphen, ab"),
     ] {
         assert_eq!(clean(text), want);
     }
@@ -100,6 +101,7 @@ fn each_phoneme_has_its_word_of_the_text() {
         ("say it", "say et", "say it", &[1, 1, 1, 0, 2, 2][..]),
         ("a b-c, d", "a b-c, d", "a b - c , d", &[1, 0, 2, 3, 4, 5, 0, 6]),
         ("a [b.c](/x y/) d", "a x y d", "a b . c d", &[1, 0, 2, 0, 2, 0, 5]),
+        ("a [be\u{301}c](/x/) d", "a x d", "a béc d", &[1, 0, 2, 0, 3]),
         ("a b. c d.", "a b. c d.", "a b . c d .", &[1, 0, 2, 3, 0, 4, 0, 5, 6]),
     ] {
         let reading = read(&mut g2p, text).unwrap();
