@@ -88,7 +88,9 @@ pub(crate) const FORMS: &[Form] = &[
     form("quantity", r"(?P<sign>[{BEFORE}])?(?P<n>{I})? ?(?P<x>[{FR}]) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "2½ km", "two and a half kilometre | two and a half kilometres")),
     form("unit", r"{UNIT}", ALL, unit_alone, (English, "km/h", "kilometre per hour | kilometres per hour")),
     // Dates and times
-    form("date", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?(?P<end>st|nd|rd|th)?(?:,? (?P<y>{Y}))?", EN, month_first, (English, "May 2, 2020", "May the second, twenty twenty")),
+    form("date", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?,? (?P<y>{Y})", EN, month_first, (English, "May 2, 2020", "May the second, twenty twenty")),
+    form("date", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?(?P<end>st|nd|rd|th)(?:,? (?P<y>{Y}))?", EN, month_first, (English, "May 2nd", "May the second")),
+    form("month and number", r"(?P<month>{MONTH}) (?P<d>[1-9][0-9]?)(?:–(?P<e>[1-9][0-9]?))?", EN, month_and_number, (English, "May 2", "May the second | May two")),
     form("date", r"(?P<d>[0-9]{1,2})(?:\.?º)?(?:–(?P<e>[0-9]{1,2}))? de (?P<month>{MONTH})(?: (?P<de>de|del) (?P<y>[1-9][0-9]{2}|{Y}))?", PT_ES, day_first, (Portuguese, "2 de maio de 2020", "dois de maio de dois mil e vinte")),
     form("date", r"(?P<d>[0-9]{1,2})/(?P<m>[0-9]{1,2})/(?P<y>{Y})", PT_ES, date, (Portuguese, "02/05/2020", "dois de maio de dois mil e vinte")),
     form("date", r"(?P<y>{Y})-(?P<m>[0-9]{2})-(?P<d>[0-9]{2})", ALL, date, (English, "2020-05-02", "May the second, twenty twenty")),
@@ -1063,16 +1065,19 @@ fn month_first(found: &Found<'_>) -> Readings {
     let days = days(found, month(found))?;
     let year =
         if found.part("y").is_empty() { String::new() } else { format!(", {}", year(found, "y")) };
-    let name = found.part("month");
-    let ordinal = format!("{name} the {days}{year}");
-    if !year.is_empty() || !end.is_empty() {
-        return reading(ordinal);
-    }
-    // "In May 2 people came."
+    reading(format!("{} the {days}{year}", found.part("month")))
+}
+
+/// `May 2` is a day, or the number counts what comes after it: "In May 2 people came."
+fn month_and_number(found: &Found<'_>) -> Readings {
+    let (name, days) = (found.part("month"), days(found, month(found))?);
     let (first, second) = (found.number("d")?, found.number("e").ok());
     let quantity =
         second.map_or(String::new(), |second| format!(" to {}", second.words(found.facts, Itself)));
-    either([&ordinal, &format!("{name} {}{quantity}", first.words(found.facts, Itself))])
+    either([
+        &format!("{name} the {days}"),
+        &format!("{name} {}{quantity}", first.words(found.facts, Itself)),
+    ])
 }
 
 fn date(found: &Found<'_>) -> Readings {

@@ -102,6 +102,8 @@ each one.
 | quantity | all | `2½ km` | two and a half kilometre; or two and a half kilometres |
 | unit | all | `km/h` | kilometre per hour; or kilometres per hour |
 | date | en | `May 2, 2020` | May the second, twenty twenty |
+| date | en | `May 2nd` | May the second |
+| month and number | en | `May 2` | May the second; or May two |
 | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 | date | all | `2020-05-02` | May the second, twenty twenty |
