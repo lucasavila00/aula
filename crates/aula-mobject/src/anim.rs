@@ -798,7 +798,7 @@ impl Animation for Morph {
 const STRAIGHT_PATH_THRESHOLD: f64 = 0.01;
 
 /// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`
-/// (counter-clockwise for a positive angle; a straight line below [`STRAIGHT_PATH_THRESHOLD`]).
+/// (counter-clockwise for a positive angle; a straight line below 0.01 radians).
 pub fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
     if angle.abs() < STRAIGHT_PATH_THRESHOLD {
         return a.lerp(b, t);
