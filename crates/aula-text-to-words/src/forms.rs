@@ -15,7 +15,7 @@ use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal, roman};
 use crate::short::Short;
 use crate::unclear::No::{self, OtherForm};
-use crate::unclear::{self, REFUSED, Refusal, Refused};
+use crate::unclear::{self, REFUSED, Refusal, Refused, of_letter};
 use crate::units::{self, unit};
 
 /// One form of a written text.
@@ -139,6 +139,8 @@ pub(crate) enum Rule {
     Refuse(&'static Refused),
     /// The short forms of the language.
     Short,
+    /// The Roman numbers of one letter.
+    Letter,
 }
 
 fn alternatives<'a>(words: impl Iterator<Item = &'a str>) -> String {
@@ -254,7 +256,8 @@ impl Table {
         let refused = REFUSED.iter().filter(|form| form.languages.contains(&facts.language));
         let refused = refused.map(|form| row(form.pattern, Rule::Refuse(form)));
         let short = row(r"{SHORT}\.?|{POINTED}\.", Rule::Short);
-        Table { facts, rows: read.chain(refused).chain([short]).collect() }
+        let letter = row("[IVX]", Rule::Letter);
+        Table { facts, rows: read.chain(refused).chain([short, letter]).collect() }
     }
 }
 
@@ -409,9 +412,9 @@ fn words(found: &Found<'_>) -> Readings {
     if parts().flat_map(|part| part.split('-')).any(looks_roman) {
         return unclear::ROMAN.refuse();
     }
-    // "Carlos I" and "vitamina I": Portuguese and Spanish have no word "I".
-    if text == "I" && facts.language != English {
-        return unclear::ROMAN.refuse();
+    // With no dash, `V` has a row of its own.
+    if text.contains('—') && parts().any(|part| of_letter(part, &[], facts.language).is_some()) {
+        return unclear::LETTER_AT_DASH.refuse();
     }
     reading(text.trim_end_matches('-').replace('—', " — "))
 }
@@ -1266,6 +1269,10 @@ fn world_war(found: &Found<'_>) -> Readings {
 fn roman_numbers(found: &Found<'_>) -> Readings {
     let (facts, noun, text) = (found.facts, found.part("noun"), found.part("r"));
     let surely = has(facts.numbered, &noun.to_lowercase());
+    // `Class V`: the row of the letter has all its readings.
+    if !surely && of_letter(text, &[], facts.language).is_some() {
+        return Err(OtherForm);
+    }
     let mut out = noun.to_string() + " ";
     let mut last = 0;
     let mut rest = text;

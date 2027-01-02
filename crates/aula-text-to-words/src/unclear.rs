@@ -5,6 +5,7 @@
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::Facts;
 use crate::forms;
+use crate::numbers::{Gender, cardinal, english_ordinal, ordinal};
 
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +27,15 @@ pub enum Why {
         word: Option<String>,
         /// More text comes after it.
         has_rest: bool,
+    },
+    /// It is a Roman number of one letter, or that letter: `V`, `X`, `I`.
+    Letter {
+        /// The words of the number.
+        number: Vec<String>,
+        /// The letter.
+        letter: String,
+        /// The word before it, for the English `I`: the letter is then the word "I".
+        after: Option<String>,
     },
     /// Its last mark can end a sentence, and more text comes after it. A text is one sentence.
     InnerEnd,
@@ -142,7 +152,7 @@ refusals! {
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
     INCHES: "the mark after the number is inches, minutes or a quotation mark",
         [r#"write the word, for example "twelve inches""#, r#"write the word, for example "doze polegadas""#, r#"write the word, for example "doce pulgadas""#];
-    ROMAN: "a Roman number is \"the third\" or \"three\", and `I` is also a letter",
+    ROMAN: "a Roman number is \"the third\" or \"three\"",
         [r#"write the words, for example "Napoleon the Third" or "Rocky two""#,
          r#"write the words, for example "Napoleão terceiro" or "Pio doze""#,
          r#"write the words, for example "Napoleón tercero" or "Alfonso trece""#];
@@ -150,6 +160,8 @@ refusals! {
         [r#"write the number, for example "Class 10", or the word "letter" before a letter"#,
          r#"write the number, for example "Classe 10", or the word "letra" before a letter"#,
          r#"write the number, for example "Clase 10", or the word "letra" before a letter"#];
+    LETTER_AT_DASH: "a letter beside a dash is a Roman number or a letter",
+        [r#"write a space on each side of the dash"#, r#"write a space on each side of the dash"#, r#"write a space on each side of the dash"#];
     WORLD_WAR: "`I` is the number of the war or the word \"I\"",
         [r#"write "World War One""#, "write the words", "write the words"];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
@@ -243,6 +255,39 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[^ ]*\$(?:{PART})?", ALL, DOLLAR_SIGN, "$P_t$"),
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
 ];
+
+/// The meanings of the Roman number of one letter `text`, when it can be one: `George V`, `Malcolm X`. `before` has the written words
+/// before it. `L`, `C`, `D` and `M` are letters: nobody has the number 50.
+///
+/// The English `I` is the word "I", and it can be a number only directly after a word with a capital letter: `King George I`. The
+/// first word of a sentence has one in each case, so it says nothing.
+pub(crate) fn of_letter(text: &str, before: &[&str], language: Language) -> Option<Why> {
+    let value = match text {
+        "I" => 1,
+        "V" => 5,
+        "X" => 10,
+        _ => return None,
+    };
+    let after = match before {
+        _ if text != "I" || language != English => None,
+        [_, .., last] if *last != "I" && is_capital(last) => Some((*last).to_owned()),
+        _ => return None,
+    };
+    let mut number = vec![cardinal(value, language, Gender::Itself)];
+    if language == English {
+        number.push(format!("the {}", english_ordinal(value)));
+    } else {
+        number.extend([false, true].map(|feminine| ordinal(value, language, feminine)));
+    }
+    Some(Why::Letter { number, letter: text.to_owned(), after })
+}
+
+/// True for a word that starts with a capital letter, with no mark around it.
+fn is_capital(word: &str) -> bool {
+    word.starts_with(char::is_uppercase)
+        && word.ends_with(char::is_alphabetic)
+        && word.chars().all(|c| c.is_alphabetic() || "'’-".contains(c))
+}
 
 /// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`. `before` has the written words before it.
 pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> Option<Refusal> {

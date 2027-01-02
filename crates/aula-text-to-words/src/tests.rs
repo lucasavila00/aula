@@ -26,6 +26,7 @@ fn told(one: &Unclear) -> String {
         Why::Short { full, word, .. } => {
             format!("short: {}", full.iter().chain(word).cloned().collect::<Vec<_>>().join(" | "))
         }
+        Why::Letter { number, letter, .. } => format!("{} | letter {letter}", number.join(" | ")),
         Why::InnerEnd => "a mark inside the sentence".to_string(),
     }
 }
@@ -977,4 +978,44 @@ fn a_dollar_sign_is_in_a_price_or_it_is_an_error() {
     // The words beside a `$` decide nothing: each one is an error of its own.
     let unclear = read("It was $.50, and now it is $.75.", English).unwrap_err();
     assert_eq!(unclear.iter().map(|one| &*one.text).collect::<Vec<_>>(), ["$.50", "$.75"]);
+}
+
+/// A Roman number of one letter has the readings of the number and of the letter.
+#[test]
+fn a_roman_number_of_one_letter_is_the_choice_of_the_author() {
+    let (five, ten) = ("five | the fifth | letter V", "ten | the tenth | letter X");
+    let one = "one | the first | letter I";
+    for (text, language, readings) in [
+        ("King George V ruled.", English, five),
+        ("George V.", English, five),
+        ("The king (George V) ruled.", English, five),
+        ("Malcolm X spoke.", English, ten),
+        ("X marks the place.", English, ten),
+        ("It is of Class V, or so.", English, five),
+        ("King George I ruled.", English, one),
+        ("In Paris I saw it.", English, one),
+        ("Pio X falou.", Portuguese, "dez | décimo | décima | letter X"),
+        ("Carlos I reinou.", Portuguese, "um | primeiro | primeira | letter I"),
+        ("Carlos V reinó.", Spanish, "cinco | quinto | quinta | letter V"),
+        ("La clase I es esta.", Spanish, "uno | primero | primera | letter I"),
+    ] {
+        let unclear = read(text, language).unwrap_err();
+        let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+        assert_eq!(told(one), readings, "{text}");
+    }
+    assert!(read("It was George V—the king.", English).is_err());
+    for text in [
+        "An X-ray of a V-shaped X's V's end.",
+        "Eat vitamin C, and do Plan C or D, L and M.",
+        "Then I saw x and v.",
+        "In Paris, I saw it, and I left.",
+        "He said: \"Then I saw it.\"",
+        "Charles I was a king.",
+    ] {
+        assert_eq!(says(text, English), text);
+    }
+    assert_eq!(says("It is Chapter V.", English), "It is Chapter five.");
+    assert_eq!(says("Tem 5 V.", Portuguese), "Tem cinco volts.");
+    let war = read("After the World War I left.", English).unwrap_err();
+    assert!(told(&war[0]).contains("World War One"), "{war:?}");
 }

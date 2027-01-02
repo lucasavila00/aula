@@ -160,7 +160,7 @@
 //! | `$P_t$` | all | `$` is not in a price that aula reads |
 //! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 //!
-//! There are eleven more cases:
+//! There are twelve more cases:
 //!
 //! - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
 //!   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin C.`
@@ -173,7 +173,11 @@
 //! - A round number of millions in Portuguese and Spanish: "quatro milhões" or "quatro milhões de".
 //! - The Spanish `1.º` and `3.º`: "primer" or "primero".
 //! - A whole number and a fraction in Portuguese and Spanish: `2½`.
-//! - A Roman number after a name: `Napoleon III` is "three" or "the third". In Portuguese and Spanish, `I` is also a letter.
+//! - A Roman number after a name: `Napoleon III` is "three" or "the third".
+//! - `V` and `X` alone, at each place: `George V` is "five" or "the fifth", and the `X` of `Malcolm X` is a letter. A letter that is
+//!   joined to a word stays a letter: `X-ray`, `X's`. In Portuguese and Spanish, `I` is as `V`. The English `I` is clear, but not
+//!   directly after a word with a capital letter: `King George I`, `In Paris I saw`. After the first word of a sentence, a quotation or a
+//!   bracket, it is always the word "I", so `Charles I was` has no error.
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
 
@@ -345,7 +349,7 @@ enum Said {
     Readings(Vec<Reading>),
     /// The row has only a message, for a text that no rule reads.
     Message(Why),
-    /// It is a short form, which no rule reads.
+    /// It is a short form or a Roman number of one letter, which no rule reads.
     Short(Why),
 }
 
@@ -382,6 +386,9 @@ fn matches<'a>(
             Rule::Short => {
                 let Full { words: full, word } = row.facts.full(text)?;
                 Said::Short(Why::Short { full, word, has_rest: first + count < words.len() })
+            }
+            Rule::Letter => {
+                Said::Short(unclear::of_letter(text, &words[..first], row.facts.language)?)
             }
             Rule::Refuse(form) => Said::Message(match (form.write)(text, row.facts) {
                 Some(words) => Why::Unread {

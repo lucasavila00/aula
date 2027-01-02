@@ -189,6 +189,9 @@ These forms are not read:
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
+| `George VI`, `Louis XIV` | "six" or "the sixth" | "George the Sixth" |
+| `George V`, `Malcolm X`, and `I` in Portuguese and Spanish | "five", "the fifth" or the letter | the words, or the letter with its sounds |
+| `King George I`, `In Paris I saw` in English: an `I` directly after a word with a capital letter that is not the first word of the sentence | "one", "the first" or the word "I" | "George the First", or a comma: `In Paris, I saw` |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
