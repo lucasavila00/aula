@@ -13,7 +13,7 @@ test-support = []
 
 [dependencies]
 aula-kernels.workspace = true
-# musl's sin, cos and log (the workspace already has libm 0.2.16).
+# The math functions of musl (the workspace already has libm 0.2.16).
 libm = "=0.2.16"
 serde_json.workspace = true
 unicode-general-category = "1.1"
