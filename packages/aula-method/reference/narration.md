@@ -188,6 +188,7 @@ These forms are not read:
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
 | `5!`, `1,000!`, `n!`, `plan B!`: `!` directly after a number or one letter | A factorial, or a loud end | "five factorial", or a full stop |
+| `12"`, `5'`, `“it was 12”`: a quotation mark or an apostrophe directly after a digit | Inches, feet, minutes or seconds, or the end of a quotation | "twelve inches", "five feet", `“it was twelve”` |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `5h`, `5g`, `12x`: a letter that touches a number | A unit, a name or a short word | "five metres", "five million", `12×`; `9h00` for a time in Portuguese and Spanish |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |

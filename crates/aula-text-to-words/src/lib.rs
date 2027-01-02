@@ -183,6 +183,7 @@
 //!   pause between them: `World War I`, `Then I left`.
 //! - A law with a year of two digits: `Lei 200/67`. Its century is not in the text.
 //! - `!` directly after one letter or a number: `n!`, `1,000!`. It is a factorial or a loud end.
+//! - A quotation mark or an apostrophe directly after a digit: `12"`, `5'`, `“12”`. It is a measure, or the end of a quotation.
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A number and a sign with more than one reading. A sign has the reading of each list that has it, the units and the scales, and
 //!   a sign of one letter is also that letter: `5 m` is "five metres", "five million", or "five m" as in "item 5 m". In Spanish, `ha`
@@ -391,7 +392,7 @@ fn matches<'a>(
                     Err(No::Refused(message)) => vec![Err(message)],
                     Err(No::OtherForm) => return None,
                 };
-                readings.extend(unclear::of_marks(&words[..first], lead, text, trail).map(Err));
+                readings.extend(unclear::of_marks(lead, text, trail).map(Err));
                 Said::Readings(readings)
             }
             Rule::Short => {

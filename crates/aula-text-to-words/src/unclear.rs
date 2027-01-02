@@ -141,7 +141,7 @@ refusals! {
     FACTORIAL: "`!` is a factorial or a loud end",
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
     INCHES: "the mark after the number is inches, minutes or a quotation mark",
-        [r#"write the word, for example "twelve inches""#, r#"write the word, for example "doze polegadas""#, r#"write the word, for example "doce pulgadas""#];
+        [r#"write the word, for example "twelve inches", or "twelve" at the end of a quotation"#, r#"write the word, for example "doze polegadas", or "doze" at the end of a quotation"#, r#"write the word, for example "doce pulgadas", or "doce" at the end of a quotation"#];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
         [r#"write the word, for example "Monday to Friday""#, r#"write the word, for example "de segunda a sexta""#, r#"write the word, for example "de lunes a viernes""#];
     IMPOSSIBLE: "this date or time does not exist",
@@ -236,8 +236,8 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
 ];
 
-/// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`. `before` has the written words before it.
-pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> Option<Refusal> {
+/// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`.
+pub(crate) fn of_marks(lead: &str, text: &str, trail: &str) -> Option<Refusal> {
     let is_digit = |c: char| c.is_ascii_digit();
     let is_pair =
         matches!(text.as_bytes(), [a, b',', b] if a.is_ascii_digit() && b.is_ascii_digit());
@@ -254,19 +254,6 @@ pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> 
     if mark == '!' && (is_letter || is_number) {
         return Some(FACTORIAL);
     }
-    (text.ends_with(is_digit) && is_open_quote(before, lead, mark)).then_some(INCHES)
-}
-
-/// True for `12"`: the quotation mark `quote` closes nothing.
-fn is_open_quote(before: &[&str], lead: &str, quote: char) -> bool {
-    let count = |marks: &str| {
-        let words = before.iter().flat_map(|word| word.chars()).chain(lead.chars());
-        words.filter(|c| marks.contains(*c)).count()
-    };
-    match quote {
-        '"' => count("\"").is_multiple_of(2),
-        '”' => count("“") <= count("”"),
-        '\'' | '’' => count("‘") == 0 && !lead.contains('\''),
-        _ => false,
-    }
+    // A fraction sign is a digit too: `2½"`.
+    (text.ends_with(char::is_numeric) && "\"”'’".contains(mark)).then_some(INCHES)
 }

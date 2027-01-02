@@ -341,6 +341,32 @@ fn a_loud_end_after_a_letter_or_a_number_is_an_error() {
     }
 }
 
+/// A quotation mark or an apostrophe directly after a digit is a measure or the end of a quotation. No other mark of the text
+/// decides.
+#[test]
+fn a_quotation_mark_after_a_digit_is_an_error() {
+    for language in LANGUAGES {
+        for (text, part) in [
+            ("x \"y 12\" z.\"", "12"),
+            ("x \"12\" z", "12"),
+            ("x “y 12” z", "12"),
+            ("x ‘12’ z", "12"),
+            ("x '12' z", "12"),
+            ("x 5' z", "5"),
+            ("x ½\" z", "½"),
+            ("x “COVID-19”, z", "COVID-19"),
+        ] {
+            let unclear = read(text, language).unwrap_err();
+            let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+            assert_eq!(one.text, part, "{text}");
+            assert!(told(one).starts_with("the mark after the number"), "{text}: {}", told(one));
+        }
+        for text in ["x “y 12.”", "x “12%” z", "x “12 xyz” z"] {
+            says(text, language);
+        }
+    }
+}
+
 /// aula reads numbers, and not mathematics or chemistry. The error has all of the formula.
 #[test]
 fn a_formula_is_an_error() {
