@@ -58,8 +58,9 @@ const KEPT_BY_THE_BROWSER: [Name; 2] = [Name::SITE_FILE, Name::CARD_FILE];
 const BY_ANYONE: &str = "public, max-age=31536000, immutable";
 const BY_THE_BROWSER: &str = "private, max-age=31536000, immutable";
 const BY_NOBODY: &str = "private, no-store";
-/// A file of aula's CDN and one of a video. The name of each has a hash.
-const OF_CDN: &str = "aula-models/g2p/NOTICE-ac8e5bb5";
+/// A file of aula's CDN. Its key has no hash, and it never changes: no file of the CDN does.
+const OF_CDN: &str = "aula-voice/models/aula-voice-george/NOTICE";
+/// A file of a video. Its name has a hash.
 const OF_VIDEO: &str = "a1-bell-01234567.wav";
 
 /// A link of a row, and whether the row has a path.

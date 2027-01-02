@@ -78,4 +78,8 @@ runs:
           fi
         fi
         echo "$(ls ~/.cache/apt-archives/*.deb | wc -l) packages in the cache"
-        if [[ "$BROWSERS" = *firefox* ]]; then pulseaudio --start --exit-idle-time=-1; fi
+        # The null output that PulseAudio makes alone takes 2 seconds of silence at a time while nothing plays. The sound of
+        # Firefox then starts up to 2 seconds after each play. With `norewinds`, it takes 50 milliseconds.
+        if [[ "$BROWSERS" = *firefox* ]]; then
+          pulseaudio --start --exit-idle-time=-1 -n -L "module-null-sink norewinds=1" -L module-native-protocol-unix
+        fi

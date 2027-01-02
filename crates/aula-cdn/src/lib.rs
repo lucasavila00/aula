@@ -23,7 +23,7 @@
 //! | `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 //! | `HOSTED_ORIGIN` | The one place with the address of the host |
 //! | `asset_cache` and `CDN_FOLDER` | Where the asset cache of a person is, and the folder of these files in it. Each program and each test must find the same files |
-//! | `has_hash` and `IMMUTABLE` | A file with a hash in its name never changes, so a browser can keep it. The host and a mirror must decide this in the same way |
+//! | `never_changes` and `IMMUTABLE` | A browser can keep a file that never changes: each file of the list, and each file with a hash in its name. The host and a mirror must decide this in the same way |
 //!
 //! Only for tests, with the feature `test-support`: `ENGINE_FILES`, the SHA-256 and the source of each file that aula must name.
 //!
@@ -42,9 +42,9 @@
 //! | Command  | What it does |
 //! | -------- | ------------ |
 //! | `fetch`  | Gets each row into the asset cache (`cdn/<sha256>/<name>`), and checks its size and SHA-256. It uses `Download`, so a file at its place is complete. |
-//! | `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the `Cache-Control` of a row whose key has a hash of the file. It uses no key. `hosted.yml` runs it. |
+//! | `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the immutable `Cache-Control` of each row at `aula-cdn/<key>`. It uses no key. `hosted.yml` runs it. |
 //! | `check`  | Lists the bucket read-only with the rclone remote `r2-assets:aula-assets`, and fails on an object with no row, a row with no object, or another size. |
-//! | `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. A key with no hash of the file gets `no-cache`. The old files `<sha256>/LICENSE` get it too. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
+//! | `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
 //!
 //! No command prints a key or a token, and none deletes or overwrites an object. The tool runs
 //! `curl` and `rclone` as child processes.
@@ -175,17 +175,31 @@ pub fn hosted_file(file: &Pin, cloud: Option<&str>) -> HostedFile {
 /// The file at `<origin>/aula-cdn/<key>`, or `None` when the manifest has no such key. It finds each row below `aula-cdn/`,
 /// also one of the role `notice`: a mirror also serves the license texts, and the files that only older releases load.
 pub fn hosted_key(key: &str, origin: &str) -> Option<HostedFile> {
-    let at = KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok()?;
-    let sha256 = KEYS[at].1.to_owned();
+    let sha256 = sha256_of(key)?.to_owned();
     Some(HostedFile { origin: origin.to_owned(), key: key.to_owned(), sha256 })
 }
 
-/// The `Cache-Control` of a file whose name has a hash of its content, for anyone.
+/// The SHA-256 of the row at `aula-cdn/<key>`.
+fn sha256_of(key: &str) -> Option<&'static str> {
+    let at = KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok()?;
+    Some(KEYS[at].1)
+}
+
+/// The `Cache-Control` of a file that never changes, for anyone.
 pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
-/// True when the name of the file at `path` has a hash of its content, so the file never changes (ADR 44). The hash is the
-/// full SHA-256, or its first 8 digits after a `-`.
-pub fn has_hash(path: &str) -> bool {
+/// True when the file at `path` (with no `/` at its start) of aula's host or of an aula-cloud install never changes. A path
+/// `aula-cdn/<key>` is a row of the manifest, and a row never gets other bytes, also when its key has no hash. Each other file
+/// needs a hash in its name (ADR 44).
+pub fn never_changes(path: &str) -> bool {
+    match path.strip_prefix(SITE_CDN) {
+        Some(key) => sha256_of(key).is_some(),
+        None => has_hash(path),
+    }
+}
+
+/// True when the name of the file at `path` has a hash of its content: the full SHA-256, or its first 8 digits after a `-`.
+fn has_hash(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let hash = |text: &str, digits: usize| {
@@ -223,14 +237,16 @@ mod tests {
             let file = hosted_key(key, "https://a.example").unwrap();
             assert_eq!(file.url(), format!("https://a.example/{}", columns[0]));
             assert_eq!(file.sha256, columns[1]);
+            assert!(never_changes(columns[0]), "{}", columns[0]);
             roles.insert(columns[6]);
         }
         assert_eq!(roles.into_iter().collect::<Vec<_>>(), ["engine", "notice"]);
         assert_eq!(hosted_key("not/in/the-manifest.bin", HOSTED_ORIGIN), None);
+        assert!(!never_changes("aula-cdn/not/in/the-manifest-0a1b2c3d.bin"));
     }
 
     #[test]
-    fn a_name_has_a_hash_only_at_its_end() {
+    fn another_file_never_changes_only_with_a_hash_at_the_end_of_its_name() {
         for path in [
             "aula-npm/assets/index-0a1b2c3d.js",
             "v/code/index.js-0a1b2c3d.map",
@@ -238,7 +254,7 @@ mod tests {
             &format!("aula-mix/{}", "0a".repeat(32)),
             &format!("aula-mix/{}.mp4", "0a".repeat(32)),
         ] {
-            assert!(has_hash(path), "{path}");
+            assert!(never_changes(path), "{path}");
         }
         for path in [
             "",
@@ -249,7 +265,7 @@ mod tests {
             "aula-npm/assets/index-DVExDwpz.js",
             "0a1b2c3d.js",
         ] {
-            assert!(!has_hash(path), "{path}");
+            assert!(!never_changes(path), "{path}");
         }
     }
 }
