@@ -499,39 +499,45 @@ fn decimal(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, Number::of(found.text, found.facts)?);
     let Some(decimals) = &number.decimals else { return Err(OtherForm) };
     let mut all = reading(number.words(facts, Itself))?;
-    // `3.10` is also a version, and `9.30` a time.
     if found.text.contains('.') && decimals.len() == 2 {
-        let minutes = decimals.parse().unwrap_or(0);
-        let hour = cardinal(number.whole, facts.language, Feminine);
-        let after = cardinal(minutes, facts.language, Itself);
-        if !decimals.starts_with('0') {
-            let whole = cardinal(number.whole, facts.language, Itself);
-            all.push(Ok(format!("{whole} {} {after}", number.mark)));
-        }
-        if (1..24).contains(&number.whole) && minutes < 60 {
-            let time = match (facts.language, minutes) {
-                (English, 0) => format!("{hour} o'clock"),
-                (English, 1..10) => format!("{hour} oh {after}"),
-                (English, _) => format!("{hour} {after}"),
-                (language, 0) => format!("{hour} {}", hour_noun(number.whole, language)),
-                _ => format!("{hour} {} {after}", facts.and),
-            };
-            all.push(Ok(time));
-        }
+        all.extend(with_point(number.whole, decimals, number.mark, facts));
     }
     Ok(all)
 }
 
+/// The Portuguese `3.5` and `3.14`. The mark of a decimal is the comma, and a person also writes the point.
 fn decimal_point(found: &Found<'_>) -> Readings {
-    let words = |name| {
-        let digits = found.part(name);
-        if digits.len() > 1 && digits.starts_with('0') {
-            spell(digits, Portuguese)
-        } else {
-            cardinal(digits.parse().unwrap_or_default(), Portuguese, Itself)
-        }
-    };
-    reading(format!("{} ponto {}", words("a"), words("b")))
+    let (facts, decimals) = (found.facts, found.part("b"));
+    let whole = found.part("a").parse().map_err(|_| OtherForm)?;
+    let digits = spell(decimals, facts.language);
+    let mut all = reading(format!("{} ponto {digits}", cardinal(whole, facts.language, Itself)))?;
+    if decimals.len() == 2 {
+        all.extend(with_point(whole, decimals, "ponto", facts));
+    }
+    Ok(all)
+}
+
+/// The other readings of a number with a point and two digits after it: `3.10` is also a version, and `9.30` a time.
+fn with_point(number: u64, decimals: &str, mark: &str, facts: &Facts) -> Vec<Reading> {
+    let mut all = vec![];
+    let minutes = decimals.parse().unwrap_or(0);
+    let hour = cardinal(number, facts.language, Feminine);
+    let after = cardinal(minutes, facts.language, Itself);
+    if !decimals.starts_with('0') {
+        let whole = cardinal(number, facts.language, Itself);
+        all.push(Ok(format!("{whole} {mark} {after}")));
+    }
+    if (1..24).contains(&number) && minutes < 60 {
+        let time = match (facts.language, minutes) {
+            (English, 0) => format!("{hour} o'clock"),
+            (English, 1..10) => format!("{hour} oh {after}"),
+            (English, _) => format!("{hour} {after}"),
+            (language, 0) => format!("{hour} {}", hour_noun(number, language)),
+            _ => format!("{hour} {} {after}", facts.and),
+        };
+        all.push(Ok(time));
+    }
+    all
 }
 
 fn digits(found: &Found<'_>) -> Readings {
