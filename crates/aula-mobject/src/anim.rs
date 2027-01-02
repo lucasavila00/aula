@@ -714,8 +714,6 @@ impl Animation for Morph {
             if let Some(f) = self.path_func.as_ref().filter(|_| t < 1.0) {
                 let (a, b): (Vec<P>, Vec<P>) = (sp.points().collect(), tp.points().collect());
                 n.path = sp.with_points(&f(&a, &b, t));
-            } else if self.path_arc == 0.0 {
-                n.path.set_between(sp, tp, t, P::lerp);
             } else {
                 let angle = self.path_arc;
                 n.path.set_between(sp, tp, t, |a, b, t| along_arc(a, b, t, angle));
@@ -796,8 +794,15 @@ impl Animation for Morph {
     }
 }
 
-/// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`.
+/// The arc below which a point goes straight (Manim `STRAIGHT_PATH_THRESHOLD`), in radians.
+const STRAIGHT_PATH_THRESHOLD: f64 = 0.01;
+
+/// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`
+/// (counter-clockwise for a positive angle; a straight line below [`STRAIGHT_PATH_THRESHOLD`]).
 pub fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
+    if angle.abs() < STRAIGHT_PATH_THRESHOLD {
+        return a.lerp(b, t);
+    }
     let v = b.sub(a);
     let half = v.mul(0.5);
     let centre = a.add(half).add([-half[1], half[0]].mul(1.0 / (angle / 2.0).tan()));

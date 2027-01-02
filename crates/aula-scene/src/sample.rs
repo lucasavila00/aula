@@ -1342,7 +1342,7 @@ fn morph(
     out: &mut Out,
 ) -> Drawn {
     let of_pool = |id: u32, at: [f64; 2]| Drawn { path: pool(scene, id), place: moved(at), paint };
-    let line = |p: [f64; 2], q: [f64; 2]| [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+    let moved_on = |p: [f64; 2], q: [f64; 2]| aula_mobject::anim::along_arc(p, q, u, arc);
     if u == 0.0 {
         return of_pool(ia, at_a);
     }
@@ -1350,13 +1350,10 @@ fn morph(
         return of_pool(ib, at_b);
     }
     if ia == ib && arc == 0.0 {
-        return of_pool(ia, line(at_a, at_b));
+        return of_pool(ia, moved_on(at_a, at_b));
     }
     let (wa, wb) = (scene.outline(ia), scene.outline(ib));
-    let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, |p, q| match arc {
-        0.0 => line(p, q),
-        _ => aula_mobject::anim::along_arc(p, q, u, arc),
-    });
+    let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, moved_on);
     match path {
         Some(path) => Drawn { path, place: IDENTITY, paint },
         None => of_pool(ia, at_a),

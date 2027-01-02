@@ -227,12 +227,13 @@ pub fn inverse_interpolate_point(start: P, end: P, value: P) -> P {
     [(value[0] - start[0]) / (end[0] - start[0]), (value[1] - start[1]) / (end[1] - start[1])]
 }
 
-/// True when the last point is the first point, within Manim's tolerance.
+/// True when the last point is the first point, within the tolerance of Manim's `VMobject`
+/// (`consider_points_equals`).
 pub fn is_closed(points: &[P]) -> bool {
     let (Some(start), Some(end)) = (points.first(), points.last()) else {
         return false;
     };
-    (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-8 + 1e-5 * start[i].abs())
+    (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-6 + 1e-5 * start[i].abs())
 }
 
 /// `p` turned by `angle` around `center`.
