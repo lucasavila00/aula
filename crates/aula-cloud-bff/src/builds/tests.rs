@@ -1409,7 +1409,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     assert_eq!(state, "Passed", "{error}");
     let lines = install.server.log(id, 0).await.unwrap().0;
     assert_eq!(lines.last().unwrap().step, "store");
-    let full = "the log has more than 1 MB: the next lines are not kept";
+    let full = "the log has more than 1.0 MB: the next lines are not kept";
     assert!(lines.iter().any(|line| line.text.as_deref() == Some(full)), "{}", lines.len());
 }
 

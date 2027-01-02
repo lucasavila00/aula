@@ -1816,9 +1816,9 @@ function InstallActivity({
         <ActivityDays
           capabilities={capabilities}
           strings={strings}
-          rows={activity.items.map(({ person, action, time }) => ({
+          rows={activity.items.map(({ person, time, ...row }) => ({
             actor: person,
-            said: saidOfAdmin(strings, action),
+            said: saidOfAdmin(strings, row),
             href: null,
             times: 1,
             time,

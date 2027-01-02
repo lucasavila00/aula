@@ -61,7 +61,7 @@ async fn the_two_servers_use_a_change_with_no_restart() {
     let run = install.build(&commit, 1).await;
     let (state, error) = install.ended(run).await;
     assert_eq!(state, "Failed");
-    assert!(error.contains("have more than 1 MB together"), "{error}");
+    assert!(error.contains("have more than 1.0 MB together"), "{error}");
     assert!(
         error.contains(
             "The page Settings of the Install Admin Panel has this limit: Media of a project."

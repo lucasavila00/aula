@@ -3,6 +3,9 @@ import { createContext, useContext } from "react";
 import type { FileSize } from "../../generated/contract.ts";
 import { timeAgo } from "./artifacts-utils";
 
+const countOf = (count: number): string =>
+  countText(count, { language: "en" });
+
 /** Edit the copy here, or provide a translated set around a browser. */
 export const ARTIFACTS_DEFAULT_LABELS = {
   // Shared
@@ -25,7 +28,7 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   importExisting: "Import existing",
   searchRepositories: "Search projects",
   matchCount: (shown: number, total: number) =>
-    String(shown) + " of " + total + (total === 1 ? " match" : " matches"),
+    countOf(shown) + " of " + countOf(total) + (total === 1 ? " match" : " matches"),
   tryAgain: "Try again",
   loadMore: "Load more",
   /** How long ago a time (Unix milliseconds) was. */
@@ -127,7 +130,7 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   defaultBranch: "Default",
   filesButton: (path: string) => `Files: ${path}`,
   fileSheetDescription: (ref: string, count: number) =>
-    `${ref} · ${count.toLocaleString("en-US")} file${count === 1 ? "" : "s"}`,
+    `${ref} · ${countOf(count)} file${count === 1 ? "" : "s"}`,
   recentFiles: "Recent",
 
   // Files
@@ -144,7 +147,7 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   // File view
   openFileFailed: (name: string) => `Couldn’t open ${name}`,
   lines: (count: number) =>
-    `${count.toLocaleString("en-US")} line${count === 1 ? "" : "s"}`,
+    `${countOf(count)} line${count === 1 ? "" : "s"}`,
   view: "View",
   preview: "Preview",
   code: "Code",
@@ -158,28 +161,28 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   binaryFileHint: "Download it to view the contents.",
   binaryNoDownload: "It can't be shown here.",
   showingRows: (shown: number, total: number) =>
-    `Showing the first ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} rows`,
+    `Showing the first ${countOf(shown)} of ${countOf(total)} rows`,
   jsonEntries: (count: number, list: boolean) =>
-    `${count.toLocaleString("en-US")} ${list ? (count === 1 ? "item" : "items") : count === 1 ? "key" : "keys"}`,
+    `${countOf(count)} ${list ? (count === 1 ? "item" : "items") : count === 1 ? "key" : "keys"}`,
   showingJsonEntries: (shown: number, total: number, list: boolean) =>
-    `Showing the first ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${list ? "items" : "keys"}`,
+    `Showing the first ${countOf(shown)} of ${countOf(total)} ${list ? "items" : "keys"}`,
   hiddenEntries: (count: number) =>
-    `${count.toLocaleString("en-US")} entries hidden across groups`,
-  moreJsonEntries: (count: number) => `${count.toLocaleString("en-US")} more`,
+    `${countOf(count)} entries hidden across groups`,
+  moreJsonEntries: (count: number) => `${countOf(count)} more`,
   showingLines: (shown: number, total: number) =>
-    `Showing the first ${shown.toLocaleString()} of ${total.toLocaleString()} lines.`,
+    `Showing the first ${countOf(shown)} of ${countOf(total)} lines.`,
   openAsPlainText: "Open as plain text",
   largeFileHint:
     "This file is too large for a highlighted preview. Read it in a new tab or save a copy.",
   viewRaw: "View raw",
   showAllLines: (count: number) =>
-    "Show all " + count.toLocaleString() + " lines",
+    "Show all " + countOf(count) + " lines",
   pdfTooLarge: "PDF too large to preview",
   pdfLimit: (limit: string, size?: string) =>
     size
       ? `This PDF is ${size}. The limit is ${limit}.`
       : `This PDF exceeds the ${limit} preview limit.`,
-  count: (count: number) => countText(count, { language: "en" }),
+  count: countOf,
   fileSize: (size: FileSize) => fileSizeText(size, { language: "en" }),
   tooLargeToPreview: (size: string) =>
     `This file is too large to preview (${size}).`,
@@ -208,10 +211,10 @@ export const ARTIFACTS_DEFAULT_LABELS = {
     "This project is too large to search by folder. Browse files using the file tree.",
   readingFileList: "Reading the file list…",
   fileCount: (count: number) =>
-    `${count} file${count === 1 ? "" : "s"}. Type part of a name.`,
+    `${countOf(count)} file${count === 1 ? "" : "s"}. Type part of a name.`,
   noFileMatches: (query: string) => `No file matches “${query}”`,
   noMatchInFolders: (count: number) =>
-    `No match in the ${count.toLocaleString("en-US")} ${count === 1 ? "folder" : "folders"} read so far`,
+    `No match in the ${countOf(count)} ${count === 1 ? "folder" : "folders"} read so far`,
   keepSearching: "Keep searching",
 
   // Commits
@@ -231,10 +234,10 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   parent: "parent",
   firstCommit: "first commit",
   filesChanged: (count: number) =>
-    `${count.toLocaleString()} file${count === 1 ? "" : "s"} changed`,
+    `${countOf(count)} file${count === 1 ? "" : "s"} changed`,
   /** The count when limits left out an unknown number of files. */
   filesChangedAtLeast: (count: number) =>
-    `${count.toLocaleString()}+ files changed`,
+    `${countOf(count)}+ files changed`,
   noFilesChanged: "This commit changed no files.",
   tooManyFilesChanged: "Too many changed files to list here",
   changedFiles: "Changed files",
@@ -257,13 +260,13 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   lineAdded: "Added",
   lineRemoved: "Removed",
   diffStats: (additions: number, deletions: number) =>
-    `${additions.toLocaleString("en-US")} addition${additions === 1 ? "" : "s"}, ${deletions.toLocaleString("en-US")} deletion${deletions === 1 ? "" : "s"}`,
+    `${countOf(additions)} addition${additions === 1 ? "" : "s"}, ${countOf(deletions)} deletion${deletions === 1 ? "" : "s"}`,
   renamedFrom: (path: string) => `Renamed from ${path}`,
   expandUp: "Show 20 lines above",
   expandDown: "Show 20 lines below",
   expandAll: "Show all hidden lines",
   hiddenLines: (count: number) =>
-    `${count.toLocaleString("en-US")} hidden line${count === 1 ? "" : "s"}`,
+    `${countOf(count)} hidden line${count === 1 ? "" : "s"}`,
   diffBinary: "Binary file not shown.",
   diffTooLarge: "This diff is too large to show.",
   diffModeOnly: (from: string, to: string) =>
@@ -275,8 +278,8 @@ export const ARTIFACTS_DEFAULT_LABELS = {
     "This change spans too many lines to compare exactly, so it shows as removed and re-added lines.",
   diffTruncated: (shown: number, omitted?: number) =>
     omitted
-      ? `Showing ${shown.toLocaleString("en-US")} changed files. ${omitted.toLocaleString("en-US")} more were left out.`
-      : `Showing the first ${shown.toLocaleString("en-US")} changed files. More were left out.`,
+      ? `Showing ${countOf(shown)} changed files. ${countOf(omitted)} more were left out.`
+      : `Showing the first ${countOf(shown)} changed files. More were left out.`,
   collapseAllFiles: "Collapse all",
   expandAllFiles: "Expand all",
   loadDiffFailed: "Couldn’t load the changes",
@@ -296,7 +299,7 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   compareCommits: "Commits",
   compareViews: "Changes",
   commitsAhead: (count: number) =>
-    `${count.toLocaleString("en-US")} commit${count === 1 ? "" : "s"}`,
+    `${countOf(count)} commit${count === 1 ? "" : "s"}`,
 
   // Tokens
   loadTokensFailed: "Couldn’t load tokens",

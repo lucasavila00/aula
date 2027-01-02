@@ -78,7 +78,7 @@ function fileOf({ tree, file }: CodeData, path: string): ArtifactsFile {
   if (tree == null) throw noRef();
   if (file == null || file.kind === "missing") throw refusal("NOT_FOUND");
   if (file.kind === "folder") throw refusal("IS_DIRECTORY");
-  if (file.kind === "tooLarge") throw Object.assign(new Error("more than 4 MB"), { status: 413 });
+  if (file.kind === "tooLarge") throw Object.assign(new Error("the file is too large"), { status: 413 });
   const { size, fileSize, url } = file;
   if (file.kind === "binary") return { path, file: { contents: "" }, isBinary: true, size, fileSize, url };
   return { path, file: { contents: file.text }, isBinary: false, size, fileSize, url };

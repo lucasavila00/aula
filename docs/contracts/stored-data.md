@@ -677,7 +677,7 @@ The object has one JSON object for each line, with a line feed after it. Its fie
 
 - After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
 - The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
-- The log has 1 MB or less in `run_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
+- The log has 1 MB or less in `run_log`. When the lines of the steps reach 900 KB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
 ## The report of a run
 

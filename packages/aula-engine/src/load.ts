@@ -113,7 +113,12 @@ async function engineClient(modules: EngineModules): Promise<EngineClient> {
   };
   const [{ root, host, bytes }, { root: reporter }] = await Promise.all([instance(), instance()]);
   const thrown = new WeakSet<AulaError>();
-  const stop = new EngineStop(host, bytes, () => root._util.stop());
+  const stop = new EngineStop(
+    host,
+    bytes,
+    () => root._util.stop(),
+    (amount) => reporter.engine.memoryText(amount),
+  );
   const surface = diagnosticErrors(thrown, stop, host);
   return {
     engine: surface(root.engine),

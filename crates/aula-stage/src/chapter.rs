@@ -83,7 +83,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::{Diagnostic, Location, count};
 
 use aula_mobject::anim::{fade_out, shared_curve};
 use aula_mobject::camera_effect::{CameraEffect, Change};
@@ -1102,7 +1102,9 @@ impl Chapter {
         let finals = split(moving.frames, &manims, &tapes, least);
         let times = compress(moving.start, &moving.parts, &finals).map_err(|(tape, frames)| {
             Diagnostic::error(format!(
-                "a part of this move takes {frames} frames, more than its {tape} frames on the tape: an engine bug"
+                "a part of this move takes {} frames, more than its {} frames on the tape: an engine bug",
+                count(frames),
+                count(tape)
             ))
             .code("engine-part-tape")
             .at(moving.place.clone())

@@ -339,7 +339,7 @@ pub(super) async fn issues_text(
     Ok(text)
 }
 
-/// What a build that is not ended does, and the seconds since its push.
+/// What a build that is not ended does, and the time since its push.
 fn building(build: &Build) -> String {
     let doing = match build.state {
         RunState::Queued => "in the queue",

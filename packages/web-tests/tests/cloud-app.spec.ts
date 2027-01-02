@@ -1371,7 +1371,7 @@ test("an organization admin chooses the archived projects, and the search counts
 
   // The choice does not change by itself, also when only an archived project matches.
   await field.fill("banking");
-  await expect(options).toHaveText(["Active", "Archived1"]);
+  await expect(options).toHaveText(["Active0", "Archived1"]);
   await expect(page.getByRole("status")).toContainText("Nothing matches “banking”");
   await options.last().click();
   await expect(names).toHaveText(["Banking basics 2025"]);
@@ -1422,7 +1422,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(options("Which drafts")).toHaveText(["Open3", "Published5", "Closed1"]);
   await expect(rows).toHaveCount(3);
   await field.fill("EQUITY ben");
-  await expect(options("Which drafts")).toHaveText(["Open", "Published1", "Closed"]);
+  await expect(options("Which drafts")).toHaveText(["Open0", "Published1", "Closed0"]);
   await expect(page.getByRole("status")).toContainText("Nothing matches “EQUITY ben”");
   await options("Which drafts").nth(1).click();
   await expect(rows).toHaveCount(1);
@@ -1740,7 +1740,7 @@ const codeLargeFile: CodeProps = {
     kind: "text",
     text: "export const one = 1;\n",
     size: 2_000_000,
-    fileSize: { amount: 2, unit: "MB" },
+    fileSize: { amount: 2, decimals: 1, unit: "MB" },
     url: RAW_FILE,
   },
 };
@@ -4208,8 +4208,16 @@ for (const language of ["pt-BR", "es"] as const)
               was: { kind: "dollars", value: 10 },
               became: { kind: "dollars", value: 12.5 },
             },
+            wasSize: null,
+            becameSize: null,
           },
-          { person: "ben@acme.test", time, action: { kind: "adminAdded", email: "clara@acme.test" } },
+          {
+            person: "ben@acme.test",
+            time,
+            action: { kind: "adminAdded", email: "clara@acme.test" },
+            wasSize: null,
+            becameSize: null,
+          },
         ],
         previousCursor: null,
         nextCursor: null,
@@ -4987,7 +4995,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(issues.locator("mark")).toHaveText(["slowly"]);
   await expect(page).toHaveURL(/\?q=slowly$/);
   const options = issues.getByRole("tab");
-  await expect(options).toHaveText(["Open1", "Closed"]);
+  await expect(options).toHaveText(["Open1", "Closed0"]);
   await options.last().click();
   await expect(issues.getByRole("status")).toContainText("Nothing matches “slowly”");
   await options.first().click();

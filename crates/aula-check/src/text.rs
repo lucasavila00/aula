@@ -69,8 +69,7 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = loaded(c);
     if loaded {
-        let start =
-            c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s, 1)));
+        let start = c.start.map_or(String::new(), |s| format!(", starts at {}", position_text(s)));
         let length =
             c.seconds.map_or(String::new(), |s| format!(" ({}{start})", duration_text(s, 1)));
         if !title_only(c) {

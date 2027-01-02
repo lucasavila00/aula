@@ -72,9 +72,10 @@ function CountBadge({
   count: number;
   more?: boolean;
 }) {
+  const { labels } = useArtifactsView();
   return (
     <Badge variant="secondary">
-      {count.toLocaleString("en-US")}
+      {labels.count(count)}
       {more && "+"}
     </Badge>
   );

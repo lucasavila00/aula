@@ -11,6 +11,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+aula-diagnostic.workspace = true
 aula-script.workspace = true
 aula-sound.workspace = true
 aula-timing.workspace = true

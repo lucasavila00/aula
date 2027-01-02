@@ -113,7 +113,7 @@ fn builds_fit(limits: &Limits, server: u64) -> Result<(), String> {
     if all <= server {
         return Ok(());
     }
-    let one = f64::from(limits.max_memory_gigabytes);
+    let one = memory(limits.max_memory_gigabytes.bytes(), Memory::Has);
     let (all, has) = (memory(all, Memory::Needs), memory(server, Memory::Has));
     Err(format!(
         "limits.buildsAtOnce is {builds} and limits.maxMemoryGigabytes is {one}, so the builds and the exports can use {all} \
@@ -235,7 +235,7 @@ mod tests {
             };
             read("\"buildsAtOnce\": 2").unwrap();
             let error = read("\"buildsAtOnce\": 4").unwrap_err().to_string();
-            let says = "limits.buildsAtOnce is 4 and limits.maxMemoryGigabytes is 2, so the builds and the exports can use 8.0 GB \
+            let says = "limits.buildsAtOnce is 4 and limits.maxMemoryGigabytes is 2.0 GB, so the builds and the exports can use 8.0 GB \
                         together, but the server or its container has 7.7 GB. Set a smaller";
             assert!(error.contains(says), "{error}");
         }

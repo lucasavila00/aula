@@ -486,7 +486,7 @@ impl GuestFinishedChapter for FinishedRes {
                 fix: l.fix.to_string(),
             })
             .collect();
-        SceneWeight { bytes: self.weight.bytes as u32, lines }
+        SceneWeight { bytes: self.weight.bytes as u32, limit: self.weight.limit.clone(), lines }
     }
 
     fn trace(&self) -> String {

@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 
+use aula_diagnostic::count;
 use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::bytes::{Bytes, be16, be32, byte, bytes, has_at, le16, le32};
@@ -77,10 +78,10 @@ pub fn probe_picture(bytes: &[u8]) -> Found<'_> {
     }
     if found.width * found.height > MAX_PICTURE_PIXELS {
         return Err(format!(
-            "is {}×{} pixels, and the limit is {} million",
-            found.width,
-            found.height,
-            MAX_PICTURE_PIXELS / 1_000_000
+            "is {}×{} pixels, and the limit is {}",
+            count(found.width),
+            count(found.height),
+            count(MAX_PICTURE_PIXELS)
         ));
     }
     Ok(found)

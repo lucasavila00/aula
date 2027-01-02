@@ -10,6 +10,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { type CSSProperties, useRef, useState } from "react";
 
+import { countText } from "aula-ui/numbers";
 import { PlayLink, Thumbnail } from "aula-ui/playlist";
 
 import type { Shell } from "../shell.ts";
@@ -47,7 +48,10 @@ export function Playlist({ shell }: { shell: Pick<Shell, "side" | "strings" | "p
     >
       <ListHead
         name={playlist.title}
-        place={fill(shell.strings.side.position, { number: String(current + 1), count: String(videos.length) })}
+        place={fill(shell.strings.side.position, {
+          number: countText(current + 1, shell.strings),
+          count: countText(videos.length, shell.strings),
+        })}
         panel="panel-playlist"
         open={open}
         onOpen={setOpen}
