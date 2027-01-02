@@ -47,6 +47,7 @@ import type {
   VideoProps,
   VideoParagraph,
 } from "aula-cloud-client/contract";
+import { codeChangesOf } from "aula-storybook/cloud/repository";
 import { clockOf } from "aula-ui/clock";
 import { type App, appServer, FILE_MISSING, type Shown } from "../app-server.ts";
 import { draftCard, openChat, publishedCard, watched } from "../card-chat.ts";
@@ -369,18 +370,60 @@ const withCheck = (draft: BranchProps, check: BranchProps["newest"]["check"]): B
 });
 
 /** The code changes of the head `head` of a draft: one file with its name. */
-const changesAt = (head: string): BranchProps["codeChanges"] => ({
-  files: [
-    {
-      path: `${head}.md`,
-      oldPath: null,
-      status: "added",
-      oldMode: null,
-      newMode: "100644",
-      diff: { kind: "text", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+one\n", old: "", new: "one\n" },
-    },
-  ],
-  omitted: 0,
+const changesAt = (head: string): BranchProps["codeChanges"] => codeChangesOf({}, { [`${head}.md`]: "one\n" });
+
+test("each changed file starts open, asks for its own lines near the screen, and keeps them", async ({ page }) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  const names = Array.from({ length: 400 }, (_, at) => `file-${String(at).padStart(3, "0")}.md`);
+  const codeChanges = codeChangesOf({}, Object.fromEntries(names.map((name) => [name, `the text of ${name}\n`])));
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => ({ ...branchChanges, codeChanges }) } },
+    () => true,
+  );
+  // The files that asked for their lines. The id of a text is its place.
+  const asked: string[] = [];
+  let works = true;
+  await page.route("**/lines?*", async (route) => {
+    const { searchParams } = new URL(route.request().url());
+    asked.push(searchParams.get("new") ?? "");
+    await (works ? route.continue() : route.abort());
+  });
+  await page.goto(new URL(path, server.url).href);
+  const diff = page.getByRole("region", { name: "Code changes" });
+  const file = (name: string) => diff.getByRole("button", { name });
+  const lines = (name: string) => diff.getByText(`the text of ${name}`).first();
+  const place = (name: string) => diff.locator(`[data-diff-path="${name}"]`);
+  const idOf = (name: string) => {
+    const change = codeChanges.files.find((changed) => changed.path === name)?.diff;
+    return (change?.kind === "text" ? change.new : null) ?? "";
+  };
+  const first = names[0] ?? "";
+  const middle = names[200] ?? "";
+  const last = names.at(-1) ?? "";
+  await place(first).scrollIntoViewIfNeeded();
+  await expect(file(first)).toHaveAttribute("aria-expanded", "true");
+  await expect(lines(first)).toBeVisible();
+  expect(asked).not.toContain(idOf(middle));
+  expect(asked).not.toContain(idOf(last));
+
+  // The file leaves the screen and comes back with its lines.
+  await place(last).scrollIntoViewIfNeeded();
+  await expect(lines(last)).toBeVisible();
+  await expect(lines(first)).toHaveCount(0);
+  await place(first).scrollIntoViewIfNeeded();
+  await expect(lines(first)).toBeVisible();
+  expect(asked.filter((id) => id === idOf(first))).toHaveLength(1);
+
+  // A request that fails has one button, and the other files stay.
+  works = false;
+  await place(middle).scrollIntoViewIfNeeded();
+  const alert = place(middle).getByRole("alert");
+  await expect(alert).toContainText("Couldn’t load the changes");
+  works = true;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(lines(middle)).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
 test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
@@ -1640,7 +1683,7 @@ const commitPage: CommitProps = {
   newest: null,
   changes: null,
   base: { kind: "first" },
-  codeChanges: { files: [], omitted: 0 },
+  codeChanges: codeChangesOf({}, {}),
   info: null,
 };
 
@@ -1727,7 +1770,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
   }
 });
 
-/** The page of a text file that is too large to show, with its links. */
+/** The page of a large text file. */
 const LARGE_FILE = "/acme/projects/demo-videos/blob/main/src/large.tsx";
 const RAW_FILE = "/acme/projects/demo-videos/raw/8831a6c/src/pages.tsx";
 const codeLargeFile: CodeProps = {
@@ -2169,7 +2212,6 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
     ["open comments of a draft", draft, main.getByRole("link", { name: /open comments?$/ }), `${draft}?tab=comments`],
     ["card of a video", project, main.locator("a[data-id]").first(), VIDEO_PAGE],
     ["link of the code browser", LARGE_FILE, main.getByRole("link", { name: "src", exact: true }), FOLDER],
-    ["View raw", LARGE_FILE, main.getByRole("link", { name: "View raw" }), RAW_FILE],
   ];
   for (const [kind, from, link, to] of links) {
     await page.goto(at(from));
@@ -2178,17 +2220,19 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
     await link.click({ button: "middle", timeout: 5000 });
     const opened = await tab;
     await expect(opened, kind).toHaveURL(at(to));
-    await expect(opened.locator(to === RAW_FILE ? "pre" : "main"), kind).toBeVisible();
+    await expect(opened.locator("main"), kind).toBeVisible();
     await opened.close();
     await expect(page, kind).toHaveURL(at(from));
     expect(app.visits, kind).toEqual([]);
   }
-  // The page of the file is open. Its two links with the name Download: below "View raw", and in the menu of the file.
+  // The page of the file is open: a large text file has its text too. Its two links with the name Download: above the text,
+  // and in the menu of the file.
+  await expect(main).toContainText("export const one = 1;");
   for (const inMenu of [false, true]) {
     if (inMenu) await page.getByRole("button", { name: "File actions" }).click();
     const link = inMenu
       ? page.getByRole("menuitem", { name: "Download" })
-      : main.getByRole("link", { name: "Download", exact: true }).last();
+      : main.getByRole("link", { name: "Download", exact: true });
     await expect(link).toHaveAttribute("href", RAW_FILE);
     const saved = page.waitForEvent("download", { timeout: 5000 });
     await link.click();

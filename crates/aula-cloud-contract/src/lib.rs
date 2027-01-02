@@ -67,7 +67,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
+use aula_cloud_rules::git::{ChangedFile, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
@@ -144,14 +144,16 @@ macro_rules! components {
     };
 }
 
-/// The key of the code changes from the commit `from` to the commit `to`. Two commits always have the same changes.
-pub fn code_key(from: Option<&str>, to: &str) -> String {
-    format!("code:{}:{to}", from.unwrap_or_default())
+/// The key of the code changes of a project from the commit `from` to the commit `to`. Two commits always have the same
+/// changes, and the link of their lines is that of the project.
+pub fn code_key(project: &ProjectPath, from: Option<&str>, to: &str) -> String {
+    format!("code:{}:{}:{to}", CHANGED_LINES.href(project), from.unwrap_or_default())
 }
 
 /// The browser keeps `codeChanges` while the page loads again during a build.
-fn code_once(bar: &TopBarData, from: Option<&str>, to: &str) -> Option<Once> {
-    bar.code_mode.then(|| Once { prop: "codeChanges", key: code_key(from, to) })
+fn code_once(org: &str, address: &str, from: Option<&str>, to: &str) -> Once {
+    let project = ProjectPath { org: org.to_owned(), address: address.to_owned() };
+    Once { prop: "codeChanges", key: code_key(&project, from, to) }
 }
 
 impl<T> PageOf<T> {
@@ -182,20 +184,22 @@ impl Base {
 
 impl BranchProps {
     fn code_once(&self) -> Option<Once> {
-        code_once(&self.bar, Some(self.base.commit()?), &self.commit)
+        let base = self.base.commit().filter(|_| self.bar.code_mode)?;
+        Some(code_once(&self.org, &self.address, Some(base), &self.commit))
     }
 }
 
 impl VersionProps {
     fn code_once(&self) -> Option<Once> {
-        code_once(&self.bar, Some(self.base.commit()?), &self.version.source)
+        let base = self.base.commit().filter(|_| self.bar.code_mode)?;
+        Some(code_once(&self.org, &self.address, Some(base), &self.version.source))
     }
 }
 
 impl CommitProps {
     fn code_once(&self) -> Option<Once> {
-        let key = code_key(self.commit.parent.as_deref(), &self.commit.commit.hash);
-        Some(Once { prop: "codeChanges", key })
+        let commit = &self.commit;
+        Some(code_once(&self.org, &self.address, commit.parent.as_deref(), &commit.commit.hash))
     }
 }
 
@@ -2120,6 +2124,13 @@ data! {
         /// The open file, or the README of the open folder. Null for a folder with no README.
         pub file: Option<CodeFile>,
     }
+    /// The changes of the code between two commits.
+    pub struct CodeChanges {
+        /// The changed files, in the order of their paths.
+        pub files: Vec<ChangedFile>,
+        /// The link of the changed lines of a text file: `CHANGED_LINES`. The page adds the ids of its two objects.
+        pub lines: String,
+    }
     /// A branch and its head.
     pub struct CodeBranch {
         pub name: String,
@@ -2143,8 +2154,6 @@ data! {
         /// `size` is in bytes, and `file_size` is the same size for a person. `url` gives the bytes.
         Text { text: String, size: usize, file_size: FileSize, url: String },
         Binary { size: usize, file_size: FileSize, url: String },
-        /// More bytes than the page shows.
-        TooLarge,
         Folder,
         Missing,
     }

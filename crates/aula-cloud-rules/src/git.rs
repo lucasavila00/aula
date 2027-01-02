@@ -22,7 +22,7 @@ mod repository_id;
 pub use commit_id::CommitId;
 pub use exchange::{Exchange, Service, Step};
 pub use files::{
-    ChangedFile, CodeChanges, CodeEntryKind, FileDiff, FileStatus, FolderEntry, text_of,
+    ChangedFile, CodeEntryKind, FileDiff, FileLines, FileStatus, FolderEntry, text_of,
 };
 pub use history::{Commit, Signature, Squashed};
 pub use repository_id::{RepositoryId, is_name};

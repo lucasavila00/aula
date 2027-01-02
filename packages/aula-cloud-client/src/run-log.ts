@@ -6,6 +6,7 @@ import type { FetchCapability } from "./capabilities.ts";
 import { type RunLog, runLogParser, type LogLine } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
 import { jsonAt } from "./json-answer.ts";
+import { withQuery } from "./use-list-search.ts";
 
 /** What the page knows of the log now. */
 export interface ShownLog extends Pick<RunLog, "lines" | "until"> {
@@ -33,7 +34,7 @@ export function logStore(capabilities: Capabilities<FetchCapability>, url: strin
     for (const changed of changes) changed();
   };
   const load = async (): Promise<void> => {
-    const got = await jsonAt(capabilities, `${url}?after=${String(next)}`);
+    const got = await jsonAt(capabilities, withQuery(url, { after: String(next) }));
     if (got._tag === "Left") {
       if (got.left === "failed") show({ ...shown, behind: true });
       return;

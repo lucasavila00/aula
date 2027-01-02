@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use crate::git::{CodeChanges, Commit, CommitId, FolderEntry, RepositoryId};
+use crate::git::{ChangedFile, Commit, CommitId, FileLines, FolderEntry, RepositoryId};
 use crate::{CopyHost, CopyRefusal};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -41,7 +41,8 @@ calls! {
     VersionCommits: "/version-commits" => NewestCommits,
     Tree: "/tree" => Option<Vec<FolderEntry>>,
     Paths: "/paths" => Option<Vec<String>>,
-    ChangesOf: "/changes" => CodeChanges,
+    ChangesOf: "/changes" => Vec<ChangedFile>,
+    LinesOf: "/lines" => Option<FileLines>,
     Publish: "/publish" => Result<(), DraftRefusal>,
     CloseDraftCall: "/close-draft" => Result<(), DraftRefusal>,
     MakeCopyCall: "/make-copy" => Result<(), CopyRefusal>,
@@ -133,7 +134,7 @@ pub struct Paths {
     pub commit: CommitId,
 }
 
-/// The changes of the files between two commits.
+/// The changed files between two commits.
 #[derive(Serialize, Deserialize, TS)]
 pub struct ChangesOf {
     /// The repository.
@@ -142,6 +143,17 @@ pub struct ChangesOf {
     pub base: Option<CommitId>,
     /// The commit after.
     pub head: CommitId,
+}
+
+/// The changed lines between two files. `None` when one of them is no text file of the repository.
+#[derive(Serialize, Deserialize, TS)]
+pub struct LinesOf {
+    /// The repository.
+    pub repository: RepositoryId,
+    /// The id of the object of the file before. `None`: the file is new.
+    pub old: Option<String>,
+    /// The id of the object of the file after. `None`: the file is deleted.
+    pub new: Option<String>,
 }
 
 /// Publishes a draft at its head, with the name of the draft: a new version with its rows. The answer says why not.

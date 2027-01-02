@@ -1,5 +1,4 @@
 import {
-  ArrowSquareOutIcon,
   CheckIcon,
   CodeIcon,
   DotsThreeVerticalIcon,
@@ -41,8 +40,6 @@ import { useLabels } from "./artifacts-labels";
 import {
   ArtifactsMarkdown,
   findPreview,
-  MAX_PREVIEW_BYTES,
-  previewByteLimit,
   PreviewSlot,
   usePreviews,
 } from "./artifacts-previews";
@@ -176,7 +173,6 @@ function ReadmeSection() {
     data: readmeFile,
     preview,
     size,
-    largeText,
   } = useFileView(readmePath);
   if (!location || !readmeEntry || !readmePath) return null;
   const titleClasses = cn(SECTION_TITLE_CLASSES, "border-t");
@@ -216,23 +212,19 @@ function ReadmeSection() {
         <ArtifactsFileIcon path={readmePath} className="size-3.5" />
         <ArtifactsFileLabel name={readmeEntry.name} />
       </div>
-      {largeText && !preview ? (
-        <LargeTextFile file={readmeFile} />
-      ) : (
-        <PreviewSlot
-          preview={preview}
-          file={readmeFile}
-          size={size}
-          fallback={
-            <ArtifactsMarkdown
-              source={readmeFile.file.contents}
-              path={readmeFile.path}
-              // Markdown goes through the previews; without one, plain text.
-              plain
-            />
-          }
-        />
-      )}
+      <PreviewSlot
+        preview={preview}
+        file={readmeFile}
+        size={size}
+        fallback={
+          <ArtifactsMarkdown
+            source={readmeFile.file.contents}
+            path={readmeFile.path}
+            // Markdown goes through the previews; without one, plain text.
+            plain
+          />
+        }
+      />
     </section>
   );
 }
@@ -402,13 +394,10 @@ export function useFileView(path: string | null | undefined) {
   }, [path, loaded]);
   const previews = usePreviews();
   const kind = !data ? undefined : data.isBinary ? "binary" : "text";
-  const largeText = kind === "text" && size > MAX_PREVIEW_BYTES;
-  const preview = useMemo(() => {
-    const match = data && findPreview(previews, data);
-    // Keep a higher format-specific limit (e.g. CSV). Otherwise both tabs
-    // would lead to the same raw file actions.
-    return largeText && size > previewByteLimit(match) ? undefined : match;
-  }, [previews, data, largeText, size]);
+  const preview = useMemo(
+    () => data && findPreview(previews, data),
+    [previews, data],
+  );
   const view =
     preview && !(kind === "text" && location?.plain)
       ? "preview"
@@ -441,7 +430,7 @@ export function useFileView(path: string | null | undefined) {
             onClick: () => showView("preview"),
           }
       : undefined;
-  return { data, kind, size, largeText, preview, view, showView, alternate };
+  return { data, kind, size, preview, view, showView, alternate };
 }
 
 /** Sets DOM `inert` imperatively so React 18 and 19 both handle it cleanly. */
@@ -509,47 +498,6 @@ export function FileDetails({ file }: { file: ArtifactsFile }) {
       {count !== undefined && `${labels.lines(count)} · `}
       {labels.fileSize(file.fileSize)}
     </>
-  );
-}
-
-function LargeTextFile({ file }: { file: ArtifactsFile }) {
-  const labels = useLabels();
-  const count = useLineCount(file);
-  const actionSize = "min-h-10 @min-[640px]/artifacts:min-h-8";
-  return (
-    <ArtifactsEmpty
-      className="gap-5 px-4 py-12 text-center @min-[640px]/artifacts:py-20"
-      icon={<ArtifactsFileIcon path={file.path} className="size-9" />}
-      title={labels.openAsPlainText}
-      description={`${labels.fileSize(file.fileSize)} · ${labels.lines(count ?? 0)}`}
-      contents={
-        <>
-          <p className="m-0 -mt-2 max-w-72 text-sm text-kumo-subtle">
-            {labels.largeFileHint}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <LinkButton
-              variant="primary"
-              className={actionSize}
-              href={file.url}
-              target="_blank"
-            >
-              {labels.viewRaw}
-              <ArrowSquareOutIcon />
-            </LinkButton>
-            <LinkButton
-              variant="secondary"
-              className={actionSize}
-              icon={<DownloadSimpleIcon />}
-              href={file.url}
-              download={baseName(file.path)}
-            >
-              {labels.download}
-            </LinkButton>
-          </div>
-        </>
-      }
-    />
   );
 }
 
@@ -767,13 +715,13 @@ function FileViewInner({
   const file = asReadme ? repoState.readmePath : location?.file;
   const resource = queries.file;
   const state = useFileView(file);
-  const { data, kind, size, largeText, preview, view, showView } = state;
+  const { data, kind, size, preview, view, showView } = state;
   const lines = useMemo(
     () =>
-      data && view === "code" && !largeText
+      data && view === "code"
         ? splitLines(data.file.contents)
         : [],
-    [data, view, largeText],
+    [data, view],
   );
   const status = statusOf(resource);
   const focus = useArrivalFocus(status !== "loading");
@@ -865,8 +813,6 @@ function FileViewInner({
             size={size}
             onShowCode={kind === "text" ? () => showView("code") : undefined}
           />
-        ) : largeText ? (
-          <LargeTextFile file={data} />
         ) : view === undefined ? (
           <ArtifactsEmpty
             icon={<ArtifactsFileIcon path={data.path} className="size-8" />}
@@ -948,7 +894,7 @@ function FileViewInner({
       data-view={view}
       className={cn(
         "overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand focus-visible:ring-inset",
-        view === "code" && !largeText && "flex flex-col",
+        view === "code" && "flex flex-col",
         className,
       )}
     >

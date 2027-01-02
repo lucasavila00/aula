@@ -21,7 +21,7 @@ mod speech;
 use std::fmt;
 
 pub use calls::{
-    BaseOf, Call, ChangesOf, CloseDraftCall, CommitsOf, MakeCopyCall, MakeRepository,
+    BaseOf, Call, ChangesOf, CloseDraftCall, CommitsOf, LinesOf, MakeCopyCall, MakeRepository,
     NewestCommits, OneCommit, Paths, Publish, READ_FILE, ReadFile, RemoveCopyCall, SquashedBy,
     Tree, VersionCommits,
 };

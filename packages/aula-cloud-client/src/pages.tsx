@@ -846,7 +846,7 @@ function ChangedCode({
   changes,
 }: {
   readonly strings: CloudStrings;
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | FetchCapability>;
   readonly org: string;
   readonly address: string;
   readonly base: Extract<Base, { readonly kind: "version" }>;
@@ -858,7 +858,7 @@ function ChangedCode({
         {fill(strings.changes.codeChangesFrom, { number: base.number })}{" "}
         <CommitRef capabilities={capabilities} org={org} address={address} branch="main" commit={base.commit} />
       </Text>
-      {changes != null && <CodeDiff strings={strings} changes={changes} />}
+      {changes != null && <CodeDiff capabilities={capabilities} strings={strings} changes={changes} />}
     </section>
   );
 }
@@ -873,7 +873,7 @@ function GitView({
   build,
 }: {
   readonly strings: CloudStrings;
-  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | FetchCapability>;
   readonly view: PageTab;
   readonly page: Pick<
     VersionProps,
@@ -1050,7 +1050,7 @@ function Branch({
   issues,
   comments,
   info,
-}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability> }) {
   const strings = cloudStrings(bar.language);
   const { url } = usePage();
   const ended = state === "closed";
@@ -1361,7 +1361,7 @@ function Commit({
   base,
   codeChanges,
   info,
-}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability> }) {
   const strings = cloudStrings(bar.language);
   // The body of a commit of main is the trailers of its version. Its line `Aula:` is in Info.
   const body = branch !== "main" ? commit.body : commit.body.replace(/^Aula: .*\n?/m, "");
@@ -1537,7 +1537,7 @@ function Commit({
           {codeChanges.files.length === 0 ? (
             <p className="m-0 text-kumo-subtle">{strings.commits.noFile}</p>
           ) : (
-            <CodeDiff strings={strings} changes={codeChanges} />
+            <CodeDiff capabilities={capabilities} strings={strings} changes={codeChanges} />
           )}
         </section>
       )}
@@ -2578,7 +2578,9 @@ function Version({
   base,
   codeChanges,
   info,
-}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+}: VersionProps & {
+  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | FetchCapability>;
+}) {
   const strings = cloudStrings(bar.language);
   const { url } = usePage();
   const tabs = viewTabs(strings, url, bar.codeMode, commitCount, []);

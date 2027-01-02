@@ -7,6 +7,7 @@
     "./cloud/fixtures": "./src/cloud/fixtures.ts",
     "./cloud/changes": "./src/cloud/changes.ts",
     "./cloud/plain": "./src/cloud/plain.ts",
+    "./cloud/repository": "./src/cloud/repository.ts",
     "./happy-path/data": "./src/happy-path/data.ts",
     "./happy-path/activity": "./src/happy-path/activity.ts",
     "./happy-path/narration": "./src/happy-path/narration.ts",
@@ -28,7 +29,8 @@
     "@inertiajs/react": "3.12.0",
     "aula-cloud-client": "workspace:*",
     "aula-contract": "workspace:*",
-    "aula-engine": "workspace:*"
+    "aula-engine": "workspace:*",
+    "diff": "^10.0.1"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",

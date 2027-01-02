@@ -28,19 +28,24 @@ import {
   useShikiHighlighter,
   type LanguageInput,
 } from "@cloudflare/kumo/code";
-import { Badge, Button, DropdownMenu, cn } from "@cloudflare/kumo";
+import { Button, DropdownMenu, cn } from "@cloudflare/kumo";
 import { codeLanguage, MAX_LINES, SHIKI_DARK } from "./artifacts-code";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { FileTree } from "./file-tree";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
+import { useLoader, type ArtifactsResource } from "./artifacts-data";
 import {
   ArtifactsFileLabel,
+  resourceState,
   scrollElementIntoContainer,
 } from "./artifacts-shared";
 import type {
   ArtifactsDiffFile,
+  ArtifactsDiffFileHashes,
+  ArtifactsDiffFileLines,
   ArtifactsDiffMode,
   ArtifactsDiffStats,
+  ArtifactsLoader,
   ArtifactsRenderDiffInput,
 } from "./artifacts-types";
 import { baseName } from "./artifacts-utils";
@@ -50,8 +55,6 @@ import { baseName } from "./artifacts-utils";
 // benchmarks can call it without React.
 // =============================================================================
 
-/** Changed spans longer than this on either side show as removed and re-added lines. */
-export const MAX_DIFF_LINES = 5000;
 /** Most similarity checks when pairing removed and added lines, and most token pairs in a word diff. */
 export const MAX_ALIGNMENT_COMPARISONS = 4096;
 /** Lines longer than this skip word diffs and highlighting (minified bundles). */
@@ -59,9 +62,6 @@ export const MAX_DIFF_LINE_LENGTH = 1000;
 // Lines split from a patch this large are copied so they don't keep the whole
 // patch string alive in the JS heap after it is dropped.
 const DETACH_PATCH_LENGTH = 1_048_576;
-// Myers work units before computeFileDiff gives up and shows a coarse diff.
-const LINE_DIFF_BUDGET = 8_000_000;
-
 export type DiffLineType = "context" | "add" | "del";
 
 export interface DiffLine {
@@ -98,8 +98,6 @@ export interface ParsedFileDiff {
   hunks: DiffHunk[];
   additions: number;
   deletions: number;
-  /** The span was too large to diff exactly and shows as removed and re-added lines. */
-  approximate?: boolean | undefined;
 }
 
 /** A `[start, end)` range of UTF-16 offsets in a line. */
@@ -414,7 +412,7 @@ export function parseUnifiedPatch(patch: string): ParsedFileDiff[] {
 }
 
 /**
- * Writes one parsed or computed file diff back out as a `git diff` patch,
+ * Writes one parsed file diff back out as a `git diff` patch,
  * the shape `ArtifactsDiffFile.patch` takes. `parseUnifiedPatch` reads it
  * back unchanged.
  */
@@ -588,182 +586,12 @@ function diffSequences(
   return walk(0, a.length, 0, b.length) ? ops : null;
 }
 
-function splitText(text: string): { lines: string[]; missingNewline: boolean } {
-  if (text === "") return { lines: [], missingNewline: false };
-  const lines = text.split("\n");
-  const missingNewline = lines[lines.length - 1] !== "";
-  if (!missingNewline) lines.pop();
-  return { lines, missingNewline };
-}
-
 /** Lines of a file's full text, without the empty line a final newline adds. */
 export function diffSourceLines(text: string): string[] {
-  return splitText(text).lines;
-}
-
-/** Group an edit script into hunks with `context` unchanged lines around each change. */
-function buildHunks(
-  ops: Uint8Array,
-  a: string[],
-  b: string[],
-  aMissingNewline: boolean,
-  bMissingNewline: boolean,
-  context: number,
-): Pick<ParsedFileDiff, "hunks" | "additions" | "deletions"> {
-  const count = ops.length;
-  const oldAt = new Int32Array(count + 1);
-  const newAt = new Int32Array(count + 1);
-  for (let i = 0; i < count; i++) {
-    oldAt[i + 1] = oldAt[i]! + (ops[i] === INSERT ? 0 : 1);
-    newAt[i + 1] = newAt[i]! + (ops[i] === DELETE ? 0 : 1);
-  }
-  const hunks: DiffHunk[] = [];
-  let additions = 0;
-  let deletions = 0;
-  let i = 0;
-  while (i < count) {
-    if (ops[i] === EQUAL) {
-      i++;
-      continue;
-    }
-    // Extend the group while the next change is within twice the context.
-    let end = i;
-    let scan = i;
-    while (scan < count) {
-      if (ops[scan] !== EQUAL) {
-        end = scan + 1;
-        scan++;
-      } else if (scan - end < 2 * context) {
-        scan++;
-      } else break;
-    }
-    const from = Math.max(0, i - context);
-    const to = Math.min(count, end + context);
-    const lines: DiffLine[] = [];
-    for (let at = from; at < to; at++) {
-      const op = ops[at];
-      const o = oldAt[at]!;
-      const n = newAt[at]!;
-      let line: DiffLine;
-      if (op === EQUAL) {
-        line = {
-          type: "context",
-          text: b[n]!,
-          oldNumber: o + 1,
-          newNumber: n + 1,
-        };
-        if (bMissingNewline && n === b.length - 1) line.noNewline = true;
-      } else if (op === DELETE) {
-        deletions++;
-        line = { type: "del", text: a[o]!, oldNumber: o + 1, newNumber: null };
-        if (aMissingNewline && o === a.length - 1) line.noNewline = true;
-      } else {
-        additions++;
-        line = { type: "add", text: b[n]!, oldNumber: null, newNumber: n + 1 };
-        if (bMissingNewline && n === b.length - 1) line.noNewline = true;
-      }
-      lines.push(line);
-    }
-    const oldLines = oldAt[to]! - oldAt[from]!;
-    const newLines = newAt[to]! - newAt[from]!;
-    hunks.push({
-      // Git numbers an empty side from the line before it.
-      oldStart: oldLines ? oldAt[from]! + 1 : oldAt[from]!,
-      oldLines,
-      newStart: newLines ? newAt[from]! + 1 : newAt[from]!,
-      newLines,
-      heading: "",
-      lines,
-    });
-    i = to;
-  }
-  return { hunks, additions, deletions };
-}
-
-/**
- * Line diff of two texts, grouped into hunks like `git diff`. A changed
- * span over `MAX_DIFF_LINES` lines on either side, or one that takes too
- * long, shows as removed and re-added lines with `approximate: true`.
- */
-export function computeFileDiff(
-  oldText: string,
-  newText: string,
-  contextLines = 3,
-): ParsedFileDiff {
-  const a = splitText(oldText);
-  const b = splitText(newText);
-  // Lines become numbers so comparisons are cheap. A last line without a
-  // newline differs from the same text with one, as in git.
-  const ids = new Map<string, number>();
-  const toIds = ({ lines, missingNewline }: typeof a) => {
-    const out = new Int32Array(lines.length);
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-      let id = ids.get(line);
-      if (id === undefined) {
-        id = ids.size + 1;
-        ids.set(line, id);
-      }
-      out[i] = missingNewline && i === lines.length - 1 ? -id : id;
-    }
-    return out;
-  };
-  const left = toIds(a);
-  const right = toIds(b);
-  let start = 0;
-  while (
-    start < left.length &&
-    start < right.length &&
-    left[start] === right[start]
-  ) {
-    start++;
-  }
-  let endA = left.length;
-  let endB = right.length;
-  while (endA > start && endB > start && left[endA - 1] === right[endB - 1]) {
-    endA--;
-    endB--;
-  }
-  const middle =
-    endA - start <= MAX_DIFF_LINES && endB - start <= MAX_DIFF_LINES
-      ? diffSequences(
-          left.subarray(start, endA),
-          right.subarray(start, endB),
-          LINE_DIFF_BUDGET,
-        )
-      : null;
-  const ops = new Uint8Array(
-    start +
-      (left.length - endA) +
-      (middle?.length ?? endA - start + endB - start),
-  );
-  let at = start;
-  if (middle) {
-    ops.set(middle, at);
-    at += middle.length;
-  } else {
-    ops.fill(DELETE, at, at + endA - start);
-    at += endA - start;
-    ops.fill(INSERT, at, at + endB - start);
-    at += endB - start;
-  }
-  const result = buildHunks(
-    ops,
-    a.lines,
-    b.lines,
-    a.missingNewline,
-    b.missingNewline,
-    contextLines,
-  );
-  return {
-    oldPath: null,
-    newPath: null,
-    path: "",
-    status: "modified",
-    binary: false,
-    ...result,
-    ...(!middle && { approximate: true }),
-  };
+  if (text === "") return [];
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
 }
 
 const WORD = /\w+|\s+|[^\w\s]+/g;
@@ -1776,14 +1604,6 @@ function SplitHalf({
   );
 }
 
-function DiffNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="border-b border-kumo-hairline bg-kumo-recessed px-3 py-1.5 text-xs text-kumo-subtle">
-      {children}
-    </p>
-  );
-}
-
 function DiffPlaceholder({ children }: { children: ReactNode }) {
   return (
     <p className="px-4 py-6 text-center text-sm text-kumo-subtle">{children}</p>
@@ -1806,16 +1626,14 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
   const kind = input.kind ?? "text";
   const diff = useMemo(() => {
     if (kind !== "text") return null;
-    if (patch) return parseUnifiedPatch(patch)[0] ?? null;
-    if (oldContents === undefined && newContents === undefined) return null;
-    return computeFileDiff(oldContents ?? "", newContents ?? "");
-  }, [kind, patch, oldContents, newContents]);
+    return parseUnifiedPatch(patch ?? "")[0] ?? null;
+  }, [kind, patch]);
   const oldLines = useMemo(
-    () => (oldContents === undefined ? null : splitText(oldContents).lines),
+    () => (oldContents === undefined ? null : diffSourceLines(oldContents)),
     [oldContents],
   );
   const newLines = useMemo(
-    () => (newContents === undefined ? null : splitText(newContents).lines),
+    () => (newContents === undefined ? null : diffSourceLines(newContents)),
     [newContents],
   );
   const [expansions, setExpansions] = useState<ReadonlyMap<number, Expansion>>(
@@ -1950,7 +1768,6 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
       }),
   };
 
-  const approximate = Boolean(input.approximate || diff?.approximate);
   const binary = kind === "binary" || Boolean(diff?.binary);
   let placeholder: string | null = null;
   if (binary) placeholder = labels.diffBinary;
@@ -1978,7 +1795,6 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
   const bottom = virtual ? offsets[rows.length]! - offsets[last]! : 0;
   return (
     <div data-artifacts-part="diff-lines">
-      {approximate && <DiffNote>{labels.approximateDiffNote}</DiffNote>}
       {mode === "split" ? (
         <div
           ref={body}
@@ -2119,12 +1935,6 @@ function DiffFileName({
   );
 }
 
-function DiffBadges({ approximate }: { approximate: boolean }) {
-  const labels = useLabels();
-  if (!approximate) return null;
-  return <Badge variant="secondary">≈ {labels.approximateDiff}</Badge>;
-}
-
 function DiffOptionsMenu({
   mode,
   onModeChange,
@@ -2227,7 +2037,6 @@ export function ArtifactsDiff({
             deletions={input.deletions}
           />
         )}
-        <DiffBadges approximate={Boolean(input.approximate)} />
         {input.onModeChange && (
           <span className="ml-auto">
             <DiffOptionsMenu mode={mode} onModeChange={input.onModeChange} />
@@ -2243,29 +2052,10 @@ export function ArtifactsDiff({
   );
 }
 
-/** Lists with more files than this mount only the files near the viewport. */
-const VIRTUALIZE_FILES = 20;
-const AUTO_EXPAND_LIST_SIZE = 10;
-const AUTO_EXPAND_FILES = 5;
-/** A file counts as small enough to open by itself up to this many changed lines. */
-const SMALL_FILE_LINES = 400;
 const HEADER_HEIGHT = 41;
 
-function initiallyExpanded(files: readonly ArtifactsDiffFile[]) {
-  const open = new Set<string>();
-  if (files.length > AUTO_EXPAND_LIST_SIZE) return open;
-  for (const file of files) {
-    if (open.size >= AUTO_EXPAND_FILES) break;
-    if (
-      file.kind === "text" &&
-      !file.isBinary &&
-      file.additions + file.deletions <= SMALL_FILE_LINES
-    ) {
-      open.add(file.path);
-    }
-  }
-  return open;
-}
+const pathsOf = (files: readonly ArtifactsDiffFile[]) =>
+  new Set(files.map((file) => file.path));
 
 export interface ArtifactsDiffToolbarProps {
   files: readonly ArtifactsDiffFile[];
@@ -2392,14 +2182,46 @@ function diffInput(
     newMode: file.newMode,
     additions: file.additions,
     deletions: file.deletions,
-    approximate: file.approximate,
     mode,
     onModeChange,
   };
 }
 
-const DiffFileCard = memo(function DiffFileCard({
+type LinesLoader = ArtifactsLoader<
+  ArtifactsDiffFileLines,
+  ArtifactsDiffFileHashes
+>;
+
+/** The lines of a file that the list loads. */
+function LoadedDiffLines({
   file,
+  loaded,
+  children,
+}: {
+  file: ArtifactsDiffFile;
+  loaded: ArtifactsResource<ArtifactsDiffFileLines> | undefined;
+  children: (file: ArtifactsDiffFile) => ReactNode;
+}) {
+  const labels = useLabels();
+  if (loaded?.data) return children({ ...file, ...loaded.data });
+  return (
+    // The place of the lines, so a jump to this file or below it stays right.
+    <div
+      style={
+        loaded?.error
+          ? undefined
+          : { minHeight: estimateHeight(file, true) - HEADER_HEIGHT }
+      }
+    >
+      {resourceState(loaded, { title: labels.loadDiffFailed })}
+    </div>
+  );
+}
+
+function DiffFileCard({
+  file,
+  loads,
+  loaded,
   expanded,
   isLast,
   onToggle,
@@ -2408,6 +2230,9 @@ const DiffFileCard = memo(function DiffFileCard({
   Lines,
 }: {
   file: ArtifactsDiffFile;
+  /** False when `file` has its lines. */
+  loads: boolean;
+  loaded: ArtifactsResource<ArtifactsDiffFileLines> | undefined;
   expanded: boolean;
   isLast: boolean;
   onToggle: (path: string) => void;
@@ -2417,6 +2242,9 @@ const DiffFileCard = memo(function DiffFileCard({
 }) {
   const bodyId = useId();
   const Caret = expanded ? CaretDownIcon : CaretRightIcon;
+  const linesOf = (shown: ArtifactsDiffFile) => (
+    <Lines {...diffInput(shown, mode, onModeChange)} />
+  );
   return (
     <div data-artifacts-part="diff-file" className="bg-kumo-base">
       <div
@@ -2439,7 +2267,6 @@ const DiffFileCard = memo(function DiffFileCard({
           <ArtifactsFileIcon path={file.path} />
           <DiffFileName path={file.path} oldPath={file.oldPath} />
         </button>
-        <DiffBadges approximate={Boolean(file.approximate)} />
         <DiffStatsText additions={file.additions} deletions={file.deletions} />
       </div>
       {expanded && (
@@ -2447,8 +2274,55 @@ const DiffFileCard = memo(function DiffFileCard({
           id={bodyId}
           className={cn(!isLast && "border-b border-kumo-hairline")}
         >
-          <Lines {...diffInput(file, mode, onModeChange)} />
+          {loads ? (
+            <LoadedDiffLines file={file} loaded={loaded}>
+              {linesOf}
+            </LoadedDiffLines>
+          ) : (
+            linesOf(file)
+          )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The place of one file in the list. It keeps the lines of the file, and its
+ * card mounts only near the viewport.
+ */
+const DiffListFile = memo(function DiffListFile({
+  file,
+  load,
+  mounted,
+  height,
+  placeRef,
+  ...card
+}: Omit<Parameters<typeof DiffFileCard>[0], "loads" | "loaded"> & {
+  /** Left out when `file` has its lines. */
+  load: LinesLoader | undefined;
+  mounted: boolean;
+  /** The height of the place while the card is not mounted. */
+  height: number;
+  placeRef: (element: HTMLElement | null) => void;
+}) {
+  const { oldHash, newHash } = file;
+  const loads = Boolean(load) && file.kind === "text";
+  const loaded = useLoader(
+    load,
+    file.kind === "text" ? { oldHash, newHash } : null,
+    0,
+    { paused: !mounted || !card.expanded },
+  );
+  return (
+    <div
+      ref={placeRef}
+      data-diff-path={file.path}
+      className="shrink-0"
+      style={mounted ? undefined : { height, contain: "strict" }}
+    >
+      {mounted && (
+        <DiffFileCard file={file} loads={loads} loaded={loaded} {...card} />
       )}
     </div>
   );
@@ -2461,6 +2335,11 @@ export function startDiffMode(): ArtifactsDiffMode {
 
 export interface ArtifactsDiffListProps {
   files: readonly ArtifactsDiffFile[];
+  /**
+   * Loads the lines of a text file when its card is open and near the
+   * viewport. Left out when each of `files` has its lines.
+   */
+  loadLines?: LinesLoader | undefined;
   /** Controlled layout. */
   mode?: ArtifactsDiffMode | undefined;
   /** Uncontrolled starting layout. Default `startDiffMode()`. */
@@ -2489,9 +2368,8 @@ export interface ArtifactsDiffListHandle {
 
 /**
  * Every changed file of a commit or compare, with totals, Collapse all /
- * Expand all and the Unified/Split switch. Small lists open their first
- * small files; long lists start collapsed and mount only files near the
- * viewport.
+ * Expand all and the Unified/Split switch. Each file starts open, and only
+ * the files near the viewport mount.
  */
 export const ArtifactsDiffList = forwardRef<
   ArtifactsDiffListHandle,
@@ -2499,6 +2377,7 @@ export const ArtifactsDiffList = forwardRef<
 >(function ArtifactsDiffList(
   {
     files,
+    loadLines,
     mode: controlledMode,
     defaultMode,
     onModeChange,
@@ -2523,14 +2402,15 @@ export const ArtifactsDiffList = forwardRef<
     modeChange.current?.(next);
   }, []);
 
-  const [expanded, setExpanded] = useState(() => initiallyExpanded(files));
+  const [expanded, setExpanded] = useState(() => pathsOf(files));
   // Keyed by paths, so an inline `files` array keeps what the user opened.
   const filesKey = files.map((file) => file.path).join("\n");
   const [shownKey, setShownKey] = useState(filesKey);
   if (shownKey !== filesKey) {
     setShownKey(filesKey);
-    setExpanded(initiallyExpanded(files));
+    setExpanded(pathsOf(files));
   }
+  const heights = useRef(new Map<string, number>());
   const toggle = useCallback((path: string) => {
     setExpanded((previous) => {
       const next = new Set(previous);
@@ -2538,27 +2418,29 @@ export const ArtifactsDiffList = forwardRef<
       return next;
     });
   }, []);
-  const expandAll = useCallback(
-    () => setExpanded(new Set(files.map((file) => file.path))),
-    [files],
-  );
+  const expandAll = useCallback(() => {
+    // The measured heights can be those of the closed files.
+    heights.current.clear();
+    setExpanded(pathsOf(files));
+  }, [files]);
   const collapseAll = useCallback(() => setExpanded(new Set()), []);
 
-  // File-level virtualization
-  const virtual = files.length > VIRTUALIZE_FILES;
-  const elements = useRef(new Map<string, HTMLElement>());
-  const heights = useRef(new Map<string, number>());
-  const [near, setNear] = useState<ReadonlySet<string>>(
-    () => new Set(files.slice(0, VIRTUALIZE_FILES).map((file) => file.path)),
+  const loader = useRef(loadLines);
+  loader.current = loadLines;
+  const load = useCallback<LinesLoader>(
+    (hashes, options) => loader.current!(hashes, options),
+    [],
   );
+
+  // File-level virtualization
+  const elements = useRef(new Map<string, HTMLElement>());
+  const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
   const observers = useRef<{
     intersection: IntersectionObserver;
     resize: ResizeObserver | null;
   } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!virtual || typeof IntersectionObserver === "undefined")
-      return undefined;
     const root =
       list.current &&
       (isOverflowScrollableY(list.current)
@@ -2614,7 +2496,7 @@ export const ArtifactsDiffList = forwardRef<
       resize?.disconnect();
       observers.current = null;
     };
-  }, [virtual]);
+  }, []);
   const register = useCallback((path: string, element: HTMLElement | null) => {
     const previous = elements.current.get(path);
     if (previous && previous !== element) {
@@ -2682,35 +2564,24 @@ export const ArtifactsDiffList = forwardRef<
 
   const cards = files.map((file, index) => {
     const open = expanded.has(file.path);
-    const mounted = !virtual || near.has(file.path) || jump?.path === file.path;
     return (
-      <div
+      <DiffListFile
         key={file.path}
-        ref={refFor(file.path)}
-        data-diff-path={file.path}
-        className="shrink-0"
-        style={
-          mounted
-            ? undefined
-            : {
-                height:
-                  heights.current.get(file.path) ?? estimateHeight(file, open),
-                contain: "strict",
-              }
+        file={file}
+        load={loadLines && load}
+        mounted={near.has(file.path) || jump?.path === file.path}
+        height={
+          (open ? heights.current.get(file.path) : undefined) ??
+          estimateHeight(file, open)
         }
-      >
-        {mounted && (
-          <DiffFileCard
-            file={file}
-            expanded={open}
-            isLast={index === files.length - 1}
-            onToggle={toggle}
-            mode={mode}
-            onModeChange={changeMode}
-            Lines={Lines}
-          />
-        )}
-      </div>
+        placeRef={refFor(file.path)}
+        expanded={open}
+        isLast={index === files.length - 1}
+        onToggle={toggle}
+        mode={mode}
+        onModeChange={changeMode}
+        Lines={Lines}
+      />
     );
   });
 

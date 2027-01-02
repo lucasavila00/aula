@@ -1,23 +1,39 @@
 // The code of the stories of aula-cloud: the props of the Code page and of the code diffs, made from the files of a story.
-import type { ChangedFile, CodeChanges, CodeEntry, CodeFile, CodeProps } from "aula-cloud-client/contract";
+import type { ChangedFile, CodeChanges, CodeEntry, CodeFile, CodeProps, FileLines } from "aula-cloud-client/contract";
+import { formatPatch, OMIT_HEADERS, structuredPatch } from "diff";
 
 /** The text of each file, by path. */
 export type Files = Readonly<Record<string, string>>;
 
-const linesOf = (text: string): readonly string[] => text.match(/.*\n|.+$/g) ?? [];
-/** How many lines of `text` are not in `other`. */
-const newLines = (text: string, other: string): number => {
-  const known = new Set(linesOf(other));
-  return linesOf(text).filter((line) => !known.has(line)).length;
+/** The diff of two texts, with three lines around each change, as the server makes it. */
+const diffOf = (old: string, text: string) => structuredPatch("", "", old, text, undefined, undefined, { context: 3 });
+
+/** The text of each changed file. The id of its object is its place here: the same text has the same id. */
+const texts: string[] = [];
+const idOf = (text: string | null | undefined): string | null | undefined => {
+  if (text == null) return null;
+  if (!texts.includes(text)) texts.push(text);
+  return String(texts.indexOf(text));
 };
 
-/** The changes from the files `before` to the files `after`. The page computes the hunks when `patch` is empty. */
+/** The answer of the link of the changed lines, for its query. */
+export const fileLinesOf = (query: URLSearchParams): FileLines => {
+  const textOfSide = (side: string): string => {
+    const id = query.get(side);
+    return id == null ? "" : (texts[Number(id)] ?? "");
+  };
+  const [old, text] = [textOfSide("old"), textOfSide("new")];
+  return { patch: formatPatch(diffOf(old, text), OMIT_HEADERS), old, new: text };
+};
+
+/** The changes from the files `before` to the files `after`. */
 export const codeChangesOf = (before: Files, after: Files): CodeChanges => ({
   files: [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .toSorted()
     .filter((path) => before[path] !== after[path])
     .map((path): ChangedFile => {
       const [old, text] = [before[path], after[path]];
+      const changed = diffOf(old ?? "", text ?? "").hunks.flatMap(({ lines }) => lines);
       return {
         path,
         oldPath: null,
@@ -26,15 +42,14 @@ export const codeChangesOf = (before: Files, after: Files): CodeChanges => ({
         newMode: text == null ? null : "100644",
         diff: {
           kind: "text",
-          additions: newLines(text ?? "", old ?? ""),
-          deletions: newLines(old ?? "", text ?? ""),
-          patch: "",
-          old: old ?? "",
-          new: text ?? "",
+          additions: changed.filter((line) => line.startsWith("+")).length,
+          deletions: changed.filter((line) => line.startsWith("-")).length,
+          old: idOf(old),
+          new: idOf(text),
         },
       };
     }),
-  omitted: 0,
+  lines: "/lines",
 });
 
 const textOf = (text: string | null | undefined): CodeFile | null | undefined =>

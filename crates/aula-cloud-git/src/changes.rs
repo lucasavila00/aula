@@ -1,24 +1,16 @@
 //! The changes of the files between two commits.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
-use std::io;
-use std::time::Duration;
+use std::{fmt, io};
 
 use aula_cloud_rules::git::{
-    ChangedFile, CodeChanges, CodeEntryKind, CommitId, FileDiff, FileStatus, text_of,
+    ChangedFile, CodeEntryKind, CommitId, FileDiff, FileLines, FileStatus, text_of,
 };
-use similar::{ChangeTag, TextDiff};
+use gix_imara_diff::{
+    Algorithm, Diff, InternedInput, Interner, Token, UnifiedDiffConfig, UnifiedDiffPrinter,
+};
 
 use crate::read::Repository;
-
-/// The most files of an answer.
-const FILES: usize = 300;
-/// The most bytes of a file that shows its lines.
-const FILE_BYTES: usize = 512 << 10;
-/// The most bytes of all the files that show their lines.
-const ALL_BYTES: usize = 8 << 20;
-/// The longest search for the smallest diff of a file. After it, the diff is right but longer.
-const SEARCH: Duration = Duration::from_millis(50);
 
 /// The files of a commit that another commit has not, by path.
 type Files = BTreeMap<String, File>;
@@ -58,27 +50,44 @@ impl Repository {
         Ok(old.into_keys().chain(new.into_keys()).collect())
     }
 
-    /// The changes of the files from the commit `base` to the commit `head`. With no `base`, each file is new.
-    pub fn changes(&self, base: Option<&CommitId>, head: &CommitId) -> io::Result<CodeChanges> {
+    /// The changed files from the commit `base` to the commit `head`. With no `base`, each file is new.
+    pub fn changes(
+        &self,
+        base: Option<&CommitId>,
+        head: &CommitId,
+    ) -> io::Result<Vec<ChangedFile>> {
         let (mut old, mut new) = (Files::new(), Files::new());
         self.compare(base.map(CommitId::as_str), Some(head.as_str()), "", [&mut old, &mut new])?;
-        let changes = pairs(old, new);
-        let omitted = changes.len().saturating_sub(FILES);
-        let mut left = ALL_BYTES;
-        let files = changes.into_iter().take(FILES).map(|change| {
+        let files = pairs(old, new).into_iter().map(|change| {
             Ok(ChangedFile {
                 path: change.path().to_owned(),
                 status: change.status(),
                 old_mode: change.old.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
                 new_mode: change.new.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
-                diff: self.diff(&change, &mut left)?,
+                diff: self.diff(&change)?,
                 old_path: change
                     .old
                     .filter(|(path, _)| change.new.as_ref().is_some_and(|(new, _)| new != path))
                     .map(|(path, _)| path),
             })
         });
-        Ok(CodeChanges { files: files.collect::<io::Result<_>>()?, omitted })
+        files.collect()
+    }
+
+    /// The changed lines from the file with the object `old` to the file with the object `new`. `None` when one of them is no
+    /// text file.
+    pub fn lines(&self, old: Option<&str>, new: Option<&str>) -> io::Result<Option<FileLines>> {
+        let (Some(old), Some(new)) = (self.text(old)?, self.text(new)?) else { return Ok(None) };
+        let input = InternedInput::new(&*old, &*new);
+        let (diff, hunks) = (compared(&input), Hunks(&input.interner));
+        let patch = diff.unified_diff(&hunks, UnifiedDiffConfig::default(), &input).to_string();
+        Ok(Some(FileLines { patch, old, new }))
+    }
+
+    /// The text of the file with the object `id`: empty with no `id`. `None` when it is no text file.
+    fn text(&self, id: Option<&str>) -> io::Result<Option<String>> {
+        let Some(id) = id else { return Ok(Some(String::new())) };
+        Ok(self.blob(id)?.and_then(|bytes| text_of(&bytes).map(str::to_owned)))
     }
 
     /// Adds the files of the folders `old` and `new` that are not the same in the two. A folder with the same id is the
@@ -125,26 +134,18 @@ impl Repository {
         Ok(())
     }
 
-    /// The changed lines. `left` is how many bytes the other files can show.
-    fn diff(&self, change: &Change, left: &mut usize) -> io::Result<FileDiff> {
-        let sides = [&change.old, &change.new];
-        let files = || sides.iter().filter_map(|side| side.as_ref().map(|(_, file)| file));
-        if files().any(|file| file.kind == CodeEntryKind::Gitlink) {
-            return Ok(FileDiff::Binary);
-        }
-        let read = |side: &Option<(String, File)>| -> io::Result<Vec<u8>> {
-            let bytes = side.as_ref().map_or(Ok(None), |(_, file)| self.blob(&file.id))?;
-            Ok(bytes.unwrap_or_default())
-        };
-        let (old, new) = (read(sides[0])?, read(sides[1])?);
-        if old.len().max(new.len()) > FILE_BYTES || old.len() + new.len() > *left {
-            return Ok(FileDiff::TooLarge);
-        }
-        let (Some(old), Some(new)) = (text_of(&old), text_of(&new)) else {
+    /// How many lines changed. A commit of another repository has no bytes here, so it is binary.
+    fn diff(&self, change: &Change) -> io::Result<FileDiff> {
+        let [old, new] =
+            [&change.old, &change.new].map(|side| side.as_ref().map(|(_, file)| &*file.id));
+        let (Some(before), Some(after)) = (self.text(old)?, self.text(new)?) else {
             return Ok(FileDiff::Binary);
         };
-        *left -= old.len() + new.len();
-        Ok(diff_of(old, new))
+        let diff = compared(&InternedInput::new(&*before, &*after));
+        let [additions, deletions] =
+            [diff.count_additions(), diff.count_removals()].map(|lines| lines as usize);
+        let [old, new] = [old, new].map(|id| id.map(str::to_owned));
+        Ok(FileDiff::Text { additions, deletions, old, new })
     }
 }
 
@@ -170,16 +171,52 @@ fn pairs(old: Files, mut new: Files) -> Vec<Change> {
     changes
 }
 
-/// The diff of two texts, by line.
-fn diff_of(old: String, new: String) -> FileDiff {
-    let before: Vec<_> = old.split_inclusive('\n').collect();
-    let after: Vec<_> = new.split_inclusive('\n').collect();
-    let mut config = TextDiff::configure();
-    let diff = config.timeout(SEARCH).newline_terminated(true).diff_slices(&before, &after);
-    let count = |tag| diff.iter_all_changes().filter(|change| change.tag() == tag).count();
-    let (additions, deletions) = (count(ChangeTag::Insert), count(ChangeTag::Delete));
-    let patch = diff.unified_diff().context_radius(3).to_string();
-    FileDiff::Text { additions, deletions, patch, old, new }
+/// The diff of two texts, by line. The counts of the changed lines and the patch both come from it.
+fn compared(input: &InternedInput<&str>) -> Diff {
+    let mut diff = Diff::compute(Algorithm::Histogram, input);
+    diff.postprocess_lines(input);
+    diff
+}
+
+/// Writes the hunks of a diff as git does.
+struct Hunks<'a>(&'a Interner<&'a str>);
+
+impl Hunks<'_> {
+    fn write(&self, mut f: impl fmt::Write, sign: char, lines: &[Token]) -> fmt::Result {
+        for &line in lines {
+            let line = self.0[line];
+            write!(f, "{sign}{line}")?;
+            if !line.ends_with('\n') {
+                f.write_str("\n\\ No newline at end of file\n")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl UnifiedDiffPrinter for Hunks<'_> {
+    fn display_header(
+        &self,
+        mut f: impl fmt::Write,
+        old_start: u32,
+        new_start: u32,
+        old: u32,
+        new: u32,
+    ) -> fmt::Result {
+        // An empty side starts at the line 0.
+        let [old_start, new_start] =
+            [(old_start, old), (new_start, new)].map(|(start, lines)| start + lines.min(1));
+        writeln!(f, "@@ -{old_start},{old} +{new_start},{new} @@")
+    }
+
+    fn display_context_token(&self, f: impl fmt::Write, token: Token) -> fmt::Result {
+        self.write(f, ' ', &[token])
+    }
+
+    fn display_hunk(&self, mut f: impl fmt::Write, old: &[Token], new: &[Token]) -> fmt::Result {
+        self.write(&mut f, '-', old)?;
+        self.write(f, '+', new)
+    }
 }
 
 /// The mode of an entry, as git writes it.

@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_rules::Role;
+use aula_cloud_rules::git::FileLines;
 use aula_contract::typescript::using_contract;
 use aula_inertia::typescript::Declaration;
 
@@ -22,6 +23,7 @@ pub fn typescript() -> String {
     // The view of the cards trusts the answer of `show`.
     app.file().add::<Shown>();
     app.parser::<Watched>("watchedParser", "The parser of the answer of the tool `watch`.");
+    app.parser::<FileLines>("fileLinesParser", "The parser of the changed lines of a file.");
     app.parser::<RunLog>("runLogParser", "The parser of the lines of the log of a build.");
     app.parser::<NameErrors>(
         "nameErrorsParser",

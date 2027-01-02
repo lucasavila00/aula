@@ -225,6 +225,7 @@ impl Examples<'_> {
             }
             Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
             Name::KNOWN_EMAILS => endpoint!(KNOWN_EMAILS, of_org()),
+            Name::CHANGED_LINES => endpoint!(CHANGED_LINES, ProjectPath { org, address }),
             Name::RUN_LOG => endpoint!(RUN_LOG, RunPath { org, address, run }),
             Name::RAW_RUN_LOG => endpoint!(RAW_RUN_LOG, RunPath { org, address, run }),
             Name::LOGIN => endpoint!(LOGIN, ()),
