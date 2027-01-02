@@ -12,7 +12,7 @@
         - text: First Video
         - button "Show First Video"
         - code: first-video
-        - text: Added 1 chapter · 0:08
+        - text: Added 1 chapter · 8 s
         - link "Watch":
           - /url: http://app.test/acme/projects/of-commit/revisions/1/videos/first-video/feature/add-docs
   - region "Removed":
@@ -23,7 +23,7 @@
         - text: What inflation is
         - button "Show What inflation is"
         - code: what-inflation-is
-        - text: Removed 3 chapters · 0:23
+        - text: Removed 3 chapters · 23 s
         - link "Watch":
           - /url: http://app.test/acme/projects/of-commit/history/1/videos/what-inflation-is
   - region "Changed":

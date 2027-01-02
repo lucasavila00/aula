@@ -133,7 +133,7 @@ mod tests {
     use super::*;
 
     /// The memory of a server that is sold with 8 GB: 7.7 GB.
-    const SERVER: u64 = 77 * (1 << 30) / 10;
+    const SERVER: u64 = (77_u64 << 30).div_ceil(10);
 
     #[test]
     fn a_wrong_place_of_the_data_is_refused() {

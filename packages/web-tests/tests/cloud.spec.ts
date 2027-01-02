@@ -2370,7 +2370,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       new RegExp(`^/acme/projects/finance/blob/${broken}/.+\\.ts$`),
     );
     const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
+    await expect(steps).toContainText(/npm ci passed\s*(\d+ min )?\d+ s\s*aula program passed\s*(\d+ min )?\d+ s/);
     await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");

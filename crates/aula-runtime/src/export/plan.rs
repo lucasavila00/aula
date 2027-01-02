@@ -551,6 +551,6 @@ mod tests {
             late.message,
             "Out of sync: video and narration differ by more than one frame (v.mp4)"
         );
-        assert_eq!(late.hint.as_deref(), Some("video 10.10s  narration 10.00s  diff +0.10s"));
+        assert_eq!(late.hint.as_deref(), Some("video 10.10 s  narration 10.00 s  diff +0.10 s"));
     }
 }

@@ -9,7 +9,7 @@
         - link "First Video":
           - /url: /acme/projects/all-kinds/changes/pbVLGAWj-CwADHjWhCZVZg/feature/add-docs
         - button "Show First Video"
-        - text: Added 1 chapter · 0:08
+        - text: Added 1 chapter · 8 s
         - link "Watch":
           - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs
   - region "Removed":
@@ -20,7 +20,7 @@
         - link "What inflation is":
           - /url: /acme/projects/all-kinds/changes/2CoSawyqiiZpMq_1XUeo3w/feature/add-docs
         - button "Show What inflation is"
-        - text: Removed 3 chapters · 0:23
+        - text: Removed 3 chapters · 23 s
         - link "Watch":
           - /url: http://app.test/acme/projects/all-kinds/history/1/videos/what-inflation-is
   - region "Changed":

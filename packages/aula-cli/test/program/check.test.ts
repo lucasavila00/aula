@@ -134,7 +134,7 @@ test(
       }
     `);
     const timeline = await open.run(["timeline", "--video", "one"]);
-    expect(timeline.stdout).toMatch(/ 10 +\d\.\ds +open a square fades in \(25%\)/);
+    expect(timeline.stdout).toMatch(/ 10 +\d\.\d s +open a square fades in \(25%\)/);
     expect({ code: timeline.code, last: timeline.stdout.split("\n").at(-2) }).toMatchInlineSnapshot(`
       {
         "code": 0,
