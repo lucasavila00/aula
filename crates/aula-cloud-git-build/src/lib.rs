@@ -308,7 +308,7 @@ pub async fn serve_until(
     longest_stop: Duration,
 ) -> Result<(), Failure> {
     let app = router(server)?;
-    let queue = queue::start(server);
+    let queue = queue::start(server, queue::EVERY);
     let checks = checks::start(server, checked, checks::EVERY);
     let copies = copies::start(server);
     let settings = server.follow_settings(every);

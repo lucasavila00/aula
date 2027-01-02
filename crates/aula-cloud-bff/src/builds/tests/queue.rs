@@ -20,7 +20,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
-use super::support::{BUILT, SOON, processes, until, video_theme};
+use super::support::{BUILT, ROUND, SOON, processes, until, video_theme};
 use aula_cloud_store::settings::Settings;
 
 use super::{ANA, Install, build_of, copy_urls, git_build, git_config, git_limits, limits};
@@ -389,7 +389,7 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
     until(SOON, "the start of the build", async || install.states().await == [row(1, "running")])
         .await;
-    sleep(Duration::from_secs(2)).await;
+    sleep(10 * ROUND).await;
     assert_eq!(install.states().await, [row(1, "running")]);
 
     // The same server ends it when the database works again.
@@ -418,7 +418,7 @@ async fn a_build_that_passed_and_has_no_end_starts_again() {
         fs::read_dir(install.work()).unwrap().count() == 0
     })
     .await;
-    sleep(Duration::from_secs(2)).await;
+    sleep(10 * ROUND).await;
     let row = |commit: &str, n: i64, state: &str| (commit.to_owned(), n, state.to_owned());
     // It keeps the one place.
     assert_eq!(install.states().await, [row(&commit, 1, "running"), row(&waits, 1, "queued")]);

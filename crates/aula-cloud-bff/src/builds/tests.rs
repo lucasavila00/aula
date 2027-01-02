@@ -225,7 +225,7 @@ impl Install {
             }
             files
         };
-        let queue = queue::start(&git_build);
+        let queue = queue::start(&git_build, support::ROUND);
         let mut install = Self {
             server,
             git_build,
@@ -284,6 +284,10 @@ impl Install {
         let git_build = GitBuild::open(git, of_git.port(), copy_urls(&folder)).await.unwrap();
         let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
         let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
+        let cache = git_build.config.builds_folder.join("cache");
+        if !cache.join("cdn").exists() {
+            support::keep_voice(&cache);
+        }
         // The program of this checkout is in no release.
         let programs = &git_build.config.builds_folder.join("programs");
         if !programs.join(format!("aula-{}", support::version())).exists() {
@@ -301,7 +305,7 @@ impl Install {
     }
 
     pub fn start_queue(&mut self) {
-        self.queue = queue::start(&self.git_build);
+        self.queue = queue::start(&self.git_build, support::ROUND);
     }
 
     /// The report of an ended run.

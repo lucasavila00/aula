@@ -907,6 +907,9 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
     let all = 1_000_000.0.try_into().unwrap();
     let of_git = git_build::Limits { max_memory_gigabytes: all, ..git_limits() };
     let mut install = Install::with(limits(10), of_git).await;
+    // No build used the voice of aula before: the server downloads its files.
+    let cache = install.git_build.config.builds_folder.join("cache");
+    fs::remove_dir_all(&cache).unwrap();
     install.sign_in().await;
     let url = install.narration_url().await;
     let theme = format!(
@@ -923,16 +926,15 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
     assert_eq!(install.paid(), sentences.map(support::asked));
     assert_eq!(install.of_urls().await.len(), 3);
     // The computer spoke its own voice itself.
-    let spoken = install.git_build.config.builds_folder.join("cache/aula-speech");
+    let spoken = cache.join("aula-speech");
     assert!(!spoken.exists());
 
     // The voices of aula need no speech server.
     install.fakes.shared.voices.lock().unwrap().take();
     // The one who asks goes away when the work starts. The server speaks the sentence.
-    let cache = spoken.parent().unwrap();
     tokio::select! {
         _ = install.asks(&url, GEORGE, SENTENCE) => {}
-        () = until(|| fs::read_dir(cache).unwrap().next().is_some()) => {}
+        () = until(|| fs::read_dir(&cache).is_ok_and(|mut files| files.next().is_some())) => {}
     }
     until(|| {
         let mut files = fs::read_dir(&spoken).into_iter().flatten();

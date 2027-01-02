@@ -13,7 +13,11 @@ use std::time::{Duration, Instant};
 
 use aula_cloud_git::NewVersion;
 use aula_cloud_store::projects::ProjectId;
-use aula_contract::{MaxMemoryGigabytes, SPEECH_COST, ServerVoices, SpeechRequest};
+use aula_contract::{
+    MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
+};
+use aula_voices::live_voice;
+use aula_voices::text_models::text_model;
 use axum::Router;
 use axum::extract::State;
 use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
@@ -113,6 +117,17 @@ pub fn assets() -> &'static Path {
         by_hand(folder.path(), &["check"], &cache);
         cache
     })
+}
+
+/// Puts the voice files of the project of the tests in the asset cache `cache`, as an earlier build did. They have 33 MB.
+pub fn keep_voice(cache: &Path) {
+    let language = NarrationLanguage::En;
+    for file in [live_voice(language).weights, text_model(language)] {
+        let file = aula_cdn::hosted_file(&file, None).cache_path();
+        let kept = cache.join(&file);
+        fs::create_dir_all(kept.parent().unwrap()).unwrap();
+        fs::copy(assets().join(&file), kept).unwrap();
+    }
 }
 
 /// Runs `aula <args>` in `folder`, as a person does.
@@ -309,6 +324,9 @@ pub fn processes(folder: &Path) -> Vec<String> {
 pub const SOON: Duration = Duration::from_secs(5);
 /// The most time of a wait for a real build, or for one of its steps.
 pub const BUILT: Duration = Duration::from_secs(10);
+
+/// The time between two calls of `reconcile` of a queue (`queue::start`).
+pub const ROUND: Duration = Duration::from_millis(50);
 
 /// Waits for `done`, for `time` at most. `what` is what it waits for.
 pub async fn until(time: Duration, what: &str, done: impl AsyncFn() -> bool) {
