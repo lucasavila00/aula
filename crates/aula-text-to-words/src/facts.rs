@@ -86,18 +86,18 @@ pub(crate) const GREEK: [(&str, [&str; 3]); 23] = [
     ("ω", ["omega", "ômega", "omega"]),
 ];
 
-/// The fraction signs, the same fraction with a slash, and its words.
-pub(crate) const FRACTIONS: [(char, &str, [&str; 3]); 10] = [
-    ('½', "1/2", ["half", "meio", "medio"]),
-    ('⅓', "1/3", ["one third", "um terço", "un tercio"]),
-    ('⅔', "2/3", ["two thirds", "dois terços", "dos tercios"]),
-    ('¼', "1/4", ["one quarter", "um quarto", "un cuarto"]),
-    ('¾', "3/4", ["three quarters", "três quartos", "tres cuartos"]),
-    ('⅕', "1/5", ["one fifth", "um quinto", "un quinto"]),
-    ('⅛', "1/8", ["one eighth", "um oitavo", "un octavo"]),
-    ('⅜', "3/8", ["three eighths", "três oitavos", "tres octavos"]),
-    ('⅝', "5/8", ["five eighths", "cinco oitavos", "cinco octavos"]),
-    ('⅞', "7/8", ["seven eighths", "sete oitavos", "siete octavos"]),
+/// The fraction signs, the same fraction with a slash, and each of its readings.
+pub(crate) const FRACTIONS: [(char, &str, [&[&str]; 3]); 10] = [
+    ('½', "1/2", [&["half"], &["meio", "meia"], &["medio", "media"]]),
+    ('⅓', "1/3", [&["one third"], &["um terço"], &["un tercio"]]),
+    ('⅔', "2/3", [&["two thirds"], &["dois terços"], &["dos tercios"]]),
+    ('¼', "1/4", [&["one quarter"], &["um quarto"], &["un cuarto"]]),
+    ('¾', "3/4", [&["three quarters"], &["três quartos"], &["tres cuartos"]]),
+    ('⅕', "1/5", [&["one fifth"], &["um quinto"], &["un quinto"]]),
+    ('⅛', "1/8", [&["one eighth"], &["um oitavo"], &["un octavo"]]),
+    ('⅜', "3/8", [&["three eighths"], &["três oitavos"], &["tres octavos"]]),
+    ('⅝', "5/8", [&["five eighths"], &["cinco oitavos"], &["cinco octavos"]]),
+    ('⅞', "7/8", [&["seven eighths"], &["sete oitavos"], &["siete octavos"]]),
 ];
 
 /// The full words of a short form, and the word that has the same letters.
@@ -161,7 +161,8 @@ impl Facts {
         row.map(|(_, names)| names[self.language as usize])
     }
 
-    pub(crate) fn fraction(&self, sign: &str) -> Option<&'static str> {
+    /// Each reading of the fraction `sign`.
+    pub(crate) fn fraction(&self, sign: &str) -> Option<&'static [&'static str]> {
         let row = FRACTIONS.iter().find(|(one, slash, _)| sign == *slash || sign.starts_with(*one));
         row.map(|(_, _, words)| words[self.language as usize])
     }

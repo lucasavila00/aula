@@ -174,18 +174,23 @@ These forms are not read:
 | `in 1945`, `1024 files`, `room 110` in English | A year, a code or a quantity | `1,024 files`, "nineteen forty five", "one ten" |
 | `404` in Portuguese and Spanish | A quantity, or digit by digit | the words |
 | `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
-| `3.14` in English and Spanish | A decimal, a version or a time | the words |
+| `3.14`, `3.125` in English and Spanish: two decimals or more after a point. `3.1` and `0.001` are read | A decimal, a version or a time | the words |
 | `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
+| `19.12.86`, `12.19.86` | A date, or a version | `v19.12.86`, or the date with its month as a word |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
-| `5 m` in English | Metres or million | the words |
+| `5 m`, `3 h`, `5 V`, `5 k`: a sign of one letter after a number | The unit, a scale ("thousand", "million"), or the letter itself, as in "flat 5 L" | the words |
+| `2020 ha` in Spanish | "hectáreas", or the verb "ha" | the words |
 | `16 GB`, `$5`, `$5 million` in English | "gigabyte" or "gigabytes" | `16 gigabytes`, `a 16 gigabyte stick`, `5 dollars` |
 | `the kg` | "kilogram" or "kilograms" | the word |
+| `Lei 200/67`, `Ley 3/18` in Portuguese and Spanish | A year of two digits has more than one century | `Lei 200/1967` |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
+| `5!`, `1,000!`, `n!`, `plan B!`: `!` directly after a number or one letter | A factorial, or a loud end | "five factorial", or a full stop |
+| `12"`, `5'`, `5'10"`, `“it was 12”`: a quotation mark or an apostrophe directly after a digit | Inches, feet, minutes or seconds, or the end of a quotation | "twelve inches", "five feet", `“it was twelve”` |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
-| `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
+| `5m`, `5h`, `5g`, `12x`: a letter that touches a number | A unit, a name or a short word | "five metres", "five million", `12×`; `9h00` for a time in Portuguese and Spanish |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `$.50`, `5$`, `$P_t$`: a `$` in no form of a price | A price, or a formula | "50 cents", "P at time t" |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |

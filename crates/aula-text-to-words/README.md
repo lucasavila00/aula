@@ -102,6 +102,8 @@ each one.
 | quantity | all | `2½ km` | two and a half kilometre; or two and a half kilometres |
 | unit | all | `km/h` | kilometre per hour; or kilometres per hour |
 | date | en | `May 2, 2020` | May the second, twenty twenty |
+| date | en | `May 2nd` | May the second |
+| month and number | en | `May 2` | May the second; or May two |
 | date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
 | date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
 | date | all | `2020-05-02` | May the second, twenty twenty |
@@ -153,6 +155,7 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `€20 euro` | all | the money is written twice, as a sign and as a word |
 | `$ 20` | pt es | `$` is the sign of more than one currency |
 | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
+| `5'10` | all | the mark after the number is inches or feet, minutes or seconds, or a quotation mark |
 | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
 | `10 – 20` | all | a hyphen or an en dash between spaces is a pause, a range or a minus |
 | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
@@ -161,13 +164,16 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `$P_t$` | all | `$` is not in a price that aula reads |
 | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 
-There are twelve more cases:
+There are more cases:
 
 - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin B.`
 - A number whose form has a gender, in Portuguese and Spanish: `200`, `21`, `1938`, `½`.
 - An English number of three or four digits with no comma: `110` is "one ten" or "one hundred and ten", and `1945` is a year or a
   quantity. `200` and `1,945` have one reading.
+- A number with a point, in English and Spanish: `3.125` is a decimal, or a version whose parts are whole numbers ("three point
+  one hundred and twenty five"), and `9.30` is a time too. `3.1` and `0.001` have one reading.
+- Three numbers with points that are also a date, with the day or the month first: `19.12.86`. `1.2.3` is only a version.
 - `404` in Portuguese and Spanish: a quantity, or digit by digit.
 - An English unit or currency: `16 GB` is "sixteen gigabytes", or "sixteen gigabyte" as in "a 16 GB stick". A unit with no number
   is singular or plural too: `the kg`.
@@ -180,7 +186,13 @@ There are twelve more cases:
   digits, and each other mark separates two words: `X-ray`, `DC-10` and `V&VI` ask, and `V8` does not. The word as it is, in small
   letters, is one of the readings: "mix" for `MIX`. The English `I` asks only directly after a word with a capital letter, with no
   pause between them: `World War I`, `Then I left`.
+- A law with a year of two digits: `Lei 200/67`. Its century is not in the text.
+- `!` directly after one letter or a number: `n!`, `1,000!`. It is a factorial or a loud end.
+- A quotation mark or an apostrophe directly after a digit: `12"`, `5'`, `“12”`. It is a measure, or the end of a quotation.
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
-- A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
+- A number and a sign with more than one reading. A sign has the reading of each list that has it, the units and the scales, and
+  a sign of one letter is also that letter: `5 m` is "five metres", "five million", or "five m" as in "item 5 m". In Spanish, `ha`
+  is also a word: `2020 ha`.
+- `Ω` with no number: the ohm or the letter.
 
 <!-- cargo-rdme end -->

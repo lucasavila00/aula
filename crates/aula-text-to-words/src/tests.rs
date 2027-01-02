@@ -108,12 +108,7 @@ fn each_value_of_each_row() {
     for language in LANGUAGES {
         let facts = Facts::of(language);
         for symbol in units::symbols(language) {
-            let text = format!("3 {symbol}");
-            if units::is_letter_or_word(&symbol, language) {
-                assert!(read(&text, language).is_err(), "{text}");
-            } else {
-                known(&text, language);
-            }
+            known(&format!("3 {symbol}"), language);
         }
         let mut texts = vec![];
         for money in facts.money {
@@ -323,20 +318,59 @@ fn a_colon_between_numbers_is_no_time_alone() {
     }
 }
 
-/// A factorial has a number or a small letter. After a capital, `!` ends the sentence.
+/// `!` directly after one letter or a number is a factorial or a loud end.
 #[test]
-fn a_loud_end_after_a_capital_is_no_factorial() {
-    for (text, language) in [
-        ("Press Z!", English),
-        ("Look at plan B!", English),
-        ("Aperte Z!", Portuguese),
-        ("Pulsa Z!", Spanish),
-    ] {
+fn a_loud_end_after_a_letter_or_a_number_is_an_error() {
+    for language in LANGUAGES {
+        for part in ["5", "n", "y", "a", "N", "Z", "π"] {
+            for text in [format!("x {part}!"), format!("x ¡{part}!")] {
+                let unclear = read(&text, language).unwrap_err();
+                let one = unclear.iter().find(|one| one.text == part);
+                let why = told(one.unwrap_or_else(|| panic!("{text}: {unclear:?}")));
+                assert!(why.starts_with("`!` is a factorial"), "{text}: {why}");
+            }
+        }
+    }
+    assert!(
+        told(&read("It has 1,000!", English).unwrap_err()[0]).starts_with("`!` is a factorial")
+    );
+    for (text, language) in
+        [("It is so!", English), ("Claro que é!", Portuguese), ("¡Ven!", Spanish)]
+    {
         assert_eq!(says(text, language), text);
     }
-    for (text, part) in [("It is 5!", "5"), ("It is n!", "n")] {
-        let unclear = read(text, English).unwrap_err();
-        assert_eq!((unclear.len(), &*unclear[0].text), (1, part));
+}
+
+/// A quotation mark or an apostrophe directly after a digit is a measure or the end of a quotation. No other mark of the text
+/// decides.
+#[test]
+fn a_quotation_mark_after_a_digit_is_an_error() {
+    for language in LANGUAGES {
+        for (text, part) in [
+            ("x \"y 12\" z.\"", "12"),
+            ("x \"12\" z", "12"),
+            ("x “y 12” z", "12"),
+            ("x ‘12’ z", "12"),
+            ("x '12' z", "12"),
+            ("x 5' z", "5"),
+            ("x ½\" z", "½"),
+            ("x 5'10\" z", "5'10"),
+            ("x 5′ z", "5′"),
+            ("x 5′10″ z", "5′10″"),
+            ("x “COVID-19”, z", "COVID-19"),
+        ] {
+            let unclear = read(text, language).unwrap_err();
+            let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+            assert_eq!(one.text, part, "{text}");
+            assert!(
+                told(one).starts_with("the mark after the number is inches or feet"),
+                "{text}: {}",
+                told(one)
+            );
+        }
+        for text in ["x “y 12.”", "x “12%” z", "x “12 xyz” z"] {
+            says(text, language);
+        }
     }
 }
 
@@ -572,6 +606,8 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
         ("A 1024-byte page.", "ten twenty four byte | one thousand and twenty four byte"),
         ("It is 007.", "zero zero seven | oh oh seven"),
         ("It is 9.30 now.", "nine point three zero | nine point thirty | nine thirty"),
+        ("It is 3.125.", "three point one two five | three point one hundred and twenty five"),
+        ("It is 30.14.", "thirty point one four | thirty point fourteen"),
         ("It ended 1–2.", "one to two | one two"),
         ("It is 2–5 of them.", "two to five | two five"),
     ] {
@@ -581,6 +617,7 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
         ("It has 1,024 bytes.", "It has one thousand and twenty four bytes."),
         ("It has 200 pages.", "It has two hundred pages."),
         ("It has 42 pages.", "It has forty two pages."),
+        ("It is 3.1 or 0.001.", "It is three point one or zero point zero zero one."),
         ("In May 1968 the students marched.", "In May nineteen sixty eight the students marched."),
         ("On May 2, 2020 it ended.", "On May the second, twenty twenty it ended."),
         ("On May 2nd it ended.", "On May the second it ended."),
@@ -632,7 +669,16 @@ fn a_measure_is_singular_or_plural() {
         ("It costs $3.50.", "three dollar fifty | three dollars and fifty cents"),
         ("The $5 million deal.", "five million dollar | five million dollars"),
         ("Write the kg.", "kilogram | kilograms"),
-        ("It is 5 m.", "five metre | five metres | five million"),
+        ("It is 5 m.", "five metre | five metres | five million | five m"),
+        (
+            "It is 2½ m.",
+            "two and a half metre | two and a half metres | two and a half million | two and a half m",
+        ),
+        ("It has 5–10 k.", "five to ten thousand | five to ten k"),
+        (
+            "Go to room 1945 d.",
+            "one thousand nine hundred and forty five day | one thousand nine hundred and forty five days | nineteen forty five d | one thousand nine hundred and forty five d",
+        ),
         (
             "It rose 25 bps.",
             "twenty five bit per second | twenty five bits per second | twenty five basis point | twenty five basis points",
@@ -642,6 +688,7 @@ fn a_measure_is_singular_or_plural() {
     }
     for (text, words) in [
         ("It is 1 km away.", "It is one kilometre away."),
+        ("It costs 5 bn.", "It costs five billion."),
         ("It is 20% salt.", "It is twenty percent salt."),
         ("It has 16 gigabytes.", "It has sixteen gigabytes."),
     ] {
@@ -653,6 +700,77 @@ fn a_measure_is_singular_or_plural() {
             "quilômetro | quilômetros",
             "{text}"
         );
+    }
+}
+
+/// A sign of one letter after a number is also that letter, in each language: "a turma 5 V". It has the reading of each table
+/// that has the sign.
+#[test]
+fn a_sign_of_one_letter_is_also_the_letter() {
+    for (text, language, doubt) in [
+        (
+            "I live in flat 1 L.",
+            English,
+            "one litre | one fifty | one the fiftieth | one ell | one l",
+        ),
+        ("It is 1 m.", English, "one metre | one million | one m"),
+        ("It has 5 k.", English, "five thousand | five k"),
+        ("Veja o item 5 g do texto.", Portuguese, "cinco gramas | cinco g"),
+        ("Tem 200 k.", Portuguese, "duzentos mil | duzentas mil | duzentos k"),
+        ("Tem ~1 k.", Portuguese, "cerca de mil | cerca de um k"),
+        ("Dura 3 h.", Spanish, "tres horas | tres h"),
+        ("A turma 5 A venceu.", Portuguese, "cinco amperes | cinco A"),
+        (
+            "It has 16 K.",
+            English,
+            "sixteen kelvin | sixteen kelvins | sixteen thousand | sixteen K",
+        ),
+        // A sign that is also a word of the language.
+        ("En 2020 ha llovido.", Spanish, "dos mil veinte hectáreas | dos mil veinte ha"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
+    }
+    for (text, words) in [
+        ("Tem 5 mi.", "Tem cinco milhões."),
+        ("Tem 1 mi.", "Tem um milhão."),
+        ("Tem 5 tri.", "Tem cinco trilhões."),
+        ("Mede 5 kΩ e 5 Ω.", "Mede cinco quiloohms e cinco ohms."),
+    ] {
+        assert_eq!(says(text, Portuguese), words);
+    }
+}
+
+/// A letter that touches a number is a unit, a name or a short word. `%`, `‰`, `°` and `Ω` are no letters of the alphabet.
+#[test]
+fn a_letter_that_touches_a_number_is_an_error() {
+    for language in LANGUAGES {
+        for symbol in units::symbols(language) {
+            let text = format!("3{symbol}");
+            if units::is_letter(&symbol) {
+                let why = told(&read(&text, language).unwrap_err()[0]);
+                assert!(why.starts_with("letters that touch a number"), "{text}: {why}");
+            } else {
+                known(&text, language);
+            }
+        }
+    }
+    assert_eq!(
+        says("Tem 5kg, 20% e 5Ω às 9h00.", Portuguese),
+        "Tem cinco quilogramas, vinte por cento e cinco ohms às nove horas."
+    );
+}
+
+/// Three numbers with points are a version, and also a date when this date exists.
+#[test]
+fn a_version_can_be_a_date() {
+    for language in LANGUAGES {
+        for text in ["19.12.86", "12.19.86", "1.2.10", "29.02.24"] {
+            let why = told(&read(text, language).unwrap_err()[0]);
+            assert!(why.starts_with("it is a date or a version"), "{text}: {why}");
+        }
+        for text in ["1.2.3", "31.2.86", "13.13.86", "0.48.10", "1.2.3.10", "v19.12.86"] {
+            says(text, language);
+        }
     }
 }
 
@@ -743,7 +861,11 @@ fn a_law_has_its_name_beside_its_number() {
             Portuguese,
             "Lei Complementar número cento e um de dois mil",
         ),
-        ("Decreto-Lei 200/67", Portuguese, "Decreto-Lei duzentos de sessenta e sete"),
+        (
+            "Decreto-Lei 200/1967",
+            Portuguese,
+            "Decreto-Lei duzentos de mil novecentos e sessenta e sete",
+        ),
         ("Ley Orgánica 3/2018", Spanish, "Ley Orgánica tres de dos mil dieciocho"),
     ] {
         assert_eq!(says(text, language), words);
@@ -752,6 +874,12 @@ fn a_law_has_its_name_beside_its_number() {
         [("O decreto de ontem 200/1967.", Portuguese), ("La ley de ayer 200/1967.", Spanish)]
     {
         assert_eq!(read(text, language).unwrap_err()[0].text, "200/1967", "{text}");
+    }
+    for year in ["00", "29", "30", "67", "99"] {
+        for (law, language) in [("Decreto-Lei", Portuguese), ("Ley", Spanish)] {
+            let why = told(&read(&format!("{law} 200/{year}"), language).unwrap_err()[0]);
+            assert!(why.starts_with("a year of two digits"), "{law} {year}: {why}");
+        }
     }
 }
 
@@ -1100,5 +1228,7 @@ fn a_roman_number_is_the_choice_of_the_author() {
     }
     // No row reads it.
     assert!(read("The V8-V is here.", English).is_err());
-    assert_eq!(says("Tem 5 V.", Portuguese), "Tem cinco volts.");
+    let unclear = read("A turma 5 V venceu.", Portuguese).unwrap_err();
+    let readings = "cinco volts | cinco cinco | cinco quinto | cinco quinta | cinco vê | cinco v";
+    assert_eq!(told(&unclear[0]), readings);
 }

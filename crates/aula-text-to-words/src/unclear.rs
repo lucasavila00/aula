@@ -3,7 +3,7 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::Facts;
+use crate::facts::{Facts, GREEK};
 use crate::forms;
 
 /// Why a text has no words.
@@ -89,9 +89,9 @@ refusals! {
     DOWN: "the second number of a range must be larger than the first one: this can be a score or a vote",
         [r#"write the words, for example "four to nil""#, r#"write the words, for example "quatro a zero""#, r#"write the words, for example "cuatro a cero""#];
     TOUCHING: "letters that touch a number have more than one meaning: a unit, a name or a short word",
-        [r#"write the words, for example "five metres", "five million" or "five minutes""#,
-         r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#,
-         r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#];
+        [r#"write the words, for example "five metres", "five million", "five minutes" or "item five g""#,
+         r#"write the words, for example "cinco metros", "nove horas" or "item cinco g", or "3×" for times"#,
+         r#"write the words, for example "cinco metros", "nueve horas" or "punto cinco g", or "3×" for times"#];
     CODE: "the number of a name or a code is read as one number or digit by digit",
         [r#"write the words, for example "seven four seven" or "F sixteen""#,
          r#"write the words, for example "sete quatro sete" or "F dezesseis""#,
@@ -124,10 +124,6 @@ refusals! {
         [r#"write a time as "9:30 am" or "nine thirty", and another meaning in words, for example "three to two""#,
          r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
          r#"write a time as "9h30", "9:30 am" or "nueve y media", and another meaning in words, for example "tres a dos""#];
-    UNIT_LETTER: "it is a unit, or a letter or a word",
-        [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bytes""#,
-         r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bytes""#,
-         r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bytes""#];
     DOLLAR: "`$` is the sign of more than one currency",
         ["", r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
     DOLLAR_SIGN: "`$` is not in a price that aula reads",
@@ -136,7 +132,7 @@ refusals! {
          r#"write a price as words, for example "50 centavos", and a formula as the words that the voice says, and draw the formula with m.MathTex"#];
     TWICE: "the money is written twice, as a sign and as a word",
         [r#"write "5 million dollars""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
-    TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 h""#, r#"write "14h30" or "14,5 h""#];
+    TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 horas""#, r#"write "14h30" or "14,5 horas""#];
     SIDE: "numbers side by side are a telephone number, a list or one number",
         [r#"write each digit as a word, or a comma between two numbers"#, r#"write each digit as a word, or a comma between two numbers"#,
          r#"write each digit as a word, or a comma between two numbers"#];
@@ -144,8 +140,8 @@ refusals! {
         [r#"write the full word, for example "November 5th""#, r#"write the full word, for example "5 de novembro""#, r#"write the full word, for example "5 de noviembre""#];
     FACTORIAL: "`!` is a factorial or a loud end",
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
-    INCHES: "the mark after the number is inches, minutes or a quotation mark",
-        [r#"write the word, for example "twelve inches""#, r#"write the word, for example "doze polegadas""#, r#"write the word, for example "doce pulgadas""#];
+    INCHES: "the mark after the number is inches or feet, minutes or seconds, or a quotation mark",
+        [r#"write the word, for example "twelve inches", "five feet" or "five minutes", or "twelve" at the end of a quotation"#, r#"write the word, for example "doze polegadas", "cinco pés" or "cinco minutos", or "doze" at the end of a quotation"#, r#"write the word, for example "doce pulgadas", "cinco pies" or "cinco minutos", or "doce" at the end of a quotation"#];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
         [r#"write the word, for example "Monday to Friday""#, r#"write the word, for example "de segunda a sexta""#, r#"write the word, for example "de lunes a viernes""#];
     IMPOSSIBLE: "this date or time does not exist",
@@ -160,8 +156,10 @@ refusals! {
         [r#"write the four digits, for example "May 5, 2009""#, r#"write the four digits, for example "Lei nº 57/2009""#, r#"write the four digits, for example "Ley 57/2009""#];
     HALF_NOUN: "the noun goes between the number and the fraction",
         [r#"write the words"#, r#"write the words, for example "uma xícara e meia""#, r#"write the words, for example "una taza y media""#];
-    HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
-        [r#"write the words, for example "half a kilometre", or "0.5 kilometres""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
+    HALF_UNIT: "a fraction before the sign of a unit or a scale is said in more than one way",
+        [r#"write the words, for example "half a kilometre" or "half a million", or "0.5 kilometres""#,
+         r#"write the words, for example "meio quilômetro" or "meio milhão", or "0,5 km""#,
+         r#"write the words, for example "medio kilómetro" or "medio millón", or "0,5 km""#];
     FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
         [r#"write the words, for example "x squared" or "Control S", and draw a formula with m.MathTex"#,
          r#"write the words, for example "x ao quadrado" or "Control S", and draw a formula with m.MathTex"#,
@@ -228,6 +226,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
+    refused(r"{N}(?:[′″]|['’′]{N}″?)", ALL, INCHES, "5'10"),
     refused(r"{W}(?:–{W})+", ALL, EN_DASH, "Monday–Friday"),
     refused(r"--?|–|{N} (?:--?|–) {N}", ALL, DASH, "10 – 20"),
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
@@ -238,8 +237,8 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
 ];
 
-/// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`. `before` has the written words before it.
-pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> Option<Refusal> {
+/// The meaning that the marks around the form `text` can add: `5!`, `12"` and `(2,2)`.
+pub(crate) fn of_marks(lead: &str, text: &str, trail: &str) -> Option<Refusal> {
     let is_digit = |c: char| c.is_ascii_digit();
     let is_pair =
         matches!(text.as_bytes(), [a, b',', b] if a.is_ascii_digit() && b.is_ascii_digit());
@@ -248,26 +247,14 @@ pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> 
     }
     let mark = trail.chars().next()?;
     let mut letters = text.chars();
-    // "Press Z!" has the name of a key. A factorial has a small letter.
-    let letter = letters
-        .next()
-        .is_some_and(|c| c.is_ascii_lowercase() && !"aeoy".contains(c) && letters.next().is_none());
-    if mark == '!' && !lead.contains('¡') && (letter || text.chars().all(is_digit)) {
+    // A variable: a letter of the alphabet, or a Greek one.
+    let is_letter = letters.next().is_some_and(|c| {
+        c.is_ascii_alphabetic() || GREEK.iter().any(|(greek, _)| greek.contains(c))
+    }) && letters.next().is_none();
+    let is_number = text.chars().all(|c| is_digit(c) || "., ".contains(c));
+    if mark == '!' && (is_letter || is_number) {
         return Some(FACTORIAL);
     }
-    (text.ends_with(is_digit) && is_open_quote(before, lead, mark)).then_some(INCHES)
-}
-
-/// True for `12"`: the quotation mark `quote` closes nothing.
-fn is_open_quote(before: &[&str], lead: &str, quote: char) -> bool {
-    let count = |marks: &str| {
-        let words = before.iter().flat_map(|word| word.chars()).chain(lead.chars());
-        words.filter(|c| marks.contains(*c)).count()
-    };
-    match quote {
-        '"' => count("\"").is_multiple_of(2),
-        '”' => count("“") <= count("”"),
-        '\'' | '’' => count("‘") == 0 && !lead.contains('\''),
-        _ => false,
-    }
+    // A fraction sign is a digit too: `2½"`.
+    (text.ends_with(char::is_numeric) && "\"”'’".contains(mark)).then_some(INCHES)
 }
