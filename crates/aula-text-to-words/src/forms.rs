@@ -640,13 +640,9 @@ fn ordinals(found: &Found<'_>) -> Readings {
 
 fn fraction(found: &Found<'_>) -> Readings {
     let facts = found.facts;
-    let words = facts.fraction(found.part("x")).ok_or(OtherForm)?;
     if found.part("n").is_empty() {
-        if !matches!(words, "meio" | "medio") {
-            return reading(words);
-        }
-        // "½ quilo" and "½ xícara".
-        return either([words, &format!("{}a", words.trim_end_matches('o'))]);
+        let all = facts.fraction(found.part("x")).ok_or(OtherForm)?;
+        return Ok(all.iter().map(|words| Ok((*words).to_string())).collect());
     }
     // "duas xícaras e meia", "dois e meio".
     if facts.language != English {
@@ -655,11 +651,11 @@ fn fraction(found: &Found<'_>) -> Readings {
     reading(mixed(found)?)
 }
 
-/// "two and a half".
+/// "two and a half", in English.
 fn mixed(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
-    let words = facts.fraction(found.part("x")).ok_or(OtherForm)?;
-    let half = if words == "half" { "a half" } else { words };
+    let [words] = facts.fraction(found.part("x")).ok_or(OtherForm)? else { return Err(OtherForm) };
+    let half = if *words == "half" { "a half" } else { words };
     Ok(format!("{} {} {half}", found.number("n")?.words(facts, Itself), facts.and))
 }
 
