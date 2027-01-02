@@ -39,9 +39,9 @@ async function themePartOf(
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, "", host)] };
   const name = host.name(path) ?? path;
   const exported = propertyOf(loaded.right, "default");
-  if (exported == null) {
+  if (typeof exported !== "object" || exported == null || Array.isArray(exported)) {
     const hint = "write `export default { ... }` with the fields of the theme, or `export default {}`";
-    return { _tag: "Left", left: [badModule(name, `the theme ${name} has no default export`, hint)] };
+    return { _tag: "Left", left: [badModule(name, "the default export of the module is not a theme", hint)] };
   }
   const problems = themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
   if (problems.length > 0) return { _tag: "Left", left: problems };

@@ -27,8 +27,7 @@ async function loadedDrawing(
   const drawing = loaded._tag === "Left" ? null : propertyOf(loaded.right, "default");
   if (isAulaDrawing(drawing)) return { _tag: "Right", right: drawing };
   const invalid = (): unknown => {
-    const message =
-      drawing == null ? "the module has no default export" : "the default export of the module is not an AulaDrawing";
+    const message = "the default export of the module is not an AulaDrawing";
     const [line, col] = host.defaultExport?.(part.file) ?? [1, 0];
     return invalidDrawing(message, null, { id: part.file, line, col });
   };

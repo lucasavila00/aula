@@ -413,7 +413,7 @@ exports[`build-cloud gives the errors of all the videos 1`] = `
     {
       "file": "draft/theme.ts",
       "line": 1,
-      "message": "the theme draft/theme.ts has no default export",
+      "message": "the default export of the module is not a theme",
       "video": undefined,
     },
   ],
@@ -490,7 +490,7 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 3 videos, 2 errors, 2 warnings
 next: fix the first error of each file, then run aula check
@@ -506,7 +506,7 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 3 videos, 2 errors, 2 warnings
 exit 1
@@ -516,7 +516,7 @@ exit 1
 exports[`draft/theme.ts is empty 1`] = `
 "[draft: check 1]
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
@@ -524,13 +524,13 @@ exit 1
 
 [draft: timeline, draft: preview thumbnail]
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 exit 1
 
 [draft: export]
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
@@ -547,7 +547,7 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 3 videos, 1 error, 3 warnings
 next: fix the first error of each file, then run aula check
@@ -563,7 +563,7 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: the theme draft/theme.ts has no default export
+  1 error[bad-module]: the default export of the module is not a theme
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 3 videos, 1 error, 3 warnings
 exit 1

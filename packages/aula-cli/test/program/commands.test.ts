@@ -245,7 +245,7 @@ test(
             fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 
       <stdin>.ts
-        1 error[drawing-invalid]: the module has no default export
+        1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
           fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 
       <stdin>.ts
