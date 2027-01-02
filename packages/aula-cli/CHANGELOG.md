@@ -1,5 +1,11 @@
 # @beff/aula-cli
 
+## 0.64.1
+
+### Patch Changes
+
+- The same program as 0.64.0. npm did not make the package `@beff/aula-cli-linux-x64` of 0.64.0 available, so that version does not install on Linux x64.
+
 ## 0.64.0
 
 ### Minor Changes
