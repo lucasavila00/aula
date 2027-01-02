@@ -272,6 +272,38 @@ async fn packages(server: &mut Server, names: &[&str]) -> (String, Vec<String>) 
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_package_that_names_a_system_is_not_installed_and_the_log_says_it() {
+    let mut server = Server::start().await;
+    let archive = tarball(&[("package/index.js", b"")]);
+    server.lock(&["any", "cpu", "libc", "os", "other-os"], &archive, |entry| {
+        let resolved = entry["resolved"].as_str().unwrap();
+        let more = match resolved.split('/').nth(3).unwrap() {
+            "cpu" => json!({ "cpu": ["x64"] }),
+            "libc" => json!({ "libc": ["glibc"], "optional": true }),
+            "os" => json!({ "os": ["linux"] }),
+            "other-os" => json!({ "os": ["darwin"], "optional": true }),
+            _ => json!({ "optional": true }),
+        };
+        entry.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    });
+    let mut said = Vec::new();
+    let commit = server.commit(|_| ());
+    let built = server.build_with(&commit, "work", |event| {
+        if let Event::Line(line) = event {
+            said.push(line.to_owned());
+        }
+    });
+    built.await.result.unwrap_err();
+    let expected = [
+        "Not installed, because each one names a system: node_modules/cpu, node_modules/libc, node_modules/os, node_modules/other-os",
+        "Packages: 1 (on the server: 0, from npm: 1)",
+        "installed 1/1 node_modules/any",
+    ];
+    assert!(said.windows(3).any(|lines| lines == expected), "{said:?}");
+    assert_eq!(server.asked_packages(), ["any"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_build_downloads_only_the_packages_that_no_build_used() {
     let mut server = Server::start().await;
     let (said, asked) = packages(&mut server, &["a", "b"]).await;

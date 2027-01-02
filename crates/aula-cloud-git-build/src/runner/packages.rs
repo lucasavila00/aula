@@ -64,10 +64,17 @@ struct Package {
     /// The tarball of the package above it has it.
     #[serde(default)]
     in_bundle: bool,
-    #[serde(default)]
-    optional: bool,
     os: Option<Vec<String>>,
     cpu: Option<Vec<String>>,
+    libc: Option<Vec<String>>,
+}
+
+impl Package {
+    /// Whether it names a system. The server runs only JavaScript, so it does not install such a package. The program of
+    /// aula is one too: the server gets its own (program.rs).
+    const fn names_a_system(&self) -> bool {
+        self.os.is_some() || self.cpu.is_some() || self.libc.is_some()
+    }
 }
 
 /// A package to install.
@@ -92,7 +99,8 @@ pub async fn install(
     let (registry, from) = (install.registry.clone(), project.to_owned());
     let packages = install.cache.join(PACKAGES_FOLDER);
     let tarballs = work.blocking(move || {
-        let tarballs = tarballs(&registry, &packages, &from).map_err(BuildFailure::failed)?;
+        let (tarballs, left_out) =
+            tarballs(&registry, &packages, &from).map_err(BuildFailure::failed)?;
         // The commit can have the folder, or a link in its place.
         let modules = from.join("node_modules");
         if modules.symlink_metadata().is_ok() {
@@ -102,9 +110,12 @@ pub async fn install(
         for tarball in &tarballs {
             here += usize::from(is_here(&tarball.kept)?);
         }
-        Ok((tarballs, here))
+        Ok((tarballs, here, left_out))
     });
-    let (tarballs, here) = tarballs.await?;
+    let (tarballs, here, left_out) = tarballs.await?;
+    if !left_out.is_empty() {
+        say(&format!("Not installed, because each one names a system: {}", left_out.join(", ")));
+    }
     let count = tarballs.len();
     say(&format!("Packages: {count} (on the server: {here}, from npm: {})", count - here));
     let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
@@ -130,9 +141,13 @@ fn is_here(kept: &Path) -> io::Result<bool> {
     }
 }
 
-/// The packages of the lock file, which the folder `packages` keeps, or the line that says why this server does not install
-/// them.
-fn tarballs(registry: &Url, packages: &Path, project: &Path) -> Result<Vec<Tarball>, String> {
+/// The packages of the lock file, which the folder `packages` keeps, and the folders of those that name a system. Or the line
+/// that says why this server does not install them.
+fn tarballs(
+    registry: &Url,
+    packages: &Path,
+    project: &Path,
+) -> Result<(Vec<Tarball>, Vec<String>), String> {
     let wanted: Dependencies = json(project, "package.json")?;
     if project.join("package-lock.json").symlink_metadata().is_err() {
         return Err(
@@ -153,13 +168,18 @@ fn tarballs(registry: &Url, packages: &Path, project: &Path) -> Result<Vec<Tarba
             ));
         }
     }
-    let locked = lock.packages.into_iter();
-    locked
-        .filter_map(|(folder, package)| tarball(registry, packages, folder, package).transpose())
-        .collect()
+    let (mut tarballs, mut left_out) = (Vec::new(), Vec::new());
+    for (folder, package) in lock.packages {
+        if package.names_a_system() {
+            left_out.push(folder);
+        } else {
+            tarballs.extend(tarball(registry, packages, folder, package)?);
+        }
+    }
+    Ok((tarballs, left_out))
 }
 
-/// The tarball of the package `folder`: `None` when there is nothing to install.
+/// The tarball of the package `folder`. `None`: the tarball of the package above it has it.
 fn tarball(
     registry: &Url,
     packages: &Path,
@@ -171,10 +191,7 @@ fn tarball(
             "{folder} is a folder of the project: aula-cloud installs only packages of {REGISTRY}"
         ));
     }
-    // An optional package for one system has native code, which the program cannot run. The program of aula is
-    // such a package too: the server gets its own (program.rs).
-    let native = package.optional && (package.os.is_some() || package.cpu.is_some());
-    if package.in_bundle || native {
+    if package.in_bundle {
         return Ok(None);
     }
     let resolved = package.resolved.unwrap_or_default();
