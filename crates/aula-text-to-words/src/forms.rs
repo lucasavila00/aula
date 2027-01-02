@@ -819,16 +819,16 @@ fn quantity(found: &Found<'_>) -> Readings {
     if !first.is_empty() && first != symbol {
         return Err(OtherForm);
     }
-    // `5m` and `1990s`.
-    if symbol.chars().count() == 1 && !spaced && !"hg%‰°Lº".contains(symbol) {
-        return Err(OtherForm);
-    }
     let decimals = found.part("a").split_once('.').map(|(_, decimals)| decimals);
     if facts.language == Spanish
         && symbol == "h"
         && decimals.is_some_and(|part| part.len() == 2 && part < "60")
     {
         return unclear::TIME_DECIMAL.refuse();
+    }
+    // `5m`, `5h` and `1990s`.
+    if !spaced && units::is_letter(symbol) {
+        return Err(OtherForm);
     }
     let (first, second) = two(found)?;
     let number = second.as_ref().unwrap_or(&first);

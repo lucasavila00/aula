@@ -224,10 +224,15 @@ const JOINED: [(&str, [&str; 3]); 14] = [
     ("ml", ["millilitre", "mililitro", "mililitro"]),
 ];
 
+/// True for a sign that is one letter of the alphabet: `m`, and not `%` or `Ω`.
+pub(crate) fn is_letter(symbol: &str) -> bool {
+    symbol.len() == 1 && symbol.starts_with(|c: char| c.is_ascii_alphabetic())
+}
+
 /// True for a sign that is also said as it is written: a letter ("flat 5 L"), or a word of the language ("En 2020 ha llovido").
 pub(crate) fn is_also_itself(symbol: &str, language: Language) -> bool {
-    let is_letter = symbol.len() == 1 && symbol.starts_with(|c: char| c.is_ascii_alphabetic());
-    is_letter || UNITS.iter().any(|row| row.symbol == symbol && row.word_of == Some(language))
+    is_letter(symbol)
+        || UNITS.iter().any(|row| row.symbol == symbol && row.word_of == Some(language))
 }
 
 /// A unit that has one meaning with no number before it.

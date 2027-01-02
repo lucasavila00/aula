@@ -186,7 +186,7 @@ These forms are not read:
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
-| `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
+| `5m`, `5h`, `5g`, `12x`: a letter that touches a number | A unit, a name or a short word | "five metres", "five million", `12×`; `9h00` for a time in Portuguese and Spanish |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `$.50`, `5$`, `$P_t$`: a `$` in no form of a price | A price, or a formula | "50 cents", "P at time t" |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |

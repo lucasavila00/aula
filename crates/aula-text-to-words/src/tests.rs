@@ -698,6 +698,26 @@ fn a_sign_of_one_letter_is_also_the_letter() {
     }
 }
 
+/// A letter that touches a number is a unit, a name or a short word. `%`, `‰`, `°` and `Ω` are no letters of the alphabet.
+#[test]
+fn a_letter_that_touches_a_number_is_an_error() {
+    for language in LANGUAGES {
+        for symbol in units::symbols(language) {
+            let text = format!("3{symbol}");
+            if units::is_letter(&symbol) {
+                let why = told(&read(&text, language).unwrap_err()[0]);
+                assert!(why.starts_with("letters that touch a number"), "{text}: {why}");
+            } else {
+                known(&text, language);
+            }
+        }
+    }
+    assert_eq!(
+        says("Tem 5kg, 20% e 5Ω às 9h00.", Portuguese),
+        "Tem cinco quilogramas, vinte por cento e cinco ohms às nove horas."
+    );
+}
+
 /// `2:30` is also a ratio or a score, after "às" too.
 #[test]
 fn an_hour_has_its_mark() {
