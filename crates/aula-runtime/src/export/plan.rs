@@ -4,7 +4,7 @@ use super::srt::{for_ffmpeg, srt};
 use crate::command::ExportCaptions;
 use aula_caption::CaptionedVideo;
 use aula_contract::{NarrationLanguage, ThemeCaptions};
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, duration_text};
 use aula_timing::timeline::{VideoChapter, VideoTimeline};
 use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
@@ -401,8 +401,10 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
 /// It is not.
 pub fn export_sync(out: &str, video: f64, narration: f64, fps: u32) -> Result<(), Diagnostic> {
     let diff = video - narration;
-    let sign = if diff >= 0.0 { "+" } else { "" };
-    let line = format!("video {video:.2}s  narration {narration:.2}s  diff {sign}{diff:.2}s");
+    let sign = if diff >= 0.0 { "+" } else { "-" };
+    let [of_video, of_narration, of_diff] =
+        [video, narration, diff.abs()].map(|seconds| duration_text(seconds, 2));
+    let line = format!("video {of_video}  narration {of_narration}  diff {sign}{of_diff}");
     // `Clock::frame_seconds` reads only the frame rate.
     let fps = f64::from(fps);
     if diff.abs() > (Clock { rate: fps, fps }).frame_seconds(1) {

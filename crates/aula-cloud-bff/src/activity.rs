@@ -7,6 +7,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::TaskId;
+use aula_diagnostic::megabytes;
 use sqlx::Result;
 use sqlx::types::Json;
 
@@ -208,7 +209,8 @@ impl Server {
         Ok(match (download.why, download.made, took) {
             (Some(why), ..) => Some(DownloadOutcome::NotMade { why: code_mode.then_some(why) }),
             (None, Some((size, _)), Some((start, end))) => {
-                Some(DownloadOutcome::Made { milliseconds: (end - start).num_milliseconds(), size })
+                let milliseconds = (end - start).num_milliseconds();
+                Some(DownloadOutcome::Made { milliseconds, megabytes: megabytes(size.try_into()?) })
             }
             _ => None,
         })

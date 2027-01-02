@@ -17,6 +17,7 @@ import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import { useAction } from "aula-inertia/react";
+import { counted, countText } from "aula-ui/numbers";
 import { fill, plural } from "aula-ui/ui-catalog";
 import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -148,7 +149,7 @@ import { VisibilityBadge } from "./visibility.tsx";
 import { matches } from "./search.ts";
 import { PageLink } from "./page-link.tsx";
 import { VideoList } from "./videos.tsx";
-import { cloudStrings, type CloudStrings, counted } from "./ui-catalog/index.ts";
+import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
@@ -197,19 +198,13 @@ function ProjectShell({
       id: "branches",
       link: { to: "/{org}/projects/{address}/drafts", params },
       label: strings.projectTabs.drafts,
-      counter: {
-        count: openDrafts,
-        name: fill(strings.home.openOf, { tab: strings.projectTabs.drafts, count: openDrafts }),
-      },
+      counter: { count: openDrafts, of: "open" },
     },
     {
       id: "issues",
       link: { to: "/{org}/projects/{address}/issues", params },
       label: strings.projectTabs.issues,
-      counter: {
-        count: openIssues,
-        name: fill(strings.home.openOf, { tab: strings.projectTabs.issues, count: openIssues }),
-      },
+      counter: { count: openIssues, of: "open" },
     },
     { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: strings.projectTabs.history },
     {
@@ -785,7 +780,7 @@ const viewTabs = (
             id: "commits",
             label: draft.commits,
             kind: "codeMode",
-            counter: { count: commitCount, name: fill(draft.countOf, { tab: draft.commits, count: commitCount }) },
+            counter: { count: commitCount, of: "all" },
           },
           { id: "runs", label: draft.runs, kind: "codeMode" },
         ] as const)
@@ -1067,24 +1062,12 @@ function Branch({
     {
       id: "comments",
       label: strings.draft.comments,
-      counter:
-        openComments === 0
-          ? null
-          : {
-              count: openComments,
-              name: fill(strings.home.openOf, { tab: strings.draft.comments, count: openComments }),
-            },
+      counter: { count: openComments, of: "open" },
     },
     {
       id: "issues",
       label: strings.draft.issues,
-      counter:
-        issues.length === 0
-          ? null
-          : {
-              count: issues.length,
-              name: fill(strings.draft.countOf, { tab: strings.draft.issues, count: issues.length }),
-            },
+      counter: { count: issues.length, of: "all" },
     },
   ]);
   const view = shownTab(url, tabs);
@@ -1527,7 +1510,7 @@ function Commit({
                 {
                   id: "speech",
                   fact: fill(plural(strings.commits.newSentences, build.newSpeech.sentences, strings.language), {
-                    count: build.newSpeech.sentences.toLocaleString(strings.language),
+                    count: countText(build.newSpeech.sentences, strings),
                     cost: build.newSpeech.cost,
                   }),
                 },

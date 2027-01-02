@@ -303,12 +303,6 @@ export function timeAgo(time: string | number, now = Date.now()): string {
   return label;
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export const shortHash = (hash: string) => hash.slice(0, 7);
 
 const FULL_HASH = /^[0-9a-f]{40}$/i;

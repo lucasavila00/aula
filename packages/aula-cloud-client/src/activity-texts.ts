@@ -1,5 +1,6 @@
 // What a row of the activity says, in the language of the person: the template of its sentence, with the names in it. No I/O and no
 // React.
+import { countText, durationText, fileSizeText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 
 import { SETUPS } from "./agent-steps.tsx";
@@ -12,8 +13,7 @@ import type {
   OnTask,
   SettingValue,
 } from "./generated/contract.ts";
-import { duration } from "./page-texts.ts";
-import { fileText, notPassedText, sizeText } from "./run-texts.ts";
+import { fileText, notPassedText } from "./run-texts.ts";
 import { COPY_HOSTS } from "./ui-catalog/copy-hosts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
@@ -43,7 +43,7 @@ const outcomeText = (strings: CloudStrings, outcome: DownloadOutcome): Said["out
   if (outcome.kind === "made") {
     return {
       text: made,
-      parts: { time: duration(outcome.milliseconds), size: sizeText(strings, outcome.size) },
+      parts: { time: durationText(outcome.milliseconds, strings), size: fileSizeText(outcome.megabytes, strings) },
     };
   }
   if (outcome.why == null) return { text: notMade, parts: {} };
@@ -98,7 +98,7 @@ export function saidOf(
     }
     case "fileDownloaded": {
       const parts = { task: taskText(strings, action.task, action.makes, false), project: action.projectName };
-      return said(text, { ...parts, size: sizeText(strings, action.size) }, "task");
+      return said(text, { ...parts, size: fileSizeText(action.megabytes, strings) }, "task");
     }
     case "runStopped":
     case "runMovedToTop":
@@ -123,18 +123,18 @@ export function saidOf(
 }
 
 /** The value of a setting. An amount is not rounded to cents: each change shows. */
-function settingText({ language, panel }: CloudStrings, setting: SettingValue): string {
+function settingText(strings: CloudStrings, setting: SettingValue): string {
   switch (setting.kind) {
     case "count":
-      return setting.value.toLocaleString(language);
+      return countText(setting.value, strings);
     case "megabytes":
-      return `${setting.value.toLocaleString(language)} MB`;
+      return `${countText(setting.value, strings)} MB`;
     case "dollars":
       return `$${String(setting.value)}`;
     case "switch":
-      return setting.value ? panel.on : panel.off;
+      return setting.value ? strings.panel.on : strings.panel.off;
   }
-  return setupsText({ panel }, setting.value);
+  return setupsText(strings, setting.value);
 }
 
 /** The ways to connect an agent, in their order: "Claude, then Claude Team". */

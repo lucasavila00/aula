@@ -1,6 +1,7 @@
 // The controls of a long list, which the server gives in pages (ADR 52).
 import { Pagination } from "@cloudflare/kumo";
 
+import { countText } from "aula-ui/numbers";
 import type { PageOf, RunsProps } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
 import { fill } from "aula-ui/ui-catalog";
@@ -37,7 +38,11 @@ export function PageControls({
       <Pagination.Info className="grow">
         {() => (
           <span aria-live="polite">
-            {fill(strings.list.range, { first: start + 1, last: start + items.length, total })}
+            {fill(strings.list.range, {
+              first: countText(start + 1, strings),
+              last: countText(start + items.length, strings),
+              total: countText(total, strings),
+            })}
           </span>
         )}
       </Pagination.Info>

@@ -65,7 +65,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-cdn", "crates/aula-check", "crates/aula-diagnostic", "crates/aula-runtime"],
   },
   "crates/aula-cloud-bff": {
-    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. aula-inertia finds the page of a request, and gives the forms of a handler and of its answer. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-rules, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-rules has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows which video and which view a path shows, and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and which files never change. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. It also asks how long a build took, and aula-timing writes a length of time as the commands of aula do. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-cloud-git). Its tests build a video with the clips of a fixture video.",
+    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. aula-inertia finds the page of a request, and gives the forms of a handler and of its answer. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-rules, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-rules has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows which video and which view a path shows, and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and which files never change. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. It also asks how long a build took and how large a file is, and aula-diagnostic writes these numbers as the commands of aula do. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-cloud-git). Its tests build a video with the clips of a fixture video.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-contract",
@@ -75,14 +75,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-diagnostic",
       "crates/aula-inertia",
       "crates/aula-site",
-      "crates/aula-timing",
       "crates/aula-voices",
     ],
     tests: ["crates/aula-cloud-git", "crates/aula-cloud-git-build", "fixtures"],
   },
   "crates/aula-cloud-contract": {
-    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and makes the router of the server from the table of the routes. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. aula-inertia also writes the declaration for the browser. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-rules has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-rules too.",
-    imports: ["crates/aula-cloud-rules", "crates/aula-contract", "crates/aula-inertia"],
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and makes the router of the server from the table of the routes. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. aula-inertia also writes the declaration for the browser. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-rules has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-rules too. The reason of a refusal has a count, in the form of aula-diagnostic.",
+    imports: ["crates/aula-cloud-rules", "crates/aula-contract", "crates/aula-diagnostic", "crates/aula-inertia"],
   },
   "crates/aula-cloud-git": {
     why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-rules: the store and the pages use the same ones. aula-cloud-rules also says what a draft is, when it does not have the newest version, and which paths a git client asks for. The texts of a refused publish come from there too. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the person, the limit of a file and the commits of the earlier pushes.",
@@ -116,7 +115,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
   "crates/aula-diagnostic": {
-    why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
+    why: "It is the one form in which aula reports a problem, and in which a person reads a number. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
     imports: [],
   },
   "crates/aula-engine": {
@@ -143,13 +142,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-media": {
-    why: "It says what a file is from its first bytes, and reads and writes WAV. The engine asks for pictures, and the `aula` program asks for clips. It gives a problem as plain text, because only the caller knows the path and the line of the chapter. Its tests read the clips and the pictures of the fixture videos.",
-    imports: [],
+    why: "It says what a file is from its first bytes, and reads and writes WAV. The engine asks for pictures, and the `aula` program asks for clips. It gives a problem as plain text, because only the caller knows the path and the line of the chapter. The text has the size of a file, in the form of aula-diagnostic. Its tests read the clips and the pictures of the fixture videos.",
+    imports: ["crates/aula-diagnostic"],
     tests: ["fixtures"],
   },
   "crates/aula-mobject": {
-    why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them. Its tests draw text with the fonts of a fixture video.",
-    imports: [],
+    why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them. Its limits are in its errors, with the counts in the form of aula-diagnostic. Its tests draw text with the fonts of a fixture video.",
+    imports: ["crates/aula-diagnostic"],
     tests: ["fixtures"],
   },
   "crates/aula-narration": {

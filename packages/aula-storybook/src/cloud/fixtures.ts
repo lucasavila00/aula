@@ -1007,7 +1007,7 @@ const readyFile = file(
   124,
   {
     kind: "ready",
-    size: 84_000_000,
+    megabytes: 84,
     until: "2027-01-03T10:00:00.000Z",
     href: "/acme/projects/demo-videos/downloads/124/file",
   },
@@ -1051,7 +1051,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
       1,
       {
         kind: "ready",
-        size: 1_240_000_000,
+        megabytes: 1240,
         until: "2027-01-03T10:00:00.000Z",
         href: "/acme/projects/demo-videos/downloads/1",
       },

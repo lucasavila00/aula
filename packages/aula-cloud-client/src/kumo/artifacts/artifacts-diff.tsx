@@ -2081,10 +2081,10 @@ function DiffStatsText({
   return (
     <span className="shrink-0 font-mono text-xs tabular-nums">
       <span aria-hidden className="text-kumo-success">
-        +{additions.toLocaleString("en-US")}
+        +{labels.count(additions)}
       </span>{" "}
       <span aria-hidden className="text-kumo-danger">
-        −{deletions.toLocaleString("en-US")}
+        −{labels.count(deletions)}
       </span>
       <span className="sr-only">{labels.diffStats(additions, deletions)}</span>
     </span>

@@ -25,7 +25,7 @@ fn a_stored_action_never_changes() {
         r#"{"kind":"runStopped","run":456,"project":"p","projectName":"Finance course","task":122,"makes":{"kind":"build","commit":"3f2a9c1000000000000000000000000000000000"}}"#,
         r#"{"kind":"runMovedToTop","run":456,"project":"p","projectName":"Finance course","task":122,"makes":{"kind":"build","commit":"3f2a9c1000000000000000000000000000000000"}}"#,
         r#"{"kind":"downloadRequested","project":"p","projectName":"Finance course","task":123,"makes":{"kind":"download","title":"Bonds","version":"v12","options":{"voice":"George","height":1080,"fps":60,"captions":"track"}}}"#,
-        r#"{"kind":"fileDownloaded","project":"p","projectName":"Finance course","task":123,"makes":{"kind":"download","title":"Bonds","version":"v12","options":{"voice":"George","height":1080,"fps":60,"captions":"track"}},"size":84000000}"#,
+        r#"{"kind":"fileDownloaded","project":"p","projectName":"Finance course","task":123,"makes":{"kind":"download","title":"Bonds","version":"v12","options":{"voice":"George","height":1080,"fps":60,"captions":"track"}},"megabytes":84.0}"#,
         r#"{"kind":"issueCreated","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c"}"#,
         r#"{"kind":"issueClosed","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c","closedText":"The new version says 110."}"#,
         r#"{"kind":"issueArchived","project":"p","projectName":"Finance course","videoTitle":"Bonds","issue":"c"}"#,

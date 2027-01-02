@@ -10,6 +10,7 @@ import { Badge, Collapsible, Text } from "@cloudflare/kumo";
 import { MinusIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { clockOf } from "aula-ui/clock";
+import { countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 
 import type {
@@ -633,7 +634,12 @@ export function VideoChanges({
         const videos = changes.videos.filter((video) => video.state === state);
         return (
           videos.length > 0 && (
-            <RowsPart key={state} level={3} title={strings.changes.groups[state]} count={String(videos.length)}>
+            <RowsPart
+              key={state}
+              level={3}
+              title={strings.changes.groups[state]}
+              count={countText(videos.length, strings)}
+            >
               <ul>
                 {videos.map((video) => (
                   <VideoRow
@@ -651,7 +657,7 @@ export function VideoChanges({
         );
       })}
       {same.length > 0 && (
-        <ClosedRowsPart level={3} title={strings.changes.groups.same} count={String(same.length)}>
+        <ClosedRowsPart level={3} title={strings.changes.groups.same} count={countText(same.length, strings)}>
           <ul>
             {same.map(({ linkId, title }) => (
               <li key={linkId} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>

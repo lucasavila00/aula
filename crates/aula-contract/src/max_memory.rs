@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 pub struct MaxMemoryGigabytes(f64);
 
 impl MaxMemoryGigabytes {
+    /// That of a computer whose person gives none.
+    pub const OF_A_COMPUTER: Self = Self(4.0);
+
     /// The bytes. One gigabyte is 2^30 bytes, as for Docker.
     #[must_use]
     pub fn bytes(self) -> u64 {

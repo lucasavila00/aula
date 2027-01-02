@@ -2,6 +2,7 @@
 // draft has those on the video below it, in the order of the video. What a person writes on a published video is an issue:
 // issues.tsx.
 import type { Capabilities } from "@beff/diy";
+import { counted } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import { Button } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
@@ -28,7 +29,7 @@ import { matches } from "./search.ts";
 import { usePageList } from "./use-list-search.ts";
 import { PageLink } from "./page-link.tsx";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The names of the list in the query (ADR 48). */
 const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;

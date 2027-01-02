@@ -27,7 +27,7 @@ const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new UR
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
 /** The limit of the size of a picture file (`FileUse::too_big` of crates/aula-media). */
-const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
+const MAX_PICTURE_BYTES = 10_000_000;
 
 /** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
@@ -145,7 +145,7 @@ describe("aula check", () => {
       `error ${String(IMAGE_LINE)}: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG`,
     ]);
     expect(await check("huge.png")).toEqual([
-      `error ${String(IMAGE_LINE)}: m.Image: "huge.png" is 10.1 MB, and the limit is 10.0 MB`,
+      `error ${String(IMAGE_LINE)}: m.Image: "huge.png" is 11 MB, and the limit is 10 MB`,
     ]);
   });
 

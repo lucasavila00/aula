@@ -164,7 +164,7 @@ A number that you give is finite: `NaN` or `Infinity` is the error `bad-argument
 | Steps of `StreamLines`: its lines × `virtualTime / dt` | 5 000 000 | A larger `dt`, or fewer lines. |
 | Work of the `spring` layout of `Graph`: vertices × vertices × `iterations` | 50 000 000 | Fewer `iterations`. |
 | Shapes in one frame | 20 000 | Many small marks as one path. |
-| Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
+| Recording of one chapter | 1 GB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
 | Scene of one chapter | 1 MB after gzip | [The size of a scene](#the-size-of-a-scene). |
 | Narration of one video | 1 hour, estimated from its text. A sentence counts as 1 second or more. | A shorter text, or two videos. |
 
@@ -175,7 +175,7 @@ The scene of a chapter is its finished drawing: the shapes, and how they move. A
 | Code | When |
 | --- | --- |
 | `limit-scene` (error) | The scene of a chapter, of a thumbnail or of `aula draw` has more than 1 MB (1,000,000 bytes). |
-| `heavy-object` (warning) | The objects that one line shows take more than 250 KB of the scene. |
+| `heavy-object` (warning) | The objects that one line shows take more than 0.25 MB of the scene. |
 
 Each names the line, and what takes the most bytes. For a thumbnail and `aula draw`, the line is that of `AulaDrawing`:
 

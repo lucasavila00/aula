@@ -13,7 +13,7 @@ use crate::*;
 use aula_inertia::{RouteKind, UNLIMITED};
 
 const KIB: usize = 1 << 10;
-const MIB: usize = 1 << 20;
+const MB: usize = 1_000_000;
 
 aula_inertia::routes! {
     scope who: Anyone, cache: Nobody {
@@ -26,7 +26,7 @@ aula_inertia::routes! {
         // The sign-in of an MCP client.
         get | options "/.well-known/oauth-authorization-server" => OAUTH_SERVER();
         get | options "/.well-known/oauth-protected-resource/mcp" => OAUTH_RESOURCE();
-        get | post "/authorize" => AUTHORIZE(), max_body: MIB;
+        get | post "/authorize" => AUTHORIZE(), max_body: MB;
         // The refusal of a wrong method is an error of OAuth.
         any "/register" => REGISTER(), max_body: 16 * KIB;
     }
@@ -40,8 +40,8 @@ aula_inertia::routes! {
 
     // The server for an agent. The handler checks the credential, which is of a person: each call names an organization.
     scope who: CredentialHolder, cache: Nobody {
-        any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
-        any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
+        any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MB;
+        any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MB;
     }
 
     // The organizations of a person.

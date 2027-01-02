@@ -21,8 +21,9 @@ import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { WordCount } from "./word-count.tsx";
+import { counted, countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
-import { counted, type CloudStrings } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The strings of the lists of playlists. */
 export function playlistStrings(strings: CloudStrings): PlaylistStrings {
@@ -31,7 +32,8 @@ export function playlistStrings(strings: CloudStrings): PlaylistStrings {
     previousVideos: (playlist) => fill(previousVideos, { playlist }),
     moreVideos: (playlist) => fill(nextVideos, { playlist }),
     videosCount: (count) => counted(videos, count, strings),
-    someVideosCount: (count, total) => fill(someVideos, { count, videos: counted(videos, total, strings) }),
+    someVideosCount: (count, total) =>
+      fill(someVideos, { count: countText(count, strings), videos: counted(videos, total, strings) }),
     chaptersCount: (count) => counted(chapters, count, strings),
   };
 }
@@ -114,12 +116,14 @@ export function ProjectCountsLine({
 /** The link of a tab of a project, as the tab: its word, then its number. The tooltip and a screen reader have `name`. */
 function CountLink({
   capabilities,
+  strings,
   link,
   word,
   count,
   name,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly strings: CloudStrings;
   readonly link: PageLink<CloudDecl>;
   readonly word: string;
   readonly count: number;
@@ -137,7 +141,7 @@ function CountLink({
         />
       }
     >
-      <WordCount word={word} count={count} />
+      <WordCount strings={strings} word={word} count={count} />
     </Tooltip>
   );
 }
@@ -330,7 +334,7 @@ export function ProjectBox({
       {more && (
         <div className="border-t border-kumo-interact px-6 py-4 upto640:px-4">
           <PageButton capabilities={capabilities} variant="secondary" href={href}>
-            {fill(strings.project.allPlaylists, { count: playlists.length })}
+            {fill(strings.project.allPlaylists, { count: countText(playlists.length, strings) })}
           </PageButton>
         </div>
       )}
@@ -369,6 +373,7 @@ export function ProjectPanel({
         <div className="flex flex-none gap-2 upto640:-ml-2">
           <CountLink
             capabilities={capabilities}
+            strings={strings}
             link={{ to: "/{org}/projects/{address}/drafts", params }}
             word={strings.project.drafts}
             count={openDrafts}
@@ -376,6 +381,7 @@ export function ProjectPanel({
           />
           <CountLink
             capabilities={capabilities}
+            strings={strings}
             link={{ to: "/{org}/projects/{address}/issues", params }}
             word={strings.project.issues}
             count={openIssues}

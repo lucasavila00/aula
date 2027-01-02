@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use aula_check::steps::UnloadedVideo;
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, count};
 use cached_dag::both;
 use tokio::sync::oneshot;
 
@@ -76,20 +76,24 @@ impl Progress {
         Self { first, videos, checked, sentences, spoken, chapters, saved }
     }
 
-    /// Adds `more` to `count`, one of its own, and shows the line of the progress.
-    fn went_on(&self, count: &Cell<usize>, more: usize) {
+    /// Adds `more` to `number`, one of its own, and shows the line of the progress.
+    fn went_on(&self, number: &Cell<usize>, more: usize) {
         if more == 0 {
             return;
         }
-        count.set(count.get() + more);
+        number.set(number.get() + more);
         let Self { videos, checked, sentences, spoken, chapters, saved, .. } = self;
         let [checked, sentences, spoken, saved] =
             [checked, sentences, spoken, saved].map(Cell::get);
-        let spoke = format!("spoke {spoken}/{sentences} sentences");
+        let spoke = format!("spoke {}/{} sentences", count(spoken), count(sentences));
         let line = match videos {
             0 => spoke,
             _ => format!(
-                "checked {checked}/{videos} videos, {spoke}, saved {saved}/{chapters} chapters"
+                "checked {}/{} videos, {spoke}, saved {}/{} chapters",
+                count(checked),
+                count(videos),
+                count(saved),
+                count(chapters)
             ),
         };
         tell(&self.first, line, false);

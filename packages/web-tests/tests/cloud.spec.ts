@@ -828,7 +828,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server puts the build in the queue when git accepts the push: the tool draft shows it before its
       // build ends.
       expect(await draftOf("finance", "maria/two-columns")).toMatch(
-        /^two columns \(maria\/two-columns\) in acme\/finance: revision 1 @[0-9a-f]{40}, pushed by alice@example\.com\n {2}building: [a-zA-Z: ]+, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds\n {2}draft page: \S+$/,
+        /^two columns \(maria\/two-columns\) in acme\/finance: revision 1 @[0-9a-f]{40}, pushed by alice@example\.com\n {2}building: [a-zA-Z: ]+, (\d+ min )?\d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds\n {2}draft page: \S+$/,
       );
     },
   );
@@ -1052,11 +1052,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // its first step) and the seconds since the push.
       for (const line of building)
         expect(line.split("\n")[1]).toMatch(
-          /^ {2}building: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds$/,
+          /^ {2}building: [a-zA-Z: ]+(, \d+\/\d+ cues)?, (\d+ min )?\d+ s \(build \d+, run \d+\)\. Call draft again after 15 seconds$/,
         );
       // After the build, the time of each step, from the push to the store of the site.
       const times =
-        "queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · build \\d+ s · store \\d+ s \\(total \\d+ s\\)";
+        "queue (\\d+ min )?\\d+ s · git checkout (\\d+ min )?\\d+ s · npm ci (\\d+ min )?\\d+ s · aula program (\\d+ min )?\\d+ s · build (\\d+ min )?\\d+ s · store (\\d+ min )?\\d+ s \\(total (\\d+ min )?\\d+ s\\)";
       const passed = (numbers: string) =>
         expect.stringMatching(new RegExp(`^ {2}passed ${numbers.replace(/[()]/g, "\\$&")}: ${times}$`));
       for (const [name, draftName, heading] of [
@@ -2834,7 +2834,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "the tab Issues has the open and the closed issues, and a row opens the video at its sentence",
     async () => {
       await page.goto(`${ORG}/projects/finance`);
-      await page.getByRole("tab", { name: "Issues, 0 open" }).click();
+      await page.getByRole("tab", { name: "Issues", exact: true }).click();
       await expect(page.getByText("No open issue", { exact: true })).toBeVisible();
       await page.getByRole("tab", { name: "Closed 1" }).click();
       const issues = page.getByRole("region", { name: "Issues", exact: true });
@@ -2842,7 +2842,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(issues).toContainText("The next chapter says it.");
       await expect(page).toHaveURL(`${ORG}/projects/finance/issues?view=closed`);
       await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
-      await page.getByRole("tab", { name: "Open 0" }).click();
+      await page.getByRole("tab", { name: "Open", exact: true }).click();
       await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
       // The home page has the same number, and its link opens the tab.
       await page.goto(ORG);

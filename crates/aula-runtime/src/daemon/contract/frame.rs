@@ -6,17 +6,17 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// The largest message in bytes. A longer length is a defect or another program.
-const MOST: usize = 64 << 20;
+const MOST: usize = 64_000_000;
 
 /// Writes `message`.
 ///
 /// # Errors
 ///
-/// The write fails, or the message is larger than 64 MiB.
+/// The write fails, or the message is larger than 64 MB.
 pub fn write(to: &mut impl Write, message: &impl Serialize) -> io::Result<()> {
     let body = serde_json::to_vec(message)?;
     if body.len() > MOST {
-        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MiB"));
+        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MB"));
     }
     let length = u32::try_from(body.len()).map_err(io::Error::other)?;
     let mut whole = length.to_le_bytes().to_vec();
@@ -43,7 +43,7 @@ pub fn read<T: DeserializeOwned>(from: &mut impl Read) -> io::Result<Option<T>> 
     from.read_exact(&mut length[1..])?;
     let length = u32::from_le_bytes(length) as usize;
     if length > MOST {
-        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MiB"));
+        return Err(io::Error::new(ErrorKind::InvalidData, "the message is larger than 64 MB"));
     }
     let mut body = vec![0; length];
     from.read_exact(&mut body)?;

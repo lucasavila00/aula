@@ -116,6 +116,8 @@ export interface ArtifactsFile {
   isBinary?: boolean;
   /** File size in bytes. Supply this and lineCount to avoid measuring large files. */
   size?: number;
+  /** The size for a person, in MB. */
+  megabytes: number;
   lineCount?: number;
   /**
    * Where the raw bytes can be fetched, for image previews and Download.
@@ -457,10 +459,10 @@ export interface ArtifactsPreview {
    */
   needs?: "text" | "url";
   /**
-   * Automatic preview limit in bytes. Defaults to 1 MiB for text and no limit
-   * for URLs. Text over both this limit and 1 MiB offers View raw and Download.
+   * Automatic preview limit in bytes. Defaults to 1 MB for text and no limit
+   * for URLs. Text over both this limit and 1 MB offers View raw and Download.
    * Other files over this limit ask before rendering. The built-in PDF
-   * viewer always stops at 50 MiB and offers Download for larger files.
+   * viewer always stops at 50 MB and offers Download for larger files.
    */
   maxBytes?: number;
   /** The switch's name for this view. Default `labels.preview`. */

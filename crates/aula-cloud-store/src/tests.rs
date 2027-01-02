@@ -598,7 +598,7 @@ async fn the_activity_becomes_data_and_keeps_its_rows() {
         INSERT INTO activity (org, at, person, platform, action) VALUES
           ('acme', now(), 'ana', 'web', '{"kind":"projectCreated","project":"p","name":"Finance"}'),
           ('acme', now(), 'ana', 'web', '{"kind":"runStopped","run":456,"project":"p","projectName":"Finance","task":122,"title":"build 122 (commit 3f2a9c1)"}'),
-          ('acme', now(), 'ana', 'web', '{"kind":"fileDownloaded","project":"p","projectName":"Finance","task":123,"size":84000000,"title":"download 123 (MP4 of Bonds, and loans, Fix, again, George, 1080p, 60 fps, no captions)"}');
+          ('acme', now(), 'ana', 'web', '{"kind":"fileDownloaded","project":"p","projectName":"Finance","task":123,"size":83000001,"title":"download 123 (MP4 of Bonds, and loans, Fix, again, George, 1080p, 60 fps, no captions)"}');
         INSERT INTO install_activity (at, person, action) VALUES
           (now(), 'ana', '{"kind":"settingChanged","setting":"Speech per day","was":"$10","became":"$12.5"}'),
           (now(), 'ana', '{"kind":"settingChanged","setting":"Largest file in a push","was":"25 MB","became":"50 MB"}'),
@@ -621,7 +621,7 @@ async fn the_activity_becomes_data_and_keeps_its_rows() {
             { "kind": "projectCreated", "project": "p", "name": "Finance" },
             { "kind": "runStopped", "run": 456, "project": "p", "projectName": "Finance", "task": 122,
               "makes": { "kind": "build", "commit": commit } },
-            { "kind": "fileDownloaded", "project": "p", "projectName": "Finance", "task": 123, "size": 84_000_000,
+            { "kind": "fileDownloaded", "project": "p", "projectName": "Finance", "task": 123, "megabytes": 84.0,
               "makes": { "kind": "download", "title": "Bonds, and loans", "version": "Fix, again", "options": options } },
         ])
     );

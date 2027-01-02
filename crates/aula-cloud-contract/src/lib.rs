@@ -1094,8 +1094,8 @@ data! {
     pub enum DownloadState {
         /// The run did not pass. `place` and `percent` are those of `RunRow`.
         Run { state: RunState, place: Option<i64>, percent: Option<i64> },
-        /// `size` is in bytes. The file is at `href` until the time `until` (ISO 8601).
-        Ready { size: i64, until: String, href: String },
+        /// `megabytes` is the size of the file, rounded for a person. The file is at `href` until the time `until` (ISO 8601).
+        Ready { megabytes: f64, until: String, href: String },
         /// The file is not there any more.
         Expired,
     }
@@ -2139,10 +2139,10 @@ data! {
     /// What is at the path of a file.
     #[serde(tag = "kind")]
     pub enum CodeFile {
-        /// `size` is in bytes, and `url` gives the bytes.
-        Text { text: String, size: usize, url: String },
-        Binary { size: usize, url: String },
-        /// More than 4 MiB.
+        /// `size` is in bytes, and `megabytes` is the size for a person. `url` gives the bytes.
+        Text { text: String, size: usize, megabytes: f64, url: String },
+        Binary { size: usize, megabytes: f64, url: String },
+        /// More than 4 MB.
         TooLarge,
         Folder,
         Missing,
@@ -2205,8 +2205,8 @@ data! {
         Made {
             /// How long it took.
             milliseconds: i64,
-            /// The bytes of the file.
-            size: i64,
+            /// The size of the file in MB, rounded for a person.
+            megabytes: f64,
         },
         NotMade {
             /// Null with code mode off.

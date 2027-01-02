@@ -1,8 +1,9 @@
 // The texts of Kumo's `Artifacts` block (kumo/artifacts/) in the language of the person.
+import { fileSizeText, counted, countText } from "aula-ui/numbers";
 import { fill, plural, type Plural } from "aula-ui/ui-catalog";
 
 import { ARTIFACTS_DEFAULT_LABELS, type ArtifactsLabels } from "./kumo/artifacts/artifacts-labels.tsx";
-import { counted, type CloudStrings } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The texts of the features that the web app does not show: the list of the repositories, a new repository, the clone, the fork,
  * the tokens, the commits and the comparison. They stay in English. A new text of the block that is not here is a type error below. */
@@ -118,7 +119,7 @@ const NOT_SHOWN: Pick<ArtifactsLabels, NotShown> = ARTIFACTS_DEFAULT_LABELS;
 export const kumoLabels = (strings: CloudStrings): ArtifactsLabels => {
   const { names, projectSettings, language } = strings;
   const { texts, of } = strings.code;
-  const number = (count: number): string => count.toLocaleString(language);
+  const number = (count: number): string => countText(count, strings);
   const count = (forms: Plural, total: number): string => counted(forms, total, strings);
   return {
     ...NOT_SHOWN,
@@ -151,6 +152,8 @@ export const kumoLabels = (strings: CloudStrings): ArtifactsLabels => {
     showingLines: (shown, total) => fill(of.showingLines, { shown: number(shown), total: number(total) }),
     showAllLines: (total) => fill(of.showAllLines, { count: number(total) }),
     pdfLimit: (limit, size) => (size == null ? fill(of.pdfOver, { limit }) : fill(of.pdfSize, { limit, size })),
+    count: number,
+    fileSize: (megabytes) => fileSizeText(megabytes, strings),
     tooLargeToPreview: (size) => fill(of.tooLargeToPreview, { size }),
     readmeFailed: (name) => fill(of.readmeFailed, { name }),
     revealInTree: (name) => fill(of.revealInTree, { name }),

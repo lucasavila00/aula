@@ -3,6 +3,7 @@
 // step that failed is open at its error.
 import { Button, Collapsible, LinkButton, Loader } from "@cloudflare/kumo";
 import { ArrowDownIcon, ArrowSquareOutIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { counted, durationText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import { useState, useSyncExternalStore } from "react";
 
@@ -10,9 +11,8 @@ import type { LogStep, NumberedLine } from "./run-log.ts";
 import { type EndFollower, endFollower } from "./follow-end.ts";
 import type { RunDetail } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
-import { duration } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
-import { counted, type CloudStrings } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** How many lines of a step the page shows at first, and how many each click adds. */
 const LINES = 1000;
@@ -79,7 +79,7 @@ function Lines({
               className={`flex ${isTarget ? "bg-kumo-info-tint shadow-[inset_2px_0_0_var(--color-kumo-brand)]" : toneOf(line)}`}
             >
               <span
-                title={fill(strings.runs.after, { time: duration(line.after) })}
+                title={fill(strings.runs.after, { time: durationText(line.after, strings) })}
                 className="w-[52px] flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-[40px] upto640:pr-2"
               >
                 {line.number}
@@ -135,7 +135,7 @@ function Step({
           <span className="min-w-0 flex-1 font-mono text-[13px] wrap-anywhere text-kumo-strong">
             {step.name} <span className="sr-only">{strings.runs.stepStates[state]}</span>
           </span>
-          <span className="flex-none text-kumo-subtle tabular-nums">{duration(step.ms)}</span>
+          <span className="flex-none text-kumo-subtle tabular-nums">{durationText(step.ms, strings)}</span>
         </Collapsible.Trigger>
         <Collapsible.Panel>
           <div {...(running ? { ref: end.text } : {})}>

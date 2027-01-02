@@ -17,6 +17,7 @@
     "./report": "./src/report.ts",
     "./icon": "./src/icon.tsx",
     "./icon-html": "./src/icon-html.ts",
+    "./numbers": "./src/numbers.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
     "./mark.svg": "./src/mark.svg",

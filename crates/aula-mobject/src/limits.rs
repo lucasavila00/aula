@@ -6,6 +6,8 @@
 //! recursion. The recorder (`aula-scene`) has the two limits of a frame and of a recording, with
 //! the same [`Breach`].
 
+use aula_diagnostic::count;
+
 use crate::anim::Anim;
 use crate::geometry::js_number;
 use crate::mobject::Mob;
@@ -47,7 +49,7 @@ impl Count {
         if n > CURVES as f64 {
             return Err(format!(
                 "must be a whole number up to {}; got the number {}",
-                grouped(CURVES),
+                count(CURVES),
                 js_number(n)
             ));
         }
@@ -71,8 +73,8 @@ impl Count {
                 "has a step of {}, which gives {} values; the limit is {}",
                 js_number(step),
                 // The engine has 32 bits: a `usize` cannot hold each number of an author.
-                if n < 1e15 { spaced(&n.to_string()) } else { js_number(n) },
-                grouped(CURVES)
+                if n < 1e15 { count(n) } else { js_number(n) },
+                count(CURVES)
             ));
         }
         Ok(Count(n as usize))
@@ -108,9 +110,9 @@ pub fn product(factors: &[(&str, usize)], limit: usize) -> Result<usize, String>
     Err(format!(
         "{} is {} = {}; the limit is {}",
         list(&|(name, _)| name.to_string()),
-        list(&|(_, n)| grouped(*n)),
-        spaced(&total.to_string()),
-        grouped(limit)
+        list(&|(_, n)| count(n)),
+        count(total),
+        count(limit)
     ))
 }
 
@@ -118,22 +120,6 @@ pub fn product(factors: &[(&str, usize)], limit: usize) -> Result<usize, String>
 /// the product of two counts within the limit does not fit a `usize` there.
 pub(crate) fn place(i: usize, len: usize, steps: usize) -> usize {
     (i as u64 * len as u64 / steps as u64) as usize
-}
-
-/// `n` with a space between each group of three digits: `100 001`.
-pub fn grouped(n: usize) -> String {
-    spaced(&n.to_string())
-}
-
-fn spaced(digits: &str) -> String {
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// The error when an animation that holds `anims` is nested deeper than `ANIMATION_DEPTH`.
@@ -145,8 +131,8 @@ pub fn animation_depth(anims: &[Anim]) -> Result<(), Breach> {
     Err(Breach {
         message: format!(
             "these animations are nested {} levels deep; the limit is {}",
-            grouped(levels),
-            grouped(ANIMATION_DEPTH)
+            count(levels),
+            count(ANIMATION_DEPTH)
         ),
         hint: "give the animations to one Succession or one AnimationGroup as a flat list",
         code: "limit-animation-depth",
@@ -159,30 +145,18 @@ pub fn curves(m: &Mob, class: &str) -> Result<(), Breach> {
     curve_count(m.node().path.subpaths.iter().map(|s| s.curves.len()).sum(), class)
 }
 
-/// The error when one object of `class` gets `count` curves, more than [`CURVES`].
-pub(crate) fn curve_count(count: usize, class: &str) -> Result<(), Breach> {
-    if count <= CURVES {
+/// The error when one object of `class` gets `curves` curves, more than [`CURVES`].
+pub(crate) fn curve_count(curves: usize, class: &str) -> Result<(), Breach> {
+    if curves <= CURVES {
         return Ok(());
     }
     Err(Breach {
         message: format!(
             "this {class} has {} curves; the limit is {}",
-            grouped(count),
-            grouped(CURVES)
+            count(curves),
+            count(CURVES)
         ),
         hint: "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show",
         code: "limit-curves",
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn numbers_have_a_space_between_groups_of_three_digits() {
-        assert_eq!(grouped(5), "5");
-        assert_eq!(grouped(1200), "1 200");
-        assert_eq!(grouped(100_001), "100 001");
-    }
 }

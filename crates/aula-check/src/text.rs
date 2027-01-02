@@ -2,8 +2,7 @@
 
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{Printer, ReportEntry, Under};
-use aula_diagnostic::{Diagnostic, Location};
-use aula_timing::duration_text;
+use aula_diagnostic::{Diagnostic, Location, count, duration_text, plural, position_text};
 use aula_timing::pace::{Pace, PaceStretch};
 
 use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength};
@@ -16,9 +15,9 @@ fn entries<'a>(findings: impl IntoIterator<Item = &'a Diagnostic>) -> Vec<Report
     findings.into_iter().map(ReportEntry::from).collect()
 }
 
-/// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
+/// The second column of an item: `  12.5 s`, or `       -` when the chapter is not timed.
 fn seconds_text(seconds: Option<f64>) -> String {
-    seconds.map_or("      -".into(), |s| format!("{s:>6.1}s"))
+    seconds.map_or("       -".into(), |s| format!("{:>8}", position_text(s)))
 }
 
 /// The lines of one item: its line, its second, its kind and its text, and the notes of a
@@ -72,7 +71,8 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     if loaded {
         let start =
             c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s, 1)));
-        let length = c.seconds.map_or(String::new(), |s| format!(" ({s:.1} s{start})"));
+        let length =
+            c.seconds.map_or(String::new(), |s| format!(" ({}{start})", duration_text(s, 1)));
         if !title_only(c) {
             lines.push(format!("Metaphor: {}", c.metaphor));
             lines.push(format!("Ambient motion: {}", c.ambient_motion));
@@ -103,7 +103,8 @@ fn place_text(place: Option<&Location>) -> String {
 
 fn stretch_text(stretch: Option<&PaceStretch>) -> String {
     stretch.map_or("none".into(), |s| {
-        format!("{:.1} s at {:.1} s{}", s.seconds, s.at, place_text(s.place.as_ref()))
+        let (length, at) = (duration_text(s.seconds, 1), position_text(s.at));
+        format!("{length} at {at}{}", place_text(s.place.as_ref()))
     })
 }
 
@@ -119,22 +120,25 @@ fn pace_text(pace: Option<&Pace>) -> String {
         return "Pace: none (the narrator did not count the words)\n".into();
     };
     let longest = p.longest_paragraph.as_ref().map_or("none".into(), |l| {
-        format!("{} words, {:.1} s{}", l.words, l.seconds, place_text(l.place.as_ref()))
+        let (words, length) = (plural(l.words, "word", "words"), duration_text(l.seconds, 1));
+        format!("{words}, {length}{}", place_text(l.place.as_ref()))
     });
-    let shot = p.mean_shot.map_or("none".into(), |m| format!("{m:.1} s ({} shots)", p.shots));
+    let shot = p.mean_shot.map_or("none".into(), |m| {
+        format!("{} ({})", duration_text(m, 1), plural(p.shots, "shot", "shots"))
+    });
     let lines = [
         format!(
-            "Pace: {:.0} words a minute ({} words in {} of narration)",
+            "Pace: {:.0} words a minute ({} in {} of narration)",
             p.words_a_minute,
-            p.words,
+            plural(p.words, "word", "words"),
             duration_text(p.seconds, 1)
         ),
         format!("  Longest paragraph: {longest}"),
-        format!("  Silence: {:.0}% ({:.1} s)", p.silence_share * 100.0, p.silence),
+        format!("  Silence: {:.0}% ({})", p.silence_share * 100.0, duration_text(p.silence, 1)),
         format!("  Longest silence: {}", stretch_text(p.longest_silence.as_ref())),
         format!("  Longest still picture: {}", stretch_text(p.longest_still.as_ref())),
         format!("  Mean shot length: {shot}"),
-        format!("  Waits: {} ({:.1} s)", p.waits, p.wait_seconds),
+        format!("  Waits: {} ({})", count(p.waits), duration_text(p.wait_seconds, 1)),
     ];
     format!("{}\n", lines.join("\n"))
 }
