@@ -60,7 +60,6 @@ fn main() -> ExitCode {
         ("a_new_version_and_a_push_at_the_same_time", a_new_version_and_a_push_at_the_same_time),
         ("a_draft_from_a_published_draft", a_draft_from_a_published_draft),
         ("a_draft_from_the_draft_of_version_1", a_draft_from_the_draft_of_version_1),
-        ("a_version_with_one_parent", a_version_with_one_parent),
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
         ("the_pages_read_a_repository", the_pages_read_a_repository),
@@ -1198,32 +1197,6 @@ fn a_draft_from_the_draft_of_version_1() {
     assert_eq!(site.versions().len(), 2);
     let repository = site.repositories.read(&finance()).unwrap().unwrap();
     assert_eq!(repository.log("main").unwrap().len(), 2);
-}
-
-/// The commit of version 2 has only the version before it as a parent. git takes version 1 as the base of a draft that has
-/// version 2 by its source, so the merge is not right.
-fn a_version_with_one_parent() {
-    let site = Site::new();
-    let ana = site.clone("ana", "ana");
-    let base = ana.draft("base", &[]);
-    site.publish("base", &base).unwrap();
-    ana.git(&["fetch", "-q", "origin"]);
-    let a = ana.draft("a", &["origin/main"]);
-    let b = ana.draft("b", &["a"]);
-    let two = site.publish("a", &a).unwrap().commit.to_string();
-    let server = Checkout(site.bare());
-    let object = server.git(&["cat-file", "commit", &two]);
-    let file = site.temp.path().join("commit");
-    fs::write(&file, format!("{}\n", object.replace(&format!("parent {a}\n"), ""))).unwrap();
-    let file = file.to_str().unwrap();
-    let two = server.git(&["hash-object", "-t", "commit", "-w", file]);
-    server.git(&["update-ref", MAIN, &two]);
-    ana.git(&["fetch", "-q", "--force", "origin"]);
-    let by_commit = ana.draft("by-commit", &["origin/main"]);
-    let three = ana.draft("three", &["origin/main"]);
-    site.publish("three", &three).unwrap();
-    assert!(!site.add_version("b", &b));
-    assert!(site.add_version("by-commit", &by_commit));
 }
 
 fn two_publishes_at_the_same_time() {

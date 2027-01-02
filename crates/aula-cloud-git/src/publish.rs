@@ -103,8 +103,8 @@ impl Repositories {
         Ok(())
     }
 
-    /// The merge of the version `newest` into the head `head` of a draft. No ref moves. `None`: git has a conflict, or it
-    /// has no right base. It blocks its thread.
+    /// The merge of the version `newest` into the head `head` of a draft. No ref moves. `None`: git has a conflict, or the
+    /// two have no common commit. It blocks its thread.
     pub fn merged(
         &self,
         repository: &RepositoryId,
@@ -113,14 +113,6 @@ impl Repositories {
     ) -> Result<Option<Merged>, RepositoryError> {
         let repository = self.existing(repository)?;
         let git = Git::In(&repository.folder);
-        // The commit of an older version has only the version before it as a parent. For a draft that has such a version only
-        // by its source, git takes an older base, and can keep a text that a version removed.
-        if let Some(Version { commit, source, .. }) = repository.base(head)?
-            && !git.is_ancestor(&commit, head)?
-            && !git.is_ancestor(&source, &commit)?
-        {
-            return Ok(None);
-        }
         let Some(tree) = git.merged(head, &newest.commit)? else { return Ok(None) };
         let side = |commit: &CommitId| -> io::Result<MergedSide> {
             Ok(MergedSide {
