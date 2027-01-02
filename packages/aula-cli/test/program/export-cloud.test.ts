@@ -183,7 +183,8 @@ test(
     await shortClips(made.at("project/clips"));
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), CLIPS);
     await made.save("--prebuilt");
-    const options = ["--resolution", "720", "--fps", "30"];
+    // At 60 frames each second, the default.
+    const options = ["--resolution", "720"];
     const [exported, done] = await Promise.all([made.export(...options), made.exportCloud(options, {})]);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
@@ -191,6 +192,18 @@ test(
     await fs.writeFile(made.at("saved.mp4"), done.files.get("a.mp4") ?? "");
     const [one, other] = [made.at("exported.mp4"), made.at("saved.mp4")];
     expect(framesOf(other)).toBe(framesOf(one));
+    const rate = [
+      "-v",
+      "error",
+      "-select_streams",
+      "v",
+      "-show_entries",
+      "stream=avg_frame_rate",
+      "-of",
+      "csv=p=0",
+      one,
+    ];
+    expect(outputOf("ffprobe", rate).trim()).toBe("60/1");
     // The green picture of the sound takes the place of the square, below the logo and above the notice band.
     const layers = layersOf(one);
     expect(layers).toContain(GREEN);

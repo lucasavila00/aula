@@ -25,7 +25,10 @@ async function speaking(voice: string) {
   const text = await fs.readFile(chapter, "utf8");
   const short = text.replace("A cup appears and waits.", "Look.").replace("Then it shrinks to the upper right.", "Go.");
   await fs.writeFile(chapter, short);
-  await fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${voice}" } };\n`);
+  /** Gives the video the voice `id`. */
+  const narrator = (id: string) =>
+    fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${id}" } };\n`);
+  await narrator(voice);
   const out = temp.at("out");
   const AULA_CACHE = await newCache(temp.at("cache"));
   const server = await startCloud();
@@ -45,6 +48,7 @@ async function speaking(voice: string) {
     cwd,
     server,
     url: server.url + SECRET,
+    narrator,
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     timeline: () => run(["timeline", "--video", SHORT, "--json"], null),
@@ -414,13 +418,19 @@ async function toneOf(bytes: Buffer, file: string, hz: number): Promise<number> 
 
 // The sound of a video has 48,000 samples a second: aula changes the rate of this speech.
 test(
-  "a tone at 15 kHz in a speech at 44100 Hz is in the MP4 file and in the saved sound",
+  "a tone at 15 kHz in a speech at 44100 Hz is in the MP4 file, which has the voice of --narrator, and in the saved sound",
   { tags: ["program"], timeout: 60_000 },
   async () => {
-    await using made = await speaking(SERVER_VOICE);
+    await using made = await speaking("aula/george");
     made.server.wav = (text) => tonesWav(text, 44_100, [500, 15_000]);
-    const exported = await made.export(made.url);
+    const exported = await made.export(made.url, "--narrator", SERVER_VOICE);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
+    expect(exported.stdout).toContain(", voice acme/maeve");
+    const [list, ...sentences] = exported.asked;
+    expect(list).toBe(LIST);
+    expect(sentences).toHaveLength(4);
+    for (const one of sentences) expect(one).toContain(`POST ${SECRET}/speech application/json {"voice":"acme/maeve"`);
+    await made.narrator(SERVER_VOICE);
     // `aula export-cloud` reads the saved sound.
     const built = await made.build(made.url);
     expect([built.code, built.stderr]).toEqual([0, ""]);

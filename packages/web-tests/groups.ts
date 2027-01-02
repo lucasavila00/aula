@@ -9,7 +9,7 @@ export type Browser = "chromium" | "firefox" | "webkit";
 export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit"];
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
-// aula. The player from click to sound with the audio interruptions (pages), the embed clips (clip), Cache Storage (workers, and voice in Firefox),
+// aula. The player from click to sound with the audio interruptions (pages), its sound with no animation frames (hidden-tab), the embed clips (clip), Cache Storage (workers, and voice in Firefox),
 // the real narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio element (sound-output), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
@@ -22,6 +22,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // its own rules for a frame, for its sandbox and for its CSP.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
+  "hidden-tab.spec.ts": ["chromium", "webkit"],
   "workers.spec.ts": ["chromium", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],

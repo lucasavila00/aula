@@ -1015,7 +1015,8 @@ fn each_line_of_a_roman_number_can_be_copied() {
 
 /// Each line of the error of a short form is correct as it is: the author copies it, and the text has no error. This goes over each
 /// form of the two lists of each language, with and without its point. The forms take turns at the places: in the middle and at the
-/// end, in a `say`, a heading and the title.
+/// end, in a `say`, a heading and the title. Most forms come in pairs, with and without the point, and there are 6 places: each round
+/// of 6 forms starts one place later, so that both kinds get each place.
 #[test]
 fn each_line_of_a_short_form_can_be_copied() {
     let mut count = 0;
@@ -1030,8 +1031,9 @@ fn each_line_of_a_short_form_can_be_copied() {
             })
             .collect();
         let sources = [Source::Say, Source::Heading, Source::Title];
-        let places = ["", " xyz"].into_iter().flat_map(|rest| sources.map(|source| (rest, source)));
-        for (form, (rest, source)) in forms.iter().zip(places.cycle()) {
+        let places = ["", " xyz"].map(|rest| sources.map(|source| (rest, source))).concat();
+        for (i, form) in forms.iter().enumerate() {
+            let (rest, source) = places[(i + i / 6) % 6];
             let text = format!("Xyz {form}{rest}");
             let words = aula_timing::words(&text);
             let unread = lexicon::unread_words(&words, front_end).swap_remove(0).1;

@@ -17,21 +17,36 @@ export const seekTo = (page: Page, second: number): Promise<void> =>
     bar.dispatchEvent(new Event("change", { bubbles: true }));
   }, second);
 
-/** Seeks in the paused video of `page` to a second where `clip` shows, and gives it. The time of a clip depends on the voice. A
- * clip of the fixture `embed-clip` has 1.6 s, and each step is shorter. */
+/** Seeks in the paused video of `page` to the start of `clip`, and gives the second. The time of a clip depends on the voice. A clip
+ * of the fixture `embed-clip` has 1.2 s or more, and a step has 0.7 s: the clip shows at one step at least, with 0.5 s or more left. */
 export async function showClip(page: Page, clip: Locator): Promise<number> {
   await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
   await expect(page.locator(".seek")).not.toHaveAttribute("max", "0");
   const length = Number(await page.locator(".seek").getAttribute("max"));
   let at = 0;
-  while (await clip.isHidden()) {
-    at += 1.5;
+  do {
+    at += 0.7;
     expect(at).toBeLessThan(length);
     await seekTo(page, at);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  }
+  } while (await clip.isHidden());
   return at;
 }
+
+/** Waits until the browser played a part of `media`, the element of a clip. The player moves `currentTime` of a clip that is late, so
+ * a `currentTime` that goes up does not show that the clip plays: the ranges that the browser played do. */
+export const clipPlayed = (media: Locator): Promise<void> =>
+  expect
+    .poll(
+      () =>
+        media.evaluate(({ played }: HTMLMediaElement) => {
+          let seconds = 0;
+          for (let i = 0; i < played.length; i++) seconds += played.end(i) - played.start(i);
+          return seconds;
+        }),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0.1);
 
 /** Picks 2× in the Speed row of the settings menu of `page`, and closes the menu: a video that
  * plays to its end then takes half the time (speed.spec.ts checks the rate and the pitch). */
