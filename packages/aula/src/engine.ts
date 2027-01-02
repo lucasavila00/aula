@@ -344,9 +344,8 @@ export function raw(m: Mobject): MobjectHandle {
   return m[RAW];
 }
 
-function isPoint(v: unknown): v is Point {
-  return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
-}
+/** The dimension `dim` of the call `Mobject.<method>`: 0 (x) or 1 (y). */
+const axisOf = (method: string, dim: number): 0 | 1 => (engine().axis(`Mobject.${method}`, "dim", dim) === 0 ? 0 : 1);
 
 /** An argument error with Manim's name of the function. */
 export function wrong(label: string, message: string, hint?: string | null | undefined): never {
@@ -805,9 +804,10 @@ export class Mobject {
   /** `reduceFunc` of the coordinates `dim` of the boundary points; 0 without points (Manim
    * `reduce_across_dimension`). */
   reduceAcrossDimension(reduceFunc: (values: number[]) => number, dim: number): number {
+    const axis = axisOf("reduceAcrossDimension", dim);
     const boundary = this.getPointsDefiningBoundary();
     if (boundary.length === 0) return 0;
-    return reduceFunc(boundary.map((p) => p[dim === 0 ? 0 : 1]));
+    return reduceFunc(boundary.map((p) => p[axis]));
   }
   copy(): Mobject {
     const c = wrap(raw(this).copy());
@@ -849,7 +849,7 @@ export class Mobject {
   }
   /** Coordinate `dim` (0 x, 1 y) of the critical point in `direction` (Manim `get_coord`). */
   getCoord(dim: number, direction: Point = ORIGIN): number {
-    return this.getExtremumAlongDim({ dim, key: direction[dim === 0 ? 0 : 1] });
+    return this.getExtremumAlongDim({ dim, key: direction[axisOf("getCoord", dim)] });
   }
   /** The min (`key` < 0), the middle (0) or the max (> 0) of coordinate `dim` of `points`
    * (default: the boundary points) (Manim `get_extremum_along_dim`). */
@@ -861,20 +861,20 @@ export class Mobject {
     } = {},
   ): number {
     const { points: given, dim: dimValue, key: keyValue } = opts;
-    const dim = dimValue ?? 0;
+    const axis = axisOf("getExtremumAlongDim", dimValue ?? 0);
     const key = keyValue ?? 0;
     if (given == null) {
-      const c = this.getCriticalPoint(dim === 0 ? [key, 0] : [0, key]);
-      return c[dim === 0 ? 0 : 1];
+      return this.getCriticalPoint([key, key])[axis];
     }
-    const values = given.map((p) => p[dim === 0 ? 0 : 1]);
+    const values = given.map((p) => p[axis]);
     const lo = Math.min(...values);
     const hi = Math.max(...values);
     return key < 0 ? lo : key === 0 ? (lo + hi) / 2 : hi;
   }
   /** The size along `dim`: 0 the width, 1 the height (Manim `length_over_dim`). */
   lengthOverDim(dim: number): number {
-    return dim === 0 ? this.width : this.height;
+    const size: [number, number] = [this.width, this.height];
+    return size[axisOf("lengthOverDim", dim)];
   }
   /** The mean of the points of the family (Manim `get_center_of_mass`). */
   getCenterOfMass(): Point {
@@ -1027,8 +1027,9 @@ export class Mobject {
   /** Moves along `dim` (0 x, 1 y) so that the critical point in `direction` has coordinate
    * `value` (Manim `set_coord`). */
   setCoord(value: number, dim: number, direction: Point = ORIGIN): this {
-    const d = value - this.getCoord(dim, direction);
-    return this.shift(dim === 0 ? [d, 0] : [0, d]);
+    const d: [number, number] = [0, 0];
+    d[axisOf("setCoord", dim)] = value - this.getCoord(dim, direction);
+    return this.shift(d);
   }
   /** Moves along x so that the critical point in `direction` has x `x` (Manim `set_x`). */
   setX(x: number, direction: Point = ORIGIN): this {
@@ -1139,10 +1140,9 @@ export class Mobject {
   }
   /** Stretches axis `dim` by `factor` about `point` (Manim `stretch_about_point`). */
   stretchAboutPoint(factor: number, dim: number, point: Point): this {
-    return this.applyPointsFunctionAboutPoint(
-      (ps) => ps.map(([x, y]) => (dim === 0 ? [x * factor, y] : [x, y * factor])),
-      { aboutPoint: point },
-    );
+    const k: [number, number] = [1, 1];
+    k[axisOf("stretchAboutPoint", dim)] = factor;
+    return this.applyPointsFunctionAboutPoint((ps) => ps.map(([x, y]) => [x * k[0], y * k[1]]), { aboutPoint: point });
   }
   /** Scales (or with `stretch`, stretches) so that the size along `dim` is `length` (Manim
    * `rescale_to_fit`). A mobject with no size there does not change. */
@@ -2738,16 +2738,6 @@ export function animationList(items: readonly Animations[]): Animation[] {
   return items.flatMap((v) => (v instanceof Animation ? [v] : animationList(v)));
 }
 
-function animationOf(label: string, v: Animation, at: string): AnimationHandle {
-  if (v[ANIMATION].used()) {
-    fault(
-      `${label}: ${at} was already played or put in another animation`,
-      "an Animation plays once: make a new one for each play",
-    );
-  }
-  return v[ANIMATION];
-}
-
 function isOptions(v: unknown): v is Record<string, unknown> {
   return (
     typeof v === "object" && v != null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
@@ -2761,21 +2751,9 @@ export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined | nul
   return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
 }
 
-/** The engine animations of rest arguments (arrays flatten), each checked. */
-export function animations(label: string, items: readonly Animations[]): AnimationHandle[] {
-  const out: AnimationHandle[] = [];
-  const walk = (v: Animations, at: string): void => {
-    if (v instanceof Animation) out.push(animationOf(label, v, at));
-    else
-      v.forEach((x, i) => {
-        walk(x, `${at}[${String(i)}]`);
-      });
-  };
-  items.forEach((v, i) => {
-    walk(v, `animations[${String(i)}]`);
-  });
-  return out;
-}
+/** The engine animations of rest arguments (arrays flatten). */
+export const animations = (items: readonly Animations[]): AnimationHandle[] =>
+  animationList(items).map((v) => v[ANIMATION]);
 
 /** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
 export const circleFrames = new WeakSet<object>();
@@ -3499,14 +3477,11 @@ export function VGroup(...items: Mobjects[]): Mobject {
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
 
+/** A list that starts with a number is a point. The engine refuses one that is not two finite numbers. */
+const isPoint = (v: Points): v is Point => typeof v[0] === "number";
+
 export function flatPoints(items: readonly Points[]): Point[] {
-  const out: Point[] = [];
-  const walk = (v: Points): void => {
-    if (isPoint(v)) out.push(v);
-    else for (const x of v) walk(x);
-  };
-  items.forEach(walk);
-  return out;
+  return items.flatMap((v) => (isPoint(v) ? [v] : flatPoints(v)));
 }
 
 /** An open polyline through `points`: the shapes of `m` use it. A chapter writes
@@ -4601,7 +4576,7 @@ export class Scene {
       if (o?.rateFunc != null) a.setRateFunc(o.rateFunc);
       if (o?.lagRatio != null) a.setLagRatio(o.lagRatio);
     }
-    const list = animations("s.play", items);
+    const list = animations(items);
     this.#raw.play(at, list, o?.runTime);
     this.#rules?.play(at);
   }

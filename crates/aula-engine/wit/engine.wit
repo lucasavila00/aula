@@ -237,7 +237,7 @@ interface engine {
     scale-about: func(scale-factor: f64, about-point: point) -> result<_, diagnostic>;
     /// The call of the author is `Mobject.scale`.
     scale-about-edge: func(scale-factor: f64, about-edge: point) -> result<_, diagnostic>;
-    stretch: func(factor: f64, dim: u32, about-edge: point) -> result<_, diagnostic>;
+    stretch: func(factor: f64, dim: f64, about-edge: point) -> result<_, diagnostic>;
     stretch-to-fit-height: func(height: f64, about-edge: point) -> result<_, diagnostic>;
     stretch-to-fit-width: func(width: f64, about-edge: point) -> result<_, diagnostic>;
     scale-to-fit-width: func(width: f64) -> result<_, diagnostic>;
@@ -249,7 +249,7 @@ interface engine {
     align-to: func(other: borrow<mobject-handle>, direction: point) -> result<_, diagnostic>;
     /// The call of the author is `Mobject.alignTo`.
     align-to-point: func(mobject-or-point: point, direction: point) -> result<_, diagnostic>;
-    replace: func(other: borrow<mobject-handle>, dim: u32, stretch: bool) -> result<_, diagnostic>;
+    replace: func(other: borrow<mobject-handle>, dim: f64, stretch: bool) -> result<_, diagnostic>;
     /// Places the children in a row; `buff` defaults to 0.25, `center` to true and
     /// `aligned-edge` to [0, 0] (Manim `arrange`).
     arrange: func(direction: point, buff: option<f64>, center: option<bool>, aligned-edge: option<point>) -> result<_, diagnostic>;
@@ -338,8 +338,6 @@ interface engine {
 
   /// One animation, played once.
   resource animation-handle {
-    /// True once it was played or put in another animation.
-    used: func() -> bool;
     set-rate-func: func(rate: rate) -> result<_, diagnostic>;
     /// The call of the author is `lagRatio`.
     set-lag-ratio: func(lag-ratio: f64) -> result<_, diagnostic>;
@@ -781,6 +779,9 @@ interface engine {
   /// -1 or 2.5: a `u32` changes them to another number.
   /// The call of the author is `{call}`.
   count: func(call: string, param: string, n: f64, least: u32) -> result<u32, diagnostic>;
+  /// The dimension `dim` of an author, the argument `param` of `call`: 0 (x) or 1 (y).
+  /// The call of the author is `{call}`.
+  axis: func(call: string, param: string, dim: f64) -> result<u32, diagnostic>;
   /// Refuses counts of `call` with a product over the limit. Each factor is the name of an
   /// argument and its count.
   product: func(call: string, factors: list<tuple<string, u32>>) -> result<_, diagnostic>;
@@ -821,7 +822,7 @@ interface engine {
   /// Manim `Circle.surround`: scales and places the circle `m` around `other`. `dim-to-match`
   /// defaults to 0, `stretch` to false and `buffer-factor` to 1.2.
   /// The call of the author is `Circle.surround`.
-  surround: func(m: borrow<mobject-handle>, mobject: borrow<mobject-handle>, dim-to-match: option<u32>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
+  surround: func(m: borrow<mobject-handle>, mobject: borrow<mobject-handle>, dim-to-match: option<f64>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
   /// Manim `Circle.point_at_angle`: the point of `m` at `angle` around its circle.
   /// The call of the author is `Circle.pointAtAngle`.
   point-at-angle: func(m: borrow<mobject-handle>, angle: f64) -> result<point, diagnostic>;
@@ -1075,9 +1076,9 @@ interface engine {
   fade-out-to: func(m: borrow<mobject-handle>, target-position: point) -> result<animation-handle, diagnostic>;
   /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape. `stretch` is true
   /// and `dim-to-match` 1 by default.
-  fade-transform: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation-handle, diagnostic>;
+  fade-transform: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<f64>) -> result<animation-handle, diagnostic>;
   /// `fade-transform` member by member, as one animation.
-  fade-transform-pieces: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation-handle, diagnostic>;
+  fade-transform-pieces: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<f64>) -> result<animation-handle, diagnostic>;
   create: func(m: borrow<mobject-handle>) -> animation-handle;
   /// `create` with the rate backwards. It removes `m` at the end.
   uncreate: func(m: borrow<mobject-handle>) -> animation-handle;

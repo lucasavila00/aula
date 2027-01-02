@@ -1890,7 +1890,6 @@ export class AnimationGroupAnimation extends Animation {
 }
 
 function groupOf(
-  label: string,
   items: readonly Animations[],
   o: (AnimationOptions & { group?: Mobject | null | undefined }) | null | undefined,
   make: (raws: AnimationHandle[]) => AnimationHandle,
@@ -1900,7 +1899,7 @@ function groupOf(
   const runTimes = list.map((a) => a.getRunTime());
   const { group, ...rest } = o ?? {};
   const members = list.map((a) => a.mobject).filter((x): x is Mobject => x != null);
-  const a = engineAnimation(AnimationGroupAnimation, make(animations(label, items)), undefined, rest, {
+  const a = engineAnimation(AnimationGroupAnimation, make(animations(items)), undefined, rest, {
     rate: linear,
     lagRatio,
   });
@@ -1917,14 +1916,14 @@ export type AnimationGroupOptions = AnimationOptions & { group?: Mobject | null 
  * group). */
 export function AnimationGroup(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  return groupOf("AnimationGroup", items, o, (raws) => engine().animationGroup(raws), 0);
+  return groupOf(items, o, (raws) => engine().animationGroup(raws), 0);
 }
 /** Starts each animation when the one before it is `lagRatio` (0.05) done (Manim `LaggedStart`). */
 export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
   const { lagRatio, ...rest } = o ?? {};
   const lag = lagRatio ?? 0.05;
-  const a = groupOf("LaggedStart", items, rest, (raws) => engine().laggedStart(raws, lagRatio), lag);
+  const a = groupOf(items, rest, (raws) => engine().laggedStart(raws, lagRatio), lag);
   a.lagRatio = lag;
   return a;
 }
@@ -1933,7 +1932,7 @@ export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): An
  * the progress that it has at that time. */
 export function Succession(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  return groupOf("Succession", items, o, (raws) => engine().succession(raws), 1);
+  return groupOf(items, o, (raws) => engine().succession(raws), 1);
 }
 /** `LaggedStart` of `animationClass(...argCreator(sub))` for each submobject of `mobject`
  * (Manim `LaggedStartMap`; 2 seconds). */
@@ -1992,7 +1991,7 @@ export interface LoopOptions {
  * such animations (`AnimationGroup`, `LaggedStart`, `Succession`, `Broadcast`).
  * Not in Manim. Use it where Manim has `cycle_animation` or an updater with `dt`. */
 export function Loop(animation: Animation, options: LoopOptions = {}): Mobject {
-  const [handle] = animations("Loop", [animation]);
+  const [handle] = animations([animation]);
   if (handle == null) return wrong("Loop", "the animation is missing", "give an animation: Loop(m.Rotating(wheel))");
   return wrap(engine().looped(handle, options.startAt ?? 0));
 }

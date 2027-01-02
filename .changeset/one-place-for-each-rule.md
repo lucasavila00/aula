@@ -13,3 +13,6 @@ Each of these things has one rule in aula, and it is the rule of Manim where Man
 | A vertex of `m.Graph` with a label | A dot that is smaller than `m.LabeledDot` | An `m.LabeledDot`, as in Manim |
 | `m.isClosed` of a list of points with a gap between 1e-8 and 1e-6 | Open | Closed, as for a mobject in Manim |
 | `getAnchors`, `getPointsDefiningBoundary` and `getBoundaryPoint` of an object with one point | No point, or `[0, 0]` | That point, as in Manim |
+| A third number in a point, for example `[1, 2, 3]` | aula ignored it | The error `bad-argument`: a point is two finite numbers |
+| A dimension that is not 0 (x) or 1 (y), for example in `stretch`, `getCoord`, `replace` or `m.FadeTransform` | The error `mobject-bad-dim` or `bad-argument`, or the value of y | The error `bad-argument`. The code `mobject-bad-dim` does not exist |
+| `s.play` with an animation that was already played | The error `api-error` | The error `animation-consumed` |

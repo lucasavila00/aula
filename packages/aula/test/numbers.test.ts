@@ -57,9 +57,21 @@ test("a number that is not finite is an error that names the call and the argume
       () => m.NumberLine({ xRange: [0, 3, 1], numbersToInclude: [1, NaN] }),
       "NumberLine: numbersToInclude[1] must be a finite number; got the number NaN",
     ],
+    [() => m.Square().stretch(2, -1), "Mobject.stretch: dim must be 0 (x) or 1 (y); got the number -1"],
+    [() => m.Square().getCoord(2), "Mobject.getCoord: dim must be 0 (x) or 1 (y); got the number 2"],
+    [() => m.Square().lengthOverDim(2), "Mobject.lengthOverDim: dim must be 0 (x) or 1 (y); got the number 2"],
     [
-      () => m.Square().stretch(2, -1),
-      "Mobject.stretch: dim must be a whole number from 0 to 4294967295; got the number -1",
+      () => m.Square().replace(m.Dot(), { dimToMatch: 2, stretch: true }),
+      "Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number 2",
+    ],
+    [
+      () => m.FadeTransform(m.Square(), m.Dot(), { dimToMatch: 2 }),
+      "FadeTransform: dimToMatch must be 0 (x) or 1 (y); got the number 2",
+    ],
+    [
+      // @ts-expect-error -- a point has two numbers
+      () => m.Polygon([0, 0], [1, 0], [0, 1, 0]),
+      "Polygon: vertices[2] must be a point [x, y] of two finite numbers; got [0, 1, 0]",
     ],
     [() => m.smooth(NaN), "a rate function: t must be a finite number; got the number NaN"],
     [() => m.ValueTracker(NaN), "ValueTracker: value must be a finite number; got the number NaN"],
@@ -114,4 +126,13 @@ test("a place where a function has no value is left out", async () => {
   // An infinite value has the colour of an end.
   const field = m.VectorField(() => [1, 1], { colorScheme: () => Infinity, colors: [m.RED, m.BLUE] });
   expect(field.posToColor([0, 0])).toBe(m.BLUE);
+});
+
+test("an animation that was already played is one error, in each place that reads it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const spin = m.FadeIn(m.Dot());
+  m.AnimationGroup(spin);
+  const consumed: unknown = expect.objectContaining({ code: "animation-consumed" });
+  expect(() => spin.getRunTime()).toThrow(expect.objectContaining({ diagnostic: consumed }));
+  expect(() => m.Loop(spin)).toThrow(expect.objectContaining({ diagnostic: consumed }));
 });

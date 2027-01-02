@@ -206,6 +206,15 @@ pub(crate) fn count(
     })
 }
 
+/// A dimension of an author, the argument `param` of `label`: aula draws in 2D.
+pub(crate) fn axis(label: &str, param: &str, dim: f64) -> Result<usize, Diagnostic> {
+    match dim {
+        0.0 => Ok(0),
+        1.0 => Ok(1),
+        _ => Err(wrong(label, param, "0 (x) or 1 (y)", format!("the number {}", js_number(dim)))),
+    }
+}
+
 /// The error of a range of `label`: `e` starts with the name of the argument.
 fn bad_range(label: &str, e: &str) -> Diagnostic {
     crate::convert::err_code(format!("{label}: {e}"), None, "bad-argument")
@@ -327,13 +336,16 @@ impl AnimationRes {
 }
 
 fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
-    a.0.borrow_mut().take().ok_or_else(|| {
-        crate::convert::err_code(
-            format!("{label}: {what} was already played or put in another animation"),
-            Some("an Animation plays once: make a new one for each play"),
-            "animation-consumed",
-        )
-    })
+    a.0.borrow_mut().take().ok_or_else(|| consumed(label, what))
+}
+
+/// The error of an animation that is no longer in its handle.
+fn consumed(label: &str, what: &str) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{label}: {what} was already played or put in another animation"),
+        Some("an Animation plays once: make a new one for each play"),
+        "animation-consumed",
+    )
 }
 
 /// The animations of a list, each taken.
@@ -442,9 +454,6 @@ fn with_rate(a: Anim, r: Rate) -> Anim {
 }
 
 impl GuestAnimationHandle for AnimationRes {
-    fn used(&self) -> bool {
-        self.0.borrow().is_none()
-    }
     fn set_rate_func(&self, r: Rate) -> Result<(), Diagnostic> {
         self.edit("rateFunc", |a| with_rate(a, r))
     }
@@ -502,13 +511,8 @@ impl GuestAnimationHandle for AnimationRes {
         self.drive("finish", |a, stage| a.0.finish(stage))
     }
     fn run_time(&self) -> Result<f64, Diagnostic> {
-        self.0.borrow().as_ref().map(Anim::length).ok_or_else(|| {
-            crate::convert::err_code(
-                "runTime: this animation was already played or put in another animation".into(),
-                Some("an Animation plays once: make a new one for each play"),
-                "animation-consumed",
-            )
-        })
+        let a = self.0.borrow();
+        a.as_ref().map(Anim::length).ok_or_else(|| consumed("runTime", "this animation"))
     }
 }
 
@@ -1064,6 +1068,9 @@ impl Guest for Component {
     fn count(call: String, param: String, n: f64, least: u32) -> Result<u32, Diagnostic> {
         Ok(count(&call, &param, n, least as usize)?.get() as u32)
     }
+    fn axis(call: String, param: String, dim: f64) -> Result<u32, Diagnostic> {
+        Ok(axis(&call, &param, dim)? as u32)
+    }
     fn product(call: String, factors: Vec<(String, u32)>) -> Result<(), Diagnostic> {
         let factors: Vec<(&str, usize)> =
             factors.iter().map(|(name, n)| (name.as_str(), *n as usize)).collect();
@@ -1323,25 +1330,18 @@ impl Guest for Component {
     fn surround(
         m: MobjectHandleBorrow<'_>,
         other: MobjectHandleBorrow<'_>,
-        dim: Option<u32>,
+        dim: Option<f64>,
         stretch: Option<bool>,
         buffer_factor: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let dim = dim.unwrap_or(0);
-        if dim > 1 {
-            return Err(crate::convert::err_code(
-                format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
-                None,
-                "mobject-bad-dim",
-            ));
-        }
+        let dim = axis("Circle.surround", "dimToMatch", dim.unwrap_or(0.0))?;
         let buffer_factor = buffer_factor.unwrap_or(1.2);
         let m = mobject::of(&m);
         let other = mobject::of(&other);
         aula_mobject::shapes::circle_surround(
             &m,
             &other,
-            dim as usize,
+            dim,
             stretch.unwrap_or(false),
             buffer_factor,
         );
@@ -2059,44 +2059,28 @@ impl Guest for Component {
         a: MobjectHandleBorrow<'_>,
         b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
-        dim: Option<u32>,
+        dim: Option<f64>,
     ) -> Result<AnimationHandle, Diagnostic> {
-        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
-        if dim > 1 {
-            return Err(wrong(
-                "FadeTransform",
-                "dimToMatch",
-                "0 (x) or 1 (y)",
-                format!("the number {dim}"),
-            ));
-        }
+        let dim = axis("FadeTransform", "dimToMatch", dim.unwrap_or(1.0))?;
         Ok(AnimationRes::handle(aula_mobject::motion::fade_transform(
             &mobject::of(&a),
             &mobject::of(&b),
-            stretch,
-            dim as usize,
+            stretch.unwrap_or(true),
+            dim,
         )))
     }
     fn fade_transform_pieces(
         a: MobjectHandleBorrow<'_>,
         b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
-        dim: Option<u32>,
+        dim: Option<f64>,
     ) -> Result<AnimationHandle, Diagnostic> {
-        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
-        if dim > 1 {
-            return Err(wrong(
-                "FadeTransformPieces",
-                "dimToMatch",
-                "0 (x) or 1 (y)",
-                format!("the number {dim}"),
-            ));
-        }
+        let dim = axis("FadeTransformPieces", "dimToMatch", dim.unwrap_or(1.0))?;
         Ok(AnimationRes::handle(aula_mobject::motion::fade_transform_pieces(
             &mobject::of(&a),
             &mobject::of(&b),
-            stretch,
-            dim as usize,
+            stretch.unwrap_or(true),
+            dim,
         )))
     }
     fn create(m: MobjectHandleBorrow<'_>) -> AnimationHandle {

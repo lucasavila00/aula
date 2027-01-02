@@ -2,6 +2,7 @@
 // number to a whole number when it asks for one (-1 is 4294967295, 2.5 is 2). The object then has a wrong place and
 // nothing says why. So a wrong number is an error here, in one place, before the call. The table comes from
 // engine.wit: scripts/number-arguments.ts.
+import { isPoint } from "./host.ts";
 
 /** The numbers in a value for the engine. */
 export type NumberShape =
@@ -53,9 +54,8 @@ const findNumber: Find = (value) =>
   Number.isFinite(value) ? undefined : { at: "", message: `must be a finite number; got ${given(value)}` };
 
 const findPoint: Find = (value) => {
-  const list = Array.isArray(value);
-  if (list && Number.isFinite(value[0]) && Number.isFinite(value[1])) return undefined;
-  const got = list ? `[${value.map(String).join(", ")}]` : given(value);
+  if (isPoint(value)) return undefined;
+  const got = Array.isArray(value) ? `[${value.map(String).join(", ")}]` : given(value);
   return { at: "", message: `must be a point [x, y] of two finite numbers; got ${got}` };
 };
 
