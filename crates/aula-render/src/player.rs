@@ -501,8 +501,6 @@ fn draw<'a>(
                 let blur =
                     if c[first] == op::FOCUS { f(first + 1) * scale(transform) } else { 0.0 };
                 effects.start(width, height, f64::from(scene.height()) * scale(transform), blur);
-                // The focus is before the light. A light with no focus goes directly on the picture.
-                let mut blurred = false;
                 while c.get(i) == Some(&op::AREA) {
                     let mut areas: Vec<Area> = Vec::new();
                     while c[i] == op::AREA {
@@ -521,21 +519,14 @@ fn draw<'a>(
                         let size = f(i + 1) * scale(transform);
                         effects.blur(pixels, size);
                         effects.mix(&What::Blur, effects.blur_share(size));
-                        blurred = true;
                         i += op::FOCUS_WORDS as usize;
                     } else {
                         let color = [1, 2, 3].map(|k| (f(i + k) * 255.0).round() as u8);
-                        if blurred {
-                            effects.mix(&What::Color(color), f(i + 4));
-                        } else {
-                            effects.light(pixels, color, f(i + 4));
-                        }
+                        effects.mix(&What::Color(color), f(i + 4));
                         i += op::LIGHT_WORDS as usize;
                     }
                 }
-                if blurred {
-                    effects.lay(pixels);
-                }
+                effects.lay(pixels);
             }
             op::CLEAR => {
                 let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));

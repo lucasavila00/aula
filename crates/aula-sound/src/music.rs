@@ -105,12 +105,12 @@
 //! - after the last word of a chapter, the level goes from the duck to `CARD_DUCK` in `CARD_RISE` seconds. It is there at
 //!   the end of the chapter. When the pause at the end is longer, the rise is still at its end;
 //! - the level stays at `CARD_DUCK` under the card, also when the card of a project is longer;
-//! - `DUCK_LEAD` seconds before the first word, it goes down to the duck, and it is there at the first word;
+//! - `DUCK_LEAD` seconds before the first word or clip, it goes down to the duck, and it is there when that starts;
 //! - the title has `CARD_DUCK` already, spoken or silent. When no hook comes after it, the level stays there to the card of
 //!   chapter 1;
-//! - two chapters are made apart, and their levels are the same where they meet. So each chapter takes the usual pauses for
-//!   its side of the other one: `CARD_RISE`, and the length of the card ([`ChapterPlace::silent_next`]);
-//! - the tail of a chapter follows the card of the next one, and goes down before its first word;
+//! - two chapters are made apart, and their levels are the same where they meet. So each chapter takes, for
+//!   its side of the other one, the usual pause `CARD_RISE` or the first word or clip of the next chapter ([`SilentCard`]);
+//! - the tail of a chapter follows the card of the next one, and goes down before its first word or clip;
 //! - at another speed, both ramps take as long in real time. At a fast speed they meet: the music rises less, and it is
 //!   low at the first word.
 //!
@@ -469,12 +469,12 @@ pub struct BedChapter {
     lights: Vec<Span>,
     /// Each cue with speech, in the order of their starts.
     voices: Vec<Voice>,
-    /// True when nobody speaks its card.
-    silent_card: bool,
+    /// Its card, when nobody speaks it.
+    silent_card: Option<SilentCard>,
     /// True when the chapter before has a paragraph ([`ChapterPlace::paragraph_before`]).
     paragraph_before: bool,
-    /// The sample of the next chapter where its first speech starts ([`ChapterPlace::silent_next`]).
-    silent_next: Option<u32>,
+    /// That of the next chapter ([`ChapterPlace::silent_next`]).
+    silent_next: Option<SilentCard>,
     /// The samples of `CARD_RISE` on the timeline of the chapter.
     card_rise: u32,
 }
@@ -489,8 +489,56 @@ pub struct ChapterPlace {
     /// Whether the chapter before has a paragraph. False for the first chapter, and for one after an intro that is only the
     /// title.
     pub paragraph_before: bool,
-    /// The sample of the next chapter where its first speech starts, when nobody speaks its card. None for the last chapter.
-    pub silent_next: Option<u32>,
+    /// The card of the next chapter, when nobody speaks it. None for the last chapter.
+    pub silent_next: Option<SilentCard>,
+}
+
+/// The card of a chapter that nobody speaks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+pub struct SilentCard {
+    /// The sample of the chapter where its first speech or its first clip starts: the music is down there. None when it has none.
+    pub sound: Option<u32>,
+}
+
+impl SilentCard {
+    /// That of a chapter. Each of `cues` is the pieces of its speech, and the first one is the card. Each of `clips` is the
+    /// first sample of a clip. None when somebody speaks the card.
+    fn of<'a>(
+        cues: impl IntoIterator<Item = &'a [Piece]>,
+        clips: impl IntoIterator<Item = u32>,
+    ) -> Option<SilentCard> {
+        let mut cues = cues.into_iter();
+        if !cues.next()?.is_empty() {
+            return None;
+        }
+        let spoken = cues.flatten().filter(|piece| piece.samples > 0).map(|piece| piece.at as u32);
+        Some(SilentCard { sound: spoken.chain(clips).min() })
+    }
+}
+
+impl ChapterPlace {
+    /// The place of each chapter of a video. Each of `chapters`, in order, has the pieces of the speech of its cues, and the first
+    /// sample of each of its clips.
+    pub fn of_all<'a, Cues, Clips>(
+        chapters: impl IntoIterator<Item = (Cues, Clips)>,
+    ) -> Vec<ChapterPlace>
+    where
+        Cues: IntoIterator<Item = &'a [Piece], IntoIter: Clone>,
+        Clips: IntoIterator<Item = u32>,
+    {
+        let chapter = |(cues, clips): (Cues, Clips)| {
+            let cues = cues.into_iter();
+            (cues.clone().nth(1).is_some(), SilentCard::of(cues, clips))
+        };
+        let chapters: Vec<_> = chapters.into_iter().map(chapter).collect();
+        let place = |index: usize| ChapterPlace {
+            index: index as u32,
+            count: chapters.len() as u32,
+            paragraph_before: index > 0 && chapters[index - 1].0,
+            silent_next: chapters.get(index + 1).and_then(|&(_, card)| card),
+        };
+        (0..chapters.len()).map(place).collect()
+    }
 }
 
 impl BedChapter {
@@ -504,7 +552,11 @@ impl BedChapter {
         clips: impl IntoIterator<Item = (u32, u32)>,
         lights: impl IntoIterator<Item = (u32, u32)>,
     ) -> BedChapter {
-        let (mut spans, mut voices, mut silent_card) = (Vec::new(), Vec::new(), false);
+        let (cues, clips): (Vec<_>, Vec<_>) =
+            (cues.into_iter().collect(), clips.into_iter().collect());
+        let silent_card =
+            SilentCard::of(cues.iter().map(|&(pieces, _)| pieces), clips.iter().map(|clip| clip.0));
+        let (mut spans, mut voices) = (Vec::new(), Vec::new());
         for (number, (pieces, levels)) in cues.into_iter().enumerate() {
             let kind = if number == 0 { SpanKind::Card } else { SpanKind::Speech };
             let spoken = pieces.iter().filter(|piece| piece.samples > 0);
@@ -514,10 +566,7 @@ impl BedChapter {
                 kind,
             }));
             // The music does not change for a cue that nobody speaks.
-            let Some(first) = pieces.first() else {
-                silent_card |= number == 0;
-                continue;
-            };
+            let Some(first) = pieces.first() else { continue };
             voices.push(Voice {
                 at: first.at as u32,
                 samples: pieces.iter().map(|piece| piece.samples).sum::<i64>() as u32,
@@ -552,6 +601,7 @@ impl BedChapter {
     /// speech, which is `1 / speed` as long.
     pub fn at_speed(&self, speed: f64) -> BedChapter {
         let scale = |n: u32| (f64::from(n) / speed).round() as u32;
+        let card = |SilentCard { sound }: SilentCard| SilentCard { sound: sound.map(scale) };
         let scaled = |spans: &[Span]| {
             let scaled = |s: &Span| Span { start: scale(s.start), end: scale(s.end), kind: s.kind };
             spans.iter().map(scaled).collect()
@@ -563,9 +613,9 @@ impl BedChapter {
             spans: scaled(&self.spans),
             lights: scaled(&self.lights),
             voices: self.voices.iter().map(|v| Voice { at: scale(v.at), ..*v }).collect(),
-            silent_card: self.silent_card,
+            silent_card: self.silent_card.map(card),
             paragraph_before: self.paragraph_before,
-            silent_next: self.silent_next.map(scale),
+            silent_next: self.silent_next.map(card),
             card_rise: scale(self.card_rise),
         }
     }
@@ -578,14 +628,14 @@ fn card_rise() -> u32 {
 
 /// The duck of a chapter at the silent cards on its two sides. The samples of each ramp are those of real time.
 struct SilentCards {
-    /// From the start of the chapter to its first speech, under its own card. Empty with no silent card.
+    /// From the start of the chapter to its first speech or clip, under its own card. Empty with no silent card.
     own: Range<i64>,
     /// From the end of its last speech to the end of its tail. Empty with no silent card after it.
     next: Range<i64>,
     /// The samples where the rise before each of the two starts. None when the level is that of a card before it too.
     rises: [Option<i64>; 2],
-    /// The samples of the first speech after each of the two. None when there is no speech.
-    words: [Option<i64>; 2],
+    /// The samples of the first speech or clip after each of the two. None when there is none.
+    sounds: [Option<i64>; 2],
     /// The samples of the rise and of the way down.
     ramps: [f64; 2],
 }
@@ -598,11 +648,12 @@ impl SilentCards {
         let quiet = i64::from(chapter.card_rise);
         // At a slow speed, the rise is at the end of the silence.
         let quiet = quiet.min(ramps[0]);
-        let first = chapter.spans.iter().map(|span| i64::from(span.start)).min();
         let last = chapter.spans.iter().max_by_key(|span| span.end);
         // A card with no speech after it goes to the card of the next chapter, or to the end.
         let rest = if chapter.silent_next.is_some() { length } else { total };
-        let own = if chapter.silent_card { 0..first.unwrap_or(rest) } else { 0..0 };
+        let sound = |card: Option<SilentCard>| card.and_then(|card| card.sound).map(i64::from);
+        let first = sound(chapter.silent_card);
+        let own = if chapter.silent_card.is_some() { 0..first.unwrap_or(rest) } else { 0..0 };
         // Under the title, the music has the level of a card already.
         let before = chapter.paragraph_before.then_some(-quiet);
         let end = last.map_or(length, |span| i64::from(span.end));
@@ -613,7 +664,7 @@ impl SilentCards {
             own,
             next,
             rises: [before, after],
-            words: [first, chapter.silent_next.map(|word| length + i64::from(word))],
+            sounds: [first, sound(chapter.silent_next).map(|sound| length + sound)],
             ramps: ramps.map(|samples| samples as f64),
         }
     }
@@ -625,7 +676,7 @@ impl SilentCards {
         let part = |from: i64, ramp: f64| smooth(((n - from) as f64 / ramp).clamp(0.0, 1.0));
         let [rise, fall] = self.ramps;
         let before = self.rises[side].map_or(0.0, |from| 1.0 - part(from, rise));
-        let after = self.words[side].map_or(0.0, |word| part(word - fall as i64, fall));
+        let after = self.sounds[side].map_or(0.0, |sound| part(sound - fall as i64, fall));
         Some(before.max(after))
     }
 }
@@ -1123,7 +1174,7 @@ mod tests {
     /// The chapter `index` of `count` of a video: 0 is the first (it fades in) and `count - 1`
     /// the last (it fades out, and has no tail).
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> BedChapter {
-        let (silent_card, silent_next, card_rise) = (false, None, card_rise());
+        let (silent_card, silent_next, card_rise) = (None, None, card_rise());
         BedChapter {
             length,
             index,
@@ -1326,15 +1377,20 @@ mod tests {
     /// Seconds from the start of a chapter with a silent card to its first speech.
     const CARD_TO_WORD: f64 = 2.35;
 
+    /// A silent card with its first sound at `seconds`.
+    fn silent_card(seconds: f64) -> SilentCard {
+        SilentCard { sound: Some(at(seconds)) }
+    }
+
     /// A video of the title, chapters 1 and 2 with a silent card, and the last chapter, with the usual pauses.
     fn video() -> [BedChapter; 4] {
         let silent = |index, length, end| BedChapter {
-            silent_card: true,
-            silent_next: (index < 3).then(|| at(CARD_TO_WORD)),
+            silent_card: Some(silent_card(CARD_TO_WORD)),
+            silent_next: (index < 3).then(|| silent_card(CARD_TO_WORD)),
             ..chapter(at(length), index, 4, vec![speech(CARD_TO_WORD, end)])
         };
         let title = BedChapter {
-            silent_next: Some(at(CARD_TO_WORD)),
+            silent_next: Some(silent_card(CARD_TO_WORD)),
             ..chapter(at(2.8), 0, 4, vec![card(0.0, 2.0)])
         };
         // The last paragraph of chapter 2 has a pause of its own.
@@ -1361,7 +1417,11 @@ mod tests {
         }
         assert!(close(duck(&one, 0.0), CARD_DUCK));
         // A card of 7 s keeps the level.
-        let long = BedChapter { spans: vec![speech(7.0, 9.0)], ..two };
+        let long = BedChapter {
+            spans: vec![speech(7.0, 9.0)],
+            silent_card: Some(silent_card(7.0)),
+            ..two
+        };
         assert!(close(duck(&long, 5.9), CARD_DUCK));
         assert!(close(duck(&long, 7.0), -11.0));
     }
@@ -1383,6 +1443,24 @@ mod tests {
                 assert!(close(duck_of(&bed, two, word), -11.0), "{place}: the first word");
             }
         }
+    }
+
+    #[test]
+    fn two_chapters_have_the_same_duck_where_they_meet_with_a_clip_before_the_first_word() {
+        let bed = flat(-11.0);
+        let levels = crate::loudness::levels(&[0.1; 24_000]);
+        let word = [Piece { from: 0, at: i64::from(at(10.0)), samples: i64::from(at(1.0)) }];
+        let (cues, clip) = ([&[][..], &word[..]], (at(1.0), at(4.0)));
+        let places = ChapterPlace::of_all([(cues, [clip.0]), (cues, [clip.0])]);
+        let [one, two] = [0, 1].map(|index| {
+            let cues = cues.map(|pieces| (pieces, levels));
+            BedChapter::new(at(16.0), places[index], cues, [clip], [])
+        });
+        for n in (0..at(TAIL)).step_by(480) {
+            let [tail, own] = [duck_of(&bed, &one, one.length + n), duck_of(&bed, &two, n)];
+            assert!((tail - own).abs() < 1e-2, "{n}: {tail} and {own}");
+        }
+        assert!(close(duck_of(&bed, &two, clip.0), -11.0), "the start of the clip");
     }
 
     #[test]
@@ -1409,14 +1487,14 @@ mod tests {
         let cues = |card| [card, &speech[..]].map(|pieces: &[Piece]| (pieces, levels));
         let silent = BedChapter::new(
             at(16.0),
-            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: Some(at(5.0)) },
+            ChapterPlace { index: 1, count: 3, paragraph_before: true, silent_next: None },
             cues(&[]),
             [],
             [],
         );
         let [span] = &silent.spans[..] else { panic!("{} spans", silent.spans.len()) };
         assert_eq!((span.start, span.end, span.kind), (at(5.0), at(6.0), SpanKind::Speech));
-        assert_eq!((silent.voices.len(), silent.silent_card), (1, true));
+        assert_eq!((silent.voices.len(), silent.silent_card), (1, Some(silent_card(5.0))));
     }
 
     #[test]

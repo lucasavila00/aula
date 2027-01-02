@@ -114,15 +114,6 @@ impl ScriptLine {
         self.sentences.iter().zip(ends).map(|(&start, end)| start..end)
     }
 
-    /// The sample, at `rate` samples a second, where the speech after this card starts in its chapter. None for a cue that is spoken: its
-    /// speech has the answer.
-    #[must_use]
-    pub fn silent_card(&self, rate: f64) -> Option<i64> {
-        let clock = Clock { rate, fps: aula_timing::FPS };
-        let after = clock.samples(self.pause) - clock.samples(LEAD_MARGIN);
-        (!self.spoken).then(|| self.silence(&clock) + after)
-    }
-
     /// The samples of the cue of this card, which nobody speaks.
     fn silence(&self, clock: &Clock) -> i64 {
         clock.samples(CARD_COMES_IN + self.read_seconds)

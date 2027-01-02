@@ -6,9 +6,8 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
+import { fileBytes } from "@beff/aula-voice/prepared";
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
-import { settled } from "aula-contract/either";
-import { FileError } from "aula-ui/crash";
 
 import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";
 import { pageData } from "./page-data.ts";
@@ -32,16 +31,8 @@ document.documentElement.lang = start.language;
 /** The place where the first video starts, from the URL that the page opened with. */
 const at = startOf(location.search);
 
-/** The file of the site at `url`: a file that does not load is a `FileError`. */
-const download = async (url: URL): Promise<Response> => {
-  const response = await settled(fetch(url));
-  if (response._tag === "Left") throw new FileError(url.href, response.left);
-  if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
-  return response.right;
-};
-
 const files = siteFiles(
-  async (url) => new Uint8Array(await (await download(new URL(url))).arrayBuffer()),
+  (url) => fileBytes(url, fetch),
   start,
   hosted == null ? new URL(pageData(document).list, root).href : null,
 );

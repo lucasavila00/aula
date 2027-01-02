@@ -7,6 +7,7 @@
 // list of the docs pages and its Next link. Every link between the pages is relative, so the
 // site works under `/aula/`.
 //
+// `<icon name="…" class="…"></icon>` in a fragment is an icon of aula-ui: this file writes its `<svg>`.
 // `<say>` in a fragment is a message to the agent: this file writes it as a blue box with a Copy button.
 //
 // The mark and the styles are not committed copies (#1533). Each form is derived here from its one
@@ -22,6 +23,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { iconHtml, ICONS, type IconName } from "aula-ui/icon-html";
 import { faviconLink, inlineMark } from "aula-ui/mark";
 import { PAGE_STYLE_MEDIA } from "aula-ui/page-tokens";
 import { stylesheet } from "aula-ui/stylesheet";
@@ -101,6 +103,16 @@ const messages = (html: string): string => {
   });
 };
 
+const isIcon = (name: string): name is IconName => Object.hasOwn(ICONS, name);
+
+/** The icons of a page: each `<icon name="…" class="…"></icon>`, in this exact form, becomes the icon of aula-ui with its name and
+ * its classes. Another form stays in the page, and test/build.test.ts finds it. */
+const icons = (html: string): string =>
+  html.replace(/<icon name="([^"]*)" class="([^"]*)"><\/icon>/g, (_, name: string, className: string) => {
+    if (!isIcon(name)) throw new Error(`aula-ui has no icon "${name}"`);
+    return iconHtml(name, className);
+  });
+
 /** A page in the shell. `path` is its folder in the site ("" for the root): each `{{root}}` of
  * the shell and of the fragment becomes the relative path back to the root, and each
  * `{{<picture>}}` the file name of the picture. */
@@ -119,7 +131,7 @@ function page(path: string, slots: { title: string; description: string; body: s
       if (value == null) throw new Error(`the page "${path}" has the unknown slot ${slot}`);
       return fill(value);
     });
-  return messages(fill(shell));
+  return icons(messages(fill(shell)));
 }
 
 const docs = DOCS.map((doc) => {

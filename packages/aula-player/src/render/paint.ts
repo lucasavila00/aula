@@ -628,22 +628,20 @@ export function paint<P extends PathLike, I>(
       while (words[first] === OP.AREA) first += OP_WORDS.AREA;
       const blur = words[first] === OP.FOCUS ? scale * (floats[first + 1] ?? 0) : 0;
       const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height, blur);
-      let blurred = false;
       while (words[i] === OP.AREA) {
         const areas = areasFrom(frame, i, scene, fit, tools);
         i += areas.length * OP_WORDS.AREA;
         const mask = softMask(effects, areas);
         if (words[i] === OP.FOCUS) {
           focus(effects, context.canvas, mask, scale * (floats[i + 1] ?? 0));
-          blurred = true;
           i += OP_WORDS.FOCUS;
         } else {
           const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
-          light(effects, context, mask, over, floats[i + 4] ?? 0, blurred);
+          light(effects, mask, over, floats[i + 4] ?? 0);
           i += OP_WORDS.LIGHT;
         }
       }
-      if (blurred) lay(effects, context);
+      lay(effects, context);
     } else if (op === OP.CLIP) {
       const at = words[i + 2] ?? 0;
       context.save();

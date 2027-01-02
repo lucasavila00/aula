@@ -3,6 +3,7 @@
 // slides. It keeps no sound (`partRequest`).
 
 import type { Capabilities } from "@beff/diy";
+import { fileBytes } from "@beff/aula-voice/prepared";
 import { fault, once, type RunStorageCapability, type SceneFile } from "aula-engine";
 import { settled } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
@@ -49,18 +50,6 @@ export async function readFile(
   if (done._tag === "Left" && signal?.aborted !== true) throw new FileError(url, done.left);
 }
 
-/** The bytes of the full file at `url`. */
-async function wholeFile(capabilities: Capabilities<HttpCapability>, url: string): Promise<ArrayBuffer> {
-  const read = async (): Promise<ArrayBuffer> => {
-    const answer = await capabilities.http(url);
-    if (!answer.ok) throw new Error(`HTTP ${String(answer.status)}`);
-    return answer.arrayBuffer();
-  };
-  const done = await settled(read());
-  if (done._tag === "Left") throw new FileError(url, done.left);
-  return done.right;
-}
-
 /** The scene in its file `bytes`: a scene is saved with gzip. */
 export async function unpacked(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -73,8 +62,7 @@ export async function readScene(
   folder: string,
   { scene, pictures }: SavedScene,
 ): Promise<SceneFile> {
-  const read = async (name: string): Promise<Uint8Array<ArrayBuffer>> =>
-    new Uint8Array(await wholeFile(capabilities, folder + name));
+  const read = (name: string): Promise<Uint8Array<ArrayBuffer>> => fileBytes(folder + name, capabilities.http);
   const [bytes, ...files] = await Promise.all([
     read(scene.name).then(unpacked),
     ...pictures.map(async ({ name }) => ({ name, bytes: await read(name) })),
@@ -95,7 +83,7 @@ export const getTimesMemoized = (
   name: string,
 ): Promise<TimesFile> =>
   once(capabilities, `times:${name}`, async () => {
-    const bytes = new Uint8Array(await wholeFile(capabilities, folder + name));
+    const bytes = await fileBytes(folder + name, capabilities.http);
     const read = readVideoTimes(new TextDecoder().decode(bytes));
     return "refused" in read ? fault(read.refused, "build the site again") : { times: read.value, bytes };
   });
