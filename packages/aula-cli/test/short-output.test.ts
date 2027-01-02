@@ -64,7 +64,7 @@ A bank in two columns (12.4 s, starts at 1.9 s)  two-columns/a-bank-in-two-colum
    36   10.4 s   say  the gap between them is equity.
    37   10.4 s   show the gold equity block pulses (25%)
 
-Pace: 123 words a minute (18 words in 8.8 s of narration)
+Pace: 124 words a minute (18 words in 8.7 s of narration)
   Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 21% (1.8 s)
   Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
@@ -73,7 +73,7 @@ Pace: 123 words a minute (18 words in 8.8 s of narration)
   Waits: 0 (0.0 s)
 
 ## Pace of the video
-Pace: 123 words a minute (18 words in 8.8 s of narration)
+Pace: 124 words a minute (18 words in 8.7 s of narration)
   Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 21% (1.8 s)
   Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
