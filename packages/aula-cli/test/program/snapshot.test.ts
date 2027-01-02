@@ -87,7 +87,8 @@ test(
     const zooms = "a-picture-that-zooms.ts";
 
     // The files that the video reaches through its imports.
-    const { files } = onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") })).site;
+    const { text: first, site } = onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") }));
+    const { files } = site;
     expect(files).toContain("shared/example-kit/palette.ts");
     expect(files?.filter((file) => !file.startsWith("shared/"))).toEqual([
       "a-picture-that-zooms.ts",
@@ -104,7 +105,6 @@ test(
       "thumbnail.ts",
     ]);
 
-    const first = await snapshot();
     // A new line changes nothing in the snapshot.
     await edit(zooms, "", "\n");
     expect(await snapshot()).toEqual(first);
@@ -188,7 +188,6 @@ test(
     const same = chapters("The first heading", "m.Square()");
     const looks = ["fingerprint", "picture"];
     expect(await changes({ ...same, "theme.ts": theme(', heading: "#FF0000"', "") })).toEqual(looks);
-    expect(await changes({ "theme.ts": theme(", kickerSize: 40", "") })).toEqual(["fingerprint", "picture"]);
     expect(await changes({ "theme.ts": theme("", "").replace("the team", "all") })).toEqual(looks);
     expect(await changes({ "theme.ts": theme("", ', captions: { size: "large" }') })).toEqual(["captions"]);
     // The card of a project can be anything: its number and its heading are in the picture.

@@ -4,7 +4,6 @@ import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
 import { fakeVoice, idleVoice } from "../fake-voice.ts";
-import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
 // The first play of a video, on the site of the fixtures: the page speaks with the real voice worker, with its weight file from the site.

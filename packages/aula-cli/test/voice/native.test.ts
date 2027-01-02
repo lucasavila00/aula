@@ -12,14 +12,10 @@ import { programSpeech, savedSentences, spokenList, writtenSpeech } from "../sup
 import { GATES, medianFrameSnr, wholeSnr } from "./distance.ts";
 import { logMelDifference } from "./mel.ts";
 
-const TEXTS = {
-  en: [
-    "One request, three layers.",
-    "Why does the move wait until the first word of its paragraph, and not start before?",
-  ],
-  "pt-BR": ["Por que a jogada espera a primeira palavra da sua frase?"],
-  es: ["¿Por qué espera la jugada a la primera palabra de su frase?"],
-} as const satisfies Record<NarrationLanguage, readonly string[]>;
+const TEXTS = [
+  "One request, three layers.",
+  "Why does the move wait until the first word of its paragraph, and not start before?",
+];
 
 /** Checks that `spoken`, the samples of a page, and `native`, the stored speech of the program, are the same speech. */
 function sameSpeech(name: string, spoken: Float32Array, native: Float32Array): void {
@@ -39,26 +35,24 @@ function sameSpeech(name: string, spoken: Float32Array, native: Float32Array): v
   expect(mel.p99).toBeLessThanOrEqual(GATES.logMelP99);
 }
 
-test.for(["en", "pt-BR", "es"] as const)(
-  "%s: the program speaks as a page does",
-  { tags: ["program"], timeout: 30_000 },
-  async (language) => {
-    const tested = await pageEngine();
-    const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain, ipa: [] }));
-    const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
-    const speak = await programSpeech(language, cues);
-    const saved = await savedSentences(language, TEXTS[language]);
-    const voice = await PreparedVoice.load((url) => tested.assets.wasm(url), await voiceWeights(language));
-    for (const [index, one] of saved.entries()) {
-      const sentence = sentences[index];
-      if (sentence == null) throw new Error("a saved sentence that the test did not write");
-      const native = await speak(sentence);
-      const spoken = voice.speak(spokenList(one, one.sound));
-      expect([spoken.length, native.samples.length]).toEqual([one.samples, one.samples]);
-      sameSpeech(language, spoken, native.samples);
-    }
-  },
-);
+// The next test has the other languages.
+test("the program speaks as a page does", { tags: ["program"], timeout: 30_000 }, async () => {
+  const language = "en";
+  const tested = await pageEngine();
+  const sentences = TEXTS.map((plain) => ({ words: plain.split(" "), plain, ipa: [] }));
+  const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
+  const speak = await programSpeech(language, cues);
+  const saved = await savedSentences(language, TEXTS);
+  const voice = await PreparedVoice.load((url) => tested.assets.wasm(url), await voiceWeights(language));
+  for (const [index, one] of saved.entries()) {
+    const sentence = sentences[index];
+    if (sentence == null) throw new Error("a saved sentence that the test did not write");
+    const native = await speak(sentence);
+    const spoken = voice.speak(spokenList(one, one.sound));
+    expect([spoken.length, native.samples.length]).toEqual([one.samples, one.samples]);
+    sameSpeech(language, spoken, native.samples);
+  }
+});
 
 /** A text of two sentences for each language, with the exact sounds of a word and a word of the lexicon. */
 const READINGS = {

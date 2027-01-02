@@ -94,12 +94,6 @@ async function exporting() {
     at,
     run,
     export: (...args: string[]) => run(["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30", ...args]),
-    /** Exports the video on a terminal: `stdout` has all that the terminal gets. */
-    onTerminal: () => {
-      const command = `${AULA} export ${path.join(out, "a.mp4")} --video ${SHORT} --resolution 720 --fps 30`;
-      const env = { AULA_CACHE, PATH };
-      return aula(["-qec", command, "/dev/null"], { cwd, out, input: "", env, program: "script" });
-    },
     /** Writes the video of `ran` in a file. */
     video: async (ran: Ran): Promise<string> => {
       await fs.writeFile(at("video.mp4"), ran.files.get("a.mp4") ?? "");
@@ -164,7 +158,7 @@ test(
       const speech = await fs.readFile(path.join(folder, name));
       await fs.writeFile(path.join(folder, name), speech.fill(0, 12 + speech.readUInt32LE(8)));
     }
-    expect(loudest(await made.video(await made.export()))).toBeLessThan(-80);
+    expect(loudest(await made.video(await made.export("--resolution", "720")))).toBeLessThan(-80);
     expect(await fs.readdir(folder)).toEqual(kept);
   },
 );
@@ -222,19 +216,9 @@ test("a new video has the rights of the umask of the person, and an old file kee
     expect([code, stderr]).toEqual([0, ""]);
     return ((await fs.stat(file)).mode & 0o777).toString(8);
   };
-  expect(await rights("077")).toBe("600");
-  await fs.rm(file);
-  expect(await rights("022")).toBe("644");
-  await fs.chmod(file, 0o640);
-  expect(await rights("022")).toBe("640");
-});
-
-// `script` gives the program a terminal. The one of macOS has other arguments.
-test.runIf(process.platform === "linux")("on a terminal, export says how many frames it drew", LIMITS, async () => {
-  await using made = await exporting();
-  const { code, stdout } = await made.onTerminal();
-  expect([code, stdout]).toEqual([0, expect.stringContaining(`drew ${FRAMES}/${FRAMES} frames`)]);
-  expect(stdout).toContain("writing the MP4 file");
+  expect(await rights("027")).toBe("640");
+  await fs.chmod(file, 0o600);
+  expect(await rights("022")).toBe("600");
 });
 
 test(

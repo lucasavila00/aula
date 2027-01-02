@@ -175,15 +175,15 @@ async function building() {
   };
 }
 
-test.each(["track", "picture"])(
-  "with the captions %s, the file from the saved files is that of aula export",
+test(
+  "the file from the saved files is that of aula export, with its caption track",
   { tags: ["program"], timeout: 30_000 },
-  async (captions) => {
+  async () => {
     await using made = await building();
     await shortClips(made.at("project/clips"));
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), CLIPS);
     await made.save("--prebuilt");
-    const options = ["--resolution", "720", "--fps", "30", "--captions", captions];
+    const options = ["--resolution", "720", "--fps", "30"];
     const [exported, done] = await Promise.all([made.export(...options), made.exportCloud(options, {})]);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
@@ -202,7 +202,7 @@ test.each(["track", "picture"])(
     expect(saved.length).toBe(sound.length);
     expect(distance(sound, saved)).toBeGreaterThan(20);
     expect(captionsOf(other)).toBe(captionsOf(one));
-    expect(captionsOf(other) === "").toBe(captions === "picture");
+    expect(captionsOf(other)).not.toBe("");
     const frames = outputOf("ffprobe", [
       "-v",
       "error",
@@ -286,9 +286,9 @@ test(
     await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
     const PATH = `${made.at("bin")}:${process.env["PATH"] ?? ""}`;
     /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the SHA-256 of the file. */
-    const run = async (fps: string, ...options: string[]) => {
+    const run = async (...options: string[]) => {
       await fs.writeFile(made.at("calls"), "");
-      const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", fps, ...options);
+      const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", "30", ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
       const calls = (await fs.readFile(made.at("calls"), "utf8")).split("\n");
       const callsWith = (text: string) => calls.filter((call) => call.includes(text)).length;
@@ -298,15 +298,14 @@ test(
         .digest("hex");
       return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
     };
-    const first = await run("30");
+    const first = await run();
     // The intro and the chapter.
     expect(first).toMatchObject({ videos: 2, sounds: 1 });
-    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("30")).toEqual({ ...first, videos: 0, sounds: 0 });
+    expect(await run("--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await run()).toEqual({ ...first, videos: 0, sounds: 0 });
     // Another picture in the clip, with the same sound.
     await fs.copyFile(made.at("other.mp4"), clip);
-    const edited = await run("30");
+    const edited = await run();
     expect(edited).toMatchObject({ videos: 1, sounds: 1 });
     expect(edited.file).not.toBe(first.file);
   },

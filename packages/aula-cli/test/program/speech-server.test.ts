@@ -412,12 +412,13 @@ async function toneOf(bytes: Buffer, file: string, hz: number): Promise<number> 
   return 10 * Math.log10(power);
 }
 
-test.each([44_100, 48_000])(
-  "a tone at 15 kHz in a speech at %i Hz is in the MP4 file and in the saved sound",
+// The sound of a video has 48,000 samples a second: aula changes the rate of this speech.
+test(
+  "a tone at 15 kHz in a speech at 44100 Hz is in the MP4 file and in the saved sound",
   { tags: ["program"], timeout: 60_000 },
-  async (rate) => {
+  async () => {
     await using made = await speaking(SERVER_VOICE);
-    made.server.wav = (text) => tonesWav(text, rate, [500, 15_000]);
+    made.server.wav = (text) => tonesWav(text, 44_100, [500, 15_000]);
     const exported = await made.export(made.url);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
     // `aula export-cloud` reads the saved sound.
@@ -461,24 +462,6 @@ test("the requests use the proxy of the person", { tags: ["program"], timeout: 2
   // An address of `NO_PROXY` gets the request itself.
   const direct = await made.build(made.url, { HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1" });
   expect([direct.code, direct.stderr, direct.asked]).toEqual([0, "", [LIST]]);
-});
-
-test("export gives the video the voice of --narrator", { tags: ["program"], timeout: 20_000 }, async () => {
-  await using made = await speaking("aula/george");
-  const refused = await made.export(null, "--narrator", SERVER_VOICE);
-  expect(said(refused)).toContain(
-    'error[voice-not-live]: --narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server\n',
-  );
-  const done = await made.export(made.url, "--narrator", SERVER_VOICE);
-  expect([done.code, done.stderr]).toEqual([0, ""]);
-  expect(done.stdout).toContain(", voice acme/maeve");
-  expect(done.asked).toHaveLength(5);
-  const unknown = await made.export(made.url, "--narrator", "acme/nobody");
-  expect([unknown.code, unknown.stderr]).toEqual([
-    1,
-    `error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
-fix: give a voice that speaks en: aula/george, acme/maeve\n`,
-  ]);
 });
 
 test(

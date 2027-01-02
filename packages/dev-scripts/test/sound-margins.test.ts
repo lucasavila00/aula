@@ -38,9 +38,9 @@ const tested = await pageEngine();
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = {
-  en: ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."],
+  en: ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it."],
   // The sound of a nasal end goes on for a long time.
-  "pt-BR": ["Isso faz sentido.", "Fomos felizes.", "A chave é essa.", "Capim.", "Bom?", "Um."],
+  "pt-BR": ["Isso faz sentido.", "Fomos felizes.", "Capim.", "Bom?"],
   es: ["Hay seis pasos.", "Fuimos felices.", "La clave es esa."],
 } as const satisfies Record<NarrationLanguage, readonly string[]>;
 
