@@ -287,7 +287,7 @@ fn each_way_to_import_a_type_checks_its_file() {
 /// its warning, or `""`. The one warning is that of aula, and not one of
 /// TypeScript. A fix prints only with the first error that has it.
 const NOT_RUN: &[(&str, &str)] = &[
-    ("import type { A1 } from \"./a\"", ""),
+    ("import type { A1 } from \"./a.ts\"", ""),
     ("import type { A2 } from \"./types.d.ts\"", ""),
     ("import type A3 from \"./data.json\"", ""),
     ("export type A4 = import(\"./a.ts\").A1", ""),

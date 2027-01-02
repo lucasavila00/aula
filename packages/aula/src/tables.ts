@@ -54,13 +54,13 @@ function addBackground(mob: Mobject, color: Color): void {
 export interface GridConfig {
   /** The edge or corner of each cell that its entry goes to (default the center). */
   cellAlignment?: Point | null | undefined;
-  /** One letter for each row: `"u"` (up), `"c"` (center) or `"d"` (down). */
+  /** One letter for each row, with the row of `colLabels`: `"u"` (up), `"c"` (center) or `"d"` (down). */
   rowAlignments?: string | null | undefined;
-  /** One letter for each column: `"l"` (left), `"c"` (center) or `"r"` (right). */
+  /** One letter for each column, with the column of `rowLabels`: `"l"` (left), `"c"` (center) or `"r"` (right). */
   colAlignments?: string | null | undefined;
-  /** The height of each row; undefined gives the tallest entry. */
+  /** The height of each row, with the row of `colLabels`; undefined gives the tallest entry. */
   rowHeights?: readonly (number | undefined | null)[] | null | undefined;
-  /** The width of each column; undefined gives the widest entry. */
+  /** The width of each column, with the column of `rowLabels`; undefined gives the widest entry. */
   colWidths?: readonly (number | undefined | null)[] | null | undefined;
 }
 

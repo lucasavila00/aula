@@ -61,7 +61,7 @@ const picture = m.Image(photo, { height: 3 });
 
 - PNG, JPEG and WebP: the file. GIF: the first frame. SVG: one picture, not a group of shapes, so `m.Create` does not draw its paths.
 - Maximum 10 MB and 36 million pixels.
-- aula refuses a picture that depends on the viewer: an animated WebP, a JPEG with an EXIF orientation, a CMYK or 12-bit JPEG, an SVG with script, animation, `<foreignObject>`, text, `<image>` or a link to another file. Turn SVG text into paths.
+- aula refuses a picture that depends on the viewer: an animated PNG or WebP, a JPEG with an EXIF orientation, a CMYK or 12-bit JPEG, an SVG with script, animation, `<foreignObject>`, text, `<image>` or a link to another file. Turn SVG text into paths.
 - A raster picture shown larger than its pixels is soft.
 - A picture that shows more pixels on screen (at 1920×1080, with the zoom of the ambient motion) than `picture-too-large` allows is a warning (`picture-too-large`, [Editorial rules](./kits.md#editorial-rules)). Show it smaller.
 

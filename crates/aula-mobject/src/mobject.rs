@@ -1454,13 +1454,13 @@ impl Mob {
             ));
         }
         let [buff_x, buff_y] = o.buff;
-        let row_align: Vec<P> =
-            grid_alignments(o.row_alignments.as_deref(), r, "row", o.cell_alignment, true)?
-                .into_iter()
-                .rev()
-                .collect();
+        let row_align: Vec<P> = GRID_ROWS
+            .alignments(o.row_alignments.as_deref(), r, [o.cell_alignment[0], 0.0])?
+            .into_iter()
+            .rev()
+            .collect();
         let col_align =
-            grid_alignments(o.col_alignments.as_deref(), c, "col", o.cell_alignment, false)?;
+            GRID_COLUMNS.alignments(o.col_alignments.as_deref(), c, [0.0, o.cell_alignment[1]])?;
         let flow = o.flow_order.as_str();
         if !matches!(flow, "rd" | "dr" | "ld" | "dl" | "ru" | "ur" | "lu" | "ul") {
             return Err(format!("flowOrder must be rd, dr, ld, dl, ru, ur, lu or ul; got {flow}"));
@@ -1663,38 +1663,59 @@ impl Mob {
     }
 }
 
-/// The rows of `arrange_in_grid`: each cell's alignment from a character or `cell_alignment`.
-fn grid_alignments(
-    a: Option<&str>,
-    n: usize,
-    name: &str,
-    cell_alignment: P,
-    row: bool,
-) -> Result<Vec<P>, String> {
-    let keep = if row { RIGHT } else { UP };
-    let Some(a) = a else {
-        let default = [cell_alignment[0] * keep[0], cell_alignment[1] * keep[1]];
-        return Ok(vec![default; n]);
-    };
-    let chars: Vec<char> = a.chars().collect();
-    if chars.len() != n {
-        return Err(format!("{name}Alignments has {} characters for {n} {name}s", chars.len()));
-    }
-    chars
-        .into_iter()
-        .map(|ch| match (row, ch) {
-            (true, 'u') => Ok(UP),
-            (false, 'l') => Ok(LEFT),
-            (_, 'c') => Ok(ORIGIN),
-            (true, 'd') => Ok(DOWN),
-            (false, 'r') => Ok(RIGHT),
-            _ => Err(format!("{name}Alignments has an unknown character {:?}", ch.to_string())),
-        })
-        .collect()
+/// The lines of a grid that `rowAlignments` or `colAlignments` aligns, one letter for each line.
+pub(crate) struct GridLines {
+    option: &'static str,
+    line: &'static str,
+    /// Each letter, its name and the direction that it gives.
+    letters: [(char, &'static str, P); 3],
 }
 
-/// The sizes of each row or column of `arrange_in_grid`: given, or measured.
-fn grid_sizes(
+/// The rows of a grid.
+pub(crate) const GRID_ROWS: GridLines = GridLines {
+    option: "rowAlignments",
+    line: "row",
+    letters: [('u', "up", UP), ('c', "centre", ORIGIN), ('d', "down", DOWN)],
+};
+
+/// The columns of a grid.
+pub(crate) const GRID_COLUMNS: GridLines = GridLines {
+    option: "colAlignments",
+    line: "column",
+    letters: [('l', "left", LEFT), ('c', "centre", ORIGIN), ('r', "right", RIGHT)],
+};
+
+impl GridLines {
+    /// The direction of each of the `n` lines from the letters that the author gave, or `default` for each one with no letters.
+    pub(crate) fn alignments(
+        &self,
+        given: Option<&str>,
+        n: usize,
+        default: P,
+    ) -> Result<Vec<P>, String> {
+        let Some(given) = given else { return Ok(vec![default; n]) };
+        let GridLines { option, line, letters } = self;
+        let choices = letters.map(|(letter, name, _)| format!("\"{letter}\" ({name})"));
+        let of = |ch: char| {
+            let found = letters.iter().find(|(letter, _, _)| *letter == ch);
+            found.map(|&(_, _, direction)| direction).ok_or_else(|| {
+                format!("{option} has \"{ch}\": the letter of a {line} is {}", choices.join(", "))
+            })
+        };
+        let all = given.chars().map(of).collect::<Result<Vec<P>, String>>()?;
+        if all.len() != n {
+            return Err(format!(
+                "{option} must have one letter for each {line}: {}. The number of letters is {}, and the number of {line}s is {n}",
+                choices.join(", "),
+                all.len()
+            ));
+        }
+        Ok(all)
+    }
+}
+
+/// The sizes of each row or column of a grid: given, or measured.
+pub(crate) fn grid_sizes(
     given: Option<&[Option<f64>]>,
     n: usize,
     measured: &[f64],

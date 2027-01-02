@@ -100,7 +100,7 @@ fn picture_of(bytes: &[u8]) -> (&'static str, u64, u64) {
 }
 
 #[test]
-fn a_png_with_animation_chunks_loses_them() {
+fn an_animated_png() {
     let png = example("photo.png");
     let ihdr_end = 8 + 8 + 13 + 4;
     let chunk = |kind: &str, data: &[u8]| {
@@ -116,7 +116,7 @@ fn a_png_with_animation_chunks_loses_them() {
     animated.extend_from_slice(&png[ihdr_end..png.len() - 12]);
     animated.extend(chunk("fdAT", &[0; 8]));
     animated.extend_from_slice(&png[png.len() - 12..]);
-    assert_eq!(picture(&animated).bytes.as_ref(), png.as_slice());
+    assert_eq!(problem(&animated), "is an animated PNG: aula draws one still, so save a still PNG");
 }
 
 #[test]

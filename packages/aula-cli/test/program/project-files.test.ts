@@ -134,6 +134,14 @@ export const used = photo;
       exit 1
       "
     `);
+    await written.write({ "aula.json": aulaJson(ONE, { theme: "look" }), "look/index.ts": NO_THEME });
+    expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
+      "aula.json
+        1:26 error[bad-module]: theme: "look" is a folder, and this path names a file
+             fix: write "look/index.ts"
+      exit 1
+      "
+    `);
   },
 );
 

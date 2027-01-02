@@ -2001,9 +2001,11 @@ export function Loop(animation: Animation, options: LoopOptions = {}): Mobject {
 
 /** The options of TransformMatchingTex and TransformMatchingShapes (Manim's keyword arguments). */
 export type TransformMatchingOptions = TransformOptions & {
-  /** The parts with no match morph into each other, as one group, instead of fading. */
+  /** The parts with no match morph into each other, as one group, instead of fading. When only one of the two objects has
+   * such parts, they shrink to the centre of the picture (`ORIGIN`), or grow from it. */
   transformMismatches?: boolean | null | undefined;
-  /** The parts with no match `FadeTransformPieces` into each other. */
+  /** The parts with no match `FadeTransformPieces` into each other. The two objects must have such parts: when only one
+   * has them, it is an error. Delete the option: the parts then fade. */
   fadeTransformMismatches?: boolean | null | undefined;
   /** A source key and a target key whose parts `FadeTransformPieces` into each other. */
   keyMap?: Readonly<Record<string, string>> | null | undefined;

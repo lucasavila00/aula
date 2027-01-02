@@ -49,7 +49,6 @@ export type LayoutName =
   | "circular"
   | "kamada_kawai"
   | "partite"
-  | "planar"
   | "random"
   | "shell"
   | "spectral"
@@ -161,7 +160,7 @@ const LAYOUTS: Readonly<Record<string, GraphLayout>> = {
   spiral: "spiral",
   spring: "spring",
   tree: "tree",
-};
+} satisfies Record<LayoutName, GraphLayout>;
 
 /** The position of each vertex, by its name, in `layout` (Manim `_determine_graph_layout`). The engine
  * computes the named layouts. */
@@ -174,7 +173,11 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOpti
   if (typeof layout !== "string") return positionsOf(vs, layout);
   const name =
     LAYOUTS[layout] ??
-    wrong("Graph", `the "${layout}" layout is not available`, "use another layout or give the positions");
+    wrong(
+      "Graph",
+      `the "${layout}" layout is not available`,
+      `write one of ${Object.keys(LAYOUTS).join(", ")}, or give the position of each vertex`,
+    );
   const index = new Map(vs.map((v, i) => [v, i]));
   const indexOf = (field: string, v: Vertex): number =>
     index.get(v) ?? wrong("Graph", `${field} has ${JSON.stringify(v)}, which is not a vertex of the graph`);

@@ -2266,7 +2266,7 @@ mod tests {
             let (first, back) = (text("abode dog"), text("abode dog"));
             c.add(&first);
             play(c, transform(&first, &text("climb kit")), 2.0);
-            play(c, transform_matching_shapes(&first, &back, &[], Mismatches::Fade), 2.0);
+            play(c, transform_matching_shapes(&first, &back, &[], Mismatches::Fade).unwrap(), 2.0);
         });
         assert_same_frames(&mut lines, &mut kept);
         let (few, many) = (lines.bytes.len(), kept.bytes.len());

@@ -221,9 +221,6 @@ fn is_origin(text: &str) -> bool {
 
 /// The number `value` of `option`, which takes only its choices.
 fn number(option: &OptionRow, value: &str) -> Result<u32, String> {
-    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(format!("{value} is not a number"));
-    }
     let known = option.choices.contains(&value).then(|| value.parse().ok()).flatten();
     known.ok_or_else(|| not_a_choice(option, value))
 }

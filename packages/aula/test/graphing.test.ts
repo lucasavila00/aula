@@ -555,6 +555,14 @@ test("a name in the options of a graph is one of its vertices or edges, and each
       () => m.Graph(names, edges, { layout: "partite", partitions: [["a", "z"]] }),
       'Graph: partitions has "z", which is not a vertex of the graph',
     ],
+    [
+      // @ts-expect-error: not a name of LayoutName
+      () => m.Graph(names, edges, { layout: "spring_layout" }),
+      expect.objectContaining({
+        message: 'Graph: the "spring_layout" layout is not available',
+        hint: "write one of circular, kamada_kawai, partite, random, shell, spectral, spiral, spring, tree, or give the position of each vertex",
+      }),
+    ],
     [() => m.Graph(names, [["a", "z"]]), 'Graph: the edge ["a","z"] has "z", which is not one of its vertices'],
     [
       () => m.Graph(names, edges, { labels: { z: m.Text("z") } }),

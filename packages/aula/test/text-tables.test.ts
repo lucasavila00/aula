@@ -259,6 +259,26 @@ test("Table: grid, labels, lines, cells and create", async () => {
   );
 });
 
+test("a letter that is not an alignment, and too few letters or sizes, are an error of a grid and of a table", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const grid = (options: m.GridOptions) => () => m.VGroup(m.Square(), m.Circle()).arrangeInGrid(options);
+  const table = (arrangeInGridConfig: m.GridConfig) => () =>
+    m.Table([["a", "b"]], { colLabels: [m.Text("x"), m.Text("y")], arrangeInGridConfig });
+  const row = '"u" (up), "c" (centre), "d" (down)';
+  const column = '"l" (left), "c" (centre), "r" (right)';
+  const wrongRow = `rowAlignments has "t": the letter of a row is ${row}`;
+  const wrongColumn = `colAlignments has "u": the letter of a column is ${column}`;
+  expect(grid({ rowAlignments: "t" })).toThrow(wrongRow);
+  expect(grid({ colAlignments: "lu" })).toThrow(wrongColumn);
+  expect(table({ rowAlignments: "ut" })).toThrow(wrongRow);
+  expect(table({ colAlignments: "lu" })).toThrow(wrongColumn);
+  const few = `rowAlignments must have one letter for each row: ${row}. The number of letters is 1, and the number of rows is 2`;
+  expect(grid({ rows: 2, rowAlignments: "u" })).toThrow(few);
+  expect(table({ rowAlignments: "u" })).toThrow(few);
+  expect(table({ rowHeights: [1] })).toThrow("rowHeights has 1 values for 2");
+  expect(table({ rowAlignments: "ud", colAlignments: "lr", rowHeights: [1, 1] })).not.toThrow();
+});
+
 test("Matrix, its brackets, rows and columns, and the matrix helpers", async () => {
   await using _run = await videoRun(await pageEngine());
   const matrix = m

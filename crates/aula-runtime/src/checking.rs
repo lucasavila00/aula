@@ -584,7 +584,7 @@ impl Checking {
             types: self.types().await?,
             videos,
             playlist,
-            warnings_are_errors: declared.json.warnings_are_errors,
+            warnings_are_errors: declared.json.warnings_are_errors(),
         });
         let site = matches!(command, CommandName::Build | CommandName::BuildCloud);
         let end = if json { report.check_json() } else { report.check(!site) };

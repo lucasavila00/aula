@@ -102,7 +102,7 @@ impl DeclaredProject {
         let videos = self.videos.iter().filter(|video| local_ids.contains(&video.local_id));
         RunProject {
             language: self.json.language,
-            warnings_are_errors: self.json.warnings_are_errors,
+            warnings_are_errors: self.json.warnings_are_errors(),
             theme: self.theme.clone(),
             videos: videos.cloned().collect(),
         }

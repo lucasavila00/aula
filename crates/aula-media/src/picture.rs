@@ -1,8 +1,7 @@
 //! The pictures of a scene (`m.Image`). A picture is one still, so the file that the engine
-//! draws has what every viewer shows the same way: a GIF is cut after its first frame and a PNG
-//! loses its animation chunks; an animated WebP, a JPEG with an EXIF rotation, and an SVG whose
-//! picture depends on the viewer (scripts, animation, text, other files) are refused, with the
-//! fix.
+//! draws has what every viewer shows the same way: a GIF is cut after its first frame; an
+//! animated PNG or WebP, a JPEG with an EXIF rotation, and an SVG whose picture depends on the
+//! viewer (scripts, animation, text, other files) are refused, with the fix.
 
 use std::borrow::Cow;
 
@@ -75,19 +74,15 @@ fn probe_png(b: &[u8]) -> Found<'_> {
     if b.len() < 33 || !has_at(b, 12, b"IHDR") {
         return Err("is not a complete PNG file".into());
     }
-    let mut kept: Vec<&[u8]> = vec![];
     let mut at = 8;
     let mut ended = false;
-    let mut animated = false;
     while let Some(rest) = b.get(at..).filter(|rest| rest.len() >= 12) {
         // The length of its data, its kind, its data and a check sum.
         let size = (be32(rest, 0)? as usize).saturating_add(12);
         let Some(chunk) = rest.get(..size) else { break };
         let kind = &chunk[4..8];
         if matches!(kind, b"acTL" | b"fcTL" | b"fdAT") {
-            animated = true;
-        } else {
-            kept.push(chunk);
+            return Err("is an animated PNG: aula draws one still, so save a still PNG".into());
         }
         at += size;
         if kind == b"IEND" {
@@ -98,20 +93,11 @@ fn probe_png(b: &[u8]) -> Found<'_> {
     if !ended {
         return Err("is cut short: it is not a complete PNG file".into());
     }
-    let bytes = if animated {
-        let mut out = b[..8].to_vec();
-        for part in kept {
-            out.extend_from_slice(part);
-        }
-        Cow::Owned(out)
-    } else {
-        Cow::Borrowed(b)
-    };
     Ok(DrawablePicture {
         mime: "image/png",
         width: be32(b, 16)?.into(),
         height: be32(b, 20)?.into(),
-        bytes,
+        bytes: Cow::Borrowed(b),
     })
 }
 

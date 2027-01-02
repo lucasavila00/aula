@@ -248,9 +248,15 @@ impl Graph {
     pub fn listed(&self, path: &str) -> Result<FileId, Diagnostic> {
         let at = self.path_of(path);
         let inside = |at: &Path| at.starts_with(&self.folder);
-        if inside(&at) && self.files.kind(&at) != Some(FileKind::File) {
-            return Err(Diagnostic::error(format!("{path:?} does not exist"))
-                .hint("create the module, or correct the path"));
+        if inside(&at) {
+            match self.files.kind(&at) {
+                Some(FileKind::File) => {}
+                Some(FileKind::Folder) => return Err(self.names_folder(path, "this path", &at)),
+                _ => {
+                    return Err(Diagnostic::error(format!("{path:?} does not exist"))
+                        .hint("create the module, or correct the path"));
+                }
+            }
         }
         match self.files.real(&at) {
             Ok(real) if inside(&at) && self.is_own(&real) => {
@@ -413,9 +419,7 @@ impl Graph {
             if !path.starts_with(&self.folder) {
                 return Err(outside_file(specifier));
             }
-            let with_end = next_to(&format!("{specifier}.ts"));
-            let at = [&path, &with_end].into_iter().find(|at| self.is_file(at));
-            let real = at.and_then(|at| self.files.real(at).ok());
+            let real = if self.is_file(&path) { self.files.real(&path).ok() } else { None };
             real.ok_or_else(|| self.missing(specifier, &path))?
         } else {
             self.packages.find(from, package, specifier).map_err(|problem| {
@@ -469,14 +473,7 @@ impl Graph {
     /// when there is one.
     fn missing(&self, specifier: &str, path: &Path) -> Diagnostic {
         if self.files.kind(path) == Some(FileKind::Folder) {
-            let folder = specifier.trim_end_matches('/');
-            let fix = if self.is_file(&path.join("index.ts")) {
-                format!("write \"{folder}/index.ts\"")
-            } else {
-                "write the path of a file in it".to_owned()
-            };
-            let what = format!("{specifier:?} is a folder, and an import names a file");
-            return Diagnostic::error(what).code("import-missing").hint(fix);
+            return self.names_folder(specifier, "an import", path).code("import-missing");
         }
         let from_folder = path.strip_prefix(&self.folder).unwrap_or(path);
         let problem = missing_file(specifier, &from_folder.to_string_lossy());
@@ -489,8 +486,19 @@ impl Graph {
         }
     }
 
+    /// The error of `written`, the path of the folder `at`, where `what` names a file.
+    fn names_folder(&self, written: &str, what: &str, at: &Path) -> Diagnostic {
+        let index = format!("\"{}/index.ts\"", written.trim_end_matches('/'));
+        let fix = if self.is_file(&at.join("index.ts")) {
+            format!("write {index}")
+        } else {
+            format!("write the path of a file in it, such as {index}")
+        };
+        Diagnostic::error(format!("{written:?} is a folder, and {what} names a file")).hint(fix)
+    }
+
     /// The name of the file next to `path` that differs only in its letter case, in its extension, or in a text such as
-    /// `?raw` at its end. The extension stays one of code, or the same.
+    /// `?raw` at its end. The extension stays one of code, or the same. A `.ts` file comes before the others.
     fn near(&self, path: &Path) -> Option<String> {
         let name = path.file_name()?.to_str()?.split('?').next()?.to_lowercase();
         let folder = path.parent()?;
@@ -500,7 +508,11 @@ impl Graph {
         let same = names.iter().find(|one| one.to_lowercase() == name);
         let code = extension(&name).is_empty() || is_code_file(&name);
         let other = || {
-            names.iter().find(|one| is_code_file(one) && stem(&one.to_lowercase()) == stem(&name))
+            let of_code =
+                |one: &&String| is_code_file(one) && stem(&one.to_lowercase()) == stem(&name);
+            let module = format!("{}.ts", stem(&name));
+            let module = names.iter().find(|one| one.to_lowercase() == module);
+            module.or_else(|| names.iter().find(of_code))
         };
         same.or_else(|| if code { other() } else { None }).cloned()
     }
