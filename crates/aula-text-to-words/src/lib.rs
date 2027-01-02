@@ -166,6 +166,8 @@
 //! - A number whose form has a gender, in Portuguese and Spanish: `200`, `21`, `1938`, `½`.
 //! - An English number of three or four digits with no comma: `110` is "one ten" or "one hundred and ten", and `1945` is a year or a
 //!   quantity. `200` and `1,945` have one reading.
+//! - A number with a point, in English and Spanish: `3.125` is a decimal, or a version whose parts are whole numbers ("three point
+//!   one hundred and twenty five"), and `9.30` is a time too. `3.1` and `0.001` have one reading.
 //! - `404` in Portuguese and Spanish: a quantity, or digit by digit.
 //! - An English unit or currency: `16 GB` is "sixteen gigabytes", or "sixteen gigabyte" as in "a 16 GB stick". A unit with no number
 //!   is singular or plural too: `the kg`.

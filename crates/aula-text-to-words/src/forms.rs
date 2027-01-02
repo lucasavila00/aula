@@ -485,15 +485,22 @@ fn decimal(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, Number::of(found.text, found.facts)?);
     let Some(decimals) = &number.decimals else { return Err(OtherForm) };
     let mut all = reading(number.words(facts, Itself))?;
-    // `3.10` is also a version, and `9.30` a time.
-    if found.text.contains('.') && decimals.len() == 2 {
-        let minutes = decimals.parse().unwrap_or(0);
+    if !found.text.contains('.') {
+        return Ok(all);
+    }
+    // `3.10` is also a version: each part of it is a whole number. Equal words are one reading, as in `3.1`.
+    if !decimals.starts_with('0') {
+        if decimals.len() > 15 {
+            return unclear::TOO_LARGE.refuse();
+        }
+        let after = cardinal(decimals.parse().unwrap_or(0), facts.language, Itself);
+        let whole = cardinal(number.whole, facts.language, Itself);
+        all.push(Ok(format!("{whole} {} {after}", number.mark)));
+    }
+    // `9.30` is also a time. Its minutes have two digits.
+    if let (Ok(minutes), 2) = (decimals.parse(), decimals.len()) {
         let hour = cardinal(number.whole, facts.language, Feminine);
         let after = cardinal(minutes, facts.language, Itself);
-        if !decimals.starts_with('0') {
-            let whole = cardinal(number.whole, facts.language, Itself);
-            all.push(Ok(format!("{whole} {} {after}", number.mark)));
-        }
         if number.whole < 24 && minutes < 60 {
             let time = match (facts.language, minutes) {
                 (English, 0) => format!("{hour} o'clock"),

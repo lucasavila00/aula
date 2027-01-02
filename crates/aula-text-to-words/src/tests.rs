@@ -567,6 +567,8 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
         ("A 1024-byte page.", "ten twenty four byte | one thousand and twenty four byte"),
         ("It is 007.", "zero zero seven | oh oh seven"),
         ("It is 9.30 now.", "nine point three zero | nine point thirty | nine thirty"),
+        ("It is 3.125.", "three point one two five | three point one hundred and twenty five"),
+        ("It is 30.14.", "thirty point one four | thirty point fourteen"),
         ("It ended 1–2.", "one to two | one two"),
         ("It is 2–5 of them.", "two to five | two five"),
     ] {
@@ -576,6 +578,7 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
         ("It has 1,024 bytes.", "It has one thousand and twenty four bytes."),
         ("It has 200 pages.", "It has two hundred pages."),
         ("It has 42 pages.", "It has forty two pages."),
+        ("It is 3.1 or 0.001.", "It is three point one or zero point zero zero one."),
         ("In May 1968 the students marched.", "In May nineteen sixty eight the students marched."),
         ("On May 2, 2020 it ended.", "On May the second, twenty twenty it ended."),
         ("On May 2nd it ended.", "On May the second it ended."),
