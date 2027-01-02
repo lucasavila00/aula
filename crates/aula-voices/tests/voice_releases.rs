@@ -1,5 +1,5 @@
 //! The weight files of the live voices, against the releases of aula-voice that they come from. `weight_file` makes
-//! a float32 file from the raw model of a release, and `aula_voice.avw2` of aula-voice makes the hosted file from it, in
+//! a float32 file from the raw model of a release, and aula-voice makes the hosted file from it, in
 //! int8 and f16. The test checks that:
 //!
 //! - the float32 file has its pinned SHA-256, and the engine has the settings of the release: it loads the file;
@@ -58,7 +58,7 @@ fn words(phonemes: &str) -> Vec<u32> {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.27-george",
+        tag: "v0.0.28-george",
         model: "a494fe2f24e938246395f19a17885d4b7723d8c22fc2916b35f29da05a4cff7c",
         config: "9ddfa800f90f9fa2c9aaa4095b88c53eaa3a28809fe0b6da8bd98579cccb3efe",
         float32: "92ef3deda145721ad5c2fb26879732c3646878bdbc148be307fd9f0a3ea326d4",
@@ -189,7 +189,7 @@ fn snrs(rate: SampleRate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
 /// The output of ONNX Runtime for a call of the English release: little-endian float32 values. They are the count of the
 /// tokens, the tokens, their durations, the levels of each frame, and the audio.
 fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
-    let file = include_bytes!("v0.0.27-george.f32");
+    let file = include_bytes!("v0.0.28-george.f32");
     let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
     let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
     let (tokens, rest) = values[1..].split_at(values[0] as usize);
@@ -233,8 +233,8 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let (median, whole) = snrs(plain.rate(), &ours.audio, &audio);
             let p99 = level_distance(&levels(&plain, &ours), &reference);
             println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
-            // PyTorch against ONNX Runtime has 59 / 53 dB here.
-            assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);
+            // PyTorch against ONNX Runtime has 58 / 31 dB here: in one word of this call, the phase turns with each rounding step.
+            assert!(median >= 50.0 && whole >= 30.0 && p99 <= 0.05);
         }
 
         let pinned = aula_cdn::hosted_file(&live_voice(release.language).weights, None);

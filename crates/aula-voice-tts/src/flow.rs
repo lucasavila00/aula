@@ -385,12 +385,30 @@ mod tests {
         );
     }
 
-    /// The noise of the levels of the same text: the first two bands and the last one of frame 0, and the first of frame 1.
+    /// aula-voice's `flow.frame_noise`: the pitch and the levels of the first frame of a token, of its second one and of another token.
     #[test]
-    fn the_noise_of_the_levels_is_that_of_aula_voice() {
-        let mut got = [0.0f32; 2 * 35];
-        noise(255_237_063 + LEVEL_SEED, got.iter_mut());
-        let bits = [got[0], got[1], got[34], got[35]].map(f32::to_bits);
-        assert_eq!(bits, [0x3fa9_141b, 0xbf3a_80c8, 0xbd8c_ef6a, 0x3f69_e192]);
+    fn the_noise_of_a_frame_is_that_of_its_token() {
+        let flow = Flow {
+            curves: CURVES + 35,
+            seed: FLOW_SEED,
+            scales: Vec::new(),
+            ones: Vec::new(),
+            zeros: Vec::new(),
+        };
+        let mut got = [0.0f32; 9 * (CURVES + 35)];
+        flow.noise_of_frames(&[0, 50, 83, 156, 0], &[1, 2, 3, 1, 2], &mut got);
+        let bits = [0, 1, 2, 6].map(|frame| {
+            let row = &got[frame * flow.curves..];
+            [row[0], row[2], row[CURVES], row[CURVES + 1]].map(f32::to_bits)
+        });
+        assert_eq!(
+            bits,
+            [
+                [0xbe0f_d41c, 0xc01d_5750, 0x3fa9_141b, 0xbf3a_80c8],
+                [0x3ebb_c133, 0x3f8c_c6f7, 0x401e_813d, 0x3ed2_4957],
+                [0xbf96_0810, 0xbe72_efbf, 0x3fe8_ca17, 0x3fce_0e7d],
+                [0xbf16_4e10, 0x3f8d_f064, 0xbee6_e36e, 0xbf63_f45b],
+            ]
+        );
     }
 }

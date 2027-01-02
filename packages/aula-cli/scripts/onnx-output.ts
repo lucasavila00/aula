@@ -16,9 +16,9 @@ import * as ort from "onnxruntime-web";
 
 import { levels } from "../test/voice/mel.ts";
 
-const RELEASE = "v0.0.27-george";
+const RELEASE = "v0.0.28-george";
 /** The SHA-256 of the ONNX export of the release. */
-const MODEL = "d52e2c7de597a3dd53e486af403c4e5e3611013f24ec5b97b96749802c5dcb9f";
+const MODEL = "f867317a0ce5d642e33a951775fb1e0766fffbf19d8bfacd62f036c93d85d71e";
 
 /** The phonemes of "Why does the move wait? It starts on the first word of its say, and not before.", the cue of the test. */
 const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.";
@@ -39,7 +39,7 @@ const PIECES = [
 
 /** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts):
  * the input of the split into its three parts. */
-const SPECTRUM = "/Add_756_output_0";
+const SPECTRUM = "/Add_962_output_0";
 
 const [file] = process.argv.slice(2);
 if (file == null) throw new Error("usage: onnx-output.ts <file>");
