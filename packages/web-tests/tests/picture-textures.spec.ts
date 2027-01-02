@@ -89,7 +89,7 @@ test("a bitmap worker that does not start in 30 seconds shows the error screen",
   await page.clock.install();
   // The clock of Playwright catches an error of a timer, so the page would not get it: each timer runs in a microtask.
   await page.addInitScript(() => {
-    const { setTimeout: later } = window;
+    const later = window.setTimeout.bind(window);
     Object.assign(window, {
       setTimeout: (then: () => void, milliseconds: number) =>
         later(() => {
