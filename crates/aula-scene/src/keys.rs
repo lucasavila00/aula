@@ -57,8 +57,8 @@ impl Numbers {
             self.form.extend([(self.values.len() - before) as u64, u64::from(path.closed)]);
         }
         self.form.push(look.letter);
-        self.values.extend(look.fill.iter().chain(&look.stroke[..4]).map(|x| x / PAINT_ERROR));
-        self.values.push(look.stroke[4] / POINT_ERROR);
+        self.values.extend(look.paint[..8].iter().map(|x| x / PAINT_ERROR));
+        self.values.push(look.paint[8] / POINT_ERROR);
     }
 }
 
@@ -94,16 +94,12 @@ pub(crate) struct Thinning {
 
 /// The key of `look` at `at`.
 fn key(at: f64, look: &Look, pool: &mut Outlines) -> ShapeKey {
-    ShapeKey { at, step: false, outline: pool.add(&look.paths), paint: paint_of(look) }
+    ShapeKey { at, step: false, outline: pool.add(&look.paths), paint: stored(look.paint) }
 }
 
-/// The paint of a look as the scene stores it.
-pub(crate) fn paint_of(look: &Look) -> Paint {
-    let mut paint = [0.0; 9];
-    for (to, from) in paint.iter_mut().zip(look.fill.iter().chain(&look.stroke)) {
-        *to = *from as f32;
-    }
-    paint
+/// A paint as the scene stores it.
+pub(crate) fn stored(paint: [f64; 9]) -> Paint {
+    paint.map(|x| x as f32)
 }
 
 impl Thinning {

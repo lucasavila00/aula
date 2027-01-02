@@ -5,7 +5,7 @@
 //! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
 use crate::anim::along_arc;
-use crate::geometry::{P, Vec2Ext, choose, is_closed};
+use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, choose, is_closed, points_equal};
 use crate::limits::{Count, place};
 
 /// One connected run of cubic curves.
@@ -208,11 +208,10 @@ impl Subpath {
     /// as the closing curve of a boolean shape), keeping at least one: Manim's `align_points`
     /// (`get_nth_subpath`, with `np.allclose` at `atol = 1e-6`).
     fn drop_closing_points(&mut self) {
-        let close = |p: P, q: P| (0..2).all(|i| (p[i] - q[i]).abs() <= 1e-6 + 1e-5 * q[i].abs());
         while self.curves.len() > 1 {
             let n = self.curves.len();
             let before = self.curves[n - 2][2];
-            if self.curves[n - 1].iter().all(|&p| close(p, before)) {
+            if self.curves[n - 1].iter().all(|&p| points_equal(p, before, POINT_TOLERANCE)) {
                 self.curves.pop();
             } else {
                 break;

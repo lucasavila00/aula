@@ -51,9 +51,9 @@ pub struct DeclaredClock {
 /// What a segment does to its leaf, from `u` = 0 to `u` = 1.
 #[derive(Clone, Debug)]
 pub enum DeclaredKind {
-    /// Each point goes from its place in `start` to its place in `end`: on a straight line
-    /// (`arc` 0) or on an arc of `arc` radians ([`crate::anim::along_arc`]); the style goes on a
-    /// line from `from` to `to`. The two paths have the same subpaths and curves. Between its two
+    /// Each point goes from its place in `start` to its place in `end`: on an arc of
+    /// `arc` radians, or on a straight line when `arc` is below 0.01 radians
+    /// ([`crate::anim::along_arc`]); the style goes on a line from `from` to `to`. The two paths have the same subpaths and curves. Between its two
     /// ends, a subpath is closed when it is closed in both.
     Morph {
         /// The path at `u` = 0.

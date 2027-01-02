@@ -433,9 +433,6 @@ impl GuestMobjectHandle for MobjectRes {
         aula_mobject::shapes::put_ends_on(self.m(), from, to);
         Ok(())
     }
-    fn is_closed(&self) -> bool {
-        self.m().is_closed()
-    }
     fn bezier_tuples(&self) -> Vec<((f64, f64), (f64, f64), (f64, f64), (f64, f64))> {
         self.m()
             .bezier_tuples()
@@ -592,7 +589,7 @@ impl GuestMobjectHandle for MobjectRes {
         self.m()
             .arrange_in_grid(&options)
             .map(|_| ())
-            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "arrange-in-grid"))
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
     }
     fn align_points(&self, other: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let other = of(&other);

@@ -24,7 +24,8 @@ export type Vertex = string | number;
 /** An edge: two vertex names. */
 export type Edge = readonly [Vertex, Vertex];
 
-/** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
+/** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`, and with a label
+ * those of `m.LabeledDot` without `buff`). */
 export type VertexConfig = StyleOptions & { radius?: number | null | undefined };
 /** What `vertexType` gets: the style, and the label when `labels` gives one. */
 export type VertexTypeConfig = VertexConfig & { label?: Mobject | null | undefined };

@@ -472,6 +472,9 @@ export interface GridOptions {
   cols?: number | null | undefined;
   /** The gap between cells, or `[horizontal, vertical]`. */
   buff?: number | readonly [number, number] | null | undefined;
+  /** The edge or corner of each cell that its submobject goes to (default the center). As in Manim, with only
+   * `rowAlignments` its x has no effect and its y is added to the direction of the letter; with only `colAlignments`,
+   * its y has no effect and its x is added. With both, it has no effect. */
   cellAlignment?: Point | null | undefined;
   /** One letter for each row, top to bottom: `u` up, `c` centre, `d` down. */
   rowAlignments?: string | null | undefined;
@@ -983,7 +986,10 @@ export class Mobject {
     return raw(this).end();
   }
   isClosed(): boolean {
-    return raw(this).isClosed();
+    const own = this.getPoints();
+    const first = own[0];
+    const last = own.at(-1);
+    return first != null && last != null && this.considerPointsEquals(first, last);
   }
   getCubicBezierTuples(): [Point, Point, Point, Point][] {
     return raw(this).bezierTuples();
@@ -1866,10 +1872,7 @@ export class Mobject {
   /** Adds a line back to the start of the last subpath, if the path is not closed (Manim
    * `close_path`). */
   closePath(): this {
-    const own = this.getPoints();
-    const first = own[0];
-    const last = own.at(-1);
-    if (first != null && last != null && this.considerPointsEquals(first, last)) return this;
+    if (this.isClosed()) return this;
     const start = this.getSubpaths().at(-1)?.[0];
     return start == null ? this : this.addLineTo(start);
   }
@@ -1961,8 +1964,7 @@ export class Mobject {
   /** True when the points are equal up to `toleranceForPointEquality` (Manim
    * `consider_points_equals`). */
   considerPointsEquals(p0: Point, p1: Point): boolean {
-    const atol = this.toleranceForPointEquality;
-    return [0, 1].every((k) => Math.abs((p0[k] ?? 0) - (p1[k] ?? 0)) <= atol + 1e-5 * Math.abs(p1[k] ?? 0));
+    return engine().pointsEqual(p0, p1, this.toleranceForPointEquality);
   }
   /** `considerPointsEquals` (Manim `consider_points_equals_2d`: points have two numbers here). */
   considerPointsEquals2d(p0: Point, p1: Point): boolean {
@@ -2039,8 +2041,8 @@ export class Mobject {
   /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
    * `get_anchors_and_handles`). */
   getAnchorsAndHandles(): [Point[], Point[], Point[], Point[]] {
-    const curves = curvesOf(this.getPoints());
-    const at = (k: number): Point[] => curves.map((c) => c[k] ?? ORIGIN);
+    const own = raw(this).getPoints();
+    const at = (k: number): Point[] => own.filter((_p, i) => i % 4 === k);
     return [at(0), at(1), at(2), at(3)];
   }
   /** The start anchor of each own curve (Manim `get_start_anchors`). */
@@ -2053,9 +2055,11 @@ export class Mobject {
   }
   /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). A path of one point gives that point. */
   getAnchors(): Point[] {
-    return raw(this)
-      .getPoints()
-      .filter((_p, i) => i % 4 === 0 || i % 4 === 3);
+    const ends = this.getEndAnchors();
+    return this.getStartAnchors().flatMap((start, i) => {
+      const end = ends[i];
+      return end == null ? [start] : [start, end];
+    });
   }
   /** The length of the own path (Manim `get_arc_length`). */
   getArcLength(samplePointsPerCurve?: number | null | undefined): number {

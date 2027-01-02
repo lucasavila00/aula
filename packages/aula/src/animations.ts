@@ -1143,8 +1143,8 @@ export function UntypeWithCursor(
   return typing(text, cursor, { reverseRateFunction: true, introducer: false, remover: true, ...opts });
 }
 
-/** The submobjects of `shapes` fly in from `scaleFactor` times their distance to the center,
- * along a spiral, and fade in (Manim `SpiralIn`). */
+/** The submobjects of `shapes` fly in from `scaleFactor + 1` times their distance to the
+ * center, along a spiral, and fade in (Manim `SpiralIn`). */
 export function SpiralIn(
   shapes: Mobject,
   opts: Omit<AnimationOptions, "introducer"> & {
@@ -1532,7 +1532,7 @@ export class HomotopyAnimation extends Animation {
 class SmoothedHomotopy extends HomotopyAnimation {
   override interpolateSubmobject(submobject: Mobject, startingSubmobject: Mobject, alpha: number): this {
     super.interpolateSubmobject(submobject, startingSubmobject, alpha);
-    const anchors = submobject.getPoints().filter((_, i) => i % 4 === 0 || i % 4 === 3);
+    const anchors = submobject.getAnchors();
     const unique = anchors.filter((p, i) => i === 0 || norm(sub(p, anchors[i - 1] ?? p)) > 1e-9);
     if (unique.length > 1) submobject.setPointsSmoothly(unique);
     return this;

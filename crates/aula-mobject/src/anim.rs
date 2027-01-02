@@ -1905,7 +1905,7 @@ fn center_of_mass(m: &Mob) -> P {
     [sum[0] / n, sum[1] / n]
 }
 
-/// Manim `SpiralIn`: the submobjects of `shapes` fly in along a spiral from `scale_factor`
+/// Manim `SpiralIn`: the submobjects of `shapes` fly in along a spiral from `scale_factor + 1`
 /// times their distance to its centre, and fade in during the first `fade_in_fraction`.
 struct SpiralIn {
     mob: Mob,
@@ -1979,7 +1979,7 @@ impl Animation for SpiralIn {
     }
 }
 
-/// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from `scale_factor`
+/// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from `scale_factor + 1`
 /// times their distance to its center, and fade in during the first `fade_in_fraction`.
 pub fn spiral_in(shapes: &Mob, scale_factor: f64, fade_in_fraction: f64) -> Anim {
     let originals = shapes.copy().children();

@@ -207,7 +207,7 @@ pub(crate) fn count(
 }
 
 /// A dimension of an author, the argument `param` of `label`: aula draws in 2D.
-pub(crate) fn axis(label: &str, param: &str, dim: f64) -> Result<usize, Diagnostic> {
+fn axis(label: &str, param: &str, dim: f64) -> Result<usize, Diagnostic> {
     match dim {
         0.0 => Ok(0),
         1.0 => Ok(1),
@@ -752,6 +752,9 @@ impl Guest for Component {
             [end.0, end.1],
             [value.0, value.1],
         ))
+    }
+    fn points_equal(p0: (f64, f64), p1: (f64, f64), tolerance: f64) -> bool {
+        aula_mobject::geometry::points_equal(xy(p0), xy(p1), tolerance)
     }
     fn is_closed(points_: Vec<(f64, f64)>) -> bool {
         aula_mobject::geometry::is_closed(&raw_points(&points_))

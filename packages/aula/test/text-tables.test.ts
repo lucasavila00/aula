@@ -534,3 +534,15 @@ test("each table takes the options of its own entries, or those of the function 
   // @ts-expect-error -- the entries are texts, which have no sign
   m.Table([["2"]], { elementToMobjectConfig: { includeSign: true } });
 });
+
+test("a wrong letter of a grid has one code, in arrangeInGrid and in a table", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const wrong = { rowAlignments: "u" };
+  const code: unknown = expect.objectContaining({ code: "bad-argument" });
+  expect(() => m.VGroup(m.Square(), m.Square()).arrangeInGrid({ rows: 2, ...wrong })).toThrow(
+    expect.objectContaining({ diagnostic: code }),
+  );
+  expect(() => m.Table([["a"], ["b"]], { arrangeInGridConfig: wrong })).toThrow(
+    expect.objectContaining({ diagnostic: code }),
+  );
+});

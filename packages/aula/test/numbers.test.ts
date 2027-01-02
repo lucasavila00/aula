@@ -83,7 +83,7 @@ test("a number that is not finite is an error that names the call and the argume
     [() => axes.plot((x) => x, { xRange: [0, NaN, 1] }), "plot: xRange[1] must be a finite number; got the number NaN"],
     [() => axes.coordsToPoint(NaN, 1), "NumberLine.numberToPoint: number must be a finite number; got the number NaN"],
     [() => m.Square().applyFunction(([, y]) => [NaN, y]), "a point function: returned [NaN, 1] for the point [1, 1]"],
-    [() => m.binarySearch(() => NaN, 1, 0, 2), "a number function: returned NaN for x = 0"],
+    [() => m.binarySearch(() => NaN, 1, 0, 2), "a number function: returned the number NaN for x = 0"],
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
 });

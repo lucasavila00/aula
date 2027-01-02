@@ -1159,7 +1159,7 @@ export class PolygramMobject extends Mobject {
     let group: Point[] = [];
     for (const c of cubics(this.getPoints())) {
       group.push(c[0]);
-      if (norm(sub(c[3], group[0] ?? c[3])) <= 1e-6) {
+      if (this.considerPointsEquals(c[3], group[0] ?? c[3])) {
         groups.push(group);
         group = [];
       }

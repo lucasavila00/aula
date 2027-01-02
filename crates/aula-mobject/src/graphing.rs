@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 
 use crate::ORIGIN;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext, is_closed, sign};
+use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, is_closed, points_equal, sign};
 use crate::limits::Count;
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
@@ -164,7 +164,9 @@ impl Mob {
         let mut subpaths: Vec<Subpath> = Vec::new();
         for c in points.chunks(4) {
             match subpaths.last_mut() {
-                Some(s) if s.end().sub(c[0]).norm() < 1e-6 => s.curves.push([c[1], c[2], c[3]]),
+                Some(s) if points_equal(s.end(), c[0], POINT_TOLERANCE) => {
+                    s.curves.push([c[1], c[2], c[3]])
+                }
                 _ => subpaths.push(Subpath {
                     start: c[0],
                     curves: vec![[c[1], c[2], c[3]]],
