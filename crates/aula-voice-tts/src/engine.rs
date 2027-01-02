@@ -1,7 +1,8 @@
 //! The engine: a model, its work space and its checks.
 //!
-//! It has no host math: its exp, erf, log, sin and cos are its own code. In the portable form of the kernels, the
-//! order of operations of each value is that of ONNX Runtime 1.31.1 (one thread, graph optimizations disabled).
+//! It has no host math: its exp and erf are those of `aula-kernels`, and its log, sin and cos are those of `libm`. The
+//! portable form of the kernels has the order of operations of ONNX Runtime 1.31.1 (one thread, graph optimizations
+//! disabled).
 //!
 //! The inverse STFT has an FFT. The tests can choose the matrix product of the ONNX graph (`Engine::set_parity`). The
 //! lengths are then the same, and the audio is within 1e-5 of the peak (SNR above 100 dB) on the random weights of the

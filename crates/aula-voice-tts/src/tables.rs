@@ -1,41 +1,4 @@
-//! Constant tables: musl's logf table (from AssemblyScript's std/assembly/util/math.ts), and two
-//! tables of the ONNX graphs, bit for bit.
-
-/// musl logf: [invc, logc] for 16 intervals.
-pub const LOGF_DATA_TAB: [u64; 32] = [
-    0x3FF661EC79F8F3BE,
-    0xBFD57BF7808CAADE,
-    0x3FF571ED4AAF883D,
-    0xBFD2BEF0A7C06DDB,
-    0x3FF49539F0F010B0,
-    0xBFD01EAE7F513A67,
-    0x3FF3C995B0B80385,
-    0xBFCB31D8A68224E9,
-    0x3FF30D190C8864A5,
-    0xBFC6574F0AC07758,
-    0x3FF25E227B0B8EA0,
-    0xBFC1AA2BC79C8100,
-    0x3FF1BB4A4A1A343F,
-    0xBFBA4E76CE8C0E5E,
-    0x3FF12358F08AE5BA,
-    0xBFB1973C5A611CCC,
-    0x3FF0953F419900A7,
-    0xBFA252F438E10C1E,
-    0x3FF0000000000000,
-    0x0000000000000000,
-    0x3FEE608CFD9A47AC,
-    0x3FAAA5AA5DF25984,
-    0x3FECA4B31F026AA0,
-    0x3FBC5E53AA362EB4,
-    0x3FEB2036576AFCE6,
-    0x3FC526E57720DB08,
-    0x3FE9C2D163A1AA2D,
-    0x3FCBC2860D224770,
-    0x3FE886E6037841ED,
-    0x3FD1058BC8A07EE1,
-    0x3FE767DCF5534862,
-    0x3FD4043057B6EE09,
-];
+//! The constant table of the ONNX graph.
 
 /// The Hann window of 1,200 of the head at 48 kHz, bit for bit as its ONNX graph holds it (a constant).
 pub const WINDOW: [u32; 1200] = [
