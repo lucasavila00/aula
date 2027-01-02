@@ -83,6 +83,8 @@ s.play(ana.animate.shift([3, 0]));
 
 `m.MathTex` and `m.Tex` use MathJax. You do not install TeX.
 
+In `m.Tex`, the text between `$` signs is math. `$$…$$` is display math, on its own line. `\\` in the text starts a line, and the lines are centred. Write a dollar sign as `\$`.
+
 - TeX packages: `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros`, `upgreek`.
 - Each argument and each `{{ … }}` group is a part, and must parse alone.
 - `\color` is not available: use `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.

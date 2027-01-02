@@ -80,7 +80,7 @@ const mergedPart = (theme: unknown): unknown => Reflect.apply(m.mergeTheme, unde
 
 test("a group, a field or a value that a theme does not have is an error at the call", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(() => mergedPart({ colours: {} })).toThrow("m.mergeTheme: a theme has no group colours");
+  expect(() => mergedPart({ colours: {} })).toThrow("m.mergeTheme: theme has no field colours");
   expect(() => mergedPart({ picture: { glow: "#FFFFFF" } })).toThrow("m.mergeTheme: theme.picture has no field glow");
   expect(() => mergedPart({ picture: { ink: "black" } })).toThrow(
     'm.mergeTheme: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
@@ -99,15 +99,17 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => mergedPart({ picture: { fonts: [{ family: "", file: fileAsset("a.ttf") }] } })).toThrow(
     "theme.picture.fonts[0]: family must be a name",
   );
+  // The author named the file with a wrong key: the error names the key.
   expect(() => mergedPart({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
+    "theme.picture.fonts[0] has no field path",
+  );
+  expect(() => mergedPart({ picture: { fonts: [{ family: "A" }] } })).toThrow(
     "theme.picture.fonts[0].file: give an imported file, not null",
   );
   const font = { family: "A", file: fileAsset("a.ttf") };
   expect(() => mergedPart({ picture: { fonts: [{ ...font, weigth: 700 }] } })).toThrow(
     "m.mergeTheme: theme.picture.fonts[0] has no field weigth",
   );
-  // In a font, null is a key that is not there.
-  expect(() => mergedPart({ picture: { fonts: [{ ...font, weight: null, style: undefined }] } })).not.toThrow();
   expect(() => mergedPart({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
   expect(() => mergedPart({ captions: { size: "huge" } })).toThrow(
     'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
@@ -122,10 +124,32 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => mergedPart({ picture: { background: { dark: "#000000" } } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"',
   );
-  // A part leaves out a field that it does not give: undefined is not a value.
-  expect(() => mergedPart({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
   // @ts-expect-error A picture has no logo.
   expect(() => m.mergeTheme({ picture: { logo: "x" } })).toThrow("m.mergeTheme: theme.picture has no field logo");
+});
+
+test("null in a theme is a missing key at each depth: the earlier value stays", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const font = { family: "A", file: fileAsset("a.ttf") };
+  const rule = slow({ factor: 3 });
+  const kit: m.ThemePart = {
+    picture: { ink: "#111111", fonts: [{ ...font, weight: 700 }] },
+    narration: { lexicon: { GB: { ipa: "ˈɡɪɡəˌbaɪts" } } },
+    rules: { "slow-move": rule },
+  };
+  const base = m.mergeTheme(m.theme, kit);
+  for (const missing of [null, undefined]) {
+    expect(m.mergeTheme(base, { picture: missing, rules: missing })).toEqual(base);
+    expect(m.mergeTheme(base, { picture: { ink: missing, fonts: missing } })).toEqual(base);
+    expect(m.mergeTheme(base, { rules: { "slow-move": missing } })).toEqual(base);
+    expect(Reflect.apply(m.mergeTheme, undefined, [base, { narration: { lexicon: { GB: missing } } }])).toEqual(base);
+    expect(m.mergeTheme(m.theme, { picture: { fonts: [{ ...font, weight: missing }] } }).picture.fonts).toEqual([font]);
+    const options = mergedPart({ rules: { "slow-move": ["warn", { factor: missing }] } });
+    expect(options).toEqual({ rules: { "slow-move": ["warn", {}] } });
+    const languages = { es: missing, "pt-BR": { factor: missing } };
+    const cleaned = mergedPart({ rules: { "slow-move": { ...rule, severity: missing, languages } } });
+    expect(cleaned).toEqual({ rules: { "slow-move": { ...rule, languages: { "pt-BR": {} } } } });
+  }
 });
 
 test("the music track of a playlist wins over the kit, and a video's over the playlist; a track that aula does not have is track-unknown (#1379)", async () => {
@@ -281,10 +305,11 @@ test("a rule setting checks its severity, options and option types at the comple
   expect(rule({ severty: "error" })).toThrow('m.mergeTheme: theme.rules["slow-move"] has no field severty');
   expect(rule({ languages: { "pt-br": {} } })).toThrow('theme.rules["slow-move"].languages has no field pt-br');
   expect(rule({ languages: { es: { speed: 4 } } })).toThrow(
-    'theme.rules["slow-move"].languages["es"] has no field speed',
+    'theme.rules["slow-move"].languages["es"]: the rule "slow-move" has no option "speed"; its options are "factor"',
   );
-  expect(rule({ severity: null, languages: null })).not.toThrow();
-  expect(rule({ languages: { es: null, "pt-BR": { factor: 4 } } })).not.toThrow();
+  expect(rule({ languages: { es: { factor: "4" } } })).toThrow('the option "factor" must be a number; it is "4"');
+  expect(rule({ languages: { es: 4 } })).toThrow('the rule "slow-move": its options must be an object');
+  expect(rule({ languages: 4 })).toThrow('theme.rules["slow-move"].languages must be an object of options by language');
   const noOptions: Rule = { summary: "A rule reports a finding.", options: {}, create: () => ({}) };
   const rootNo = { rules: { "layout-brief": noOptions } };
   expect(() => lazyVideo({ themes: [rootNo], theme: { rules: { "layout-brief": ["warn", { gap: 1 }] } } })).toThrow(

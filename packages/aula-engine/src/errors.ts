@@ -78,3 +78,15 @@ export function aulaError(
 export function fault(message: string, hint?: string | null | undefined, cause?: Error | null | undefined): never {
   throw aulaError(message, hint, cause);
 }
+
+/** True for an object that is not an array, from JavaScript with no types. */
+export const isObject = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v != null && !Array.isArray(v);
+
+/** Throws for a key of `value` that is not one of `fields`: the check of each object of a video that has a closed set of
+ * keys. `at` names the object. */
+export function checkKeys(at: string, value: object, fields: object): void {
+  const names = Object.keys(fields);
+  const fix = names.length === 0 ? "give it no field" : `give only the fields ${names.join(", ")}`;
+  for (const key of Object.keys(value)) if (!names.includes(key)) fault(`${at} has no field ${key}`, fix);
+}

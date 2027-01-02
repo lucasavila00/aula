@@ -26,7 +26,6 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   AulaError,
   runUserCode,
-  badReadings,
   assetName,
   type AssetPlace,
   isDiagnostic as isUnresolved,
@@ -327,20 +326,6 @@ export function checkChapter(
   const slot = projectSlot(project, chapter, index, project.chapters.length - 1, host);
   return attempt(project, slot, host, { chapter: index }, () =>
     checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
-  );
-}
-
-/** The problems of the shape of the lexicon of the theme (`theme.narration.lexicon`), at the title of the video
- * in `aula.json`: a reading with a key that is not `say`, or with no `say`. `aula check` gives them once for the project. The
- * narrator gives those of its words. */
-export function checkLexicon(
-  project: Pick<ResolvedVideo, "theme" | "place" | "language">,
-  options: ReadOptions,
-): Diagnostic[] {
-  const host = options.host ?? stackHost(currentRun().capabilities);
-  const location = placeOf(project.place, host);
-  return badReadings(project.theme.narration.lexicon).map(({ message, hint }) =>
-    error(message, { code: "lexicon-shape", location, hint }),
   );
 }
 

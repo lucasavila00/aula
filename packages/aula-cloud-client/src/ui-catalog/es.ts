@@ -170,6 +170,21 @@ export const SPANISH_CATALOG: CloudCatalog = {
       other:
         "Límite de builds alcanzado: {most} builds en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
     },
+    toolCallLimit: {
+      one: "Límite de llamadas a herramientas alcanzado: {most} llamada a una herramienta MCP en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+      other:
+        "Límite de llamadas a herramientas alcanzado: {most} llamadas a herramientas MCP en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+    },
+    sentenceLimit: {
+      one: "Límite de frases alcanzado: {most} frase en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+      other:
+        "Límite de frases alcanzado: {most} frases en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+    },
+    tokenLimit: {
+      one: "Límite de tokens alcanzado: {most} token de escritura en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+      other:
+        "Límite de tokens alcanzado: {most} tokens de escritura en una hora para {email}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
+    },
     speechLimit:
       "Límite de voz alcanzado: {most} en {period}. {email} usó {used}. Inténtalo de nuevo después de {again}. La página Configuración del Panel de la instalación tiene este límite: {setting}.",
     periods: { hour: "una hora", day: "un día", week: "una semana" },

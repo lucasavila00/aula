@@ -3,15 +3,7 @@
 // steps of the chapters and the texts of the slides (ADR 02).
 
 import type { LazyVideo, ResolvedVideo } from "@beff/aula";
-import {
-  checkFonts,
-  checkLexicon,
-  exampleCards,
-  noticeText,
-  projectFindings,
-  resolveChapters,
-  rulesOf,
-} from "@beff/aula/commands";
+import { checkFonts, exampleCards, noticeText, projectFindings, resolveChapters, rulesOf } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
@@ -69,12 +61,6 @@ function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
   return one.right;
 }
 
-/** The findings of `project` that no chapter gives: those of its fonts and its lexicon. */
-const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
-  ...checkFonts(project, { host }),
-  ...checkLexicon(project, { host }),
-];
-
 /** What a check reads of `project` besides its chapters. */
 function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
   const { theme, music } = project;
@@ -83,7 +69,7 @@ function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
     names: chapterNames(project),
     ambientMotions: project.chapters.map((chapter) => chapter.ambientMotion ?? "off"),
     text: videoText(project, [], host),
-    findings: ownFindings(project, host),
+    findings: checkFonts(project, { host }),
     look: {
       narrator: theme.narration.narrator,
       notice: noticeText(theme.picture.notice),

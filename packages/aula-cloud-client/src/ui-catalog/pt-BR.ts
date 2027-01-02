@@ -168,6 +168,21 @@ export const PORTUGUESE_CATALOG: CloudCatalog = {
       other:
         "Limite de builds atingido: {most} builds em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
     },
+    toolCallLimit: {
+      one: "Limite de chamadas de ferramentas atingido: {most} chamada de ferramenta MCP em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+      other:
+        "Limite de chamadas de ferramentas atingido: {most} chamadas de ferramentas MCP em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+    },
+    sentenceLimit: {
+      one: "Limite de frases atingido: {most} frase em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+      other:
+        "Limite de frases atingido: {most} frases em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+    },
+    tokenLimit: {
+      one: "Limite de tokens atingido: {most} token de escrita em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+      other:
+        "Limite de tokens atingido: {most} tokens de escrita em uma hora para {email}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
+    },
     speechLimit:
       "Limite de fala atingido: {most} em {period}. {email} usou {used}. Tente de novo depois de {again}. A página Configurações do Painel da instalação tem este limite: {setting}.",
     periods: { hour: "uma hora", day: "um dia", week: "uma semana" },

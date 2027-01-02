@@ -196,19 +196,17 @@ For a video that is not on aula-cloud, run `aula export <file.mp4>`. A video on 
 | | On your computer: `aula export <file.mp4>` | On aula-cloud: the MCP tool `export` |
 | --- | --- | --- |
 | Size | Up to 4K (`--resolution 2160`) | Up to 1080p, 60 fps |
-| Needs | `ffmpeg` and the source of the project (the MCP tool `remote`). For 4K, 7 GB of memory or more | Nothing |
+| Needs | `ffmpeg` and the source of the project (the MCP tool `remote`). 4K needs more memory | Nothing |
 | Voices | Each voice of the video. A voice of the server needs `--speech-server <url>` | Each voice of the video |
 | Captions in an SRT file | Yes (`--captions srt`) | No |
 
 Choose in this order:
 
 1. Look at your computer: its memory, and if `ffmpeg` is there.
-2. With 7 GB of memory or more, and `ffmpeg`: use your computer.
-3. With less memory, or no `ffmpeg`: use aula-cloud.
+2. With `ffmpeg`: run `aula export` on your computer. When it needs more memory, its error `not-enough-memory` gives how much, and the setting.
+3. When your computer has less memory than that, or no `ffmpeg`: use aula-cloud.
 4. For 4K, 1440p or an SRT file, only your computer can do it. When it cannot, say why, and ask before you make a different file.
 5. Say which of the two you used, and give the file or its link.
-
-aula uses only 4 GB of memory when no file sets it, also on a computer that has more. For 4K, set `"limits": { "maxMemoryGigabytes": 7 }`, or more, in `~/.config/aula/config.jsonc`, from the memory that the computer has.
 
 aula-cloud makes the file after the tool `export` answers: call the MCP tool `download` until it gives the link.
 

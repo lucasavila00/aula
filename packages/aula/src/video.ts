@@ -232,7 +232,9 @@ function checkRules(theme: Theme, files: readonly ThemeFile[]): void {
   const ids = entries.filter(([, value]) => isRule(value)).map(([id]) => id);
   for (const [id, value] of entries) {
     if (isRule(value)) continue;
-    const from = files.find(({ part }) => Object.hasOwn(part.rules ?? {}, id));
+    const from = files.find(({ part }) =>
+      Object.entries(part.rules ?? {}).some(([key, given]) => key === id && given != null),
+    );
     const near = nearest(id, ids);
     const guess = near === "" ? "" : `; did you mean ${JSON.stringify(near)}?`;
     throw new AulaError(

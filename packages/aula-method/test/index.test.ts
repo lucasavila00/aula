@@ -272,7 +272,7 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   expect(escape?.location?.line).toBe(escapeLine);
   const brokenLine = here() + 1;
   const broken = await firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
-  expect(broken?.message).toBe("paragraph: write the text on one line");
+  expect(broken?.message).toBe('paragraph: the text has the control character "\\r"');
   expect(broken?.location?.line).toBe(brokenLine);
 });
 

@@ -10,7 +10,6 @@ export { invalidDrawing, isAulaDrawing } from "./drawing.ts";
 export {
   checkChapter,
   checkFonts,
-  checkLexicon,
   exampleCards,
   readChapter,
   renderChapter,

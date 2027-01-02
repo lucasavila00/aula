@@ -109,7 +109,7 @@ pub async fn speech(
     {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
-    if let Err(why) = count_sentence(server, &settings, &person).await? {
+    if let Some(why) = count_sentence(server, &settings, &person).await? {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
     let (org, person) = (org.id.key().to_owned(), person.id.key().to_owned());

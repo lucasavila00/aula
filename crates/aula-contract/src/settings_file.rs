@@ -12,7 +12,7 @@ use crate::aula_json::{NULL, field, nulls};
 ///
 /// # Errors
 ///
-/// The text is not JSON, or a setting is wrong: its name, why, and the line when the type of its value is wrong. A `null` is not a
+/// The text is not JSON, or a setting is wrong: its name and why, and its line when the parser gives it. A `null` is not a
 /// value, as in `aula.json`.
 pub fn read<T: DeserializeOwned>(text: &str) -> Result<T, String> {
     let options = ParseOptions::default();

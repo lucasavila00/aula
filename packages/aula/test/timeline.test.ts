@@ -76,15 +76,18 @@ test("the tags take only a template", async () => {
   expect(() => show("a note", () => {})).toThrow("show: write the text as it is");
 });
 
-test("a line break in the text is an error at the item", async () => {
+test("a control character in the text is an error at the item", async () => {
   await using _run = await videoRun(await pageEngine());
   const sayLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toBe(
-    `timeline.test.ts:${String(sayLine)}: say: write the text on one line`,
+    `timeline.test.ts:${String(sayLine)}: say: the text has the control character "\\n"`,
   );
+  // `\t` and `\b` of a formula are a tab and a backspace.
+  expect(await failure(() => [paragraph({}, {}), say`the \theta`])).toContain('the control character "\\t"');
+  expect(await failure(() => [paragraph({}, {}), say`the \beta`])).toContain('the control character "\\b"');
   const showLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toBe(
-    `timeline.test.ts:${String(showLine)}: show: write the text on one line`,
+    `timeline.test.ts:${String(showLine)}: show: the text has the control character "\\r"`,
   );
 });
 
@@ -155,14 +158,14 @@ test("pronounce takes one written word and its reading", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(pronounce("sin", { ipa: "ˈsaɪn" })).toMatchObject({ written: "sin", reading: { ipa: "ˈsaɪn" } });
   const problems = [
-    [{ ipa: "ˈsaɪn", words: "sine" }, '"words" is not a key of a reading (ipa)'],
-    [{ ipa: 4 }, "its ipa is not a string"],
-    [{}, "it has no ipa"],
-    ["sine", "it is not an object"],
-    [null, "it is not an object"],
+    [{ ipa: "ˈsaɪn", words: "sine" }, " has no field words"],
+    [{ ipa: 4 }, ": its ipa is not a string"],
+    [{}, " has no ipa"],
+    ["sine", " is not an object"],
+    [null, " is not an object"],
   ] as const;
   for (const [reading, problem] of problems) {
-    expect(() => loose("sin", reading)).toThrow(`pronounce: the reading of "sin": ${problem}`);
+    expect(() => loose("sin", reading)).toThrow(`pronounce: the reading of "sin"${problem}`);
   }
   expect(() => loose(4, { ipa: "ˈfɔː" })).toThrow("pronounce: the written word must be a string");
 });

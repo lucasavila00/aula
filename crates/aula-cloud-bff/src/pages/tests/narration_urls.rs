@@ -16,7 +16,8 @@ async fn each_member_makes_a_narration_url_and_nothing_keeps_it() {
     let text = made["content"][0]["text"].as_str().unwrap();
     let (url, works) = text.split_once('\n').unwrap();
     let token = url.strip_prefix("http://app.test/acme/speech/").unwrap();
-    assert!(works.starts_with("This narration URL works until "), "{works}");
+    let until = works.strip_prefix("This narration URL works until ").unwrap();
+    chrono::NaiveDateTime::parse_from_str(until, "%Y-%m-%d %H:%M UTC.").unwrap();
     assert_eq!(install.activity_of("bruno", "all").await["activity"]["items"], json!([]));
 
     let refused = install.tool_of("bruno", "make_narration_url", json!({ "org": "beta" })).await;

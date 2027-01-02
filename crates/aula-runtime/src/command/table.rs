@@ -56,6 +56,16 @@ macro_rules! one_video {
     };
 }
 
+/// The number of `GIGABYTES_OF_4K`, for the help: `concat!` takes no constant.
+macro_rules! gigabytes_of_4k {
+    () => {
+        7
+    };
+}
+
+/// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
+pub const GIGABYTES_OF_4K: u64 = gigabytes_of_4k!();
+
 const CHAPTER_LINE: Argument = Argument {
     name: "<chapter>[:<line>]",
     count: Count::Any,
@@ -298,7 +308,11 @@ pub const COMMANDS: &[CommandRow] = &[
         repeated: &[],
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
-        description: "The video file to send to a person: narrated in this run, H.264 at 1920x1080 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs 7 GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with a caption track in the MP4 by default (--captions draws the captions in the picture, writes an SRT file or removes the captions). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration, its voice and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: give --video <id>.",
+        description: concat!(
+            "The video file to send to a person: narrated in this run, H.264 at 1920x1080 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate; 2160 needs ",
+            gigabytes_of_4k!(),
+            " GB of memory, or --ignore-memory) and AAC-LC at 48 kHz, with a caption track in the MP4 by default (--captions draws the captions in the picture, writes an SRT file or removes the captions). It speaks the voice of aula of the language. A voice that is not of aula needs --speech-server <url>. --narrator <voice> gives the file another voice than that of the video. It prints the report of check, then one line with the file, its duration, its voice and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: give --video <id>."
+        ),
     },
     CommandRow {
         name: CommandName::ExportCloud,

@@ -7,12 +7,13 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{Comment, MCP, OpenIssue, PageOf, WarningCount};
+use aula_cloud_contract::{Comment, MCP, OpenIssue, PageOf, WarningCount, minute};
 use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::s2s::{AskSpeech, SpeechRefusal};
 use aula_cloud_rules::{DownloadCaptions, Right, RunState, one_line};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::DownloadOptions;
+use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{self, current, open_comments};
 use aula_cloud_store::runs::Run;
@@ -437,10 +438,10 @@ impl ServerHandler for Tools {
         };
         let text = |text: String| vec![ContentBlock::text(text)];
         let settings = self.server.store.settings.now();
-        if let Err(reason) =
+        if let Some(why) =
             limits::count_call(&self.server, &settings, person).await.map_err(failed)?
         {
-            return Ok(CallToolResult::error(text(reason)).into());
+            return Ok(CallToolResult::error(text(why.to_string())).into());
         }
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
@@ -941,13 +942,13 @@ impl Tools {
         };
         let link = download_url(server, &project, download.id, Utc::now() + DOWNLOAD)?;
         Ok(Ok(format!(
-            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {}. For a new link, call download again: the file is there until {} UTC.\n{link}",
+            "download {id} (\"{}\", {}, {}), {}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for {}. For a new link, call download again: the file is there until {}.\n{link}",
             download.title,
             download.version,
             download.options.shown(),
             file_size(size.try_into()?),
             duration_text(DOWNLOAD.as_seconds_f64(), 0),
-            until.format("%Y-%m-%d %H:%M"),
+            minute(&iso(until)),
         )))
     }
 
@@ -988,7 +989,7 @@ impl Tools {
         };
         let ends = Utc::now() + SPEECH;
         let url = narration_url(&self.server, &allowed, ends)?;
-        Ok(Ok(format!("{url}\nThis narration URL works until {}.", ends.format("%H:%M UTC"))))
+        Ok(Ok(format!("{url}\nThis narration URL works until {}.", minute(&iso(ends)))))
     }
 
     /// Sets the list of the issues that a draft fixes.
@@ -1275,10 +1276,9 @@ impl Tools {
             return Ok(Err(exists()));
         }
         // A refused address uses no token, and a call over the limit makes no project.
-        if let Err(reason) =
-            limits::count_token(server, &server.store.settings.now(), person).await?
+        if let Some(why) = limits::count_token(server, &server.store.settings.now(), person).await?
         {
-            return Ok(Err(reason));
+            return Ok(Err(why.to_string()));
         }
         if owner.is_none() {
             let maker = match member.allow(Right::MakeProject) {

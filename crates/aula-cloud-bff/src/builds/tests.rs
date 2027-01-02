@@ -1582,12 +1582,12 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     for (kind, limit, setting) in [
         (
             "token",
-            "Token limit reached: 1 write token in one hour for ana@acme.com.\nTry again after ",
+            "Token limit reached: 1 write token in one hour for ana@acme.com. Try again after ",
             "Git tokens per hour",
         ),
         (
             "tool",
-            "Tool call limit reached: 5 MCP tool calls in one hour for ana@acme.com.\nTry again after ",
+            "Tool call limit reached: 5 MCP tool calls in one hour for ana@acme.com. Try again after ",
             "Tool calls per hour",
         ),
     ] {

@@ -376,9 +376,9 @@ Open the picture with your image tool.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
 - `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
-A 4K export (`--resolution 2160`) needs 7 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
+A 4K export (`--resolution 2160`) needs more memory than aula uses when no file sets it. With too little, it stops at once with the error `not-enough-memory`, which gives the memory that it needs: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
 
-- On your computer, set `"limits": { "maxMemoryGigabytes": 7 }` in `~/.config/aula/config.jsonc`.
+- On your computer, set `limits.maxMemoryGigabytes` in `~/.config/aula/config.jsonc` to the number that the error gives.
 - Use `--resolution 1440`.
 - Pass `--ignore-memory` to export with the memory that is there. aula makes as many chapters at a time as fit. When one chapter does not fit, the export still stops with an error.
 
@@ -574,7 +574,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
+| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 

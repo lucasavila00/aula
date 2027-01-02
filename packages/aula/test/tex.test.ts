@@ -106,7 +106,31 @@ test("Tex reads text mode, with math between $ signs", async () => {
   const glyphs = (text: string) => m.Tex(text).submobjects[0]?.submobjects.length;
   expect(glyphs("first line\\\\$x$")).toBe(glyphs("first line\\\\ $x$"));
   expect(glyphs("\\$5")).toBe(2);
+  // Each `$` of `$a$$b$` is that of a formula in the line.
+  expect(glyphs("$a$$b$")).toBe(2);
   expect(() => m.Tex("a \\\\\\$b$")).toThrow("has an odd number of $ signs");
+});
+
+test("in Tex, a \\\\ and a $$…$$ start a line, and the lines are centred, as in Manim", async () => {
+  await using _run = await videoRun(await pageEngine());
+  /** The centre of each part. */
+  const centres = (...parts: string[]) => m.Tex(...parts).submobjects.map((part) => part.getCenter());
+  for (const [parts, lines] of [
+    [["wide line \\\\", "a"], 2],
+    [["wide line ", "$$x$$"], 2],
+    [["wide line ", "$$\\frac{x}{y}$$", " a"], 3],
+  ] as const) {
+    const all = centres(...parts);
+    expect(all.length).toBe(lines);
+    for (const [x] of all) expect(Math.abs(x)).toBeLessThan(0.1);
+    for (const [i, [, y]] of all.slice(1).entries()) expect(y).toBeLessThan((all[i]?.[1] ?? 0) - 0.3);
+  }
+  const height = (text: string) => m.Tex(text).height;
+  expect(height("a\\\\[20pt] b")).toBeGreaterThan(height("a\\\\ b") + 0.5);
+  // One formula alone has no other line.
+  expect(height("$$x$$")).toBeCloseTo(height("$x$"), 9);
+  expect(() => m.Tex("\\textbf{a\\\\b}")).toThrow("starts a line between { and }");
+  expect(() => m.Tex("$$a$")).toThrow("has a $$ with no $$ after its math");
 });
 
 test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", async () => {

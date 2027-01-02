@@ -22,7 +22,7 @@ import {
   type Reading,
   engineCall,
   READING_FORM,
-  readingProblem,
+  checkReading,
   type AnimationHandle,
   type MobjectHandle,
   type Rate,
@@ -3426,7 +3426,8 @@ export function MathTex(...args: (string | TexOptions)[]): MathTexMobject {
   const [strings, o] = texArguments(args);
   return formula("MathTex", strings, o);
 }
-/** Text-mode LaTeX (Manim `Tex`): math goes between `$` signs. */
+/** Text-mode LaTeX (Manim `Tex`): math goes between `$` signs, and display math, which has its own line, between `$$` signs.
+ * `\\\\` in the text starts a line. */
 export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
   const [strings, o] = texArguments(args);
   return formula("Tex", strings, o);
@@ -3958,8 +3959,7 @@ export interface Pronounce {
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const problem = readingProblem(reading);
-  if (problem != null) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
+  checkReading(`pronounce: the reading of ${JSON.stringify(written)}`, reading);
   return { [PRONOUNCE]: true, written, reading };
 }
 
@@ -3979,8 +3979,12 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
     if (text == null) {
       fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
     }
-    if (/[\r\n]/.test(text)) {
-      fault(`${name}: write the text on one line`, "an item's text stays on the line of its call");
+    const control = /\p{Cc}/u.exec(text)?.[0];
+    if (control != null) {
+      fault(
+        `${name}: the text has the control character ${JSON.stringify(control)}`,
+        "write the text on one line, with no tab, and write a backslash as two: \\\\",
+      );
     }
     if (text !== "") parts.push({ text });
     if (i === values.length) return;
@@ -3997,7 +4001,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
 }
 
 /** The text of an item tag (`name` is the tag), as written: one template with no invalid escape
- * and no line break. A `${…}` can only be the value of `pronounce`, and its written word is in
+ * and no control character, such as a line break or a tab. A `${…}` can only be the value of `pronounce`, and its written word is in
  * the text. Throws a AulaError at the item. A kit's own item tag calls it with the values of its
  * template. */
 export function tagText(name: string, strings: TemplateStringsArray, ...values: readonly unknown[]): string {

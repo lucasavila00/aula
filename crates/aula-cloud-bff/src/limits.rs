@@ -1,13 +1,12 @@
 //! The limits of a person: `docs/adr/34-cloud-rate-limits.md`. The table `starts` has a row for each MCP call, each token of
 //! the tool `remote` and each sentence of a narration URL of the last hour, the runs are the builds, and `speech_calls` has the cost of each sentence.
 
-use aula_cloud_contract::{PlanPeriod, PlanUse, Refusal, minute};
+use aula_cloud_contract::{PlanPeriod, PlanUse, Refusal};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
-use aula_diagnostic::plural;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::answer::Failure;
@@ -132,8 +131,8 @@ pub async fn no_speech(
     }))
 }
 
-/// The minute after `time`, in ISO 8601: a person reads no seconds, and must not try too early. Each limit gives this time, and
-/// [`minute`] writes it in a message.
+/// The minute after `time`, in ISO 8601: a person reads no seconds, and must not try too early. Each limit gives
+/// this time.
 fn next_minute(time: DateTime<Utc>) -> String {
     iso(time + TimeDelta::minutes(1))
 }
@@ -165,61 +164,52 @@ pub async fn no_build(
     }))
 }
 
-/// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.
+/// Counts a call of a tool by `person`, or gives why not when it is over the limit.
 pub async fn count_call(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let tools = settings.mcp_tool_calls_per_person_per_hour;
-    if let Some(again) = over(server, "tool", &person.id, tools.get()).await? {
-        let calls = plural(tools.get() as usize, "MCP tool call", "MCP tool calls");
-        return Ok(Err(format!(
-            "Tool call limit reached: {calls} in one hour for {}.\nTry again after {}. {}",
-            person.email,
-            minute(&again),
-            InstallSetting::McpToolCallsPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
+) -> Result<Option<Refusal>, Failure> {
+    let most = settings.mcp_tool_calls_per_person_per_hour.get();
+    let again = over(server, "tool", &person.id, most).await?;
+    Ok(again.map(|again| Refusal::ToolCallLimit {
+        most,
+        email: person.email.clone(),
+        again,
+        setting: InstallSetting::McpToolCallsPerPersonPerHour,
+    }))
 }
 
-/// Counts a sentence that `person` asks of a narration URL, or gives what the agent reads when it is over the limit.
+/// Counts a sentence that `person` asks of a narration URL, or gives why not when it is over the limit.
 pub async fn count_sentence(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let calls = settings.speech_calls_per_person_per_hour;
-    if let Some(again) = over(server, "sentence", &person.id, calls.get()).await? {
-        let sentences = plural(calls.get() as usize, "sentence", "sentences");
-        return Ok(Err(format!(
-            "Sentence limit reached: {sentences} in one hour for {}. Try again after {}. {}",
-            person.email,
-            minute(&again),
-            InstallSetting::SpeechCallsPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
+) -> Result<Option<Refusal>, Failure> {
+    let most = settings.speech_calls_per_person_per_hour.get();
+    let again = over(server, "sentence", &person.id, most).await?;
+    Ok(again.map(|again| Refusal::SentenceLimit {
+        most,
+        email: person.email.clone(),
+        again,
+        setting: InstallSetting::SpeechCallsPerPersonPerHour,
+    }))
 }
 
-/// Counts a write token of `person`, or gives what the agent reads when it is over the limit.
+/// Counts a write token of `person`, or gives why not when it is over the limit.
 pub async fn count_token(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let tokens = settings.git_tokens_per_person_per_hour;
-    if let Some(again) = over(server, "token", &person.id, tokens.get()).await? {
-        let write = plural(tokens.get() as usize, "write token", "write tokens");
-        return Ok(Err(format!(
-            "Token limit reached: {write} in one hour for {}.\nTry again after {}. {}",
-            person.email,
-            minute(&again),
-            InstallSetting::GitTokensPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
+) -> Result<Option<Refusal>, Failure> {
+    let most = settings.git_tokens_per_person_per_hour.get();
+    let again = over(server, "token", &person.id, most).await?;
+    Ok(again.map(|again| Refusal::TokenLimit {
+        most,
+        email: person.email.clone(),
+        again,
+        setting: InstallSetting::GitTokensPerPersonPerHour,
+    }))
 }
 
 /// Counts a call of `person`. Over the limit it counts none, and gives the [`next_minute`] to try again: one hour after the oldest call.
