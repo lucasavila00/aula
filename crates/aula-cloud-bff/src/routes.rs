@@ -166,12 +166,13 @@ impl Routes {
     }
 }
 
-/// The `Cache-Control` of the answer with `status` at `path` (ADR 44). A cache keeps only a file whose name has a hash, and
+/// The `Cache-Control` of the answer with `status` at `path` (ADR 44). A cache keeps only a file that never changes, and
 /// only when the row of the path says so. The page of a video is at a folder, so its name has no hash.
 fn cache_control(path: &str, status: StatusCode) -> &'static str {
+    let file_path = percent_decode_str(path.trim_start_matches('/')).decode_utf8_lossy();
     let file =
         matches!(status, StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED)
-            && aula_cdn::has_hash(&percent_decode_str(path).decode_utf8_lossy());
+            && aula_cdn::never_changes(&file_path);
     match cache(path) {
         Cache::CdnAndBrowser if file => aula_cdn::IMMUTABLE,
         Cache::BrowserOnly if file => "private, max-age=31536000, immutable",

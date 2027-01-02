@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 
-use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, has_hash};
+use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, never_changes};
 use cached_dag::{Disk, LockFiles};
 use sha2::{Digest, Sha256};
 use tokio::runtime;
@@ -34,13 +34,6 @@ impl Row {
     fn file(&self) -> HostedFile {
         let (origin, key) = (HOSTED_ORIGIN.to_owned(), self.key.clone());
         HostedFile { origin, key, sha256: self.sha256.clone() }
-    }
-
-    /// True when the host serves the file as immutable: its key has the hash of the file, or the
-    /// SHA-256 of the file as a folder. A `LICENSE` in such a folder can have another `Cache-Control`.
-    fn immutable(&self) -> bool {
-        let folder = self.key.contains(&self.sha256) && self.name() != "LICENSE";
-        folder || has_hash(&self.key)
     }
 
     /// What is wrong with `bytes` as the bytes of the row, or `None`.
@@ -202,7 +195,7 @@ fn public(rows: &[Row]) -> Vec<String> {
                 row.kind
             ));
         }
-        if row.immutable() && header("cache-control") != IMMUTABLE {
+        if never_changes(&row.key) && header("cache-control") != IMMUTABLE {
             failures.push(format!(
                 "{url}: the Cache-Control {}, not {IMMUTABLE}",
                 header("cache-control")
@@ -230,12 +223,11 @@ fn upload(rows: &[Row]) -> Vec<String> {
             failures.push(format!("{}: the file of the asset cache has {wrong}", row.key));
             continue;
         }
-        let kept = if row.immutable() { IMMUTABLE } else { "no-cache" };
         let sent = Command::new("rclone")
             .args(["copyto", "--immutable", "--header-upload"])
             .arg(format!("Content-Type: {}", row.kind))
             .arg("--header-upload")
-            .arg(format!("Cache-Control: {kept}"))
+            .arg(format!("Cache-Control: {IMMUTABLE}"))
             .arg(&path)
             .arg(format!("{BUCKET}/{}", row.key))
             .status()

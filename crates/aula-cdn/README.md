@@ -27,7 +27,7 @@ It knows the words of a list of files: host, key, hash, cache, license.
 | `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 | `HOSTED_ORIGIN` | The one place with the address of the host |
 | `CDN_FOLDER` | The folder of these files in the asset cache |
-| `has_hash` and `IMMUTABLE` | A file with a hash in its name never changes, so a browser can keep it. The host and a mirror must decide this in the same way |
+| `never_changes` and `IMMUTABLE` | A browser can keep a file that never changes: each file of the list, and each file with a hash in its name. The host and a mirror must decide this in the same way |
 
 Only for tests, with the feature `test-support`: `ENGINE_FILES`, the SHA-256 and the source of each file that aula must name.
 
@@ -46,9 +46,9 @@ The program of the crate has the commands below. A person runs them, and `hosted
 | Command  | What it does |
 | -------- | ------------ |
 | `fetch`  | Gets each row into the asset cache (`cdn/<sha256>/<name>`), and checks its size and SHA-256. It uses `Download`, so a file at its place is complete. |
-| `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the `Cache-Control` of a row whose key has a hash of the file. It uses no key. `hosted.yml` runs it. |
+| `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the immutable `Cache-Control` of each row at `aula-cdn/<key>`. It uses no key. `hosted.yml` runs it. |
 | `check`  | Lists the bucket read-only with the rclone remote `r2-assets:aula-assets`, and fails on an object with no row, a row with no object, or another size. |
-| `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. A key with no hash of the file gets `no-cache`. The old files `<sha256>/LICENSE` get it too. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
+| `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
 
 No command prints a key or a token, and none deletes or overwrites an object. The tool runs
 `curl` and `rclone` as child processes.
