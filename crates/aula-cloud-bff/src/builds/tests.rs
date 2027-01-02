@@ -201,7 +201,7 @@ impl Install {
         let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
-        let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
+        let (databases, bucket) = (Databases::with_tables("052").await, TestBucket::new().await);
         let speech = at_fakes(&fakes.app);
         let sockets = [socket(), socket()];
         let (server, git_build, listen) =

@@ -212,7 +212,7 @@ impl Install {
 
     async fn start(of_file: impl FnOnce(&mut Config), change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
+        let (databases, bucket) = (Databases::with_tables("054").await, TestBucket::new().await);
         fs::create_dir(folder.path().join("work")).unwrap();
         // Nothing asks it for a build that needs the network.
         let fakes = Url::parse("http://fakes.test").unwrap();
