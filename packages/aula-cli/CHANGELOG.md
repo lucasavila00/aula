@@ -1,5 +1,305 @@
 # @beff/aula-cli
 
+## 0.63.0
+
+### Minor Changes
+
+- e066bb3: `aula check` finds a word that can be a name or another word at each place where its capital letter does not say which one.
+
+  **Before:** the warning `sound-unclear` was only for the first word of a sentence, such as "Lee llegó tarde."
+
+  **Now:** it is also for a word after a colon, a dash (`—`) or an opening quotation mark, such as "Ana pregunta: Lee llegó tarde.", and for each word of a heading or a title where each word has a capital letter, such as "How to Polish the Table".
+
+- d5b5892: aula reads a dash beside a quotation mark (`gone—"never shall"`), and says the same file endings in each language.
+
+  **Before:** a dash with no spaces and a mark beside it, such as `gone—"never` or `fact!—that`, was a `say-unclear` error. In Portuguese and Spanish, aula had no sounds for some file endings that it knew in English: "data.csv" and "index.jsx" were not said as their letters.
+
+  **Now:** a dash can have a quotation mark, a bracket or another mark at each side, and it is a pause. Each file ending has its sounds in the three languages, "csv", "html", "php", "sql" and "xml" too.
+
+- 72126c7: **One install of aula-cloud can have projects in English, Brazilian Portuguese and Spanish.**
+
+  **Before:** an install had one language for all its projects, `videoLanguage` of its config, and it could only be `en`. The build of a project in another language failed.
+
+  **Now:** each project has the language of its `aula.json`, as on your computer. Nobody sets a language in aula-cloud.
+
+  - Remove `videoLanguage` from `aula-cloud-bff.jsonc`: the frontend server does not start with it.
+  - The MCP tool `voices` gives the voices of all the languages, and each one has its language.
+  - `aula build-cloud` has no option `--language`.
+
+- 7ab6289: A rule of the text step gives all its readings, and one function decides.
+
+  **Before:** the rules for numbers, dates and signs had an order, and the first one that read a text won. `v2` was "v two", with no word about "version two". `1024-byte` was an error with no line to copy.
+
+  **Now:** no rule comes before another one. When the rules that match a text have one reading, aula says it. When they have more, `aula check` stops with `say-unclear` and a line to copy for each one:
+
+  - `v2` is "v two" or "version two".
+  - `1024-byte` and `1024–2048 bytes` have the words of the year and those of the quantity.
+  - `km` before a dash with no spaces (`5 km—and`) is an error. It was said as the word "km".
+  - `2/13/2020` is said in English, because only one of the two dates exists.
+
+- 98092ac: **A sentence ends only at the end of a `say`. Write each sentence in a `say` of its own, and each short word in full.**
+
+  **Before:** a `say` could have two or more sentences. aula looked for the points that end a sentence, with a list of the short words of each language. A short word that was not in the list, such as "Sta." or "min.", cut the sentence in two, with a pause in the middle.
+
+  ```ts
+  say`Picture a bank as two columns. The left column holds what the bank owns,`,
+  say`e.g. loans, with a slice of cash on top.`,
+  ```
+
+  **Now:** a `say` that ends with `.`, `!`, `?` or `…` ends a sentence, and a `say` with another end goes on in the next one. One of these marks with more text after it in the same `say` is the error `say-unclear`. So is a short word with its point, in each place, and the error has the words to write.
+
+  ```ts
+  say`Picture a bank as two columns.`,
+  say`The left column holds what the bank owns,`,
+  say`for example loans, with a slice of cash on top.`,
+  ```
+
+  | Before                                  | Now                                                                                                        |
+  | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+  | `say` with two sentences                | Two `say` items. A move starts with the `say` above it: put the `show` below the `say` with its first word |
+  | `e.g.`, `etc.`, `Mr. Lee`, `No. 5`      | `for example`, `et cetera`, `Mister Lee`, `number 5`                                                       |
+  | `U.S.`, `J. Smith`                      | `US`, `J Smith`                                                                                            |
+  | `9:30 a.m.`                             | `9:30 am`                                                                                                  |
+  | A title or a heading with two sentences | One sentence                                                                                               |
+
+  To keep a short word in the captions, give its sounds: `${pronounce("Dr.", { ipa: "ˈdɒktə" })}`.
+
+  In `@beff/aula-voice`, `speak` and `audio` take one sentence or a list of sentences:
+
+  ```js
+  // Before
+  await voice.speak("It ends. Then it starts.");
+  // Now
+  await voice.speak(["It ends.", "Then it starts."]);
+  ```
+
+  The `word` of an `ipa` still counts from the first word of the whole text. `aula speak --text` and a narration URL of aula-cloud take one sentence.
+
+- 1ad6100: aula says "a 16 bit format" and "a man-o'-war" as they are written.
+
+  **Before:** in "a 16 bit format", aula took the word "bit" for the sign of a unit and said "sixteen bits format". It did the same with "mol" in Portuguese and Spanish, and it refused "5 bar". It also refused "man-o'-war", "Will-o'-the-wisp" and "rock-'n'-roll".
+
+  **Now:** when the text has the name of a unit, and not a sign, the name stays as it is: "16 bit" is "sixteen bit", and "16 bits" is "sixteen bits". A sign still gets its word: "a 16 GB stick" is "a sixteen gigabyte stick". A word can have a hyphen and an apostrophe side by side.
+
+- 980f50f: **Before:** aula read some formulas aloud, and a word beside one letter could become mathematics: "No es tan a menudo" was spoken "No es tangente a menudo".
+
+  **Now:** a word is always itself, and aula does not read mathematics or chemistry. A formula in a `say` is the error `say-unclear`: `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `10²³`. Write the words ("x squared"), or keep one written word in the captions with `pronounce`. Numbers are read as before, with a sign (`~40`, `12×`), a fraction (`½`) or a unit (`9.81 m/s²`), and so is a Greek letter alone (`π`).
+
+  - A text with a sign as in a formula is an error too: for `Ctrl+C`, write "Control C".
+  - A hyphen or an en dash between spaces is an error too. Write `—` for a pause, and `10–20` for a range.
+
+- 05ddba6: A word with no number and no sign is said as it is written, or it is the error `say-unclear`.
+
+  **Before:** aula put other words in the place of short words with no point. `The ie suffix is common.` was "The that is suffix", and `Mr Lee` was "Mister Lee". `R$ 1,5 milhões` was "um vírgula cinco milhão de reais".
+
+  **Now:**
+
+  - A short form is an error with and without its point: `Mr`, `Dr`, `etc`, `ie`, `eg`, `dept`, `approx`, `Gen`, `min`. The list has about 270 forms for each language.
+  - A short form that is also a word of a dictionary is an error only with its point: `art.`, `no.`, `fig.`, `mar.`. `art` stays "art".
+  - The error gives a line to copy for each meaning: each full word, and the letters themselves with their sounds when people also say them.
+  - `R$ 1,5 milhões` is "milhões", and `R$ 1,5 milhão` is "milhão". `R$ 1,5 mi` asks which one.
+
+- 8b17736: **The intro of a video can have a hook: a paragraph with a picture, 1 second after the title. `AulaIntro` makes it, and `intro` of a video in `aula.json` names its module.**
+
+  **Before:** a video was its title card, and then chapter 1. The commands called chapter 0 `title`.
+
+  **Now:** a video can name the module of its intro, beside its chapters:
+
+  ```json
+  "intro": "bank-runs/intro.ts",
+  "chapters": ["bank-runs/a-bank-in-two-columns.ts"]
+  ```
+
+  ```ts
+  import { AulaIntro, say, show } from "@beff/aula";
+  import { paragraph } from "@beff/aula-method";
+
+  export default AulaIntro({
+    metaphor: "a bank with full shelves and a closed door.",
+    ambientMotion: "breathe",
+    timeline: () => [
+      paragraph`a bank can close although it owns more than it owes.`({
+        sources: ["notes/bank-runs/report.md"],
+      }),
+      say`A bank can own more than it owes, and still close in one day.`,
+      show`the shelves are full, and the door closes``50%`((s) => {
+        /* … */
+      }),
+    ],
+  });
+  ```
+
+  - `AulaIntro` is a chapter with no `id` and no `heading`: its card shows the `title` of `aula.json`. Each command runs it as chapter 0: `aula check 0`, `aula timeline 0:14`, `aula preview <out> 0`.
+  - The name of chapter 0 is `intro`, and no longer `title`: in the folders of `aula preview` and `aula speak`, and in the JSON. No other chapter can have the `id` `intro`.
+  - With no `intro`, the video starts as before. The rule `no-intro` of the method then gives a warning for a video with more than one chapter. To turn it off, give `rules: { "no-intro": "off" }` in your theme.
+  - `aula timeline` ends with `Length: 4 min 52 s (intro 15 s)`. In `--json`, `length` has `intro` in place of `titleCard`.
+  - The snapshot of `aula check --snapshot` and the article, the slides, the transcript and the Markdown page have the hook under the title.
+  - Scripts 9 of `RULES.md` says what a good hook is, and the text review of `REVIEW.md` checks it.
+
+- fb17f4c: A word whose sounds can be wrong is the warning `sound-unclear`, and the severity `note` is gone.
+
+  **Before:** a first word that can be a name ("Lee llegó tarde.") was the error `say-unclear` and stopped each command. A word that aula does not know was the note `unknown`, and a word that it is not sure of was the note `unsure`.
+
+  **Now:** the three are one warning, at the line of the `say`, one time for each word of a video. It has the sounds to copy:
+
+  ```text
+  12:5 warning[sound-unclear]: "Lee" is the first word, and can be a name: the voice of aula says pronounce("Lee", { ipa: "ˈlee" }); the name is pronounce("Lee", { ipa: "ˈli" })
+  ```
+
+  - No command stops because of it. With `"warningsAreErrors": true` it is an error, as each other warning.
+  - The count lines have no notes: `one: 0 errors, 1 warning`.
+  - The field `notes` of `aula check --json`, and the fields `notes` of the video and of a chapter and `unclear` of an item of `aula timeline --json`, are gone. The warnings are in `findings`. The `notes` of a paragraph stay.
+  - `say-unclear` is only for a text with no clear words, such as `1024 files` or `x²`.
+
+- 9b9f478: **A chapter card that nobody speaks now stays as long as the voice would need to say its text.**
+
+  **Before:** each silent card had 1.4 seconds, for a heading of one word and for one of eight words.
+
+  **Now:** a silent card has 0.8 seconds, in which it comes in, plus the predicted length of the speech of its text. The first word still comes 1.1 seconds after that. aula predicts the length with its own voice, for each narrator, and makes no sound.
+
+  - `heading.end` of a card of a project has the new time.
+  - A video with silent cards gets longer.
+
+- 2cce537: A chapter title that is too wide for one line is now cut into two lines, with the rule that cuts the captions.
+
+  **Before:** the card had each title on one line. "Una petición se convierte en un video" went from one side of the frame to the other, and a longer title got smaller.
+
+  **Now:** a title that is wider than two thirds of the frame is in two lines, at the full size: "Una petición / se convierte en un video". The card of the intro does the same. A title that is too long for two lines gets smaller. A card of your own does not change.
+
+  `m.chapterCard` takes the language as its last argument: `m.chapterCard(title, kicker, heading.theme, heading.language)`.
+
+- df8ea5c: aula-cloud pushes the git repository of a project to GitHub, to GitLab or to the two after each change.
+
+  **Before:** the repository of a project was only in aula-cloud.
+
+  **Now:** an organization admin makes a copy in **Settings** of the project, section **Copies**. aula-cloud makes a deploy key for it, and then pushes `main`, the drafts and their archive after each push, publish and close. When a host refuses a push, the page shows its text and the button **Copy now**.
+
+- 8650e65: **`aula check` and the builds give the error `say-unclear` for a first word of a sentence that is a name or another word.**
+
+  **Before:** in a Spanish video, "Lee llegó tarde." was spoken with the verb "lee" (reads), and not with the name. `aula check` said nothing.
+
+  **Now:** `aula check` stops, and you choose:
+
+  ```text
+  error[say-unclear]: "Lee" has 2 readings
+    1. pronounce("Lee", { ipa: "ˈlee" })
+    2. pronounce("Lee", { ipa: "ˈli" })
+  ```
+
+  The rule is the same in English, Portuguese and Spanish. In English it finds, for example, "Nice won the match." and "Reading is a town in England."
+
+- db291f7: **A theme says which cards the narrator speaks: `speakTitle` and `speakHeadings` of `theme.narration`. The method turns the headings off.**
+
+  **Before:** the narrator always read the title of the video and the heading of each chapter.
+
+  **Now:** `speakTitle` and `speakHeadings` decide it. `m.theme` has `true` for both. `method` has `speakHeadings: false`: the card of a chapter shows its heading in silence. To hear the headings again, give `narration: { speakHeadings: true }` in your theme.
+
+  - The first sentence of a chapter must be clear without its heading (Scripts 9 of the method). Read the script with `aula timeline --words`.
+  - `aula timeline` says `(card, not spoken)` for a silent card, and it has a row for the title card. `--words` has a line `--- 2. Words become times (card, not spoken) ---` before each chapter.
+  - The music rises under a silent card, and it is low again at the first word.
+  - In each video, the silence after the title and at the end of a chapter is 1 second. Before, it was 1.7 seconds after the title and 2 or more at the end of a chapter. `paragraphPauseSeconds` of the last paragraph still sets the pause at the end of its chapter.
+
+- 883d7eb: **When a word or a number has more than one reading, the error gives each reading as a line that you can copy.**
+
+  **Before:** the error `say-unread` said that a text was not clear, and you wrote the sounds yourself:
+
+  ```text
+  error[say-unread]: say: "200" is not clear: the number is "duzentos" or "duzentas", and aula does not know the gender of its noun
+    fix: write "duzentos" or "duzentas" in words; or, to keep "200" in the captions, give its sounds: ${pronounce("200", { ipa: "…" })}
+  ```
+
+  **Now:** there is one error, `say-unclear`, in place of `say-unread`. When aula knows the readings, each line works as it is:
+
+  ```text
+  error[say-unclear]: "200" has 2 readings
+    1. pronounce("200", { ipa: "duˈzẽtʊs" }) for "duzentos"
+    2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
+  ```
+
+  - When aula knows no reading (a formula, `10-20`), the error says what to write, as before.
+  - For the title, each line is an entry of the video lexicon.
+  - A note (`unknown`, `unsure`) also has its line, with the sounds that the voice gives the word. `aula check --json` has them in `ipa`.
+
+- db0c744: aula-cloud: the activity, the narration, the people and the settings of an organization, and the Install Admin Panel, are in the language of the person: English, Portuguese or Spanish.
+- 704c19b: **In aula-cloud, a person has a page Settings, with the language of the player, the appearance and code mode.**
+
+  **Before:** the controls of the player were in the language of the video. Appearance and Code mode were in the profile menu.
+
+  **Now:** the profile menu has **Settings**. The page has **Language** (English, Português or Español), **Appearance** and **Code mode**, and each choice is saved at once. They are no longer in the menu. Only the person sees the page. The first sign-in takes the language of the browser, or English when aula does not have it.
+
+  - The controls of the player have the language of the person on the page of a video, in an embed and in the card of a chat. With no sign-in, they have the language of the browser.
+  - The voice, the captions and the text of a video stay in the language of the video.
+
+- 480095e: aula-cloud shows the page of a project, its settings, its drafts and the page of a draft in the language of the person. The page where a person lets an app use aula-cloud no longer speaks of a name when the app gave none.
+- 211f576: aula-cloud shows why it refused something, the error page, the page where a person lets an app use aula-cloud, and the steps and prompts for an agent in the language of the person. An address that does not exist now opens the error page, also when a person types it.
+- 8a12d7d: In aula-cloud, the runs, the downloads, the code, the commits, the titles of the browser tabs and the error screen are now in the language of the person. Each page of the web app is in English, Portuguese or Spanish. The logs and the errors of a build stay in English.
+- 5ae1cc8: The player and `@beff/aula-voice` give their sound to an audio element of the browser, and not to Web Audio. On a busy computer, the sound in Firefox has fewer gaps: about a fifth in our measure, but not 0. The media keys of the computer pause and play the video. A call pauses it, and a click or the play key plays on.
+- be50e02: The player has two more speeds: 2.5× and 3×. While the menu of the player is open, a click or a tap beside it in the player only closes the menu: it does not pause the video or press a button.
+- 7d86cad: aula reads a number, a unit or a currency from its own characters only, and with two readings `aula check` asks the author.
+
+  **Before:** the rule of each form looked at the words beside it and picked. `This 16 GB stick is full.` was "gigabytes", `In 1945` was a year, and `200 casas` was "duzentas".
+
+  **Now:** each of these forms is the error `say-unclear`, with a line to copy for each reading:
+
+  - An English unit or currency: `16 GB`, `$5`. Write `16 gigabytes` or `5 dollars`.
+  - A unit with no number: `the kg`.
+  - An English number of three or four digits with no comma: `1945`, `404`, `110`. `1,945`, `200` and `May 1968` are clear.
+  - An English range (`10–20`), an English decimal with two digits (`3.14`), `007`, and `5 m`.
+  - An English day with no year or ending: `May 2`. `May 2, 2020` and `May 2nd` are clear.
+  - A Portuguese or Spanish number with a gender: `200`, `21`, `1938`, `½`. Write the words.
+  - A round number of millions in Portuguese and Spanish: `4.000.000`. Write `4 milhões de livros`.
+  - The Spanish `1.º` and `3.º`.
+
+  These forms have no line to copy, and the error says what to write: `2 May 2020`, `World War I`, `1914-1918`, and in Portuguese and Spanish `2½` and `I`.
+
+  An English date is said with the month first: `2020-05-02` is "May the second, twenty twenty".
+
+  `Press Z!` is not an error any more. `5!` and `n!` stay errors.
+
+- cd0adb2: aula-cloud shows the page around a video, the issues, the comments and the published versions in the language of the person.
+- 4298c02: aula-cloud: the top bar, the profile menu, Settings and the home pages are in the language of the person, English, Portuguese or Spanish. With no sign-in, they are in the language of the browser.
+
+### Patch Changes
+
+- e44ab87: Say captions in the help of `aula export` and in the method docs.
+
+  **Before:** they said "subtitle track" for the caption track of the MP4 file.
+
+  **Now:** they say "caption track".
+
+- a260a7c: aula-cloud: in a chat, the card of each video has one button, **Full player**, which opens the page of the video. Before, the card of an open draft had the button **Review and publish**, which opened the page of the draft. The aula button in the player of the card opens the same page as the button. The page of a video of an open draft has the button **Review and publish**, as before. When a video could not be prepared, the card says to ask the agent to look at the draft.
+- 4a6415b: The player gives its sound to the browser with the type `fLaC`, the registered name of the codec, and not `flac`. Safari refuses `flac`, so each video stopped there with the error "NotSupportedError: The operation is not supported."
+- e16c486: **Before:** the pitch, the loudness and the brightness of George, the English voice of aula, changed from a sentence to the next one. A paragraph sounded like takes of different days (aula-voice v0.0.24-george).
+
+  **Now:** they change less: the brightness by about half, the loudness by a third (aula-voice v0.0.25-george). George also sounds calmer.
+
+- b41fd8d: **Before:** in the speech of Jorge, the Spanish voice of aula, the pitch level of a whole sentence moved a little from one sentence to the next (aula-voice v0.0.2-jorge).
+
+  **Now:** each sentence of a kind has the same pitch level, for short and long sentences, and the melody inside the sentence stays (aula-voice v0.0.3-jorge). His voice file has the same size. aula makes the Spanish speech again one time.
+
+- aa3cce8: **Before:** Jorge, the Spanish voice of aula, said "ll" and "y" as most of Latin America does: "calle" was `ˈkaʝe` (aula-voice v0.0.3-jorge).
+
+  **Now:** he says them as in Buenos Aires, with "sh": "calle" is `ˈkaʃe`, and "yo" is `ˈʃo`. "hielo" stays `ˈʝelo` (aula-voice v0.0.4-jorge). In your own readings for Spanish (`lexicon`, `pronounce`), write `ʃ` for "ll" and "y".
+
+- 08fbde5: The sound of the player never tells the browser that it ends: one second of silence follows its last piece. In WebKit, sound that comes after the end now plays each time. The sound also goes to another place without a pause, so WebKit does not stop it there.
+- 1f80759: The sound plays in Safari. Each frame of its FLAC now has the same size, and the header says this size. Safari refused the old header, so each video stopped there with the error "The browser cannot play the sound".
+- aa81c07: A seek no longer pauses a sound that starts, so in WebKit the sound does not stay stopped after it. A play waits for the next piece when less than 0.25 seconds of sound is ready.
+- 9eb4b02: **Before:** the player moved its position only in an animation frame, and a browser gives none to a hidden tab. So when a person went to another tab, the player asked for no more sound, and the sound stopped after about 60 seconds.
+
+  **Now:** the sound moves the position. The audio element tells its time about four times a second, also in a hidden tab, and the player then asks for more sound. An animation frame only draws. The video plays to its end in the background.
+
+- b8c50bd: The line `fix:` of the warning `sound-unclear` says that the warning comes from aula, whatever the narrator is, and why it is a good idea to give the sounds of the word.
+
+  **Before:** "listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon"
+
+  **Now:** "aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time"
+
+- 29e71e9: `aula preview` draws the card of each chapter, and `aula timeline` lists it:
+
+  - `aula preview` writes `stills/card.png` for each chapter, and the sheet of the stills has it. Before, only the title card of the video had a still.
+  - `aula timeline` prints the card as the first row of a chapter: `4    0.0s Double the side (card)`.
+  - The still of a card with a short heading shows the card after it came in, not in the middle of its fade.
+
 ## 0.62.1
 
 ### Patch Changes

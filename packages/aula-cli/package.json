@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cli",
-  "version": "0.62.1",
+  "version": "0.63.0",
   "description": "The aula command: checks narrated videos, writes PNG pictures for review, serves them in the web player, makes websites, and writes MP4 files with aula export.",
   "keywords": [
     "animation",
