@@ -1,5 +1,7 @@
 //! The names of the settings of the install, and the values of the one that is a list.
 
+use std::fmt::{self, Display, Formatter};
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -13,17 +15,31 @@ pub enum AgentSetup {
     ClaudeTeam,
 }
 
-/// The name of a setting of the install.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum InstallSetting {
-    BuildsPerPersonPerHour,
-    GitTokensPerPersonPerHour,
-    McpToolCallsPerPersonPerHour,
-    SpeechCallsPerPersonPerHour,
+/// Makes the enum of the settings and the list of all of them, so the list cannot miss one.
+macro_rules! install_settings {
+    ($($name:ident),+ $(,)?) => {
+        /// The name of a setting of the install.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "camelCase")]
+        pub enum InstallSetting {
+            $($name),+
+        }
+
+        impl InstallSetting {
+            /// Each setting, in the order of the page.
+            pub const ALL: &[Self] = &[$(Self::$name),+];
+        }
+    };
+}
+
+install_settings! {
     SpeechDollarsPerPersonPerHour,
     SpeechDollarsPerPersonPerDay,
     SpeechDollarsPerPersonPerWeek,
+    SpeechCallsPerPersonPerHour,
+    BuildsPerPersonPerHour,
+    GitTokensPerPersonPerHour,
+    McpToolCallsPerPersonPerHour,
     MaxFileMegabytes,
     MaxProjectMediaMegabytes,
     CanCreateOrgs,
@@ -31,22 +47,31 @@ pub enum InstallSetting {
     AgentSetups,
 }
 
+/// Its name in JSON, for example `canCreateOrgs`.
+impl Display for InstallSetting {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        self.serialize(f)
+    }
+}
+
 impl InstallSetting {
-    /// Each setting, in the order of the page.
-    pub const ALL: [Self; 12] = [
-        Self::SpeechDollarsPerPersonPerHour,
-        Self::SpeechDollarsPerPersonPerDay,
-        Self::SpeechDollarsPerPersonPerWeek,
-        Self::SpeechCallsPerPersonPerHour,
-        Self::BuildsPerPersonPerHour,
-        Self::GitTokensPerPersonPerHour,
-        Self::McpToolCallsPerPersonPerHour,
-        Self::MaxFileMegabytes,
-        Self::MaxProjectMediaMegabytes,
-        Self::CanCreateOrgs,
-        Self::CanAutoJoin,
-        Self::AgentSetups,
-    ];
+    /// Where a person writes it in a config file by mistake, for example `limits.maxFileMegabytes`. The config files have
+    /// their own limits in `limits`.
+    #[must_use]
+    pub fn in_config_file(self) -> String {
+        match self {
+            Self::CanCreateOrgs | Self::CanAutoJoin | Self::AgentSetups => self.to_string(),
+            Self::SpeechDollarsPerPersonPerHour
+            | Self::SpeechDollarsPerPersonPerDay
+            | Self::SpeechDollarsPerPersonPerWeek
+            | Self::SpeechCallsPerPersonPerHour
+            | Self::BuildsPerPersonPerHour
+            | Self::GitTokensPerPersonPerHour
+            | Self::McpToolCallsPerPersonPerHour
+            | Self::MaxFileMegabytes
+            | Self::MaxProjectMediaMegabytes => format!("limits.{self}"),
+        }
+    }
 
     /// The name that an agent reads, in the error of a limit. The web app has the name in the language of the person.
     #[must_use]

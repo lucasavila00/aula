@@ -17,7 +17,7 @@
 //!
 //! The files (about 400 MB) come from the asset cache. A file that is not there is downloaded one time.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::{array, env, fs, iter};
@@ -101,8 +101,7 @@ fn sha256(bytes: &[u8]) -> String {
 
 /// The bytes of `file` in the asset cache, downloaded from `url` when it is not there.
 fn cached(url: &str, file: &HostedFile) -> Vec<u8> {
-    let cache = env::var_os("AULA_CACHE")
-        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
+    let cache = aula_cdn::asset_cache(env::var_os("AULA_CACHE"), &env::home_dir().unwrap());
     let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
     let runtime = runtime::Builder::new_current_thread().enable_time().build().unwrap();
     let started = Download::start(&disk, &cache, file, Path::metadata);

@@ -3,6 +3,7 @@
 
 use std::io::Cursor;
 
+use aula_media::PictureFormat;
 use resvg::usvg::Tree;
 
 use crate::texture::level::Level;
@@ -17,22 +18,19 @@ pub enum PictureSource {
 }
 
 impl PictureSource {
-    /// Decodes a picture file, by what it starts with; the error names the problem.
+    /// Decodes a picture file, by its format; the error names the problem.
     pub fn decode(bytes: &[u8]) -> Result<PictureSource, String> {
-        if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-            return png(bytes).map(PictureSource::Raster);
-        }
-        if bytes.starts_with(&[0xFF, 0xD8]) {
-            return jpeg(bytes).map(PictureSource::Raster);
-        }
-        if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-            return webp(bytes).map(PictureSource::Raster);
-        }
-        if bytes.starts_with(b"GIF8") {
-            return gif(bytes).map(PictureSource::Raster);
-        }
-        let tree = svg::parse(bytes).map_err(|e| format!("the SVG file {e}"))?;
-        Ok(PictureSource::Svg(Box::new(tree)))
+        let level = match PictureFormat::of(bytes) {
+            PictureFormat::Png => png(bytes),
+            PictureFormat::Jpeg => jpeg(bytes),
+            PictureFormat::WebP => webp(bytes),
+            PictureFormat::Gif => gif(bytes),
+            PictureFormat::Svg => {
+                let tree = svg::parse(bytes).map_err(|e| format!("the SVG file {e}"))?;
+                return Ok(PictureSource::Svg(Box::new(tree)));
+            }
+        };
+        level.map(PictureSource::Raster)
     }
 
     /// The largest size that the source gives: the size of a raster file. An SVG file has none.

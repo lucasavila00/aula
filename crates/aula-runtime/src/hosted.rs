@@ -25,9 +25,8 @@ use crate::{Env, Files, ThisProcess};
 /// The asset cache of the person who runs a test.
 #[cfg(test)]
 pub(crate) fn own_cache() -> PathBuf {
-    use std::env::var_os;
-    let home = || Path::new(&var_os("HOME").expect("a home folder")).join(".cache/aula/assets");
-    var_os("AULA_CACHE").map_or_else(home, PathBuf::from)
+    use std::env::{home_dir, var_os};
+    aula_cdn::asset_cache(var_os("AULA_CACHE"), &home_dir().expect("a home folder"))
 }
 
 /// The folder of the hosted files in the asset cache. The code of a project can read it.

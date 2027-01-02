@@ -257,6 +257,7 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-check",
  "aula-diagnostic",
  "aula-runtime",
@@ -589,6 +590,7 @@ name = "aula-scene"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "aula-media",
  "aula-mobject",
  "aula-stage",
  "aula-timing",

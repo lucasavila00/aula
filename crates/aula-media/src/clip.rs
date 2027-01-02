@@ -4,6 +4,7 @@ use std::io::{self, Read, Seek};
 use std::iter;
 
 use crate::bytes::{Bytes, View, be32, be64, byte, bytes, has_at};
+use crate::picture::PictureFormat;
 use crate::wav::{Wav, wav};
 
 /// The formats that an `embed` plays, for the messages.
@@ -42,10 +43,7 @@ pub fn probe_clip(file: impl Read + Seek) -> io::Result<Found> {
 }
 
 fn probe(b: &(impl Bytes + ?Sized)) -> Found {
-    if has_at(b, 0, b"\x89PNG\r\n\x1a\n") {
-        return Ok(Clip::Image);
-    }
-    if has_at(b, 0, &[0xff, 0xd8, 0xff]) {
+    if matches!(PictureFormat::of_pixels(b), Some(PictureFormat::Png | PictureFormat::Jpeg)) {
         return Ok(Clip::Image);
     }
     if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WAVE") {

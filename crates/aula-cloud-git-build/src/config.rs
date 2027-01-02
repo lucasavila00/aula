@@ -6,7 +6,7 @@ use std::num::{NonZeroU16, NonZeroU32};
 use std::path::{Path, PathBuf};
 
 use aula_cloud_store::Failure;
-use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Secrets, wrong};
+use aula_cloud_store::config::{self, OfOther, Secrets, wrong};
 use aula_contract::MaxMemoryGigabytes;
 use serde::Deserialize;
 use url::Url;
@@ -14,8 +14,8 @@ use url::Url;
 use crate::cleaning::CloudLimits;
 
 /// What only the config file of the frontend server has.
-pub const OF_BFF: Elsewhere = Elsewhere {
-    place: "aula-cloud-bff.jsonc",
+pub const OF_BFF: OfOther = OfOther {
+    file: "aula-cloud-bff.jsonc",
     names: &[
         "appUrl",
         "cdnUrl",
@@ -81,7 +81,7 @@ impl Config {
         variable: impl Fn(&str) -> Option<String>,
         memory: u64,
     ) -> Result<Self, Failure> {
-        let config: Self = config::read(path, &[OF_BFF, ON_THE_PAGE])?;
+        let config: Self = config::read(path, &OF_BFF)?;
         let name = &config.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
             let reason = format!(
