@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use aula_caption::{Block, captioned};
 use aula_cdn::Pin;
-use aula_check::steps::{ChapterDrawing, DrawKeeps, SceneDrawn, SlideTextsStep};
+use aula_check::steps::{ChapterDrawing, DrawKeeps, SceneDrawn, SlideParagraph, SlideTextsStep};
 use aula_check::types::MusicPick;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
@@ -402,7 +402,14 @@ impl Checking {
         one: &OfVideo<'_>,
         place: Place,
     ) -> Result<Vec<Option<SavedScene>>, Failed> {
-        let (local_id, chapters) = (one.video.listed.local_id.clone(), one.texts.clone());
+        let paragraph = |cue: &ScriptCue| SlideParagraph {
+            text: cue.text.clone(),
+            sentences: cue.sentences.clone(),
+        };
+        // Cue 0 of a chapter is its card.
+        let paragraphs = |cues: &Vec<ScriptCue>| cues.iter().skip(1).map(paragraph).collect();
+        let local_id = one.video.listed.local_id.clone();
+        let chapters = one.video.cues.iter().map(paragraphs).collect();
         let step = SlideTextsStep { local_id, chapters, seconds: TEXT_SECONDS };
         let Answer { value, bytes, .. } = run!(self.runner, place, SlideTexts { step })?;
         of_json::<()>(&value)?;

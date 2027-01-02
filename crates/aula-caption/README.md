@@ -33,7 +33,7 @@ Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 | `picture`, with `CaptionCommands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
 | `two_lines` | A text in one or two lines, with the line break of a caption block. The title on a chapter card breaks with it |
-| `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
+| `WordWidths` | A text in lines of a width, with the line break of a caption block. The text of a slide breaks with it |
 
 ## What it does not do
 
@@ -60,6 +60,6 @@ Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 
 A player of any height shows the caption at the size of a player that is `REFERENCE_HEIGHT` (1080) CSS pixels high. So
 small is about 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When a line is
-wider than 90 % of a small player, the words of the block break into more lines.
+wider than 90 % of a small player, the words of the block break into more lines, with the same line break.
 
 <!-- cargo-rdme end -->

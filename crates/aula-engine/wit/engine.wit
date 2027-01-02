@@ -486,9 +486,11 @@ interface engine {
   shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
   /// The one size of the paragraph slides of a video and the lines of each paragraph, measured in
   /// `face`: the largest size, at most 28, at which every paragraph fits the inner box of the
-  /// slide band, its lines broken by the line break of the captions.
+  /// slide band, its lines broken by the line break of the captions in `language`.
   record slide-text { size: f64, lines: list<list<string>> }
-  slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;
+  /// The text of a paragraph, and the first word of each sentence.
+  record slide-paragraph { text: string, sentences: list<u32> }
+  slide-layout: func(paragraphs: list<slide-paragraph>, language: narration-language, face: face-style) -> result<slide-text, diagnostic>;
   /// The title `text` of a chapter card in one or two lines: two when it is wider than `width` scene units at the
   /// font size `size` in `face`, broken by the line break of the captions in `language`. A title that does not fit
   /// on two lines has a line that is wider.

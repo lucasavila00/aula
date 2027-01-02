@@ -29,7 +29,7 @@
 //! | `picture`, with `CaptionCommands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
 //! | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
 //! | `two_lines` | A text in one or two lines, with the line break of a caption block. The title on a chapter card breaks with it |
-//! | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
+//! | `WordWidths` | A text in lines of a width, with the line break of a caption block. The text of a slide breaks with it |
 //!
 //! # What it does not do
 //!
@@ -56,7 +56,7 @@
 //!
 //! A player of any height shows the caption at the size of a player that is `REFERENCE_HEIGHT` (1080) CSS pixels high. So
 //! small is about 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When a line is
-//! wider than 90 % of a small player, the words of the block break into more lines.
+//! wider than 90 % of a small player, the words of the block break into more lines, with the same line break.
 
 use aula_contract::{CaptionColors, CaptionSize};
 use aula_mobject::color::{BLACK, Color};
@@ -282,6 +282,7 @@ pub fn picture(
 mod tests {
     use super::*;
     use crate::words::{Outlines, shape};
+    use aula_contract::NarrationLanguage;
     use aula_mobject::fonts::house_normal;
 
     /// The widest line of a caption block of the engine, in ems.
@@ -296,7 +297,7 @@ mod tests {
         height: f64,
     ) -> CaptionCommands {
         let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
-        let shaped = shape(&words, house_normal());
+        let shaped = shape(&words, &[0], NarrationLanguage::En, house_normal());
         let mut rest = &shaped[..];
         let lines = lines.iter().map(|l| {
             let (line, left) = rest.split_at(l.split_whitespace().count());
@@ -311,7 +312,7 @@ mod tests {
     /// The widths of the words of `text`.
     fn spans(text: &str) -> Vec<Span> {
         let words: Vec<&str> = text.split_whitespace().collect();
-        shape(&words, house_normal()).iter().map(|w| w.span).collect()
+        words::spans(&shape(&words, &[0], NarrationLanguage::En, house_normal()))
     }
 
     fn float(w: u32) -> f64 {
@@ -454,11 +455,18 @@ mod tests {
     }
 
     #[test]
-    fn lines_with_no_grammar_break_at_the_first_fit() {
-        assert_eq!(
-            fill_lines(&spans("A square with sides of one unit has an area of one."), LINE_EMS),
-            [0..2, 2..12]
-        );
+    fn a_small_player_breaks_a_line_at_the_best_grammatical_boundary() {
+        for (one, two) in [
+            ("A square with sides of one unit", "has an area of one."),
+            ("The area grows very fast —", "the side grows slowly at first."),
+        ] {
+            let line = format!("{one} {two}");
+            let c = picture(&[&line], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, 300.0);
+            let glyphs = &fills(&c)[1..];
+            let first = glyphs.iter().filter(|g| near(g.1[5], glyphs[0].1[5])).count();
+            let letters = |text: &str| text.chars().filter(|c| *c != ' ').count();
+            assert_eq!((first, glyphs.len()), (letters(one), letters(&line)), "{line}");
+        }
     }
 
     #[test]

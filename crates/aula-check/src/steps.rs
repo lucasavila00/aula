@@ -69,14 +69,23 @@ pub struct DrawingAnswer {
     pub pictures: Vec<String>,
 }
 
+/// The text of a paragraph of a slide.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct SlideParagraph {
+    /// The text as written.
+    pub text: String,
+    /// The first word of each sentence.
+    pub sentences: Vec<u32>,
+}
+
 /// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SlideTextsStep {
     /// The `localId` of the video.
     pub local_id: String,
-    /// The text of each paragraph of each chapter.
-    pub chapters: Vec<Vec<String>>,
+    /// The paragraphs of each chapter.
+    pub chapters: Vec<Vec<SlideParagraph>>,
     /// The seconds of the scene that show one paragraph.
     pub seconds: f64,
 }

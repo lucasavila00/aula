@@ -598,10 +598,11 @@ impl Guest for Component {
         scene::layers(&scene)
     }
     fn slide_layout(
-        paragraphs: Vec<String>,
+        paragraphs: Vec<bindings::exports::aula::engine::engine::SlideParagraph>,
+        language: bindings::aula::engine::types::NarrationLanguage,
         face: bindings::exports::aula::engine::engine::FaceStyle,
     ) -> Result<bindings::exports::aula::engine::engine::SlideText, Diagnostic> {
-        plan::slides::slide_layout(paragraphs, face)
+        plan::slides::slide_layout(paragraphs, language.into(), face)
     }
     fn title_lines(
         text: String,
