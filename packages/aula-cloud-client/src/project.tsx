@@ -16,7 +16,7 @@ import { LostIssues } from "./issues.tsx";
 import { PageButton } from "./page-button.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { playlistPrompts, promptProject, promptVideo, videoPrompts } from "./prompts.ts";
-import type { ShownPlaylist, ShownProject } from "./search.ts";
+import type { SearchWord, ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { WordCount } from "./word-count.tsx";
@@ -169,7 +169,7 @@ export function PlaylistRows({
   /** The playlists and the videos that show. By default, all. */
   readonly shown?: readonly ShownPlaylist[] | null | undefined;
   /** The words of the search. */
-  readonly words?: readonly string[] | null | undefined;
+  readonly words?: readonly SearchWord[] | null | undefined;
   /** The videos that show their `localId`. */
   readonly byLocalId?: ReadonlySet<string> | null | undefined;
   /** The heading of the name of a playlist: one level below the name of the project. */
@@ -288,7 +288,7 @@ export function ProjectBox({
     readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
   /** The words of the search. */
-  readonly words?: readonly string[] | null | undefined;
+  readonly words?: readonly SearchWord[] | null | undefined;
   /** The project has more playlists than the rows. */
   readonly more: boolean;
   readonly actions?: ReactNode | null | undefined;
@@ -357,7 +357,7 @@ export function ProjectPanel({
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
   readonly shown: ShownProject;
-  readonly words: readonly string[];
+  readonly words: readonly SearchWord[];
 }) {
   const { openDrafts, openIssues, visibility: _, ...rest } = project;
   const params = { org: project.org, address: project.address };

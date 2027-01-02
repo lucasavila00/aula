@@ -34,25 +34,12 @@ export interface ShownProject {
 
 export interface SearchResult {
   readonly projects: readonly ShownProject[];
-  /** The words that the page marks: those of the search, or their forms with one wrong letter. */
-  readonly words: readonly string[];
+  /** The words that the page marks: each word of the search, or the word with one wrong character. */
+  readonly words: readonly SearchWord[];
 }
 
-/** The first letter of a word can be the wrong one too, so the slice is the whole word. */
-const WHOLE_WORD: [number, number] = [0, Infinity];
-
-/** Accepts one wrong letter in a word of 5 letters or more, and none in a number. */
-const fuzzy = new UFuzzy({
-  unicode: true,
-  interSplit: String.raw`[^\p{L}\p{N}]+`,
-  intraChars: String.raw`[\p{L}\p{N}]`,
-  // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- a `const enum` of a declaration file has no value to import
-  intraMode: 1,
-  intraRules: (word) => {
-    const errors = /^\p{L}{5,}$/u.test(word) ? 1 : 0;
-    return { intraSlice: WHOLE_WORD, intraIns: errors, intraSub: errors, intraTrn: errors, intraDel: errors };
-  },
-});
+/** A word of a search: as typed, or the pattern of what the search of the home page accepts for it. */
+export type SearchWord = string | RegExp;
 
 /** The text with each letter and its accent as one character, so a place in `plain(text)` is the same place here. */
 const composed = (text: string): string => text.normalize("NFC");
@@ -72,12 +59,12 @@ export const matches = (words: readonly string[], texts: readonly string[]): boo
 };
 
 /** The parts of `text`: the first place of each of `words` in it, and the parts between them. */
-export function partsOf(text: string, words: readonly string[]): readonly TextPart[] {
+export function partsOf(text: string, words: readonly SearchWord[]): readonly TextPart[] {
   const whole = composed(text);
   const haystack = plain(text);
   const places = words.flatMap((word) => {
-    const at = haystack.indexOf(word);
-    return at === -1 ? [] : [{ from: at, to: at + word.length }];
+    const found = haystack.match(word);
+    return found?.index == null ? [] : [{ from: found.index, to: found.index + found[0].length }];
   });
   const edges = [...new Set([0, ...places.flatMap(({ from, to }) => [from, to]), whole.length])];
   const inOrder = edges.toSorted((a, b) => a - b);
@@ -87,17 +74,22 @@ export function partsOf(text: string, words: readonly string[]): readonly TextPa
   });
 }
 
-/** The forms of `word` in `texts`: the word. When no text has it, the parts of the texts that are the word with one wrong
- * letter. */
-function formsOf(word: string, texts: readonly string[]): readonly string[] {
-  if (matches([word], texts)) return [word];
-  const haystack = texts.map(plain);
-  const { idx, ranges } = fuzzy.info(fuzzy.filter(haystack, word) ?? [], haystack, word);
-  return idx.flatMap((index, n) => {
-    const [from, to] = ranges[n] ?? [];
-    const form = haystack[index]?.slice(from, to) ?? "";
-    return form === "" ? [] : [form];
+/** `word` with one wrong character: another one, one more, one less, or two in the wrong order. */
+function withOneWrong(word: string): RegExp {
+  const characters = Array.from(word);
+  const any = String.raw`[\p{L}\p{N}]`;
+  const forms = characters.flatMap((character, n) => {
+    const before = characters.slice(0, n).join("");
+    const after = characters.slice(n + 1).join("");
+    const [next = "", ...rest] = characters.slice(n + 1);
+    return [
+      before + any + after,
+      before + any + character + after,
+      before + next + character + rest.join(""),
+      before + after,
+    ];
   });
+  return new RegExp(forms.join("|"), "u");
 }
 
 /** What the home page shows of `projects` for the text `search`. Each word of it must be in the name or the address of a
@@ -111,21 +103,25 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
       ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((video) => [video.title, video.localId])]),
     ]),
   );
-  const forms = words.map((word) => formsOf(word, [...texts]));
-  /** For each word, the texts that have it. */
-  const having = forms.map(
-    (ofWord) => new Set([...texts].filter((text) => ofWord.some((form) => matches([form], [text])))),
-  );
+  /** For each word, the texts that have it. When no text has it, those that have it with one wrong character. */
+  const found = words.map((word) => {
+    const having = (pattern: RegExp) => new Set([...texts].filter((text) => pattern.test(plain(text))));
+    const asTyped = new RegExp(word, "u");
+    const exact = having(asTyped);
+    if (exact.size > 0) return { pattern: asTyped, texts: exact };
+    const pattern = withOneWrong(word);
+    return { pattern, texts: having(pattern) };
+  });
   /** The numbers of the words that are in one of `some`. */
   const wordsIn = (...some: readonly string[]): readonly number[] =>
-    [...having.keys()].filter((word) => some.some((text) => having[word]?.has(text)));
+    [...found.keys()].filter((word) => some.some((text) => found[word]?.texts.has(text)));
   /** True when `own` has a word, and `own` and `around` have all the words. */
   const hasAll = (own: readonly number[], ...around: readonly number[]): boolean =>
     own.length > 0 && new Set([...own, ...around]).size === words.length;
 
   /** True when `own` has a word that `title` does not have. */
   const tellsMore = (own: string, title: string): boolean =>
-    having.some((ofWord) => ofWord.has(own) && !ofWord.has(title));
+    found.some((word) => word.texts.has(own) && !word.texts.has(title));
 
   const shown = projects.flatMap((project): readonly ShownProject[] => {
     const ofProject = wordsIn(project.name, project.address);
@@ -152,5 +148,5 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
     ];
   });
 
-  return { projects: shown, words: forms.flat() };
+  return { projects: shown, words: found.map(({ pattern }) => pattern) };
 }
