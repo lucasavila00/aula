@@ -120,23 +120,11 @@ test("a pause that is below the smallest one or not a finite number is pause-inv
   }
 });
 
-test("an id is lowercase letters and digits in words joined by one -, for a chapter; a chapter is not intro", async () => {
+test("the id of a chapter is lowercase letters and digits in words joined by one -", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>
     AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [] }),
   ).toThrow("AulaChapter: the id");
-  const intro = runUserCode(() =>
-    AulaChapter({ id: "intro", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
-  );
-  const thrown = intro._tag === "Left" ? intro.left : undefined;
-  expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(tested, thrown, "", {
-    frames: (made: Error) => stackFrames(tested, made),
-    name: (file) => file,
-    exists: () => true,
-  });
-  expect(diagnostic.code).toBe("id-invalid");
-  expect(diagnostic.message).toBe('AulaChapter: the id "intro" is the name of chapter 0');
 });
 
 test("a chapter has no field but its own: `rows` is not accepted (#1419)", async () => {
@@ -173,6 +161,13 @@ test("two chapters with one id are an error", async () => {
       ],
     }),
   ).rejects.toThrow('two chapters of the video have the id "same": "One" and "Two"');
+  // The intro is a chapter with the id `intro`.
+  await expect(
+    resolvedVideo({
+      title: "Banks",
+      chapters: [AulaChapter({ id: "intro", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline })],
+    }),
+  ).rejects.toThrow('two chapters of the video have the id "intro": "Banks" and "One"');
 });
 
 test("resolveChapters loads only the chapters that it is asked for; a chapter that does not load keeps its place", async () => {

@@ -3690,7 +3690,7 @@ type AmbientMotion = "breathe" | "drift" | "off";
 /** The fields of `AulaChapter`: one chapter of a project. */
 interface AulaChapterFields {
   /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
-   * its project, and not `intro` (the name of chapter 0). It is the chapter name of the
+   * its video, where the intro has the id `intro`. It is the chapter name of the
    * commands. aula never makes or changes an id. */
   id: string;
   /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
@@ -3771,19 +3771,6 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   const call = new Error("AulaChapter");
   checkId("AulaChapter", fields.id, call);
   checkKeys("AulaChapter", fields, CHAPTER_KEYS);
-  if (fields.id === INTRO_ID) {
-    throw new AulaError(
-      {
-        severity: "error",
-        code: "id-invalid",
-        message: `AulaChapter: the id "${INTRO_ID}" is the name of chapter 0`,
-        hint: "give the chapter another id",
-        stack: [],
-        related: [],
-      },
-      call,
-    );
-  }
   const heading = spokenHeading(fields.heading, call);
   checkContent("AulaChapter", fields, call);
   return {
