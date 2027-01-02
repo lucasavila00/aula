@@ -156,7 +156,9 @@ fn redirect_uris(asked: Option<Vec<String>>) -> Result<Vec<String>, OAuthError> 
     let uris = asked.filter(|uris| !uris.is_empty());
     let uris = uris.ok_or_else(|| invalid("redirect_uris is required and must not be empty"))?;
     if !uris.iter().any(|uri| code_url(uri).is_some()) {
-        return Err(invalid("Redirect URI must use https, or http on a loopback host"));
+        return Err(invalid(
+            "Redirect URI must use https, or http on a loopback host, and have no #, no user name and no password",
+        ));
     }
     Ok(uris)
 }
@@ -184,7 +186,7 @@ pub fn is_loopback(url: &Url) -> bool {
 
 impl Client {
     /// The URL of `uri`, when it is a redirect URI of this client. An app on the computer of the
-    /// person listens on any port (RFC 8252).
+    /// person listens on any port: an authorization server must accept each port of a loopback address (RFC 8252, section 7.3).
     pub fn redirect(&self, uri: &str) -> Option<Url> {
         let url = code_url(uri)?;
         let any_port = |registered: &String| {

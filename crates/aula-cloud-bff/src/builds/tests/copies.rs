@@ -205,7 +205,7 @@ async fn a_refused_copy_waits_for_a_person() {
         output.contains("refs/heads/main:refs/heads/main\t[rejected] (fetch first)"),
         "{output}"
     );
-    // Git says it of each other ref of the push.
+    // Git says it of each other ref that the push would change.
     assert!(
         output.contains("refs/heads/second:refs/heads/second\t[rejected] (atomic push failed)"),
         "{output}"

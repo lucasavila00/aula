@@ -38,7 +38,7 @@ export interface SearchResult {
   readonly words: readonly SearchWord[];
 }
 
-/** A word of a search: as typed, or the pattern of what the search of the home page accepts for it. */
+/** A word of a search: with no accents and no capital letters, or the pattern of what the search of the home page accepts for it. */
 export type SearchWord = string | RegExp;
 
 /** The text with each letter and its accent as one character, so a place in `plain(text)` is the same place here. */

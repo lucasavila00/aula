@@ -153,13 +153,12 @@ fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::
         )));
     }
     // Git cannot have the branches `a` and `a/b`. It says so only after it keeps the objects.
-    // `main` is a branch also before the first publish makes it.
-    let mut branches = refs.0.keys().map(String::as_str).chain([MAIN]);
-    if let Some(other) = branches.find(|name| nested(name, reference)) {
+    if !refs.0.contains_key(reference)
+        && let Some(other) = taken_by(&refs, draft)
+    {
         return Ok(Verdict::Refused(format!(
-            "git cannot have the branch {draft} and the branch {}: push to a new name, for example {}",
-            other.trim_start_matches(BRANCH),
-            draft.replace('/', "-")
+            "git cannot have the branch {draft} and the branch {other}: push to a new name, for example {}",
+            free_name(&refs, draft)?
         )));
     }
     // The head that the draft has now, not the one that the client saw.
@@ -167,7 +166,8 @@ fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::
         && !git.is_ancestor(head, new)?
     {
         return Ok(Verdict::Refused(format!(
-            "the draft {draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example {draft}-2"
+            "the draft {draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example {}",
+            free_name(&refs, draft)?
         )));
     }
     // A commit of `main` is a version, and no draft (`docs/adr/56-a-commit-has-one-build.md`).
@@ -208,11 +208,29 @@ fn large_file(git: &Git<'_>, new: &CommitId, most: u32) -> io::Result<Option<Str
     Ok(Some(path.to_owned()))
 }
 
-/// Whether one of the two refs is a folder of the other one.
-fn nested(one: &str, other: &str) -> bool {
-    let below =
-        |one: &str, other: &str| one.strip_prefix(other).is_some_and(|rest| rest.starts_with('/'));
-    below(one, other) || below(other, one)
+/// The branch that takes the name `name` for a new one: the branch of that name, or one that is a folder of it or in it.
+/// `None`: the name is free. A draft that ended keeps its branch, and `main` is a branch also before the first publish makes
+/// it.
+fn taken_by<'a>(refs: &'a Refs, name: &str) -> Option<&'a str> {
+    let folder = |name: &str| format!("{name}/");
+    let mut branches = refs.0.keys().map(String::as_str).chain([MAIN]);
+    branches.find_map(|reference| {
+        let branch = reference.strip_prefix(BRANCH)?;
+        let taken =
+            folder(branch).starts_with(&folder(name)) || folder(name).starts_with(&folder(branch));
+        taken.then_some(branch)
+    })
+}
+
+/// A free name for a new draft in the place of `draft`: the first one of `<draft>-2`, the same with a `-` for each `/`,
+/// `<draft>-3`, and so on.
+fn free_name(refs: &Refs, draft: &str) -> io::Result<String> {
+    let flat = draft.replace('/', "-");
+    let mut names =
+        (2_u32..).flat_map(|number| [draft, &*flat].map(|name| format!("{name}-{number}")));
+    names
+        .find(|name| taken_by(refs, name).is_none())
+        .ok_or_else(|| io::Error::other("no name of a draft is free"))
 }
 
 /// Why a push of `new` to a published draft is refused: the draft is `version`, from its commit
@@ -228,13 +246,7 @@ fn finished(
     let short = |commit: &CommitId| {
         git.run(&["rev-parse", "--short", commit.as_str()], "").map(|id| id.trim().to_owned())
     };
-    // A draft that ended keeps its branch, so its name is not free.
-    let is_free = |name: &String| {
-        let reference = format!("{BRANCH}{name}");
-        !refs.0.keys().any(|taken| *taken == reference || nested(taken, &reference))
-    };
-    let next = (2_u32..).map(|number| format!("{draft}-{number}")).find(is_free);
-    let next = quoted(&next.ok_or_else(|| io::Error::other("no name of a draft is free"))?);
+    let next = quoted(&free_name(refs, draft)?);
     let range = format!("{head}..{new}");
     let merges = git.run(&["rev-list", "--merges", "--max-count=1", &range], "")?;
     let start = format!("git switch -c {next} {}\n", short(new)?);

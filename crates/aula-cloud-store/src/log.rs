@@ -24,7 +24,7 @@ pub const QUEUE: &str = "queue";
 /// The folder of the logs in the bucket.
 const LOGS: &str = "logs";
 
-/// The bytes of a full log. The line that reaches them is the last one, and a line after it says so.
+/// The bytes of a full log. After the line that reaches them, one line says that the log is full, and no other line comes.
 const FULL: usize = MEGABYTE as usize;
 /// The bytes of a row, without its texts.
 const ROW: usize = 60;

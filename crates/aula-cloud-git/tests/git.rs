@@ -418,7 +418,7 @@ fn a_push_to_main_is_refused() {
     // Before the first publish and after it.
     site.refused(&ana, &["HEAD:main"], &to_main);
     // Git cannot have `main` and a branch below it, also before the first publish makes `main`.
-    let below = "(git cannot have the branch main/x and the branch main: push to a new name, for example main-x)";
+    let below = "(git cannot have the branch main/x and the branch main: push to a new name, for example main-x-2)";
     site.refused(&ana, &["HEAD:refs/heads/main/x"], below);
     site.publish("base", &base).unwrap();
     ana.commit("rates.txt", "rates");
@@ -462,8 +462,16 @@ fn a_draft_only_grows() {
     let other = format!("! [remote rejected] HEAD -> {taken}");
     site.refused(&ana, &["--force", "HEAD:refs/heads/rates"], &other);
     // Git cannot have a branch and a branch below it.
-    let both = "(git cannot have the branch rates/x and the branch rates: push to a new name, for example rates-x)";
+    let both = "(git cannot have the branch rates/x and the branch rates: push to a new name, for example rates-x-2)";
     site.refused(&ana, &["HEAD:refs/heads/rates/x"], both);
+    ana.git(&["push", "-q", "origin", "HEAD:refs/heads/fees/x"]);
+    let above = "(git cannot have the branch fees and the branch fees/x: push to a new name, for example fees-2)";
+    site.refused(&ana, &["HEAD:refs/heads/fees"], above);
+    // The name of each message is free.
+    ana.git(&["push", "-q", "origin", "HEAD:refs/heads/fees-2"]);
+    site.refused(&ana, &["HEAD:refs/heads/fees"], "for example fees-3)");
+    ana.git(&["push", "-q", "origin", "HEAD:refs/heads/rates-2/x"]);
+    site.refused(&ana, &["--force", "HEAD:refs/heads/rates"], "for example rates-3)");
     // After a merge the push has the head of the draft, as a second parent.
     ana.git(&["merge", "-q", "--allow-unrelated-histories", "--no-edit", &head]);
     ana.git(&["push", "-q", "origin", "HEAD:refs/heads/rates"]);
@@ -794,9 +802,10 @@ fn a_published_draft_takes_no_more_commits() {
     let base = ana.draft("base", &[]);
     site.publish("base", &base).unwrap();
     ana.git(&["fetch", "-q", "origin"]);
-    // The first two names for the new draft are taken: one is closed, and one is a folder.
+    // The first three names for the new draft are taken: one is closed, one is open, and one is a folder.
     let closed = ana.draft("ana/$bonds-2", &["origin/main"]);
     site.close("ana/$bonds-2", &closed).unwrap();
+    ana.draft("ana-$bonds-2", &["origin/main"]);
     ana.draft("ana/$bonds-3/fix", &["origin/main"]);
     let head = ana.draft("ana/$bonds", &["origin/main"]);
     site.publish("ana/$bonds", &head).unwrap();
@@ -815,9 +824,9 @@ fn a_published_draft_takes_no_more_commits() {
     let message = format!(
         "! [remote rejected] ana/$bonds -> ana/$bonds (the draft ana/$bonds is published as version 2, so it takes no more commits. Put your new commits in a new draft:
 git fetch origin
-git switch -c 'ana/$bonds-4' {}
+git switch -c 'ana-$bonds-3' {}
 git rebase --onto origin/main {}
-git push origin 'ana/$bonds-4'
+git push origin 'ana-$bonds-3'
 )
 ",
         short(&new),
@@ -825,10 +834,10 @@ git push origin 'ana/$bonds-4'
     );
     site.refused(&ana, &["ana/$bonds"], &message);
     shell(&ana, &commands(&message));
-    let made = site.at("refs/heads/ana/$bonds-4").unwrap();
+    let made = site.at("refs/heads/ana-$bonds-3").unwrap();
     let new = Checkout(site.bare()).git(&["log", "--format=%s", &format!("{MAIN}..{made}")]);
     assert_eq!(new, "fees\nrates");
-    assert_eq!(site.publish("ana/$bonds-4", &made).unwrap().number, 4);
+    assert_eq!(site.publish("ana-$bonds-3", &made).unwrap().number, 4);
 }
 
 /// The rebase of the message is only for new commits in a line after the published head.

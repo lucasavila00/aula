@@ -61,6 +61,9 @@ struct Package {
     integrity: Option<Integrity>,
     #[serde(default)]
     link: bool,
+    /// Npm says that it can be missing.
+    #[serde(default)]
+    optional: bool,
     /// The tarball of the package above it has it.
     #[serde(default)]
     in_bundle: bool,
@@ -70,10 +73,13 @@ struct Package {
 }
 
 impl Package {
-    /// Whether it names a system. The server runs only JavaScript, so it does not install such a package. The program of
-    /// aula is one too: the server gets its own (program.rs).
-    const fn names_a_system(&self) -> bool {
-        self.os.is_some() || self.cpu.is_some() || self.libc.is_some()
+    /// The fields that name a system, as its entry in the lock file has them. The server runs only JavaScript, so it does not
+    /// install such a package. The program of aula is one too: the server gets its own (program.rs).
+    fn systems(&self) -> Vec<String> {
+        let fields = [("os", &self.os), ("cpu", &self.cpu), ("libc", &self.libc)];
+        let named =
+            fields.into_iter().filter_map(|(field, systems)| Some((field, systems.as_ref()?)));
+        named.map(|(field, systems)| format!("{field}: {}", systems.join(", "))).collect()
     }
 }
 
@@ -141,8 +147,8 @@ fn is_here(kept: &Path) -> io::Result<bool> {
     }
 }
 
-/// The packages of the lock file, which the folder `packages` keeps, and the folders of those that name a system. Or the line
-/// that says why this server does not install them.
+/// The packages of the lock file, which the folder `packages` keeps, and the folders of the optional ones that name a system.
+/// Or the line that says why this server does not install them.
 fn tarballs(
     registry: &Url,
     packages: &Path,
@@ -170,10 +176,18 @@ fn tarballs(
     }
     let (mut tarballs, mut left_out) = (Vec::new(), Vec::new());
     for (folder, package) in lock.packages {
-        if package.names_a_system() {
-            left_out.push(folder);
+        let (systems, optional) = (package.systems(), package.optional);
+        let Some(tarball) = tarball(registry, packages, folder, package)? else { continue };
+        if systems.is_empty() {
+            tarballs.push(tarball);
+        } else if optional {
+            left_out.push(tarball.folder);
         } else {
-            tarballs.extend(tarball(registry, packages, folder, package)?);
+            return Err(format!(
+                "{} names a system ({}): aula-cloud does not install it, because the build runs only JavaScript. Take it out of the dependencies of the project",
+                tarball.folder,
+                systems.join("; ")
+            ));
         }
     }
     Ok((tarballs, left_out))
