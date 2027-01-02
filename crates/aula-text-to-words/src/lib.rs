@@ -160,7 +160,7 @@
 //! | `$P_t$` | all | `$` is not in a price that aula reads |
 //! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 //!
-//! There are twelve more cases:
+//! There are more cases:
 //!
 //! - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
 //!   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin B.`
