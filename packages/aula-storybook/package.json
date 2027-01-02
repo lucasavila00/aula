@@ -7,6 +7,7 @@
     "./cloud/fixtures": "./src/cloud/fixtures.ts",
     "./cloud/changes": "./src/cloud/changes.ts",
     "./cloud/plain": "./src/cloud/plain.ts",
+    "./cloud/repository": "./src/cloud/repository.ts",
     "./happy-path/data": "./src/happy-path/data.ts",
     "./happy-path/activity": "./src/happy-path/activity.ts",
     "./happy-path/narration": "./src/happy-path/narration.ts",

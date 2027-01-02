@@ -16,7 +16,9 @@ use std::time::Duration;
 use aula_cloud_git::{
     FileLimit, GitHost, GitHttp, GitUser, NewVersion, Push, Repositories, Version,
 };
-use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId};
+use aula_cloud_rules::git::{
+    CodeEntryKind, CommitId, FileDiff, FileLines, FileStatus, RepositoryId,
+};
 use axum::extract::Request;
 use axum::{Router, routing};
 use libtest_mimic::{Arguments, Trial};
@@ -1446,9 +1448,9 @@ fn the_pages_read_a_repository() {
     fs::set_permissions(ana.0.join("a.txt"), fs::Permissions::from_mode(0o755)).unwrap();
     let last = ana.draft("ana/fifth", &[]);
     let changes = read().changes(Some(&id(&fourth)), &id(&last)).unwrap();
-    assert_eq!((changes.files.len(), changes.omitted), (300, 3));
+    assert_eq!(changes.len(), 303);
     let shown = |at: usize| {
-        let file = &changes.files[at];
+        let file = &changes[at];
         let modes = (file.old_mode.as_deref(), file.new_mode.as_deref());
         (&*file.path, file.status, modes)
     };
@@ -1457,16 +1459,24 @@ fn the_pages_read_a_repository() {
     assert_eq!(shown(1), ("ana-fifth.txt", FileStatus::Added, (None, old)));
     assert_eq!(shown(2), ("videos/index.ts", FileStatus::Deleted, (old, None)));
     assert_eq!(shown(3), ("videos/index.ts/000.txt", FileStatus::Added, (None, old)));
-    assert_eq!(changes.files[2].diff, FileDiff::Binary);
-    let added = FileDiff::Text {
-        additions: 1,
-        deletions: 0,
+    assert_eq!(changes[2].diff, FileDiff::Binary);
+    let object = ana.git(&["rev-parse", &format!("{last}:videos/index.ts/000.txt")]);
+    let added = FileDiff::Text { additions: 1, deletions: 0, old: None, new: Some(object.clone()) };
+    assert_eq!(changes[3].diff, added);
+    assert_eq!(read().changes(None, &id(&first)).unwrap().len(), 3);
+
+    // The lines of one file.
+    let lines = |old: Option<&str>, new: Option<&str>| read().lines(old, new).unwrap();
+    let expected = FileLines {
         patch: "@@ -0,0 +1 @@\n+0\n\\ No newline at end of file\n".to_owned(),
         old: String::new(),
         new: "0".to_owned(),
     };
-    assert_eq!(changes.files[3].diff, added);
-    assert_eq!(read().changes(None, &id(&first)).unwrap().files.len(), 3);
+    assert_eq!(lines(None, Some(&object)), Some(expected));
+    let binary = ana.git(&["rev-parse", &format!("{fourth}:videos/index.ts")]);
+    for id in [&*binary, &*last, "no id", &"0".repeat(40)] {
+        assert_eq!(lines(Some(id), Some(&object)), None, "{id}");
+    }
 }
 
 fn a_commit_of_main_with_a_wrong_message() {

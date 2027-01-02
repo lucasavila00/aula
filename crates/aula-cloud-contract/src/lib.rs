@@ -67,7 +67,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
+use aula_cloud_rules::git::{ChangedFile, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::publish::DraftRefusal;
 use aula_cloud_rules::sites::ChangeCounts;
 use aula_cloud_rules::{
@@ -2119,6 +2119,13 @@ data! {
         pub tree: Option<CodeTree>,
         /// The open file, or the README of the open folder. Null for a folder with no README.
         pub file: Option<CodeFile>,
+    }
+    /// The changes of the code between two commits.
+    pub struct CodeChanges {
+        /// The changed files, in the order of their paths.
+        pub files: Vec<ChangedFile>,
+        /// The link of the changed lines of a text file: `CHANGED_LINES`. The page adds the ids of its two objects.
+        pub lines: String,
     }
     /// A branch and its head.
     pub struct CodeBranch {

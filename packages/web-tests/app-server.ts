@@ -11,6 +11,7 @@ import { KUMO_BODY } from "aula-ui/kumo";
 import { PAGE_STYLE } from "aula-ui/page-tokens";
 
 import { MODE_SCRIPT } from "aula-cloud-client/appearance";
+import { fileLinesOf } from "aula-storybook/cloud/repository";
 import type { Has } from "./hosted-media.ts";
 import { fileHeaders, sendFile, siteServer } from "./site-server.ts";
 
@@ -60,6 +61,10 @@ export async function appServer(
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
     if (log != null && path.endsWith("/log")) {
       log(url.searchParams.get("after") ?? "", response);
+      return true;
+    }
+    if (path === "/lines") {
+      response.end(JSON.stringify(fileLinesOf(url.searchParams)));
       return true;
     }
     if (path.startsWith("/app/")) {

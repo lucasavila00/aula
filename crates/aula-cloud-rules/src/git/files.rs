@@ -34,16 +34,7 @@ pub enum CodeEntryKind {
     Gitlink,
 }
 
-/// The changes of the files between two commits. The git + build server makes them, and a page shows them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct CodeChanges {
-    /// The changed files, in the order of their paths: the first ones when there are too many.
-    pub files: Vec<ChangedFile>,
-    /// How many other files changed.
-    pub omitted: usize,
-}
-
-/// A changed file.
+/// A changed file between two commits. The git + build server makes the list of them, and a page shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedFile {
@@ -68,21 +59,28 @@ pub enum FileStatus {
     Renamed,
 }
 
-/// The changed lines of a file.
+/// How many lines of a file changed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FileDiff {
     Text {
         additions: usize,
         deletions: usize,
-        /// The hunks of the unified diff, with no header.
-        patch: String,
-        /// The whole text before the change. Empty for a new file.
-        old: String,
-        /// The whole text after the change. Empty for a deleted file.
-        new: String,
+        /// The id of the object before the change. `null`: the file is new.
+        old: Option<String>,
+        /// The id of the object after the change. `null`: the file is deleted.
+        new: Option<String>,
     },
     Binary,
-    /// The file, or all the files before it, have too many bytes.
-    TooLarge,
+}
+
+/// The changed lines of one text file. A page asks for them when a person gets to the file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FileLines {
+    /// The hunks of the unified diff, with no header.
+    pub patch: String,
+    /// The whole text before the change. Empty for a new file.
+    pub old: String,
+    /// The whole text after the change. Empty for a deleted file.
+    pub new: String,
 }

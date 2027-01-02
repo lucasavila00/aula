@@ -33,12 +33,15 @@ import { codeLanguage, MAX_LINES, SHIKI_DARK } from "./artifacts-code";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { FileTree } from "./file-tree";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
+import { toError, type ArtifactsResource } from "./artifacts-data";
 import {
   ArtifactsFileLabel,
+  resourceState,
   scrollElementIntoContainer,
 } from "./artifacts-shared";
 import type {
   ArtifactsDiffFile,
+  ArtifactsDiffFileLines,
   ArtifactsDiffMode,
   ArtifactsDiffStats,
   ArtifactsRenderDiffInput,
@@ -2398,8 +2401,49 @@ function diffInput(
   };
 }
 
+type LoadedLines = ArtifactsResource<ArtifactsDiffFileLines>;
+
+/** The same two objects have the same lines, also after a refresh of the page. */
+const linesKey = ({ oldHash, newHash }: ArtifactsDiffFile) =>
+  `${oldHash ?? ""}:${newHash ?? ""}`;
+
+/** The lines of a file that the list loads when its card is open and mounted. */
+function LoadedDiffLines({
+  file,
+  loaded,
+  load,
+  children,
+}: {
+  file: ArtifactsDiffFile;
+  loaded: LoadedLines | undefined;
+  load: (file: ArtifactsDiffFile) => Promise<void>;
+  children: (file: ArtifactsDiffFile) => ReactNode;
+}) {
+  const labels = useLabels();
+  useEffect(() => {
+    if (!loaded) void load(file);
+  }, [file, loaded, load]);
+  if (loaded?.data) return children({ ...file, ...loaded.data });
+  return (
+    // The place of the lines, so a jump to this file or below it stays right.
+    <div
+      style={
+        loaded?.error
+          ? undefined
+          : { minHeight: estimateHeight(file, true) - HEADER_HEIGHT }
+      }
+    >
+      {resourceState(loaded && { ...loaded, refetch: () => load(file) }, {
+        title: labels.loadDiffFailed,
+      })}
+    </div>
+  );
+}
+
 const DiffFileCard = memo(function DiffFileCard({
   file,
+  loaded,
+  load,
   expanded,
   isLast,
   onToggle,
@@ -2408,6 +2452,9 @@ const DiffFileCard = memo(function DiffFileCard({
   Lines,
 }: {
   file: ArtifactsDiffFile;
+  loaded: LoadedLines | undefined;
+  /** Left out when `file` has its lines. */
+  load: ((file: ArtifactsDiffFile) => Promise<void>) | undefined;
   expanded: boolean;
   isLast: boolean;
   onToggle: (path: string) => void;
@@ -2417,6 +2464,9 @@ const DiffFileCard = memo(function DiffFileCard({
 }) {
   const bodyId = useId();
   const Caret = expanded ? CaretDownIcon : CaretRightIcon;
+  const linesOf = (shown: ArtifactsDiffFile) => (
+    <Lines {...diffInput(shown, mode, onModeChange)} />
+  );
   return (
     <div data-artifacts-part="diff-file" className="bg-kumo-base">
       <div
@@ -2447,7 +2497,13 @@ const DiffFileCard = memo(function DiffFileCard({
           id={bodyId}
           className={cn(!isLast && "border-b border-kumo-hairline")}
         >
-          <Lines {...diffInput(file, mode, onModeChange)} />
+          {load && file.kind === "text" ? (
+            <LoadedDiffLines file={file} loaded={loaded} load={load}>
+              {linesOf}
+            </LoadedDiffLines>
+          ) : (
+            linesOf(file)
+          )}
         </div>
       )}
     </div>
@@ -2461,6 +2517,13 @@ export function startDiffMode(): ArtifactsDiffMode {
 
 export interface ArtifactsDiffListProps {
   files: readonly ArtifactsDiffFile[];
+  /**
+   * Loads the lines of a text file when its card is open and near the
+   * viewport. Left out when each of `files` has its lines.
+   */
+  loadLines?:
+    | ((file: ArtifactsDiffFile) => Promise<ArtifactsDiffFileLines>)
+    | undefined;
   /** Controlled layout. */
   mode?: ArtifactsDiffMode | undefined;
   /** Uncontrolled starting layout. Default `startDiffMode()`. */
@@ -2499,6 +2562,7 @@ export const ArtifactsDiffList = forwardRef<
 >(function ArtifactsDiffList(
   {
     files,
+    loadLines,
     mode: controlledMode,
     defaultMode,
     onModeChange,
@@ -2543,6 +2607,30 @@ export const ArtifactsDiffList = forwardRef<
     [files],
   );
   const collapseAll = useCallback(() => setExpanded(new Set()), []);
+
+  // The list keeps the lines: a card unmounts when it leaves the viewport.
+  const [loaded, setLoaded] = useState<ReadonlyMap<string, LoadedLines>>(
+    () => new Map(),
+  );
+  const loader = useRef(loadLines);
+  loader.current = loadLines;
+  const loading = useRef(new Set<string>());
+  const load = useCallback(async (file: ArtifactsDiffFile) => {
+    const key = linesKey(file);
+    if (loading.current.has(key)) return;
+    loading.current.add(key);
+    setLoaded((previous) =>
+      new Map(previous).set(key, { ...previous.get(key), isFetching: true }),
+    );
+    let result: LoadedLines;
+    try {
+      result = { data: await loader.current!(file) };
+    } catch (cause) {
+      result = { error: toError(cause) };
+    }
+    loading.current.delete(key);
+    setLoaded((previous) => new Map(previous).set(key, result));
+  }, []);
 
   // File-level virtualization
   const virtual = files.length > VIRTUALIZE_FILES;
@@ -2702,6 +2790,8 @@ export const ArtifactsDiffList = forwardRef<
         {mounted && (
           <DiffFileCard
             file={file}
+            loaded={loaded.get(linesKey(file))}
+            load={loadLines && load}
             expanded={open}
             isLast={index === files.length - 1}
             onToggle={toggle}

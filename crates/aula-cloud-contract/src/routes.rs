@@ -114,6 +114,9 @@ aula_inertia::routes! {
         // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
         get "/{org}/projects/{address}/raw/{...path}" => RAW_CODE(path: CodePath);
 
+        // The changed lines of one file, with `?old=<id>&new=<id>`: `FileLines`.
+        get "/{org}/projects/{address}/lines" => CHANGED_LINES(path: ProjectPath);
+
         // The runs of the builds and of the downloads.
         page "/{org}/runs" => RUNS(path: OrgPath, query: ListQuery) -> RunsProps;
         page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath, query: ListQuery) -> ProjectRunsProps;

@@ -63,7 +63,7 @@ async fn raw_of(view: &View, path: &RunPath) -> Result<Response, Reply> {
 }
 
 /// `answer`, whose type a browser keeps, or the refusal.
-async fn only_text(
+pub async fn only_text(
     app: &WebApp,
     parts: &Parts,
     answer: Result<Response, Reply>,

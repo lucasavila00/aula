@@ -179,6 +179,12 @@ export interface ArtifactsDiffFileContents {
   readonly lang?: string | undefined;
 }
 
+/** The lines of one changed file. */
+export type ArtifactsDiffFileLines = Pick<
+  ArtifactsDiffFile,
+  "patch" | "oldFile" | "newFile"
+>;
+
 /** One file in a commit diff or compare result. */
 export interface ArtifactsDiffFile {
   path: string;

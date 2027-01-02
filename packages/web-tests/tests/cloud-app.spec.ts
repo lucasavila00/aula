@@ -47,6 +47,7 @@ import type {
   VideoProps,
   VideoParagraph,
 } from "aula-cloud-client/contract";
+import { codeChangesOf } from "aula-storybook/cloud/repository";
 import { clockOf } from "aula-ui/clock";
 import { type App, appServer, FILE_MISSING, type Shown } from "../app-server.ts";
 import { draftCard, openChat, publishedCard, watched } from "../card-chat.ts";
@@ -369,18 +370,55 @@ const withCheck = (draft: BranchProps, check: BranchProps["newest"]["check"]): B
 });
 
 /** The code changes of the head `head` of a draft: one file with its name. */
-const changesAt = (head: string): BranchProps["codeChanges"] => ({
-  files: [
-    {
-      path: `${head}.md`,
-      oldPath: null,
-      status: "added",
-      oldMode: null,
-      newMode: "100644",
-      diff: { kind: "text", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+one\n", old: "", new: "one\n" },
-    },
-  ],
-  omitted: 0,
+const changesAt = (head: string): BranchProps["codeChanges"] => codeChangesOf({}, { [`${head}.md`]: "one\n" });
+
+test("each changed file asks for its own lines when a person gets to it, and keeps them", async ({ page }) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  const names = Array.from({ length: 400 }, (_, at) => `file-${String(at).padStart(3, "0")}.md`);
+  const codeChanges = codeChangesOf({}, Object.fromEntries(names.map((name) => [name, `the text of ${name}\n`])));
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => ({ ...branchChanges, codeChanges }) } },
+    () => true,
+  );
+  const asked: string[] = [];
+  let works = true;
+  await page.route("**/lines?*", async (route) => {
+    asked.push(route.request().url());
+    await (works ? route.continue() : route.abort());
+  });
+  await page.goto(new URL(path, server.url).href);
+  const diff = page.getByRole("region", { name: "Code changes" });
+  const file = (name: string) => diff.getByRole("button", { name });
+  const lines = (name: string) => diff.getByText(`the text of ${name}`).first();
+  const [first = "", second = ""] = names;
+  const last = names.at(-1) ?? "";
+  await expect(file(first)).toBeVisible();
+  expect(asked).toHaveLength(0);
+
+  await file(first).click();
+  await expect(lines(first)).toBeVisible();
+  expect(asked).toHaveLength(1);
+
+  // The file leaves the screen and comes back with its lines.
+  await diff.locator(`[data-diff-path="${last}"]`).scrollIntoViewIfNeeded();
+  await expect(file(last)).toBeVisible();
+  await expect(lines(first)).toHaveCount(0);
+  await diff.locator(`[data-diff-path="${first}"]`).scrollIntoViewIfNeeded();
+  await expect(lines(first)).toBeVisible();
+  expect(asked).toHaveLength(1);
+
+  // A request that fails has one button, and the other files stay.
+  works = false;
+  await file(second).click();
+  const alert = diff.getByRole("alert");
+  await expect(alert).toContainText("Couldn’t load the changes");
+  await expect(lines(first)).toBeVisible();
+  works = true;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(lines(second)).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  expect(asked).toHaveLength(3);
 });
 
 test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
@@ -1640,7 +1678,7 @@ const commitPage: CommitProps = {
   newest: null,
   changes: null,
   base: { kind: "first" },
-  codeChanges: { files: [], omitted: 0 },
+  codeChanges: codeChangesOf({}, {}),
   info: null,
 };
 

@@ -123,9 +123,24 @@ async fn the_code_of_a_project() {
         ["videos/index.ts", null, "modified"],
     ]);
     assert_eq!(json!(changed), expected);
-    let notes = json!({ "kind": "text", "additions": 1, "deletions": 1,
-        "patch": "@@ -1,2 +1,2 @@\n one\n-two\n+three\n", "old": "one\ntwo\n", "new": "one\nthree\n" });
-    assert_eq!(files[0]["diff"], notes);
+    let notes = &files[0]["diff"];
+    let counts = json!([notes["kind"], notes["additions"], notes["deletions"]]);
+    assert_eq!(counts, json!(["text", 1, 1]));
+    // The page asks for the lines of each file.
+    let link = changes["lines"].as_str().unwrap();
+    let id = |side: &str| notes[side].as_str().unwrap();
+    let answer = bytes(&format!("{link}?old={}&new={}", id("old"), id("new"))).await;
+    assert_eq!(answer.headers()[header::CONTENT_TYPE], "application/json");
+    assert_eq!(answer.headers()[header::CACHE_CONTROL], "private, no-store");
+    let lines = to_bytes(answer.into_body(), 1000).await.unwrap();
+    let lines: Value = serde_json::from_slice(&lines).unwrap();
+    let expected = json!({ "patch": "@@ -1,2 +1,2 @@\n one\n-two\n+three\n",
+        "old": "one\ntwo\n", "new": "one\nthree\n" });
+    assert_eq!(lines, expected);
+    for query in [format!("new={second}"), "old=none".to_owned()] {
+        let status = bytes(&format!("{link}?{query}")).await.status();
+        assert_eq!(status, StatusCode::NOT_FOUND, "{query}");
+    }
     // The browser loads the page again while a build runs. It says which changes it has: the server does not make them
     // again, and the answer leaves them out.
     let again = async |page: &str, key: &str| {
@@ -156,8 +171,10 @@ async fn the_code_of_a_project() {
     let once = json!({ key(&third): { "prop": "codeChanges" } });
     assert_eq!((&page["onceProps"], made), (&once, 1));
     let files = &page["props"]["codeChanges"]["files"];
-    let shown = json!([page["props"]["commit"], files[2]["diff"]["new"]]);
-    assert_eq!(shown, json!([third, "third"]));
+    let new = files[2]["diff"]["new"].as_str().unwrap();
+    let text = bytes(&format!("{link}?new={new}")).await.into_body();
+    let text: Value = serde_json::from_slice(&to_bytes(text, 1000).await.unwrap()).unwrap();
+    assert_eq!(json!([page["props"]["commit"], text["new"]]), json!([third, "third"]));
     // The first version has no base.
     assert_eq!(code(&pages[2]).await["codeChanges"], json!(null));
 }

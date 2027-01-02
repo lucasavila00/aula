@@ -8,8 +8,8 @@ use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, CONTRACT, Call, ChangesOf, CloseDraftCall,
-    CommitsOf, EMAIL, MakeCopyCall, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE,
-    ReadFile, RemoveCopyCall, SquashedBy, Tree, VersionCommits, answered,
+    CommitsOf, EMAIL, LinesOf, MakeCopyCall, MakeRepository, OneCommit, PERSON, Paths, Publish,
+    READ_FILE, ReadFile, RemoveCopyCall, SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -63,6 +63,9 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         }))
         .merge(on(|server, ChangesOf { repository, base, head }| async move {
             server.git.read(&id(repository), |git| git.changes(base.as_ref(), &head))
+        }))
+        .merge(on(|server, LinesOf { repository, old, new }| async move {
+            server.git.read(&id(repository), |git| git.lines(old.as_deref(), new.as_deref()))
         }))
         .merge(on(|server, publish: Publish| async move { server.publish(publish).await }))
         .merge(on(|server, close: CloseDraftCall| async move {

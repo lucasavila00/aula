@@ -5,18 +5,12 @@ use std::io;
 use std::time::Duration;
 
 use aula_cloud_rules::git::{
-    ChangedFile, CodeChanges, CodeEntryKind, CommitId, FileDiff, FileStatus, text_of,
+    ChangedFile, CodeEntryKind, CommitId, FileDiff, FileLines, FileStatus, text_of,
 };
 use similar::{ChangeTag, TextDiff};
 
 use crate::read::Repository;
 
-/// The most files of an answer.
-const FILES: usize = 300;
-/// The most bytes of a file that shows its lines.
-const FILE_BYTES: usize = 512 << 10;
-/// The most bytes of all the files that show their lines.
-const ALL_BYTES: usize = 8 << 20;
 /// The longest search for the smallest diff of a file. After it, the diff is right but longer.
 const SEARCH: Duration = Duration::from_millis(50);
 
@@ -58,27 +52,42 @@ impl Repository {
         Ok(old.into_keys().chain(new.into_keys()).collect())
     }
 
-    /// The changes of the files from the commit `base` to the commit `head`. With no `base`, each file is new.
-    pub fn changes(&self, base: Option<&CommitId>, head: &CommitId) -> io::Result<CodeChanges> {
+    /// The changed files from the commit `base` to the commit `head`. With no `base`, each file is new.
+    pub fn changes(
+        &self,
+        base: Option<&CommitId>,
+        head: &CommitId,
+    ) -> io::Result<Vec<ChangedFile>> {
         let (mut old, mut new) = (Files::new(), Files::new());
         self.compare(base.map(CommitId::as_str), Some(head.as_str()), "", [&mut old, &mut new])?;
-        let changes = pairs(old, new);
-        let omitted = changes.len().saturating_sub(FILES);
-        let mut left = ALL_BYTES;
-        let files = changes.into_iter().take(FILES).map(|change| {
+        let files = pairs(old, new).into_iter().map(|change| {
             Ok(ChangedFile {
                 path: change.path().to_owned(),
                 status: change.status(),
                 old_mode: change.old.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
                 new_mode: change.new.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
-                diff: self.diff(&change, &mut left)?,
+                diff: self.diff(&change)?,
                 old_path: change
                     .old
                     .filter(|(path, _)| change.new.as_ref().is_some_and(|(new, _)| new != path))
                     .map(|(path, _)| path),
             })
         });
-        Ok(CodeChanges { files: files.collect::<io::Result<_>>()?, omitted })
+        files.collect()
+    }
+
+    /// The changed lines from the file with the object `old` to the file with the object `new`. `None` when one of them is no
+    /// text file.
+    pub fn lines(&self, old: Option<&str>, new: Option<&str>) -> io::Result<Option<FileLines>> {
+        let (Some(old), Some(new)) = (self.text(old)?, self.text(new)?) else { return Ok(None) };
+        let patch = compared(&old, &new, |diff| diff.unified_diff().context_radius(3).to_string());
+        Ok(Some(FileLines { patch, old, new }))
+    }
+
+    /// The text of the file with the object `id`: empty with no `id`. `None` when it is no text file.
+    fn text(&self, id: Option<&str>) -> io::Result<Option<String>> {
+        let Some(id) = id else { return Ok(Some(String::new())) };
+        Ok(self.blob(id)?.and_then(|bytes| text_of(&bytes)))
     }
 
     /// Adds the files of the folders `old` and `new` that are not the same in the two. A folder with the same id is the
@@ -125,26 +134,19 @@ impl Repository {
         Ok(())
     }
 
-    /// The changed lines. `left` is how many bytes the other files can show.
-    fn diff(&self, change: &Change, left: &mut usize) -> io::Result<FileDiff> {
-        let sides = [&change.old, &change.new];
-        let files = || sides.iter().filter_map(|side| side.as_ref().map(|(_, file)| file));
-        if files().any(|file| file.kind == CodeEntryKind::Gitlink) {
-            return Ok(FileDiff::Binary);
-        }
-        let read = |side: &Option<(String, File)>| -> io::Result<Vec<u8>> {
-            let bytes = side.as_ref().map_or(Ok(None), |(_, file)| self.blob(&file.id))?;
-            Ok(bytes.unwrap_or_default())
-        };
-        let (old, new) = (read(sides[0])?, read(sides[1])?);
-        if old.len().max(new.len()) > FILE_BYTES || old.len() + new.len() > *left {
-            return Ok(FileDiff::TooLarge);
-        }
-        let (Some(old), Some(new)) = (text_of(&old), text_of(&new)) else {
+    /// How many lines changed. A commit of another repository has no bytes here, so it is binary.
+    fn diff(&self, change: &Change) -> io::Result<FileDiff> {
+        let [old, new] =
+            [&change.old, &change.new].map(|side| side.as_ref().map(|(_, file)| &*file.id));
+        let (Some(before), Some(after)) = (self.text(old)?, self.text(new)?) else {
             return Ok(FileDiff::Binary);
         };
-        *left -= old.len() + new.len();
-        Ok(diff_of(old, new))
+        let [additions, deletions] = compared(&before, &after, |diff| {
+            [ChangeTag::Insert, ChangeTag::Delete]
+                .map(|tag| diff.iter_all_changes().filter(|change| change.tag() == tag).count())
+        });
+        let [old, new] = [old, new].map(|id| id.map(str::to_owned));
+        Ok(FileDiff::Text { additions, deletions, old, new })
     }
 }
 
@@ -170,16 +172,12 @@ fn pairs(old: Files, mut new: Files) -> Vec<Change> {
     changes
 }
 
-/// The diff of two texts, by line.
-fn diff_of(old: String, new: String) -> FileDiff {
+/// What `read` reads of the diff of two texts, by line.
+fn compared<T>(old: &str, new: &str, read: impl FnOnce(&TextDiff<'_, '_, str>) -> T) -> T {
     let before: Vec<_> = old.split_inclusive('\n').collect();
     let after: Vec<_> = new.split_inclusive('\n').collect();
     let mut config = TextDiff::configure();
-    let diff = config.timeout(SEARCH).newline_terminated(true).diff_slices(&before, &after);
-    let count = |tag| diff.iter_all_changes().filter(|change| change.tag() == tag).count();
-    let (additions, deletions) = (count(ChangeTag::Insert), count(ChangeTag::Delete));
-    let patch = diff.unified_diff().context_radius(3).to_string();
-    FileDiff::Text { additions, deletions, patch, old, new }
+    read(&config.timeout(SEARCH).newline_terminated(true).diff_slices(&before, &after))
 }
 
 /// The mode of an entry, as git writes it.

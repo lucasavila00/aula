@@ -83,7 +83,9 @@ type NotShown =
   | "tooManyFilesChanged"
   | "fileStatus"
   | "diffLayout"
-  | "loadDiffFailed"
+  | "filesChangedAtLeast"
+  | "diffTooLarge"
+  | "diffTruncated"
   | "compare"
   | "compareTitle"
   | "compareBase"
@@ -161,7 +163,6 @@ export const kumoLabels = (strings: CloudStrings): ArtifactsLabels => {
     noFileMatches: (name) => fill(of.noFileMatches, { name }),
     noMatchInFolders: (total) => count(of.noMatchInFolders, total),
     filesChanged: (total) => count(of.filesChanged, total),
-    filesChangedAtLeast: (total) => fill(of.filesChangedAtLeast, { count: number(total) }),
     changesTo: (name) => fill(of.changesTo, { name }),
     diffOldSide: (name) => fill(of.oldSide, { name }),
     diffNewSide: (name) => fill(of.newSide, { name }),
@@ -170,9 +171,5 @@ export const kumoLabels = (strings: CloudStrings): ArtifactsLabels => {
     renamedFrom: (name) => fill(of.renamedFrom, { name }),
     hiddenLines: (total) => count(of.hiddenLines, total),
     diffModeOnly: (from, to) => fill(of.modeOnly, { from, to }),
-    diffTruncated: (shown, omitted) =>
-      omitted == null || omitted === 0
-        ? fill(of.truncatedFirst, { shown: number(shown) })
-        : fill(of.truncated, { shown: number(shown), omitted: number(omitted) }),
   };
 };

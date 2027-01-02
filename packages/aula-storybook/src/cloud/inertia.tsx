@@ -9,6 +9,8 @@ import { cloudApp } from "aula-cloud-client/app";
 import { calendar } from "aula-cloud-client/calendar";
 import type { CloudAppCapability } from "aula-cloud-client/capabilities";
 
+import { fileLinesOf } from "./repository.ts";
+
 /** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
  * computer. */
 const ZONE = "America/Sao_Paulo";
@@ -29,7 +31,12 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
     push: () => {},
     post: async () => {},
   },
-  http: () => Promise.reject(new Error("The Storybook has no server.")),
+  // The changed lines of a file are the only answer of the server that the stories have by default.
+  http: async (input) => {
+    const { pathname, searchParams } = new URL(new Request(input).url);
+    if (pathname !== "/lines") throw new Error("The Storybook has no server.");
+    return Response.json(fileLinesOf(searchParams));
+  },
   clipboard: { writeText: async () => {} },
   calendar: calendar(window, () => window.Date.parse(NOW), ZONE),
   // No text stays: each story starts with an empty box.

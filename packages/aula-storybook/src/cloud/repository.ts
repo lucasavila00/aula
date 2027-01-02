@@ -1,5 +1,5 @@
 // The code of the stories of aula-cloud: the props of the Code page and of the code diffs, made from the files of a story.
-import type { ChangedFile, CodeChanges, CodeEntry, CodeFile, CodeProps } from "aula-cloud-client/contract";
+import type { ChangedFile, CodeChanges, CodeEntry, CodeFile, CodeProps, FileLines } from "aula-cloud-client/contract";
 
 /** The text of each file, by path. */
 export type Files = Readonly<Record<string, string>>;
@@ -11,7 +11,24 @@ const newLines = (text: string, other: string): number => {
   return linesOf(text).filter((line) => !known.has(line)).length;
 };
 
-/** The changes from the files `before` to the files `after`. The page computes the hunks when `patch` is empty. */
+/** The text of each changed file. The id of its object is its place here: the same text has the same id. */
+const texts: string[] = [];
+const idOf = (text: string | null | undefined): string | null | undefined => {
+  if (text == null) return null;
+  if (!texts.includes(text)) texts.push(text);
+  return String(texts.indexOf(text));
+};
+
+/** The answer of the link of the changed lines, for its query. The page computes the hunks when `patch` is empty. */
+export const fileLinesOf = (query: URLSearchParams): FileLines => {
+  const textOfSide = (side: string): string => {
+    const id = query.get(side);
+    return id == null ? "" : (texts[Number(id)] ?? "");
+  };
+  return { patch: "", old: textOfSide("old"), new: textOfSide("new") };
+};
+
+/** The changes from the files `before` to the files `after`. */
 export const codeChangesOf = (before: Files, after: Files): CodeChanges => ({
   files: [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .toSorted()
@@ -28,13 +45,12 @@ export const codeChangesOf = (before: Files, after: Files): CodeChanges => ({
           kind: "text",
           additions: newLines(text ?? "", old ?? ""),
           deletions: newLines(old ?? "", text ?? ""),
-          patch: "",
-          old: old ?? "",
-          new: text ?? "",
+          old: idOf(old),
+          new: idOf(text),
         },
       };
     }),
-  omitted: 0,
+  lines: "/lines",
 });
 
 const textOf = (text: string | null | undefined): CodeFile | null | undefined =>

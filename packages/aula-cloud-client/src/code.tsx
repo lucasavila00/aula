@@ -6,12 +6,19 @@ import type { Capabilities } from "@beff/diy";
 import { navigate } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
-import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { ChangedFile, CodeChanges, CodeLocation, CodeProps } from "./generated/contract.ts";
+import type { CloudInertiaCapability, FetchCapability } from "./capabilities.ts";
+import {
+  type ChangedFile,
+  type CodeChanges,
+  type CodeLocation,
+  type CodeProps,
+  fileLinesParser,
+} from "./generated/contract.ts";
+import { jsonAt } from "./json-answer.ts";
 import { ArtifactsProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { LabelsContext } from "./kumo/artifacts/artifacts-labels.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { ArtifactsDiffFile, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
+import type { ArtifactsDiffFile, ArtifactsDiffFileLines, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
 import {
   ArtifactsDiffBrowser,
   ArtifactsLayout,
@@ -26,22 +33,13 @@ import type { CloudStrings } from "./ui-catalog/index.ts";
 /** A changed file as the block takes it. */
 function diffFile({ path, oldPath, status, oldMode, newMode, diff }: ChangedFile): ArtifactsDiffFile {
   const file = { path, ...(oldPath == null ? {} : { oldPath }), status, oldMode, newMode };
-  if (diff.kind !== "text")
-    return { ...file, kind: diff.kind === "binary" ? "binary" : "too_large", additions: 0, deletions: 0, patch: "" };
-  const { kind, additions, deletions, patch } = diff;
-  return {
-    ...file,
-    kind,
-    additions,
-    deletions,
-    patch,
-    oldFile: { contents: diff.old },
-    newFile: { contents: diff.new },
-  };
+  if (diff.kind === "binary") return { ...file, kind: "binary", additions: 0, deletions: 0, patch: "" };
+  const { kind, additions, deletions } = diff;
+  return { ...file, kind, additions, deletions, patch: "", oldHash: diff.old, newHash: diff.new };
 }
 
 /** The changed files, and their counts, as the block takes them. */
-function diffOf({ files, omitted }: CodeChanges) {
+function diffOf({ files }: CodeChanges) {
   const shown = files.map(diffFile);
   const sum = (count: (file: ArtifactsDiffFile) => number) => shown.reduce((all, file) => all + count(file), 0);
   return {
@@ -51,17 +49,38 @@ function diffOf({ files, omitted }: CodeChanges) {
       additions: sum((file) => file.additions),
       deletions: sum((file) => file.deletions),
     },
-    truncated: omitted > 0,
-    omittedFiles: omitted,
   };
 }
 
-/** The changed files between two commits, with their lines. */
-export function CodeDiff({ strings, changes }: { readonly strings: CloudStrings; readonly changes: CodeChanges }) {
+/** The lines of one changed file, from the link `link`. The block catches an error, and shows it with its button Try again. */
+async function linesAt(
+  capabilities: Capabilities<FetchCapability>,
+  link: string,
+  { oldHash, newHash }: ArtifactsDiffFile,
+): Promise<ArtifactsDiffFileLines> {
+  const ids = new URLSearchParams();
+  if (oldHash != null) ids.set("old", oldHash);
+  if (newHash != null) ids.set("new", newHash);
+  const got = await jsonAt(capabilities, `${link}?${ids.toString()}`);
+  if (got._tag === "Left") throw new Error(got.left);
+  const lines = fileLinesParser.parse(got.right);
+  return { patch: lines.patch, oldFile: { contents: lines.old }, newFile: { contents: lines.new } };
+}
+
+/** The changed files between two commits. Each file asks for its own lines when a person gets to it. */
+export function CodeDiff({
+  capabilities,
+  strings,
+  changes,
+}: {
+  readonly capabilities: Capabilities<FetchCapability>;
+  readonly strings: CloudStrings;
+  readonly changes: CodeChanges;
+}) {
   return (
     <LabelsContext.Provider value={kumoLabels(strings)}>
       <div className="@container/artifacts flex flex-col">
-        <ArtifactsDiffBrowser {...diffOf(changes)} />
+        <ArtifactsDiffBrowser {...diffOf(changes)} loadLines={(file) => linesAt(capabilities, changes.lines, file)} />
       </div>
     </LabelsContext.Provider>
   );

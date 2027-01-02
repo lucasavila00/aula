@@ -99,9 +99,13 @@ async fn only_an_admin_opens_the_pages() {
     let mut paths = finance.closed();
     // The other project is not archived, and these pages are of no project.
     paths.retain(|path| path.contains("finance"));
-    // The log of a run is no page.
+    // The log of a run and the changed lines of a file are no page.
     let run = format!("/acme/projects/finance/runs/{}", finance.run);
-    paths.extend([format!("{run}/log"), format!("{run}/log.txt")]);
+    paths.extend([
+        format!("{run}/log"),
+        format!("{run}/log.txt"),
+        "/acme/projects/finance/lines".to_owned(),
+    ]);
     let mut before = Vec::new();
     for path in &paths {
         before.push(install.sees("ana", path).await.status);
