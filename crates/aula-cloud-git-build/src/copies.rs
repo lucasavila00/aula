@@ -24,9 +24,6 @@ use crate::runner::Group;
 /// The time between two looks at the table.
 const EVERY: Duration = Duration::from_secs(1);
 
-/// The most bytes that a row keeps of the output of git.
-const MOST_OUTPUT: usize = 10_000;
-
 /// A copy that waits for its push.
 struct Waiting {
     project: ProjectId,
@@ -199,11 +196,9 @@ impl GitBuild {
         let push = push.ok_or("the project has no git repository on the server")?;
         let mut output = String::new();
         let mut keep = |line: &str| {
-            // Git says it of each other ref of a push that one ref stops. Postgres keeps no NUL.
-            if output.len() < MOST_OUTPUT && !line.ends_with("(atomic push failed)") {
-                output.push_str(&line.replace('\0', ""));
-                output.push('\n');
-            }
+            // Postgres keeps no NUL.
+            output.push_str(&line.replace('\0', ""));
+            output.push('\n');
         };
         let git = Group::start(&mut Command::from(push.git), &[]).await?;
         let (status, _) = git.end(&mut keep).await?;

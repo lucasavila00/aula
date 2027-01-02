@@ -61,13 +61,26 @@ struct Package {
     integrity: Option<Integrity>,
     #[serde(default)]
     link: bool,
+    /// Npm says that it can be missing.
+    #[serde(default)]
+    optional: bool,
     /// The tarball of the package above it has it.
     #[serde(default)]
     in_bundle: bool,
-    #[serde(default)]
-    optional: bool,
     os: Option<Vec<String>>,
     cpu: Option<Vec<String>>,
+    libc: Option<Vec<String>>,
+}
+
+impl Package {
+    /// The fields that name a system, as its entry in the lock file has them. The server runs only JavaScript, so it does not
+    /// install such a package. The program of aula is one too: the server gets its own (program.rs).
+    fn systems(&self) -> Vec<String> {
+        let fields = [("os", &self.os), ("cpu", &self.cpu), ("libc", &self.libc)];
+        let named =
+            fields.into_iter().filter_map(|(field, systems)| Some((field, systems.as_ref()?)));
+        named.map(|(field, systems)| format!("{field}: {}", systems.join(", "))).collect()
+    }
 }
 
 /// A package to install.
@@ -92,7 +105,8 @@ pub async fn install(
     let (registry, from) = (install.registry.clone(), project.to_owned());
     let packages = install.cache.join(PACKAGES_FOLDER);
     let tarballs = work.blocking(move || {
-        let tarballs = tarballs(&registry, &packages, &from).map_err(BuildFailure::failed)?;
+        let (tarballs, left_out) =
+            tarballs(&registry, &packages, &from).map_err(BuildFailure::failed)?;
         // The commit can have the folder, or a link in its place.
         let modules = from.join("node_modules");
         if modules.symlink_metadata().is_ok() {
@@ -102,9 +116,12 @@ pub async fn install(
         for tarball in &tarballs {
             here += usize::from(is_here(&tarball.kept)?);
         }
-        Ok((tarballs, here))
+        Ok((tarballs, here, left_out))
     });
-    let (tarballs, here) = tarballs.await?;
+    let (tarballs, here, left_out) = tarballs.await?;
+    if !left_out.is_empty() {
+        say(&format!("Not installed, because each one names a system: {}", left_out.join(", ")));
+    }
     let count = tarballs.len();
     say(&format!("Packages: {count} (on the server: {here}, from npm: {})", count - here));
     let disk: Arc<dyn LockFiles> = Arc::new(Disk::default());
@@ -130,9 +147,13 @@ fn is_here(kept: &Path) -> io::Result<bool> {
     }
 }
 
-/// The packages of the lock file, which the folder `packages` keeps, or the line that says why this server does not install
-/// them.
-fn tarballs(registry: &Url, packages: &Path, project: &Path) -> Result<Vec<Tarball>, String> {
+/// The packages of the lock file, which the folder `packages` keeps, and the folders of the optional ones that name a system.
+/// Or the line that says why this server does not install them.
+fn tarballs(
+    registry: &Url,
+    packages: &Path,
+    project: &Path,
+) -> Result<(Vec<Tarball>, Vec<String>), String> {
     let wanted: Dependencies = json(project, "package.json")?;
     if project.join("package-lock.json").symlink_metadata().is_err() {
         return Err(
@@ -153,13 +174,26 @@ fn tarballs(registry: &Url, packages: &Path, project: &Path) -> Result<Vec<Tarba
             ));
         }
     }
-    let locked = lock.packages.into_iter();
-    locked
-        .filter_map(|(folder, package)| tarball(registry, packages, folder, package).transpose())
-        .collect()
+    let (mut tarballs, mut left_out) = (Vec::new(), Vec::new());
+    for (folder, package) in lock.packages {
+        let (systems, optional) = (package.systems(), package.optional);
+        let Some(tarball) = tarball(registry, packages, folder, package)? else { continue };
+        if systems.is_empty() {
+            tarballs.push(tarball);
+        } else if optional {
+            left_out.push(tarball.folder);
+        } else {
+            return Err(format!(
+                "{} names a system ({}): aula-cloud does not install it, because the build runs only JavaScript. Take it out of the dependencies of the project",
+                tarball.folder,
+                systems.join("; ")
+            ));
+        }
+    }
+    Ok((tarballs, left_out))
 }
 
-/// The tarball of the package `folder`: `None` when there is nothing to install.
+/// The tarball of the package `folder`. `None`: the tarball of the package above it has it.
 fn tarball(
     registry: &Url,
     packages: &Path,
@@ -171,10 +205,7 @@ fn tarball(
             "{folder} is a folder of the project: aula-cloud installs only packages of {REGISTRY}"
         ));
     }
-    // An optional package for one system has native code, which the program cannot run. The program of aula is
-    // such a package too: the server gets its own (program.rs).
-    let native = package.optional && (package.os.is_some() || package.cpu.is_some());
-    if package.in_bundle || native {
+    if package.in_bundle {
         return Ok(None);
     }
     let resolved = package.resolved.unwrap_or_default();

@@ -151,32 +151,27 @@ fn auth_method(asked: &Registration) -> Result<&'static str, OAuthError> {
         })
 }
 
-/// The redirect URIs, when each is one that a client can have and one can get a code.
+/// The redirect URIs, when one can get a code. The others stay in the client, and never get one (`Client::redirect`).
 fn redirect_uris(asked: Option<Vec<String>>) -> Result<Vec<String>, OAuthError> {
     let uris = asked.filter(|uris| !uris.is_empty());
     let uris = uris.ok_or_else(|| invalid("redirect_uris is required and must not be empty"))?;
-    let urls: Option<Vec<Url>> = uris.iter().map(|uri| parsed(uri)).collect();
-    let urls = urls.ok_or_else(|| invalid("Invalid redirect URI"))?;
-    if !urls.iter().any(gets_a_code) {
-        return Err(invalid("Redirect URI must use https, or http on a loopback host"));
+    if !uris.iter().any(|uri| code_url(uri).is_some()) {
+        return Err(invalid(
+            "Redirect URI must use https, or http on a loopback host, and have no #, no user name and no password",
+        ));
     }
     Ok(uris)
 }
 
-fn parsed(uri: &str) -> Option<Url> {
-    const CODE: [&str; 6] = ["javascript", "data", "vbscript", "file", "mailto", "blob"];
+/// The URL of `uri`, when this server sends a code there: only through TLS, or to the computer of the person.
+fn code_url(uri: &str) -> Option<Url> {
     let uri = uri.trim();
     let url = Url::parse(uri).ok()?;
     let safe = !uri.contains(|c: char| c == '#' || c.is_control())
         && url.username().is_empty()
         && url.password().is_none()
-        && !CODE.contains(&url.scheme());
+        && (url.scheme() == "https" || (url.scheme() == "http" && is_loopback(&url)));
     safe.then_some(url)
-}
-
-/// Whether this server sends a code there: only through TLS, or to the computer of the person.
-fn gets_a_code(url: &Url) -> bool {
-    url.scheme() == "https" || (url.scheme() == "http" && is_loopback(url))
 }
 
 /// Whether the host of `url` is the computer of the person.
@@ -191,9 +186,9 @@ pub fn is_loopback(url: &Url) -> bool {
 
 impl Client {
     /// The URL of `uri`, when it is a redirect URI of this client. An app on the computer of the
-    /// person listens on any port (RFC 8252).
+    /// person listens on any port: an authorization server must accept each port of a loopback address (RFC 8252, section 7.3).
     pub fn redirect(&self, uri: &str) -> Option<Url> {
-        let url = parsed(uri).filter(gets_a_code)?;
+        let url = code_url(uri)?;
         let any_port = |registered: &String| {
             let Ok(mut registered) = Url::parse(registered) else { return false };
             is_loopback(&registered) && registered.set_port(url.port()).is_ok() && registered == url

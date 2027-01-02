@@ -147,7 +147,12 @@ const ROWS: readonly (readonly [what: string, text: string, shown: readonly stri
   ["a letter more", "solvenncy", ["Finance course: Banks (Solvency)"], ["[Solvency]", "[solvency]"]],
   ["two letters in the wrong order", "slovency", ["Finance course: Banks (Solvency)"], ["[Solvency]", "[solvency]"]],
   ["two wrong letters", "zolvancy", [], []],
-  ["one wrong letter in a word of 4 letters", "bink", [], []],
+  [
+    "one wrong letter in a word of 4 letters",
+    "bamk",
+    ["Finance course: Banks (How a bank gets its money, Solvency)"],
+    ["[Bank]s", "How a [bank] gets its money", "[bank]-funding"],
+  ],
 ];
 for (const [what, text, rows, parts] of ROWS)
   test(`${what}: “${text}”`, () => {
@@ -170,6 +175,22 @@ test("another word with one other letter shows only when no text has the word as
   expect(shown(searchProjects(projects, "money"))).toEqual(["Money: "]);
   expect(shown(searchProjects(projects, "honey"))).toEqual(["Honey: "]);
   expect(shown(searchProjects(projects, "boney"))).toEqual(["Money: ", "Honey: "]);
+});
+
+test("digits, and letters with digits, can have one wrong character, and not two", () => {
+  const projects = [project("a", "Results of 2025"), project("b", "Lesson s3e5")];
+  const found = (text: string) => marked(searchProjects(projects, text));
+  expect(found("2026")).toEqual(["Results of [2025]"]);
+  expect(found("2036")).toEqual([]);
+  expect(found("s3e6")).toEqual(["Lesson [s3e5]"]);
+  expect(found("s4e6")).toEqual([]);
+});
+
+test("a word of one or two characters can have one wrong character, with one highlight in each text", () => {
+  const projects = [project("a", "Money"), project("b", "Bonds")];
+  const found = (text: string) => marked(searchProjects(projects, text));
+  expect(found("mx")).toEqual(["[Mo]ney"]);
+  expect(found("z")).toEqual(["[M]oney", "[a]", "[B]onds", "[b]"]);
 });
 
 test("an accent that is a character of its own is one letter in the highlight", () => {

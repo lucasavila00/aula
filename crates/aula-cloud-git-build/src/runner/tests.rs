@@ -272,6 +272,39 @@ async fn packages(server: &mut Server, names: &[&str]) -> (String, Vec<String>) 
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_optional_package_that_names_a_system_is_not_installed_and_the_log_says_it() {
+    let mut server = Server::start().await;
+    let archive = tarball(&[("package/index.js", b"")]);
+    server.lock(&["any", "bundled", "cpu", "libc", "other-os"], &archive, |entry| {
+        let resolved = entry["resolved"].as_str().unwrap();
+        let more = match resolved.split('/').nth(3).unwrap() {
+            // The tarball of the package above it has it.
+            "bundled" => json!({ "os": ["linux"], "inBundle": true }),
+            "cpu" => json!({ "cpu": ["x64"], "optional": true }),
+            "libc" => json!({ "libc": ["glibc"], "optional": true }),
+            "other-os" => json!({ "os": ["darwin"], "optional": true }),
+            _ => json!({ "optional": true }),
+        };
+        entry.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    });
+    let mut said = Vec::new();
+    let commit = server.commit(|_| ());
+    let built = server.build_with(&commit, "work", |event| {
+        if let Event::Line(line) = event {
+            said.push(line.to_owned());
+        }
+    });
+    built.await.result.unwrap_err();
+    let expected = [
+        "Not installed, because each one names a system: node_modules/cpu, node_modules/libc, node_modules/other-os",
+        "Packages: 1 (on the server: 0, from npm: 1)",
+        "installed 1/1 node_modules/any",
+    ];
+    assert!(said.windows(3).any(|lines| lines == expected), "{said:?}");
+    assert_eq!(server.asked_packages(), ["any"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_build_downloads_only_the_packages_that_no_build_used() {
     let mut server = Server::start().await;
     let (said, asked) = packages(&mut server, &["a", "b"]).await;
@@ -418,7 +451,7 @@ async fn a_project_that_the_install_does_not_build_is_refused() {
 async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     let good = tarball(&[("package/index.js", b"")]);
     let outside = tarball(&[("package/../../../outside", b"")]);
-    let changes: [(&[u8], _, &str); 4] = [
+    let changes: [(&[u8], _, &str); 6] = [
         (
             &good,
             json!({ "integrity": "sha512-b3RoZXI=" }),
@@ -428,6 +461,17 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
             &good,
             json!({ "resolved": "git+ssh://git@github.com/a/a.git#1" }),
             "node_modules/a is from \"git+ssh://git@github.com/a/a.git#1\": aula-cloud installs only packages of https://registry.npmjs.org/",
+        ),
+        // Each package has the same checks, also one that is not installed.
+        (
+            &good,
+            json!({ "resolved": "https://a.test/a.tgz", "os": ["linux"], "optional": true }),
+            "node_modules/a is from \"https://a.test/a.tgz\": aula-cloud installs only packages of https://registry.npmjs.org/",
+        ),
+        (
+            &good,
+            json!({ "os": ["darwin", "linux"], "libc": ["glibc"] }),
+            "node_modules/a names a system (os: darwin, linux; libc: glibc): aula-cloud does not install it, because the build runs only JavaScript.",
         ),
         (&good, json!({ "link": true }), "node_modules/a is a folder of the project"),
         (

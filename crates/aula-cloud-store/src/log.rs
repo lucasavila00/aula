@@ -5,7 +5,7 @@
 //! The page of a run reads the lines, while the run runs and after its end.
 //!
 //! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log
-//! has a limit. A line over the limit is dropped, and the run goes on.
+//! has a limit. After it, no line is kept, and the run goes on.
 
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -24,11 +24,8 @@ pub const QUEUE: &str = "queue";
 /// The folder of the logs in the bucket.
 const LOGS: &str = "logs";
 
-/// The most bytes of a log.
-const MOST: usize = MEGABYTE as usize;
-/// The most bytes of a log that a line of a step can fill. The rest is for the start of each step, and for the errors at
-/// the end.
-const MOST_OF_LINES: usize = MOST - MOST / 10;
+/// The bytes of a full log. After the line that reaches them, one line says that the log is full, and no other line comes.
+const FULL: usize = MEGABYTE as usize;
 /// The bytes of a row, without its texts.
 const ROW: usize = 60;
 
@@ -48,6 +45,13 @@ pub struct StoredLogLine {
     pub error: bool,
 }
 
+impl StoredLogLine {
+    /// Its bytes in the limit of a log.
+    fn size(&self) -> usize {
+        ROW + self.step.len() + self.text.as_ref().map_or(0, String::len)
+    }
+}
+
 /// The log of a run that did not end. It gives lines, and `write` puts them in the database.
 pub struct Log {
     news: News,
@@ -55,7 +59,6 @@ pub struct Log {
     n: i64,
     size: usize,
     step: String,
-    full: bool,
 }
 
 /// What a log has that the database does not have yet.
@@ -100,17 +103,19 @@ impl News {
 impl Log {
     /// The log of a new run.
     pub(crate) fn new() -> Self {
-        Self { news: News::default(), n: 0, size: 0, step: QUEUE.to_owned(), full: false }
+        Self::after(&[])
     }
 
     /// The log of the run `id`, to add lines after those that it has.
     pub async fn open(database: impl PgExecutor<'_>, id: RunId) -> sqlx::Result<Self> {
-        let last = sqlx::query!(
-            "SELECT n, step FROM run_log WHERE run = $1 ORDER BY n DESC LIMIT 1",
-            id.key(),
-        );
-        let last = last.fetch_optional(database).await?;
-        Ok(last.map_or_else(Self::new, |last| Self { n: last.n, step: last.step, ..Self::new() }))
+        Ok(Self::after(&rows(database, id, 0).await?))
+    }
+
+    /// The log that has `lines`.
+    fn after(lines: &[StoredLogLine]) -> Self {
+        let size = lines.iter().map(StoredLogLine::size).sum();
+        let (n, step) = lines.last().map_or((0, QUEUE), |last| (last.n, &*last.step));
+        Self { news: News::default(), n, size, step: step.to_owned() }
     }
 
     /// Its lines that the database does not have yet.
@@ -122,7 +127,7 @@ impl Log {
     pub fn step(&mut self, step: &str) {
         step.clone_into(&mut self.step);
         self.news.now().step = Some(step.to_owned());
-        self.add(None, false, MOST);
+        self.add(None, false);
     }
 
     /// `percent` of 100 parts of the work are done.
@@ -132,40 +137,39 @@ impl Log {
 
     /// The step that runs says `line`.
     pub fn line(&mut self, line: &str) {
-        if self.full || self.add(Some(line), false, MOST_OF_LINES) {
-            return;
-        }
-        self.full = true;
-        let most = file_size(MOST as u64);
-        let full = format!("the log has more than {most}: the next lines are not kept");
-        self.add(Some(&full), false, MOST);
+        self.add(Some(line), false);
     }
 
     /// The step that runs failed.
     pub fn failed(&mut self) {
-        self.add(Some(&format!("{} failed:", self.step)), true, MOST);
+        self.add(Some(&format!("{} failed:", self.step)), true);
     }
 
     /// The step that runs ended the run with `errors`.
     pub fn errors(&mut self, errors: &str) {
         for line in errors.lines() {
-            self.add(Some(line), true, MOST);
+            self.add(Some(line), true);
         }
     }
 
-    /// Adds a line, or gives false when the log would then have more than `most` bytes.
-    fn add(&mut self, text: Option<&str>, error: bool, most: usize) -> bool {
-        let text = text.map(plain);
-        let size = self.size + ROW + self.step.len() + text.as_ref().map_or(0, String::len);
-        if size > most {
-            return false;
+    /// Adds a line, when the log is not full.
+    fn add(&mut self, text: Option<&str>, error: bool) {
+        if self.size >= FULL {
+            return;
         }
-        self.size = size;
+        self.push(text.map(plain), error);
+        if self.size >= FULL {
+            let full = file_size(FULL as u64);
+            self.push(Some(format!("the log has {full}: the next lines are not kept")), false);
+        }
+    }
+
+    fn push(&mut self, text: Option<String>, error: bool) {
         self.n += 1;
         let line =
             StoredLogLine { n: self.n, at: Utc::now(), step: self.step.clone(), text, error };
+        self.size += line.size();
         self.news.now().lines.push(line);
-        true
     }
 }
 

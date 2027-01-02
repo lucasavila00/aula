@@ -1,5 +1,5 @@
 // A text of a row, with the words that the search of its list found.
-import { partsOf } from "./search.ts";
+import { partsOf, type SearchWord } from "./search.ts";
 
 export function Marked({
   text,
@@ -7,7 +7,7 @@ export function Marked({
 }: {
   readonly text: string;
   /** The words of the search. */
-  readonly words?: readonly string[] | null | undefined;
+  readonly words?: readonly SearchWord[] | null | undefined;
 }) {
   if (words == null || words.length === 0) return text;
   return partsOf(text, words).map((part, at) =>

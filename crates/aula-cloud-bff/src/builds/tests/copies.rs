@@ -205,7 +205,11 @@ async fn a_refused_copy_waits_for_a_person() {
         output.contains("refs/heads/main:refs/heads/main\t[rejected] (fetch first)"),
         "{output}"
     );
-    assert!(!output.contains("second"), "{output}");
+    // Git says it of each other ref that the push would change.
+    assert!(
+        output.contains("refs/heads/second:refs/heads/second\t[rejected] (atomic push failed)"),
+        "{output}"
+    );
     assert_eq!(git(&host, &["for-each-ref"]), before, "all or nothing");
     let project = install.props("/acme/projects/finance").await;
     assert_eq!(project["failedCopies"], json!(["gitlab"]));
