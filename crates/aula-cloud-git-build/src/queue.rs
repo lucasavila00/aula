@@ -20,7 +20,7 @@ use crate::running::{How, Running};
 
 /// The time between two calls of `reconcile` when no run ends. Nothing else tells the queue of a new row or of a stop by a
 /// person, and the page of a run shows its new lines this late.
-const EVERY: Duration = Duration::from_secs(1);
+pub(crate) const EVERY: Duration = Duration::from_secs(1);
 
 /// The runs that have a task in this server. The rows have all else.
 struct Queue {
@@ -37,8 +37,8 @@ struct Handle {
     task: AbortHandle,
 }
 
-/// Starts the queue of `server`. It ends when the server stops, after the end of its runs.
-pub fn start(server: &Arc<GitBuild>) -> JoinHandle<()> {
+/// Starts the queue of `server`, with the time `every` between two calls of `reconcile` when no run ends. It ends when the server stops, after the end of its runs.
+pub fn start(server: &Arc<GitBuild>, every: Duration) -> JoinHandle<()> {
     let mut stopping = server.stopping.subscribe();
     let mut queue =
         Queue { server: server.clone(), tasks: JoinSet::new(), handles: HashMap::new() };
@@ -49,7 +49,7 @@ pub fn start(server: &Arc<GitBuild>) -> JoinHandle<()> {
                 biased;
                 _ = stopping.wait_for(|stops| *stops) => break,
                 Some(ended) = queue.tasks.join_next_with_id() => Some(ended),
-                () = sleep(EVERY) => None,
+                () = sleep(every) => None,
             };
             if let Some(ended) = ended {
                 queue.ended(ended).await;

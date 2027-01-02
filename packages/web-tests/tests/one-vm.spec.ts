@@ -45,7 +45,8 @@ const LINK = "ITzFgZG3dHjaoMiy0VBbgA";
 /** The text of `compose.override.yaml`. */
 const OVERRIDE = `services:
   caddy: { restart: "no", ports: !override ["127.0.0.1::443"] }
-  postgres: { restart: "no" }
+  # No fsync: the disk of a test does not fail.
+  postgres: { restart: "no", command: ["postgres", "-c", "fsync=off"] }
   s3: { restart: "no" }
   keycloak:
     restart: "no"
@@ -298,6 +299,8 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     setDefaultCACertificates([...getCACertificates("bundled"), await readFile(root, "utf8")]);
   };
   await step("the VM starts", async () => {
+    // Keycloak starts first: it takes the longest, and needs no certificate.
+    await compose("up", "--detach", "keycloak");
     await startCaddy();
     await compose("up", "--detach", "--wait");
     await isReady();
@@ -365,7 +368,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await expect(async () => {
       draft = (await tool(access, "draft", { address: `${ORG}/first`, branch: "bia-first" }, APP)).text;
       expect(draft).toMatch(/\n {2}(passed|failed) /);
-    }).toPass({ timeout: 120_000, intervals: [2000] });
+    }).toPass({ timeout: 120_000, intervals: [500] });
     expect(draft).toMatch(/\n {4}added first-video "[^"]*": https:/);
     await act(person, `/${ORG}/actions/draft/publish`, {
       address: "first",
@@ -400,8 +403,12 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
 
   await step("the backup goes only on an empty VM, and brings the video and the person back", async () => {
     await expect(run("./restore.sh", date)).rejects.toThrow("This VM has the data of an install.");
-    // The S3 server of the backup stays: its data is in a folder.
-    await compose("down", "--volumes");
+    // The servers and the volumes of an empty VM are new. The container of Keycloak stays: all its data is in Postgres, and a
+    // new one first makes its program again. The S3 server of the backup stays too: its data is in a folder.
+    await compose("stop");
+    await compose("rm", "--force", "caddy", "postgres", "s3", "aula-cloud-bff", "aula-cloud-git-build");
+    const volumes = ["caddy", "database", "files", "data", "builds", "backup"];
+    await run("docker", "volume", "rm", ...volumes.map((name) => `aula-one-vm-test_${name}`));
     await startCaddy();
     await compose("up", "--detach", "--wait", "backup-s3");
     await run("./restore.sh", date);

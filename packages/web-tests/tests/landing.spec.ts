@@ -1,10 +1,9 @@
 import { openPlaylist, playlistItems, test } from "../test.ts";
 import { expect } from "@playwright/test";
-import { clickToHear } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
 import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 
-// The landing page of the site of the fixtures, and the media files in the page of a video. The
+// The landing page of the site of the fixtures. The
 // files of a site (the paths, the titles, the Open Graph tags, the site list, the splash)
 // need no browser: the program tests of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the project (aula-player's project-state.test.ts); routes.spec.ts
@@ -16,141 +15,108 @@ const SITE_TITLE = "Aula fixtures";
 /** The playlist rows of fixtures/aula.json that these tests use: the heading of each row. */
 const USED_PLAYLISTS = ["Playlist", "Short", "Layouts and clips"];
 
-test(
-  "the landing page of the library: its title, Play the first video, a row for each playlist with a card for each video; a card plays its video at its URL",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    await fakeVoice(page, quietVoice, 50);
-    await page.goto("/");
-    await expect(page).toHaveTitle(SITE_TITLE);
-    const landing = page.locator(".landing");
-    await expect(landing.getByRole("heading", { level: 1 })).toHaveText(SITE_TITLE);
-    await expect(landing.locator("header p").first()).toHaveText(
-      "The fixture videos of aula: the tests, the docs and the bench use them.",
-    );
-    await expect(landing.locator(".play-first")).toHaveText("Play the first video");
-    await expect(landing.locator(".play-first")).toHaveAttribute("data-id", "bank-funding-and-solvency");
-    await expect(landing.locator(".counts")).toHaveText(/^\d+ playlists · \d+ videos$/);
-    // A page of the list: the player is hidden, and no video is chosen.
-    await expect(page.locator("main")).toHaveAttribute("data-view", "list");
-    await expect(page.locator("main > .player")).toBeHidden();
-    await expect(page.locator(".side")).toHaveCount(0);
-    await test.step("a row for each playlist of fixtures/aula.json; a card for each listed video, with its number in its playlist and its count of chapters", async () => {
-      for (const title of USED_PLAYLISTS) {
-        const found = landing
-          .locator(".playlist-row")
-          .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-        await expect(found).toHaveCount(1);
-      }
-      const row = landing.locator(".playlist-row").filter({ has: page.getByRole("heading", { name: "Playlist" }) });
-      await expect(row.locator(".playlist-link")).toHaveText("Playlist");
-      await expect(row.locator(".playlist-link")).toHaveAttribute("href", "/playlist/");
-      const cards = row.locator(".card");
-      await expect(cards).toHaveCount(2);
-      await expect(cards.nth(0).locator(".title")).toHaveText("1. Start Here");
-      await expect(cards.nth(0)).toContainText("1 chapter");
-      await expect(cards.nth(1).locator(".title")).toHaveText("2. Next Steps");
-      await expect(cards.nth(1)).toHaveAttribute("href", "/next-steps/");
-      for (const example of FIXTURES) await expect(landing.locator(`.card[data-id="${example.name}"]`)).toHaveCount(1);
-    });
-    await test.step("a row with more cards than fit has an arrow at each edge with cards past it; a row whose cards fit has none", async () => {
-      const layouts = landing
+test("the landing page of the library: its title, Play the first video, a row for each playlist with a card for each video; a card plays its video at its URL", async ({
+  page,
+}) => {
+  await fakeVoice(page, quietVoice, 50);
+  await page.goto("/");
+  await expect(page).toHaveTitle(SITE_TITLE);
+  const landing = page.locator(".landing");
+  await expect(landing.getByRole("heading", { level: 1 })).toHaveText(SITE_TITLE);
+  await expect(landing.locator("header p").first()).toHaveText(
+    "The fixture videos of aula: the tests, the docs and the bench use them.",
+  );
+  await expect(landing.locator(".play-first")).toHaveText("Play the first video");
+  await expect(landing.locator(".play-first")).toHaveAttribute("data-id", "bank-funding-and-solvency");
+  await expect(landing.locator(".counts")).toHaveText(/^\d+ playlists · \d+ videos$/);
+  // A page of the list: the player is hidden, and no video is chosen.
+  await expect(page.locator("main")).toHaveAttribute("data-view", "list");
+  await expect(page.locator("main > .player")).toBeHidden();
+  await expect(page.locator(".side")).toHaveCount(0);
+  await test.step("a row for each playlist of fixtures/aula.json; a card for each listed video, with its number in its playlist and its count of chapters", async () => {
+    for (const title of USED_PLAYLISTS) {
+      const found = landing
         .locator(".playlist-row")
-        .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
-      const short = landing.locator(".playlist-row").filter({ has: page.getByRole("heading", { name: "Short" }) });
-      await expect(short.locator(".more")).toBeHidden();
-      await expect(short.locator(".previous")).toBeHidden();
-      const more = layouts.locator(".more");
-      await expect(more).toBeVisible();
-      await expect(more).toHaveAccessibleName("Next videos of Layouts and clips");
-      const previous = layouts.locator(".previous");
-      const cards = layouts.locator(".cards");
-      // At the start, only the right arrow.
-      await expect(previous).toBeHidden();
-      // Half a view before the end, the two arrows.
-      await cards.evaluate((row) => {
-        row.scrollLeft = row.scrollWidth - row.clientWidth * 1.5;
-      });
-      await expect(previous).toBeVisible();
-      await expect(previous).toHaveAccessibleName("Previous videos of Layouts and clips");
-      await expect(more).toBeVisible();
-      // Enter on the right arrow goes to the end: that arrow goes away, and the left one gets the focus.
-      await more.press("Enter");
-      await expect(more).toBeHidden();
-      await expect(previous).toBeFocused();
-      await expect
-        .poll(() => cards.evaluate((row) => row.scrollWidth - row.clientWidth - row.scrollLeft))
-        .toBeLessThanOrEqual(1);
-      // The left arrow goes back to the start in the same way.
-      await cards.evaluate((row) => {
-        row.scrollLeft = row.clientWidth / 2;
-      });
-      await expect(more).toBeVisible();
-      await previous.press("Enter");
-      await expect(previous).toBeHidden();
-      await expect(more).toBeFocused();
-      await expect.poll(() => cards.evaluate((row) => row.scrollLeft)).toBeLessThanOrEqual(1);
-    });
-    await test.step("a click on a card plays its video at its URL, with a link up to its playlist, which has a link up to all videos", async () => {
-      await landing.locator('.card[data-id="short-formula"]').click();
-      await expect(page).toHaveURL((url) => url.pathname === "/short-formula/");
-      await expect(page.locator("main")).toHaveAttribute("data-view", "video");
-      await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-      await expect(page.locator(".up-link")).toHaveText("Short");
-      await openPlaylist(page);
-      await expect(playlistItems(page)).toHaveCount(2);
-      await expect(playlistItems(page).nth(0)).toContainText("1. Short Dot");
-      await expect(playlistItems(page).nth(0)).toContainText("1 chapter");
-      await expect(page.locator(".playlist-page .up-link")).toHaveText("All videos");
-    });
-  },
-);
-
-test(
-  "on a phone, the rows of the landing page have no arrow: they move with the finger",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await fakeVoice(page, idleVoice, 0);
-    await page.goto("/");
-    const layouts = page
+        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      await expect(found).toHaveCount(1);
+    }
+    const row = landing.locator(".playlist-row").filter({ has: page.getByRole("heading", { name: "Playlist" }) });
+    await expect(row.locator(".playlist-link")).toHaveText("Playlist");
+    await expect(row.locator(".playlist-link")).toHaveAttribute("href", "/playlist/");
+    const cards = row.locator(".card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0).locator(".title")).toHaveText("1. Start Here");
+    await expect(cards.nth(0)).toContainText("1 chapter");
+    await expect(cards.nth(1).locator(".title")).toHaveText("2. Next Steps");
+    await expect(cards.nth(1)).toHaveAttribute("href", "/next-steps/");
+    for (const example of FIXTURES) await expect(landing.locator(`.card[data-id="${example.name}"]`)).toHaveCount(1);
+  });
+  await test.step("a row with more cards than fit has an arrow at each edge with cards past it; a row whose cards fit has none", async () => {
+    const layouts = landing
       .locator(".playlist-row")
       .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
-    await expect(layouts.locator(".card").first()).toBeVisible();
-    // The row has more cards than fit, and scrolls sideways.
-    expect(await layouts.locator(".cards").evaluate((cards) => cards.scrollWidth > cards.clientWidth)).toBe(true);
-    const rows = await page.locator(".landing .playlist-row").count();
-    expect(rows).toBeGreaterThanOrEqual(USED_PLAYLISTS.length);
-    await expect(page.locator(".landing .more")).toHaveCount(rows);
-    for (const arrow of await page.locator(".landing :is(.previous, .more)").all()) await expect(arrow).toBeHidden();
-    // The page itself does not scroll sideways.
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  },
-);
-
-test("a video plays the clips of its embed rows, and the page fetches no .ts source", async ({ page }) => {
-  await clickToHear(page);
-  const paths: string[] = [];
-  page.on("response", (response) => {
-    paths.push(new URL(response.url()).pathname);
+    const short = landing.locator(".playlist-row").filter({ has: page.getByRole("heading", { name: "Short" }) });
+    await expect(short.locator(".more")).toBeHidden();
+    await expect(short.locator(".previous")).toBeHidden();
+    const more = layouts.locator(".more");
+    await expect(more).toBeVisible();
+    await expect(more).toHaveAccessibleName("Next videos of Layouts and clips");
+    const previous = layouts.locator(".previous");
+    const cards = layouts.locator(".cards");
+    // At the start, only the right arrow.
+    await expect(previous).toBeHidden();
+    // Half a view before the end, the two arrows.
+    await cards.evaluate((row) => {
+      row.scrollLeft = row.scrollWidth - row.clientWidth * 1.5;
+    });
+    await expect(previous).toBeVisible();
+    await expect(previous).toHaveAccessibleName("Previous videos of Layouts and clips");
+    await expect(more).toBeVisible();
+    // Enter on the right arrow goes to the end: that arrow goes away, and the left one gets the focus.
+    await more.press("Enter");
+    await expect(more).toBeHidden();
+    await expect(previous).toBeFocused();
+    await expect
+      .poll(() => cards.evaluate((row) => row.scrollWidth - row.clientWidth - row.scrollLeft))
+      .toBeLessThanOrEqual(1);
+    // The left arrow goes back to the start in the same way.
+    await cards.evaluate((row) => {
+      row.scrollLeft = row.clientWidth / 2;
+    });
+    await expect(more).toBeVisible();
+    await previous.press("Enter");
+    await expect(previous).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect.poll(() => cards.evaluate((row) => row.scrollLeft)).toBeLessThanOrEqual(1);
   });
-  await page.goto("/own-logo/");
-  await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
-  await openPlaylist(page);
-  await playlistItems(page)
-    .filter({ hasText: /A Kit Logo/ })
-    .click();
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // A project in a subfolder plays the clips of its embed rows, from its own folder (#593). It is
-  // in another playlist: the links up go to the page of all videos, where its card plays it.
-  await openPlaylist(page);
-  await page.locator(".playlist-page .up-link").click();
-  await page.locator('.landing .card[data-id="embed-clip"]').click();
-  const clip = page.locator("div.embed:not([hidden]) video");
-  await expect(clip).toBeVisible({ timeout: 60_000 });
-  await expect(clip).toHaveAttribute("src", /^blob:/);
-  await expect(page.getByRole("alert")).toBeHidden();
-  expect(paths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
-  expect(paths).not.toContain("/site.json");
-  expect(paths.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  await test.step("a click on a card plays its video at its URL, with a link up to its playlist, which has a link up to all videos", async () => {
+    await landing.locator('.card[data-id="short-formula"]').click();
+    await expect(page).toHaveURL((url) => url.pathname === "/short-formula/");
+    await expect(page.locator("main")).toHaveAttribute("data-view", "video");
+    await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(page.locator(".up-link")).toHaveText("Short");
+    await openPlaylist(page);
+    await expect(playlistItems(page)).toHaveCount(2);
+    await expect(playlistItems(page).nth(0)).toContainText("1. Short Dot");
+    await expect(playlistItems(page).nth(0)).toContainText("1 chapter");
+    await expect(page.locator(".playlist-page .up-link")).toHaveText("All videos");
+  });
+});
+
+test("on a phone, the rows of the landing page have no arrow: they move with the finger", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeVoice(page, idleVoice, 0);
+  await page.goto("/");
+  const layouts = page
+    .locator(".playlist-row")
+    .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
+  await expect(layouts.locator(".card").first()).toBeVisible();
+  // The row has more cards than fit, and scrolls sideways.
+  expect(await layouts.locator(".cards").evaluate((cards) => cards.scrollWidth > cards.clientWidth)).toBe(true);
+  const rows = await page.locator(".landing .playlist-row").count();
+  expect(rows).toBeGreaterThanOrEqual(USED_PLAYLISTS.length);
+  await expect(page.locator(".landing .more")).toHaveCount(rows);
+  for (const arrow of await page.locator(".landing :is(.previous, .more)").all()) await expect(arrow).toBeHidden();
+  // The page itself does not scroll sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

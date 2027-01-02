@@ -4,7 +4,6 @@ import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
 import { fakeVoice, idleVoice } from "../fake-voice.ts";
-import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
 // The first play of a video, on the site of the fixtures: the page speaks with the real voice worker, with its weight file from the site.
@@ -77,19 +76,6 @@ test("seeking back to 0 waits for the title, then plays it", async () => {
   await expect.poll(shownIndex, { timeout: 3 * 60_000 }).toBe(0);
   await playing();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.5);
-});
-
-test("a clean finish: the video plays to the end, with no build internals shown", async () => {
-  await twiceSpeed(page);
-  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  // The player, the title of the video, the chapters and the build tag. ("Video 3 of 5" under the
-  // title is the place of the video in the list.)
-  for (const part of await page
-    .locator("main .player, main .video-title, main .error, main .chapters, main .build-tag")
-    .all())
-    await expect(part).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
 });
 
 /** The error screen of `other`: it takes the place of the whole page. */

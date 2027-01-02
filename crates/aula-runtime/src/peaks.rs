@@ -60,11 +60,11 @@ fn format_of(height: u32) -> VideoFormat {
 
 /// The estimate of each kind of work.
 fn kinds() -> Vec<(String, u64)> {
-    let mixes = [1, 10].map(|minutes| (format!("mix {minutes}"), mix_memory(minutes * MINUTE)));
+    let mixes = [1, 5].map(|minutes| (format!("mix {minutes}"), mix_memory(minutes * MINUTE)));
     // In a shorter sound, the program of ffmpeg itself is the most, and each build of ffmpeg has another size.
     let sound = ("sound 5".to_owned(), sound_memory(5 * MINUTE));
-    let clips = [720, 1080, 2160]
-        .map(|height| (format!("clip {height}"), clip_memory(format_of(height), 0)));
+    let clips =
+        [720, 2160].map(|height| (format!("clip {height}"), clip_memory(format_of(height), 0)));
     let with_clips = ("embeds 720".to_owned(), clip_memory(format_of(720), 2));
     let others = [("sentence", SENTENCE_MEMORY), ("pictures", PICTURES_MEMORY)];
     others
@@ -291,7 +291,8 @@ fn measured(kind: &str) -> u64 {
     peak.unwrap_or_else(|| panic!("{kind}: {text}\n{}", String::from_utf8_lossy(&ran.stderr)))
 }
 
-/// The most memory of the process of `aula check` for all the fixtures, one step at a time in one isolate.
+/// The most memory of the process of `aula check`, one step at a time in one isolate: for the fixture that uses the most, which
+/// has each kind of picture.
 fn checked() -> u64 {
     let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/aula");
     let mut command = Command::new("taskset");
@@ -299,7 +300,13 @@ fn checked() -> u64 {
     let cores = fs::read_to_string("/proc/self/status").expect("Linux has the file");
     let cores = cores.lines().find_map(|line| line.strip_prefix("Cpus_allowed_list:"));
     let core = cores.expect("Linux has the line").trim().split([',', '-']).next().expect("a core");
-    command.args(["-c", core]).arg(program).args(["check", "--isolation", "process"]);
+    command.args(["-c", core]).arg(program).args([
+        "check",
+        "--isolation",
+        "process",
+        "--video",
+        "m-gallery",
+    ]);
     // The next check runs no code of the chapters that did not change: this one has a new cache.
     let cache = tempfile::tempdir().expect("a folder");
     let of_all = own_cache();

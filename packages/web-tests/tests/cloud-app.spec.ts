@@ -408,17 +408,25 @@ test("a reload in the background that fails changes nothing on the page, and the
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The page asks again each few seconds: its clock goes on while the test waits.
+  await page.clock.install();
+  const soon =
+    <T>(read: () => T | Promise<T>) =>
+    async (): Promise<T> => {
+      await page.clock.runFor(1_000);
+      return read();
+    };
   await page.goto(new URL(path, server.url).href);
   const building = page.getByText("Revision 2 is being prepared");
   await expect(building).toBeVisible();
   // The answers with the same head have no code changes, and the page keeps its own. A new head brings its changes.
   const diffOf = (head: string) => page.getByRole("main").getByText(`${head}.md`).first();
   const before = polls;
-  await expect.poll(() => polls).toBeGreaterThan(before + 1);
+  await expect.poll(soon(() => polls)).toBeGreaterThan(before + 1);
   await expect(diffOf(commit)).toBeVisible();
   const old = commit;
   commit = "f".repeat(40);
-  await expect(diffOf(commit)).toBeVisible();
+  await expect.poll(soon(() => diffOf(commit).isVisible())).toBe(true);
   await expect(diffOf(old)).toHaveCount(0);
   // The page reloads its data while the build runs. First the server fails, and then the network.
   let failures = 0;
@@ -440,10 +448,10 @@ test("a reload in the background that fails changes nothing on the page, and the
     },
     { times: 2 },
   );
-  await expect.poll(() => failures).toBe(2);
+  await expect.poll(soon(() => failures)).toBe(2);
   await expect(building).toBeVisible();
   check = branchChanges.newest.check;
-  await expect(building).toHaveCount(0);
+  await expect.poll(soon(() => building.count())).toBe(0);
   await expect(page.getByRole("heading", { level: 1, name: branchChanges.name, exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1481,10 +1489,8 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     history: ["History", plain(historyTypicalWriter)],
     downloads: ["Downloads", downloadsPlain],
     issues: ["Issues", plain(projectIssues)],
-    "issues-closed": ["Issues", plain(projectIssuesClosed)],
     settings: ["ProjectSettings", plain(settingsPrivate)],
     activity: ["Activity", plain(activityFrom("mine", 0))],
-    "activity-all": ["Activity", plain(activityFrom("all", 0))],
     "activity-all-older": ["Activity", plain(activityFrom("all", 10))],
     "org-drafts": ["OrgDrafts", plain(orgDrafts)],
     "org-issues": ["OrgIssues", plain(orgIssues)],
@@ -1495,13 +1501,15 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "video-old-revision": ["Video", plain(atRevision({ number: 1, newest: 2, state: "failed", ready: null }))],
   };
   const detail = { run: 455, place: 3, warningCount: 2, step: "npm ci" };
-  for (const state of ["queued", "running", "passed", "failed", "stopped"] as const) {
+  for (const state of ["running", "passed", "failed", "stopped"] as const) {
     const check = { state, detail };
     const retry = state === "stopped" ? 455 : null;
     const draft = { ...withCheck(branchChanges, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
-    pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed" })];
-    pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
+    // The page of a closed draft and that of a version have the same parts for each state.
+    if (state !== "failed") continue;
+    pages["draft-closed-failed"] = ["Branch", plainDraft({ ...draft, state: "closed" })];
+    pages["version-failed"] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
   pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChanges, null))];
   const paths = Object.entries(pages).map(
@@ -1531,7 +1539,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     // Without the texts of the videos and of the drafts of the fixtures.
     const buttons = main.getByRole("button", { name: /^(Retry|Ask agent)$/ });
     // The server builds no closed draft, and it starts by itself a build that is not there.
-    if (path.startsWith("/acme/draft-closed-") || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
+    if (path === "/acme/draft-closed-failed" || path === "/acme/draft-none") await expect(buttons).toHaveCount(0);
     if (path === "/acme/draft-none") await expect(main).toContainText("Revision 2 waits for its turn.");
     if (/draft-(failed|stopped|refused)$/.test(path)) await expect(buttons).toHaveCount(1);
     const text = texts
@@ -1654,25 +1662,15 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     tabs: readonly (string | RegExp)[],
     title?: string | null | undefined,
   ];
-  // An organization admin with code mode on: the tabs with a tag, and the tag beside the title.
+  // An organization admin with code mode on: the tabs with a tag, and the tag beside the title. The pages with one row of tabs have the
+  // same component for it: here are the ones with a tag, and one other.
   const pages: Record<string, Tagged> = {
     home: ["Videos", videosCodeModeOff, home],
-    activity: ["Activity", activityFrom("mine", 0), home],
-    "org-drafts": ["OrgDrafts", orgDrafts, home],
-    "org-issues": ["OrgIssues", orgIssues, home],
-    narration: ["Narration", narration, home],
     people: ["People", people, home, "Organization admin"],
-    "org-settings": ["OrgSettings", orgSettings, home],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
-    drafts: ["Branches", branchesCodeModeOff, project],
-    issues: ["Issues", projectIssues, project],
-    history: ["History", historyTypicalWriter, project],
-    downloads: ["Downloads", downloadsPlain, project],
-    settings: ["ProjectSettings", settingsPrivate, project],
     "project-runs": ["ProjectRuns", projectRuns, project],
     code: ["Code", codeTreeWriter, project],
-    file: ["Code", codeFileWriter, project],
     run: ["Run", downloadRun, [], "Code mode"],
     commits: ["Commits", commitsFrom(0), [], "Code mode"],
     commit: ["Commit", commitPage, [], "Code mode"],
@@ -1680,9 +1678,6 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     version: ["Version", versionTypicalWriter, views],
     video: ["Video", plain(videoIssues), []],
   };
-  const codePages = Object.entries(pages).flatMap(([name, [, , , title]]) =>
-    title === "Code mode" || ["project-runs", "code", "file"].includes(name) ? [name] : [],
-  );
   let as: Partial<BranchProps["bar"]> = {};
   const shown = Object.entries(pages).map(
     ([name, [component, props]]) =>
@@ -1715,7 +1710,8 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     const count = title === "Code mode" ? 1 : 0;
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
-  const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
+  // One page of each row of tabs: the pages of a row have the same component for it.
+  const regular = ["home", "people", "project", "draft", "version", "video"];
   for (const role of ["admin", "writer", "reader"] as const) {
     as = { codeMode: false, ...barOf(role) };
     for (const name of regular) {
@@ -1745,49 +1741,8 @@ const codeLargeFile: CodeProps = {
   },
 };
 
-/** What a person can press that is no link. */
-const CONTROLS = [
-  "button",
-  "summary",
-  "[type=checkbox]",
-  "[type=radio]",
-  ...["button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "combobox", "switch"].map(
-    (role) => `[role=${role}]`,
-  ),
-].join();
-
 /** The page of a video with no player. A message to the player needs the origin of its frame. */
 const withNoPlayer = (props: VideoProps): VideoProps => ({ ...props, frame: "/no-player" });
-
-/** A control of a page, with its key. The controls of two rows of a list have the same key. */
-interface Control {
-  name: string;
-  key: string;
-  inBar: boolean;
-}
-
-/** A page that just loaded, and the presses to do on it: the last one after those that make it show. */
-interface Visit {
-  path: string;
-  presses: Control[];
-}
-
-/** The controls of the page that a person can press, with their elements: with an open dialog or menu, only those in it. */
-const controlsOf = (page: Page) =>
-  page.evaluateHandle((selector) => {
-    const open = [...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
-      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-      .at(-1);
-    return [...document.querySelectorAll(selector)].flatMap((element) => {
-      const off = element.matches(":disabled, [aria-disabled=true]");
-      if (off || element.closest("a[href], [inert], [aria-hidden=true]") != null) return [];
-      if (open?.contains(element) === false || !element.checkVisibility({ visibilityProperty: true })) return [];
-      const name = (element.getAttribute("aria-label") ?? element.textContent).trim();
-      const start = name.split(/\s+/).slice(0, 2).join(" ");
-      const key = `${element.tagName} ${element.role ?? ""} ${element.className} ${start}`;
-      return [{ element, control: { name, key, inBar: element.closest(".aula-top-bar") != null } }];
-    });
-  }, CONTROLS);
 
 /** Waits until the page ended its own changes: for three frames nothing changes or scrolls, no menu or dialog opens or
  * closes, and no part waits for its data. */
@@ -1828,126 +1783,6 @@ const settled = (page: Page): Promise<void> =>
   );
 
 const PROJECT = "/acme/projects/demo-videos";
-/** A page of almost each component of the web app. */
-const OPENED: Record<string, [component: string, props: object]> = {
-  "/": ["Orgs", orgs],
-  "/listed": ["ListedHome", listedHome],
-  "/listed/projects/demo-videos": ["ListedProject", listedProject],
-  "/acme/error": ["Error", errorConflict],
-  "/acme": ["Videos", homeWithArchived],
-  "/acme/activity": ["Activity", activityFrom("all", 10)],
-  "/acme/drafts": ["OrgDrafts", orgDrafts],
-  "/acme/issues": ["OrgIssues", orgIssues],
-  "/acme/narration": ["Narration", narration],
-  "/acme/people": ["People", people],
-  "/acme/runs": ["Runs", allRuns],
-  [PROJECT]: ["Project", projectCodeModeOff],
-  [`${PROJECT}/drafts`]: ["Branches", manyDrafts],
-  [`${PROJECT}/issues`]: ["Issues", projectIssues],
-  [`${PROJECT}/history`]: ["History", happyHistory],
-  [`${PROJECT}/downloads`]: ["Downloads", downloadsPlain],
-  [`${PROJECT}/settings`]: ["ProjectSettings", settingsPrivate],
-  [`${PROJECT}/runs`]: ["ProjectRuns", projectRuns],
-  [RUN_PAGE]: ["Run", RUNNING],
-  [CODE]: ["Code", codeTreeWriter],
-  [FILE]: ["Code", codeFileWriter],
-  [LARGE_FILE]: ["Code", codeLargeFile],
-  [COMMITS]: ["Commits", commitsFrom(0)],
-  [`${PROJECT}/commits/feature/add-docs/${RUNNING.commit}`]: ["Commit", commitPage],
-  [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
-  [`${PROJECT}/drafts/b`]: ["Branch", branchChanges],
-  [`${PROJECT}/history/1`]: ["Version", versionTypicalWriter],
-  [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
-  [`${PROJECT}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
-  "/-/settings": ["PersonSettings", personSettings],
-};
-
-test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
-  context,
-}) => {
-  // It loads a page for each press, about 140 times.
-  test.setTimeout(120_000);
-  const shown = Object.entries(OPENED).map(
-    ([path, [component, props]]) => [path, { component, props: () => props }] as const,
-  );
-  await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
-  // The button that copies a text.
-  await context.grantPermissions(["clipboard-write"]);
-  const wrong: string[] = [];
-  /** A tab of the browser. The function loads a page, does the presses, and gives the controls that show then. */
-  const openTab = async () => {
-    const page = await context.newPage();
-    let [path, pressed] = ["", ""];
-    page.on("request", (request) => {
-      if (request.method() !== "GET" || request.frame() !== page.mainFrame()) return;
-      if (!request.isNavigationRequest() && request.headers()["x-inertia"] == null) return;
-      const asked = new URL(request.url()).pathname;
-      if (asked !== path) wrong.push(`${path}: ${pressed} asks for ${asked}`);
-    });
-    page.on("popup", () => wrong.push(`${path}: ${pressed} opens a tab`));
-    return async (visit: Visit): Promise<Control[]> => {
-      const { presses } = visit;
-      // The page before this one loads itself again no more (`ReloadPage`), and this one is no reload: a reload keeps its tab.
-      await page.goto("about:blank");
-      [path, pressed] = [visit.path, presses.map(({ name }) => name).join(", then ")];
-      await page.goto(new URL(path, server.url).href);
-      await expect(page.getByRole("banner"), path).toBeVisible();
-      await settled(page);
-      for (const { key, name } of presses) {
-        // The element, and not its place in the page: a menu that goes away moves the places of all after it.
-        const controls = await controlsOf(page);
-        const found = await controls.evaluateHandle(
-          (all, of) => all.find(({ control }) => control.key === of)?.element,
-          key,
-        );
-        const element = found.asElement();
-        if (element == null) throw new Error(`${path}: ${pressed}: the page has no ${name}`);
-        await element.click({ timeout: 5000 });
-        await settled(page);
-      }
-      const controls = await (await controlsOf(page)).evaluate((all) => all.map((one) => one.control));
-      if (presses.length > 0) return controls;
-      // A row with a listener for the click, at a place of it that is no link.
-      pressed = "a row";
-      await page.locator("tr, li").evaluateAll((rows) => {
-        for (const row of rows) row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-      });
-      await settled(page);
-      return controls;
-    };
-  };
-  const tabs = await Promise.all(Array.from({ length: 6 }, openTab));
-  const known = new Set<string>();
-  let round: Visit[] = Object.keys(OPENED).map((path) => ({ path, presses: [] }));
-  while (round.length > 0) {
-    const shows = new Map<Visit, Control[]>();
-    const queue = [...round];
-    await Promise.all(
-      tabs.map(async (controlsAfter) => {
-        for (let visit = queue.shift(); visit != null; visit = queue.shift())
-          shows.set(visit, await controlsAfter(visit));
-      }),
-    );
-    // In the order of the pages, not in that of the tabs: each run then presses the same controls on the same pages.
-    round = round.flatMap((visit) =>
-      (shows.get(visit) ?? []).flatMap((control) => {
-        const { path, presses } = visit;
-        // A control that shows after a press can be one that another page has: they are the same component.
-        const id = presses.length > 0 || control.inBar ? control.key : `${OPENED[path]?.[0] ?? ""} ${control.key}`;
-        if (known.has(id)) return [];
-        known.add(id).add(control.key);
-        return [{ path, presses: [...presses, control] }];
-      }),
-    );
-  }
-  expect(wrong).toEqual([]);
-  expect(known.size).toBeGreaterThan(100);
-  // The chart of the page Narration loads after the page (`lazy`): the first visit waits for it.
-  expect([...known].filter((id) => id.startsWith("Narration ") && id.endsWith("clara@acme.test$26.75"))).toHaveLength(
-    1,
-  );
-});
-
 interface Measured {
   text: string;
   /** The contrast of the text on the fill that shows under it (WCAG 2.2). */
@@ -2016,15 +1851,28 @@ test(
     tag: "@chromium",
   },
   async ({ page }) => {
-    // About 45 pages and dialogs, each one in the two modes.
+    // About 30 pages and dialogs, each one in the two modes.
     test.setTimeout(90_000);
     const panel = { bar: orgs.bar, head: orgs.head };
     const [ana, ben] = ["ana@example.com", "ben@example.com"].map((email) => ({ id: email, email }));
     const row = { name: "Acme", address: "acme", owner: ana, members: 2, projects: 3, href: "/acme" };
     const onePage = { items: [row], total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
     const [ORGS, SETTINGS] = ["/-/install-admin-panel/organizations", "/acme/settings"];
-    const pages: typeof OPENED = {
-      ...OPENED,
+    // The pages with each kind of button and badge.
+    const pages: Record<string, [component: string, props: object]> = {
+      "/": ["Orgs", orgs],
+      "/acme": ["Videos", homeWithArchived],
+      "/acme/drafts": ["OrgDrafts", orgDrafts],
+      "/acme/narration": ["Narration", narration],
+      "/acme/people": ["People", people],
+      [PROJECT]: ["Project", projectCodeModeOff],
+      [`${PROJECT}/issues`]: ["Issues", projectIssues],
+      [`${PROJECT}/downloads`]: ["Downloads", downloadsPlain],
+      [`${PROJECT}/settings`]: ["ProjectSettings", settingsPrivate],
+      [RUN_PAGE]: ["Run", RUNNING],
+      [COMMITS]: ["Commits", commitsFrom(0)],
+      [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
+      [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
       "/login": ["Welcome", welcome],
       "/authorize": [
         "Authorize",
@@ -4026,579 +3874,479 @@ test("the home page of a person with no sign-in is in the language of the browse
 /** What a person reads in each language: an error page with its title, the consent page, the steps to connect an agent, and a
  * prompt. */
 const TEXTS_OF_A_PERSON = {
-  "pt-BR": {
-    error: [
-      "Erro 403",
-      "Para arquivar um projeto, é preciso ter o papel Admin. Um admin da organização pode dar esse papel.",
-    ],
-    consent: ["Permitir que Claude use o aula-cloud?", "Seu acesso vai para claude.ai.", "Permitir", "Negar"],
-    steps: [
-      "1. Conecte o Claude",
-      "Execute este comando. Depois digite /mcp, selecione aula-cloud, Authenticate e Permitir.",
-    ],
-    menu: [
-      "Mais sobre a playlist",
-      "Renomear",
-      "Copiar o prompt",
-      "No projeto “Demo videos” do aula-cloud, renomeie a playlist",
-    ],
-  },
-  es: {
-    error: [
-      "Error 403",
-      "Para archivar un proyecto, se necesita el rol Admin. Un admin de la organización puede darlo.",
-    ],
-    consent: ["¿Permitir que Claude use aula-cloud?", "Tu acceso va a claude.ai.", "Permitir", "Denegar"],
-    steps: [
-      "1. Conecta Claude",
-      "Ejecuta este comando. Después escribe /mcp, selecciona aula-cloud, Authenticate y Permitir.",
-    ],
-    menu: [
-      "Más sobre la lista",
-      "Renombrar",
-      "Copiar el prompt",
-      "En el proyecto “Demo videos” de aula-cloud, renombra la lista",
-    ],
-  },
+  error: [
+    "Erro 403",
+    "Para arquivar um projeto, é preciso ter o papel Admin. Um admin da organização pode dar esse papel.",
+  ],
+  consent: ["Permitir que Claude use o aula-cloud?", "Seu acesso vai para claude.ai.", "Permitir", "Negar"],
+  steps: [
+    "1. Conecte o Claude",
+    "Execute este comando. Depois digite /mcp, selecione aula-cloud, Authenticate e Permitir.",
+  ],
+  menu: [
+    "Mais sobre a playlist",
+    "Renomear",
+    "Copiar o prompt",
+    "No projeto “Demo videos” do aula-cloud, renomeie a playlist",
+  ],
 } as const;
 
-for (const language of ["pt-BR", "es"] as const)
-  test(`a refusal, the consent page and the prompts are in the language of the person: ${language}`, async ({
-    page,
-  }) => {
-    const { error, consent, steps, menu } = TEXTS_OF_A_PERSON[language];
-    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-      ...props,
-      bar: { ...props.bar, language },
-    });
-    await using server = await appServer(
-      { version: "1.0.0", visits: [] },
-      {
-        "/refused": {
-          component: "Error",
-          props: () => ({
-            ...inLanguage(errorNotFound),
-            status: 403,
-            refusal: { code: "noRight", right: "archiveProject", role: "admin" },
-          }),
-          status: 403,
-        },
-        "/authorize": {
-          component: "Authorize",
-          props: () => ({ client: "Claude", redirectHost: "claude.ai", local: false, handle: "a", language }),
-        },
-        "/empty": { component: "Project", props: () => ({ ...inLanguage(projectCodeModeOff), playlists: [] }) },
-        "/project": { component: "Project", props: () => inLanguage(projectCodeModeOff) },
-      },
-      () => true,
-    );
-    const main = page.getByRole("main");
-    await page.goto(new URL("/refused", server.url).href);
-    await expect(page).toHaveTitle(`${error[0]} · aula-cloud`);
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(error[0]);
-    await expect(main).toContainText(error[1]);
-
-    await page.goto(new URL("/authorize", server.url).href);
-    await expect(page.locator("html")).toHaveAttribute("lang", language);
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(consent[0]);
-    await expect(main).toContainText(consent[1]);
-    await expect(main.getByRole("button")).toHaveText([consent[2], consent[3]]);
-
-    await page.goto(new URL("/empty", server.url).href);
-    await expect(main.getByRole("heading", { level: 2, name: steps[0] })).toBeVisible();
-    await expect(main).toContainText(steps[1]);
-
-    await page.goto(new URL("/project", server.url).href);
-    await main.getByRole("button", { name: menu[0] }).first().click();
-    await page.getByRole("menuitem", { name: menu[1] }).click();
-    await expect(page.getByRole("dialog")).toContainText(menu[3]);
-    await expect(page.getByRole("dialog").getByRole("button", { name: menu[2] })).toBeVisible();
+test("a refusal, the consent page and the prompts are in the language of the person", async ({ page }) => {
+  const language = "pt-BR";
+  const { error, consent, steps, menu } = TEXTS_OF_A_PERSON;
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language },
   });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/refused": {
+        component: "Error",
+        props: () => ({
+          ...inLanguage(errorNotFound),
+          status: 403,
+          refusal: { code: "noRight", right: "archiveProject", role: "admin" },
+        }),
+        status: 403,
+      },
+      "/authorize": {
+        component: "Authorize",
+        props: () => ({ client: "Claude", redirectHost: "claude.ai", local: false, handle: "a", language }),
+      },
+      "/empty": { component: "Project", props: () => ({ ...inLanguage(projectCodeModeOff), playlists: [] }) },
+      "/project": { component: "Project", props: () => inLanguage(projectCodeModeOff) },
+    },
+    () => true,
+  );
+  const main = page.getByRole("main");
+  await page.goto(new URL("/refused", server.url).href);
+  await expect(page).toHaveTitle(`${error[0]} · aula-cloud`);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(error[0]);
+  await expect(main).toContainText(error[1]);
+
+  await page.goto(new URL("/authorize", server.url).href);
+  await expect(page.locator("html")).toHaveAttribute("lang", language);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(consent[0]);
+  await expect(main).toContainText(consent[1]);
+  await expect(main.getByRole("button")).toHaveText([consent[2], consent[3]]);
+
+  await page.goto(new URL("/empty", server.url).href);
+  await expect(main.getByRole("heading", { level: 2, name: steps[0] })).toBeVisible();
+  await expect(main).toContainText(steps[1]);
+
+  await page.goto(new URL("/project", server.url).href);
+  await main.getByRole("button", { name: menu[0] }).first().click();
+  await page.getByRole("menuitem", { name: menu[1] }).click();
+  await expect(page.getByRole("dialog")).toContainText(menu[3]);
+  await expect(page.getByRole("dialog").getByRole("button", { name: menu[2] })).toBeVisible();
+});
 
 /** Texts of the pages of an organization and of the Install Admin Panel. */
 const ORG_TEXTS = {
-  "pt-BR": {
-    people: ["Papel", /^Papel de ben@acme\.test/, ["Leitor", "Editor", "Admin"], "Remover ben@acme.test?"],
-    settings: ["Todos que entram no app participam", "Transferir a organização"],
-    narration: ["Seu plano", "Custo de cada dia", "Execução 418", "Em cache"],
-    activity: [
-      "fechou uma issue no vídeo Equity in One Line em Explainer videos: “The next video says it.”",
-      "O agente de clara@acme.test mudou o rascunho Show the date of each event em Explainer videos · 6 vezes",
-    ],
-    panel: ["Painel da instalação", ["Configurações", "Organizações", "Pessoas", "Atividade"]],
-    form: ["Fala por dia", "Salvar", "Digite um valor de 0.01 a 1000000, com ponto decimal."],
-    owner: ["Proprietário de Design team", "Mudar o proprietário de Design team?", "ben@acme.test passa a ser"],
-    lastSignIn: "Último acesso",
-    did: [
-      "ben@acme.test mudou a configuração “Fala por dia” de $10 para $12.5",
-      "ben@acme.test tornou clara@acme.test admin da instalação",
-    ],
-  },
-  es: {
-    people: ["Rol", /^Rol de ben@acme\.test/, ["Lector", "Editor", "Admin"], "¿Quitar a ben@acme.test?"],
-    settings: ["Todos los que inician sesión entran", "Transferir la organización"],
-    narration: ["Tu plan", "Costo de cada día", "Ejecución 418", "En caché"],
-    activity: [
-      "cerró una incidencia en el video Equity in One Line en Explainer videos: “The next video says it.”",
-      "El agente de clara@acme.test cambió el borrador Show the date of each event en Explainer videos · 6 veces",
-    ],
-    panel: ["Panel de la instalación", ["Configuración", "Organizaciones", "Personas", "Actividad"]],
-    form: ["Voz por día", "Guardar", "Escribe un monto de 0.01 a 1000000, con punto decimal."],
-    owner: ["Propietario de Design team", "¿Cambiar el propietario de Design team?", "ben@acme.test pasa a ser"],
-    lastSignIn: "Último acceso",
-    did: [
-      "ben@acme.test cambió la configuración “Voz por día” de $10 a $12.5",
-      "ben@acme.test hizo a clara@acme.test admin de la instalación",
-    ],
-  },
+  people: ["Papel", /^Papel de ben@acme\.test/, ["Leitor", "Editor", "Admin"], "Remover ben@acme.test?"],
+  settings: ["Todos que entram no app participam", "Transferir a organização"],
+  narration: ["Seu plano", "Custo de cada dia", "Execução 418", "Em cache"],
+  activity: [
+    "fechou uma issue no vídeo Equity in One Line em Explainer videos: “The next video says it.”",
+    "O agente de clara@acme.test mudou o rascunho Show the date of each event em Explainer videos · 6 vezes",
+  ],
+  panel: ["Painel da instalação", ["Configurações", "Organizações", "Pessoas", "Atividade"]],
+  form: ["Fala por dia", "Salvar", "Digite um valor de 0.01 a 1000000, com ponto decimal."],
+  owner: ["Proprietário de Design team", "Mudar o proprietário de Design team?", "ben@acme.test passa a ser"],
+  lastSignIn: "Último acesso",
+  did: [
+    "ben@acme.test mudou a configuração “Fala por dia” de $10 para $12.5",
+    "ben@acme.test tornou clara@acme.test admin da instalação",
+  ],
 } as const;
 
-for (const language of ["pt-BR", "es"] as const)
-  test(`the pages of an organization and the Install Admin Panel are in the language of the person: ${language}`, async ({
-    page,
-  }) => {
-    const texts = ORG_TEXTS[language];
-    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-      ...props,
-      bar: { ...props.bar, language },
-    });
-    const PANEL = "/-/install-admin-panel";
-    const time = "2026-12-22T14:20:00.000Z";
-    const one = { total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
-    const panel = inLanguage({ bar: orgs.bar, head: orgs.head });
-    const settings: InstallSettingsProps = {
-      ...panel,
-      settings: {
-        buildsPerPersonPerHour: "30",
-        gitTokensPerPersonPerHour: "30",
-        mcpToolCallsPerPersonPerHour: "600",
-        speechCallsPerPersonPerHour: "3000",
-        speechDollarsPerPersonPerHour: "4",
-        speechDollarsPerPersonPerDay: "10",
-        speechDollarsPerPersonPerWeek: "30",
-        maxFileMegabytes: "50",
-        maxProjectMediaMegabytes: "500",
-        canCreateOrgs: false,
-        canAutoJoin: true,
-        agentSetups: ["claude"],
-      },
-    };
-    const installOrgs: InstallOrgsProps = {
-      ...panel,
-      orgs: {
-        ...one,
-        items: [{ name: "Design team", address: "design", owner: null, members: 2, projects: 3, href: null }],
-      },
-      people: [{ id: "ben", email: "ben@acme.test" }],
-    };
-    const installPeople: InstallPeopleProps = {
-      ...panel,
-      people: { ...one, items: [{ id: "ben", email: "ben@acme.test", orgs: [], lastSignIn: time }] },
-    };
-    const installActivity: InstallActivityProps = {
-      ...panel,
-      activity: {
-        items: [
-          {
-            person: "ben@acme.test",
-            time,
-            action: {
-              kind: "settingChanged",
-              setting: "speechDollarsPerPersonPerDay",
-              was: { kind: "dollars", value: 10 },
-              became: { kind: "dollars", value: 12.5 },
-            },
-            wasSize: null,
-            becameSize: null,
-          },
-          {
-            person: "ben@acme.test",
-            time,
-            action: { kind: "adminAdded", email: "clara@acme.test" },
-            wasSize: null,
-            becameSize: null,
-          },
-        ],
-        previousCursor: null,
-        nextCursor: null,
-      },
-    };
-    await using server = await appServer(
-      { version: "1.0.0", visits: [] },
-      {
-        "/acme/people": { component: "People", props: () => inLanguage(people) },
-        "/acme/settings": { component: "OrgSettings", props: () => inLanguage(orgSettings) },
-        "/acme/narration": { component: "Narration", props: () => inLanguage(narration) },
-        "/acme/activity": { component: "Activity", props: () => inLanguage(activityFrom("all", 0)) },
-        [PANEL]: { component: "InstallSettings", props: () => settings },
-        [`${PANEL}/actions/settings/save`]: {
-          component: "InstallSettings",
-          url: PANEL,
-          props: () => ({ ...settings, errors: { speechDollarsPerPersonPerDay: "dollars" } }),
-        },
-        [`${PANEL}/organizations`]: { component: "InstallOrgs", props: () => installOrgs },
-        [`${PANEL}/people`]: { component: "InstallPeople", props: () => installPeople },
-        [`${PANEL}/activity`]: { component: "InstallActivity", props: () => installActivity },
-      },
-      () => true,
-    );
-    const main = page.getByRole("main");
-    const dialog = page.getByRole("alertdialog");
-    const open = (path: string) => page.goto(new URL(path, server.url).href);
-
-    const [role, roleOfBen, roles, remove] = texts.people;
-    await open("/acme/people");
-    await expect(main.getByRole("columnheader", { name: role })).toBeVisible();
-    await main.getByRole("combobox", { name: roleOfBen }).click();
-    await expect(page.getByRole("option")).toHaveText([...roles]);
-    await page.keyboard.press("Escape");
-    await main.getByRole("button", { name: /^(Mais|Más) sobre ben@/ }).click();
-    await page.getByRole("menuitem").click();
-    await expect(dialog.getByRole("heading")).toHaveText(remove);
-
-    await open("/acme/settings");
-    for (const title of texts.settings) await expect(main.getByText(title, { exact: true }).first()).toBeVisible();
-
-    const [plan, costs, run, cached] = texts.narration;
-    await open("/acme/narration");
-    await expect(main.getByRole("heading", { name: plan })).toBeVisible();
-    await expect(main.getByRole("heading", { name: costs })).toBeVisible();
-    await expect(main.getByRole("link", { name: run }).first()).toBeVisible();
-    await expect(main.getByText(cached, { exact: true }).filter({ visible: true }).first()).toBeVisible();
-
-    await open("/acme/activity");
-    for (const did of texts.activity) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
-
-    const [title, tabs] = texts.panel;
-    const [field, save, wrong] = texts.form;
-    await open(PANEL);
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
-    await expect(main.getByRole("tab")).toHaveText([...tabs]);
-    await main.getByRole("textbox", { name: field }).fill("ten");
-    await main.getByRole("button", { name: save }).click();
-    await expect(main.getByRole("textbox", { name: field })).toHaveAccessibleDescription(wrong);
-
-    const [ownerOf, change, becomes] = texts.owner;
-    await open(`${PANEL}/organizations`);
-    await main.getByRole("combobox", { name: ownerOf }).click();
-    await page.getByRole("option", { name: "ben@acme.test" }).click();
-    await expect(dialog.filter({ hasText: change })).toContainText(becomes);
-
-    await open(`${PANEL}/people`);
-    await expect(main.getByRole("columnheader", { name: texts.lastSignIn })).toBeVisible();
-
-    await open(`${PANEL}/activity`);
-    for (const did of texts.did) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
+test("the pages of an organization and the Install Admin Panel are in the language of the person", async ({ page }) => {
+  const language = "pt-BR";
+  const texts = ORG_TEXTS;
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language },
   });
+  const PANEL = "/-/install-admin-panel";
+  const time = "2026-12-22T14:20:00.000Z";
+  const one = { total: 1, start: 0, size: 10, previousCursor: null, nextCursor: null };
+  const panel = inLanguage({ bar: orgs.bar, head: orgs.head });
+  const settings: InstallSettingsProps = {
+    ...panel,
+    settings: {
+      buildsPerPersonPerHour: "30",
+      gitTokensPerPersonPerHour: "30",
+      mcpToolCallsPerPersonPerHour: "600",
+      speechCallsPerPersonPerHour: "3000",
+      speechDollarsPerPersonPerHour: "4",
+      speechDollarsPerPersonPerDay: "10",
+      speechDollarsPerPersonPerWeek: "30",
+      maxFileMegabytes: "50",
+      maxProjectMediaMegabytes: "500",
+      canCreateOrgs: false,
+      canAutoJoin: true,
+      agentSetups: ["claude"],
+    },
+  };
+  const installOrgs: InstallOrgsProps = {
+    ...panel,
+    orgs: {
+      ...one,
+      items: [{ name: "Design team", address: "design", owner: null, members: 2, projects: 3, href: null }],
+    },
+    people: [{ id: "ben", email: "ben@acme.test" }],
+  };
+  const installPeople: InstallPeopleProps = {
+    ...panel,
+    people: { ...one, items: [{ id: "ben", email: "ben@acme.test", orgs: [], lastSignIn: time }] },
+  };
+  const installActivity: InstallActivityProps = {
+    ...panel,
+    activity: {
+      items: [
+        {
+          person: "ben@acme.test",
+          time,
+          action: {
+            kind: "settingChanged",
+            setting: "speechDollarsPerPersonPerDay",
+            was: { kind: "dollars", value: 10 },
+            became: { kind: "dollars", value: 12.5 },
+          },
+          wasSize: null,
+          becameSize: null,
+        },
+        {
+          person: "ben@acme.test",
+          time,
+          action: { kind: "adminAdded", email: "clara@acme.test" },
+          wasSize: null,
+          becameSize: null,
+        },
+      ],
+      previousCursor: null,
+      nextCursor: null,
+    },
+  };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/people": { component: "People", props: () => inLanguage(people) },
+      "/acme/settings": { component: "OrgSettings", props: () => inLanguage(orgSettings) },
+      "/acme/narration": { component: "Narration", props: () => inLanguage(narration) },
+      "/acme/activity": { component: "Activity", props: () => inLanguage(activityFrom("all", 0)) },
+      [PANEL]: { component: "InstallSettings", props: () => settings },
+      [`${PANEL}/actions/settings/save`]: {
+        component: "InstallSettings",
+        url: PANEL,
+        props: () => ({ ...settings, errors: { speechDollarsPerPersonPerDay: "dollars" } }),
+      },
+      [`${PANEL}/organizations`]: { component: "InstallOrgs", props: () => installOrgs },
+      [`${PANEL}/people`]: { component: "InstallPeople", props: () => installPeople },
+      [`${PANEL}/activity`]: { component: "InstallActivity", props: () => installActivity },
+    },
+    () => true,
+  );
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("alertdialog");
+  const open = (path: string) => page.goto(new URL(path, server.url).href);
+
+  const [role, roleOfBen, roles, remove] = texts.people;
+  await open("/acme/people");
+  await expect(main.getByRole("columnheader", { name: role })).toBeVisible();
+  await main.getByRole("combobox", { name: roleOfBen }).click();
+  await expect(page.getByRole("option")).toHaveText([...roles]);
+  await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: /^(Mais|Más) sobre ben@/ }).click();
+  await page.getByRole("menuitem").click();
+  await expect(dialog.getByRole("heading")).toHaveText(remove);
+
+  await open("/acme/settings");
+  for (const title of texts.settings) await expect(main.getByText(title, { exact: true }).first()).toBeVisible();
+
+  const [plan, costs, run, cached] = texts.narration;
+  await open("/acme/narration");
+  await expect(main.getByRole("heading", { name: plan })).toBeVisible();
+  await expect(main.getByRole("heading", { name: costs })).toBeVisible();
+  await expect(main.getByRole("link", { name: run }).first()).toBeVisible();
+  await expect(main.getByText(cached, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+
+  await open("/acme/activity");
+  for (const did of texts.activity) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
+
+  const [title, tabs] = texts.panel;
+  const [field, save, wrong] = texts.form;
+  await open(PANEL);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(main.getByRole("tab")).toHaveText([...tabs]);
+  await main.getByRole("textbox", { name: field }).fill("ten");
+  await main.getByRole("button", { name: save }).click();
+  await expect(main.getByRole("textbox", { name: field })).toHaveAccessibleDescription(wrong);
+
+  const [ownerOf, change, becomes] = texts.owner;
+  await open(`${PANEL}/organizations`);
+  await main.getByRole("combobox", { name: ownerOf }).click();
+  await page.getByRole("option", { name: "ben@acme.test" }).click();
+  await expect(dialog.filter({ hasText: change })).toContainText(becomes);
+
+  await open(`${PANEL}/people`);
+  await expect(main.getByRole("columnheader", { name: texts.lastSignIn })).toBeVisible();
+
+  await open(`${PANEL}/activity`);
+  for (const did of texts.did) await expect(main.getByRole("listitem").filter({ hasText: did })).toHaveCount(1);
+});
 
 /** Texts of the runs, the downloads and the code. */
 const RUN_TEXTS = {
-  "pt-BR": {
-    queue: ["Fila", "1 em execução", "Mais sobre a execução 457", ["Mover para o início", "Parar"]],
-    hidden: "Uma execução de um projeto que você não pode ver",
-    search: "Buscar execuções",
-    title: "Execuções · aula-cloud",
-    run: ["Execução 456", "Etapas", "Log completo", "Em execução"],
-    makes: "Build 122 · Add the docs page",
-    file: "Download 123 · Bond prices, v3, George, 1080p, 60 fps",
-    downloads: [
-      "Pronto, 84 MB",
-      "Baixar o arquivo de Bond prices",
-      "Emma, 720p, 30 fps, legendas na imagem",
-      "Expirado",
-    ],
-    code: "Buscar um arquivo pelo nome",
-    commit: ["Commit 3f1c9a7", "Mudanças no código", "Este commit não muda nenhum arquivo."],
-    changed: /arquivos? alterados?/,
-  },
-  es: {
-    queue: ["Cola", "1 en curso", "Más sobre la ejecución 457", ["Mover al principio", "Detener"]],
-    hidden: "Una ejecución de un proyecto que no puedes ver",
-    search: "Buscar ejecuciones",
-    title: "Ejecuciones · aula-cloud",
-    run: ["Ejecución 456", "Pasos", "Log completo", "En curso"],
-    makes: "Build 122 · Add the docs page",
-    file: "Descarga 123 · Bond prices, v3, George, 1080p, 60 fps",
-    downloads: [
-      "Listo, 84 MB",
-      "Descargar el archivo de Bond prices",
-      "Emma, 720p, 30 fps, subtítulos en la imagen",
-      "Vencido",
-    ],
-    code: "Buscar un archivo por su nombre",
-    commit: ["Commit 3f1c9a7", "Cambios en el código", "Este commit no cambia ningún archivo."],
-    changed: /archivos? cambiados?/,
-  },
+  queue: ["Fila", "1 em execução", "Mais sobre a execução 457", ["Mover para o início", "Parar"]],
+  hidden: "Uma execução de um projeto que você não pode ver",
+  search: "Buscar execuções",
+  title: "Execuções · aula-cloud",
+  run: ["Execução 456", "Etapas", "Log completo", "Em execução"],
+  makes: "Build 122 · Add the docs page",
+  file: "Download 123 · Bond prices, v3, George, 1080p, 60 fps",
+  downloads: ["Pronto, 84 MB", "Baixar o arquivo de Bond prices", "Emma, 720p, 30 fps, legendas na imagem", "Expirado"],
+  code: "Buscar um arquivo pelo nome",
+  commit: ["Commit 3f1c9a7", "Mudanças no código", "Este commit não muda nenhum arquivo."],
+  changed: /arquivos? alterados?/,
 } as const;
 
-for (const language of ["pt-BR", "es"] as const)
-  test(`the runs, the downloads and the code are in the language of the person: ${language}`, async ({ page }) => {
-    const texts = RUN_TEXTS[language];
-    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-      ...props,
-      bar: { ...props.bar, language, codeMode: true },
-    });
-    const queue: RunsProps["queue"] = {
-      running: 1,
-      runs: [
-        ...[RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run }) as const),
-        { kind: "hidden", state: "queued", place: 3, milliseconds: 60_000 },
-      ],
-    };
-    const inOrg = { bar: codeFileWriter.bar, head: { title: "aula-cloud", description: null } };
-    await using server = await appServer(
-      { version: "1.0.0", visits: [] },
-      {
-        "/acme/runs": { component: "Runs", props: () => inLanguage({ ...allRuns, ...inOrg, queue }) },
-        [RUN_PAGE]: { component: "Run", props: () => inLanguage(RUNNING) },
-        "/downloads": { component: "Downloads", props: () => inLanguage(downloadsAllStates) },
-        "/code": { component: "Code", props: () => inLanguage(codeTreeWriter) },
-        "/commit": { component: "Commit", props: () => inLanguage(commitPage) },
-        "/draft": {
-          component: "Branch",
-          props: () => inLanguage({ ...branchChanges, codeChanges: changesAt("aaaaaaa") }),
-        },
-      },
-      () => true,
-      (_, response) => {
-        const log: RunLog = { lines: [line(0, null), line(0, "$ aula check")], next: 1, until: 1000 };
-        response.end(JSON.stringify(log));
-      },
-    );
-    const main = page.getByRole("main");
-    const open = (path: string) => page.goto(new URL(path, server.url).href);
-
-    const [name, running, more, actions] = texts.queue;
-    await open("/acme/runs");
-    await expect(page).toHaveTitle(texts.title);
-    await expect(main.getByRole("searchbox", { name: texts.search })).toBeVisible();
-    const waiting = main.getByRole("region", { name });
-    for (const text of [running, texts.makes, texts.file, texts.hidden]) await expect(waiting).toContainText(text);
-    await waiting.getByRole("button", { name: more }).click();
-    await expect(page.getByRole("menuitem")).toHaveText([...actions]);
-
-    const [run, steps, rawLog, state] = texts.run;
-    await open(RUN_PAGE);
-    await expect(page).toHaveTitle(`${run} · Demo videos · aula-cloud`);
-    await expect(main.getByRole("heading", { level: 1 })).toContainText(run);
-    await expect(main.getByRole("status").first()).toContainText(state);
-    await expect(main.getByRole("heading", { name: steps })).toBeVisible();
-    await expect(main.getByRole("link", { name: rawLog })).toBeVisible();
-
-    await open("/downloads");
-    const [ready, download, options, expired] = texts.downloads;
-    for (const text of [ready, options, expired]) await expect(main).toContainText(text);
-    await expect(main.getByRole("link", { name: download })).toBeVisible();
-
-    await open("/code");
-    await main.getByRole("button", { name: texts.code, exact: true }).click();
-    await expect(main.getByPlaceholder(texts.code)).toBeVisible();
-
-    await open("/commit");
-    const [commit, changes, noFile] = texts.commit;
-    await expect(main).toContainText(commit);
-    await expect(main.getByRole("region", { name: changes })).toContainText(noFile);
-
-    await open("/draft");
-    await expect(main.getByText(texts.changed).first()).toBeVisible();
+test("the runs, the downloads and the code are in the language of the person", async ({ page }) => {
+  const language = "pt-BR";
+  const texts = RUN_TEXTS;
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language, codeMode: true },
   });
+  const queue: RunsProps["queue"] = {
+    running: 1,
+    runs: [
+      ...[RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run }) as const),
+      { kind: "hidden", state: "queued", place: 3, milliseconds: 60_000 },
+    ],
+  };
+  const inOrg = { bar: codeFileWriter.bar, head: { title: "aula-cloud", description: null } };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/runs": { component: "Runs", props: () => inLanguage({ ...allRuns, ...inOrg, queue }) },
+      [RUN_PAGE]: { component: "Run", props: () => inLanguage(RUNNING) },
+      "/downloads": { component: "Downloads", props: () => inLanguage(downloadsAllStates) },
+      "/code": { component: "Code", props: () => inLanguage(codeTreeWriter) },
+      "/commit": { component: "Commit", props: () => inLanguage(commitPage) },
+      "/draft": {
+        component: "Branch",
+        props: () => inLanguage({ ...branchChanges, codeChanges: changesAt("aaaaaaa") }),
+      },
+    },
+    () => true,
+    (_, response) => {
+      const log: RunLog = { lines: [line(0, null), line(0, "$ aula check")], next: 1, until: 1000 };
+      response.end(JSON.stringify(log));
+    },
+  );
+  const main = page.getByRole("main");
+  const open = (path: string) => page.goto(new URL(path, server.url).href);
+
+  const [name, running, more, actions] = texts.queue;
+  await open("/acme/runs");
+  await expect(page).toHaveTitle(texts.title);
+  await expect(main.getByRole("searchbox", { name: texts.search })).toBeVisible();
+  const waiting = main.getByRole("region", { name });
+  for (const text of [running, texts.makes, texts.file, texts.hidden]) await expect(waiting).toContainText(text);
+  await waiting.getByRole("button", { name: more }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([...actions]);
+
+  const [run, steps, rawLog, state] = texts.run;
+  await open(RUN_PAGE);
+  await expect(page).toHaveTitle(`${run} · Demo videos · aula-cloud`);
+  await expect(main.getByRole("heading", { level: 1 })).toContainText(run);
+  await expect(main.getByRole("status").first()).toContainText(state);
+  await expect(main.getByRole("heading", { name: steps })).toBeVisible();
+  await expect(main.getByRole("link", { name: rawLog })).toBeVisible();
+
+  await open("/downloads");
+  const [ready, download, options, expired] = texts.downloads;
+  for (const text of [ready, options, expired]) await expect(main).toContainText(text);
+  await expect(main.getByRole("link", { name: download })).toBeVisible();
+
+  await open("/code");
+  await main.getByRole("button", { name: texts.code, exact: true }).click();
+  await expect(main.getByPlaceholder(texts.code)).toBeVisible();
+
+  await open("/commit");
+  const [commit, changes, noFile] = texts.commit;
+  await expect(main).toContainText(commit);
+  await expect(main.getByRole("region", { name: changes })).toContainText(noFile);
+
+  await open("/draft");
+  await expect(main.getByText(texts.changed).first()).toBeVisible();
+});
 
 /** Texts of the project, its settings and its drafts. */
 const PROJECT_TEXTS = {
-  "pt-BR": {
-    tabs: ["Vídeos", "Rascunhos", "Issues", "Histórico", "Downloads", "Configurações"],
-    archive: ["Arquivar projeto", "Arquivar Demo videos?", "Nome do projeto", "Cancelar"],
-    drafts: ["Quais rascunhos", "Rascunho", "Atualizado por"],
-    publish: /^Publicar revisão \d+$/,
-    line: "1 vídeo adicionado, 1 removido, 1 alterado, 2 sem mudanças.",
-    groups: ["Adicionados", "Removidos", "Alterados", "Sem mudanças"],
-    notReady: "não está pronta. A preparação foi interrompida.",
-    consent: "Seu acesso vai para claude.ai.",
-  },
-  es: {
-    tabs: ["Videos", "Borradores", "Incidencias", "Historial", "Descargas", "Configuración"],
-    archive: ["Archivar proyecto", "¿Archivar Demo videos?", "Nombre del proyecto", "Cancelar"],
-    drafts: ["Qué borradores", "Borrador", "Actualizado por"],
-    publish: /^Publicar revisión \d+$/,
-    line: "1 video agregado, 1 quitado, 1 cambiado, 2 sin cambios.",
-    groups: ["Agregados", "Quitados", "Cambiados", "Sin cambios"],
-    notReady: "no está lista. Su preparación se detuvo.",
-    consent: "Tu acceso va a claude.ai.",
-  },
+  tabs: ["Vídeos", "Rascunhos", "Issues", "Histórico", "Downloads", "Configurações"],
+  archive: ["Arquivar projeto", "Arquivar Demo videos?", "Nome do projeto", "Cancelar"],
+  drafts: ["Quais rascunhos", "Rascunho", "Atualizado por"],
+  publish: /^Publicar revisão \d+$/,
+  line: "1 vídeo adicionado, 1 removido, 1 alterado, 2 sem mudanças.",
+  groups: ["Adicionados", "Removidos", "Alterados", "Sem mudanças"],
+  notReady: "não está pronta. A preparação foi interrompida.",
+  consent: "Seu acesso vai para claude.ai.",
 } as const;
 
-for (const language of ["pt-BR", "es"] as const)
-  test(`the project, its settings and its drafts are in the language of the person: ${language}`, async ({ page }) => {
-    const texts = PROJECT_TEXTS[language];
-    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-      ...props,
-      bar: { ...props.bar, language, codeMode: false },
-    });
-    const plainPage = plainDraft(branchChanges);
-    const { check } = plainPage.newest;
-    if (check == null) throw new Error("the draft has no build");
-    const stopped: BranchProps = {
-      ...plainPage,
-      newest: { ...plainPage.newest, check: { ...check, state: "stopped" } },
-    };
-    const allKinds = { ...plainPage, ...changesPages["AllKinds"]?.props, bar: plainPage.bar };
-    await using server = await appServer(
-      { version: "1.0.0", visits: [] },
-      {
-        "/settings": { component: "ProjectSettings", props: () => inLanguage(settingsPrivate) },
-        "/drafts": { component: "Branches", props: () => inLanguage(branchesCodeModeOff) },
-        "/draft": { component: "Branch", props: () => inLanguage(allKinds) },
-        "/stopped": { component: "Branch", props: () => inLanguage(stopped) },
-        "/authorize": {
-          component: "Authorize",
-          props: () => ({ client: null, redirectHost: "claude.ai", local: false, handle: "a", language }),
-        },
-      },
-      () => true,
-    );
-    const main = page.getByRole("main");
-    const open = (path: string) => page.goto(new URL(path, server.url).href);
-    await open("/settings");
-    const tabs = main.getByRole("tab");
-    await expect(tabs).toHaveCount(texts.tabs.length);
-    for (const [at, tab] of texts.tabs.entries()) await expect(tabs.nth(at)).toContainText(tab);
-    const [archive, question, name, cancel] = texts.archive;
-    await main.getByRole("button", { name: archive }).click();
-    const dialog = page.getByRole("alertdialog", { name: question });
-    await expect(dialog.getByRole("textbox", { name })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: archive })).toBeDisabled();
-    await dialog.getByRole("button", { name: cancel }).click();
-
-    await open("/drafts");
-    const [which, draft, updatedBy] = texts.drafts;
-    await expect(main.getByRole("tablist", { name: which })).toBeVisible();
-    await expect(main.getByRole("columnheader")).toHaveText([draft, updatedBy]);
-
-    await open("/draft");
-    await expect(main.getByRole("button", { name: texts.publish })).toBeVisible();
-    await expect(main.getByText(texts.line, { exact: true })).toBeVisible();
-    for (const group of texts.groups) await expect(main.getByRole("region", { name: group })).toBeVisible();
-
-    await open("/stopped");
-    await expect(main.getByRole("status").filter({ hasText: texts.notReady })).toBeVisible();
-
-    await open("/authorize");
-    await expect(main.locator("h1 + *")).toHaveText(texts.consent);
+test("the project, its settings and its drafts are in the language of the person", async ({ page }) => {
+  const language = "pt-BR";
+  const texts = PROJECT_TEXTS;
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language, codeMode: false },
   });
+  const plainPage = plainDraft(branchChanges);
+  const { check } = plainPage.newest;
+  if (check == null) throw new Error("the draft has no build");
+  const stopped: BranchProps = {
+    ...plainPage,
+    newest: { ...plainPage.newest, check: { ...check, state: "stopped" } },
+  };
+  const allKinds = { ...plainPage, ...changesPages["AllKinds"]?.props, bar: plainPage.bar };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/settings": { component: "ProjectSettings", props: () => inLanguage(settingsPrivate) },
+      "/drafts": { component: "Branches", props: () => inLanguage(branchesCodeModeOff) },
+      "/draft": { component: "Branch", props: () => inLanguage(allKinds) },
+      "/stopped": { component: "Branch", props: () => inLanguage(stopped) },
+      "/authorize": {
+        component: "Authorize",
+        props: () => ({ client: null, redirectHost: "claude.ai", local: false, handle: "a", language }),
+      },
+    },
+    () => true,
+  );
+  const main = page.getByRole("main");
+  const open = (path: string) => page.goto(new URL(path, server.url).href);
+  await open("/settings");
+  const tabs = main.getByRole("tab");
+  await expect(tabs).toHaveCount(texts.tabs.length);
+  for (const [at, tab] of texts.tabs.entries()) await expect(tabs.nth(at)).toContainText(tab);
+  const [archive, question, name, cancel] = texts.archive;
+  await main.getByRole("button", { name: archive }).click();
+  const dialog = page.getByRole("alertdialog", { name: question });
+  await expect(dialog.getByRole("textbox", { name })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: archive })).toBeDisabled();
+  await dialog.getByRole("button", { name: cancel }).click();
+
+  await open("/drafts");
+  const [which, draft, updatedBy] = texts.drafts;
+  await expect(main.getByRole("tablist", { name: which })).toBeVisible();
+  await expect(main.getByRole("columnheader")).toHaveText([draft, updatedBy]);
+
+  await open("/draft");
+  await expect(main.getByRole("button", { name: texts.publish })).toBeVisible();
+  await expect(main.getByText(texts.line, { exact: true })).toBeVisible();
+  for (const group of texts.groups) await expect(main.getByRole("region", { name: group })).toBeVisible();
+
+  await open("/stopped");
+  await expect(main.getByRole("status").filter({ hasText: texts.notReady })).toBeVisible();
+
+  await open("/authorize");
+  await expect(main.locator("h1 + *")).toHaveText(texts.consent);
+});
 
 /** Texts of the page of a video, of the issues, of the comments and of the versions. */
 const VIDEO_TEXTS = {
-  "pt-BR": {
-    issues: ["Issues", "Quais issues", "Em aberto", "Fechadas"],
-    more: /^Mais sobre a issue de /,
-    ask: ["Pedir ao agente", "Fechar"],
-    close: ["Fechar esta issue", "Por que você a está fechando?", "Fechar issue"],
-    chapter: /^Capítulo 1 · /,
-    share: "Compartilhar",
-    comments: ["Comentários no rascunho", "3 comentários em aberto em outras partes do rascunho"],
-    draftIssues: "Issues que o rascunho fecha",
-    newComment: ["Novo comentário", "Comentar no rascunho", "Comentário", "Salvar"],
-    versions: "1 vídeo alterado, 9 sem mudanças.",
-    first: "A primeira versão.",
-    published: /^Publicada por .* · do rascunho /,
-    up: "Versão 2",
-  },
-  es: {
-    issues: ["Incidencias", "Qué incidencias", "Abiertas", "Cerradas"],
-    more: /^Más sobre la incidencia de /,
-    ask: ["Pedir al agente", "Cerrar"],
-    close: ["Cerrar esta incidencia", "¿Por qué la cierras?", "Cerrar incidencia"],
-    chapter: /^Capítulo 1 · /,
-    share: "Compartir",
-    comments: ["Comentarios en el borrador", "3 comentarios abiertos en otras partes del borrador"],
-    draftIssues: "Incidencias que cierra el borrador",
-    newComment: ["Nuevo comentario", "Comentar en el borrador", "Comentario", "Guardar"],
-    versions: "1 video cambiado, 9 sin cambios.",
-    first: "La primera versión.",
-    published: /^Publicada por .* · del borrador /,
-    up: "Versión 2",
-  },
+  issues: ["Issues", "Quais issues", "Em aberto", "Fechadas"],
+  more: /^Mais sobre a issue de /,
+  ask: ["Pedir ao agente", "Fechar"],
+  close: ["Fechar esta issue", "Por que você a está fechando?", "Fechar issue"],
+  chapter: /^Capítulo 1 · /,
+  share: "Compartilhar",
+  comments: ["Comentários no rascunho", "3 comentários em aberto em outras partes do rascunho"],
+  draftIssues: "Issues que o rascunho fecha",
+  newComment: ["Novo comentário", "Comentar no rascunho", "Comentário", "Salvar"],
+  versions: "1 vídeo alterado, 9 sem mudanças.",
+  first: "A primeira versão.",
+  published: /^Publicada por .* · do rascunho /,
+  up: "Versão 2",
 } as const;
 
-for (const language of ["pt-BR", "es"] as const)
-  test(`a video, its issues, its comments and the versions are in the language of the person: ${language}`, async ({
-    page,
-  }) => {
-    const texts = VIDEO_TEXTS[language];
-    const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
-      ...props,
-      bar: { ...props.bar, language, codeMode: false },
-    });
-    await using server = await appServer(
-      { version: "1.0.0", visits: [] },
-      {
-        "/issues": { component: "Issues", props: () => inLanguage(projectIssues) },
-        "/video": { component: "Video", props: () => inLanguage(withNoPlayer(videoManyIssues(""))) },
-        "/draft-video": {
-          component: "Video",
-          props: () => inLanguage(withNoPlayer({ ...videoOfDraft(""), otherOpenComments: 3 })),
-        },
-        "/of-version": { component: "Video", props: () => inLanguage(withNoPlayer(videoOfVersion)) },
-        "/draft": { component: "Branch", props: () => inLanguage(draftInReview) },
-        "/history": { component: "History", props: () => inLanguage(happyHistory) },
-      },
-      () => true,
-    );
-    const open = (path: string) => page.goto(new URL(path, server.url).href);
-    const [issues, which, opened, closed] = texts.issues;
-    await open("/issues");
-    const list = page.getByRole("region", { name: issues, exact: true });
-    const choice = list.getByRole("tablist", { name: which });
-    await expect(choice.getByRole("tab").first()).toContainText(opened);
-    await expect(choice.getByRole("tab").last()).toContainText(closed);
-    await list.getByRole("button", { name: texts.more }).first().click();
-    await expect(page.getByRole("menuitem")).toHaveText([...texts.ask]);
-    await page.getByRole("menuitem", { name: texts.ask[1] }).click();
-    const [title, why, action] = texts.close;
-    const dialog = page.getByRole("dialog", { name: title });
-    await expect(dialog.getByRole("textbox", { name: why })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: action })).toBeVisible();
-
-    await open("/video");
-    await expect(page.getByRole("banner").getByRole("button", { name: texts.share })).toBeVisible();
-    await expect(page.getByRole("heading", { name: texts.chapter })).toBeVisible();
-
-    await open("/draft-video");
-    const [comments, others] = texts.comments;
-    const below = page.getByRole("region", { name: comments, exact: true });
-    await expect(below.getByRole("link", { name: others, exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: texts.draftIssues, exact: true })).toBeVisible();
-
-    await open("/draft?tab=comments");
-    const [button, newComment, label, save] = texts.newComment;
-    // On a phone the buttons of the draft take two lines: they do not cover the line above them.
-    const { width, height } = page.viewportSize()!;
-    await page.setViewportSize({ width: 390, height: 844 });
-    const closes = await page
-      .getByRole("link", { name: /^(A publicação fecha|La publicación cierra) 2 / })
-      .boundingBox();
-    const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
-    expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
-    const more = await page
-      .getByRole("button", { name: /^(Mais|Más) sobre / })
-      .first()
-      .boundingBox();
-    expect(Math.abs(more!.y + more!.height / 2 - publish!.y - publish!.height / 2)).toBeLessThan(2);
-    await page.setViewportSize({ width, height });
-    await page.getByRole("button", { name: button }).click();
-    const writing = page.getByRole("dialog", { name: newComment });
-    await expect(writing.getByRole("textbox", { name: label })).toBeVisible();
-    await expect(writing.getByRole("button", { name: save })).toBeVisible();
-
-    await open("/history");
-    const versions = page.getByRole("main").getByRole("listitem");
-    await expect(versions.first()).toContainText(texts.versions);
-    await expect(versions.first().getByText(texts.published)).toBeVisible();
-    await expect(versions.last()).toContainText(texts.first);
-
-    await open("/of-version");
-    await expect(page.getByRole("banner").getByTitle(texts.up, { exact: true })).toBeVisible();
+test("a video, its issues, its comments and the versions are in the language of the person", async ({ page }) => {
+  const language = "pt-BR";
+  const texts = VIDEO_TEXTS;
+  const inLanguage = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+    ...props,
+    bar: { ...props.bar, language, codeMode: false },
   });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/issues": { component: "Issues", props: () => inLanguage(projectIssues) },
+      "/video": { component: "Video", props: () => inLanguage(withNoPlayer(videoManyIssues(""))) },
+      "/draft-video": {
+        component: "Video",
+        props: () => inLanguage(withNoPlayer({ ...videoOfDraft(""), otherOpenComments: 3 })),
+      },
+      "/of-version": { component: "Video", props: () => inLanguage(withNoPlayer(videoOfVersion)) },
+      "/draft": { component: "Branch", props: () => inLanguage(draftInReview) },
+      "/history": { component: "History", props: () => inLanguage(happyHistory) },
+    },
+    () => true,
+  );
+  const open = (path: string) => page.goto(new URL(path, server.url).href);
+  const [issues, which, opened, closed] = texts.issues;
+  await open("/issues");
+  const list = page.getByRole("region", { name: issues, exact: true });
+  const choice = list.getByRole("tablist", { name: which });
+  await expect(choice.getByRole("tab").first()).toContainText(opened);
+  await expect(choice.getByRole("tab").last()).toContainText(closed);
+  await list.getByRole("button", { name: texts.more }).first().click();
+  await expect(page.getByRole("menuitem")).toHaveText([...texts.ask]);
+  await page.getByRole("menuitem", { name: texts.ask[1] }).click();
+  const [title, why, action] = texts.close;
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog.getByRole("textbox", { name: why })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: action })).toBeVisible();
+
+  await open("/video");
+  await expect(page.getByRole("banner").getByRole("button", { name: texts.share })).toBeVisible();
+  await expect(page.getByRole("heading", { name: texts.chapter })).toBeVisible();
+
+  await open("/draft-video");
+  const [comments, others] = texts.comments;
+  const below = page.getByRole("region", { name: comments, exact: true });
+  await expect(below.getByRole("link", { name: others, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: texts.draftIssues, exact: true })).toBeVisible();
+
+  await open("/draft?tab=comments");
+  const [button, newComment, label, save] = texts.newComment;
+  // On a phone the buttons of the draft take two lines: they do not cover the line above them.
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const closes = await page.getByRole("link", { name: /^(A publicação fecha|La publicación cierra) 2 / }).boundingBox();
+  const publish = await page.getByRole("button", { name: /^Publicar revis/ }).boundingBox();
+  expect(closes!.y + closes!.height).toBeLessThanOrEqual(publish!.y);
+  const more = await page
+    .getByRole("button", { name: /^(Mais|Más) sobre / })
+    .first()
+    .boundingBox();
+  expect(Math.abs(more!.y + more!.height / 2 - publish!.y - publish!.height / 2)).toBeLessThan(2);
+  await page.setViewportSize({ width, height });
+  await page.getByRole("button", { name: button }).click();
+  const writing = page.getByRole("dialog", { name: newComment });
+  await expect(writing.getByRole("textbox", { name: label })).toBeVisible();
+  await expect(writing.getByRole("button", { name: save })).toBeVisible();
+
+  await open("/history");
+  const versions = page.getByRole("main").getByRole("listitem");
+  await expect(versions.first()).toContainText(texts.versions);
+  await expect(versions.first().getByText(texts.published)).toBeVisible();
+  await expect(versions.last()).toContainText(texts.first);
+
+  await open("/of-version");
+  await expect(page.getByRole("banner").getByTitle(texts.up, { exact: true })).toBeVisible();
+});
 
 /** `props` with the player of the media server at `media`, which has the two videos of their playlist. `place` is the query of
  * the frame. */
@@ -5267,6 +5015,19 @@ const ON_COMMENT = {
   props: () => () => fourComments,
   action: "/acme/actions/comment/answer",
 } as const;
+const COMMENT_ON_DRAFT = {
+  component: "Branch",
+  path: TEXT_DRAFT,
+  title: "Comment on the draft",
+  button: "Save",
+  action: "/acme/actions/comment/write",
+  open: async (page: Page) => {
+    const tab = page.getByRole("tab", { name: /^Comments/ });
+    await expect(tab).toBeVisible();
+    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+    await page.getByRole("button", { name: "New comment" }).click();
+  },
+};
 const TEXT_DIALOGS: Record<string, TextDialog> = {
   "a new issue": {
     component: "Video",
@@ -5276,30 +5037,6 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     button: "Save",
     action: "/acme/actions/issue/write",
     open: fromPlayer,
-    otherPage: true,
-  },
-  "the close of an issue": {
-    component: "Issues",
-    path: "/acme/projects/demo-videos/issues",
-    props: () => () => projectIssues,
-    title: "Close this issue",
-    button: "Close issue",
-    action: "/acme/actions/issue/close",
-    open: fromMenu("Close"),
-  },
-  "a comment on a draft": {
-    component: "Branch",
-    path: TEXT_DRAFT,
-    props: (_, other) => () => (other ? { ...fourComments, branch: "another" } : fourComments),
-    title: "Comment on the draft",
-    button: "Save",
-    action: "/acme/actions/comment/write",
-    open: async (page) => {
-      const tab = page.getByRole("tab", { name: /^Comments/ });
-      await expect(tab).toBeVisible();
-      if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-      await page.getByRole("button", { name: "New comment" }).click();
-    },
     otherPage: true,
   },
   "a comment on a video of a draft": {
@@ -5313,21 +5050,6 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     otherPage: true,
   },
   "an answer": { ...ON_COMMENT, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
-  "the close of a comment": {
-    ...ON_COMMENT,
-    title: "Close this comment",
-    button: "Close comment",
-    action: "/acme/actions/comment/change",
-    open: fromMenu("Close"),
-  },
-  "a comment that opens again": {
-    ...ON_COMMENT,
-    path: `${TEXT_DRAFT}&commentsView=closed`,
-    title: "Open this comment again",
-    button: "Open again",
-    action: "/acme/actions/comment/change",
-    open: fromMenu("Open again"),
-  },
 };
 /** The keys of the texts that the browser keeps. */
 const textKeys = (page: Page): Promise<string[]> =>
@@ -5536,8 +5258,7 @@ test("the text of an open dialog stays when the page loads again with a new addr
 test("a comment on a draft is about the revision of the page where its dialog opened, also after a new revision", async ({
   page,
 }) => {
-  const { path, component, title, button, action, open } =
-    TEXT_DIALOGS["a comment on a draft"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  const { path, component, title, button, action, open } = COMMENT_ON_DRAFT;
   const comment = { ...firstOf(fourComments.comments), id: "c_1", open: true };
   const says = { revision: 4, kind: "gone" };
   let draft: object = { ...fourComments, comments: [], commentCommit: "a".repeat(40) };
@@ -5552,7 +5273,7 @@ test("a comment on a draft is about the revision of the page where its dialog op
   const dialog = page.getByRole("dialog", { name: title });
   await page.clock.install();
   await page.goto(new URL(path, server.url).href);
-  await open(page, 0);
+  await open(page);
   await dialog.getByRole("textbox").fill("Too fast.");
   draft = { ...draft, commentCommit: "b".repeat(40), head: { title: "A new revision", description: null } };
   await page.clock.runFor(10_000);

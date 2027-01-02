@@ -4,6 +4,7 @@ use std::env;
 use std::thread;
 
 use crate::bucket::{BucketKey, BucketPlace, client};
+use aws_sdk_s3::types::{Delete, ObjectIdentifier};
 use tokio::runtime::Builder;
 use url::Url;
 use uuid::Uuid;
@@ -66,10 +67,12 @@ async fn remove(name: &str) {
         if listed.contents().is_empty() {
             break;
         }
-        for object in listed.contents() {
-            let delete = client.delete_object().bucket(name).key(object.key().unwrap());
-            delete.send().await.unwrap();
-        }
+        let keys = listed
+            .contents()
+            .iter()
+            .map(|object| ObjectIdentifier::builder().key(object.key().unwrap()).build().unwrap());
+        let all = Delete::builder().set_objects(Some(keys.collect())).build().unwrap();
+        client.delete_objects().bucket(name).delete(all).send().await.unwrap();
     }
     client.delete_bucket().bucket(name).send().await.unwrap();
 }

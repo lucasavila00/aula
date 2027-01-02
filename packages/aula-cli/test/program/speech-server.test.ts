@@ -25,7 +25,10 @@ async function speaking(voice: string) {
   const text = await fs.readFile(chapter, "utf8");
   const short = text.replace("A cup appears and waits.", "Look.").replace("Then it shrinks to the upper right.", "Go.");
   await fs.writeFile(chapter, short);
-  await fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${voice}" } };\n`);
+  /** Gives the video the voice `id`. */
+  const narrator = (id: string) =>
+    fs.writeFile(path.join(cwd, "theme.ts"), `export default { narration: { narrator: "${id}" } };\n`);
+  await narrator(voice);
   const out = temp.at("out");
   const AULA_CACHE = await newCache(temp.at("cache"));
   const server = await startCloud();
@@ -45,6 +48,7 @@ async function speaking(voice: string) {
     cwd,
     server,
     url: server.url + SECRET,
+    narrator,
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     timeline: () => run(["timeline", "--video", SHORT, "--json"], null),
@@ -82,7 +86,7 @@ test(
     expect([exported.code, exported.stderr, [...exported.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(exported.asked).toEqual([LIST]);
     // A voice of aula needs no server.
-    const own = await made.export(made.url, "--narrator", "aula/george");
+    const own = await made.speak(made.url, "1", "--video", SHORT, "--narrator", "aula/george");
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
   },
 );
@@ -134,7 +138,7 @@ test(
 );
 
 test(
-  "speak writes each sentence of the video as a file, and the final video uses the same speech",
+  "speak writes each sentence of the video as a file, and a build uses the same speech",
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
@@ -161,8 +165,6 @@ test(
     expect(again.stdout).not.toContain("new sentence");
     const built = await made.build(made.url);
     expect([built.code, built.asked]).toEqual([0, [LIST]]);
-    const exported = await made.export(made.url);
-    expect([exported.code, exported.asked]).toEqual([0, [LIST]]);
   },
 );
 
@@ -412,14 +414,21 @@ async function toneOf(bytes: Buffer, file: string, hz: number): Promise<number> 
   return 10 * Math.log10(power);
 }
 
-test.each([44_100, 48_000])(
-  "a tone at 15 kHz in a speech at %i Hz is in the MP4 file and in the saved sound",
+// The sound of a video has 48,000 samples a second: aula changes the rate of this speech.
+test(
+  "a tone at 15 kHz in a speech at 44100 Hz is in the MP4 file, which has the voice of --narrator, and in the saved sound",
   { tags: ["program"], timeout: 60_000 },
-  async (rate) => {
-    await using made = await speaking(SERVER_VOICE);
-    made.server.wav = (text) => tonesWav(text, rate, [500, 15_000]);
-    const exported = await made.export(made.url);
+  async () => {
+    await using made = await speaking("aula/george");
+    made.server.wav = (text) => tonesWav(text, 44_100, [500, 15_000]);
+    const exported = await made.export(made.url, "--narrator", SERVER_VOICE);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
+    expect(exported.stdout).toContain(", voice acme/maeve");
+    const [list, ...sentences] = exported.asked;
+    expect(list).toBe(LIST);
+    expect(sentences).toHaveLength(4);
+    for (const one of sentences) expect(one).toContain(`POST ${SECRET}/speech application/json {"voice":"acme/maeve"`);
+    await made.narrator(SERVER_VOICE);
     // `aula export-cloud` reads the saved sound.
     const built = await made.build(made.url);
     expect([built.code, built.stderr]).toEqual([0, ""]);
@@ -461,24 +470,6 @@ test("the requests use the proxy of the person", { tags: ["program"], timeout: 2
   // An address of `NO_PROXY` gets the request itself.
   const direct = await made.build(made.url, { HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1" });
   expect([direct.code, direct.stderr, direct.asked]).toEqual([0, "", [LIST]]);
-});
-
-test("export gives the video the voice of --narrator", { tags: ["program"], timeout: 20_000 }, async () => {
-  await using made = await speaking("aula/george");
-  const refused = await made.export(null, "--narrator", SERVER_VOICE);
-  expect(said(refused)).toContain(
-    'error[voice-not-live]: --narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server\n',
-  );
-  const done = await made.export(made.url, "--narrator", SERVER_VOICE);
-  expect([done.code, done.stderr]).toEqual([0, ""]);
-  expect(done.stdout).toContain(", voice acme/maeve");
-  expect(done.asked).toHaveLength(5);
-  const unknown = await made.export(made.url, "--narrator", "acme/nobody");
-  expect([unknown.code, unknown.stderr]).toEqual([
-    1,
-    `error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
-fix: give a voice that speaks en: aula/george, acme/maeve\n`,
-  ]);
 });
 
 test(
@@ -614,7 +605,8 @@ test(
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
     expect(failed.stderr).toMatch(/\n3 new sentences, \$1\.51\n$/);
     expect(failed.asked).toHaveLength(5);
-    const again = await made.export(made.url);
+    // A build and not an export: an export draws and encodes each frame of the video.
+    const again = await made.build(made.url);
     expect([again.code, again.stderr]).toEqual([0, ""]);
     // The list of the voices, and the sentence that failed.
     expect(again.asked).toHaveLength(2);

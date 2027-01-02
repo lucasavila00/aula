@@ -26,7 +26,7 @@ export default AulaChapter({
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, { paragraphPauseSeconds: 0.35 }),
     say\`Look.\`,
     show\`a square\`\`25%\`((s) => {
       s.addFixedInFrameMobjects(m.Rectangle({ width: 2, height: 1 }).setFill(m.PURE_RED, { opacity: 1 }).shift([-5, 2]));
@@ -52,7 +52,7 @@ export default AulaChapter({
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, { paragraphPauseSeconds: 0.35 }),
     say\`Go.\`,
     show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square()))),
     embed\`a test pattern with a tone\`(demo),
@@ -82,9 +82,9 @@ const power = (samples: Float32Array): number =>
 const distance = (one: Float32Array, other: Float32Array): number =>
   10 * Math.log10(power(one) / power(one.map((sample, at) => sample - (other[at] ?? 0))));
 
-/** The SHA-256 of the frames of `file`, with the time of each one. */
+/** A hash of each frame of `file`, with its time. MurmurHash3 takes a third of the time of SHA-256. */
 const framesOf = (file: string): string =>
-  outputOf("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-f", "framehash", "-"]);
+  outputOf("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-f", "framehash", "-hash", "murmur3", "-"]);
 
 /** The colours of the logo of `CLIPS`, of the middle of the picture and of the notice band in each frame of `file`: each
  * channel is 0 (dark), 1 or 2 (bright). */
@@ -130,6 +130,7 @@ async function building() {
   // A title of one word: an export draws and encodes each frame of the intro.
   const json = path.join(cwd, "aula.json");
   await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
+  await fs.writeFile(path.join(cwd, "theme.ts"), "export default { narration: { sentencePauseSeconds: 0.35 } };\n");
   const exportWith = (variables: Readonly<Record<string, string>>, ...options: string[]) =>
     aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
       cwd,
@@ -175,15 +176,16 @@ async function building() {
   };
 }
 
-test.each(["track", "picture"])(
-  "with the captions %s, the file from the saved files is that of aula export",
+test(
+  "the file from the saved files is that of aula export, with its caption track",
   { tags: ["program"], timeout: 30_000 },
-  async (captions) => {
+  async () => {
     await using made = await building();
     await shortClips(made.at("project/clips"));
     await fs.writeFile(made.at("project/a-cup-shrinks.ts"), CLIPS);
     await made.save("--prebuilt");
-    const options = ["--resolution", "720", "--fps", "30", "--captions", captions];
+    // At 60 frames each second, the default.
+    const options = ["--resolution", "720"];
     const [exported, done] = await Promise.all([made.export(...options), made.exportCloud(options, {})]);
     expect([exported.code, exported.stderr]).toEqual([0, ""]);
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
@@ -191,6 +193,18 @@ test.each(["track", "picture"])(
     await fs.writeFile(made.at("saved.mp4"), done.files.get("a.mp4") ?? "");
     const [one, other] = [made.at("exported.mp4"), made.at("saved.mp4")];
     expect(framesOf(other)).toBe(framesOf(one));
+    const rate = [
+      "-v",
+      "error",
+      "-select_streams",
+      "v",
+      "-show_entries",
+      "stream=avg_frame_rate",
+      "-of",
+      "csv=p=0",
+      one,
+    ];
+    expect(outputOf("ffprobe", rate).trim()).toBe("60/1");
     // The green picture of the sound takes the place of the square, below the logo and above the notice band.
     const layers = layersOf(one);
     expect(layers).toContain(GREEN);
@@ -202,7 +216,7 @@ test.each(["track", "picture"])(
     expect(saved.length).toBe(sound.length);
     expect(distance(sound, saved)).toBeGreaterThan(20);
     expect(captionsOf(other)).toBe(captionsOf(one));
-    expect(captionsOf(other) === "").toBe(captions === "picture");
+    expect(captionsOf(other)).not.toBe("");
     const frames = outputOf("ffprobe", [
       "-v",
       "error",
@@ -286,9 +300,9 @@ test(
     await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
     const PATH = `${made.at("bin")}:${process.env["PATH"] ?? ""}`;
     /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the SHA-256 of the file. */
-    const run = async (fps: string, ...options: string[]) => {
+    const run = async (...options: string[]) => {
       await fs.writeFile(made.at("calls"), "");
-      const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", fps, ...options);
+      const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", "30", ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
       const calls = (await fs.readFile(made.at("calls"), "utf8")).split("\n");
       const callsWith = (text: string) => calls.filter((call) => call.includes(text)).length;
@@ -298,15 +312,14 @@ test(
         .digest("hex");
       return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
     };
-    const first = await run("30");
+    const first = await run();
     // The intro and the chapter.
     expect(first).toMatchObject({ videos: 2, sounds: 1 });
-    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("30")).toEqual({ ...first, videos: 0, sounds: 0 });
+    expect(await run("--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await run()).toEqual({ ...first, videos: 0, sounds: 0 });
     // Another picture in the clip, with the same sound.
     await fs.copyFile(made.at("other.mp4"), clip);
-    const edited = await run("30");
+    const edited = await run();
     expect(edited).toMatchObject({ videos: 1, sounds: 1 });
     expect(edited.file).not.toBe(first.file);
   },

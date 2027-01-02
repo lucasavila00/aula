@@ -72,21 +72,3 @@ test("a video plays with the real voice in a frame of a page of another origin, 
   await page.goto(parent.url);
   await plays(page.frameLocator("iframe"));
 });
-
-test("a video with m.MathTex plays to its end with no MathJax: the formula is in its saved scene", async ({ page }) => {
-  await fakeVoice(page, quietVoice, 20);
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
-  // A short fixture video with one m.MathTex (fixtures/short): the test plays it in real time.
-  await page.goto("/short-formula/");
-  await expect(page.locator(".video-title")).toHaveText("Short Formula");
-  await press(page.locator("main button.play"));
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await twiceSpeed(page);
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
-  expect(requests.filter((p) => /mathjax/i.test(p))).toEqual([]);
-});

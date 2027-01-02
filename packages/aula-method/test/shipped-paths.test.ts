@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,12 +34,6 @@ function packList(cwd: string): Set<string> {
   return new Set(parsed[0]!.files.map((f) => f.path));
 }
 
-/** The files of the package that `npm pack` makes from packages/aula, after its build. */
-function packedFiles(): Set<string> {
-  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { stdio: "pipe" });
-  return packList(AULA);
-}
-
 /** Each `node_modules/@beff/aula/<path>` that a Markdown file of aula-method names, with its file. */
 function namedPaths(): { file: string; path: string }[] {
   const named: { file: string; path: string }[] = [];
@@ -52,17 +46,18 @@ function namedPaths(): { file: string; path: string }[] {
   return named;
 }
 
-test("each node_modules/@beff/aula path in the method is in the packed @beff/aula", () => {
+// The build of @beff/aula writes dist/<module>.d.ts for each src/<module>.ts.
+test("each node_modules/@beff/aula path in the method is of the files of @beff/aula, and each type file has its module", () => {
   const named = namedPaths();
   expect(named.length).toBeGreaterThan(0);
-  const files = packedFiles();
-  // A path names a file of the package, or a folder that has files of the package.
+  const { files }: { files: string[] } = JSON.parse(readFileSync(join(AULA, "package.json"), "utf8"));
   const missing = named.filter(({ path }) => {
-    const clean = path.replace(/\/$/, "");
-    return !files.has(clean) && ![...files].some((f) => f.startsWith(`${clean}/`));
+    if (!files.includes(path.split("/")[0]!)) return true;
+    if (!path.startsWith("dist/")) return !existsSync(join(AULA, path)) && path !== "dist";
+    return !existsSync(join(AULA, path.replace(/^dist\/(.*)\.d\.ts$/, "src/$1.ts")));
   });
   expect(missing).toEqual([]);
-}, 30_000);
+});
 
 test("each skill of the packed method is a folder with SKILL.md, and each local link of its Markdown files names a packed file", () => {
   const files = packList(METHOD);

@@ -4,11 +4,13 @@
 //! shows nothing. The loudness is that of EBU R128, and the true peak that of ITU-R BS.1770 with 4 times the samples.
 
 use std::f64::consts::PI;
-use std::slice;
+use std::sync::{Arc, LazyLock};
 
+use aula_cdn::Pin;
 use aula_contract::NarrationLanguage;
 use aula_script::narration::{ScriptOptions, Text, Texts, narration as placed, script};
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
+use aula_sound::library::TRACKS;
 use aula_sound::loudness::levels;
 use aula_sound::mix::chapter_sound;
 use aula_sound::music::{Bed, BedChapter, CARD_RISE, ChapterPlace, Ducks, Mix, Take};
@@ -21,7 +23,7 @@ use serde_json::{Value, json};
 
 use crate::cue::{CueTime, joined, measured as measured_cue};
 use crate::script::{ScriptCue, narration};
-use crate::speech::MeasuredSentence;
+use crate::speech::{MeasuredSentence, SentenceSpeech};
 use crate::stored;
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};
@@ -128,17 +130,25 @@ struct CueSpeech {
     time: CueTime,
 }
 
-/// The speech of each of `cues` by the voice of `model`.
-fn spoken(model: &Model, cues: &[ScriptCue]) -> Vec<CueSpeech> {
-    cached(&live_voice(model.0.language).weights);
-    let speech = |cue: &ScriptCue| {
-        let sentences = cue.spoken_sentences().unwrap().into_iter();
-        let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap()).collect();
+impl CueSpeech {
+    /// That of `cue` with the speeches of its sentences.
+    fn of(cue: &ScriptCue, speeches: Vec<SentenceSpeech>) -> CueSpeech {
         let times = speeches.iter().map(|one| stored::time(&stored::bytes(one)).unwrap());
         let time = cue.time(times.collect()).unwrap();
         CueSpeech { samples: joined(speeches, cue.sentence_pause), time }
-    };
-    cues.iter().map(speech).collect()
+    }
+}
+
+/// The speech of each sentence of `cue` by the voice of `model`.
+fn sentences(model: &Model, cue: &ScriptCue) -> Vec<SentenceSpeech> {
+    cached(&live_voice(model.0.language).weights);
+    let sentences = cue.spoken_sentences().unwrap().into_iter();
+    sentences.map(|one| model.0.speech(&one).unwrap()).collect()
+}
+
+/// The speech of each of `cues` by the voice of `model`.
+fn spoken(model: &Model, cues: &[ScriptCue]) -> Vec<CueSpeech> {
+    cues.iter().map(|cue| CueSpeech::of(cue, sentences(model, cue))).collect()
 }
 
 /// The timeline of the chapter that says `cues` with `speeches`, with no wait and no clip: each speech is in one piece.
@@ -161,11 +171,19 @@ fn timeline(cues: Vec<ScriptCue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     }
 }
 
+/// The takes of each track. The tests share them: to read them takes longer than to mix them.
+static TAKES: LazyLock<[(&str, Vec<Arc<Take>>); 3]> = LazyLock::new(|| {
+    TRACKS.map(|track| {
+        let files = aula_sound::library::pick(track.id, SEED).unwrap().files;
+        let read = |file: &Pin| Take::read(track.id, file.key, &cached(file)).unwrap();
+        (track.id, files.iter().map(read).collect())
+    })
+});
+
 /// The bed of the track `track` with the mix `mix` and `ducks`.
 fn bed_with(track: &str, mix: Mix, ducks: &Ducks) -> Bed {
-    let files = aula_sound::library::pick(track, SEED).unwrap().files;
-    let takes = files.iter().map(|file| Take::read(track, file.key, &cached(file)).unwrap());
-    Bed::of(track, takes.collect(), mix, ducks).unwrap()
+    let (_, takes) = TAKES.iter().find(|(id, _)| *id == track).unwrap();
+    Bed::of(track, takes.clone(), mix, ducks).unwrap()
 }
 
 /// The bed of the track `track`, as a video has it.
@@ -219,12 +237,12 @@ fn a_paragraph_from_its_measured_sentences_is_that_of_its_sound() {
     ];
     for (language, text) in texts {
         let model = Model::of(language);
+        let mut cue = cues(&model, "3", &[text]).swap_remove(1);
+        let speeches = sentences(&model, &cue);
         for pause in [0.0, 0.73, 1.0] {
-            let mut cue = cues(&model, "3", &[text]).swap_remove(1);
             cue.sentence_pause = pause;
-            let CueSpeech { samples, time } = spoken(&model, slice::from_ref(&cue)).swap_remove(0);
-            let sentences = cue.spoken_sentences().unwrap().into_iter();
-            let speeches = sentences.map(|one| model.0.speech(&one).unwrap());
+            let CueSpeech { samples, time } = CueSpeech::of(&cue, speeches.clone());
+            let speeches = speeches.iter().cloned();
             let measures = speeches.map(|one| MeasuredSentence::of(one).unwrap()).collect();
             let made = measured_cue(measures, pause);
             assert_eq!(
@@ -244,7 +262,8 @@ fn a_paragraph_from_its_measured_sentences_is_that_of_its_sound() {
 }
 
 /// The voice of a person can be louder or quieter: the test changes the level of its samples. Each chapter of 8 has the
-/// instruments of its place: chapter 1 has the pad and the bass, chapter 2 the pulse too, and chapter 4 all.
+/// instruments of its place: chapter 1 has the pad and the bass, chapter 2 the pulse too, and chapter 4 all. Each track has one of
+/// the levels of the voice, because the level moves each track in the same way.
 #[test]
 fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     let model = Model::of(EN);
@@ -279,7 +298,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     let drawn = timeline(cues, &speeches);
     let no_ducks = Ducks { pulse: 0.0, piano: 0.0, pad: 0.0, bass: 0.0 };
     let full = |track| bed_with(track, Mix { card_duck: 0.0, ..Mix::DEFAULT }, &no_ducks);
-    let beds = aula_sound::library::TRACKS.map(|track| (track.id, bed(track.id), full(track.id)));
+    let beds = TRACKS.map(|track| (track.id, bed(track.id), full(track.id)));
     // The sound of each paragraph, with no margin: the bed is low under the margins too, but they are not voice.
     let (lead, trail) =
         ((LEAD_MARGIN * SAMPLE_RATE) as usize, (TRAIL_MARGIN * SAMPLE_RATE) as usize);
@@ -289,7 +308,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
         let sounds = spans[1..].iter().map(|span| &samples[span.start + lead..span.end - trail]);
         sounds.collect::<Vec<_>>().concat()
     };
-    for gain in [0.0, 6.0, -6.0] {
+    for (gain, (track, bed, full)) in [0.0, 6.0, -6.0].into_iter().zip(&beds) {
         let factor = 10f64.powf(gain / 20.0) as f32;
         let speeches: Vec<Vec<f32>> =
             speeches.iter().map(|one| one.samples.iter().map(|x| x * factor).collect()).collect();
@@ -298,40 +317,37 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
             narration[span.clone()].copy_from_slice(speech);
         }
         let voice = loudness(&said(&narration));
-        for (track, bed, full) in &beds {
-            let levels = [1, 2, 4].map(|index| {
-                let place =
-                    ChapterPlace { index, count: 8, paragraph_before: true, silent_next: None };
-                let cues = drawn.cues.iter().zip(&speeches);
-                let cues = cues.map(|(cue, speech)| (&*cue.pieces, levels(speech)));
-                let chapter = BedChapter::new(drawn.samples as u32, place, cues, [], []);
-                let music = |bed: &Bed| bed.part(&chapter, 0..Bed::samples(&chapter));
-                let (ducked, full) = (music(bed), music(full));
-                let mut ducks = spans.windows(2).map(|pair| {
-                    let pause = pair[0].end..pair[1].start;
-                    20.0 * (rms(&ducked[pause.clone()]) / rms(&full[pause])).log10()
-                });
-                let heading = ducks.next().unwrap();
-                let mut between: Vec<f64> = ducks.collect();
-                between.sort_by(f64::total_cmp);
-                Levels {
-                    under: voice - loudness(&said(&ducked)),
-                    // The first 2 seconds are the crossfade.
-                    full: voice - loudness(&full[2 * SAMPLE_RATE as usize..narration.len()]),
-                    swell: heading - between[between.len() / 2],
-                }
+        let levels = [1, 2, 4].map(|index| {
+            let place = ChapterPlace { index, count: 8, paragraph_before: true, silent_next: None };
+            let cues = drawn.cues.iter().zip(&speeches);
+            let cues = cues.map(|(cue, speech)| (&*cue.pieces, levels(speech)));
+            let chapter = BedChapter::new(drawn.samples as u32, place, cues, [], []);
+            let music = |bed: &Bed| bed.part(&chapter, 0..Bed::samples(&chapter));
+            let (ducked, full) = (music(bed), music(full));
+            let mut ducks = spans.windows(2).map(|pair| {
+                let pause = pair[0].end..pair[1].start;
+                20.0 * (rms(&ducked[pause.clone()]) / rms(&full[pause])).log10()
             });
-            println!("{track}, a voice of {voice:.1} LUFS: {levels:.1?}");
-            for one in &levels {
-                assert!((one.under - Mix::DEFAULT.under_voice).abs() <= 1.5, "{track}: {one:?}");
-                assert!(one.full < one.under, "{track}: {one:?}");
-                assert!(one.swell.abs() <= 1.5, "{track}: {one:?}");
+            let heading = ducks.next().unwrap();
+            let mut between: Vec<f64> = ducks.collect();
+            between.sort_by(f64::total_cmp);
+            Levels {
+                under: voice - loudness(&said(&ducked)),
+                // The first 2 seconds are the crossfade.
+                full: voice - loudness(&full[2 * SAMPLE_RATE as usize..narration.len()]),
+                swell: heading - between[between.len() / 2],
             }
-            // A chapter with more instruments has a louder bed.
-            for pair in levels.windows(2) {
-                assert!(pair[1].under < pair[0].under, "{track}: {pair:?}");
-                assert!(pair[1].full < pair[0].full, "{track}: {pair:?}");
-            }
+        });
+        println!("{track}, a voice of {voice:.1} LUFS: {levels:.1?}");
+        for one in &levels {
+            assert!((one.under - Mix::DEFAULT.under_voice).abs() <= 1.5, "{track}: {one:?}");
+            assert!(one.full < one.under, "{track}: {one:?}");
+            assert!(one.swell.abs() <= 1.5, "{track}: {one:?}");
+        }
+        // A chapter with more instruments has a louder bed.
+        for pair in levels.windows(2) {
+            assert!(pair[1].under < pair[0].under, "{track}: {pair:?}");
+            assert!(pair[1].full < pair[0].full, "{track}: {pair:?}");
         }
     }
 }
@@ -369,18 +385,20 @@ fn power(samples: &[f64]) -> f64 {
     10.0 * (samples.iter().map(|x| x * x).sum::<f64>() / samples.len() as f64).log10()
 }
 
-/// How far the typical level of the voice `speech` is over the mean level of `music` in a band, in decibels. The typical
-/// level is the median of the pieces of 20 ms that are not pauses.
-fn over(speech: &[f32], music: &[f32], highs: bool) -> f64 {
+/// How far the typical level of the voice `speech` is over the mean level of `music` in the mids and in the highs, in
+/// decibels. The typical level is the median of the pieces of 20 ms that are not pauses.
+fn over(speech: &[f32], music: &[f32]) -> [f64; 2] {
     let (speech, music) = (measured(speech), measured(music));
     let own: Vec<f64> = speech.iter().map(|&x| x.into()).collect();
-    let own_band = band(&speech, highs);
     let pause = power(&own) - 20.0;
-    let pieces = own.as_chunks::<480>().0.iter().zip(own_band.as_chunks::<480>().0);
-    let mut spoken: Vec<f64> =
-        pieces.filter(|(own, _)| power(*own) > pause).map(|(_, band)| power(band)).collect();
-    spoken.sort_by(f64::total_cmp);
-    spoken[spoken.len() / 2] - power(&band(&music, highs))
+    [false, true].map(|highs| {
+        let own_band = band(&speech, highs);
+        let pieces = own.as_chunks::<480>().0.iter().zip(own_band.as_chunks::<480>().0);
+        let mut spoken: Vec<f64> =
+            pieces.filter(|(own, _)| power(*own) > pause).map(|(_, band)| power(band)).collect();
+        spoken.sort_by(f64::total_cmp);
+        spoken[spoken.len() / 2] - power(&band(&music, highs))
+    })
 }
 
 /// `samples` with the sound over 2,400 Hz, and so all the highs, `db` decibels lower (higher, when it is negative).
@@ -401,10 +419,10 @@ fn darker(samples: &[f32], db: f64) -> Vec<f32> {
 ///
 /// The highs of the music follow those of the voice from one end to the other: they keep their level under a voice with very
 /// strong highs, and get the deepest cut under a voice with none. So the change does not depend on how dark the voice is.
-/// It is less than 10 dB in a track with most of its highs at the edge of the band.
+/// It is less than 10 dB in a track with most of its highs at the edge of the band. One voice shows it for each track.
 #[test]
 fn no_band_of_the_music_is_near_the_voice() {
-    let beds = aula_sound::library::TRACKS.map(|track| (track.id, bed(track.id)));
+    let beds = TRACKS.map(|track| (track.id, bed(track.id)));
     let texts: [(NarrationLanguage, &[&str]); 3] = [
         (EN, &["The scene that leaves the box has shapes and movements, but no picture yet."]),
         (PT, &["Uma imagem começa a se mover quando as suas palavras começam."]),
@@ -429,14 +447,12 @@ fn no_band_of_the_music_is_near_the_voice() {
                 bed.part(&chapter, 2 * SAMPLE_RATE as usize..Bed::samples(&chapter))
             };
             let (under, under_dark) = (music(&speech), music(&dark));
-            let distances = [
-                over(&speech, &under, false),
-                over(&speech, &under, true),
-                over(&dark, &under_dark, false),
-                over(&dark, &under_dark, true),
-            ];
+            let distances = [over(&speech, &under), over(&dark, &under_dark)].concat();
             println!("{language:?} {track}: {distances:.1?}");
             assert!(distances.iter().all(|&one| one > 15.0 - 1.5), "{distances:?}");
+            if language != EN {
+                continue;
+            }
             let highs = |db: f64| {
                 // The whole music follows the loudness of the voice, so this voice gets its own loudness again.
                 let other = darker(&speech, db);

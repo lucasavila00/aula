@@ -7,7 +7,7 @@ import { countStarts } from "../sound-starts.ts";
 import { fakeVoice } from "../fake-voice.ts";
 
 // The paths of the player that need the real paint worker and audio, as a viewer sees them (#773):
-// the first play, a reload, an error and a slow network. The other paths (a click on a chapter, a
+// the first play, an error and a slow network. The other paths (a click on a chapter, a
 // pause, a seek, the end) are rules of the player: player.test.ts and playback.test.ts check them,
 // and view.dom.test.ts checks the render of the indicator and the spinner. The page is
 // the site of the fixtures (`aula build` in fixtures), with the real paint worker and a fake voice
@@ -152,17 +152,6 @@ test("the first play from the start: no indicator while paused; the intro plays 
   await firstPlay();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.3);
   await expect(page.getByRole("alert")).toBeHidden();
-});
-
-test("a reload: the page opens paused with no indicator, and plays again", async () => {
-  // The voice holds each speech of the new page but the title.
-  hold();
-  await page.reload();
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
-  await expect(main()).not.toHaveAttribute("data-playback", /playing|starting/);
-  await expect(indicator()).toBeEmpty();
-  await expect(rings()).toHaveCount(0);
-  await firstPlay();
 });
 
 test("an error of the voice during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {

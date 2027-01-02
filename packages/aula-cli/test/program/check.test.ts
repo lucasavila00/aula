@@ -387,21 +387,15 @@ test(
     });
     const run = async (command: readonly string[], ...targets: string[]): Promise<string> =>
       said(await written.run([...command, "--video", "one", ...targets]));
-    const commands = [
-      ["check"],
-      ["check", "--json"],
-      ["timeline"],
-      ["timeline", "--json"],
-      ["timeline", "--words"],
-      ["preview", written.out],
-    ];
-    for (const command of commands) {
-      expect(await run(command, "2", "2")).toBe(await run(command, "2"));
-      expect(await run(command, "2:9", "2:9")).toBe(await run(command, "2:9"));
+    for (const command of [["check"], ["preview", written.out]]) {
+      const line = await run(command, "2:9");
+      expect(await run(command, "2:9", "2:9")).toBe(line);
       // The pictures of a line have their own folder.
       if (command[0] === "preview") continue;
-      expect(await run(command, "2", "2:9")).toBe(await run(command, "2"));
-      expect(await run(command, "2:9", "2:10")).toBe(await run(command, "2:9"));
+      const chapter = await run(command, "2");
+      expect(await run(command, "2", "2")).toBe(chapter);
+      expect(await run(command, "2", "2:9")).toBe(chapter);
+      expect(await run(command, "2:9", "2:10")).toBe(line);
     }
     // Two paragraphs are one chapter, with its own finding one time.
     expect(await run(["check"], "2:9", "2:12")).toBe(await run(["check"], "2"));

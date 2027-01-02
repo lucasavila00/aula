@@ -141,6 +141,8 @@ ttf-parser.opt-level = 3
 # The JSON, and the RSA keys of the server.
 num-bigint-dig.opt-level = 3
 serde_json.opt-level = 3
+# The hash of each model file and of each file of a site.
+sha2.opt-level = 3
 # The narrator's engine runs whole utterances in its tests: optimize it too.
 [profile.dev.package.aula-kernels]
 opt-level = 3
@@ -169,6 +171,11 @@ opt-level = 1
 [profile.dev.package.aula-scene]
 opt-level = 1
 [profile.dev.package.aula-stage]
+opt-level = 1
+# These two measure the sound of chapters and of the voices in the code of their tests.
+[profile.dev.package.aula-narration]
+opt-level = 1
+[profile.dev.package.aula-voices]
 opt-level = 1
 
 # The G2P has a few regular expressions: build their engine for size, not speed.

@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { clipPlayed, showClip } from "../controls.ts";
 import { hostPage, plays } from "../host-page.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
@@ -53,6 +54,7 @@ test("a host gives the page of a video its files at other paths: the video plays
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
   const copies = asked.filter((path) => path.startsWith(MIX) && path.includes("."));
   expect(copies).toContainEqual(expect.stringMatching(/^\/b\/k3j9\/[0-9a-f]{64}\.(mp4|webm)$/));
+  await showClip(page, page.locator("div.embed").first());
   await plays(page);
-  await expect(page.locator("div.embed:not([hidden]) video")).toBeVisible({ timeout: 60_000 });
+  await clipPlayed(clips.first());
 });

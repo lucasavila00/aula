@@ -58,16 +58,12 @@ test("a video opens with its thumbnail and one large play button; a click at any
   await expect(large(page)).toBeHidden();
 });
 
-for (const [name, start] of [
-  ["Space", (page: Page) => page.keyboard.press("Space")],
-  ["the play button of the bar", (page: Page) => page.locator("main button.play").click()],
-] as const)
-  test(`${name} starts the video from its first screen`, async ({ page }) => {
-    await page.goto(VIDEO);
-    await firstScreen(page);
-    await start(page);
-    await plays(page, "0");
-  });
+test("the play button of the bar starts the video from its first screen", async ({ page }) => {
+  await page.goto(VIDEO);
+  await firstScreen(page);
+  await page.locator("main button.play").click();
+  await plays(page, "0");
+});
 
 test("a link to a later paragraph opens with the thumbnail, and a click plays from there; a seek before the first play shows the picture", async ({
   page,
@@ -89,18 +85,17 @@ test("a link to a later paragraph opens with the thumbnail, and a click plays fr
   await expect(large(page)).toBeVisible();
 });
 
-for (const key of ["Space", "k"])
-  test(`the first play with the key ${key} at a later paragraph goes on`, async ({ page }) => {
-    await page.goto(`${VIDEO}?chapterNumber=2&paragraph=1`);
-    await firstScreen(page);
-    const position = () => seek(page).inputValue().then(Number);
-    await expect.poll(position).toBeGreaterThan(1);
-    const linked = await position();
-    await page.keyboard.press(key);
-    await plays(page, "2");
-    await expect.poll(position).toBeGreaterThan(linked + 1);
-    await expect(main(page)).toHaveAttribute("data-playback", "playing");
-  });
+test("the first play with the key Space at a later paragraph goes on", async ({ page }) => {
+  await page.goto(`${VIDEO}?chapterNumber=2&paragraph=1`);
+  await firstScreen(page);
+  const position = () => seek(page).inputValue().then(Number);
+  await expect.poll(position).toBeGreaterThan(1);
+  const linked = await position();
+  await page.keyboard.press("Space");
+  await plays(page, "2");
+  await expect.poll(position).toBeGreaterThan(linked + 1);
+  await expect(main(page)).toHaveAttribute("data-playback", "playing");
+});
 
 test("when the browser refuses a start with no click, the large play button shows, and a click plays", async ({
   page,

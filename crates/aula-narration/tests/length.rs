@@ -36,9 +36,9 @@ fn a_narration_is_at_most_1_hour() {
         "the narration of this video is about 1 h 0 min 24 s; the limit is 1 h 0 min 0 s"
     );
     assert!(error.hint.is_none() && error.location.is_none());
-    let error = check(10_000).expect_err("it is too long");
+    let error = check(2_000).expect_err("it is too long");
     assert_eq!(
         error.message,
-        "the narration of this video is about 11 h 25 min 40 s; the limit is 1 h 0 min 0 s"
+        "the narration of this video is about 2 h 17 min 11 s; the limit is 1 h 0 min 0 s"
     );
 }

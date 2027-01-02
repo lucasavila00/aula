@@ -186,15 +186,12 @@ test("a click on a video of the playlist plays it in the same document, and Back
   await expect(position).toHaveText("4 of 4");
 });
 
-test("a playlist with one video shows no list @chromium", async ({ page }) => {
-  await page.goto(SPANISH);
-  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
-  await expect(page.locator(".playlist")).toHaveCount(0);
-});
-
-test("after the last video of the only playlist, there is a message with no link", async ({ page }) => {
+test("a playlist with one video shows no list, and after the last video of the only playlist, there is a message with no link", async ({
+  page,
+}) => {
   const message = "¡Felicidades!Ese fue el último video de Español latinoamericano.";
   await playEnd(page, SPANISH);
+  await expect(page.locator(".playlist")).toHaveCount(0);
   await expect(end(page)).toBeVisible();
   await expect(end(page)).toHaveText(message);
   await expect(end(page).getByRole("link")).toHaveCount(0);

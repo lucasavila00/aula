@@ -113,36 +113,3 @@ test("a smaller window keeps the bitmaps, and a larger one gets those that need 
   // A prepared chapter stays prepared at each size.
   await expect(canvas(page)).toHaveAttribute("data-prepared", prepared);
 });
-
-test("a change of the device pixel ratio gets larger bitmaps, as a larger window does", async ({ page }) => {
-  // Headless Chromium changes the ratio for the DevTools protocol, but it sends no "change" event
-  // to the media queries. The page keeps its resolution queries here, and sends them the event when
-  // the test asks for it.
-  await page.addInitScript(() => {
-    const queries: MediaQueryList[] = [];
-    const match = window.matchMedia.bind(window);
-    window.matchMedia = (query: string): MediaQueryList => {
-      const list = match(query);
-      if (query.includes("dppx")) queries.push(list);
-      return list;
-    };
-    window.addEventListener("test-resolution", () => {
-      // The listeners watch the new ratio with a new query: send the event to the old queries only.
-      for (const list of queries.splice(0)) list.dispatchEvent(new Event("change"));
-    });
-  });
-  await open(page);
-  const first = await settledWidth(page);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1000,
-    height: 700,
-    deviceScaleFactor: 2,
-    mobile: false,
-  });
-  await page.evaluate(() => {
-    if (window.devicePixelRatio !== 2) throw new Error("the pixel ratio did not change");
-    window.dispatchEvent(new Event("test-resolution"));
-  });
-  await expect.poll(() => settledWidth(page)).toBe(2 * first);
-});

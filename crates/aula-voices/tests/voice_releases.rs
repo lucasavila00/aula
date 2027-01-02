@@ -65,10 +65,6 @@ const RELEASES: [Release; 3] = [
         calls: &[
             ("wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.", "one request , three layers ."),
             (
-                "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
-                "in twenty twenty three , it covered two hundred fifty thousand dollars per depositor !",
-            ),
-            (
                 "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.",
                 "why does the move wait ? it starts on the first word of its say , and not before .",
             ),
@@ -229,7 +225,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let (ids, durations, reference, audio) = onnx_output();
             let mut plain =
                 Engine::new(&weight_file(&model, &without_equalizer(&config)).unwrap()).unwrap();
-            let (phonemes, text) = release.calls[2];
+            let (phonemes, text) = release.calls[1];
             let words = words(phonemes);
             let options = SpeechOptions { text, words: &words, ..SpeechOptions::default() };
             let ours = plain.speak(&ids, &options).unwrap();

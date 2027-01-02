@@ -28,6 +28,13 @@ import { test, waitForPage } from "../test.ts";
 // the export's golden frames. `pnpm golden:update` updates the baselines
 // (packages/web-tests/README.md).
 
+declare global {
+  interface Window {
+    /** The RGBA pixels of a PNG file, in base64. */
+    pixels(base64: string): Promise<Uint8ClampedArray>;
+  }
+}
+
 /** The size of a golden frame. */
 const WIDTH = 427;
 const HEIGHT = 240;
@@ -52,7 +59,7 @@ window.pixels = async (base64) => {
   canvas.height = image.naturalHeight;
   const context = canvas.getContext("2d");
   context.drawImage(image, 0, 0);
-  return [...context.getImageData(0, 0, canvas.width, canvas.height).data];
+  return context.getImageData(0, 0, canvas.width, canvas.height).data;
 };
 window.withCaption = async (base64) => {
   const image = document.createElement("img");
@@ -98,37 +105,42 @@ function watchPaints(): void {
   });
 }
 
-/** The pixels of the PNG file `png`, decoded by the browser. */
-const pixels = (page: Page, png: Buffer): Promise<number[]> =>
-  page.evaluate<number[]>(`window.pixels(${JSON.stringify(png.toString("base64"))})`);
-
-/** How far the pixels `shown` (RGBA, WIDTH×HEIGHT) are from the pixels `exported`: the mean
+/** How far the picture `shown` is from the picture `exported` (PNG files of WIDTH×HEIGHT): the mean
  * difference of a channel, and the pixels that are far from every pixel of the export around them
  * (its 3×3 pixels): more than 24 in a channel. An edge that the two renderers put a pixel apart,
  * or blend another way, is near a pixel of the export; a moved shape, a missing glyph or another
- * colour is not. */
-function compare(shown: readonly number[], exported: readonly number[]): { mean: number; far: number } {
-  let sum = 0;
-  let far = 0;
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const i = (y * WIDTH + x) * 4;
-      for (let k = 0; k < 3; k++) sum += Math.abs((shown[i + k] ?? 0) - (exported[i + k] ?? 0));
-      let nearest = Number.POSITIVE_INFINITY;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const [u, v] = [Math.min(Math.max(x + dx, 0), WIDTH - 1), Math.min(Math.max(y + dy, 0), HEIGHT - 1)];
-          const j = (v * WIDTH + u) * 4;
-          let most = 0;
-          for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs((shown[i + k] ?? 0) - (exported[j + k] ?? 0)));
-          nearest = Math.min(nearest, most);
+ * colour is not. The page decodes the files and compares them: their pixels are many numbers to send to the test. */
+const compare = (
+  page: Page,
+  shown: Buffer,
+  exported: Buffer,
+): Promise<{ sizes: number[]; mean: number; far: number }> =>
+  page.evaluate(
+    async ({ files, width, height }) => {
+      const [a, b] = await Promise.all([window.pixels(files[0]), window.pixels(files[1])]);
+      let sum = 0;
+      let far = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          for (let k = 0; k < 3; k++) sum += Math.abs((a[i + k] ?? 0) - (b[i + k] ?? 0));
+          let nearest = Number.POSITIVE_INFINITY;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const [u, v] = [Math.min(Math.max(x + dx, 0), width - 1), Math.min(Math.max(y + dy, 0), height - 1)];
+              const j = (v * width + u) * 4;
+              let most = 0;
+              for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs((a[i + k] ?? 0) - (b[j + k] ?? 0)));
+              nearest = Math.min(nearest, most);
+            }
+          }
+          if (nearest > 24) far++;
         }
       }
-      if (nearest > 24) far++;
-    }
-  }
-  return { mean: sum / (WIDTH * HEIGHT * 3), far };
-}
+      return { sizes: [a.length, b.length], mean: sum / (width * height * 3), far };
+    },
+    { files: [shown.toString("base64"), exported.toString("base64")] as const, width: WIDTH, height: HEIGHT },
+  );
 
 /** Seeks to frame `frame` of chapter `chapter` of the video of the page (chapter 0 starts at 0),
  * from the tick of the chapter on the seek bar. Returns the second of the seek. */
@@ -310,11 +322,9 @@ for (const [example, frames] of EXAMPLES) {
         expect(picture).toMatchSnapshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
 
         // 2. The export's golden frame.
-        const shown = await pixels(page, picture);
-        const exported = await pixels(page, readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN))));
-        expect(shown).toHaveLength(WIDTH * HEIGHT * 4);
-        expect(exported).toHaveLength(WIDTH * HEIGHT * 4);
-        const { mean, far } = compare(shown, exported);
+        const exported = readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN)));
+        const { sizes, mean, far } = await compare(page, picture, exported);
+        expect(sizes).toEqual([WIDTH * HEIGHT * 4, WIDTH * HEIGHT * 4]);
         const share = far / (WIDTH * HEIGHT);
         test.info().annotations.push({
           type: "player against export",

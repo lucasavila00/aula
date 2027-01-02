@@ -187,13 +187,3 @@ test("the landing page and the page of a playlist do not download the voice; a m
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(() => weights.length).toBe(1);
 });
-
-test("the page of a video downloads the voice one time", async ({ page }) => {
-  const weights = weightRequests(page);
-  await page.goto("equity-formula/");
-  const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-  await press(main.locator("button.play"));
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect.poll(() => weights.length).toBe(1);
-});

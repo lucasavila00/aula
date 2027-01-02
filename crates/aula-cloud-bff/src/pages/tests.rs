@@ -212,7 +212,7 @@ impl Install {
 
     async fn start(of_file: impl FnOnce(&mut Config), change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
+        let (databases, bucket) = (Databases::with_tables("054").await, TestBucket::new().await);
         fs::create_dir(folder.path().join("work")).unwrap();
         // Nothing asks it for a build that needs the network.
         let fakes = Url::parse("http://fakes.test").unwrap();
@@ -2571,7 +2571,10 @@ async fn the_activity_of_all_projects() {
     }
 
     // Three pushes, and what follows each one.
-    aula_cloud_git_build::queue::start(&install.git_build);
+    aula_cloud_git_build::queue::start(
+        &install.git_build,
+        aula_cloud_git_build::test_support::ROUND,
+    );
     install.clone_of("course").await;
     let project = install.id("course").await;
     let (mut run, mut built, mut page) = (0, String::new(), String::new());

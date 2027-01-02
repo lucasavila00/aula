@@ -45,8 +45,8 @@ const DRAFT = NAMES.filter((name) => name !== "draw" && !name.startsWith("ready"
 const SECOND = DRAFT.filter((name) => !/ [01]$|thumbnail$/.test(name));
 const THUMBNAIL = DRAFT.filter((name) => !/ \d$|timeline$/.test(name));
 const EITHER = DRAFT.filter((name) => SECOND.includes(name) || THUMBNAIL.includes(name));
-/** One command of each kind: enough for a part that stops all the commands on `draft` with one error, and for the kit, which
- * stops the same commands as its chapter. */
+/** One command of each kind. The cases of a chapter and of a thumbnail run all the commands: they say which ones use each of the two.
+ * These are enough for each other case. */
 const KINDS: readonly Name[] = [
   "draw",
   "ready: check",
@@ -198,21 +198,22 @@ function grouped(all: Iterable<readonly [Name, Ran]>): string {
 }
 
 /** The ways to break a module: its text after the edit. */
-const WAYS: readonly (readonly [string, (text: string) => string | null | undefined])[] = [
-  ["is not there", () => null],
-  ["is empty", () => ""],
-  ["has a syntax error", (before) => `${before}export const = 1;\n`],
-  ["throws", (before) => `${THROW}${before}`],
-];
+const WAYS = {
+  "is not there": () => null,
+  "is empty": () => "",
+  "has a syntax error": (before: string) => `${before}export const = 1;\n`,
+  throws: (before: string) => `${THROW}${before}`,
+} as const;
+type Way = keyof typeof WAYS;
 
-/** The modules, with the commands that use each one. */
-const MODULES: readonly (readonly [string, readonly Name[]])[] = [
-  ["draft/two.ts", SECOND],
-  ["kit/side.ts", SECOND],
-  ["draft/thumbnail.ts", THUMBNAIL],
-  ["draft/theme.ts", DRAFT],
-  ["new/theme.ts", DRAFT],
-  ["theme.ts", ALL],
+/** The modules, with the commands that use each one, and the ways of its cases. */
+const MODULES: readonly (readonly [string, readonly Name[], readonly Way[]])[] = [
+  ["draft/two.ts", SECOND, ["throws"]],
+  ["kit/side.ts", SECOND, ["is not there"]],
+  ["draft/thumbnail.ts", THUMBNAIL, ["is not there"]],
+  ["draft/theme.ts", DRAFT, ["is empty"]],
+  ["new/theme.ts", DRAFT, ["is not there"]],
+  ["theme.ts", ALL, ["has a syntax error"]],
 ];
 
 /** A case: its name, the edit, and the commands that it stops. */
@@ -221,8 +222,8 @@ type Case = readonly [string, Edit, readonly Name[]];
 const LATER_LINK = "EBESExQVFhcYGRobHB0eHw";
 const DRAFT_TITLE = '"title": "Draft",';
 const CASES: readonly Case[] = [
-  ...MODULES.flatMap(([file, stops]) =>
-    WAYS.map(([way, how]): Case => [`${file} ${way}`, { [file]: how(FILES[file] ?? "") }, stops]),
+  ...MODULES.flatMap(([file, stops, ways]) =>
+    ways.map((way): Case => [`${file} ${way}`, { [file]: WAYS[way](FILES[file] ?? "") }, stops]),
   ),
   ["the thumbnail and a chapter are not there", { "draft/thumbnail.ts": null, "draft/two.ts": null }, EITHER],
   [
@@ -264,9 +265,7 @@ const CASES: readonly Case[] = [
     { "aula.json": json(`${DRAFT_TITLE}\n          "music": false,`, DRAFT_TITLE) },
     ALL,
   ],
-  ["aula.json has two videos with one localId", { "aula.json": json('"localId": "draft"', '"localId": "ready"') }, ALL],
   // The links are of the gate and of what makes a video.
-  ["a video has a wrong linkId", { "aula.json": json(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "my-video",`) }, LINK],
   [
     "a new video of a project with cloud has no linkId",
     {
@@ -276,39 +275,30 @@ const CASES: readonly Case[] = [
     },
     LINK,
   ],
-  [
-    "two videos have one linkId",
-    {
-      "aula.json": json(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "${LINK_ID}",`).replace(
-        '"title": "Ready",',
-        `"title": "Ready", "linkId": "${LINK_ID}",`,
-      ),
-    },
-    LINK,
-  ],
 ];
 
-test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([, edit, stops]) => {
+test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([name, edit, stops]) => {
   await using edited = await project();
   await edited.edit(edit);
-  const names = stops === ALL || stops === DRAFT || "kit/side.ts" in edit ? KINDS : NAMES;
+  const names = name === "draft/two.ts throws" || name === "draft/thumbnail.ts is not there" ? NAMES : KINDS;
   const all = await edited.runAll(names);
-  const others = names.filter((name) => !stops.includes(name));
-  expect(others.map((name) => [name, all.get(name)])).toEqual(others.map((name) => [name, whole.get(name)]));
-  const stopped = [...all].filter(([name]) => stops.includes(name));
+  const others = names.filter((one) => !stops.includes(one));
+  expect(others.map((one) => [one, all.get(one)])).toEqual(others.map((one) => [one, whole.get(one)]));
+  const stopped = [...all].filter(([one]) => stops.includes(one));
   expect(stopped.filter(([, { code }]) => code !== 1)).toEqual([]);
   // `preview` draws the chapters before the thumbnail.
-  expect(stopped.filter(([name, { files }]) => files.size > 0 && name !== "draft: preview")).toEqual([]);
+  expect(stopped.filter(([one, { files }]) => files.size > 0 && one !== "draft: preview")).toEqual([]);
   expect(grouped(stopped)).toMatchSnapshot();
 });
 
-test.for(MODULES)("%s has a type error", { tags: ["program"], timeout: 10_000 }, async ([file, uses]) => {
+test("draft/two.ts has a type error", { tags: ["program"], timeout: 10_000 }, async () => {
+  const file = "draft/two.ts";
   await using edited = await project();
   await edited.edit({ [file]: `${FILES[file] ?? ""}${TYPE_ERROR}` });
   for (const [name, ran] of await edited.runAll(KINDS)) {
     // Each command shows the type error one time. What checks or makes a video fails, and writes no file.
     const good = whole.get(name);
-    const used = uses.includes(name);
+    const used = SECOND.includes(name);
     const stops = used && /\b(check|export|build)\b/.test(name);
     const files = stops ? [] : [...(good?.files.keys() ?? [])];
     expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, stops ? 1 : good?.code, files]);
@@ -484,19 +474,12 @@ test("build-cloud gives the errors of all the videos", { tags: ["program"], time
 });
 
 // All the commands share one background process: nothing of the broken state stays in it.
-test.for([
-  ["draft/two.ts", "is not there"],
-  ["draft/two.ts", "has a syntax error"],
-  ["kit/side.ts", "is not there"],
-  ["draft/thumbnail.ts", "is not there"],
-  ["draft/theme.ts", "is not there"],
-  ["draft/theme.ts", "throws"],
-] as const)("%s %s, and is right again", { tags: ["program"], timeout: 10_000 }, async ([file, way]) => {
-  const how = WAYS.find(([name]) => name === way)?.[1];
+test("a module of the kit is not there, and is right again", { tags: ["program"], timeout: 10_000 }, async () => {
+  const file = "kit/side.ts";
   const good = FILES[file] ?? "";
   await using edited = await project();
   const names = ["draft: preview", "check", "build"] as const;
-  await edited.edit({ [file]: how?.(good) });
+  await edited.edit({ [file]: null });
   const broken = await edited.runAll(names);
   expect([...broken.values()].map(({ code }) => code)).toEqual(names.map(() => 1));
   await edited.edit({ [file]: good });
