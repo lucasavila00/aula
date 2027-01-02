@@ -401,6 +401,12 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
     ] {
         assert_eq!(spoken(&en, &LEXICON, text), words);
     }
+    // A letter and its mark can be one character or two, in the key and in the text.
+    let (one, two) = ("caf\u{e9}", "cafe\u{301}");
+    for (key, word) in [(one, two), (two, one), (two, two)] {
+        let words = spoken(&en, &[(key, "ˈkæfeɪ")], &format!("The {word} is open."));
+        assert_eq!(words, format!("The [{word}](/ˈkæfeɪ/) is open."));
+    }
     let words = spoken(&en, &LEXICON, "It is GB.");
     assert_eq!(en.phonemes(&words), en.phonemes("It is Great Britain."));
     let words = spoken(&en, &[], "Yes and/or |GB=ˈɡɪɡəˌbaɪts|.");

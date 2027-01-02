@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, plural};
-use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
+use aula_text_to_words::{Language, OPENING, Unclear, composed, is_end_mark, text_to_words};
 use aula_timing::{SayPart, has_inline_form, inline_form};
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::Given;
@@ -756,10 +756,10 @@ pub struct LexiconEntry {
 /// The match is the match of `token`: the whole word, after opening marks and before
 /// closing marks, with or without a possessive `'s`. The case must be the same, but a key that
 /// starts with a lowercase letter also matches the word with a capital first letter (the start
-/// of a sentence).
+/// of a sentence). The match is of the composed form of the key and of the word ([`composed`]).
 #[derive(Clone, Debug, Default)]
 pub struct Lexicon {
-    /// Each key and its sounds.
+    /// Each key, in its composed form, and its sounds.
     words: Vec<(String, String)>,
     /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
     possessive: bool,
@@ -799,7 +799,8 @@ impl Lexicon {
     /// The sounds of `word`: its key, or the key in lower case of a word with a capital first
     /// letter.
     fn find(&self, word: &str) -> Option<&String> {
-        let same = self.words.iter().find(|(w, _)| w == word);
+        let word = composed(word);
+        let same = self.words.iter().find(|(w, _)| *w == word);
         let capitalised = || {
             self.words
                 .iter()
@@ -940,7 +941,8 @@ pub(crate) fn project(entries: &[LexiconEntry], front_end: FrontEnd) -> (Lexicon
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, ipa } in entries {
-        if !is_project_key(word) {
+        let word = composed(word);
+        if !is_project_key(&word) {
             let key = Diagnostic::error(format!("lexicon: the key {word:?} is not one word"));
             problems.push(key.code("lexicon-key").hint(
                 "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
@@ -948,8 +950,8 @@ pub(crate) fn project(entries: &[LexiconEntry], front_end: FrontEnd) -> (Lexicon
             continue;
         }
         match reading(ipa, front_end) {
-            Ok(sounds) => words.push((word.clone(), sounds)),
-            Err(why) => problems.push(bad_reading("lexicon", word, &why)),
+            Ok(sounds) => words.push((word, sounds)),
+            Err(why) => problems.push(bad_reading("lexicon", &word, &why)),
         }
     }
     (Lexicon::new(words, front_end), problems)
