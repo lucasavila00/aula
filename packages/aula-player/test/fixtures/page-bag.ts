@@ -134,6 +134,7 @@ export const FILES: FilesLike = {
 export function fakePageBag(given: FakePage): PageCapabilities {
   return Capabilities.create<PageIo>({
     runStorage: memoryStorage(),
+    clock: { now: unused, wall: unused, after: () => ({ [Symbol.dispose]: () => undefined }) },
     document: given.document,
     files: { files: () => FILES },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },

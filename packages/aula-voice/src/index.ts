@@ -36,6 +36,14 @@ export const loadVoice: typeof declared = async (options) => {
         buffer.copyToChannel(samples, 0);
         return buffer;
       },
+      after: (seconds, then) => {
+        const id = setTimeout(then, seconds * 1000);
+        return {
+          [Symbol.dispose]: () => {
+            clearTimeout(id);
+          },
+        };
+      },
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
     },
     options,

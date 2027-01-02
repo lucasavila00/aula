@@ -4,6 +4,7 @@
 import { keptFile, openVoice } from "@beff/aula-voice/prepared";
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 import type { PageFile } from "aula-engine/site";
 
 import type { PageAssetsCapability, PageCapability, ThreadCapability } from "./capabilities.ts";
@@ -18,7 +19,9 @@ export const getVoiceChannelMemoized = (
  * video, the request for the file (`assets.voice`: the inline script in the page's head, `voiceScript` of `early.ts`)
  * started at the first byte of the HTML. */
 export const getVoiceStartedMemoized = (
-  capabilities: Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>,
+  capabilities: Capabilities<
+    ClockCapability | PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability
+  >,
   file: PageFile,
 ): Promise<void> =>
   once(capabilities, "voice", () => {
@@ -26,19 +29,16 @@ export const getVoiceStartedMemoized = (
     const request = voice ?? fault("the page has no request for the weight file of its voice", "report it");
     const { start, voice: at } = capabilities.thread;
     const script = at ?? fault("this page has no voice worker", "report it");
-    const worker = start(script, "aula-voice");
-    getRunningMemoized(capabilities).push({
-      stop: () => {
-        worker.terminate();
-      },
-    });
-    return openVoice({
-      worker,
+    const { opened, stop } = openVoice({
+      worker: start(script, "aula-voice"),
       script: script.href,
+      after: capabilities.clock.after,
       weights: keptFile(cache, file, request()),
       port: getVoiceChannelMemoized(capabilities).port1,
       failed: (error) => {
         throw error;
       },
     });
+    getRunningMemoized(capabilities).push({ stop });
+    return opened;
   });

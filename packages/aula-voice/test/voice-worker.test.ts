@@ -49,15 +49,33 @@ function fakeWorker() {
 
 const SCRIPT = "https://host.example/voice-worker.js";
 
+/** A clock whose timers fire when the test says. */
+function fakeClock() {
+  const timers = new Map<() => void, number>();
+  return {
+    after: (seconds: number, then: () => void): Disposable => {
+      timers.set(then, seconds);
+      return { [Symbol.dispose]: () => timers.delete(then) };
+    },
+    /** The seconds of each timer that waits. */
+    waits: () => [...timers.values()],
+    fire: () => {
+      for (const then of timers.keys()) then();
+    },
+  };
+}
+
 describe("openVoice", () => {
   test("the weights and the port move to the worker, when its code listens", async () => {
     const { worker, posted, tell } = fakeWorker();
     const { port1 } = new MessageChannel();
     const weights = Uint8Array.of(1, 2, 3);
     const failed: Error[] = [];
-    const opened = openVoice({
+    const clock = fakeClock();
+    const { opened } = openVoice({
       worker,
       script: SCRIPT,
+      after: clock.after,
       weights: Promise.resolve(weights),
       port: port1,
       failed: (error) => failed.push(error),
@@ -65,6 +83,7 @@ describe("openVoice", () => {
     await Promise.resolve();
     expect(posted).toEqual([]);
     tell({ kind: "listens" });
+    expect(clock.waits()).toEqual([]);
     await opened;
     expect(posted).toEqual([{ message: { weights, port: port1 }, transfer: [weights.buffer, port1] }]);
     expect(failed).toEqual([]);
@@ -75,9 +94,11 @@ describe("openVoice", () => {
     const { worker, tell, lost, ended } = fakeWorker();
     const { port1 } = new MessageChannel();
     const failed: Error[] = [];
-    void openVoice({
+    const clock = fakeClock();
+    openVoice({
       worker,
       script: SCRIPT,
+      after: clock.after,
       weights: Promise.resolve(new Uint8Array(1)),
       port: port1,
       failed: (error) => failed.push(error),
@@ -86,6 +107,31 @@ describe("openVoice", () => {
     tell({ kind: "crash", crash: { message: "later", place: null, stack: [] } });
     expect(failed.map((error) => error.message)).toEqual([`${SCRIPT} did not load`]);
     expect(ended()).toBe(1);
+    expect(clock.waits()).toEqual([]);
+    port1.close();
+  });
+
+  test("a worker whose code does not run in 30 seconds is an error, but not after a stop", () => {
+    const { worker, ended } = fakeWorker();
+    const { port1 } = new MessageChannel();
+    const clock = fakeClock();
+    const failed: Error[] = [];
+    const open = () =>
+      openVoice({
+        worker,
+        script: SCRIPT,
+        after: clock.after,
+        weights: Promise.resolve(new Uint8Array(1)),
+        port: port1,
+        failed: (error) => failed.push(error),
+      });
+    open().stop();
+    expect(clock.waits()).toEqual([]);
+    open();
+    expect(clock.waits()).toEqual([30]);
+    clock.fire();
+    expect(failed.map((error) => error.message)).toEqual([`${SCRIPT} did not start in 30 seconds. Reload the page.`]);
+    expect(ended()).toBe(2);
     port1.close();
   });
 });

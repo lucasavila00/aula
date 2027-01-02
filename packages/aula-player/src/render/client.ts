@@ -12,13 +12,16 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { RunStorageCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 
 import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
 import type { CaptionPicture, Prepared, ToCaption, ToRender, ToSlide } from "./protocol.ts";
 
 /** What the paint worker of the page uses. */
-type PaintCapabilities = Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>;
+type PaintCapabilities = Capabilities<
+  ClockCapability | PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability
+>;
 
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {

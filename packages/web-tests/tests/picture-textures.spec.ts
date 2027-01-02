@@ -85,6 +85,21 @@ test("a chapter is ready on the seek bar, and plays, only when its bitmaps are t
   await expect.poll(end).toBeGreaterThan(start + 1);
 });
 
+test("a bitmap worker that does not start in 30 seconds shows the error screen", async ({ page }) => {
+  await page.clock.install();
+  // The request for the script of the worker gets no answer.
+  const asked = Promise.withResolvers<void>();
+  await page.route(`**/${playerChunk("bitmap-worker")}`, () => {
+    asked.resolve();
+  });
+  await open(page);
+  await asked.promise;
+  await page.clock.fastForward(30_000);
+  await expect(page.getByRole("alert").locator(".message")).toHaveText(
+    /\/bitmap-worker-[\da-f]{8}\.js did not start in 30 seconds\. Reload the page\.$/u,
+  );
+});
+
 test("a picture file that does not decode shows the error screen, not a wait with no end", async ({ page }) => {
   // Each PNG file of the video has its signature and then only zeros.
   await page.route("**/aula-mix/*", async (route) => {

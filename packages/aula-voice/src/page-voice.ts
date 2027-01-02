@@ -3,6 +3,7 @@
 // for no more sentences.
 
 import { type Either, settled } from "aula-contract/either";
+import type { After } from "aula-ui/crash";
 
 import { Answers } from "./answers.ts";
 import type { SpeakOptions, SpokenText, VoiceOptions } from "./generated/text-voice.ts";
@@ -20,6 +21,7 @@ export interface VoicePage {
   readonly output: SoundOutput;
   /** The samples as an audio buffer of the browser, `SOUND_RATE` samples a second. */
   readonly buffer: (samples: Float32Array<ArrayBuffer>) => AudioBuffer;
+  readonly after: After;
   /** Resolves after `milliseconds`. */
   readonly wait: (milliseconds: number) => Promise<void>;
 }
@@ -47,6 +49,7 @@ class VoiceCalls {
   readonly #page: VoicePage;
   /** The first one speaks, and gets the requests. The others are its threads. */
   readonly #workers: PageWorker<ToTextVoice, FromTextVoice>[] = [];
+  readonly #stops: (() => void)[] = [];
   /** The first one is that of the open of the voice. */
   readonly #answers = new Answers<SpokenSentence | null | undefined>();
   /** Why the voice speaks no more: a worker stopped, or the page closed it. */
@@ -65,9 +68,10 @@ class VoiceCalls {
   async #start(first: ToTextVoice): Promise<void> {
     const worker = this.#page.start();
     this.#workers.push(worker);
-    await hearWorker({
+    const { listens, stop } = hearWorker({
       worker,
       script: this.#page.script,
+      after: this.#page.after,
       hear: (message) => {
         if (this.#ended != null) return;
         if (message.kind === "thread") void this.#start(message);
@@ -78,6 +82,8 @@ class VoiceCalls {
         this.end(error);
       },
     });
+    this.#stops.push(stop);
+    await listens;
     worker.postMessage(first, []);
   }
 
@@ -85,7 +91,7 @@ class VoiceCalls {
   end(error: Error): void {
     if (this.#ended != null) return;
     this.#ended = error;
-    for (const worker of this.#workers) worker.terminate();
+    for (const stop of this.#stops) stop();
     this.#answers.end(error);
   }
 

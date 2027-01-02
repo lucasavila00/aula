@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability } from "aula-engine";
-import { SAMPLER } from "aula-engine/capability";
+import { type ClockCapability, SAMPLER } from "aula-engine/capability";
 import { type Crash, CrashError } from "aula-ui/crash";
 
 import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
@@ -24,12 +24,15 @@ export const getRunningMemoized = (
 /** The paint worker of the page, and the bitmap worker that works for it: each has one end of a channel. The page compiles
  * the sampler for the two, because the head of the page asks for its file. */
 export const getPaintWorkerMemoized = (
-  capabilities: Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>,
+  capabilities: Capabilities<
+    ClockCapability | PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability
+  >,
 ): WorkerCalls<PaintFunctions> =>
   once(capabilities, "paint-worker", () => {
     const { start, paint, bitmap } = capabilities.thread;
-    const worker = workerCalls<PaintFunctions>(start(paint, "aula-paint"), paint.href, crashed);
-    const bitmaps = workerCalls<BitmapFunctions>(start(bitmap, "aula-bitmaps"), bitmap.href, crashed);
+    const { after } = capabilities.clock;
+    const worker = workerCalls<PaintFunctions>(start(paint, "aula-paint"), paint.href, after, crashed);
+    const bitmaps = workerCalls<BitmapFunctions>(start(bitmap, "aula-bitmaps"), bitmap.href, after, crashed);
     getRunningMemoized(capabilities).push(worker, bitmaps);
     const { port1, port2 } = capabilities.page.channel();
     void worker.call("link", port1);

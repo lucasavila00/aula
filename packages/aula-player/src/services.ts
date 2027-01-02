@@ -36,6 +36,9 @@ export interface Platform extends AudioBrowser {
      * context has none. */
     readonly clipboard?: { writeText(text: string): Promise<void> } | null | undefined;
   };
+  Date: { now(): number };
+  setTimeout(then: () => void, milliseconds: number): number;
+  clearTimeout(id: number): void;
   requestAnimationFrame(callback: (time: number) => void): number;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
@@ -119,6 +122,18 @@ export function createApp(platform: Platform, entry: PageEntry): App {
   const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
   const capabilities: PageCapabilities = Capabilities.create<PageIo>({
     runStorage,
+    clock: {
+      now: () => platform.performance.now(),
+      wall: () => platform.Date.now(),
+      after: (seconds, then) => {
+        const id = platform.setTimeout(then, seconds * 1000);
+        return {
+          [Symbol.dispose]: () => {
+            platform.clearTimeout(id);
+          },
+        };
+      },
+    },
     http: (url, init) => platform.fetch(url, init),
     assets: {
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
