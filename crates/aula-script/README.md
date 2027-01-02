@@ -5,7 +5,7 @@
 ## What it is
 
 The rules of a narration that need no voice: which sentences a video says, how long the silence between them is, and when
-each word starts. It is the data and the rules of a script, as a subtitle library has for its texts, but for the videos of
+each word starts. It is the data and the rules of a script, as a caption library has for its texts, but for the videos of
 aula. It knows the words of a video: heading, paragraph, sentence, pause.
 
 It is one crate because these rules need only the text and the samples, and not the model that reads text.

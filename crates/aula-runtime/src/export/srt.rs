@@ -28,7 +28,7 @@ pub fn srt<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> String {
     out
 }
 
-/// The SRT file `srt` for ffmpeg, which makes the subtitle track of an MP4 file from it. ffmpeg removes the tags of an SRT
+/// The SRT file `srt` for ffmpeg, which makes the caption track of an MP4 file from it. ffmpeg removes the tags of an SRT
 /// file: the text from a `<` to a `>`, and from a `{\` to a `}`. A [`JOINER`] after the `<` or the `{` keeps the text.
 pub fn for_ffmpeg(srt: &str) -> String {
     srt.replace('<', &format!("<{JOINER}")).replace("{\\", &format!("{{{JOINER}\\"))

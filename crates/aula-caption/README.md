@@ -4,7 +4,7 @@
 
 ## What it is
 
-The captions of a video: which words each one shows and when, and its picture. It is a subtitle library, as `libass` is,
+The captions of a video: which words each one shows and when, and its picture. It is a caption library, as `libass` is,
 but for the videos of aula: it makes the captions and draws them. It knows the words of a video (chapter, paragraph, word)
 and of a caption (block, line, outline). A block has one or two lines.
 
@@ -21,7 +21,7 @@ break by the width alone cannot do this. So `grammar` has a list of the small wo
 
 - **A font or a text shaper in the picture.** `captioned` shapes the words and saves their outlines, and `picture` reads
   only these. A change of the text in `picture` looks right here, and it needs a font.
-- **A file format of subtitles.** `aula export` writes the `.srt` file from the blocks.
+- **A caption file format.** `aula export` writes the `.srt` file from the blocks.
 
 Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 

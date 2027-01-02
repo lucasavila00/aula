@@ -34,9 +34,9 @@ function streamsOf(file: string): Record<string, unknown> {
   return Object.fromEntries(probed.streams.map((stream) => [stream.codec_type, stream]));
 }
 
-/** The texts of the subtitle track of `file`, as a player gets them: each one has its length in bytes before it, and the
+/** The texts of the caption track of `file`, as a player gets them: each one has its length in bytes before it, and the
  * time between two of them is a text with no bytes. */
-function subtitlesOf(file: string): string[] {
+function captionsOf(file: string): string[] {
   const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-map", "0:s", "-c", "copy", "-f", "data", "-"]);
   const texts = [];
   for (let at = 0; at < stdout.length;) {
@@ -169,7 +169,7 @@ test(
   },
 );
 
-test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, async () => {
+test("the caption track has each character that ffmpeg reads as a tag", LIMITS, async () => {
   await using made = await exporting();
   const chapter = made.at("project/a-cup-shrinks.ts");
   const text = await fs.readFile(chapter, "utf8");
@@ -204,10 +204,10 @@ test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, asy
   const done = await made.export(...args);
   expect(done).toMatchObject({ code: 0, stderr: "" });
   // The first one is the title, and the second one is the heading.
-  const shown = subtitlesOf(await made.video(done)).slice(2);
+  const shown = captionsOf(await made.video(done)).slice(2);
   // An invisible character (U+2060) keeps `<` and `{\` from ffmpeg.
   expect(shown.map((one) => one.replaceAll("\u2060", ""))).toEqual(said);
-  // Only the subtitles in the MP4 file have it.
+  // Only the caption track of the MP4 file has it.
   const srt = (await made.export(...args, "--captions", "srt")).files.get("a.srt")?.toString("utf8") ?? "";
   expect(srt.split("\n").filter((line) => said.includes(line))).toEqual(said);
 });

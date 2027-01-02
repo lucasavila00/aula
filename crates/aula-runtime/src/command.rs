@@ -90,7 +90,7 @@ pub enum Isolation {
 pub enum ExportCaptions {
     /// In the picture.
     Picture,
-    /// A subtitle track in the MP4.
+    /// A caption track in the MP4.
     Track,
     /// An SRT file next to the MP4.
     Srt,
