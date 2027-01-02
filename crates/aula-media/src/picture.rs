@@ -7,13 +7,50 @@ use std::borrow::Cow;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
-use crate::bytes::{be16, be32, byte, bytes, has_at, le16, le32};
+use crate::bytes::{Bytes, be16, be32, byte, bytes, has_at, le16, le32};
 
 /// The most pixels of one picture (its width times its height).
 pub const MAX_PICTURE_PIXELS: u64 = 36_000_000;
 
 /// The formats of a picture, for the messages.
 const PICTURE_FORMATS: &str = "PNG, JPEG, WebP, GIF (its first frame) or SVG";
+
+/// The format of the file of a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureFormat {
+    /// PNG.
+    Png,
+    /// JPEG.
+    Jpeg,
+    /// WebP.
+    WebP,
+    /// GIF.
+    Gif,
+    /// SVG.
+    Svg,
+}
+
+impl PictureFormat {
+    /// The format of `bytes`, by what they start with. An SVG file is text with no fixed start, so bytes that start as no
+    /// other format are [`PictureFormat::Svg`], and only the parser says if they are one.
+    pub fn of(bytes: &[u8]) -> PictureFormat {
+        PictureFormat::of_pixels(bytes).unwrap_or(PictureFormat::Svg)
+    }
+
+    /// The format of a file of pixels, or None.
+    pub(crate) fn of_pixels(b: &(impl Bytes + ?Sized)) -> Option<PictureFormat> {
+        if has_at(b, 0, b"\x89PNG\r\n\x1a\n") {
+            return Some(PictureFormat::Png);
+        }
+        if has_at(b, 0, &[0xff, 0xd8, 0xff]) {
+            return Some(PictureFormat::Jpeg);
+        }
+        if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WEBP") {
+            return Some(PictureFormat::WebP);
+        }
+        (has_at(b, 0, b"GIF87a") || has_at(b, 0, b"GIF89a")).then_some(PictureFormat::Gif)
+    }
+}
 
 /// A picture that the engine draws: the media type, the size in pixels (for an SVG, the size
 /// that it says), and the bytes of the still.
@@ -50,22 +87,14 @@ pub fn probe_picture(bytes: &[u8]) -> Found<'_> {
 }
 
 fn probe_format(b: &[u8]) -> Found<'_> {
-    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return probe_png(b);
+    match PictureFormat::of(b) {
+        PictureFormat::Png => probe_png(b),
+        PictureFormat::Jpeg => probe_jpeg(b),
+        PictureFormat::WebP => probe_webp(b),
+        PictureFormat::Gif => probe_gif(b),
+        PictureFormat::Svg => probe_svg(b)
+            .unwrap_or_else(|| Err(format!("has an unknown format: aula draws {PICTURE_FORMATS}"))),
     }
-    if b.starts_with(&[0xff, 0xd8, 0xff]) {
-        return probe_jpeg(b);
-    }
-    if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WEBP") {
-        return probe_webp(b);
-    }
-    if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
-        return probe_gif(b);
-    }
-    if let Some(svg) = probe_svg(b) {
-        return svg;
-    }
-    Err(format!("has an unknown format: aula draws {PICTURE_FORMATS}"))
 }
 
 // --- PNG ------------------------------------------------------------------------------------

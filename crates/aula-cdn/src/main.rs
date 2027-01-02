@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 
-use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, never_changes};
+use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, asset_cache, never_changes};
 use cached_dag::{Disk, LockFiles};
 use sha2::{Digest, Sha256};
 use tokio::runtime;
@@ -69,12 +69,9 @@ fn rows() -> Vec<Row> {
         .collect()
 }
 
-/// aula's asset cache: `AULA_CACHE`, or `~/.cache/aula/assets`.
+/// aula's asset cache.
 fn cache() -> PathBuf {
-    env::var_os("AULA_CACHE").map_or_else(
-        || PathBuf::from(env::var_os("HOME").expect("HOME")).join(".cache/aula/assets"),
-        PathBuf::from,
-    )
+    asset_cache(env::var_os("AULA_CACHE"), &env::home_dir().expect("a home folder"))
 }
 
 fn cached(row: &Row) -> PathBuf {

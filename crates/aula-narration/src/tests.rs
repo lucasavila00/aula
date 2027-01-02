@@ -33,8 +33,7 @@ const ES: NarrationLanguage = NarrationLanguage::Es;
 
 /// The asset cache.
 fn cache() -> PathBuf {
-    env::var_os("AULA_CACHE")
-        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from)
+    aula_cdn::asset_cache(env::var_os("AULA_CACHE"), &env::home_dir().unwrap())
 }
 
 /// The bytes of `file` in the asset cache. Of the tests that need a file that is not there, one downloads it, and the others

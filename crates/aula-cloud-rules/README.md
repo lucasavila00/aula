@@ -32,7 +32,7 @@ Its API has no table, no transaction, no page and no path of the web app. A sent
 | `CopyHost`, `CopyRefusal` | The hosts that can have a copy of the repository of a project, with all that is different between the two, and why there is no copy. One server pushes to them, and the other one shows their pages | The providers of a sign-in library |
 | `Action`, `InstallAction`, with what they name | What a row of the activity says that somebody did. The two servers write it, and the page writes its sentence in the language of the person | The events of an audit log |
 | `one_line` | A name is one line. The frontend server makes the name of an organization, a project or a draft so, and the git server each value in the message of a version | |
-| `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
+| `InstallSetting`, `AgentSetup` | The names of the settings: on their page, in the error of a limit, and in a config file that must not have them | |
 | `git` | What a repository has: a commit, an entry of a folder, a changed file | `gix`, with its whole code |
 | `s2s` | The calls of the frontend server to the git + build server, with their types | A `.proto` file |
 

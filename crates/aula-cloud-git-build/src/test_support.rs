@@ -107,8 +107,7 @@ pub fn version() -> String {
 pub fn assets() -> &'static Path {
     static ASSETS: OnceLock<PathBuf> = OnceLock::new();
     ASSETS.get_or_init(|| {
-        let cache = env::var_os("AULA_CACHE")
-            .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
+        let cache = aula_cdn::asset_cache(env::var_os("AULA_CACHE"), &env::home_dir().unwrap());
         let folder = TempDir::new().unwrap();
         write(folder.path(), &project(None));
         by_hand(folder.path(), &["check"], &cache);

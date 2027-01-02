@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use aula_cloud_store::bucket::BucketPlace;
-use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Origin, Secrets, necessary};
+use aula_cloud_store::config::{self, OfOther, Origin, Secrets, necessary};
 use aula_cloud_store::shared_config::SharedConfig;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -15,8 +15,8 @@ const SECRET: &str = "OIDC_CLIENT_SECRET";
 const SIGNING_SECRET: &str = "TOKEN_SIGNING_SECRET";
 
 /// What only the config file of the git + build server has.
-const OF_GIT_BUILD: Elsewhere = Elsewhere {
-    place: "aula-cloud-git-build.jsonc",
+const OF_GIT_BUILD: OfOther = OfOther {
+    file: "aula-cloud-git-build.jsonc",
     names: &[
         "buildsFolder",
         "cache",
@@ -67,7 +67,7 @@ pub struct Config {
 impl Config {
     /// The config of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
-        let mut config: Self = config::read(path, &[OF_GIT_BUILD, ON_THE_PAGE])?;
+        let mut config: Self = config::read(path, &OF_GIT_BUILD)?;
         for email in &mut config.install_admins {
             *email = email.to_lowercase();
         }
@@ -214,11 +214,12 @@ mod tests {
         for (example, refusal) in refusals {
             let mut file = read(example);
             file["canCreateOrgs"] = false.into();
+            file["canAutoJoin"] = true.into();
             file["limits"]["speechDollarsPerPersonPerDay"] = 10.into();
             let path = folder.path().join(example.file_name().unwrap());
             fs::write(&path, file.to_string()).unwrap();
             let error = refusal(&path).unwrap();
-            let why = "only the page Settings of the Install Admin Panel has canCreateOrgs, limits.speechDollarsPerPersonPerDay";
+            let why = "only the page Settings of the Install Admin Panel has limits.speechDollarsPerPersonPerDay, canCreateOrgs, canAutoJoin";
             assert!(error.contains(why), "{error}");
         }
     }

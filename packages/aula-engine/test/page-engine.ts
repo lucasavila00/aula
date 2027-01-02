@@ -51,8 +51,9 @@ export const diskFiles: Assets = {
   wasm: async (url) => WebAssembly.compile(await readFile(new URL(url.href))),
 };
 
-/** aula's asset cache. */
-export const ASSET_CACHE = process.env["AULA_CACHE"] ?? path.join(homedir(), ".cache/aula/assets");
+const { AULA_CACHE = "" } = process.env;
+/** aula's asset cache, as `asset_cache` of the crate `aula-cdn` gives it: an empty variable is as one that is not there. */
+export const ASSET_CACHE = AULA_CACHE === "" ? path.join(homedir(), ".cache/aula/assets") : AULA_CACHE;
 
 /** The program of this checkout, which `pnpm build:aula` makes. */
 const PROGRAM = path.join(import.meta.dirname, "../../../target/aula");

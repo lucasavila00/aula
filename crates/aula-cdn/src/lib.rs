@@ -22,7 +22,7 @@
 //! | `hosted_key`: a file of the list, by its key | A mirror of the host gets the key from a request. It must send no request for a key that is not in the list, and it needs the full SHA-256 to check the download |
 //! | `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 //! | `HOSTED_ORIGIN` | The one place with the address of the host |
-//! | `CDN_FOLDER` | The folder of these files in the asset cache |
+//! | `asset_cache` and `CDN_FOLDER` | Where the asset cache of a person is, and the folder of these files in it. Each program and each test must find the same files |
 //! | `never_changes` and `IMMUTABLE` | A browser can keep a file that never changes: each file of the list, and each file with a hash in its name. The host and a mirror must decide this in the same way |
 //!
 //! Only for tests, with the feature `test-support`: `ENGINE_FILES`, the SHA-256 and the source of each file that aula must name.
@@ -81,6 +81,9 @@
 //! - **aula-voice** (`aula-voice/models/<family>/`): the weight file `aula-voice-<hash>.avw` of each aula voice. Each is an asset of the model release of aula-voice, with the same bytes. To make it again, give `model.safetensors` and `config.json` of the release to `weight_file` of `crates/aula-voice-tts`. Then run `uv run --frozen python -m aula_voice.avw2 IN OUT` in aula-voice.
 //! - **The music stems** (`aula-ost/stems/`): the 48 stems of the 3 tracks. Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. The name of a stem on the host starts with its track; the release has the stems of `major-107` with no track in the name (`pad-0.wav`). `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
 
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
 #[cfg(not(target_arch = "wasm32"))]
 mod download;
 
@@ -119,6 +122,13 @@ pub const fn hosted(sha256: &str) -> Pin {
 
 /// The folder of the hosted files on their host, and of their copies in a site.
 const SITE_CDN: &str = "aula-cdn/";
+
+/// The asset cache of a person: the folder that the environment variable `AULA_CACHE` gives (`variable`), or
+/// `.cache/aula/assets` in the home folder `home`. An empty variable is as one that is not there.
+pub fn asset_cache(variable: Option<OsString>, home: &Path) -> PathBuf {
+    let folder = variable.filter(|folder| !folder.is_empty());
+    folder.map_or_else(|| home.join(".cache/aula/assets"), PathBuf::from)
+}
 
 /// The folder of the hosted files in the asset cache.
 pub const CDN_FOLDER: &str = "cdn/";

@@ -176,7 +176,7 @@ impl Server {
         let mut change = self.store.database.begin().await?;
         let was = Settings::read(&mut *change).await?;
         settings.write(&mut change).await?;
-        for setting in InstallSetting::ALL {
+        for &setting in InstallSetting::ALL {
             let [was, became] = [&was, &settings].map(|of| value_of(of, setting));
             if was != became {
                 let action = InstallAction::SettingChanged { setting, was, became };

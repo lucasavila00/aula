@@ -4,6 +4,7 @@ use std::fmt::Display;
 use std::fs;
 use std::path::Path;
 
+use aula_cloud_rules::InstallSetting;
 use aula_contract::settings_file;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
@@ -17,45 +18,33 @@ const PASSWORD: &str = "DATABASE_PASSWORD";
 const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
 const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 
-/// Values that are not in a config file.
-pub struct Elsewhere {
-    /// Where they are, for example `aula-cloud-bff.jsonc`.
-    pub place: &'static str,
+/// Values of the config file of the other server.
+pub struct OfOther {
+    /// Its config file, for example `aula-cloud-bff.jsonc`.
+    pub file: &'static str,
     /// The names of the values, for example `cdnUrl` and `limits.buildsAtOnce`.
     pub names: &'static [&'static str],
 }
 
-/// The settings: what an install admin changes in the web app (`crate::settings::Settings`).
-pub const ON_THE_PAGE: Elsewhere = Elsewhere {
-    place: "the page Settings of the Install Admin Panel",
-    names: &[
-        "agentSetups",
-        "canCreateOrgs",
-        "limits.buildsPerPersonPerHour",
-        "limits.gitTokensPerPersonPerHour",
-        "limits.maxFileMegabytes",
-        "limits.maxProjectMediaMegabytes",
-        "limits.mcpToolCallsPerPersonPerHour",
-        "limits.speechCallsPerPersonPerHour",
-        "limits.speechDollarsPerPersonPerDay",
-        "limits.speechDollarsPerPersonPerHour",
-        "limits.speechDollarsPerPersonPerWeek",
-    ],
-};
+/// The place of the settings: an install admin changes them in the web app (`crate::settings::Settings`).
+const PAGE: &str = "the page Settings of the Install Admin Panel";
 
-/// The config file at `path`. `elsewhere` has the values that are at another place.
+/// The config file at `path`. `other` has the values that only the other server has.
 ///
 /// # Errors
 ///
-/// It cannot be read, a value is wrong or missing, or it has a value of `elsewhere`.
-pub fn read<T: DeserializeOwned>(path: &Path, elsewhere: &[Elsewhere]) -> Result<T, Failure> {
+/// It cannot be read, a value is wrong or missing, or it has a value of `other` or a setting of the web app.
+pub fn read<T: DeserializeOwned>(path: &Path, other: &OfOther) -> Result<T, Failure> {
     let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
     let all: Value = settings_file::read(&text).map_err(|error| wrong(path, error))?;
-    let has = |name: &str| all.pointer(&format!("/{}", name.replace('.', "/"))).is_some();
-    let found = elsewhere.iter().filter_map(|Elsewhere { place, names }| {
-        let found: Vec<_> = names.iter().copied().filter(|name| has(name)).collect();
-        (!found.is_empty()).then(|| format!("only {place} has {}", found.join(", ")))
-    });
+    let of_other: Vec<_> = other.names.iter().map(ToString::to_string).collect();
+    let of_page: Vec<_> = InstallSetting::ALL.iter().map(|one| one.in_config_file()).collect();
+    let has = |name: &String| all.pointer(&format!("/{}", name.replace('.', "/"))).is_some();
+    let found =
+        [(other.file, of_other), (PAGE, of_page)].into_iter().filter_map(|(place, names)| {
+            let found: Vec<_> = names.into_iter().filter(has).collect();
+            (!found.is_empty()).then(|| format!("only {place} has {}", found.join(", ")))
+        });
     let found: Vec<_> = found.collect();
     if !found.is_empty() {
         return Err(wrong(path, format!("remove what is at another place: {}", found.join("; "))));

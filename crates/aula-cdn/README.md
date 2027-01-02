@@ -26,7 +26,7 @@ It knows the words of a list of files: host, key, hash, cache, license.
 | `hosted_key`: a file of the list, by its key | A mirror of the host gets the key from a request. It must send no request for a key that is not in the list, and it needs the full SHA-256 to check the download |
 | `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 | `HOSTED_ORIGIN` | The one place with the address of the host |
-| `CDN_FOLDER` | The folder of these files in the asset cache |
+| `asset_cache` and `CDN_FOLDER` | Where the asset cache of a person is, and the folder of these files in it. Each program and each test must find the same files |
 | `never_changes` and `IMMUTABLE` | A browser can keep a file that never changes: each file of the list, and each file with a hash in its name. The host and a mirror must decide this in the same way |
 
 Only for tests, with the feature `test-support`: `ENGINE_FILES`, the SHA-256 and the source of each file that aula must name.

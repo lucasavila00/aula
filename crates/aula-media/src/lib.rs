@@ -22,6 +22,7 @@
 //! | Item | Why it is here |
 //! | --- | --- |
 //! | `probe_picture`, `DrawablePicture` | The type and the size of a picture, or why aula cannot draw it. The engine needs the size before it places the picture |
+//! | `PictureFormat` | Which format a picture has, by the start of its file. The check of a picture and its decoder (`aula-scene`) must say the same |
 //! | `probe_clip`, `Clip` | Whether a file is a video, a sound or a picture, and its length. A clip can be large, so it reads the file in parts, and only those that say it |
 //! | `FileUse` | The extensions and the most bytes of each use of a file: a picture, a clip, the picture of a sound, a font. The check, the engine, the commands and the site ask it the same question |
 //! | `is_asset_file`, `extension` | Whether a path is a file of a scene. The check and the commands find the files of a project with it |
@@ -45,7 +46,7 @@ mod uses;
 mod wav;
 
 pub use clip::{Clip, probe_clip};
-pub use picture::{DrawablePicture, probe_picture};
+pub use picture::{DrawablePicture, PictureFormat, probe_picture};
 pub use uses::{FileUse, extension, is_asset_file};
 pub use wav::{Pcm, float_wav, pcm_samples, pcm_wav, speech_samples};
 

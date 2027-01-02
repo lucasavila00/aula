@@ -145,13 +145,9 @@ const CONTENT_TYPES: &[(&str, &str)] = &[
 ];
 
 /// The media type of the file at `path`, by its extension: `application/octet-stream` for an
-/// extension that the table does not have (a weight file, a source map).
+/// extension that the table does not have (a weight file), and for none.
 pub fn content_type(path: &str) -> &'static str {
-    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    let extension = match name.rfind('.') {
-        Some(dot) if dot > 0 => name[dot + 1..].to_ascii_lowercase(),
-        _ => return "application/octet-stream",
-    };
+    let extension = aula_media::extension(path);
     CONTENT_TYPES
         .iter()
         .find(|(known, _)| *known == extension)
