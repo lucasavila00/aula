@@ -1687,12 +1687,7 @@ const GRID_COLUMNS: GridLines = GridLines {
 
 impl GridLines {
     /// The direction of each of the `n` lines from the letters that the author gave, or `default` for each one with no letters.
-    fn alignments(
-        &self,
-        given: Option<&str>,
-        n: usize,
-        default: P,
-    ) -> Result<Vec<P>, String> {
+    fn alignments(&self, given: Option<&str>, n: usize, default: P) -> Result<Vec<P>, String> {
         let Some(given) = given else { return Ok(vec![default; n]) };
         let GridLines { option, line, letters } = self;
         let choices = letters.map(|(letter, name, _)| format!("\"{letter}\" ({name})"));

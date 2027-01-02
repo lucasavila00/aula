@@ -162,23 +162,28 @@ fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
         let (fill, stroke) = ([0.0; 4], [0.0; 5]);
         return Some(Look { paths, fill, stroke, ends: [1, 1], image: None, letter: 0 });
     }
-    let c = |c: aula_mobject::Color| [c.r, c.g, c.b];
-    let [fr, fg, fb] = c(s.fill);
-    let [sr, sg, sb] = c(s.stroke);
-    Some(Look {
+    Some(Look { image, letter: m.letter(), ..look_of_style(paths, &s) })
+}
+
+/// The look of a leaf with paths `paths` and style `s`. Its opacities are those of the author: the
+/// sampler draws an opacity above 1 as 1.
+pub(crate) fn look_of_style(paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
+    let fill = s.fill_opacity > 0.0;
+    let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
+    Look {
         paths,
-        fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
+        fill: [s.fill.r, s.fill.g, s.fill.b, if fill { s.fill_opacity } else { 0.0 }],
         stroke: [
-            sr,
-            sg,
-            sb,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
+            s.stroke.r,
+            s.stroke.g,
+            s.stroke.b,
+            if stroke { s.stroke_opacity } else { 0.0 },
             s.stroke_width * 0.01 * SCALE,
         ],
         ends: [cap(s.cap), join(s.joint)],
-        image,
-        letter: m.letter(),
-    })
+        image: None,
+        letter: 0,
+    }
 }
 
 /// The paths of `subpaths` in pixels, after `out`: a subpath with no curve draws nothing, and the
@@ -1246,7 +1251,7 @@ impl FrameSink for Recorder {
 }
 
 /// The line cap: 1 butt, 2 round, 3 square.
-pub(crate) fn cap(c: aula_mobject::CapStyle) -> u8 {
+fn cap(c: aula_mobject::CapStyle) -> u8 {
     match c {
         aula_mobject::CapStyle::Auto | aula_mobject::CapStyle::Butt => 1,
         aula_mobject::CapStyle::Round => 2,
@@ -1255,7 +1260,7 @@ pub(crate) fn cap(c: aula_mobject::CapStyle) -> u8 {
 }
 
 /// The line join: 1 miter, 2 round, 3 bevel.
-pub(crate) fn join(j: aula_mobject::JointType) -> u8 {
+fn join(j: aula_mobject::JointType) -> u8 {
     match j {
         aula_mobject::JointType::Auto | aula_mobject::JointType::Miter => 1,
         aula_mobject::JointType::Round => 2,

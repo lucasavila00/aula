@@ -64,7 +64,7 @@ use aula_timing::FPS;
 use sha2::{Digest, Sha256};
 
 use crate::keys::{fit, r3};
-use crate::record::{Bez, Look, Recording, Span, bez_paths, cap, join, px};
+use crate::record::{Bez, Look, Recording, Span, bez_paths, look_of_style, px};
 
 /// One path of an outline, in pixels: the start point, then three points (two handles and the
 /// end) for each cubic. A closed path ends with the cubic back to its start.
@@ -641,34 +641,14 @@ impl Outlines {
 }
 
 /// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of `style`, as
-/// the paint of a segment. The sampler takes an opacity at most 1, and draws a stroke when its
-/// opacity and its width are above 0, as the look of a leaf does.
+/// the paint of a segment. The sampler draws an opacity above 1 as 1, and a stroke when its
+/// opacity and its width are above 0.
 fn style_paint(s: &aula_mobject::Style) -> Paint {
     let (fill, stroke) = (s.fill, s.stroke);
     let width = s.stroke_width * 0.01 * SCALE;
     let stroke = [stroke.r, stroke.g, stroke.b, s.stroke_opacity, width];
     let fill = [fill.r, fill.g, fill.b, s.fill_opacity];
     std::array::from_fn(|k| if k < 4 { fill[k] } else { stroke[k - 4] } as f32)
-}
-
-/// The look of a leaf with paths `paths` and style `s`, as [`crate::record::look`] makes it.
-fn look_of_style(paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
-    let fill = s.fill_opacity > 0.0;
-    let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    Look {
-        paths,
-        fill: [s.fill.r, s.fill.g, s.fill.b, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
-        stroke: [
-            s.stroke.r,
-            s.stroke.g,
-            s.stroke.b,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
-            s.stroke_width * 0.01 * SCALE,
-        ],
-        ends: [cap(s.cap), join(s.joint)],
-        image: None,
-        letter: 0,
-    }
 }
 
 /// Whether paint `p` strokes.
