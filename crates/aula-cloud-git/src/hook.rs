@@ -110,8 +110,7 @@ fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::
     let (new, reference) =
         parse_move(line).ok_or_else(|| io::Error::other(format!("git gave the line {line:?}")))?;
     let new = &new;
-    // A branch below `main` would take the name: git then cannot make `main`.
-    if reference == MAIN || reference.starts_with(&format!("{MAIN}/")) {
+    if reference == MAIN {
         return refused(
             "main is protected: push a draft, and a person publishes it in the web app",
         );
@@ -154,9 +153,11 @@ fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::
         )));
     }
     // Git cannot have the branches `a` and `a/b`. It says so only after it keeps the objects.
-    if let Some(other) = refs.0.keys().find(|name| nested(name, reference)) {
+    // `main` is a branch also before the first publish makes it.
+    let mut branches = refs.0.keys().map(String::as_str).chain([MAIN]);
+    if let Some(other) = branches.find(|name| nested(name, reference)) {
         return Ok(Verdict::Refused(format!(
-            "git cannot have the draft {draft} and the draft {}: push to a new name, for example {}",
+            "git cannot have the branch {draft} and the branch {}: push to a new name, for example {}",
             other.trim_start_matches(BRANCH),
             draft.replace('/', "-")
         )));

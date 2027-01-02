@@ -418,7 +418,9 @@ fn a_push_to_main_is_refused() {
     let to_main = format!("! [remote rejected] HEAD -> main {PROTECTED}");
     // Before the first publish and after it.
     site.refused(&ana, &["HEAD:main"], &to_main);
-    site.refused(&ana, &["HEAD:refs/heads/main/x"], PROTECTED);
+    // Git cannot have `main` and a branch below it, also before the first publish makes `main`.
+    let below = "(git cannot have the branch main/x and the branch main: push to a new name, for example main-x)";
+    site.refused(&ana, &["HEAD:refs/heads/main/x"], below);
     site.publish("base", &base).unwrap();
     ana.commit("rates.txt", "rates");
     site.refused(&ana, &["--force", "HEAD:main"], &to_main);
@@ -461,7 +463,7 @@ fn a_draft_only_grows() {
     let other = format!("! [remote rejected] HEAD -> {taken}");
     site.refused(&ana, &["--force", "HEAD:refs/heads/rates"], &other);
     // Git cannot have a branch and a branch below it.
-    let both = "(git cannot have the draft rates/x and the draft rates: push to a new name, for example rates-x)";
+    let both = "(git cannot have the branch rates/x and the branch rates: push to a new name, for example rates-x)";
     site.refused(&ana, &["HEAD:refs/heads/rates/x"], both);
     // After a merge the push has the head of the draft, as a second parent.
     ana.git(&["merge", "-q", "--allow-unrelated-histories", "--no-edit", &head]);
