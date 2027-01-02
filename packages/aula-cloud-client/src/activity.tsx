@@ -1,6 +1,7 @@
 // The list of the activity of an organization and of the Install Admin Panel: a list for each day.
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Text } from "@cloudflare/kumo";
+import { countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 
 import type { Said } from "./activity-texts.ts";
@@ -99,7 +100,7 @@ export function ActivityDays({
                 <>
                   {" "}
                   <span className="whitespace-nowrap text-kumo-subtle">
-                    · {fill(times, { count: row.times.toLocaleString(strings.language) })}
+                    · {fill(times, { count: countText(row.times, strings) })}
                   </span>
                 </>
               )}

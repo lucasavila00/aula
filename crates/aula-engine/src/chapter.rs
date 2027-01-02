@@ -481,6 +481,7 @@ impl GuestFinishedChapter for FinishedRes {
             .map(|l| LineWeight {
                 place: crate::convert::location(&l.place),
                 bytes: l.bytes as u32,
+                size: l.size.clone(),
                 cause: l.cause.clone(),
                 fix: l.fix.to_string(),
             })

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use aula_cloud_store::Failure;
 use aula_cloud_store::config::{self, OfOther, Secrets, wrong};
 use aula_contract::MaxMemoryGigabytes;
+use aula_diagnostic::{Memory, memory};
 use serde::Deserialize;
 use url::Url;
 
@@ -105,19 +106,18 @@ impl Config {
     }
 }
 
-/// An error when all the builds and exports that run at the same time can use more than `memory` bytes together.
-fn builds_fit(limits: &Limits, memory: u64) -> Result<(), String> {
+/// An error when all the builds and exports that run at the same time can use more than the `server` bytes of the server together.
+fn builds_fit(limits: &Limits, server: u64) -> Result<(), String> {
     let builds = limits.builds_at_once.get();
     let all = u64::from(builds) * limits.max_memory_gigabytes.bytes();
-    if all <= memory {
+    if all <= server {
         return Ok(());
     }
-    let gigabytes = |bytes: u64| (bytes as f64 / f64::from(1 << 30) * 10.0).round() / 10.0;
-    let (one, all, has) =
-        (f64::from(limits.max_memory_gigabytes), gigabytes(all), gigabytes(memory));
+    let one = f64::from(limits.max_memory_gigabytes);
+    let (all, has) = (memory(all, Memory::Needs), memory(server, Memory::Has));
     Err(format!(
-        "limits.buildsAtOnce is {builds} and limits.maxMemoryGigabytes is {one}, so the builds and the exports can use {all} GB \
-         together, but the server or its container has {has} GB. Set a smaller limits.buildsAtOnce or \
+        "limits.buildsAtOnce is {builds} and limits.maxMemoryGigabytes is {one}, so the builds and the exports can use {all} \
+         together, but the server or its container has {has}. Set a smaller limits.buildsAtOnce or \
          limits.maxMemoryGigabytes, or give the server more memory. Leave about 4 GB for Postgres, the bucket and the two servers"
     ))
 }
@@ -235,7 +235,7 @@ mod tests {
             };
             read("\"buildsAtOnce\": 2").unwrap();
             let error = read("\"buildsAtOnce\": 4").unwrap_err().to_string();
-            let says = "limits.buildsAtOnce is 4 and limits.maxMemoryGigabytes is 2, so the builds and the exports can use 8 GB \
+            let says = "limits.buildsAtOnce is 4 and limits.maxMemoryGigabytes is 2, so the builds and the exports can use 8.0 GB \
                         together, but the server or its container has 7.7 GB. Set a smaller";
             assert!(error.contains(says), "{error}");
         }

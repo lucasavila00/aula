@@ -5,6 +5,7 @@ use std::fmt::{self, Display, Formatter};
 use aula_cloud_rules::drafts::NO_DRAFT;
 use aula_cloud_rules::{CopyHost, InstallSetting, Right, Role};
 use aula_contract::Dollars;
+use aula_diagnostic::plural;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -243,8 +244,8 @@ impl Display for Refusal {
             Self::DownloadLinkWrong => "This link is not valid. Ask for a new one in the chat.",
             Self::NoText => "write a text",
             Self::TextTooLong { most } => {
-                let (thousands, rest) = (most / 1000, most % 1000);
-                return write!(text, "the text has more than {thousands},{rest:03} characters");
+                let most = plural(*most, "character", "characters");
+                return write!(text, "the text has more than {most}");
             }
             Self::DraftPublished => "the draft is published: nobody writes on it",
             Self::DraftClosed => {
@@ -262,10 +263,10 @@ impl Display for Refusal {
                 "it is closed: a person opens it again on the page of the draft"
             }
             Self::BuildLimit { most, email, again, setting } => {
-                let builds = if *most == 1 { "build" } else { "builds" };
+                let builds = plural(*most as usize, "build", "builds");
                 return write!(
                     text,
-                    "Build limit reached: {most} {builds} in one hour for {email}. Try again after {}. {}",
+                    "Build limit reached: {builds} in one hour for {email}. Try again after {}. {}",
                     minute(again),
                     setting.place()
                 );

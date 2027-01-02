@@ -4,13 +4,6 @@ import { fill } from "aula-ui/ui-catalog";
 import type { FileOf, FileOptions, NotPassed, RunMakes } from "./generated/contract.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
-/** A size: `84 MB`, or `0.4 MB` for a small file. */
-export const sizeText = ({ language }: CloudStrings, bytes: number): string => {
-  const megabytes = Math.max(Math.floor(bytes / 100_000), 1) / 10;
-  const shown = megabytes < 10 ? megabytes : Math.floor(megabytes);
-  return `${shown.toLocaleString(language, { minimumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
-};
-
 /** The options of a file: `George, 1080p, 60 fps, no captions`. */
 export const optionsText = ({ file }: CloudStrings, { voice, height, fps, captions }: FileOptions): string =>
   fill(file.captions[captions], { file: `${voice}, ${String(height)}p, ${String(fps)} fps` });

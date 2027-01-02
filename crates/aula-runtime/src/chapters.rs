@@ -8,7 +8,7 @@ use std::sync::Arc;
 use aula_check::steps::{ChapterDrawing, ChapterRead};
 use aula_check::types::ChapterFindings;
 use aula_check::video::{ChaptersToCheck, CheckedChapters, CheckedPasses};
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, count};
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
 use aula_timing::ChapterText;
@@ -124,7 +124,7 @@ impl Steps {
                 ReadChapter { local_id: self.local_id.clone(), chapter }
             )
         };
-        let done = |done, count| format!("read {done}/{count} chapters");
+        let done = |done, all| format!("read {}/{} chapters", count(done), count(all));
         self.all(chapters.iter().map(answer), |answer| of_json(&answer.value), done).await
     }
 
@@ -133,7 +133,7 @@ impl Steps {
             let (local_id, chapter, text) = (self.local_id.clone(), one.chapter, one.text.clone());
             run!(self.runner, self.place(chapter), OrderChapter { local_id, chapter, text })
         };
-        let done = |done, count| format!("ran {done}/{count} chapters");
+        let done = |done, all| format!("ran {}/{} chapters", count(done), count(all));
         self.all(passes.iter().map(answer), |answer| of_json(&answer.value), done).await
     }
 
@@ -146,7 +146,7 @@ impl Steps {
                 DrawChapter { local_id: self.local_id.clone(), chapter, drawing }
             )
         };
-        let done = |done, count| format!("drew {done}/{count} chapters");
+        let done = |done, all| format!("drew {}/{} chapters", count(done), count(all));
         let taken = |answer: &mut Answer| {
             Ok((std::mem::take(&mut answer.value), std::mem::take(&mut answer.bytes)))
         };
@@ -161,8 +161,8 @@ pub struct Checked {
     pub drawn: Vec<Drawn>,
 }
 
-fn timed_parts(done: usize, count: usize) -> String {
-    format!("timed {done}/{count} parts of the narration")
+fn timed_parts(done: usize, all: usize) -> String {
+    format!("timed {}/{} parts of the narration", count(done), count(all))
 }
 
 /// The passes of `chapter` before its run in order.

@@ -6,6 +6,7 @@ use std::io;
 use std::time::Duration;
 
 use aula_contract::Finding;
+use aula_diagnostic::duration_text;
 
 use crate::runner::Site;
 
@@ -140,6 +141,9 @@ pub(crate) async fn within<T>(
     most: Duration,
     work: impl Future<Output = Result<T, BuildFailure>>,
 ) -> Result<T, BuildFailure> {
-    let late = |_| BuildFailure::stopped(format!("{} took more than {most:?}", step.name()));
+    let late = |_| {
+        let most = duration_text(most.as_secs_f64(), 0);
+        BuildFailure::stopped(format!("{} took more than {most}", step.name()))
+    };
     tokio::time::timeout(most, work).await.map_err(late)?
 }

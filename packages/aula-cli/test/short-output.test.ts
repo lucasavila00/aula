@@ -45,23 +45,23 @@ test(
 
 ## intro
 Two Columns (1.9 s, starts at 0.0 s)  aula.json
-         0.0s Two Columns (card)
+         0.0 s Two Columns (card)
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
 A bank in two columns (12.4 s, starts at 1.9 s)  two-columns/a-bank-in-two-columns.ts
-    6    0.0s A bank in two columns (card, not spoken)
-   22    3.5s paragraph
-   23    3.6s   say  A bank owns loans.
-   24    3.6s   show the loans block rises on the left, matched by gold equity on the right (40%)
-   28    5.9s   say  On the other side,
-   29    6.9s   say  it owes deposits.
-   30    6.9s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   34   10.0s paragraph
-   35   10.2s   say  So
-   36   10.4s   say  the gap between them is equity.
-   37   10.4s   show the gold equity block pulses (25%)
+    6    0.0 s A bank in two columns (card, not spoken)
+   22    3.5 s paragraph
+   23    3.6 s   say  A bank owns loans.
+   24    3.6 s   show the loans block rises on the left, matched by gold equity on the right (40%)
+   28    5.9 s   say  On the other side,
+   29    6.9 s   say  it owes deposits.
+   30    6.9 s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   34   10.0 s paragraph
+   35   10.2 s   say  So
+   36   10.4 s   say  the gap between them is equity.
+   37   10.4 s   show the gold equity block pulses (25%)
 
 Pace: 123 words a minute (18 words in 8.8 s of narration)
   Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22

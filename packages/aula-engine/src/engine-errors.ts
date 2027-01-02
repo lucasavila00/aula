@@ -66,7 +66,7 @@ function stopDiagnostic(first: Error, bytes: number, panic: string | null | unde
   if (first.message.includes("unreachable")) {
     return diagnostic(
       "limit-memory",
-      `the engine needs more memory than it can have: it holds ${String(Math.round(bytes / 2 ** 20))} MB, and the limit is 4096 MB`,
+      `the engine needs more memory than it can have: it holds ${(Math.floor((bytes / 2 ** 30) * 10) / 10).toFixed(1)} GB, and the limit is 4 GB`,
       "make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters",
     );
   }

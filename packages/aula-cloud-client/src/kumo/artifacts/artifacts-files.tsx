@@ -74,7 +74,6 @@ import type { ArtifactsFile, ArtifactsTreeEntry } from "./artifacts-types";
 import {
   baseName,
   countLines,
-  formatBytes,
   joinPath,
   parentPath,
   splitLines,
@@ -218,7 +217,7 @@ function ReadmeSection() {
         <ArtifactsFileLabel name={readmeEntry.name} />
       </div>
       {largeText && !preview ? (
-        <LargeTextFile file={readmeFile} size={size} />
+        <LargeTextFile file={readmeFile} />
       ) : (
         <PreviewSlot
           preview={preview}
@@ -503,17 +502,17 @@ function useLineCount(file: ArtifactsFile) {
 
 /** The open file's metadata for the toolbar, menu and sheet. */
 export function FileDetails({ file }: { file: ArtifactsFile }) {
-  const { labels, fileSize } = useArtifactsView();
+  const { labels } = useArtifactsView();
   const count = useLineCount(file);
   return (
     <>
       {count !== undefined && `${labels.lines(count)} · `}
-      {formatBytes(fileSize)}
+      {labels.fileSize(file.fileSize)}
     </>
   );
 }
 
-function LargeTextFile({ file, size }: { file: ArtifactsFile; size: number }) {
+function LargeTextFile({ file }: { file: ArtifactsFile }) {
   const labels = useLabels();
   const count = useLineCount(file);
   const actionSize = "min-h-10 @min-[640px]/artifacts:min-h-8";
@@ -522,7 +521,7 @@ function LargeTextFile({ file, size }: { file: ArtifactsFile; size: number }) {
       className="gap-5 px-4 py-12 text-center @min-[640px]/artifacts:py-20"
       icon={<ArtifactsFileIcon path={file.path} className="size-9" />}
       title={labels.openAsPlainText}
-      description={`${formatBytes(size)} · ${labels.lines(count ?? 0)}`}
+      description={`${labels.fileSize(file.fileSize)} · ${labels.lines(count ?? 0)}`}
       contents={
         <>
           <p className="m-0 -mt-2 max-w-72 text-sm text-kumo-subtle">
@@ -867,7 +866,7 @@ function FileViewInner({
             onShowCode={kind === "text" ? () => showView("code") : undefined}
           />
         ) : largeText ? (
-          <LargeTextFile file={data} size={size} />
+          <LargeTextFile file={data} />
         ) : view === undefined ? (
           <ArtifactsEmpty
             icon={<ArtifactsFileIcon path={data.path} className="size-8" />}

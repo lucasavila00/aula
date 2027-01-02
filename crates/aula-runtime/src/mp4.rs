@@ -8,9 +8,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_caption::CaptionedVideo;
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, duration_text};
 use aula_sound::mix::{ChapterAudio, join};
-use aula_timing::{SAMPLE_RATE, duration_text};
+use aula_timing::SAMPLE_RATE;
 use cached_dag::{both, in_order};
 use serde::Serialize;
 

@@ -289,7 +289,7 @@ export const CASES: readonly StressCase[] = [
       name: "shapes in a frame",
       n: 20001,
       t: 5,
-      message: "this move shows 20 001 shapes at one time; the limit is 20 000",
+      message: "this move shows 20,001 shapes at one time; the limit is 20,000",
     },
     build: (n, t) =>
       one(say`A grid of dots`, () => {
@@ -358,7 +358,7 @@ export const CASES: readonly StressCase[] = [
       name: "curves of an object",
       n: 100002,
       t: 5,
-      message: "this VMobject has 100 001 curves; the limit is 100 000",
+      message: "this VMobject has 100,001 curves; the limit is 100,000",
     },
     build: (n, t) =>
       one(say`A waveform`, () => {
@@ -479,7 +479,7 @@ export const CASES: readonly StressCase[] = [
       name: "recording size",
       n: 25000,
       t: 20,
-      message: "the recording of this chapter is over 1 GiB",
+      message: "the recording of this chapter is over 1 GB",
       build: redrawnWave,
     },
     build: (n, t) =>

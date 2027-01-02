@@ -12,9 +12,6 @@ use aula_contract::{MaxMemoryGigabytes, settings_file};
 use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
 
-/// `limits.maxMemoryGigabytes` on a computer whose person gives none, in bytes.
-const MAX_MEMORY: u64 = 4 << 30;
-
 /// The settings file of a computer.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -46,10 +43,10 @@ impl ComputerSettings {
         self.limits.speech_requests_at_once.unwrap_or(SPEECH_REQUESTS_AT_ONCE)
     }
 
-    /// The most memory of a process that runs a command, in bytes.
+    /// The most memory of a process that runs a command.
     #[must_use]
-    pub fn max_memory(&self) -> u64 {
-        self.limits.max_memory_gigabytes.map_or(MAX_MEMORY, MaxMemoryGigabytes::bytes)
+    pub fn max_memory(&self) -> MaxMemoryGigabytes {
+        self.limits.max_memory_gigabytes.unwrap_or(MaxMemoryGigabytes::OF_A_COMPUTER)
     }
 
     /// The folder of each kind of result in the asset cache `cache`, with its limit.

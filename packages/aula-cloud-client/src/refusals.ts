@@ -1,5 +1,6 @@
 // The texts of why the server did not do what a person asked: the server gives a code with its values, and the catalogs have the
 // text of each code. The refusals of a name and of an address are those of their fields (name-fields.tsx).
+import { counted, countText } from "aula-ui/numbers";
 import { fill, plural } from "aula-ui/ui-catalog";
 
 import type { DraftRefusal, Refusal } from "./generated/contract.ts";
@@ -7,7 +8,8 @@ import { dollars, shortTime } from "./page-texts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** Why the server refused a request. */
-export function textOfRefusal({ language, panel, refused, roles, rights }: CloudStrings, why: Refusal): string {
+export function textOfRefusal(strings: CloudStrings, why: Refusal): string {
+  const { language, panel, refused, roles, rights } = strings;
   switch (why.code) {
     case "noRight":
       return fill(why.role === "owner" ? refused.noRightOfOwner : refused.noRight, {
@@ -15,10 +17,10 @@ export function textOfRefusal({ language, panel, refused, roles, rights }: Cloud
         right: rights[why.right],
       });
     case "textTooLong":
-      return fill(refused.textTooLong, { most: why.most.toLocaleString(language) });
+      return fill(refused.textTooLong, { most: countText(why.most, strings) });
     case "buildLimit":
       return fill(plural(refused.buildLimit, why.most, language), {
-        most: why.most.toLocaleString(language),
+        most: countText(why.most, strings),
         email: why.email,
         again: shortTime(why.again),
         setting: panel.settings[why.setting],
@@ -40,7 +42,8 @@ export function textOfRefusal({ language, panel, refused, roles, rights }: Cloud
 }
 
 /** Why nobody can publish a draft, or close it. */
-export function textOfDraftRefusal({ language, draftRefused }: CloudStrings, why: DraftRefusal): string {
+export function textOfDraftRefusal(strings: CloudStrings, why: DraftRefusal): string {
+  const { draftRefused } = strings;
   if (why.code !== "openComments") return fill(draftRefused[why.code], why);
-  return fill(plural(draftRefused.openComments, why.count, language), { count: why.count.toLocaleString(language) });
+  return counted(draftRefused.openComments, why.count, strings);
 }

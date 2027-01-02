@@ -3,7 +3,7 @@
 //! of a chapter collects it with no timing. It is the chapter's part of the narration
 //! script and of the storyboard, and every entry knows its `chapter.js` line.
 
-use aula_diagnostic::Location;
+use aula_diagnostic::{Location, duration_text};
 use serde::{Deserialize, Serialize};
 
 /// One `say` line: the next words of the narration.
@@ -188,9 +188,9 @@ pub struct ParagraphText {
 }
 
 impl Embed {
-    /// The length of the clip as the script and the timeline print it: seconds, in frames.
+    /// The length of the clip as the script and the timeline print it.
     pub fn length(&self) -> String {
-        format!("{:.1} s", self.frames as f64 / crate::clock::FPS)
+        duration_text(self.frames as f64 / crate::clock::FPS, 1)
     }
 }
 

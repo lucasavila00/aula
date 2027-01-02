@@ -15,16 +15,16 @@ exit 1
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -121,16 +121,16 @@ exit 1
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -415,7 +415,7 @@ exit 1
 
 ## intro
 Draft (1.7 s, starts at 0.0 s)  aula.json
-         0.0s Draft (card)
+         0.0 s Draft (card)
 
 Length: 1.7 s (intro 1.7 s)
 draft: 0 errors, 0 warnings, 0 open moves
@@ -1043,16 +1043,16 @@ exit 1
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1143,16 +1143,16 @@ exit 1
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1257,16 +1257,16 @@ exit 1
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1361,16 +1361,16 @@ exports[`kit/side.ts has a syntax error 1`] = `
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1436,16 +1436,16 @@ draft/two.ts
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1515,16 +1515,16 @@ exports[`kit/side.ts is not there 1`] = `
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
@@ -1592,16 +1592,16 @@ exports[`kit/side.ts throws 1`] = `
 
 ## intro
 Draft  aula.json
-            - Draft (card)
+             - Draft (card)
 
 ## one
 Metaphor: a square
 Ambient motion: off
 One  draft/one.ts
-    4       - One (card)
-    8       - paragraph
-    9       -   say  Vello draws a square.
-   10       -   show a square fades in (25%)
+    4        - One (card)
+    8        - paragraph
+    9        -   say  Vello draws a square.
+   10        -   show a square fades in (25%)
               11:9 warning[test-warning]: a warning of a move
 
 ## 2

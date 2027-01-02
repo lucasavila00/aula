@@ -78,14 +78,14 @@ mod tests {
             ("embed image", "a.png", 50),
             ("fonts", "a.ttf", 10),
         ] {
-            let bytes = limit * 1024 * 1024;
+            let bytes = limit * 1_000_000;
             assert!(check_file(used, path, Some(bytes)).is_ok());
             assert!(check_file(used, path, Some(bytes + 1)).is_err());
-            let large = check_file(used, path, Some(bytes + 512 * 1024)).unwrap_err();
+            let large = check_file(used, path, Some(bytes + 500_000)).unwrap_err();
             assert_eq!(large.code.as_deref(), Some("asset-file"));
             assert_eq!(
                 large.message,
-                format!("{used}: \"{path}\" is {limit}.5 MB, and the limit is {limit}.0 MB")
+                format!("{used}: \"{path}\" is {} MB, and the limit is {limit} MB", limit + 1)
             );
             assert_eq!(large.hint, None);
         }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use aula_cdn::HostedFile;
 use aula_check::run::CheckEnd;
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Memory};
 
 use super::running::NotSaved;
 use super::saving::Folder;
@@ -32,9 +32,9 @@ fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
     if command.ignore_memory || !large || memory >= LEAST_OF_4K {
         return Ok(());
     }
-    let has = (memory as f64 / f64::from(1 << 30) * 10.0).floor() / 10.0;
+    let has = aula_diagnostic::memory(memory, Memory::Has);
     let error = format!(
-        "a 4K export needs {GIGABYTES_OF_4K} GB of memory, and aula can use {has} GB here. It would be very slow, or fail
+        "a 4K export needs {GIGABYTES_OF_4K} GB of memory, and aula can use {has} here. It would be very slow, or fail
   The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less."
     );
     let fix = format!(

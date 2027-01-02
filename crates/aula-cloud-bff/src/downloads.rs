@@ -11,6 +11,7 @@ use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskInput, ask};
 use aula_cloud_store::{Store, iso};
 use aula_contract::SiteVideo;
+use aula_diagnostic::file_size;
 use chrono::{DateTime, Utc};
 use sha2::{Digest as _, Sha256};
 
@@ -24,17 +25,6 @@ use crate::server::Server;
 
 /// The most downloads of a page of their list.
 const DOWNLOADS_OF_PAGE: usize = 20;
-
-/// A size for a person: `84 MB`, or `0.4 MB` for a small file.
-pub fn size_text(bytes: i64) -> String {
-    // The smallest size is 0.1 MB.
-    let tenths = (bytes / 100_000).max(1);
-    if tenths < 100 {
-        format!("{}.{} MB", tenths / 10, tenths % 10)
-    } else {
-        format!("{} MB", bytes / 1_000_000)
-    }
-}
 
 /// A row of `downloads`, with the newest run of the download.
 pub struct Download {
@@ -243,7 +233,7 @@ impl Server {
         }
         Ok(match self.ready(download).await? {
             Some((size, until)) => DownloadState::Ready {
-                size,
+                size: file_size(size.try_into()?),
                 until: iso(until),
                 href: file_href(project, download.id),
             },

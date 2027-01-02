@@ -11,4 +11,5 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+aula-diagnostic.workspace = true
 roxmltree = "0.21"

@@ -193,7 +193,7 @@ test(
 
       ## intro
       The video one  aula.json
-                  - The video one (card)
+                   - The video one (card)
 
       ## 1
                     kit/box.ts
@@ -206,20 +206,20 @@ test(
                     6:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
-          6       - One (card)
-         10       - paragraph
-         11       -   say  Vello draws a square.
-         12       -   show a square fades in (25%)
+          6        - One (card)
+         10        - paragraph
+         11        -   say  Vello draws a square.
+         12        -   show a square fades in (25%)
                     13:9 warning[test-warning]: a warning of a move
 
       ## throws
       Metaphor: a square
       Ambient motion: off
       One  throws.ts
-          4       - One (card)
-          8       - paragraph
-          9       -   say  Vello draws a square.
-         10       -   show a square fades in (25%)
+          4        - One (card)
+          8        - paragraph
+          9        -   say  Vello draws a square.
+         10        -   show a square fades in (25%)
                     12:15 error[thrown]: the box is not ready
                           caused by: no width
 
@@ -315,11 +315,11 @@ test(
       Ambient motion: off
       Two dots  chapter.ts
                     13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
-          8       - paragraph
-          9       -   say  A dot named Vrelkin comes in.
+          8        - paragraph
+          9        -   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10       -   show a dot comes in (25%)
+         10        -   show a dot comes in (25%)
 
       one: 1 error, 1 warning, 0 open moves
       exit 1
@@ -347,11 +347,11 @@ test(
       Metaphor: a dot
       Ambient motion: off
       Two dots (9.3 s)  chapter.ts
-          8    2.2s paragraph
-          9    2.3s   say  A dot named Vrelkin comes in.
+          8    2.2 s paragraph
+          9    2.3 s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.3s   show a dot comes in (25%)
+         10    2.3 s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 2 warnings, 0 open moves
@@ -415,18 +415,18 @@ test(
                     4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
-          8    2.2s paragraph
-          9    2.3s   say  A dot named Vrelkin comes in.
+          8    2.2 s paragraph
+          9    2.3 s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.3s   show a dot comes in (25%)
+         10    2.3 s   show a dot comes in (25%)
                     warning[first]: the first dot
-         11    6.0s paragraph
-         12    6.1s   say  Then a square comes in.
-         13    6.1s   show a square comes in (25%)
+         11    6.0 s paragraph
+         12    6.1 s   say  Then a square comes in.
+         13    6.1 s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.4s   say  It stays.
-         15    8.4s   open it stays (25%)
+         14    8.4 s   say  It stays.
+         15    8.4 s   open it stays (25%)
 
       one: 0 errors, 4 warnings, 1 open move
       exit 0
@@ -467,7 +467,7 @@ test(
 
       ## intro
       The video one  aula.json
-                  - The video one (card)
+                   - The video one (card)
 
       ## 1
 
@@ -897,10 +897,10 @@ test(
       Metaphor: a square
       Ambient motion: off
       One  bridge.ts
-          5       - One (card)
-          9       - paragraph
-         10       -   say  Vello draws a square.
-         11       -   show a square fades in (25%)
+          5        - One (card)
+          9        - paragraph
+         10        -   say  Vello draws a square.
+         11        -   show a square fades in (25%)
                     13:23 error[type-error]: m.Sqare is not a function
 
       one: 1 error, 1 warning, 0 open moves
@@ -1229,9 +1229,9 @@ test(
     await using memory = await moving(
       "const line = m.Line([0, 0], [1, 0]).insertNCurves(99_000); s.add(m.Dot().addUpdater(() => { const kept = [line]; for (;;) kept.push(line.copy()); }));",
     );
-    expect(said(await memory.run(["check"])).replace(/it holds \d+ MB/, "it holds <n> MB")).toMatchInlineSnapshot(`
+    expect(said(await memory.run(["check"])).replace(/it holds \d\.\d GB/, "it holds <n> GB")).toMatchInlineSnapshot(`
       "chapter.ts
-        11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> MB, and the limit is 4096 MB
+        11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> GB, and the limit is 4 GB
                fix: make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters
       stops: 1 error, 0 warnings
       project: 1 video, 1 error, 0 warnings

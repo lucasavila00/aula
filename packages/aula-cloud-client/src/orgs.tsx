@@ -13,6 +13,7 @@ import { CreateOrgDialog } from "./name-dialog.tsx";
 import { PageButton } from "./page-button.tsx";
 import { ProjectRows } from "./project.tsx";
 import { Shell } from "./shell.tsx";
+import { countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import { cloudStrings, type CloudStrings } from "./ui-catalog/index.ts";
 
@@ -44,7 +45,7 @@ function Org({
         </div>
         {projectCount > projects.length && (
           <PageButton capabilities={capabilities} variant="secondary" {...page}>
-            {fill(strings.orgs.allProjects, { count: projectCount.toLocaleString(strings.language) })}
+            {fill(strings.orgs.allProjects, { count: countText(projectCount, strings) })}
           </PageButton>
         )}
       </div>

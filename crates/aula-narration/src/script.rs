@@ -9,7 +9,7 @@
 use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::{Diagnostic, Location, duration_text};
 use aula_script::narration::{
     self, CueKind, ScriptLine, ScriptOptions, Text, Texts, sentence_starts,
 };
@@ -698,11 +698,9 @@ impl VideoText {
         if seconds <= MOST_SECONDS {
             return Ok(());
         }
-        let minutes = (seconds / 60.0).ceil() as u64;
+        let length = duration_text(seconds.ceil(), 0);
         Err(Diagnostic::error(format!(
-            "the narration of this video is about {} h {} min; the limit is 1 hour",
-            minutes / 60,
-            minutes % 60
+            "the narration of this video is about {length}; the limit is 1 hour"
         ))
         .code("narration-too-long"))
     }
