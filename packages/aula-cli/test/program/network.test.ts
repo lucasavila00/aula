@@ -15,11 +15,13 @@ const PROXIED = "http://cloud.test";
 
 const CHECKED = "good: 1 video, 0 errors, 0 warnings\n";
 
-/** A project whose voices come from `server`, and an asset cache that is empty at the start of each command (`cold`). */
+/** A project whose voices come from `server`, and `cold`, which gives a new asset cache: after an
+ * error, the process that all commands share can still write in the one of the command. */
 async function online() {
   const temp = await temporary();
   const { at } = temp;
   const out = at("out");
+  let caches = 0;
   const cwd = await projectIn(at("good"), "good");
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
@@ -33,7 +35,7 @@ async function online() {
     run,
     server,
     setCloud,
-    cold: path.join(out, "cache"),
+    cold: () => at(`cold-${String((caches += 1))}`),
     site: path.join(out, "site"),
     [Symbol.asyncDispose]: async () => {
       await server[Symbol.asyncDispose]();
@@ -45,7 +47,7 @@ async function online() {
 test("the files of the voices come from the server of aula.json", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await online();
   const { run, server, cold } = made;
-  const checked = await run(["check"], cold, {});
+  const checked = await run(["check"], cold(), {});
   expect({ ...checked, files: null }).toEqual({ code: 0, stdout: CHECKED, stderr: "", files: null });
   const requests = server.taken();
   expect(requests.length).toBeGreaterThan(0);
@@ -53,14 +55,14 @@ test("the files of the voices come from the server of aula.json", { tags: ["prog
 
   // The environment variable of a proxy.
   await made.setCloud(PROXIED);
-  const proxied = await run(["check"], cold, { HTTP_PROXY: server.url });
+  const proxied = await run(["check"], cold(), { HTTP_PROXY: server.url });
   expect([proxied.code, proxied.stdout, proxied.stderr]).toEqual([0, CHECKED, ""]);
   expect(server.taken()).toEqual(requests.map((request) => request.replace("GET /", `GET ${PROXIED}/`)));
 });
 
 test("build --copy-cdn puts the files of the voices in the site", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
-  const copied = await made.run(["build", made.site, "--copy-cdn"], made.cold, {});
+  const copied = await made.run(["build", made.site, "--copy-cdn"], made.cold(), {});
   expect([copied.code, copied.stderr]).toEqual([0, ""]);
   const hosted = [...copied.files.keys()].filter((file) => file.startsWith("site/aula-cdn/"));
   expect(hosted.length).toBeGreaterThan(0);
@@ -73,7 +75,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   await using made = await online();
   const { server } = made;
   const failed = async (): Promise<string> => {
-    const { code, stdout } = await made.run(["check"], made.cold, {});
+    const { code, stdout } = await made.run(["check"], made.cold(), {});
     expect(code).toBe(1);
     return stdout;
   };
@@ -97,7 +99,7 @@ test(
     server.mode = "old";
     const url = server.url.replaceAll(".", "\\.");
     const version = "\\d+\\.\\d+\\.\\d+";
-    const { code, stdout } = await run(["check"], cold, {});
+    const { code, stdout } = await run(["check"], cold(), {});
     expect(code).toBe(1);
     expect(stdout).toMatch(
       new RegExp(
@@ -107,7 +109,7 @@ test(
     );
     // The option of the fix, with a server that has the files.
     await using other = await startCloud();
-    expect(await run(["check", "--cloud", other.url], cold, {})).toMatchObject({ code: 0, stdout: CHECKED });
+    expect(await run(["check", "--cloud", other.url], cold(), {})).toMatchObject({ code: 0, stdout: CHECKED });
   },
 );
 
