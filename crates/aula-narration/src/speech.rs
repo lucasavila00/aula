@@ -172,7 +172,8 @@ struct Read {
 /// ([`MAX_CALL_PHONEMES`]).
 pub(crate) fn over_limit(text: &str, phonemes: &str) -> Option<Diagnostic> {
     let count = phonemes.chars().count();
-    (count > MAX_CALL_PHONEMES).then(|| crate::text::sentence_too_long(text, &count.to_string()))
+    (count > MAX_CALL_PHONEMES)
+        .then(|| crate::text::sentence_too_long(text, &aula_diagnostic::count(count)))
 }
 
 /// What the model reads of `sentence`, or `NoPhonemes` or `NoSpoken`. A sentence that is too long for one call of the model

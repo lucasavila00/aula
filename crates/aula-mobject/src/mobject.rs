@@ -22,9 +22,11 @@ mod tree;
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
+use aula_diagnostic::count;
+
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext, sign};
+use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, points_equal, sign};
 use crate::limits::{CURVES, Count, place, product};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
@@ -457,7 +459,10 @@ pub struct GridSettings {
     pub cols: Option<Count>,
     /// The gap between cells on each axis: `[horizontal, vertical]`.
     pub buff: P,
-    /// The alignment in a cell when no row or column alignment applies.
+    /// The edge or corner of each cell that its submobject goes to. As in Manim, with only
+    /// `row_alignments` its x has no effect and its y is added to the direction of the letter;
+    /// with only `col_alignments`, its y has no effect and its x is added. With both, it has no
+    /// effect.
     pub cell_alignment: P,
     /// One character for each row, top to bottom: `u` up, `c` centre, `d` down.
     pub row_alignments: Option<String>,
@@ -1449,8 +1454,10 @@ impl Mob {
         let (r, c) = (rows, cols);
         if product(&[("rows", r), ("cols", c)], CURVES)? < mobs.len() {
             return Err(format!(
-                "{r} rows and {c} columns have too few cells for {} submobjects",
-                mobs.len()
+                "{} rows and {} columns have too few cells for {} submobjects",
+                count(r),
+                count(c),
+                count(mobs.len())
             ));
         }
         let [buff_x, buff_y] = o.buff;
@@ -1664,7 +1671,7 @@ impl Mob {
 }
 
 /// The lines of a grid that `rowAlignments` or `colAlignments` aligns, one letter for each line.
-pub(crate) struct GridLines {
+struct GridLines {
     option: &'static str,
     line: &'static str,
     /// Each letter, its name and the direction that it gives.
@@ -1672,14 +1679,14 @@ pub(crate) struct GridLines {
 }
 
 /// The rows of a grid.
-pub(crate) const GRID_ROWS: GridLines = GridLines {
+const GRID_ROWS: GridLines = GridLines {
     option: "rowAlignments",
     line: "row",
     letters: [('u', "up", UP), ('c', "centre", ORIGIN), ('d', "down", DOWN)],
 };
 
 /// The columns of a grid.
-pub(crate) const GRID_COLUMNS: GridLines = GridLines {
+const GRID_COLUMNS: GridLines = GridLines {
     option: "colAlignments",
     line: "column",
     letters: [('l', "left", LEFT), ('c', "centre", ORIGIN), ('r', "right", RIGHT)],
@@ -1687,12 +1694,7 @@ pub(crate) const GRID_COLUMNS: GridLines = GridLines {
 
 impl GridLines {
     /// The direction of each of the `n` lines from the letters that the author gave, or `default` for each one with no letters.
-    pub(crate) fn alignments(
-        &self,
-        given: Option<&str>,
-        n: usize,
-        default: P,
-    ) -> Result<Vec<P>, String> {
+    fn alignments(&self, given: Option<&str>, n: usize, default: P) -> Result<Vec<P>, String> {
         let Some(given) = given else { return Ok(vec![default; n]) };
         let GridLines { option, line, letters } = self;
         let choices = letters.map(|(letter, name, _)| format!("\"{letter}\" ({name})"));
@@ -1715,7 +1717,7 @@ impl GridLines {
 }
 
 /// The sizes of each row or column of a grid: given, or measured.
-pub(crate) fn grid_sizes(
+fn grid_sizes(
     given: Option<&[Option<f64>]>,
     n: usize,
     measured: &[f64],
@@ -1726,7 +1728,7 @@ pub(crate) fn grid_sizes(
         _ => vec![None; n],
     };
     if list.len() != n {
-        return Err(format!("{name} has {} values for {n}", list.len()));
+        return Err(format!("{name} has {} values for {}", count(list.len()), count(n)));
     }
     Ok(list
         .into_iter()
@@ -1735,21 +1737,12 @@ pub(crate) fn grid_sizes(
         .collect())
 }
 
-/// The subpaths of control points, four for each curve: a curve that does not start where the
-/// last one ended starts a new subpath (Manim `get_subpaths_from_points`).
+/// The subpaths of control points, four for each curve (Manim `get_subpaths_from_points`).
 fn subpaths_of(controls: &[P]) -> Vec<Vec<P>> {
-    let mut out: Vec<Vec<P>> = Vec::new();
-    for c in controls.as_chunks::<4>().0 {
-        if let Some(last) = out.last_mut()
-            && let Some(end) = last.last().copied()
-            && end.sub(c[0]).norm() < 1e-6
-        {
-            last.extend_from_slice(c);
-        } else {
-            out.push(c.to_vec());
-        }
-    }
-    out
+    subpath_split_indices_from_points(controls, POINT_TOLERANCE)
+        .into_iter()
+        .map(|(start, end)| controls[start..end].to_vec())
+        .collect()
 }
 
 /// Subpath `n`, or a point curve at the last point when there is no subpath `n` (Manim
@@ -1757,11 +1750,6 @@ fn subpaths_of(controls: &[P]) -> Vec<Vec<P>> {
 fn nth_subpath(list: &[Vec<P>], n: usize) -> Vec<P> {
     let last = list.last().and_then(|s| s.last().copied()).unwrap_or(ORIGIN);
     list.get(n).cloned().unwrap_or_else(|| vec![last; 4])
-}
-
-/// Whether two points are equal within `tolerance` and Manim's relative noise.
-fn consider_points_equal(p0: P, p1: P, tolerance: f64) -> bool {
-    (0..2).all(|k| (p0[k] - p1[k]).abs() <= tolerance + 1e-5 * p1[k].abs())
 }
 
 /// `[start, end)` point indices of each subpath of `points` (Manim
@@ -1773,7 +1761,7 @@ pub fn subpath_split_indices_from_points(points: &[P], tolerance: f64) -> Vec<(u
         let start = points[4 * i];
         if i > 0
             && let Some(previous) = out.last_mut()
-            && consider_points_equal(points[4 * i - 1], start, tolerance)
+            && points_equal(points[4 * i - 1], start, tolerance)
         {
             previous.1 = 4 * i + 4;
         } else {

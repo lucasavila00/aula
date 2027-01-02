@@ -27,6 +27,7 @@ The authoring API of a narrated video: a TypeScript library in the form of [Mani
 | `NOTICE_BAND_SHARE` | The share of the height of the picture that the notice can cover. A kit keeps this band empty |
 | `tagText` | The text of a template string. A kit or a method makes its own form of `paragraph` with it |
 | `endsSentence`, `matchesGlob` | Two questions that a rule of a method or of a project asks |
+| `count`, `durationText` | A number in the message of a rule, in the form of the other messages of aula |
 | `TRACKS` | The names of the music that a theme can choose |
 | The types | A kit, a theme and a rule name them in their own code |
 

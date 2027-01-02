@@ -479,7 +479,7 @@ export const CASES: readonly StressCase[] = [
       name: "recording size",
       n: 25000,
       t: 20,
-      message: "the recording of this chapter is over 1 GB",
+      message: "the recording of this chapter is over 1.0 GB",
       build: redrawnWave,
     },
     build: (n, t) =>

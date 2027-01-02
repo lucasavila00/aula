@@ -8,6 +8,7 @@ import { settled } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
 import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-contract";
 import { FileError } from "aula-ui/crash";
+import { countText } from "aula-ui/numbers";
 
 /** The request of the bytes `first` to `last` of a file. It does not use the HTTP cache: when the cache has some parts of
  * a file, and the player asks for two parts at one time, Chromium can end an answer too soon, with no error. */
@@ -38,7 +39,10 @@ export async function readFile(
       left -= value.length;
       take(value);
     }
-    if (left !== 0) throw new Error(`the answer has not the ${String(last + 1 - (first ?? 0))} bytes of the file`);
+    if (left !== 0)
+      throw new Error(
+        `the answer has not the ${countText(last + 1 - (first ?? 0), { language: "en" })} bytes of the file`,
+      );
   };
   const done = await settled(read());
   // A new version of a static site does not have the files of the version before it (ADR 43).

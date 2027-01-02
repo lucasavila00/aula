@@ -961,7 +961,7 @@ fn each_reading_of_an_error_can_be_copied() {
     }
 }
 
-/// The lines of a Roman number have the sounds of the number and of the letters, and the author copies each one as it is.
+/// The lines of a Roman number have the sounds of each reading, and the author copies each one as it is.
 #[test]
 fn each_line_of_a_roman_number_can_be_copied() {
     let mut letters = vec![];
@@ -982,7 +982,8 @@ fn each_line_of_a_roman_number_can_be_copied() {
             panic!("{text}: {found:?}")
         };
         let (part, _) = message[1..].split_once('"').unwrap();
-        letters.extend(lines_of(message).last().map(|line| (*line).to_owned()));
+        // The line before the last one.
+        letters.extend(lines_of(message).iter().rev().nth(1).map(|line| (*line).to_owned()));
         for line in lines_of(message) {
             let fixed = match copied(line) {
                 Some((word, sounds)) => text.replacen(word, &format!("|{word}={sounds}|"), 1),
@@ -1002,7 +1003,7 @@ fn each_line_of_a_roman_number_can_be_copied() {
             letters_of("X", "ˈɛks", "ex"),
             letters_of("CD", "ˈsiː ˈdiː", "see dee"),
             letters_of("X-ray", "ˈɛks ˈɹeɪ", "ex-ray"),
-            "write \"George, I\"".to_owned(),
+            letters_of("I", "ðə ˈfɜːst", "the first"),
             letters_of("XIX", "ˈʃiz ˈi ˈʃis", "xis i xis"),
             letters_of("V", "ˈbe", "ve"),
             letters_of("CD", "ˈse ˈde", "ce de"),
@@ -1038,7 +1039,9 @@ fn each_line_of_a_short_form_can_be_copied() {
                     let error = error.unwrap();
                     let message = &error.message;
                     assert!(message.starts_with(&format!("{form:?} is a short form")), "{message}");
-                    assert_eq!(error.hint, None);
+                    assert!(
+                        error.hint.unwrap().starts_with("for another reading, write the words")
+                    );
                     let lines = match message.split_once(". Write ") {
                         Some((_, full)) => vec![format!("write {full}")],
                         None => lines_of(message).into_iter().map(str::to_owned).collect(),

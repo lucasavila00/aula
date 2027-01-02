@@ -4,7 +4,6 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, Tooltip } from "@cloudflare/kumo";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate } from "aula-inertia/react";
-import { clockOf } from "aula-ui/clock";
 import { Playlists, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
@@ -21,7 +20,7 @@ import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { WordCount } from "./word-count.tsx";
-import { counted, countText } from "aula-ui/numbers";
+import { counted, countText, durationText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
@@ -40,13 +39,14 @@ export function playlistStrings(strings: CloudStrings): PlaylistStrings {
 
 /** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
 export const videoOfList = (
+  strings: CloudStrings,
   { localId, title, chapters, seconds, link, still }: Video,
   showLength: boolean,
 ): PlaylistVideo => ({
   localId,
   title,
   chapters,
-  length: showLength ? clockOf(seconds) : null,
+  length: showLength ? durationText(seconds * 1000, strings) : null,
   href: link,
   still,
 });
@@ -185,7 +185,7 @@ export function PlaylistRows({
           title: playlist.title,
           total: playlist.videos.length,
           videos: videos.map((video) => ({
-            ...videoOfList(video, false),
+            ...videoOfList(strings, video, false),
             number: playlist.videos.indexOf(video) + 1,
           })),
         }),
@@ -249,7 +249,7 @@ export function ProjectRows({
         title: name,
         href: capabilities.inertia.href({ to: "/{org}/projects/{address}", params: { org, address } }),
         total: videoCount,
-        videos: videos.map((video) => videoOfList(video, false)),
+        videos: videos.map((video) => videoOfList(strings, video, false)),
       }))}
       strings={{
         ...rows,

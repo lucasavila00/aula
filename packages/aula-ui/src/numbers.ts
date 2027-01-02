@@ -1,6 +1,5 @@
-// The text of each kind of number for a person: a count, a length of time and the size of a file. No other place of a web page writes
-// such a text. `crates/aula-diagnostic/src/numbers.rs` has the same forms for the commands and the servers, and says why each is as it
-// is. Only the separators are those of the language.
+// The text of a count, of a length of time and of the size of a file, for the web pages. They have the forms of
+// `crates/aula-diagnostic/src/numbers.rs`, which says why each is as it is, with the separators of the language.
 import { fill, plural, type Plural } from "./ui-catalog.ts";
 
 /** The texts of a page, for the language of a number. */
@@ -22,11 +21,8 @@ export function durationText(milliseconds: number, strings: Language): string {
   return whole < 3600 ? minutes : `${countText(Math.floor(whole / 3600), strings)} h ${minutes}`;
 }
 
-/** The size of a file: `2 KB`, `1.2 MB` or `84 MB`. The server gives the amount, which is rounded, and the unit. */
+/** The size of a file: `2 KB`, `1.2 MB` or `84 MB`. The server gives the rounded amount, how many decimals it has, and the unit. */
 export const fileSizeText = (
-  { amount, unit }: { readonly amount: number; readonly unit: "KB" | "MB" },
+  { amount, decimals, unit }: { readonly amount: number; readonly decimals: number; readonly unit: "KB" | "MB" },
   { language }: Language,
-): string => {
-  const digits = unit === "MB" && amount < 10 ? 1 : 0;
-  return `${amount.toLocaleString(language, { minimumFractionDigits: digits })} ${unit}`;
-};
+): string => `${amount.toLocaleString(language, { minimumFractionDigits: decimals })} ${unit}`;

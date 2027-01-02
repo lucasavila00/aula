@@ -1,7 +1,7 @@
 // The storyboard rules of the method (RULES.md, Storyboards): each reads the text of a chapter
 // (its paragraphs, says, moves and embeds) after the order pass has written it.
 
-import { endsSentence, type NoOptions, type ParagraphFacts, type Rule } from "@beff/aula";
+import { count, endsSentence, type NoOptions, type ParagraphFacts, type Rule } from "@beff/aula";
 
 /** True when say `say` of `p` has a picture change: a move or an embed under it. */
 const hasPicture = (p: ParagraphFacts, say: number): boolean =>
@@ -12,8 +12,8 @@ export const noIntro: Rule<NoOptions> = {
   summary: "A video with more than one chapter has no hook after its title.",
   options: {},
   create: () => ({
-    chapter({ number, count, paragraphs }, report) {
-      if (number === 0 && count > 1 && paragraphs.length === 0)
+    chapter(chapter, report) {
+      if (chapter.number === 0 && chapter.count > 1 && chapter.paragraphs.length === 0)
         report({
           message: "the video has no hook after its title",
           hint: 'write one with AulaIntro in intro.ts, and name it in aula.json: "intro": "<localId>/intro.ts" (Scripts 9 of RULES.md)',
@@ -61,7 +61,7 @@ export const heldPictureSays: Rule<{ maxBareSays: number }> = {
         bare += 1;
         if (bare === maxBareSays + 1)
           report({
-            message: `${String(bare)} spoken lines in a row have no new picture`,
+            message: `${count(bare)} spoken lines in a row have no new picture`,
             at: say.place,
             hint: "add a show under a spoken line, or join lines that share one still picture",
           });
@@ -83,7 +83,7 @@ export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
       const ratio = says / pictures;
       if (ratio > maxSaysPerPicture)
         report({
-          message: `this chapter has ${String(says)} spoken lines for ${String(pictures)} picture changes (${ratio.toFixed(1)} lines each)`,
+          message: `this chapter has ${count(says)} spoken lines for ${count(pictures)} picture changes (${ratio.toFixed(1)} lines each)`,
           hint: "write about one spoken line for each picture change; split long holds into new shows",
         });
     },

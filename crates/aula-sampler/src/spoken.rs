@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use aula_diagnostic::count;
 use aula_sound::loudness::Levels;
 use aula_sound::music::{Bed, BedChapter, ChapterPlace};
 use aula_sound::resample::Resampler;
@@ -183,8 +184,9 @@ impl Spoken {
             .ok_or("the video has no such sentence")?;
         if place != samples.len() {
             return Err(format!(
-                "the speech of a sentence has {} samples, and its place {place}",
-                samples.len(),
+                "the speech of a sentence has {} samples, and its place {}",
+                count(samples.len()),
+                count(place),
             ));
         }
         self.speeches.insert(one, samples);

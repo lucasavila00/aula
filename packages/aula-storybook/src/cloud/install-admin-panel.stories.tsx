@@ -123,6 +123,8 @@ const NO_ROWS = { items: [], total: 0, start: 0, size: 10, previousCursor: null,
 const did = (person: string, time: string, action: InstallActivityRow["action"]): InstallActivityRow => ({
   person,
   action,
+  wasSize: null,
+  becameSize: null,
   time,
 });
 const activity: InstallActivityProps = {

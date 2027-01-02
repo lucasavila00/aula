@@ -3,7 +3,16 @@
 // cannot read. Each finding is reported one time for each chapter: at the first play that
 // shows it.
 
-import type { NoOptions, Rect, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
+import {
+  count,
+  type NoOptions,
+  type Rect,
+  type RegionFact,
+  type Report,
+  type Rule,
+  type Stage,
+  type TextFact,
+} from "@beff/aula";
 
 import { bottom, bx, type Bx, covers, inside, moved, overlap, quote, top, within } from "./box.ts";
 
@@ -60,8 +69,6 @@ const HINTS: Readonly<Record<string, string>> = {
   arrow: "move the arrow or the text",
   overlap: "move one of the texts",
   shape: "move the text clear of the box, or fade the box before the caption",
-  contrast:
-    "use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity",
   picture: "show the picture smaller: aula draws it at the limit, so it is less sharp than the frame",
 };
 
@@ -280,7 +287,7 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
             report(
               `picture|${p.file}`,
               out,
-              `picture too large: ${quote(p.file)} shows ${w.toFixed(0)}×${h.toFixed(0)} pixels in the 1080p export, more than ${String(maxSide)} pixels for a side`,
+              `picture too large: ${quote(p.file)} shows ${count(Math.round(w))}×${count(Math.round(h))} pixels in the 1080p export, more than ${count(maxSide)} pixels for a side`,
             );
         }
       },
@@ -374,6 +381,7 @@ export const layoutContrast: Rule<{ minContrast: number; seenOpacity: number }> 
               `contrast|${t.content}`,
               out,
               `low contrast: ${quote(t.content)} has ${low.toFixed(1)}:1 on its background`,
+              `use a colour with a contrast of ${String(minContrast)}:1 or more on its background; to dim a text, change its colour to a grey, not its opacity`,
             );
         }
       },

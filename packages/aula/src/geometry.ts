@@ -2,6 +2,7 @@
 // `.labeled`, `.shape_matchers` and `.boolean_ops`, and `graphing.functions`. The shapes are
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
+import { count } from "./numbers.ts";
 import { engine, register } from "./run-engine.ts";
 import { BLUE, RED } from "./generated/colors-palette.ts";
 
@@ -68,17 +69,6 @@ function cubics(controlPoints: readonly Point[]): Cubic[] {
     if (a && b && c && d) out.push([a, b, c, d]);
   }
   return out;
-}
-/** The points of a node and all its descendants (Manim `get_all_points`). */
-function familyPoints(m: Mobject): Point[] {
-  return m.getFamily().flatMap((x) => x.getPoints());
-}
-/** Manim `get_boundary_point`: the point of the family farthest in `direction`. */
-function boundaryPoint(m: Mobject, direction: Point): Point {
-  const ps = familyPoints(m);
-  let best = ps[0] ?? m.getCenter();
-  for (const p of ps) if (dot(p, direction) > dot(best, direction)) best = p;
-  return best;
 }
 /** A new path node with these control points and the default shape style. */
 function pathNode(controlPoints: readonly Point[]): MobjectHandle {
@@ -706,7 +696,7 @@ export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonM
   const configs = isList(arcConfig) ? arcConfig : undefined;
   const single = isList(arcConfig) ? undefined : arcConfig;
   if (configs != null && configs.length !== n) {
-    wrong("ArcPolygon", `arcConfig has ${String(configs.length)} entries for ${String(n)} vertices`);
+    wrong("ArcPolygon", `arcConfig has ${count(configs.length)} entries for ${count(n)} vertices`);
   }
   const arcs = vs.map((v, k) => {
     const c: ArcBetweenPointsOptions =
@@ -759,7 +749,7 @@ export type LineOptions = TipableOptions & { buff?: number | null | undefined; p
  * `Line._pointify`). */
 function pointify(v: Point | Mobject, direction?: Point | null | undefined): Point {
   if (!(v instanceof Mobject)) return v;
-  return direction == null ? v.getCenter() : boundaryPoint(v, direction);
+  return direction == null ? v.getCenter() : v.getBoundaryPoint(direction);
 }
 function ends(start: Point | Mobject, end: Point | Mobject): [Point, Point] {
   const v = normalize(sub(pointify(end), pointify(start)));
@@ -1170,7 +1160,7 @@ export class PolygramMobject extends Mobject {
     let group: Point[] = [];
     for (const c of cubics(this.getPoints())) {
       group.push(c[0]);
-      if (norm(sub(c[3], group[0] ?? c[3])) <= 1e-6) {
+      if (this.considerPointsEquals(c[3], group[0] ?? c[3])) {
         groups.push(group);
         group = [];
       }

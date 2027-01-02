@@ -17,6 +17,7 @@
 //! The encoder and the decoder are the crate `kodecs-opus`. It uses no vector instructions of the CPU, because those of two
 //! kinds of CPU round in different ways. So the same samples give the same bytes on each computer.
 
+use aula_diagnostic::count;
 use kodecs_opus::{Application, Encoder, Error, Mapping};
 
 use aula_timing::SAMPLE_RATE;
@@ -90,7 +91,11 @@ fn fill(packet: &mut [u8], size: usize) {
 pub fn decode(file: &[u8], samples: usize) -> Result<Vec<f32>, String> {
     let mut sound = Decoder::new()?.decode(file)?;
     if sound.len() < LEAD + samples {
-        return Err(format!("the final sound has {} samples, and not {samples}", sound.len()));
+        return Err(format!(
+            "the final sound has {} samples, and not {}",
+            count(sound.len()),
+            count(samples)
+        ));
     }
     sound.drain(..LEAD);
     sound.truncate(samples);

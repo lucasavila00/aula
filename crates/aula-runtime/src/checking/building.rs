@@ -12,7 +12,7 @@ use std::sync::Arc;
 use aula_check::project_rules::paths::resolve;
 use aula_check::run::CheckEnd;
 use aula_check::types::MusicPick;
-use aula_diagnostic::{Diagnostic, plural};
+use aula_diagnostic::{Diagnostic, file_size, plural};
 use aula_site::{
     SiteContent, SiteFilesOptions, SiteSourceVideo, earlier_site, is_list_name, site_files,
 };
@@ -45,13 +45,13 @@ pub(super) fn site_out(project: &str, out: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up. A folder in the project
+/// The summary line of `aula build`: `<out>: N videos, N files, 84 MB`. A folder in the project
 /// `root` has its path from there.
 fn site_line(root: &str, out: &str, videos: usize, files: usize, bytes: u64) -> String {
     let inside = Path::new(out).strip_prefix(root).ok().and_then(Path::to_str);
     let out = inside.filter(|path| !path.is_empty()).unwrap_or(out);
     let (videos, files) = (plural(videos, "video", "videos"), plural(files, "file", "files"));
-    format!("{out}: {videos}, {files}, {} kB", bytes.div_ceil(1024))
+    format!("{out}: {videos}, {files}, {}", file_size(bytes))
 }
 
 impl Checking {
@@ -197,8 +197,8 @@ mod tests {
 
     #[test]
     fn the_summary_line_rounds_bytes_up_and_names_the_folder() {
-        assert_eq!(site_line("/root", "/root/dist", 2, 3, 0), "dist: 2 videos, 3 files, 0 kB");
-        assert_eq!(site_line("/root", "/out", 1, 1, 1024), "/out: 1 video, 1 file, 1 kB");
-        assert_eq!(site_line("/root", "/out", 2, 3, 1025), "/out: 2 videos, 3 files, 2 kB");
+        assert_eq!(site_line("/root", "/root/dist", 2, 3, 0), "dist: 2 videos, 3 files, 0 KB");
+        assert_eq!(site_line("/root", "/out", 1, 1, 1000), "/out: 1 video, 1 file, 1 KB");
+        assert_eq!(site_line("/root", "/out", 2, 3, 1001), "/out: 2 videos, 3 files, 2 KB");
     }
 }

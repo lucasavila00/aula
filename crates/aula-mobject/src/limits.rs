@@ -70,10 +70,8 @@ impl Count {
         }
         if n > CURVES as f64 {
             return Err(format!(
-                "has a step of {}, which gives {} values; the limit is {}",
+                "has a step of {}, which gives more than {} values",
                 js_number(step),
-                // The engine has 32 bits: a `usize` cannot hold each number of an author.
-                if n < 1e15 { count(n) } else { js_number(n) },
                 count(CURVES)
             ));
         }

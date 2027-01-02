@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use aula_contract::MaxMemoryGigabytes;
-use aula_diagnostic::duration_text;
+use aula_diagnostic::{Memory, duration_text, memory};
 #[cfg(target_os = "macos")]
 use nix::libc;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
@@ -19,8 +19,8 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 /// The most that a process can use.
 #[derive(Clone, Copy, Debug)]
 pub struct ProcessLimits {
-    /// The most resident memory in GB (1024³ bytes), as the setting has it: of the process, and of the processes that it started.
-    pub gigabytes: f64,
+    /// The most resident memory in bytes: of the process, and of the processes that it started.
+    pub memory: u64,
     /// The most time, if there is one.
     pub time: Option<Duration>,
     /// The time between two looks. A run can be over a limit for this time before it is ended, and a program that lives for
@@ -32,7 +32,7 @@ impl ProcessLimits {
     /// Those of `--isolation sandbox` and of `aula export-cloud`, with the most memory `most` and no most time.
     #[must_use]
     pub fn new(most: MaxMemoryGigabytes) -> Self {
-        Self { gigabytes: most.into(), time: None, look: Duration::from_secs(5) }
+        Self { memory: most.bytes(), time: None, look: Duration::from_secs(5) }
     }
 }
 
@@ -72,7 +72,6 @@ pub fn until_over(
     let start = Instant::now();
     let mut look = Instant::now() + limits.look;
     let mut system = System::new();
-    let memory = (limits.gigabytes * f64::from(1 << 30)) as u64;
     loop {
         let end = ended.recv_timeout(look.saturating_duration_since(Instant::now()));
         if end != Err(RecvTimeoutError::Timeout) {
@@ -85,10 +84,10 @@ pub fn until_over(
             let most = duration_text(most.as_secs_f64(), 1);
             return Ok(Some(format!("error: the run took more than its {most}")));
         }
-        if resident(&mut system, process)? > memory {
-            let gigabytes = limits.gigabytes;
+        if resident(&mut system, process)? > limits.memory {
+            let most = memory(limits.memory, Memory::Has);
             return Ok(Some(format!(
-                "error: the run used more than its {gigabytes} GB of memory. The setting limits.maxMemoryGigabytes has this limit"
+                "error: the run used more than its {most} of memory. The setting limits.maxMemoryGigabytes has this limit"
             )));
         }
     }

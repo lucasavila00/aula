@@ -1007,7 +1007,7 @@ const readyFile = file(
   124,
   {
     kind: "ready",
-    size: { amount: 84, unit: "MB" },
+    size: { amount: 84, decimals: 0, unit: "MB" },
     until: "2027-01-03T10:00:00.000Z",
     href: "/acme/projects/demo-videos/downloads/124/file",
   },
@@ -1051,7 +1051,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
       1,
       {
         kind: "ready",
-        size: { amount: 1240, unit: "MB" },
+        size: { amount: 1240, decimals: 0, unit: "MB" },
         until: "2027-01-03T10:00:00.000Z",
         href: "/acme/projects/demo-videos/downloads/1",
       },

@@ -72,20 +72,20 @@ exit 1
 
 ## intro
 Held picture (2.0 s, starts at 0.0 s)  aula.json
-         0.0s Held picture (card)
+         0.0 s Held picture (card)
 
 ## held-picture
 Metaphor: a square
 Ambient motion: off
 Held picture (11.6 s, starts at 2.0 s)  held-picture/held.ts
               5:12 warning[test-clock]: the chapter speaks 24 words
-    5    0.0s Held picture (card)
-    9    2.3s paragraph
+    5    0.0 s Held picture (card)
+    9    2.3 s paragraph
               warning[test-clock]: 22 words in 9 s, word times true, says at 2.4 7.4 11.6
-   12    2.4s   say  Node.js reads 1,024 GPU rows.
-   13    2.4s   show a square fades in (25%)
+   12    2.4 s   say  Node.js reads 1,024 GPU rows.
+   13    2.4 s   show a square fades in (25%)
               warning[test-clock]: the move runs 1.3 s, 1.0 s in Manim
-   16    7.4s   say  Node.js reads 1,024 GPU rows.
+   16    7.4 s   say  Node.js reads 1,024 GPU rows.
 
 Pace: 124 words a minute (24 words in 11.6 s of narration)
   Longest paragraph: 22 words, 9.3 s  held-picture/held.ts:9

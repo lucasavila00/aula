@@ -10,6 +10,7 @@
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use aula_diagnostic::{MEGABYTE, file_size};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
@@ -24,10 +25,10 @@ pub const QUEUE: &str = "queue";
 const LOGS: &str = "logs";
 
 /// The most bytes of a log.
-const MOST: usize = 1_000_000;
+const MOST: usize = MEGABYTE as usize;
 /// The most bytes of a log that a line of a step can fill. The rest is for the start of each step, and for the errors at
 /// the end.
-const MOST_OF_LINES: usize = 900_000;
+const MOST_OF_LINES: usize = MOST - MOST / 10;
 /// The bytes of a row, without its texts.
 const ROW: usize = 60;
 
@@ -135,7 +136,9 @@ impl Log {
             return;
         }
         self.full = true;
-        self.add(Some("the log has more than 1 MB: the next lines are not kept"), false, MOST);
+        let most = file_size(MOST as u64);
+        let full = format!("the log has more than {most}: the next lines are not kept");
+        self.add(Some(&full), false, MOST);
     }
 
     /// The step that runs failed.

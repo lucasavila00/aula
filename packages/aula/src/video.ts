@@ -18,8 +18,15 @@ import {
 } from "aula-engine";
 import type { NarrationLanguage } from "aula-contract";
 import { type AulaChapter, INTRO_ID, isAulaChapter, isAulaIntro, type Weight } from "./engine.ts";
-import type { Rule } from "./rules.ts";
-import { theme as defaultTheme, mergeTheme, mergeThemeFiles, type Theme, type ThemeFile, type Track } from "./theme.ts";
+import {
+  theme as defaultTheme,
+  isRule,
+  mergeTheme,
+  mergeThemeFiles,
+  type Theme,
+  type ThemeFile,
+  type Track,
+} from "./theme.ts";
 
 // A frame of this module is never the line of a use.
 ownModule(new Error("video.ts"));
@@ -188,10 +195,6 @@ export async function resolveChapters(
     unloaded,
   };
 }
-
-/** True for a rule: an object of its `options` and its `create` function. */
-const isRule = (v: unknown): v is Rule =>
-  typeof v === "object" && v != null && !Array.isArray(v) && typeof Reflect.get(v, "create") === "function";
 
 /** The edit distance of `a` and `b`. */
 function distance(a: string, b: string): number {

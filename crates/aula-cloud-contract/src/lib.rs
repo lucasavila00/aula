@@ -2143,7 +2143,7 @@ data! {
         /// `size` is in bytes, and `file_size` is the same size for a person. `url` gives the bytes.
         Text { text: String, size: usize, file_size: FileSize, url: String },
         Binary { size: usize, file_size: FileSize, url: String },
-        /// More than 4 MB.
+        /// More bytes than the page shows.
         TooLarge,
         Folder,
         Missing,
@@ -2434,6 +2434,10 @@ data! {
         /// The email of the install admin.
         pub person: String,
         pub action: InstallAction,
+        /// The old value of a setting in megabytes. Null for each other action.
+        pub was_size: Option<FileSize>,
+        /// Its new value.
+        pub became_size: Option<FileSize>,
         /// As [`ActivityRow::time`].
         pub time: String,
     }

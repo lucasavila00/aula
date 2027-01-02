@@ -168,7 +168,7 @@ Double the side (1 min 15 s, starts at 4.9 s)  a.ts
     4    0.0 s Double the side (card, not spoken)
     4    0.0 s paragraph
         sources: a, b
-    5    0.2 s   say  The side doubles.
+    5    0.3 s   say  The side doubles.
               warning[narration-waits]: the narration waits
               warning[sound-unclear]: \"side\": aula does not know it
     6    2.0 s   show the square grows (25%)
@@ -177,7 +177,7 @@ Double the side (1 min 15 s, starts at 4.9 s)  a.ts
 
 Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
-  Silence: 16% (12.2 s)
+  Silence: 16% (12.3 s)
   Longest silence: 2.5 s at 10.0 s
   Longest still picture: none
   Mean shot length: 7.5 s (4 shots)

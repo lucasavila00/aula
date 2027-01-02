@@ -9,6 +9,7 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 
 use aula_cdn::{Download, HOSTED_ORIGIN, HostedFile, IMMUTABLE, asset_cache, never_changes};
+use aula_diagnostic::count;
 use cached_dag::{Disk, LockFiles};
 use sha2::{Digest, Sha256};
 use tokio::runtime;
@@ -39,7 +40,7 @@ impl Row {
     /// What is wrong with `bytes` as the bytes of the row, or `None`.
     fn wrong(&self, bytes: &[u8]) -> Option<String> {
         if bytes.len() != self.bytes {
-            return Some(format!("{} bytes, not {}", bytes.len(), self.bytes));
+            return Some(format!("{} bytes, not {}", count(bytes.len()), count(self.bytes)));
         }
         let sha = format!("{:x}", Sha256::digest(bytes));
         (sha != self.sha256).then(|| format!("the SHA-256 {sha}"))
@@ -140,13 +141,19 @@ fn bucket_drift(rows: &[Row]) -> Vec<String> {
     let mut lines: Vec<String> = objects
         .iter()
         .filter(|(key, _)| !keys.contains(key.as_str()))
-        .map(|(key, bytes)| format!("{key} ({bytes} bytes) is in the bucket and has no row"))
+        .map(|(key, bytes)| {
+            format!("{key} ({} bytes) is in the bucket and has no row", count(bytes))
+        })
         .collect();
     for row in rows {
         match objects.get(&row.key) {
             None => lines.push(format!("{} has a row and is not in the bucket", row.key)),
-            Some(&bytes) if bytes != row.bytes => lines
-                .push(format!("{} has {bytes} bytes in the bucket, not {}", row.key, row.bytes)),
+            Some(&bytes) if bytes != row.bytes => lines.push(format!(
+                "{} has {} bytes in the bucket, not {}",
+                row.key,
+                count(bytes),
+                count(row.bytes)
+            )),
             Some(_) => {}
         }
     }
@@ -255,7 +262,7 @@ fn main() -> ExitCode {
         eprintln!("{line}");
     }
     if failures.is_empty() {
-        println!("{} rows: no difference", rows.len());
+        println!("{} rows: no difference", count(rows.len()));
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

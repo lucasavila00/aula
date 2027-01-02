@@ -1,6 +1,6 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
-use aula_diagnostic::{Diagnostic, plural};
+use aula_diagnostic::{Diagnostic, count, plural};
 use aula_voice_g2p::capital::{TextKind, TwoReadings};
 use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading};
@@ -115,7 +115,7 @@ impl Reader<'_> {
 
 /// The number of sounds of a sentence that is too long for the model.
 fn most() -> String {
-    format!("more than {MAX_CALL_PHONEMES}")
+    format!("more than {}", count(MAX_CALL_PHONEMES))
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
@@ -130,9 +130,9 @@ pub(crate) fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<()
     Err(Diagnostic::error(message).code("g2p-load-error"))
 }
 
-/// The error of the sentence `text`, with its readings, that has `count` phonemes: more than one call of the model takes
+/// The error of the sentence `text`, with its readings, that has `sounds` phonemes: more than one call of the model takes
 /// ([`MAX_CALL_PHONEMES`]). An author counts words, so it has their number too.
-pub(crate) fn sentence_too_long(text: &str, count: &str) -> Diagnostic {
+pub(crate) fn sentence_too_long(text: &str, sounds: &str) -> Diagnostic {
     let text = crate::lexicon::written_words(text);
     let words = aula_timing::words(&text);
     let quote = words[..words.len().min(8)].join(" ");
@@ -140,7 +140,8 @@ pub(crate) fn sentence_too_long(text: &str, count: &str) -> Diagnostic {
     let said = words.iter().filter(|word| word.contains(char::is_alphanumeric)).count();
     let said = plural(said, "word", "words");
     Diagnostic::error(format!(
-        "this sentence is too long to narrate: \"{quote}{more}\" has {count} sounds and marks in {said}; a sentence has at most {MAX_CALL_PHONEMES} sounds and marks"
+        "this sentence is too long to narrate: \"{quote}{more}\" has {sounds} sounds and marks in {said}; a sentence has at most {} sounds and marks",
+        count(MAX_CALL_PHONEMES)
     ))
     .code("sentence-too-long")
     .hint("write it as two sentences: a voice speaks each sentence in one piece")

@@ -7,10 +7,11 @@ use crate::answer::Reply;
 use aula_cloud_contract::{
     InstallActivityRow, InstallOrgRow, InstallPersonRow, PageAfter, PageOf, PersonChoice, Refusal,
 };
-use aula_cloud_rules::InstallAction;
+use aula_cloud_rules::{InstallAction, SettingValue};
 use aula_cloud_store::install_activity::record;
 use aula_cloud_store::iso;
 use aula_cloud_store::orgs::{OrgAddress, OrgId};
+use aula_diagnostic::{FileSize, MEGABYTE, file_size};
 use aula_inertia::failure;
 use axum::http::StatusCode;
 use sqlx::types::Json;
@@ -244,15 +245,33 @@ impl Server {
         .fetch_all(&self.store.database)
         .await?;
         let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.id);
-        let items = page.items.into_iter().map(|row| InstallActivityRow {
-            person: row.email,
-            action: row.action.0,
-            time: iso(row.at),
+        let items = page.items.into_iter().map(|row| {
+            let (was_size, became_size) = match &row.action.0 {
+                InstallAction::SettingChanged { was, became, .. } => {
+                    (size_of(was), size_of(became))
+                }
+                _ => (None, None),
+            };
+            InstallActivityRow {
+                person: row.email,
+                action: row.action.0,
+                was_size,
+                became_size,
+                time: iso(row.at),
+            }
         });
         Ok(Ok(PageAfter {
             items: items.collect(),
             previous_cursor: page.previous_cursor,
             next_cursor: page.next_cursor,
         }))
+    }
+}
+
+/// The size of a setting in megabytes, for a person.
+fn size_of(value: &SettingValue) -> Option<FileSize> {
+    match value {
+        SettingValue::Megabytes(megabytes) => Some(file_size(u64::from(*megabytes) * MEGABYTE)),
+        _ => None,
     }
 }

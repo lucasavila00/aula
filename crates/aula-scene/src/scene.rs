@@ -63,8 +63,11 @@ use aula_mobject::{FRAME_HEIGHT, ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCAL
 use aula_timing::FPS;
 use sha2::{Digest, Sha256};
 
+use crate::keys::stored;
 use crate::keys::{fit, r3};
-use crate::record::{Bez, Look, Recording, Span, bez_paths, cap, join, px};
+use crate::record::{
+    Bez, Look, Recording, Span, bez_paths, look_of_style, paint_of_style, px, strokes,
+};
 
 /// One path of an outline, in pixels: the start point, then three points (two handles and the
 /// end) for each cubic. A closed path ends with the cubic back to its start.
@@ -640,42 +643,6 @@ impl Outlines {
     }
 }
 
-/// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of `style`, as
-/// the paint of a segment. The sampler takes an opacity at most 1, and draws a stroke when its
-/// opacity and its width are above 0, as the look of a leaf does.
-fn style_paint(s: &aula_mobject::Style) -> Paint {
-    let (fill, stroke) = (s.fill, s.stroke);
-    let width = s.stroke_width * 0.01 * SCALE;
-    let stroke = [stroke.r, stroke.g, stroke.b, s.stroke_opacity, width];
-    let fill = [fill.r, fill.g, fill.b, s.fill_opacity];
-    std::array::from_fn(|k| if k < 4 { fill[k] } else { stroke[k - 4] } as f32)
-}
-
-/// The look of a leaf with paths `paths` and style `s`, as [`crate::record::look`] makes it.
-fn look_of_style(paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
-    let fill = s.fill_opacity > 0.0;
-    let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    Look {
-        paths,
-        fill: [s.fill.r, s.fill.g, s.fill.b, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
-        stroke: [
-            s.stroke.r,
-            s.stroke.g,
-            s.stroke.b,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
-            s.stroke_width * 0.01 * SCALE,
-        ],
-        ends: [cap(s.cap), join(s.joint)],
-        image: None,
-        letter: 0,
-    }
-}
-
-/// Whether paint `p` strokes.
-fn strokes(p: &Paint) -> bool {
-    p[7] > 0.0 && p[8] > 0.0
-}
-
 impl Recording {
     /// The number of `rate` in the scene: a built-in rate by its name, another rate by its table
     /// (made at its first use in the chapter).
@@ -706,13 +673,14 @@ impl Recording {
     /// The segment of a declared leaf, and its look at `u` = 0.
     pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (SegmentKind, Look) {
         let timing = Timing { clock: seg.clock, a: seg.a, b: seg.b, rate: self.rate_id(&seg.rate) };
-        let (kind, mut look) = match &seg.kind {
+        match &seg.kind {
             DeclaredKind::Morph { start, end, from, to, arc } => {
                 let (mut a, mut b) = (Vec::new(), Vec::new());
                 bez_paths(&start.subpaths, &mut self.pool, &mut a);
                 bez_paths(&end.subpaths, &mut self.pool, &mut b);
-                let paint = [style_paint(from), style_paint(to)];
-                let stroked = strokes(&paint[0]) || strokes(&paint[1]);
+                let paint = [stored(paint_of_style(from)), stored(paint_of_style(to))];
+                let stroked =
+                    strokes(from, seg.leaf.is_image()) || strokes(to, seg.leaf.is_image());
                 // A morph that only moves and scales its outline is a transform of one outline
                 // (a stroke scales with it, so only by the same scale on both axes).
                 let moved = (*arc == 0.0)
@@ -751,7 +719,7 @@ impl Recording {
                     },
                 };
                 self.give_paths(b);
-                (kind, look_of_style(a, from))
+                (kind, look_of_style(&seg.leaf, a, from))
             }
             DeclaredKind::Rotate { path, style, about, angle } => {
                 let mut a = Vec::new();
@@ -763,10 +731,10 @@ impl Recording {
                     centre: px(*about).map(|x| x as f32),
                     // The frame has y up and the pixels y down: a turn goes the other way.
                     ends: [start, OutlinePlace { angle: -*angle as f32, ..start }],
-                    paint: [style_paint(style); 2],
+                    paint: [stored(paint_of_style(style)); 2],
                     timing,
                 };
-                (kind, look_of_style(a, style))
+                (kind, look_of_style(&seg.leaf, a, style))
             }
             DeclaredKind::Partial { path, style, window } => {
                 let mut a = Vec::new();
@@ -774,20 +742,20 @@ impl Recording {
                 let kind = SegmentKind::Partial {
                     outline: self.outlines.add(&a),
                     window: *window,
-                    paint: style_paint(style),
+                    paint: stored(paint_of_style(style)),
                     timing,
                 };
-                (kind, look_of_style(a, style))
+                (kind, look_of_style(&seg.leaf, a, style))
             }
             DeclaredKind::BorderFill { path, border, fill } => {
                 let mut a = Vec::new();
                 bez_paths(&path.subpaths, &mut self.pool, &mut a);
                 let kind = SegmentKind::BorderFill {
                     outline: self.outlines.add(&a),
-                    paint: [style_paint(border), style_paint(fill)],
+                    paint: [stored(paint_of_style(border)), stored(paint_of_style(fill))],
                     timing,
                 };
-                (kind, look_of_style(a, border))
+                (kind, look_of_style(&seg.leaf, a, border))
             }
             DeclaredKind::Along { path, style, route, centre } => {
                 let (mut a, mut r) = (Vec::new(), Vec::new());
@@ -797,16 +765,13 @@ impl Recording {
                     outline: self.outlines.add(&a),
                     route: self.outlines.add(&r),
                     centre: px(*centre).map(|x| x as f32),
-                    paint: style_paint(style),
+                    paint: stored(paint_of_style(style)),
                     timing,
                 };
                 self.give_paths(r);
-                (kind, look_of_style(a, style))
+                (kind, look_of_style(&seg.leaf, a, style))
             }
-        };
-        look.image = seg.leaf.image_file();
-        look.letter = seg.leaf.letter();
-        (kind, look)
+        }
     }
 
     /// Gives the vectors of `paths` back to the pool of looks.

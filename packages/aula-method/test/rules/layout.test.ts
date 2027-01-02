@@ -17,16 +17,16 @@ const theme: m.ThemePart = {
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", noticeColor: "#888888" },
 };
 
-/** The findings of `aula check` on a chapter of one move that runs `move`, with the theme part
- * `picture` and the `rules`: `severity code: message`. */
-async function findings(
+/** The diagnostics of `aula check` on a chapter of one move that runs `move`, with the theme part
+ * `picture` and the `rules`. */
+async function diagnosticsOf(
   move: (s: m.Scene) => void,
   options: {
     picture?: m.ThemePart["picture"] | null | undefined;
     rules?: m.ThemePart["rules"] | null | undefined;
     ambientMotion?: "off" | "breathe" | "drift" | null | undefined;
   },
-): Promise<string[]> {
+): Promise<ReturnType<typeof checkChapter>["diagnostics"]> {
   const chapter = AulaChapter({
     id: "layout",
     heading: say`Layout`,
@@ -39,10 +39,12 @@ async function findings(
     theme: { ...theme, rules: options.rules ?? rules, picture: { ...theme.picture, ...options.picture } },
     chapters: [chapter],
   });
-  return checkChapter(project, 1, {})
-    .diagnostics.filter((d) => d.code !== "slide-empty")
-    .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
+  return checkChapter(project, 1, {}).diagnostics.filter((d) => d.code !== "slide-empty");
 }
+
+/** The findings of `diagnosticsOf`: `severity code: message`. */
+const findings = async (...args: Parameters<typeof diagnosticsOf>): Promise<string[]> =>
+  (await diagnosticsOf(...args)).map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
 
 /** The findings of one play that fades `objects` in. */
 const shown = async (
@@ -187,6 +189,23 @@ test("the contrast of a text on its backdrop", async () => {
   // A box with no fill does not change the backdrop.
   expect(await shown(() => [m.Rectangle({ width: 4, height: 2 }), dark()])).toEqual([
     'warning layout-contrast: low contrast: "dark" has 1.0:1 on its background',
+  ]);
+});
+
+test("the hint of a low contrast has the minimum of the rule", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const contrast = { ...rules["layout-contrast"], options: { minContrast: 7, seenOpacity: 0.2 } };
+  const found = await diagnosticsOf(
+    (s) => {
+      s.play(m.FadeIn(m.Text("grey", { fontSize: 28, color: "#7A7A7A" })));
+    },
+    { rules: { "layout-contrast": contrast } },
+  );
+  expect(found.map((d) => [d.message, d.hint])).toEqual([
+    [
+      'low contrast: "grey" has 4.9:1 on its background',
+      "use a colour with a contrast of 7:1 or more on its background; to dim a text, change its colour to a grey, not its opacity",
+    ],
   ]);
 });
 

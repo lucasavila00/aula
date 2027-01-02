@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use crate::color::{Color, WHITE};
 use crate::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_STROKE_WIDTH, MED_SMALL_BUFF};
-use crate::geometry::{P, Vec2Ext, arc_geometry, js_number, line_intersection, sign};
+use crate::geometry::{P, Vec2Ext, arc_geometry, is_closed, js_number, line_intersection, sign};
 use crate::limits::{Breach, Count, curve_count};
 use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, path_length, straight};
@@ -726,7 +726,7 @@ fn vertex_groups(m: &Mob) -> Vec<Vec<P>> {
     for c in ps.as_chunks::<4>().0 {
         group.push(c[0]);
         let first = group[0];
-        if c[3].sub(first).norm() <= 1e-6 {
+        if is_closed(&[first, c[3]]) {
             groups.push(std::mem::take(&mut group));
         }
     }
@@ -1080,7 +1080,10 @@ pub fn star(
         Some(r) => r,
         None => {
             if density <= 0.0 || density >= n as f64 / 2.0 {
-                return Err(format!("density {density} does not fit {n} points"));
+                return Err(format!(
+                    "density {density} does not fit {} points",
+                    aula_diagnostic::count(n)
+                ));
             }
             let outer_angle = TAU * density / n as f64;
             let inverse_x =

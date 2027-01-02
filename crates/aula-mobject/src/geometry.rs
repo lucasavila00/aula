@@ -4,6 +4,7 @@ use std::f64::consts::{PI, TAU};
 
 use crate::limits::Count;
 use crate::mobject::Mob;
+use aula_diagnostic::count;
 
 /// A point or vector in frame units.
 pub type P = [f64; 2];
@@ -227,12 +228,22 @@ pub fn inverse_interpolate_point(start: P, end: P, value: P) -> P {
     [(value[0] - start[0]) / (end[0] - start[0]), (value[1] - start[1]) / (end[1] - start[1])]
 }
 
-/// True when the last point is the first point, within Manim's tolerance.
+/// The distance at which two points are the same point, when the author gives no other one (Manim
+/// `tolerance_for_point_equality`).
+pub(crate) const POINT_TOLERANCE: f64 = 1e-6;
+
+/// Whether `p0` is the same point as `p1`, within `tolerance` and a part of the coordinate (Manim
+/// `consider_points_equals`).
+pub fn points_equal(p0: P, p1: P, tolerance: f64) -> bool {
+    (0..2).all(|k| (p0[k] - p1[k]).abs() <= tolerance + 1e-5 * p1[k].abs())
+}
+
+/// True when the first point is the last point ([`points_equal`]).
 pub fn is_closed(points: &[P]) -> bool {
     let (Some(start), Some(end)) = (points.first(), points.last()) else {
         return false;
     };
-    (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-8 + 1e-5 * start[i].abs())
+    points_equal(*start, *end, POINT_TOLERANCE)
 }
 
 /// `p` turned by `angle` around `center`.
@@ -255,10 +266,10 @@ pub fn find_intersection(
     if [v0s, p1s, v1s].iter().any(|list| list.len() != p0s.len()) {
         return Err(format!(
             "the lists have {}, {}, {} and {} items: give four lists of the same length",
-            p0s.len(),
-            v0s.len(),
-            p1s.len(),
-            v1s.len()
+            count(p0s.len()),
+            count(v0s.len()),
+            count(p1s.len()),
+            count(v1s.len())
         ));
     }
     Ok((0..p0s.len())

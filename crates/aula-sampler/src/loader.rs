@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use aula_diagnostic::count;
 use aula_sound::opus::SECOND;
 
 /// The seconds of the video after the position that the player loads.
@@ -177,7 +178,7 @@ impl Loader {
         let work = &mut self.work[at];
         while !bytes.is_empty() {
             if work.next == work.after {
-                return Err(format!("the answer has {} bytes too many", bytes.len()));
+                return Err(format!("the answer has {} bytes too many", count(bytes.len())));
             }
             let Part { first, after, .. } = self.parts[work.next];
             let left = (after - first) as usize - work.bytes.len();

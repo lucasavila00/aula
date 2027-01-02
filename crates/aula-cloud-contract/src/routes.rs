@@ -7,13 +7,14 @@
 //! cannot have an address that is the first part of one of them ([`is_reserved`]).
 
 use aula_cloud_rules::Right;
+use aula_diagnostic::{KILOBYTE, MEGABYTE};
 
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
 use aula_inertia::{RouteKind, UNLIMITED};
 
-const KB: usize = 1000;
-const MB: usize = 1_000_000;
+const KB: usize = KILOBYTE as usize;
+const MB: usize = MEGABYTE as usize;
 
 aula_inertia::routes! {
     scope who: Anyone, cache: Nobody {
