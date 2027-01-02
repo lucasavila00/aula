@@ -1354,7 +1354,7 @@ fn morph(
     if u >= 1.0 {
         return of_pool(ib, at_b);
     }
-    if ia == ib {
+    if ia == ib && arc == 0.0 {
         return of_pool(ia, moved_on(at_a, at_b));
     }
     let (wa, wb) = (scene.outline(ia), scene.outline(ib));
