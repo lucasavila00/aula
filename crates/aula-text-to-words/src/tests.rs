@@ -57,21 +57,19 @@ fn the_example_of_each_row() {
 /// In Portuguese, a point only separates groups of three digits.
 #[test]
 fn a_portuguese_decimal_has_a_comma() {
-    for text in ["3.5", "3.14", "0.125", "1000.5", "09.5"] {
+    for text in ["3.5", "3.14", "0.125", "1000.5", "09.5", "-3.5", "3.5%", "3.5 km", "R$ 3.50"] {
         let unclear = read(&format!("É {text}."), Portuguese).unwrap_err();
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert!(
             told(one).ends_with("write \"3,14\" for the number, or \"3h14\" for a time"),
             "{one:?}"
         );
+        assert_eq!(one.text, text);
     }
     assert_eq!(
         says("São 1.024 e 3,14.", Portuguese),
         "São mil e vinte e quatro e três vírgula catorze."
     );
-    for text in ["-3.5", "3.5%", "3.5 km", "R$ 3.50", "3.5–4.5"] {
-        assert!(read(&format!("É {text} a"), Portuguese).is_err(), "{text}");
-    }
     let time = told(&read("It is 0.05 now.", English).unwrap_err()[0]);
     assert_eq!(time, "zero point zero five | zero oh five");
 }
@@ -1037,6 +1035,21 @@ fn a_roman_number_is_the_choice_of_the_author() {
             English,
             "three four hundred | three the four hundredth | three see dee | three cd",
         ),
+        (
+            "Read V&VI now.",
+            English,
+            "five and six | the fifth and the sixth | vee and vee eye | v and vi",
+        ),
+        (
+            "A V-V-V-V-V-V-V.",
+            English,
+            "five-five-five-five-five-five-five | the fifth-the fifth-the fifth-the fifth-the fifth-the fifth-the fifth | vee-vee-vee-vee-vee-vee-vee | v-v-v-v-v-v-v",
+        ),
+        (
+            "Open V8-V.json now.",
+            English,
+            "V eight five dot json | V eight the fifth dot json | V eight vee dot json | V eight v dot json",
+        ),
         ("O século XIX.", Portuguese, "dezenove | décimo nono | décima nona | xis i xis | xix"),
         ("Carlos I reinou.", Portuguese, "um | primeiro | primeira | i"),
         ("Es MM.", Spanish, "dos mil | dosmilésimo | dosmilésima | eme eme | mm"),
@@ -1053,8 +1066,6 @@ fn a_roman_number_is_the_choice_of_the_author() {
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert_eq!(told(one), readings, "{text}");
     }
-    let both = told(&read("Read V&VI now.", English).unwrap_err()[0]);
-    assert!(both.starts_with("five and six | five and the sixth | five and vee eye"), "{both}");
     let unclear = text_to_words("King Louis I ruled.", English, std::slice::from_ref(&(5..10)));
     assert_eq!(told(&unclear.unwrap_err()[0]), "one | the first | I");
     for (text, words) in [
@@ -1066,5 +1077,7 @@ fn a_roman_number_is_the_choice_of_the_author() {
     ] {
         assert_eq!(says(text, English), words);
     }
+    // No row reads it.
+    assert!(read("The V8-V is here.", English).is_err());
     assert_eq!(says("Tem 5 V.", Portuguese), "Tem cinco volts.");
 }

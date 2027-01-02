@@ -4,7 +4,7 @@
 "@beff/aula-method": patch
 ---
 
-A word in capital letters that is a correct Roman number is the error `say-unclear`, with a line for each reading that aula knows: the number, the ordinal, a year from 1000 in English, the letters, and the word as it is. The English `I` is this error only directly after a word with a capital letter, with no pause between them.
+A word in capital letters that is a correct Roman number is the error `say-unclear`, with a line for each reading that aula knows: the number, the ordinal, a year from 1000 in English, the letters, and the word as it is. Two Roman numbers of one form (`V&VI`) are of the same kind. The English `I` is this error only directly after a word with a capital letter, with no pause between them.
 
 Each `say-unclear` with readings now also says how to give another reading.
 

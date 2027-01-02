@@ -1,6 +1,5 @@
 //! The Roman numbers of a text: one step after the table, for the readings of each row.
 
-use std::iter::once;
 use std::ops::Range;
 
 use crate::Language::English;
@@ -38,42 +37,54 @@ fn is_after_capital(before: &str) -> bool {
     !before[words.len()..].contains(is_pause) && word.contains(char::is_uppercase)
 }
 
-/// The reading `words`, one time for each reading of its Roman numbers. `asks` says which of its runs ask.
-pub(crate) fn readings(words: &str, asks: &[bool], facts: &Facts) -> Vec<String> {
-    let mut all = vec![String::new()];
-    let mut end = 0;
-    for ((at, run), _) in runs(words).zip(asks).filter(|(_, asks)| **asks) {
-        let before = &words[end..at.start];
-        let of_run = of_run(run, facts);
-        let longer = |one: &String| {
-            of_run.iter().map(|run| format!("{one}{before}{run}")).collect::<Vec<_>>()
-        };
-        all = all.iter().flat_map(longer).collect();
-        end = at.end;
-    }
-    all.into_iter().map(|one| one + &words[end..]).collect()
+/// What a Roman number can be.
+#[derive(Clone, Copy)]
+enum Kind {
+    Number,
+    /// "twenty twenty".
+    Year,
+    Ordinal,
+    /// The feminine ordinal of Portuguese and Spanish.
+    Feminine,
+    /// The names of its letters.
+    Letters,
+    /// The word as it is, in small letters.
+    Word,
 }
 
-/// The number, the ordinal, the letters, and the word.
-fn of_run(run: &str, facts: &Facts) -> Vec<String> {
-    let language = facts.language;
-    if run == "I" && language == English {
-        return ["one", "the first", "I"].map(str::to_string).into();
-    }
-    let value = roman(run).unwrap_or_default();
-    let numbers = if language == English {
-        // "twenty twenty" is a year.
-        let year = (value >= 1000).then(|| english_pairs(value));
-        let ordinal = format!("the {}", english_ordinal(value));
-        once(cardinal(value, language, Itself)).chain(year).chain([ordinal]).collect()
-    } else {
-        vec![
-            cardinal(value, language, Itself),
-            ordinal(value, language, false),
-            ordinal(value, language, true),
-        ]
+/// The reading `words`, one time for each kind: all its Roman numbers are of the same kind. Two kinds can have the same words. `asks`
+/// says which of its runs ask.
+pub(crate) fn readings(words: &str, asks: &[bool], facts: &Facts) -> Vec<String> {
+    use Kind::{Feminine, Letters, Number, Ordinal, Word, Year};
+    let of_kind = |kind| {
+        let mut said = String::new();
+        let mut end = 0;
+        for ((at, run), _) in runs(words).zip(asks).filter(|(_, asks)| **asks) {
+            said += &words[end..at.start];
+            said += &of_run(run, kind, facts);
+            end = at.end;
+        }
+        said + &words[end..]
     };
+    [Number, Year, Ordinal, Feminine, Letters, Word].map(of_kind).into()
+}
+
+/// The words of `run` as a `kind`.
+fn of_run(run: &str, kind: Kind, facts: &Facts) -> String {
+    let language = facts.language;
+    let value = roman(run).unwrap_or_default();
     let name = |letter| facts.letters.iter().find(|(one, _)| *one == letter).map(|(_, name)| *name);
-    let letters = run.chars().filter_map(name).collect::<Vec<_>>().join(" ");
-    numbers.into_iter().chain([letters, run.to_lowercase()]).collect()
+    match kind {
+        Kind::Year if language == English && value >= 1000 => english_pairs(value),
+        Kind::Number | Kind::Year => cardinal(value, language, Itself),
+        Kind::Ordinal | Kind::Feminine if language == English => {
+            format!("the {}", english_ordinal(value))
+        }
+        Kind::Ordinal => ordinal(value, language, false),
+        Kind::Feminine => ordinal(value, language, true),
+        // The word "I".
+        Kind::Letters | Kind::Word if run == "I" && language == English => run.to_string(),
+        Kind::Letters => run.chars().filter_map(name).collect::<Vec<_>>().join(" "),
+        Kind::Word => run.to_lowercase(),
+    }
 }

@@ -299,6 +299,15 @@ impl Number {
         {
             return unclear::GROUPS.refuse();
         }
+        // `3.5`.
+        let mut groups = whole.split('.');
+        let first = groups.next().unwrap_or_default();
+        if facts.language == Portuguese
+            && points > 0
+            && (first.len() > 3 || first.starts_with('0') || groups.any(|one| one.len() != 3))
+        {
+            return unclear::POINT.refuse();
+        }
         let digits: String = whole.chars().filter(char::is_ascii_digit).collect();
         if digits.len() > 15 {
             return unclear::TOO_LARGE.refuse();

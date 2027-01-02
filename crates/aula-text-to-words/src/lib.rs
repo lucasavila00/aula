@@ -141,7 +141,6 @@
 //! | `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 //! | `50000` | all | a number of five digits or more with no groups is a number or a code |
-//! | `3.14` | pt | in Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits |
 //! | `10 000` | en pt | a space can be inside one number or between two |
 //! | `No 5` | en | it is the word "no" or "number" |
 //! | `2020 $20` | all | the sign can belong to each of the two numbers |
@@ -157,7 +156,7 @@
 //! | `$P_t$` | all | `$` is not in a price that aula reads |
 //! | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 //!
-//! There are eleven more cases:
+//! There are twelve more cases:
 //!
 //! - A final mark (`.`, `!`, `?`, `…`) with more text after it: `It ends. Then it starts.`, `a 43 min. a pé`, `J. Smith`. A short
 //!   word that is also a word or a letter is that word at the end of the text: `He said no.`, `vitamin B.`
@@ -167,6 +166,8 @@
 //! - `404` in Portuguese and Spanish: a quantity, or digit by digit.
 //! - An English unit or currency: `16 GB` is "sixteen gigabytes", or "sixteen gigabyte" as in "a 16 GB stick". A unit with no number
 //!   is singular or plural too: `the kg`.
+//! - A Portuguese number with a point that does not separate groups of three digits: `3.5`, `R$ 3.50`. The comma is the mark of a
+//!   decimal.
 //! - A round number of millions in Portuguese and Spanish: "quatro milhões" or "quatro milhões de".
 //! - The Spanish `1.º` and `3.º`: "primer" or "primero".
 //! - A whole number and a fraction in Portuguese and Spanish: `2½`.

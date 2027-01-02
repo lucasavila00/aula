@@ -220,7 +220,6 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
-    refused(r"[0-9]+\.[0-9]+", &[Portuguese], POINT, "3.14"),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
