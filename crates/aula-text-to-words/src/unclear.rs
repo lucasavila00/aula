@@ -140,8 +140,8 @@ refusals! {
         [r#"write the full word, for example "November 5th""#, r#"write the full word, for example "5 de novembro""#, r#"write the full word, for example "5 de noviembre""#];
     FACTORIAL: "`!` is a factorial or a loud end",
         [r#"write "five factorial", or a full stop"#, r#"write "fatorial de cinco", or a full stop"#, r#"write "factorial de cinco", or a full stop"#];
-    INCHES: "the mark after the number is inches, minutes or a quotation mark",
-        [r#"write the word, for example "twelve inches", or "twelve" at the end of a quotation"#, r#"write the word, for example "doze polegadas", or "doze" at the end of a quotation"#, r#"write the word, for example "doce pulgadas", or "doce" at the end of a quotation"#];
+    INCHES: "the mark after the number is inches or feet, minutes or seconds, or a quotation mark",
+        [r#"write the word, for example "twelve inches", "five feet" or "five minutes", or "twelve" at the end of a quotation"#, r#"write the word, for example "doze polegadas", "cinco pés" or "cinco minutos", or "doze" at the end of a quotation"#, r#"write the word, for example "doce pulgadas", "cinco pies" or "cinco minutos", or "doce" at the end of a quotation"#];
     EN_DASH: "an en dash between words is \"to\", \"and\" or \"against\"",
         [r#"write the word, for example "Monday to Friday""#, r#"write the word, for example "de segunda a sexta""#, r#"write the word, for example "de lunes a viernes""#];
     IMPOSSIBLE: "this date or time does not exist",
@@ -226,6 +226,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),
+    refused(r"{N}(?:[′″]|['’′]{N}″?)", ALL, INCHES, "5'10"),
     refused(r"{W}(?:–{W})+", ALL, EN_DASH, "Monday–Friday"),
     refused(r"--?|–|{N} (?:--?|–) {N}", ALL, DASH, "10 – 20"),
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),

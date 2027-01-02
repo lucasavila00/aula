@@ -151,6 +151,7 @@
 //! | `€20 euro` | all | the money is written twice, as a sign and as a word |
 //! | `$ 20` | pt es | `$` is the sign of more than one currency |
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
+//! | `5'10` | all | the mark after the number is inches or feet, minutes or seconds, or a quotation mark |
 //! | `Monday–Friday` | all | an en dash between words is "to", "and" or "against" |
 //! | `10 – 20` | all | a hyphen or an en dash between spaces is a pause, a range or a minus |
 //! | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
