@@ -669,9 +669,6 @@ fn mixed_quantity(found: &Found<'_>) -> Readings {
     if facts.language != English || found.part("n").is_empty() {
         return unclear::HALF_UNIT.refuse();
     }
-    if units::is_letter_or_word(symbol, English) {
-        return unclear::UNIT_LETTER.refuse();
-    }
     let words = facts.sign_before(found.part("sign")) + &mixed(found)?;
     let mut all = if is_unit {
         one_or_many(|one| Some(format!("{words} {}", quantity_unit(symbol, one, facts)?.0)))?
@@ -821,9 +818,6 @@ fn quantity(found: &Found<'_>) -> Readings {
     let first = found.part("first");
     if !first.is_empty() && first != symbol {
         return Err(OtherForm);
-    }
-    if units::is_letter_or_word(symbol, facts.language) {
-        return unclear::UNIT_LETTER.refuse();
     }
     // `5m` and `1990s`.
     if symbol.chars().count() == 1 && !spaced && !"hg%‰°Lº".contains(symbol) {

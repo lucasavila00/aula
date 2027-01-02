@@ -124,10 +124,6 @@ refusals! {
         [r#"write a time as "9:30 am" or "nine thirty", and another meaning in words, for example "three to two""#,
          r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
          r#"write a time as "9h30", "9:30 am" or "nueve y media", and another meaning in words, for example "tres a dos""#];
-    UNIT_LETTER: "it is a unit, or a letter or a word",
-        [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bytes""#,
-         r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bytes""#,
-         r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bytes""#];
     DOLLAR: "`$` is the sign of more than one currency",
         ["", r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
     DOLLAR_SIGN: "`$` is not in a price that aula reads",

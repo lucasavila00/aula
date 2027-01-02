@@ -230,11 +230,6 @@ pub(crate) fn is_also_itself(symbol: &str, language: Language) -> bool {
     is_letter || UNITS.iter().any(|row| row.symbol == symbol && row.word_of == Some(language))
 }
 
-/// A unit that is also a letter, or the short form of a scale: `5 A`, `16 K`. In Spanish, "ha" is also a verb: "2020 ha".
-pub(crate) fn is_letter_or_word(symbol: &str, language: Language) -> bool {
-    matches!(symbol, "A" | "B" | "K" | "T") || symbol == "ha" && language == Language::Spanish
-}
-
 /// A unit that has one meaning with no number before it.
 pub(crate) const ALONE: [&str; 22] = [
     "kg", "km", "cm", "mm", "mg", "mL", "ml", "kWh", "kW", "kHz", "MHz", "GHz", "Hz", "dB", "kcal",

@@ -108,12 +108,7 @@ fn each_value_of_each_row() {
     for language in LANGUAGES {
         let facts = Facts::of(language);
         for symbol in units::symbols(language) {
-            let text = format!("3 {symbol}");
-            if units::is_letter_or_word(&symbol, language) {
-                assert!(read(&text, language).is_err(), "{text}");
-            } else {
-                known(&text, language);
-            }
+            known(&format!("3 {symbol}"), language);
         }
         let mut texts = vec![];
         for money in facts.money {
@@ -682,6 +677,14 @@ fn a_sign_of_one_letter_is_also_the_letter() {
         ("Tem 200 k.", Portuguese, "duzentos mil | duzentas mil | duzentos k"),
         ("Tem ~1 k.", Portuguese, "cerca de mil | cerca de um k"),
         ("Dura 3 h.", Spanish, "tres horas | tres h"),
+        ("A turma 5 A venceu.", Portuguese, "cinco amperes | cinco A"),
+        (
+            "It has 16 K.",
+            English,
+            "sixteen kelvin | sixteen kelvins | sixteen thousand | sixteen K",
+        ),
+        // A sign that is also a word of the language.
+        ("En 2020 ha llovido.", Spanish, "dos mil veinte hectáreas | dos mil veinte ha"),
     ] {
         assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
     }
