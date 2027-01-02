@@ -14,6 +14,7 @@ import {
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 import { estimateNarration, pageEngine } from "aula-engine/test";
 
 import type {
@@ -293,6 +294,7 @@ function setup(real?: Parts | null | undefined) {
   };
   const capabilities = Capabilities.create<
     | AudioCapability
+    | ClockCapability
     | DocumentCapability
     | FilesCapability
     | PageAssetsCapability
@@ -301,6 +303,7 @@ function setup(real?: Parts | null | undefined) {
     | ThreadCapability
   >({
     runStorage: memoryStorage(),
+    clock: { now: unused, wall: unused, after: () => ({ [Symbol.dispose]: () => undefined }) },
     document: emptyDocument(),
     files: {
       files: () => FILES,

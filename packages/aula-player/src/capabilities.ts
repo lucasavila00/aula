@@ -10,7 +10,7 @@ import type { FileStore, SoundOutput } from "@beff/aula-voice/prepared";
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Assets, Listing, RunStorageCapability } from "aula-engine";
 import type { Either } from "aula-contract/either";
-import type { HttpCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { Crash } from "aula-ui/crash";
 import type { Card, FullVideo, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -122,6 +122,7 @@ export type PageCapability = Capability<"page", PageLike>;
  * I/O. Every other value of the page is a function of it. */
 export type PageIo =
   | AudioCapability
+  | ClockCapability
   | DocumentCapability
   | FilesCapability
   | HttpCapability

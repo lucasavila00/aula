@@ -3,7 +3,7 @@
 //
 // An error in the worker stops the app: the page gets its crash. So a call has no failure.
 
-import { type Crash, workerCrash } from "aula-ui/crash";
+import { type After, type Crash, startLimit, workerCrash } from "aula-ui/crash";
 
 import { transferables } from "./transfer.ts";
 
@@ -47,10 +47,12 @@ export interface PageWorker {
   terminate(): void;
 }
 
-/** The calls to `worker`, whose script is at the URL `script`. `crashed` gets the first error of the worker. */
+/** The calls to `worker`, whose script is at the URL `script`. `crashed` gets the first error of the worker:
+ * also when its code does not run in time, by the clock of `after`. */
 export function workerCalls<F extends Functions>(
   worker: PageWorker,
   script: string,
+  after: After,
   crashed: (crash: Crash) => void,
 ): WorkerCalls<F> {
   /** The messages before the worker listens: null when it does. */
@@ -62,15 +64,21 @@ export function workerCalls<F extends Functions>(
     if (early == null) worker.postMessage(message, transferables(message));
     else early.push(message);
   };
+  const stop = (): void => {
+    ended = true;
+    limit[Symbol.dispose]();
+    worker.terminate();
+  };
   const end = (crash: Crash): void => {
     if (ended) return;
-    ended = true;
-    worker.terminate();
+    stop();
     crashed(crash);
   };
+  const limit = startLimit(after, script, end);
   worker.addEventListener("message", ({ data }) => {
     switch (data.kind) {
       case "ready": {
+        limit[Symbol.dispose]();
         const messages = early ?? [];
         early = null;
         messages.forEach(post);
@@ -101,9 +109,6 @@ export function workerCalls<F extends Functions>(
     module: (module) => {
       post({ kind: "module", module });
     },
-    stop: () => {
-      ended = true;
-      worker.terminate();
-    },
+    stop,
   };
 }

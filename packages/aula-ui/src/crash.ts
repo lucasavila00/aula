@@ -128,3 +128,18 @@ export function workerCrash(event: ErrorEvent, script: string, loaded: boolean):
       : new ForeignError(message, placeStack(event.filename, event.lineno, event.colno));
   return crashOf(loaded ? (error ?? message) : new FileError(script, error), null);
 }
+
+/** Calls `then` after `seconds`, unless it is disposed first: `after` of the clock of a page. */
+export type After = (seconds: number, then: () => void) => Disposable;
+
+/** The time that a worker has to start: a request for its code that gets no answer gives no event. */
+const START_SECONDS = 30;
+
+/** Calls `late` with the crash of a worker that did not start in time. `script` is the URL of the worker. Dispose it when
+ * the code of the worker runs, and when the worker stops. */
+export function startLimit(after: After, script: string, late: (crash: Crash) => void): Disposable {
+  return after(START_SECONDS, () => {
+    const message = `${script} did not start in ${String(START_SECONDS)} seconds. Reload the page.`;
+    late({ message, place: null, stack: [] });
+  });
+}

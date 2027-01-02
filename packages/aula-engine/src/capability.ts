@@ -9,7 +9,7 @@ import type { Capability } from "@beff/diy";
 export interface Clock {
   now(): number;
   wall(): number;
-  after(seconds: number, then: () => void): Disposable;
+  readonly after: (seconds: number, then: () => void) => Disposable;
 }
 export type ClockCapability = Capability<"clock", Clock>;
 

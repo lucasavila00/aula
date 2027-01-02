@@ -70,6 +70,7 @@ async function fakeVoice(broken: Error | null | undefined) {
       output,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test reads only the length
       buffer: (samples) => ({ length: samples.length }) as AudioBuffer,
+      after: () => ({ [Symbol.dispose]: () => undefined }),
       wait: flush,
     },
     { language: "en" },

@@ -38,13 +38,15 @@
 // const { port1, port2 } = new MessageChannel();
 // const voice = voiceAt(port2);
 // const store = { caches, subtle: crypto.subtle };
-// await openVoice({
+// const { opened, stop } = openVoice({
 //   worker: new Worker(voiceWorkerUrl, { type: "module" }),
 //   script: voiceWorkerUrl,
+//   after, // `after(seconds, then)`: a timer of the page, as a `Disposable`
 //   weights: keptFile(store, { url, sha256 }, keptResponse(store, url, fetch)),
 //   port: port1,
 //   failed: showError,
 // });
+// await opened;
 // const samples = await voice.speak(sentence); // 48,000 samples a second
 //
 // // In a click. `pack` is of the page: it gives the samples as FLAC in MP4 (crates/aula-sound/src/flac.rs).
