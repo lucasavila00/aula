@@ -216,7 +216,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"{N}-(?:{N}|0[0-9]+)(?:-[0-9]+)*", ALL, HYPHEN, "10-20"),
     refused(r"[1-9]/[1-9][0-9]?", ALL, FRACTION, "1/3"),
     refused(r"[{A}0-9.,ªº%°'’-]+(?:/[{A}0-9.,'’-]+)*/[{A}0-9.,'’-]*[{A}0-9²³]", ALL, SLASH, "24/7"),
-    refused(r"[<>≤≥≈~±+−-]?{N}(?:[-–]{N})?[{A}Ωµμ]+", ALL, TOUCHING, "5m"),
+    refused(r"[{BEFORE}]?{N}(?:[-–]{N})?[{A}Ωµμ]+", ALL, TOUCHING, "5m"),
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),

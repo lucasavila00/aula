@@ -56,7 +56,7 @@ pub(crate) struct Money {
 /// The signs of mathematics. Between two words, each one is refused.
 pub(crate) const SIGNS: [char; 13] =
     ['=', '≠', '<', '>', '≤', '≥', '≈', '+', '−', '×', '÷', '±', '·'];
-/// The signs before a number.
+/// The signs before a number, a price or a quantity. The hyphen is the last: in a pattern it is then no range.
 pub(crate) const SIGNS_BEFORE: [char; 10] = ['<', '≤', '>', '≥', '≈', '~', '±', '+', '−', '-'];
 
 /// The Greek letters, in the order of [`Language`]. `Ω` is not here: it is also the ohm.

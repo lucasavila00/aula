@@ -4,6 +4,7 @@
 //! that is not in the list are [`Class::Other`].
 
 use aula_contract::NarrationLanguage;
+use aula_text_to_words::{CLAUSE, without_closing};
 
 /// The group of a word for a line break.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,14 +38,10 @@ pub(crate) struct Grammar {
 }
 
 impl Grammar {
-    /// True when a line does not end after the word while another break fits. With a mark after it
-    /// (`mark`: a comma or a dash, for example), only a link holds the next word.
-    pub(crate) fn holds(self, mark: bool) -> bool {
-        match self.last {
-            Class::Link => true,
-            Class::Verb | Class::Other => false,
-            _ => !mark,
-        }
+    /// True when a line does not end after the word while another break fits, and no mark or end of a sentence is after
+    /// it.
+    pub(crate) fn holds(self) -> bool {
+        !matches!(self.last, Class::Verb | Class::Other)
     }
 
     /// True when a verb, or the negation of a verb, starts at the word.
@@ -56,6 +53,74 @@ impl Grammar {
     pub(crate) fn starts_link(self) -> bool {
         self.first == Class::Link
     }
+}
+
+/// How good the end of a line is between two words: 1 is the best. A saved caption has this number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Rank(i32);
+
+impl Rank {
+    /// After a comma, a semicolon, a colon, a dash, or the end of a sentence.
+    pub(crate) const MARK: Self = Self(1);
+    /// Before a verb or its negation.
+    const VERB: Self = Self(2);
+    /// Before a link.
+    const LINK: Self = Self(3);
+    /// Any other place.
+    pub(crate) const OTHER: Self = Self(4);
+}
+
+/// The end of a line between two words. The smallest is the best.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Break {
+    /// True when the two words stay on one line while another break fits.
+    pub(crate) held: bool,
+    pub(crate) rank: Rank,
+}
+
+impl Break {
+    /// The break after the word `i` of `words`, which are a text in `language` with the first word of each sentence in
+    /// `starts`.
+    ///
+    /// The two words stay together when no mark or end of a sentence is between them, and the first one holds the next
+    /// ([`Grammar::holds`]), or each one has a capital letter and the first one does not start a sentence.
+    pub(crate) fn after(
+        words: &[&str],
+        i: usize,
+        starts: &[usize],
+        language: NarrationLanguage,
+    ) -> Self {
+        let word = without_closing(words[i]);
+        let mark = word == "-"
+            || word.ends_with(|c| CLAUSE.contains(c) || "—–".contains(c))
+            || starts.contains(&(i + 1));
+        let next = words.get(i + 1);
+        let names =
+            !starts.contains(&i) && is_capital(word) && next.is_some_and(|next| is_capital(next));
+        let after = next.map(|next| grammar(language, next));
+        let rank = match after {
+            _ if mark => Rank::MARK,
+            Some(next) if next.starts_verb() => Rank::VERB,
+            Some(next) if next.starts_link() => Rank::LINK,
+            _ => Rank::OTHER,
+        };
+        Self { held: !mark && (names || grammar(language, word).holds()), rank }
+    }
+
+    /// The break as the number of a saved caption: the number of its rank, below zero when the two words stay together.
+    pub(crate) fn number(self) -> i32 {
+        if self.held { -self.rank.0 } else { self.rank.0 }
+    }
+
+    /// The break of the number `number` ([`Break::number`]).
+    pub(crate) fn of_number(number: i32) -> Self {
+        Self { held: number < 0, rank: Rank(number.abs()) }
+    }
+}
+
+/// True when the first letter or digit of `word` is a capital letter.
+fn is_capital(word: &str) -> bool {
+    word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase)
 }
 
 /// The words of a language: each group has its words in lower case.

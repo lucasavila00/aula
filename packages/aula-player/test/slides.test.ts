@@ -17,9 +17,15 @@ const tested = await pageEngine();
 /** What the texts of the slides take from a video with the default theme. */
 const plain = { theme: m.theme, language: "en", place: { id: "aula.json", line: 1, col: 1 } } as const;
 
+/** The paragraph `text` of one sentence, as the engine takes it. */
+const slide = (text: string) => ({ text, sentences: new Uint32Array(1) });
+
 /** The one size and the lines of each paragraph of a video of `paragraphs`, from the engine. */
 function slideLayout(paragraphs: string[]) {
-  return getEngine(tested).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+  return getEngine(tested).engine.slideLayout(paragraphs.map(slide), plain.language, {
+    role: "body",
+    slant: "upright",
+  });
 }
 
 /** The points of the outline at word `at` of `words`/`floats`. */
@@ -73,7 +79,13 @@ function fillBounds(frame: FrameCommands) {
 
 /** The fills of the text of each slide of a video with the one chapter `paragraphs`, with their bounds. */
 async function slideFills(paragraphs: readonly string[]) {
-  const [scene] = slideTextScenes(tested, plain, [paragraphs], 1, stackHost(tested));
+  const [scene] = slideTextScenes(
+    tested,
+    plain,
+    [paragraphs.map((text) => ({ text, sentences: [0] }))],
+    1,
+    stackHost(tested),
+  );
   if (scene == null) throw new Error("the chapter has no scene of texts");
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);

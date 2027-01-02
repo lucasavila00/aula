@@ -192,7 +192,7 @@ test("a still of a video with a notice paints the notice, in its colour, with th
 
 /** The scene of the text of the one slide of a video with the paragraph `text`. */
 function textScene(text: string): SceneFile {
-  const [scene] = slideTextScenes(tested, plain, [[text]], 0.1, stackHost(tested));
+  const [scene] = slideTextScenes(tested, plain, [[{ text, sentences: [0] }]], 0.1, stackHost(tested));
   if (scene == null) throw new Error("the chapter has no scene of texts");
   return scene;
 }

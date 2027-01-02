@@ -4,13 +4,14 @@
 //! text, not larger text.
 
 use aula_caption::WordWidths;
+use aula_contract::NarrationLanguage;
 use aula_mobject::FRAME_HEIGHT;
 use aula_mobject::color::BLACK;
 use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled};
 use aula_scene::sample::SLIDE_BAND_SHARE;
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::{self, SlideText};
+use crate::bindings::exports::aula::engine::engine::{self, SlideParagraph, SlideText};
 
 /// The largest size of a slide's text.
 const MAX_SIZE: f64 = 28.0;
@@ -30,22 +31,31 @@ fn text_height() -> f64 {
 
 /// The size and the lines of the paragraph slides (`slide-layout`).
 pub(crate) fn slide_layout(
-    paragraphs: Vec<String>,
+    paragraphs: Vec<SlideParagraph>,
+    language: NarrationLanguage,
     face: engine::FaceStyle,
 ) -> Result<SlideText, Diagnostic> {
     let face = crate::mobject::face_style("slide", face)?;
-    layout(&paragraphs, &face)
+    layout(&paragraphs, language, &face)
         .map_err(|e| crate::convert::err_code(format!("slide: {e}"), Some(&e.hint()), e.code()))
 }
 
 /// The largest whole size, from [`MAX_SIZE`] down, at which the tallest paragraph, its lines
 /// broken to [`TEXT_WIDTH`] at that size, fits [`text_height`]; then scaled once so that the
 /// widest (a word wider than a line) and the tallest fit. The box is measured as the text is
-/// drawn: the lines of a paragraph as one text of `face`.
-fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontError> {
-    let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_timing::words(p)).collect();
+/// drawn: the lines of a paragraph as one text of `face`. `language` is the language of the paragraphs.
+fn layout(
+    paragraphs: &[SlideParagraph],
+    language: NarrationLanguage,
+    face: &FaceStyle,
+) -> Result<SlideText, FontError> {
+    let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_timing::words(&p.text)).collect();
     let chosen = face.choose()?;
-    let widths: Vec<WordWidths> = words.iter().map(|w| WordWidths::of(w, chosen)).collect();
+    let widths = |(words, paragraph): (&Vec<&str>, &SlideParagraph)| {
+        let starts: Vec<usize> = paragraph.sentences.iter().map(|&word| word as usize).collect();
+        WordWidths::of(words, &starts, language, chosen)
+    };
+    let widths: Vec<WordWidths> = words.iter().zip(paragraphs).map(widths).collect();
     let style = TextStyle::of(face.clone());
     let height = text_height();
     let mut size = MAX_SIZE;
@@ -84,8 +94,9 @@ mod tests {
     }
 
     fn laid(paragraphs: &[&str]) -> SlideText {
-        let paragraphs: Vec<String> = paragraphs.iter().map(|p| p.to_string()).collect();
-        layout(&paragraphs, &body()).unwrap()
+        let paragraph = |p: &&str| SlideParagraph { text: p.to_string(), sentences: vec![0] };
+        let paragraphs: Vec<SlideParagraph> = paragraphs.iter().map(paragraph).collect();
+        layout(&paragraphs, NarrationLanguage::En, &body()).unwrap()
     }
 
     /// Every line of `slide` fits the width at its size, as it is drawn.
@@ -106,6 +117,18 @@ mod tests {
         let slide = laid(&["A red dot appears."]);
         assert_eq!(slide.size, MAX_SIZE);
         assert_eq!(slide.lines, vec![vec!["A red dot appears.".to_string()]]);
+    }
+
+    #[test]
+    fn a_line_ends_at_the_end_of_a_sentence() {
+        let (one, two) = (
+            "One painter draws the small pictures that the agent looks at.",
+            "It draws many of them at the same time.",
+        );
+        let sentences = vec![0, one.split(' ').count() as u32];
+        let paragraph = SlideParagraph { text: format!("{one} {two}"), sentences };
+        let slide = layout(&[paragraph], NarrationLanguage::En, &body()).unwrap();
+        assert_eq!(slide.lines, [[one, two]]);
     }
 
     #[test]
