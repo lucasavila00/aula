@@ -505,6 +505,8 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
     ["#FF0000", 2],
     ["#FF0000", 5],
   ]);
+  const labels = { a: m.Square({ sideLength: 0.5 }) };
+  expect(m.Graph(names, [], { labels }).get("a").width).toBeCloseTo(m.LabeledDot(labels.a).width);
   const squares = m.Graph(names, [], { vertexType: () => m.Square(), vertexConfig: { sideLength: 2 } });
   expect(squares.get("a").width).toBe(2);
   // @ts-expect-error -- an edge has no option `colour`

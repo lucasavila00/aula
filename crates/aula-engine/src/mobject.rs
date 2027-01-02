@@ -433,9 +433,6 @@ impl GuestMobjectHandle for MobjectRes {
         aula_mobject::shapes::put_ends_on(self.m(), from, to);
         Ok(())
     }
-    fn is_closed(&self) -> bool {
-        self.m().is_closed()
-    }
     fn bezier_tuples(&self) -> Vec<((f64, f64), (f64, f64), (f64, f64), (f64, f64))> {
         self.m()
             .bezier_tuples()
@@ -467,16 +464,8 @@ impl GuestMobjectHandle for MobjectRes {
         self.m().scale_about_edge(k, xy(edge));
         Ok(())
     }
-    fn stretch(&self, k: f64, dim: u32, edge: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("stretch");
-        if dim > 1 {
-            return Err(crate::convert::err_code(
-                format!("{l}: dim must be 0 (x) or 1 (y); got the number {dim}"),
-                None,
-                "mobject-bad-dim",
-            ));
-        }
-        self.m().stretch(k, dim as usize, xy(edge));
+    fn stretch(&self, k: f64, dim: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
+        self.m().stretch(k, crate::axis(label!("stretch"), "dim", dim)?, xy(edge));
         Ok(())
     }
     fn stretch_to_fit_height(&self, h: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
@@ -518,26 +507,17 @@ impl GuestMobjectHandle for MobjectRes {
     fn replace(
         &self,
         other: MobjectHandleBorrow<'_>,
-        dim: u32,
+        dim: f64,
         stretch: bool,
     ) -> Result<(), Diagnostic> {
+        let axis = crate::axis(label!("replace"), "dimToMatch", dim)?;
         let other = of(&other);
         if stretch {
             self.m().replace_stretched(&other);
         } else {
-            match dim {
+            match axis {
                 0 => self.m().scale_to_fit_width(other.width()),
-                1 => self.m().scale_to_fit_height(other.height()),
-                _ => {
-                    return Err(crate::convert::err_code(
-                        format!(
-                            "{}: dimToMatch must be 0 (x) or 1 (y); got the number {dim}",
-                            label!("replace")
-                        ),
-                        None,
-                        "mobject-bad-dim",
-                    ));
-                }
+                _ => self.m().scale_to_fit_height(other.height()),
             };
             self.m().move_to_mob(&other);
         }
@@ -609,7 +589,7 @@ impl GuestMobjectHandle for MobjectRes {
         self.m()
             .arrange_in_grid(&options)
             .map(|_| ())
-            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "arrange-in-grid"))
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
     }
     fn align_points(&self, other: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let other = of(&other);

@@ -349,7 +349,7 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
 const isSeverity = (v: unknown): v is RuleSeverity => v === "off" || v === "warn" || v === "error";
 
 /** True for a rule: an object of its `options` and its `create` function. */
-const isRule = (v: unknown): v is Rule =>
+export const isRule = (v: unknown): v is Rule =>
   isObject(v) && isObject(Reflect.get(v, "options")) && typeof Reflect.get(v, "create") === "function";
 
 /** True for an object, as a record of keys to values. */

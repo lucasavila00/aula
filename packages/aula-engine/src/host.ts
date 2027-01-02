@@ -31,9 +31,21 @@ export const isFullStack = (error: unknown): boolean =>
   error instanceof RangeError && error.message.includes("call stack");
 
 /** Two numbers, finite or not. */
-const isPair = (v: unknown): v is Point => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number";
+const isPair = (v: unknown): v is Point =>
+  Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
 
-const isPoint = (v: unknown): v is Point => isPair(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]);
+/** True for a point: two finite numbers. */
+export const isPoint = (v: unknown): v is Point => isPair(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]);
+
+/** A wrong value of an author, in an error. */
+export const given = (value: unknown): string =>
+  typeof value === "number"
+    ? `the number ${String(value)}`
+    : typeof value === "string"
+      ? `the string ${JSON.stringify(value)}`
+      : Array.isArray(value)
+        ? `[${value.map(String).join(", ")}]`
+        : String(value);
 
 const isFiniteNumber = (v: unknown): v is number => Number.isFinite(v);
 
@@ -71,8 +83,7 @@ export function engineHost(): EngineHost {
     const ran = run(id, args);
     if (ran == null) return undefined;
     if (is(ran.value)) return ran.value;
-    const text = isPair(ran.value) ? `[${ran.value.join(", ")}]` : String(ran.value);
-    kept ??= { error: aulaError(`${name}: returned ${text} for ${at}`, hint) };
+    kept ??= { error: aulaError(`${name}: returned ${given(ran.value)} for ${at}`, hint) };
     return undefined;
   };
 

@@ -207,6 +207,15 @@ pub(crate) fn count(
     })
 }
 
+/// A dimension of an author, the argument `param` of `label`: aula draws in 2D.
+fn axis(label: &str, param: &str, dim: f64) -> Result<usize, Diagnostic> {
+    match dim {
+        0.0 => Ok(0),
+        1.0 => Ok(1),
+        _ => Err(wrong(label, param, "0 (x) or 1 (y)", format!("the number {}", js_number(dim)))),
+    }
+}
+
 /// The error of a range of `label`: `e` starts with the name of the argument.
 fn bad_range(label: &str, e: &str) -> Diagnostic {
     crate::convert::err_code(format!("{label}: {e}"), None, "bad-argument")
@@ -328,13 +337,16 @@ impl AnimationRes {
 }
 
 fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
-    a.0.borrow_mut().take().ok_or_else(|| {
-        crate::convert::err_code(
-            format!("{label}: {what} was already played or put in another animation"),
-            Some("an Animation plays once: make a new one for each play"),
-            "animation-consumed",
-        )
-    })
+    a.0.borrow_mut().take().ok_or_else(|| consumed(label, what))
+}
+
+/// The error of an animation that is no longer in its handle.
+fn consumed(label: &str, what: &str) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{label}: {what} was already played or put in another animation"),
+        Some("an Animation plays once: make a new one for each play"),
+        "animation-consumed",
+    )
 }
 
 /// The animations of a list, each taken.
@@ -443,9 +455,6 @@ fn with_rate(a: Anim, r: Rate) -> Anim {
 }
 
 impl GuestAnimationHandle for AnimationRes {
-    fn used(&self) -> bool {
-        self.0.borrow().is_none()
-    }
     fn set_rate_func(&self, r: Rate) -> Result<(), Diagnostic> {
         self.edit("rateFunc", |a| with_rate(a, r))
     }
@@ -503,13 +512,8 @@ impl GuestAnimationHandle for AnimationRes {
         self.drive("finish", |a, stage| a.0.finish(stage))
     }
     fn run_time(&self) -> Result<f64, Diagnostic> {
-        self.0.borrow().as_ref().map(Anim::length).ok_or_else(|| {
-            crate::convert::err_code(
-                "runTime: this animation was already played or put in another animation".into(),
-                Some("an Animation plays once: make a new one for each play"),
-                "animation-consumed",
-            )
-        })
+        let a = self.0.borrow();
+        a.as_ref().map(Anim::length).ok_or_else(|| consumed("runTime", "this animation"))
     }
 }
 
@@ -545,22 +549,6 @@ fn wit_line_style(
         stroke_width: o.stroke_width,
         stroke_opacity: o.stroke_opacity,
     })
-}
-
-fn wit_grid_options(
-    o: TableGridOptions,
-    h_buff: f64,
-    v_buff: f64,
-) -> aula_mobject::tables::TableGridOptions {
-    aula_mobject::tables::TableGridOptions {
-        cell_alignment: o.cell_alignment.map_or(aula_mobject::ORIGIN, |p| [p.0, p.1]),
-        row_alignments: o.row_alignments,
-        col_alignments: o.col_alignments,
-        row_heights: o.row_heights,
-        col_widths: o.col_widths,
-        h_buff,
-        v_buff,
-    }
 }
 
 impl Guest for Component {
@@ -765,6 +753,9 @@ impl Guest for Component {
             [end.0, end.1],
             [value.0, value.1],
         ))
+    }
+    fn points_equal(p0: (f64, f64), p1: (f64, f64), tolerance: f64) -> bool {
+        aula_mobject::geometry::points_equal(xy(p0), xy(p1), tolerance)
     }
     fn is_closed(points_: Vec<(f64, f64)>) -> bool {
         aula_mobject::geometry::is_closed(&raw_points(&points_))
@@ -1065,6 +1056,9 @@ impl Guest for Component {
     fn count(call: String, param: String, n: f64, least: u32) -> Result<u32, Diagnostic> {
         Ok(count(&call, &param, n, least as usize)?.get() as u32)
     }
+    fn axis(call: String, param: String, dim: f64) -> Result<u32, Diagnostic> {
+        Ok(axis(&call, &param, dim)? as u32)
+    }
     fn product(call: String, factors: Vec<(String, u32)>) -> Result<(), Diagnostic> {
         let factors: Vec<(&str, usize)> =
             factors.iter().map(|(name, n)| (name.as_str(), *n as usize)).collect();
@@ -1324,25 +1318,18 @@ impl Guest for Component {
     fn surround(
         m: MobjectHandleBorrow<'_>,
         other: MobjectHandleBorrow<'_>,
-        dim: Option<u32>,
+        dim: Option<f64>,
         stretch: Option<bool>,
         buffer_factor: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let dim = dim.unwrap_or(0);
-        if dim > 1 {
-            return Err(crate::convert::err_code(
-                format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
-                None,
-                "mobject-bad-dim",
-            ));
-        }
+        let dim = axis("Circle.surround", "dimToMatch", dim.unwrap_or(0.0))?;
         let buffer_factor = buffer_factor.unwrap_or(1.2);
         let m = mobject::of(&m);
         let other = mobject::of(&other);
         aula_mobject::shapes::circle_surround(
             &m,
             &other,
-            dim as usize,
+            dim,
             stretch.unwrap_or(false),
             buffer_factor,
         );
@@ -1844,14 +1831,23 @@ impl Guest for Component {
         let v_buff = v_buff.unwrap_or(0.8);
         let rows = grouped(mob_table, &row_lengths)?;
         let without: Vec<Mob> = without_labels.iter().map(mobject::of).collect();
-        let grid = wit_grid_options(grid, h_buff, v_buff);
+        let cols = rows.first().map_or(0, Vec::len);
+        let grid = aula_mobject::mobject::GridSettings {
+            rows: Some(count(l, "rows", rows.len() as f64, 0)?),
+            cols: Some(count(l, "columns", cols as f64, 0)?),
+            buff: [h_buff, v_buff],
+            cell_alignment: grid.cell_alignment.map_or(aula_mobject::ORIGIN, xy),
+            row_alignments: grid.row_alignments,
+            col_alignments: grid.col_alignments,
+            row_heights: grid.row_heights,
+            col_widths: grid.col_widths,
+            flow_order: "rd".into(),
+        };
         let line_style = mobject::style(line_style)?;
         let result = aula_mobject::tables::table(
             &rows,
             &original_row_lengths,
             &without,
-            h_buff,
-            v_buff,
             &grid,
             include_outer_lines.unwrap_or(false),
             include_inner_lines.unwrap_or(true),
@@ -2060,44 +2056,28 @@ impl Guest for Component {
         a: MobjectHandleBorrow<'_>,
         b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
-        dim: Option<u32>,
+        dim: Option<f64>,
     ) -> Result<AnimationHandle, Diagnostic> {
-        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
-        if dim > 1 {
-            return Err(wrong(
-                "FadeTransform",
-                "dimToMatch",
-                "0 (x) or 1 (y)",
-                format!("the number {dim}"),
-            ));
-        }
+        let dim = axis("FadeTransform", "dimToMatch", dim.unwrap_or(1.0))?;
         Ok(AnimationRes::handle(aula_mobject::motion::fade_transform(
             &mobject::of(&a),
             &mobject::of(&b),
-            stretch,
-            dim as usize,
+            stretch.unwrap_or(true),
+            dim,
         )))
     }
     fn fade_transform_pieces(
         a: MobjectHandleBorrow<'_>,
         b: MobjectHandleBorrow<'_>,
         stretch: Option<bool>,
-        dim: Option<u32>,
+        dim: Option<f64>,
     ) -> Result<AnimationHandle, Diagnostic> {
-        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
-        if dim > 1 {
-            return Err(wrong(
-                "FadeTransformPieces",
-                "dimToMatch",
-                "0 (x) or 1 (y)",
-                format!("the number {dim}"),
-            ));
-        }
+        let dim = axis("FadeTransformPieces", "dimToMatch", dim.unwrap_or(1.0))?;
         Ok(AnimationRes::handle(aula_mobject::motion::fade_transform_pieces(
             &mobject::of(&a),
             &mobject::of(&b),
-            stretch,
-            dim as usize,
+            stretch.unwrap_or(true),
+            dim,
         )))
     }
     fn create(m: MobjectHandleBorrow<'_>) -> AnimationHandle {
@@ -2400,17 +2380,6 @@ impl Guest for Component {
             scale_factor,
             run_time,
             direction,
-        )))
-    }
-    fn banner_spiral_in(
-        shapes: MobjectHandleBorrow<'_>,
-        run_time: f64,
-    ) -> Result<AnimationHandle, Diagnostic> {
-        let run_time =
-            chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
-        Ok(AnimationRes::handle(aula_mobject::effects::banner_spiral_in(
-            &mobject::of(&shapes),
-            run_time,
         )))
     }
     fn traced_path_update(points_: Vec<(f64, f64)>, p: (f64, f64)) -> Vec<(f64, f64)> {

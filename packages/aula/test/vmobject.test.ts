@@ -369,3 +369,30 @@ test("applyFunction keeps curves near the mapped path, as Manim's VMobject does"
     ]
   `);
 });
+
+test("each test of two equal points has one answer", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // Far from the origin, a gap of 0.0005 is inside the relative part of the tolerance.
+  const far = m.Polygon([100, 0], [101, 0], [101, 1]);
+  const points = far.getPoints();
+  far.setPoints([...points.slice(0, -1), [100.0005, 0]]);
+  expect({ closed: far.isClosed(), subpaths: far.getSubpaths().length, groups: far.getVertexGroups().length }).toEqual({
+    closed: true,
+    subpaths: 1,
+    groups: 1,
+  });
+  // The tolerance of the object is the one of each of its tests.
+  const loose = m.VMobject({ toleranceForPointEquality: 0.1 }).setPointsAsCorners([
+    [0.05, 0],
+    [1, 0],
+    [0, 0],
+  ]);
+  expect(loose.isClosed()).toBe(true);
+  expect(loose.closePath().getNumCurves()).toBe(2);
+});
+
+test("the anchors of an object with one point are that point", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const point = m.VectorizedPoint([1, 2]);
+  expect([point.getAnchors(), point.getStartAnchors(), point.getEndAnchors()]).toEqual([[[1, 2]], [[1, 2]], []]);
+});

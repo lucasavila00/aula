@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 
 use crate::ORIGIN;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext, sign};
+use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, is_closed, points_equal, sign};
 use crate::limits::Count;
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
@@ -18,17 +18,6 @@ use crate::shapes::line;
 pub fn arange(start: f64, stop: f64, step: f64) -> Result<Vec<f64>, String> {
     let n = Count::of_steps(step, ((stop - start) / step).ceil())?;
     Ok((0..n.get()).map(|i| start + i as f64 * step).collect())
-}
-
-/// True when the last point is the first point, within Manim's tolerance for a closed
-/// list of anchors (`is_closed`).
-fn anchors_closed(a: &[P]) -> bool {
-    match (a.first(), a.last()) {
-        (Some(start), Some(end)) => {
-            (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-8 + 1e-5 * start[i].abs())
-        }
-        _ => false,
-    }
 }
 
 /// The smooth handles of a closed cubic spline through `a` (Manim
@@ -108,7 +97,7 @@ pub fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
             let b = anchors.get(1).copied().unwrap_or(first);
             (vec![first.lerp(b, 1.0 / 3.0)], vec![first.lerp(b, 2.0 / 3.0)])
         }
-        (_, _) if anchors_closed(anchors) => smooth_closed_handles(anchors, n),
+        (_, _) if is_closed(anchors) => smooth_closed_handles(anchors, n),
         (_, _) => smooth_open_handles(anchors, n),
     }
 }
@@ -118,7 +107,7 @@ pub fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
 fn smooth_subpath(points: &[P]) -> Subpath {
     let a = points;
     let n = a.len().saturating_sub(1);
-    let closed = anchors_closed(a);
+    let closed = is_closed(a);
     let curves: Vec<[P; 3]> = match n {
         0 => vec![],
         _ => {
@@ -175,7 +164,9 @@ impl Mob {
         let mut subpaths: Vec<Subpath> = Vec::new();
         for c in points.chunks(4) {
             match subpaths.last_mut() {
-                Some(s) if s.end().sub(c[0]).norm() < 1e-6 => s.curves.push([c[1], c[2], c[3]]),
+                Some(s) if points_equal(s.end(), c[0], POINT_TOLERANCE) => {
+                    s.curves.push([c[1], c[2], c[3]])
+                }
                 _ => subpaths.push(Subpath {
                     start: c[0],
                     curves: vec![[c[1], c[2], c[3]]],
@@ -184,7 +175,7 @@ impl Mob {
             }
         }
         for s in &mut subpaths {
-            s.closed = s.end().sub(s.start).norm() < 1e-6;
+            s.closed = is_closed(&[s.start, s.end()]);
         }
         self.node_mut().path = Path { subpaths };
         crate::looping::repointed(self);
