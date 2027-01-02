@@ -231,9 +231,7 @@ impl Project {
                     names.push(path_from(folder, &format!("linked/{inside}")));
                 }
                 names.push(path_from(folder, &format!("links/{}", to.replace('/', "-"))));
-                let name = names[random.below(names.len())].clone();
-                let short = name.strip_suffix(".ts").filter(|_| random.below(3) == 0);
-                Some(short.map_or(name.clone(), str::to_owned))
+                Some(names.swap_remove(random.below(names.len())))
             }
         }
     }
