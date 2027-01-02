@@ -44,34 +44,34 @@ test(
       stdout: `# Two Columns
 
 ## intro
-Two Columns (2.0 s, starts at 0.0 s)  aula.json
+Two Columns (1.9 s, starts at 0.0 s)  aula.json
          0.0s Two Columns (card)
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
-A bank in two columns (12.7 s, starts at 2.0 s)  two-columns/a-bank-in-two-columns.ts
+A bank in two columns (12.4 s, starts at 1.9 s)  two-columns/a-bank-in-two-columns.ts
     6    0.0s A bank in two columns (card, not spoken)
    22    3.5s paragraph
-   23    3.7s   say  A bank owns loans.
-   24    3.7s   show the loans block rises on the left, matched by gold equity on the right (40%)
-   28    6.0s   say  On the other side,
-   29    7.1s   say  it owes deposits.
-   30    7.1s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   34   10.3s paragraph
-   35   10.4s   say  So
-   36   10.7s   say  the gap between them is equity.
-   37   10.7s   show the gold equity block pulses (25%)
+   23    3.6s   say  A bank owns loans.
+   24    3.6s   show the loans block rises on the left, matched by gold equity on the right (40%)
+   28    5.9s   say  On the other side,
+   29    6.9s   say  it owes deposits.
+   30    6.9s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   34   10.0s paragraph
+   35   10.2s   say  So
+   36   10.4s   say  the gap between them is equity.
+   37   10.4s   show the gold equity block pulses (25%)
 
-Pace: 120 words a minute (18 words in 9.0 s of narration)
-  Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
-  Silence: 20% (1.8 s)
-  Longest silence: 1.8 s at 8.6 s  two-columns/a-bank-in-two-columns.ts:22
-  Longest still picture: 3.7 s at 0.0 s  two-columns/a-bank-in-two-columns.ts:6
-  Mean shot length: 3.5 s (2 shots)
+Pace: 123 words a minute (18 words in 8.8 s of narration)
+  Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
+  Silence: 21% (1.8 s)
+  Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.6 s at 0.0 s  two-columns/a-bank-in-two-columns.ts:6
+  Mean shot length: 3.4 s (2 shots)
   Waits: 0 (0.0 s)
 
-Length: 14.6 s (intro 2.0 s)
+Length: 14.3 s (intro 1.9 s)
 two-columns: 0 errors, 0 warnings, 0 open moves
 `,
       stderr: "",
@@ -81,7 +81,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves
     expect(chapter.stdout).toBe(
       timeline.stdout
         .replace(/^## intro\n.*\n.*\n\n/mu, "")
-        .replace(", starts at 2.0 s", "")
+        .replace(", starts at 1.9 s", "")
         .replace(/^Length: .*\n/mu, ""),
     );
   },

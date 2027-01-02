@@ -219,7 +219,7 @@ test(
     expect((await second.build("--prebuilt")).files).toEqual(files);
     // The intro has only the title. A change of the music, the mix or the encoder gives another name.
     const [title] = times.chapters.map(({ sound }) => soundFile(sound));
-    expect(title).toBe("72789b026e60e4ac813118997e6b502a7da9e00cf5f8fb866e44127d64546467");
+    expect(title).toBe("a5e18d5d7d65b68d6824b2e7f2648fce659d238cf577b527ff6fc5a5a54dec9f");
   },
 );
 
