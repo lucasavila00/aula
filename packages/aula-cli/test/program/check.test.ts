@@ -348,10 +348,10 @@ test(
       Ambient motion: off
       Two dots (9.3 s)  chapter.ts
           8    2.2 s paragraph
-          9    2.3 s   say  A dot named Vrelkin comes in.
+          9    2.4 s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.3 s   show a dot comes in (25%)
+         10    2.4 s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 2 warnings, 0 open moves
@@ -410,10 +410,10 @@ test(
                          fix: first line
                               second line \\u{1b}[31mred
           8    2.2 s paragraph
-          9    2.3 s   say  A dot named Vrelkin comes in.
+          9    2.4 s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.3 s   show a dot comes in (25%)
+         10    2.4 s   show a dot comes in (25%)
                     warning[first]: the first dot
          11    6.0 s paragraph
          12    6.1 s   say  Then a square comes in.
@@ -1413,7 +1413,7 @@ test(
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
         "at the end of a paragraph": "3.25",
-        "between two sentences": "1.62",
+        "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }
     `);
