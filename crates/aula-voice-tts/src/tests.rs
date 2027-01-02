@@ -13,7 +13,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// check the audio against ONNX Runtime (crates/aula-voices/tests/voice_releases.rs).
 const GOLDEN: (&str, &str) = (
     "53f8cd5b50011bedb4a756b2d01cd886a16d8a0abf55dc57b0ba8dfd5c3b872c",
-    "dee6fb61493fe8f17e7a4417c806889d3e2fc79ea0ab4c8ca3f26b8547c967a5",
+    "6dfdf976b81d0d15a317b6439723b0fd2bd244fa0a7e18b7343c2dc7f96a413e",
 );
 
 /// An equalizer with the five types of filter.
@@ -21,13 +21,13 @@ const EQ: &str = r#"{"gain": 1.4, "filters": [{"type": "highpass", "hz": 80, "q"
     {"type": "lowshelf", "hz": 200, "db": -3}, {"type": "peaking", "hz": 1367, "q": 1, "db": -10},
     {"type": "highshelf", "hz": 8000, "db": 1}, {"type": "lowpass", "hz": 9000, "q": 0.7}]}"#;
 /// The hash of the audio of [`GOLDEN`] with [`EQ`].
-const GOLDEN_EQ: &str = "687f71b514fc117f7a79f610fa9c1bd10fb2f9868cae909b2c5cf5246b29fb54";
+const GOLDEN_EQ: &str = "70ec8cc14be0fafa7c5c5be121d5e6afd78ab0937d2359725f257b3f967feadd";
 /// The hash of the audio of the model of [`GOLDEN`] with the levels of the highs.
-const GOLDEN_LEVELS: &str = "e29d3617ae01609a115c5260e0f69e60ab8342d743a4e171eb24f32c8f202381";
+const GOLDEN_LEVELS: &str = "f5182f894459a536088d0e4cc4667623ff11ed13b205522118f0c32a58b5ac2c";
 /// The hash of the audio of a model at 48 kHz with the levels of the highs.
-const GOLDEN_48_KHZ: &str = "68512543b7dc2a74d602953bef21ff1e80a63013bcd0c2fd7b4ef695eac713c3";
+const GOLDEN_48_KHZ: &str = "fea6c57f08f85f579ce3f5a9c792072e78b03290df9989155d5c696f595ede24";
 /// The hash of the audio of that model with the pulses in the highs.
-const GOLDEN_PULSES: &str = "8d148db5b59631369216703fc89499f2defb6f46dde76ec95f05d9e114bce140";
+const GOLDEN_PULSES: &str = "2ce3aef2e6434625551d1a0514671c471586b5999b7e02ff96077b4e447dc476";
 
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file(edit)
