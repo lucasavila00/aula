@@ -700,9 +700,9 @@ impl Model {
     pub fn logits<'s>(&self, ids: &[u32], s: &'s mut Scratch) -> &'s [f32] {
         let logits = take(&mut s.logits, ids.len());
         let states = if self.parts.reading { &s.reading } else { &s.hidden };
+        self.lengths.noise_of_tokens(ids, logits);
         self.lengths.sample(
             &self.t[self.l.duration..self.l.duration + flow::TENSORS],
-            ids,
             &states[..ids.len() * CHANNELS],
             ids.len(),
             logits,
@@ -776,9 +776,9 @@ impl Model {
         // The pitch, the voicing and the energy.
         let curves = self.pitch.curves;
         let prosody = take(&mut s.prosody, total * curves);
+        self.pitch.noise_of_frames(ids, durations, prosody);
         self.pitch.sample(
             &t[l.curves..l.curves + flow::TENSORS],
-            ids,
             &states[..total * CHANNELS],
             total,
             prosody,

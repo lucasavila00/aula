@@ -1413,7 +1413,7 @@ test(
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
         "at the end of a paragraph": "3.25",
-        "between two sentences": "1.60",
+        "between two sentences": "1.62",
         "inside a sentence": "1.45",
       }
     `);

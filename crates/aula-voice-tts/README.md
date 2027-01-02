@@ -52,7 +52,7 @@ gives the numbers before the last transform.
 
 | Part | What it does | Where |
 | --- | --- | --- |
-| The two networks | They start from noise. One gives the lengths of the tokens, and one the pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives the same bytes | `src/flow.rs` |
+| The two networks | They start from noise. One gives the lengths of the tokens, and one the pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives the same bytes. The noise of a frame is that of its token and its place in the token, so a small change of one length does not change the melody of the rest | `src/flow.rs` |
 | The levels of the highs (`high_levels`), and the pulses (`pops`) | A model can sample how strong the highs of its voiced frames are, and can put a sharp pulse in each period of the pitch, as a real voice has | `src/model.rs` |
 | The language model (`text_states`) | A model can have one. It reads the text of the sentence, and the two networks get what it knows of the word of each token | `src/meaning.rs` |
 | The equalizer (`eq`) | A model can have one. `speak` applies its filters of the voiced frames, and `equalize` the others as the last step of a sentence | `src/eq.rs` |
