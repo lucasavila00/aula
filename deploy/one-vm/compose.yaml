@@ -74,7 +74,7 @@ services:
 
   # `pnpm version-packages` writes the version of the two images.
   aula-cloud-bff:
-    image: ghcr.io/lucasavila00/aula-cloud-bff:0.62.1
+    image: ghcr.io/lucasavila00/aula-cloud-bff:0.63.0
     restart: always
     depends_on: &data
       postgres: { condition: service_healthy }
@@ -89,7 +89,7 @@ services:
     stop_grace_period: 30s
 
   aula-cloud-git-build:
-    image: ghcr.io/lucasavila00/aula-cloud-git-build:0.62.1
+    image: ghcr.io/lucasavila00/aula-cloud-git-build:0.63.0
     restart: always
     depends_on: *data
     environment:

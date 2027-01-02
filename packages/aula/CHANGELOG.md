@@ -1,5 +1,121 @@
 # @beff/aula
 
+## 0.63.0
+
+### Minor Changes
+
+- 98092ac: **A sentence ends only at the end of a `say`. Write each sentence in a `say` of its own, and each short word in full.**
+
+  **Before:** a `say` could have two or more sentences. aula looked for the points that end a sentence, with a list of the short words of each language. A short word that was not in the list, such as "Sta." or "min.", cut the sentence in two, with a pause in the middle.
+
+  ```ts
+  say`Picture a bank as two columns. The left column holds what the bank owns,`,
+  say`e.g. loans, with a slice of cash on top.`,
+  ```
+
+  **Now:** a `say` that ends with `.`, `!`, `?` or `…` ends a sentence, and a `say` with another end goes on in the next one. One of these marks with more text after it in the same `say` is the error `say-unclear`. So is a short word with its point, in each place, and the error has the words to write.
+
+  ```ts
+  say`Picture a bank as two columns.`,
+  say`The left column holds what the bank owns,`,
+  say`for example loans, with a slice of cash on top.`,
+  ```
+
+  | Before                                  | Now                                                                                                        |
+  | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+  | `say` with two sentences                | Two `say` items. A move starts with the `say` above it: put the `show` below the `say` with its first word |
+  | `e.g.`, `etc.`, `Mr. Lee`, `No. 5`      | `for example`, `et cetera`, `Mister Lee`, `number 5`                                                       |
+  | `U.S.`, `J. Smith`                      | `US`, `J Smith`                                                                                            |
+  | `9:30 a.m.`                             | `9:30 am`                                                                                                  |
+  | A title or a heading with two sentences | One sentence                                                                                               |
+
+  To keep a short word in the captions, give its sounds: `${pronounce("Dr.", { ipa: "ˈdɒktə" })}`.
+
+  In `@beff/aula-voice`, `speak` and `audio` take one sentence or a list of sentences:
+
+  ```js
+  // Before
+  await voice.speak("It ends. Then it starts.");
+  // Now
+  await voice.speak(["It ends.", "Then it starts."]);
+  ```
+
+  The `word` of an `ipa` still counts from the first word of the whole text. `aula speak --text` and a narration URL of aula-cloud take one sentence.
+
+- 8b17736: **The intro of a video can have a hook: a paragraph with a picture, 1 second after the title. `AulaIntro` makes it, and `intro` of a video in `aula.json` names its module.**
+
+  **Before:** a video was its title card, and then chapter 1. The commands called chapter 0 `title`.
+
+  **Now:** a video can name the module of its intro, beside its chapters:
+
+  ```json
+  "intro": "bank-runs/intro.ts",
+  "chapters": ["bank-runs/a-bank-in-two-columns.ts"]
+  ```
+
+  ```ts
+  import { AulaIntro, say, show } from "@beff/aula";
+  import { paragraph } from "@beff/aula-method";
+
+  export default AulaIntro({
+    metaphor: "a bank with full shelves and a closed door.",
+    ambientMotion: "breathe",
+    timeline: () => [
+      paragraph`a bank can close although it owns more than it owes.`({
+        sources: ["notes/bank-runs/report.md"],
+      }),
+      say`A bank can own more than it owes, and still close in one day.`,
+      show`the shelves are full, and the door closes``50%`((s) => {
+        /* … */
+      }),
+    ],
+  });
+  ```
+
+  - `AulaIntro` is a chapter with no `id` and no `heading`: its card shows the `title` of `aula.json`. Each command runs it as chapter 0: `aula check 0`, `aula timeline 0:14`, `aula preview <out> 0`.
+  - The name of chapter 0 is `intro`, and no longer `title`: in the folders of `aula preview` and `aula speak`, and in the JSON. No other chapter can have the `id` `intro`.
+  - With no `intro`, the video starts as before. The rule `no-intro` of the method then gives a warning for a video with more than one chapter. To turn it off, give `rules: { "no-intro": "off" }` in your theme.
+  - `aula timeline` ends with `Length: 4 min 52 s (intro 15 s)`. In `--json`, `length` has `intro` in place of `titleCard`.
+  - The snapshot of `aula check --snapshot` and the article, the slides, the transcript and the Markdown page have the hook under the title.
+  - Scripts 9 of `RULES.md` says what a good hook is, and the text review of `REVIEW.md` checks it.
+
+- 9b9f478: **A chapter card that nobody speaks now stays as long as the voice would need to say its text.**
+
+  **Before:** each silent card had 1.4 seconds, for a heading of one word and for one of eight words.
+
+  **Now:** a silent card has 0.8 seconds, in which it comes in, plus the predicted length of the speech of its text. The first word still comes 1.1 seconds after that. aula predicts the length with its own voice, for each narrator, and makes no sound.
+
+  - `heading.end` of a card of a project has the new time.
+  - A video with silent cards gets longer.
+
+- 2cce537: A chapter title that is too wide for one line is now cut into two lines, with the rule that cuts the captions.
+
+  **Before:** the card had each title on one line. "Una petición se convierte en un video" went from one side of the frame to the other, and a longer title got smaller.
+
+  **Now:** a title that is wider than two thirds of the frame is in two lines, at the full size: "Una petición / se convierte en un video". The card of the intro does the same. A title that is too long for two lines gets smaller. A card of your own does not change.
+
+  `m.chapterCard` takes the language as its last argument: `m.chapterCard(title, kicker, heading.theme, heading.language)`.
+
+- db291f7: **A theme says which cards the narrator speaks: `speakTitle` and `speakHeadings` of `theme.narration`. The method turns the headings off.**
+
+  **Before:** the narrator always read the title of the video and the heading of each chapter.
+
+  **Now:** `speakTitle` and `speakHeadings` decide it. `m.theme` has `true` for both. `method` has `speakHeadings: false`: the card of a chapter shows its heading in silence. To hear the headings again, give `narration: { speakHeadings: true }` in your theme.
+
+  - The first sentence of a chapter must be clear without its heading (Scripts 9 of the method). Read the script with `aula timeline --words`.
+  - `aula timeline` says `(card, not spoken)` for a silent card, and it has a row for the title card. `--words` has a line `--- 2. Words become times (card, not spoken) ---` before each chapter.
+  - The music rises under a silent card, and it is low again at the first word.
+  - In each video, the silence after the title and at the end of a chapter is 1 second. Before, it was 1.7 seconds after the title and 2 or more at the end of a chapter. `paragraphPauseSeconds` of the last paragraph still sets the pause at the end of its chapter.
+
+### Patch Changes
+
+- 9992030: The declarations of `@beff/aula` do not have the type `EngineModules` any more, and not the two functions that used it. They were internal: no function that a video can call takes or gives them.
+- 89b7f2f: Each error of `m.MarkupText` says what is wrong and what to write.
+
+  **Before:** some errors had no hint, and two said another thing than the problem. `&nbsp;` gave "unknown entity &nbsp;" with no entity that aula takes. `<b><i>x</b></i>` gave "</b> closes no open <b>", with no word of the `<i>` that is still open. `<gradient to="#FF0000">` gave "the colour \"\" is not a hex colour".
+
+  **Now:** the error of an entity lists `&lt; &gt; &amp; &quot; &apos;`, or says to write the character itself. The error of a closing tag names the tag that is still open, or says to open the tag first. A `<gradient>` without `from` or `to` gives "<gradient> has no attribute \"from\"", with the form to write.
+
 ## 0.62.1
 
 ## 0.62.0
