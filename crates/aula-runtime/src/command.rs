@@ -5,7 +5,7 @@
 //! `Command` as data.
 //!
 //! The parser, the list of the commands and the help of each command come from one table (`src/command/table.rs`). So each
-//! argument error has one form and one hint: ``run `aula <command> --help` ``. The `aula` program looks at no
+//! argument error has one form and one hint: ``run `aula <command> --help` ``, or ``run `aula --help` `` with no command. The `aula` program looks at no
 //! argument before `read`. The help does not have the forms that only other programs of aula use: the README of `aula-cli`
 //! has them.
 

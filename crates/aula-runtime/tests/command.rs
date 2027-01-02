@@ -185,6 +185,8 @@ fn a_command_line_with_no_command() {
         (&["daemon", "run"][..], "missing <socket>"),
         (&["daemon", "run", "/a/s"], "missing <max memory>"),
         (&["daemon", "run", "/a/s", "x"], "<max memory> takes a number of bytes, and it is x"),
+        (&["daemon", "run", "/a/s", "9", "x"], "unexpected argument x"),
+        (&["daemon", "run", "--once", "x"], "unexpected argument x"),
     ] {
         assert_eq!(error(args), (message.to_owned(), "run `aula daemon --help`".to_owned()));
     }
@@ -196,7 +198,6 @@ fn a_command_line_with_no_command() {
         (&["--commit", "1"], "unexpected argument 1"),
         (&["--host"], "missing <function> after --host"),
         (&["--host", "clip", "x"], "unexpected argument x"),
-        (&["daemon", "run", "--once", "x"], "unexpected argument x"),
         (&["-j"], "unknown option -j"),
     ] {
         assert_eq!(error(args), (message.to_owned(), "run `aula --help`".to_owned()));
