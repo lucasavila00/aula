@@ -980,6 +980,8 @@ fn a_roman_number_is_the_choice_of_the_author() {
         ("King George V ruled.", English, "five | the fifth | vee"),
         ("George V's crown.", English, "five's | the fifth's | vee's"),
         ("It was George V—the king.", English, "five — the | the fifth — the | vee — the"),
+        ("It was George V--the king.", English, "five — the | the fifth — the | vee — the"),
+        ("George V'll come.", English, "five'll | the fifth'll | vee'll"),
         ("Malcolm X spoke.", English, "ten | the tenth | ex"),
         ("It is Chapter V.", English, "five | the fifth | vee"),
         ("Eat vitamin C.", English, "one hundred | the one hundredth | see"),
@@ -1002,6 +1004,10 @@ fn a_roman_number_is_the_choice_of_the_author() {
             "George one—the | George the first—the | George, I—the",
         ),
         ("World War I ended.", English, "War one | War the first | War, I"),
+        ("World War I's end.", English, "War one's | War the first's | War, I's"),
+        ("World War I-era songs.", English, "War one-era | War the first-era | War, I-era"),
+        ("King \"George\" I ruled.", English, "George\" one | George\" the first | George\", I"),
+        ("King Łukasz I ruled.", English, "Łukasz one | Łukasz the first | Łukasz, I"),
         ("Then I left.", English, "Then one | Then the first | Then, I"),
         ("My iPhone I like.", English, "iPhone one | iPhone the first | iPhone, I"),
     ] {
@@ -1009,10 +1015,21 @@ fn a_roman_number_is_the_choice_of_the_author() {
         let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
         assert_eq!(told(one), readings, "{text}");
     }
-    for text in ["CD-12", "3-CD", "§ IV"] {
+    for text in ["CD-12", "3-CD", "β-D", "§ IV"] {
         for language in LANGUAGES {
             assert!(read(&format!("a {text} a"), language).is_err(), "{text}");
         }
+    }
+    for (text, words) in [
+        ("The V8 has it.", "The V eight has it."),
+        ("The D3 has it.", "The D three has it."),
+        ("The X11 has it.", "The X eleven has it."),
+        ("The M1 has it.", "The M one has it."),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+    for text in ["In Paris, I saw it.", "He saw “Paris,” I know."] {
+        assert_eq!(says(text, English), text);
     }
     for text in ["Then, I saw x and v, and I left.", "I saw the xi of civic life."] {
         assert_eq!(says(text, English), text);

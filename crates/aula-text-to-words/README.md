@@ -26,7 +26,7 @@ size on the ways to write a number, a date or a price.
 
 It does not know the text better than its author. It writes only what has one meaning, so that the author can write `5%`
 and the caption shows `5%`. It leaves each other choice to the author. The words beside a form do not
-change it.
+change it, with one exception: the English `I` asks directly after a word with a capital letter.
 
 It is one crate because the forms of a text and its marks are one set of rules: a point is a part of `3.14`, and it ends the
 sentence after `3.`. It needs no model.
@@ -177,9 +177,8 @@ There are eleven more cases:
 - A round number of millions in Portuguese and Spanish: "quatro milhões" or "quatro milhões de".
 - The Spanish `1.º` and `3.º`: "primer" or "primero".
 - A whole number and a fraction in Portuguese and Spanish: `2½`.
-- A word in capital letters that is a correct Roman number, in each place and as a part of a word with a hyphen or a dash: `George V`,
-  `século XIX`, `X-ray`, `CD`. The English `I` is the word "I", but directly after a word with a capital letter it is not clear:
-  `World War I`, `Then I left`.
+- A word in capital letters that is a correct Roman number asks: `George V`, `século XIX`, `CD`. A hyphen or a dash separates two
+  words: `X-ray`. The English `I` asks directly after a word with a capital letter: `World War I`, `Then I left`.
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
 

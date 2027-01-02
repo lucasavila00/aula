@@ -188,8 +188,8 @@ These forms are not read:
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
-| `George V`, `século XIX`, `X-ray`, `vitamin C`: a correct Roman number in capital letters | The number, the ordinal or the letters | the words, or the letters with their sounds |
-| `World War I`, `Then I left` in English: an `I` directly after a word with a capital letter | "one", "the first" or the word "I" | "World War One", or a comma: `Then, I left` |
+| `George V`, `século XIX`, `vitamin C`, `X-ray`: a word in capital letters that is a correct Roman number. A hyphen or a dash separates two words | The number, the ordinal, the letters, or a year from 1000 in English | the words, or the letters with their sounds |
+| `World War I`, `Then I left` in English: the `I` directly after a word with a capital letter | "one", "the first" or the word "I" | "World War One", or a comma: `Then, I left` |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |

@@ -39,7 +39,7 @@ pub(crate) enum No {
     Refused(Refusal),
 }
 
-/// A reason, and what to write in each language. Each text between quotation marks is a form that the step reads.
+/// A reason, and what to write in each language. Each text between quotation marks is a form that has a row.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,

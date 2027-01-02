@@ -20,7 +20,6 @@ use crate::units::{self, unit};
 
 /// One form of a written text.
 pub(crate) struct Form {
-    #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) name: &'static str,
     pattern: &'static str,
     pub(crate) languages: &'static [Language],
@@ -116,8 +115,8 @@ pub(crate) const FORMS: &[Form] = &[
     form("and, or", r"{AND_OR}", ALL, |found| reading(found.facts.joined.1), (English, "and/or", "and or")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| reading("número"), (Portuguese, "nº", "número")),
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N})(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
-    form("Roman number", r"{W}(?:{PAUSE}{W})*-?", ALL, roman_numbers, (English, "VI", "six | the sixth | vee eye")),
-    form("number or the word I", r"(?P<word>[^ ]*[A-ZÀ-ÖØ-Þ](?:[^ ]*[{A}0-9])?) I(?P<rest>(?:{PAUSE}{W})*)", EN, after_capital, (English, "George I", "George one | George the first | George, I")),
+    form(ROMAN, r"{W}(?:{PAUSE}{W})*-?", ALL, roman_numbers, (English, "VI", "six | the sixth | vee eye")),
+    form("number or the word I", r#"(?P<word>[^ ]*[{A}0-9]["”’')»]*) I(?P<rest>(?:(?:['’-]|{PAUSE}){W})*)"#, EN, after_capital, (English, "George I", "George one | George the first | George, I")),
     form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
     form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
@@ -372,19 +371,22 @@ fn spell(digits: &str, language: Language) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// Between two parts of a word.
+/// The name of the one row that reads a text with a Roman number (`matches` of `lib.rs`).
+pub(crate) const ROMAN: &str = "Roman number";
+
+/// Between two words with no space.
 const DASHES: [char; 3] = ['-', '–', '—'];
 
-/// The value of `part`, a part of a word between two hyphens or dashes, and its letters. The English `I` is a word.
-fn roman_part(part: &str, language: Language) -> Option<(u64, &str)> {
-    let part = part.trim_matches(|c: char| !c.is_alphabetic());
-    let letters = part.strip_suffix("'s").or_else(|| part.strip_suffix("’s")).unwrap_or(part);
+/// The value of `word` and its letters, which go up to the first apostrophe. The English `I` has its own row.
+fn roman_word(word: &str, language: Language) -> Option<(u64, &str)> {
+    let letters = word.trim_matches(|c: char| !c.is_alphanumeric()).split(['\'', '’']).next()?;
     let value = roman(letters).filter(|_| letters != "I" || language != English)?;
     Some((value, letters))
 }
 
-fn has_roman(text: &str, language: Language) -> bool {
-    text.split(DASHES).any(|part| roman_part(part, language).is_some())
+/// A word of `text` is a correct Roman number in capital letters. A hyphen or a dash separates two words.
+pub(crate) fn has_roman(text: &str, language: Language) -> bool {
+    text.split(DASHES).any(|word| roman_word(word, language).is_some())
 }
 
 fn words(found: &Found<'_>) -> Readings {
@@ -403,9 +405,6 @@ fn words(found: &Found<'_>) -> Readings {
             || units::ALONE.contains(&part) && unit(part, facts.language).is_some()
     };
     if parts().any(is_sign) {
-        return Err(OtherForm);
-    }
-    if has_roman(&text, facts.language) {
         return Err(OtherForm);
     }
     reading(text.trim_end_matches('-').replace('—', " — "))
@@ -1141,16 +1140,10 @@ fn with_numbers(text: &str, language: Language) -> String {
 }
 
 fn name(found: &Found<'_>) -> Readings {
-    if has_roman(found.text, found.facts.language) {
-        return Err(OtherForm);
-    }
     reading(with_numbers(found.text, found.facts.language))
 }
 
 fn compound(found: &Found<'_>) -> Readings {
-    if has_roman(found.text, English) {
-        return Err(OtherForm);
-    }
     let (noun, number) = (found.part("w"), found.number("n")?);
     let second = (!found.part("n2").is_empty()).then(|| found.number("n2")).transpose()?;
     if second.as_ref().is_some_and(|second| !second.larger(&number)) {
@@ -1244,9 +1237,12 @@ fn label(found: &Found<'_>) -> Readings {
     }
 }
 
-/// `George I`, `World War I`, `Then I`. With a comma before it, `I` is the word.
+/// `George I`, `World War I`, `Then I`: the English `I` directly after a word with a capital letter.
 fn after_capital(found: &Found<'_>) -> Readings {
     let (word, rest) = (found.part("word"), found.part("rest"));
+    if !word.contains(char::is_uppercase) {
+        return Err(OtherForm);
+    }
     either([
         &format!("{word} one{rest}"),
         &format!("{word} the first{rest}"),
@@ -1257,16 +1253,13 @@ fn after_capital(found: &Found<'_>) -> Readings {
 /// `VI`, `V`, `X-ray`: the number, the ordinal, and the letters as a person spells them.
 fn roman_numbers(found: &Found<'_>) -> Readings {
     let language = found.facts.language;
-    if !has_roman(found.text, language) {
-        return Err(OtherForm);
-    }
+    let text = found.text.replace("--", "—");
     // The text with the words of each Roman number.
     let with = |words: &dyn Fn(u64, &str) -> String| {
-        let parts =
-            found.text.split_inclusive(DASHES).map(|part| match roman_part(part, language) {
-                Some((value, letters)) => part.replacen(letters, &words(value, letters), 1),
-                None => part.to_string(),
-            });
+        let parts = text.split_inclusive(DASHES).map(|word| match roman_word(word, language) {
+            Some((value, letters)) => word.replacen(letters, &words(value, letters), 1),
+            None => word.to_string(),
+        });
         Ok(parts.collect::<String>().replace('—', " — "))
     };
     let mut all = vec![with(&|value, _| cardinal(value, language, Itself))];
