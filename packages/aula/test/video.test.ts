@@ -145,12 +145,12 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
     Reflect.apply(AulaChapter, undefined, [
       { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [], rows: () => [] },
     ]),
-  ).toThrow("AulaChapter: no field rows");
+  ).toThrow("AulaChapter has no field rows");
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
       { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", bogus: true },
     ]),
-  ).toThrow("AulaChapter: no field bogus");
+  ).toThrow("AulaChapter has no field bogus");
 });
 
 test("a chapter with no metaphor or no timeline, or with a bad one, is an error that names the field (#2730)", async () => {

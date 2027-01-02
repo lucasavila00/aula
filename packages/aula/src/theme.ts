@@ -12,7 +12,10 @@ import {
   DEFAULT_NARRATION,
   DEFAULT_TRACK,
   DEFAULT_VOICES,
+  checkKeys,
+  checkReading,
   fault,
+  isObject,
   runUserCode,
   TRACKS,
 } from "aula-engine";
@@ -145,11 +148,10 @@ export interface Theme {
   };
 }
 
-/** The groups of a theme. */
 /** The groups of fields of a theme. */
 export type ThemeGroup = Exclude<keyof Theme, "rules">;
 
-/** A part of a theme: each group and each field is optional. A
+/** A part of a theme: each group and each field is optional, and `null` is the same as a missing key. A
  * kit exports one, and a project and a playlist give one (`theme` of `aula.json`), and a video gives one
  * (`theme` of `aula.json`). */
 export type ThemePart = {
@@ -160,9 +162,12 @@ export type ThemePart = {
     | null
     | undefined;
 } & {
-  readonly [G in ThemeGroup]?: {
-    readonly [F in keyof Theme[G]]?: NonNullable<Theme[G][F]>;
-  };
+  readonly [G in ThemeGroup]?:
+    | {
+        readonly [F in keyof Theme[G]]?: Theme[G][F] | null | undefined;
+      }
+    | null
+    | undefined;
 };
 
 /** The default theme: light text on a dark frame with an amber accent,
@@ -202,9 +207,6 @@ export const theme: Theme = {
  * not a value of the field. `at` names the field (`m.mergeTheme: theme.picture.fonts`). */
 type FieldCheck = (at: string, value: unknown, call: Error) => void;
 
-/** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
-
 const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
@@ -232,11 +234,15 @@ const weight: FieldCheck = (at, value) => {
   weightNumber(at, value);
 };
 
+/** The keys of a font file. */
+const FONT_FIELDS: { readonly [F in keyof FontFile]-?: true } = { family: true, file: true, weight: true, style: true };
+
 const fonts: FieldCheck = (at, value, call) => {
   const usage = 'import bold from "./fonts/Poppins-Bold.ttf"; fonts: [{ family: "Poppins", weight: 700, file: bold }]';
   if (!Array.isArray(value)) fault(`${at} must be a list`, usage);
   for (const [i, font] of (value as readonly unknown[]).entries()) {
     const here = `${at}[${String(i)}]`;
+    if (isObject(font)) checkKeys(here, font, FONT_FIELDS);
     const field = (key: string): unknown => (isObject(font) ? Reflect.get(font, key) : undefined);
     const name = field("family");
     const file = field("file");
@@ -292,6 +298,7 @@ const track: FieldCheck = (at, value, call) => {
 
 const lexicon: FieldCheck = (at, value) => {
   if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" } }');
+  for (const [word, reading] of Object.entries(value)) checkReading(`${at}[${JSON.stringify(word)}]`, reading);
 };
 
 /** The check of a field whose value is one of `options`. */
@@ -352,10 +359,6 @@ const isSeverity = (v: unknown): v is RuleSeverity => v === "off" || v === "warn
 export const isRule = (v: unknown): v is Rule =>
   isObject(v) && isObject(Reflect.get(v, "options")) && typeof Reflect.get(v, "create") === "function";
 
-/** True for an object, as a record of keys to values. */
-const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
-  typeof v === "object" && v != null && !Array.isArray(v);
-
 /** The setting of one rule: its severity and the options it gives. */
 interface RuleSettingValue {
   readonly severity: RuleSeverity;
@@ -380,41 +383,31 @@ function settingOf(at: string, id: string, value: unknown): RuleSettingValue {
   if (!isSeverity(severity)) {
     fault(`${at}: ${rule} has the severity ${JSON.stringify(severity)}; give "off", "warn" or "error"`);
   }
-  let given: Readonly<Record<string, unknown>> | undefined | null;
-  if (options != null) {
-    if (!isRecord(options)) fault(`${at}: ${rule}: its options must be an object`);
-    given = options;
-  }
   return {
     severity,
-    ...(given == null ? {} : { options: given }),
+    ...(options == null ? {} : { options: optionsOf(`${at}: ${rule}`, options) }),
   };
 }
 
-/** The options of `rule` given in a setting, checked against the options that the rule declares
- * (its default values): each key exists, and each value has the type of its default. */
-function checkOptions(
-  at: string,
-  id: string,
-  rule: Rule,
-  given: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> {
+/** The options `given` of the rule that `where` names. Throws when they are not an object. */
+function optionsOf(where: string, given: unknown): Readonly<Record<string, unknown>> {
+  if (!isObject(given)) fault(`${where}: its options must be an object`);
+  return given;
+}
+
+/** The options `given` of `rule`, in a setting or for a language, checked against the options that the rule declares
+ * (its default values): they are an object, each key exists, and each value has the type of its default. */
+function checkOptions(at: string, id: string, rule: Rule, given: unknown): Readonly<Record<string, unknown>> {
   const where = `${at}: the rule ${JSON.stringify(id)}`;
-  const allowed = Object.keys(rule.options);
-  for (const [key, value] of Object.entries(given)) {
-    if (!Object.hasOwn(rule.options, key)) {
-      fault(
-        allowed.length === 0
-          ? `${where} has no option ${JSON.stringify(key)}; it has no options`
-          : `${where} has no option ${JSON.stringify(key)}; its options are ${allowed.map((k) => JSON.stringify(k)).join(", ")}`,
-      );
-    }
+  const options = optionsOf(where, given);
+  checkKeys(where, options, rule.options);
+  for (const [key, value] of Object.entries(options)) {
     const expected = Reflect.get(rule.options, key);
     if (typeof value !== typeof expected || (typeof value === "number" && !Number.isFinite(value))) {
       fault(`${where}: the option ${JSON.stringify(key)} must be a ${typeof expected}; it is ${JSON.stringify(value)}`);
     }
   }
-  return given;
+  return options;
 }
 
 /** The language defaults of `rule`, without the options that `given` sets: an option set in the
@@ -456,6 +449,15 @@ function mergeSettings(earlier: RuleSettingValue, later: RuleSettingValue): Rule
   };
 }
 
+/** The keys of a rule. */
+const RULE_FIELDS: { readonly [F in keyof Rule]-?: true } = {
+  summary: true,
+  severity: true,
+  options: true,
+  languages: true,
+  create: true,
+};
+
 /** The check of `rules`: a record from a rule id to a rule, one of the three severities, or
  * `[severity, options]`. */
 const rules: FieldCheck = (at, value) => {
@@ -464,6 +466,16 @@ const rules: FieldCheck = (at, value) => {
   if (!isObject(value)) fault(`${at} must be an object of rules by id`, usage);
   for (const [id, entry] of Object.entries(value)) {
     if (isRule(entry)) {
+      const here = `${at}[${JSON.stringify(id)}]`;
+      checkKeys(here, entry, RULE_FIELDS);
+      const languages: unknown = entry.languages;
+      if (languages != null) {
+        if (!isObject(languages)) fault(`${here}.languages must be an object of options by language`, usage);
+        checkKeys(`${here}.languages`, languages, DEFAULT_VOICES);
+        for (const [language, options] of Object.entries(languages)) {
+          checkOptions(`${here}.languages[${JSON.stringify(language)}]`, id, entry, options);
+        }
+      }
       const severity: unknown = Reflect.get(entry, "severity");
       if (severity != null && !isSeverity(severity)) {
         fault(
@@ -477,34 +489,50 @@ const rules: FieldCheck = (at, value) => {
   }
 };
 
-/** Throws at the call `call` when `part` (from JavaScript with no types) is not a part
- * of a theme: a group or a field that a theme does not have, or a value that is not a value of
- * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
- * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`), after `at`. */
-function checkThemePart(at: string, part: unknown, call: Error, field: string): void {
-  if (part == null) return;
-  const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
-  if (!isObject(part)) fault(`${at}the ${field} must be an object of groups`, usage);
+/** `value` without the keys that are `null` or `undefined`, at each depth. A `null` in a list stays. A value with no such key is the same value. */
+function withoutMissing(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const items = value.map(withoutMissing);
+    return items.some((item, i) => item !== value[i]) ? items : value;
+  }
+  if (!isObject(value)) return value;
+  const given: Record<string, unknown> = { ...value };
+  let changed = false;
+  for (const [key, old] of Object.entries(value)) {
+    const now = withoutMissing(old);
+    if (now === old && old != null) continue;
+    changed = true;
+    if (now == null) Reflect.deleteProperty(given, key);
+    else given[key] = now;
+  }
+  return changed ? given : value;
+}
+
+/** `part` (from JavaScript with no types) as a part of a theme, without its missing keys: a theme reads `null` and
+ * `undefined` as a key that is not there, at each depth. Throws at the call `call` for a group or a field
+ * that a theme does not have, or a value that is not a value of its field. The messages name the part `theme`, after `at`. */
+function readThemePart(at: string, part: unknown, call: Error): ThemePart {
+  const read = withoutMissing(part) ?? {};
+  checkThemePart(at, read, call);
+  return read;
+}
+
+/** The check of `readThemePart`. */
+function checkThemePart(at: string, part: unknown, call: Error): void {
+  const usage = `theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
+  if (!isObject(part)) fault(`${at}the theme must be an object of groups`, usage);
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks;
+  checkKeys(`${at}theme`, part, { rules: true, ...checks });
   for (const [group, fields] of Object.entries(part)) {
     if (group === "rules") {
-      rules(`${at}${field}.rules`, fields, call);
+      rules(`${at}theme.rules`, fields, call);
       continue;
     }
-    const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
-    if (fieldChecks == null) {
-      fault(`${at}a theme has no group ${group}`, `give only rules and the groups ${Object.keys(table).join(", ")}`);
-    }
-    if (!isObject(fields)) fault(`${at}${field}.${group} must be an object of fields`, usage);
+    const fieldChecks = table[group] ?? {};
+    if (!isObject(fields)) fault(`${at}theme.${group} must be an object of fields`, usage);
+    checkKeys(`${at}theme.${group}`, fields, fieldChecks);
     for (const [fieldName, value] of Object.entries(fields)) {
-      const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
-      if (check == null) {
-        fault(
-          `${at}${field}.${group} has no field ${fieldName}`,
-          `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
-        );
-      }
-      check(`${at}${field}.${group}.${fieldName}`, value, call);
+      fieldChecks[fieldName]?.(`${at}theme.${group}.${fieldName}`, value, call);
     }
   }
 }
@@ -513,7 +541,7 @@ function checkThemePart(at: string, part: unknown, call: Error, field: string): 
  * empty when `part` is a valid part (or absent). The messages do not name the file of the part. */
 export function themePartProblems(part: unknown): Diagnostic[] {
   const checked = runUserCode(() => {
-    checkThemePart("", part, new Error("theme"), "theme");
+    readThemePart("", part, new Error("theme"));
   });
   if (checked._tag === "Right") return [];
   if (checked.left instanceof AulaError) return [checked.left.diagnostic];
@@ -534,7 +562,7 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
   return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
 }
 
-/** The parts laid over each other, in order: for each field, the last part that gives it wins.
+/** The parts laid over each other, in order: for each field, the last part that gives it wins. `null` gives nothing.
  * The font files (`picture.fonts`), the words (`narration.lexicon`) and the rules
  * (`rules`) add up: for one family, weight and style the last file wins, for one word the last
  * reading, and for one rule id the parts are applied in order. A later rule replaces the rule and
@@ -575,14 +603,14 @@ function merge(at: string, parts: readonly (Theme | ThemePart)[], call: Error): 
 function merge(at: string, parts: readonly (Theme | ThemePart)[], call: Error): Theme | ThemePart {
   const merged: Record<string, Record<string, unknown>> = {};
   const byId = new Map<string, Rule | RuleSettingValue>();
-  let given = false;
+  let withRules = false;
   let files: readonly FontFile[] | undefined | null;
   let words: Lexicon | undefined | null;
-  for (const part of parts) {
-    checkThemePart(at, part, call, "theme");
+  for (const given of parts) {
+    const part = readThemePart(at, given, call);
     const { rules: partRules, ...groups } = part;
     if (partRules != null) {
-      given = true;
+      withRules = true;
       for (const [id, entry] of Object.entries(partRules)) {
         if (isRule(entry)) {
           byId.set(id, entry);
@@ -609,5 +637,5 @@ function merge(at: string, parts: readonly (Theme | ThemePart)[], call: Error): 
       isRule(value) ? value : value.options == null ? value.severity : [value.severity, value.options],
     ]),
   );
-  return given ? { rules: mergedRules, ...merged } : merged;
+  return withRules ? { rules: mergedRules, ...merged } : merged;
 }

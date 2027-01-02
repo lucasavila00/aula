@@ -14,15 +14,12 @@ use super::voices::{of_option, problems};
 use super::{Checking, Selected, say, text_of};
 use crate::Files;
 use crate::chapters::Failed;
-use crate::command::Command;
+use crate::command::{Command, GIGABYTES_OF_4K};
 use crate::export_cloud::Folder as SavedFolder;
 use crate::host::{Failure, read};
 use crate::hosted;
 use crate::mp4::{Made, Mp4, WorkFolder, result_line, stopped_line};
 use crate::run::State;
-
-/// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
-const GIGABYTES_OF_4K: u64 = 7;
 
 /// An error for a 4K export when the process can use only `memory` bytes. A person can start it on a small server, and it then
 /// takes hours.

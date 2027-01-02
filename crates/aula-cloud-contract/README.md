@@ -29,7 +29,7 @@ Its API has no table, no object of the bucket and no word of the protocol of Ine
 | The props of each page, for example `ProjectProps`, with their parts | What the server sends and a page shows | The response schemas of an OpenAPI file |
 | `PageOf`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
 | The body of each action, for example `CreateOrg`, and the errors of the forms | What the web app sends, and what a form shows after a refusal | The request schemas of an OpenAPI file |
-| `Refusal` | Why the server did not do what a person or their agent asked, as a code with its values. The web app has the text of each code in each language, and the English text here is for an agent | The problem types of RFC 9457 |
+| `Refusal`, with `limit_text`, the text of a limit, and `minute`, the form of a time, both for an agent | Why the server did not do what a person or their agent asked, as a code with its values. The web app has the text of each code in each language, and the English text here is for an agent | The problem types of RFC 9457 |
 | `Shown`, `Watched` | What a card in a chat shows: it is a page in the frame of another program, and the tools `show` and `watch` give it its data | |
 | `code_key` | The name under which the browser keeps the changed files between two commits. The server reads it in a request, and then does not send them again | The key of a query of TanStack Query |
 | `typescript` | The text of the TypeScript file | `openapi-typescript` |

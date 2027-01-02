@@ -1,9 +1,9 @@
 //! The limits of a person: `docs/adr/34-cloud-rate-limits.md`. The table `starts` has a row for each MCP call, each token of
 //! the tool `remote` and each sentence of a narration URL of the last hour, the runs are the builds, and `speech_calls` has the cost of each sentence.
 
-use std::fmt::Display;
+use std::num::NonZeroU32;
 
-use aula_cloud_contract::{PlanPeriod, PlanUse, Refusal};
+use aula_cloud_contract::{PlanPeriod, PlanUse, Refusal, limit_text};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
@@ -43,7 +43,7 @@ impl SpeechUse {
             period: self.limit.period,
             used: self.used,
             limit: self.limit.most,
-            again: self.again.map(|again| iso(next_minute(again))),
+            again: self.again.map(next_minute),
         }
     }
 }
@@ -129,19 +129,15 @@ pub async fn no_speech(
         used,
         period: limit.period,
         email: person.email.clone(),
-        again: iso(next_minute(again)),
+        again: next_minute(again),
         setting,
     }))
 }
 
-/// The minute after `time`: a person reads no seconds, and must not try too early.
-fn next_minute(time: DateTime<Utc>) -> DateTime<Utc> {
-    time + TimeDelta::minutes(1)
-}
-
-/// The text of [`next_minute`].
-fn minute(time: DateTime<Utc>) -> impl Display {
-    next_minute(time).format("%H:%M UTC on %-d %B")
+/// The minute after `time`, in ISO 8601: a person reads no seconds, and must not try too early. Each limit gives
+/// this time.
+fn next_minute(time: DateTime<Utc>) -> String {
+    iso(time + TimeDelta::minutes(1))
 }
 
 /// Why `person` can start no build now: the builds of the hour, or the speech, which a build can need. A push and a retry of a
@@ -166,97 +162,103 @@ pub async fn no_build(
     Ok(Some(Refusal::BuildLimit {
         most: builds.get(),
         email: person.email.clone(),
-        again: iso(next_minute(oldest + TimeDelta::hours(1))),
+        again: next_minute(oldest + TimeDelta::hours(1)),
         setting: InstallSetting::BuildsPerPersonPerHour,
     }))
 }
 
-/// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.
-pub async fn count_call(
+/// What only an agent does, with a limit of an hour. The web app shows none of these limits.
+#[derive(Clone, Copy)]
+pub enum Counted {
+    /// A call of an MCP tool.
+    ToolCall,
+    /// A sentence of a narration URL.
+    Sentence,
+    /// A write token of the tool `remote`.
+    Token,
+}
+
+impl Counted {
+    /// Its `kind` in the table `starts`.
+    const fn kind(self) -> &'static str {
+        match self {
+            Self::ToolCall => "tool",
+            Self::Sentence => "sentence",
+            Self::Token => "token",
+        }
+    }
+
+    /// The name of its limit.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::ToolCall => "Tool call",
+            Self::Sentence => "Sentence",
+            Self::Token => "Token",
+        }
+    }
+
+    /// One of it, and more.
+    const fn noun(self) -> [&'static str; 2] {
+        match self {
+            Self::ToolCall => ["MCP tool call", "MCP tool calls"],
+            Self::Sentence => ["sentence", "sentences"],
+            Self::Token => ["write token", "write tokens"],
+        }
+    }
+
+    /// The setting of its limit, and the value.
+    const fn limit(self, settings: &Settings) -> (InstallSetting, NonZeroU32) {
+        match self {
+            Self::ToolCall => (
+                InstallSetting::McpToolCallsPerPersonPerHour,
+                settings.mcp_tool_calls_per_person_per_hour,
+            ),
+            Self::Sentence => (
+                InstallSetting::SpeechCallsPerPersonPerHour,
+                settings.speech_calls_per_person_per_hour,
+            ),
+            Self::Token => {
+                (InstallSetting::GitTokensPerPersonPerHour, settings.git_tokens_per_person_per_hour)
+            }
+        }
+    }
+}
+
+/// Counts one `counted` of `person`. Over the limit it counts none, and gives what the agent reads: they can try again one hour
+/// after the oldest one. It locks nothing, so two at the same time can both pass.
+pub async fn count_one(
     server: &Server,
     settings: &Settings,
     person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let tools = settings.mcp_tool_calls_per_person_per_hour;
-    if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
-        let calls = plural(tools.get() as usize, "MCP tool call", "MCP tool calls");
-        return Ok(Err(format!(
-            "Tool call limit reached: {calls} in one hour for {}.\nTry again after {}. {}",
-            person.email,
-            after.format("%H:%M"),
-            InstallSetting::McpToolCallsPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
-}
-
-/// Counts a sentence that `person` asks of a narration URL, or gives what the agent reads when it is over the limit.
-pub async fn count_sentence(
-    server: &Server,
-    settings: &Settings,
-    person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let calls = settings.speech_calls_per_person_per_hour;
-    if let Some(after) = over(server, "sentence", &person.id, calls.get()).await? {
-        let sentences = plural(calls.get() as usize, "sentence", "sentences");
-        return Ok(Err(format!(
-            "Sentence limit reached: {sentences} in one hour for {}. Try again after {}. {}",
-            person.email,
-            minute(after),
-            InstallSetting::SpeechCallsPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
-}
-
-/// Counts a write token of `person`, or gives what the agent reads when it is over the limit.
-pub async fn count_token(
-    server: &Server,
-    settings: &Settings,
-    person: &Person,
-) -> Result<Result<(), String>, Failure> {
-    let tokens = settings.git_tokens_per_person_per_hour;
-    if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
-        let write = plural(tokens.get() as usize, "write token", "write tokens");
-        return Ok(Err(format!(
-            "Token limit reached: {write} in one hour for {}.\nTry again after {}. {}",
-            person.email,
-            after.format("%H:%M"),
-            InstallSetting::GitTokensPerPersonPerHour.place()
-        )));
-    }
-    Ok(Ok(()))
-}
-
-/// Counts a call of `person`. Over the limit it counts none, and gives the time to try again: one hour after the oldest call.
-/// It locks nothing, so two calls at the same time can both pass.
-async fn over(
-    server: &Server,
-    kind: &str,
-    person: &PersonId,
-    most: u32,
-) -> Result<Option<DateTime<Utc>>, Failure> {
+    counted: Counted,
+) -> Result<Option<String>, Failure> {
+    let (setting, most) = counted.limit(settings);
     let database = &server.store.database;
     sqlx::query!(
         "DELETE FROM starts WHERE person = $1 AND at <= now() - interval '1 hour'",
-        person.key(),
+        person.id.key(),
     )
     .execute(database)
     .await?;
-    let counted = sqlx::query!(
+    let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "count!", MIN(at) AS oldest FROM starts WHERE kind = $1 AND person = $2"#,
-        kind,
-        person.key(),
+        counted.kind(),
+        person.id.key(),
     )
     .fetch_one(database)
     .await?;
-    if let Some(oldest) = counted.oldest.filter(|_| counted.count >= i64::from(most)) {
-        return Ok(Some(oldest + TimeDelta::hours(1)));
+    if let Some(oldest) = hour.oldest.filter(|_| hour.count >= i64::from(most.get())) {
+        let [one, more] = counted.noun();
+        let most = plural(most.get() as usize, one, more);
+        let (name, email) = (counted.name(), &person.email);
+        let again = next_minute(oldest + TimeDelta::hours(1));
+        let reached = format_args!("{name} limit reached: {most} in one hour for {email}");
+        return Ok(Some(limit_text(reached, &again, setting)));
     }
     sqlx::query!(
         "INSERT INTO starts (kind, person, at) VALUES ($1, $2, now())",
-        kind,
-        person.key(),
+        counted.kind(),
+        person.id.key(),
     )
     .execute(database)
     .await?;

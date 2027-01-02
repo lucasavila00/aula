@@ -755,6 +755,21 @@ fn a_law_has_its_name_beside_its_number() {
     }
 }
 
+/// No form has a backslash: a path, a line break of a program and LaTeX are errors at each place of a word.
+#[test]
+fn a_backslash_is_an_error() {
+    for word in
+        [r"C:\Users\ana", r"\n", r"\frac{a}{b}", r"\", r"end\", r"(\x)", r"5\6", r"5%\", r"and\or"]
+    {
+        for language in LANGUAGES {
+            for text in [word.to_owned(), format!("x {word} x")] {
+                let unclear = read(&text, language).unwrap_err();
+                assert!(unclear.iter().any(|one| one.text.contains('\\')), "{text}: {unclear:?}");
+            }
+        }
+    }
+}
+
 /// The caller has the sound of a word: the step does not read it, and it reads the other words.
 #[test]
 fn a_given_word_has_no_answer() {

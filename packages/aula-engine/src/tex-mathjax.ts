@@ -301,16 +301,103 @@ function collect(host: TexHost, shapes: Shapes, name: Formula, root: LiteElement
   return parts;
 }
 
-/** Text-mode LaTeX (`Tex`) as math: the text between `$` signs stays math, the rest goes in
- * `\text{…}`. */
-function textMode(host: TexHost, s: string): string {
-  const pieces = s.split(/(?<!\\)\$/);
-  if (pieces.length % 2 === 0) fail(host, "Tex", `"${s}" has an odd number of $ signs`);
-  return pieces.map((piece, i) => (i % 2 === 1 ? `{${piece}}` : piece === "" ? "" : `\\text{${piece}}`)).join("");
+/** A piece of a line of `Tex`: the LaTeX of text or of math, of the part `part`, or of a separator. */
+interface TexPiece {
+  readonly part: number | undefined | null;
+  readonly math: boolean;
+  tex: string;
 }
 
-function body(host: TexHost, part: string, name: Formula): string {
-  return name === "Tex" ? textMode(host, part) : part;
+/** A line of `Tex`, and the line break after it: `\\`, or `\\[5pt]` with its space. */
+interface TexLine {
+  readonly pieces: TexPiece[];
+  end: string;
+}
+
+/** Adds the part `part` of a `Tex` to `lines`. The LaTeX between `$` signs is math. The LaTeX between `$$` signs is display
+ * math, on its own line. A `\\` in the text starts a line. A backslash belongs to the one character after it: `\$` is a
+ * dollar sign, and `\\$` starts a line and math. */
+function readPart(host: TexHost, lines: TexLine[], part: number, s: string): void {
+  let line = lines.at(-1) ?? startLine(lines);
+  let math: "$" | "$$" | undefined | null;
+  let depth = 0;
+  const newLine = (end: string): void => {
+    if (depth > 0) {
+      const hint = "close the } before the \\\\ or the $$, and open it again after: \\textbf{one} \\\\ \\textbf{two}";
+      host.fault(`Tex: "${s}" starts a line between { and }`, hint);
+    }
+    line.end = end;
+    line = startLine(lines);
+  };
+  const add = (tex: string): void => {
+    const last = line.pieces.at(-1);
+    if (last != null && last.part === part && last.math === (math != null)) last.tex += tex;
+    else line.pieces.push({ part, math: math != null, tex });
+  };
+  const tokens = [...s.matchAll(/\\\\(?:\[[^\]]*\])?|\\?[^]/gu)].map(([token]) => token);
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i] ?? "";
+    const double = token === "$" && tokens[i + 1] === "$";
+    if (math == null && double) {
+      if (line.pieces.length > 0) newLine("\\\\");
+      math = "$$";
+      i++;
+    } else if (math === "$$" && double) {
+      math = null;
+      newLine("\\\\");
+      i++;
+    } else if (math !== "$$" && token === "$") math = math == null ? "$" : null;
+    else if (math == null && token.startsWith("\\\\")) newLine(token);
+    else if (math != null || line.pieces.length > 0 || token.trim() !== "") {
+      if (math == null && token === "{") depth++;
+      if (math == null && token === "}") depth--;
+      add(token);
+    }
+  }
+  if (math == null) return;
+  const open = math === "$" ? "an odd number of $ signs" : "a $$ with no $$ after its math";
+  host.fault(
+    `Tex: "${s}" has ${open}`,
+    'write a dollar sign as \\$, which is "\\\\$" in a string; math has a $ on each side',
+  );
+}
+
+function startLine(lines: TexLine[]): TexLine {
+  const line: TexLine = { pieces: [], end: "" };
+  lines.push(line);
+  return line;
+}
+
+/** The LaTeX that MathJax reads for a line of `Tex`: its text goes in `\text{…}`. */
+function latexOfLine({ pieces }: TexLine): string {
+  const last = pieces.at(-1);
+  // TeX draws no space at the end of a line. `\ ` is not such a space.
+  if (last?.math === false) last.tex = last.tex.replace(/(?<!\\)\s+$/u, "");
+  return pieces
+    .map(({ part, math, tex }) => {
+      const latex = math ? `{${tex}}` : `\\text{${tex}}`;
+      return part == null ? latex : partOf(part, latex);
+    })
+    .join("");
+}
+
+/** The mark of the glyphs of the part `part`, for `collect`. */
+const partOf = (part: number, latex: string): string => `\\class{aula-${String(part)}}{${latex}}`;
+
+/** The LaTeX that MathJax reads for the parts of a formula. `separators[i]` goes after part `i`. The lines of a `Tex` are
+ * centred, as in Manim. */
+function latexOf(host: TexHost, name: Formula, parts: readonly string[], separators: readonly string[]): string {
+  if (name === "MathTex") return parts.map((p, i) => partOf(i, p) + (separators[i] ?? "")).join("");
+  const lines: TexLine[] = [];
+  for (const [i, p] of parts.entries()) {
+    readPart(host, lines, i, p);
+    const separator = separators[i] ?? "";
+    if (separator !== "") lines.at(-1)?.pieces.push({ part: null, math: true, tex: separator });
+  }
+  if (lines.at(-1)?.pieces.length === 0) lines.pop();
+  if (lines.length < 2) return lines.map(latexOfLine).join("");
+  const rows = lines.map((line) => `\\displaystyle ${latexOfLine(line)}${line.end}`).join(" ");
+  return `\\begin{array}{c} ${rows} \\end{array}`;
 }
 
 /** A new client: its MathJax document and its caches. */
@@ -351,15 +438,11 @@ export function texClient(): MathjaxClient {
       const known = cache.get(key);
       if (known != null) return known;
       const after = (i: number): string => separators[i] ?? "";
-      const root = parse(
-        host,
-        parts.map((p, i) => `\\class{aula-${String(i)}}{${body(host, p, name)}}${after(i)}`).join(""),
-        name,
-      );
+      const root = parse(host, latexOf(host, name, parts, separators), name);
       if (root._tag === "Left") {
         // Name the part that does not parse alone, if one does not.
         for (const [i, p] of parts.entries()) {
-          const alone = parse(host, body(host, p, name), name);
+          const alone = parse(host, latexOf(host, name, [p], []), name);
           if (alone._tag === "Right") continue;
           const which = parts.length > 1 ? `part ${String(i)}, ` : "";
           fail(host, name, `${which}"${p}", does not parse: ${alone.left}`);

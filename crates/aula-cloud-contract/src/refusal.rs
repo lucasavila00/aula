@@ -264,12 +264,8 @@ impl Display for Refusal {
             }
             Self::BuildLimit { most, email, again, setting } => {
                 let builds = plural(*most as usize, "build", "builds");
-                return write!(
-                    text,
-                    "Build limit reached: {builds} in one hour for {email}. Try again after {}. {}",
-                    minute(again),
-                    setting.place()
-                );
+                let reached = format_args!("Build limit reached: {builds} in one hour for {email}");
+                return text.write_str(&limit_text(reached, again, *setting));
             }
             Self::SpeechLimit { most, used, period, email, again, setting } => {
                 let period = match period {
@@ -277,20 +273,24 @@ impl Display for Refusal {
                     PlanPeriod::Day => "one day",
                     PlanPeriod::Week => "one week",
                 };
-                return write!(
-                    text,
-                    "Speech limit reached: {} in {period}. {email} used {}. Try again after {}. {}",
-                    most.for_person(),
-                    used.for_person(),
-                    minute(again),
-                    setting.place()
-                );
+                let (most, used) = (most.for_person(), used.for_person());
+                let reached =
+                    format_args!("Speech limit reached: {most} in {period}. {email} used {used}");
+                return text.write_str(&limit_text(reached, again, *setting));
             }
         })
     }
 }
 
-/// The time `time` for an agent: `2026-12-18 14:05 UTC`.
-fn minute(time: &str) -> String {
+/// The text of each limit that is reached, for an agent: `reached` says which, then when the person can try again and the
+/// setting of the limit.
+#[must_use]
+pub fn limit_text(reached: fmt::Arguments<'_>, again: &str, setting: InstallSetting) -> String {
+    format!("{reached}. Try again after {}. {}", minute(again), setting.place())
+}
+
+/// The time `time` (ISO 8601) in each text for an agent: `2026-12-18 14:05 UTC`.
+#[must_use]
+pub fn minute(time: &str) -> String {
     format!("{} UTC", time.get(..16).unwrap_or(time).replace('T', " "))
 }

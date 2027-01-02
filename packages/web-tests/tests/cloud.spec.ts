@@ -2829,12 +2829,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding”. Choose where to make it:",
+      "In the aula-cloud project “onboarding” (address: acme/onboarding), make the MP4 file of the video “Your First Week” of the playlist “Onboarding”. Follow the text of the tool export of aula-cloud: it says where to make the file.",
     );
-    // The two ways, and the rule of the agent.
+    // The two ways.
     await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
-    for (const fact of ["With 7 GB of memory or more", "make_narration_url", "can make 4K"])
-      await expect(download).toContainText(fact);
     await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");
     await expect(download).toBeHidden();
@@ -2961,7 +2959,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.getByRole("button", { name: "Download video" }).click();
       const at = commit == null ? "" : ` at the commit ${commit}`;
       await expect(prompt).toContainText(
-        `make the MP4 file of the video “Your First Week”${at}. Choose where to make it:`,
+        `make the MP4 file of the video “Your First Week”${at}. Follow the text of the tool export of aula-cloud: it says where to make the file.`,
       );
       expect(page.url()).toBe(url);
     }
@@ -3976,7 +3974,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(tokenRefused.text).toContain(
         `Token limit reached: ${tokens.toLocaleString("en")} write tokens in one hour for ${email}.`,
       );
-      expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
+      expect(tokenRefused.text).toMatch(/Try again after \d{4}-\d\d-\d\d \d\d:\d\d UTC\./);
     },
   );
 

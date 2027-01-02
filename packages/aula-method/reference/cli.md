@@ -131,7 +131,7 @@ It is for a project that you do not trust. The code gets this:
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
+| Memory | [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 60 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
@@ -363,7 +363,7 @@ Open the picture with your image tool.
 
 ## export
 
-- [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
+- For a video on aula-cloud, the text of the MCP tool `export` says when to use this command, and when that tool makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed. With `--speech-server`, the last line can be [the cost of the new sentences](#a-voice-that-is-not-of-aula).
@@ -376,9 +376,9 @@ Open the picture with your image tool.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
 - `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
-A 4K export (`--resolution 2160`) needs 7 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
+A 4K export (`--resolution 2160`) needs more memory than the default of [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). With too little, it stops at once with the error `not-enough-memory`, which gives the memory that it needs: aula could make only one or two chapters at a time, and the export would be very slow, or fail. To export in 4K, do one of these:
 
-- On your computer, set `"limits": { "maxMemoryGigabytes": 7 }` in `~/.config/aula/config.jsonc`.
+- On your computer, set `limits.maxMemoryGigabytes` in `~/.config/aula/config.jsonc` to the number that the error gives.
 - Use `--resolution 1440`.
 - Pass `--ignore-memory` to export with the memory that is there. aula makes as many chapters at a time as fit. When one chapter does not fit, the export still stops with an error.
 
@@ -500,7 +500,7 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
 - With less memory, aula does less work at the same time, and is slower. Work that is larger than the limit is the error `not-enough-memory`, for example a video at 2160 in 1 GB. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
-- A change needs no restart. A wrong file stops each command, with an error that names the setting.
+- A change needs no restart. A wrong file stops each command, with an error that names the setting. `null` is not a value: delete the setting.
 
 ## Diagnostics
 
@@ -568,13 +568,13 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 
 | Group | Codes |
 | --- | --- |
-| Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading` |
+| Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading` |
 | The API | `camera-frame-shape`, `camera-frame-child`, `zoomed-display-fixed`, `loop-no-formula`, `loop-shape`, `loop-in-function`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-not-on-path`, `mobject-zero-axis`, `group-cycle`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-path` |
 | Types | `TS<number>`: an error of the TypeScript compiler, for example `TS2322` ([The types](#the-types)) |
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
+| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 

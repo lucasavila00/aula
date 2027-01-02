@@ -4,9 +4,9 @@
 export { assetName, isAsset, notAsset, ownModule, resolveAsset } from "./asset.ts";
 export { type CaptionBlock, captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
-export { AulaError, Problems, fault, isDiagnostic, placeOf } from "./errors.ts";
+export { AulaError, Problems, checkKeys, fault, isDiagnostic, isObject, placeOf } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
-export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
+export { READING_FORM, checkReading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";

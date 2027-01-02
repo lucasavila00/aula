@@ -5875,7 +5875,9 @@ test("the button Download of a video opens the dialog of its menu, and the promp
     await button.click();
     const dialog = page.getByRole("dialog", { name: "Download video" });
     const at = path === "/draft" ? ` at the commit ${commit}` : "";
-    await expect(dialog).toContainText(`make the MP4 file of the video “${title}”${at}. Choose where to make it:`);
+    await expect(dialog).toContainText(
+      `make the MP4 file of the video “${title}”${at}. Follow the text of the tool export of aula-cloud: it says where to make the file.`,
+    );
     await expect(dialog.getByRole("row")).toHaveCount(4);
     expect(page.url()).toBe(href);
   }

@@ -274,19 +274,22 @@ exit 1
 exports[`a theme has a wrong option of a rule 1`] = `
 "[draft: check 1]
 new/theme.ts
-  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+  1 error[api-error]: theme.rules: the rule "known" has no field least
+    fix: give only the fields most
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
 [draft: timeline, draft: preview thumbnail]
 new/theme.ts
-  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+  1 error[api-error]: theme.rules: the rule "known" has no field least
+    fix: give only the fields most
 exit 1
 
 [draft: export]
 new/theme.ts
-  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+  1 error[api-error]: theme.rules: the rule "known" has no field least
+    fix: give only the fields most
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
 export draft: stopped at check: fix the errors above
@@ -299,7 +302,8 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings
 new/theme.ts
-  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+  1 error[api-error]: theme.rules: the rule "known" has no field least
+    fix: give only the fields most
 project: 3 videos, 1 error, 2 warnings
 next: fix the first error of each file, then run aula check
 exit 1
@@ -311,7 +315,8 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings
 new/theme.ts
-  1 error[api-error]: theme.rules: the rule "known" has no option "least"; its options are "most"
+  1 error[api-error]: theme.rules: the rule "known" has no field least
+    fix: give only the fields most
 project: 3 videos, 1 error, 2 warnings
 exit 1
 "

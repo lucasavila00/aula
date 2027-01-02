@@ -80,7 +80,7 @@ export const ENGLISH_PROMPTS = {
     size: { name: "Size", onComputer: "Up to 4K", onCloud: "Up to 1080p, 60 frames a second" },
     needs: {
       name: "Needs",
-      onComputer: "ffmpeg and the source of the project. For 4K, 7 GB of memory or more",
+      onComputer: "ffmpeg and the source of the project. 4K needs more memory",
       onCloud: "Nothing",
     },
     voices: { name: "Voices", onComputer: "Each voice of the video", onCloud: "Each voice of the video" },
@@ -91,14 +91,7 @@ export const ENGLISH_PROMPTS = {
       "A smaller file: 720p, or 30 frames a second",
       "Another voice of the video",
     ],
-    text: [
-      "In the aula-cloud project {project}, make the MP4 file of {it}. Choose where to make it:",
-      "1. Look at your computer: its memory, and if ffmpeg is there.",
-      "2. With 7 GB of memory or more, and ffmpeg: clone the project and run aula export. For a voice of the server, make a narration URL with the tool make_narration_url, and run aula export with it.",
-      "3. With less memory, or no ffmpeg: use the tool export of aula-cloud.",
-      "4. Only your computer can make 4K, with --resolution 2160. In ~/.config/aula/config.jsonc, set limits.maxMemoryGigabytes to 8 or more, from the memory that your computer has: with no setting, aula uses 4. When your computer cannot make 4K, tell me why, and ask me before you make a smaller file.",
-      "5. Tell me which of the two you used, and give me the file or its link.",
-    ].join("\n"),
+    text: "In the aula-cloud project {project}, make the MP4 file of {it}. Follow the text of the tool export of aula-cloud: it says where to make the file.",
   },
   sounds: {
     voices: {

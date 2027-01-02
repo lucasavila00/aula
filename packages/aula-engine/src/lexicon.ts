@@ -1,6 +1,7 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
 // (`theme.narration.lexicon`, issue #483), in the form of the narrator. The narrator
 // (crates/aula-narration/src/lexicon.rs) finds the words of the lexicon in each `say`.
+import { checkKeys, fault, isObject } from "./errors.ts";
 import type { LexiconEntry } from "./generated/narration.ts";
 
 /** How the voices say a word: `ipa` is all its sounds in the International Phonetic Alphabet, with a stress mark before
@@ -17,48 +18,20 @@ export type Lexicon = Readonly<Record<string, Reading>>;
 /** The form of a reading, for the hints. */
 export const READING_FORM = '{ ipa: "its sounds" }';
 
-/** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
+/** The keys of a reading. */
+const READING_FIELDS: { readonly [F in keyof Reading]-?: true } = { ipa: true };
 
-/** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
- * when it is a reading: a key that is not `ipa`, and an `ipa` that is not there or not a string. */
-export function readingProblem(reading: unknown): string | undefined | null {
-  if (!isObject(reading)) return "it is not an object";
-  for (const key of Object.keys(reading)) {
-    if (key !== "ipa") return `${JSON.stringify(key)} is not a key of a reading (ipa)`;
-  }
-  const ipa: unknown = "ipa" in reading ? reading.ipa : undefined;
-  if (ipa == null) return "it has no ipa";
-  return typeof ipa === "string" ? undefined : "its ipa is not a string";
+/** Throws when `reading` (a value from JavaScript with no types) is not a reading. `at` names it in the message. */
+export function checkReading(at: string, reading: unknown): void {
+  const fix = `give the reading as ${READING_FORM}`;
+  if (!isObject(reading)) fault(`${at} is not an object`, fix);
+  checkKeys(at, reading, READING_FIELDS);
+  const { ipa } = reading;
+  if (ipa == null) fault(`${at} has no ipa`, fix);
+  if (typeof ipa !== "string") fault(`${at}: its ipa is not a string`, fix);
 }
 
-const isReading = (reading: unknown): reading is Reading => readingProblem(reading) == null;
-
-/** The entries of `lexicon` in the form of the narrator, in its order. A reading with the wrong shape
- * is left out: `badReadings` gives it. */
+/** The entries of `lexicon` in the form of the narrator, in its order. The theme checked each reading (`checkReading`). */
 export function lexiconEntries(lexicon: Lexicon): LexiconEntry[] {
-  const all: unknown = lexicon;
-  if (!isObject(all)) return [];
-  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, ipa: reading.ipa }] : []));
-}
-
-/** The problems of the shape of `lexicon` (a value from JavaScript with no types), each a
- * message and a hint: a lexicon that is not an object, and a reading with the wrong shape
- * (`readingProblem`). */
-export function badReadings(lexicon: unknown): { message: string; hint: string }[] {
-  if (!isObject(lexicon)) {
-    return [
-      { message: "lexicon: give an object of words and their readings", hint: `lexicon: { word: ${READING_FORM} }` },
-    ];
-  }
-  return Object.entries(lexicon).flatMap(([word, reading]) => {
-    const problem = readingProblem(reading);
-    if (problem == null) return [];
-    return [
-      {
-        message: `lexicon: the reading of ${JSON.stringify(word)}: ${problem}`,
-        hint: `give the reading as ${READING_FORM}`,
-      },
-    ];
-  });
+  return Object.entries(lexicon).map(([word, { ipa }]) => ({ word, ipa }));
 }

@@ -75,9 +75,7 @@ impl ComputerSettings {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
             text => text.map_err(|error| wrong(&error))?,
         };
-        // A file with only comments has no settings.
-        let config: Option<Self> = settings_file::read(&text).map_err(|error| wrong(&error))?;
-        let config = config.unwrap_or_default();
+        let config: Self = settings_file::read(&text).map_err(|error| wrong(&error))?;
         config.cache.check().map_err(|why| wrong(&why))?;
         Ok(config)
     }

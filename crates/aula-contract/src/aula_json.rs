@@ -223,8 +223,9 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
         bad(place(&path), message).hint("write the title that people read, like \"Basics\"")
     }));
     // Each other field refuses `null` by its type.
-    problems.extend(nulls(text).into_iter().map(|path| {
-        bad(place(&path), format!("{}: null is not a value", field(&path)))
+    let nulls = serde_json::from_str(text).map(nulls);
+    problems.extend(nulls.into_iter().flatten().map(|path| {
+        bad(place(&path), format!("{}: {NULL}", field(&path)))
             .hint("write a value, or delete the field")
     }));
     problems.extend(lists.into_iter().filter(|(_, empty)| *empty).map(|(path, _)| {
@@ -234,11 +235,13 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
     problems
 }
 
-/// The path of each `null` in the JSON `text`.
-fn nulls(text: &str) -> Vec<String> {
+/// What is wrong with a `null` in a JSON file that a person writes.
+pub(crate) const NULL: &str = "null is not a value";
+
+/// The path of each `null` in the value `all` of a file that a person writes.
+pub(crate) fn nulls(all: serde_json::Value) -> Vec<String> {
     let mut found = Vec::new();
-    let mut waiting: Vec<(String, serde_json::Value)> =
-        serde_json::from_str(text).map(|all| (String::new(), all)).into_iter().collect();
+    let mut waiting = vec![(String::new(), all)];
     while let Some((path, value)) = waiting.pop() {
         let inside = |part: &str| format!("{path}/{part}").trim_start_matches('/').to_owned();
         match value {

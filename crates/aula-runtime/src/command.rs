@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 pub use help::{command_help, command_list};
 pub use read::{CommandLine, read};
+pub(crate) use table::GIGABYTES_OF_4K;
 
 /// The name of a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -22,7 +22,9 @@ import {
   type Reading,
   engineCall,
   READING_FORM,
-  readingProblem,
+  checkKeys,
+  isObject,
+  checkReading,
   type AnimationHandle,
   type MobjectHandle,
   type Rate,
@@ -3426,7 +3428,8 @@ export function MathTex(...args: (string | TexOptions)[]): MathTexMobject {
   const [strings, o] = texArguments(args);
   return formula("MathTex", strings, o);
 }
-/** Text-mode LaTeX (Manim `Tex`): math goes between `$` signs. */
+/** Text-mode LaTeX (Manim `Tex`): math goes between `$` signs, and display math, which has its own line, between `$$` signs.
+ * `\\\\` in the text starts a line. */
 export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
   const [strings, o] = texArguments(args);
   return formula("Tex", strings, o);
@@ -3736,17 +3739,18 @@ export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">
 }
 
 /** The fields that an intro has. */
-const INTRO_KEYS: readonly (keyof AulaIntroFields)[] = ["metaphor", "ambientMotion", "timeline"];
+const INTRO_FIELDS: { readonly [F in keyof AulaIntroFields]-?: true } = {
+  metaphor: true,
+  ambientMotion: true,
+  timeline: true,
+};
 
 /** The fields that a chapter has. */
-const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", ...INTRO_KEYS];
-
-/** Throws when `fields`, given to `name`, has another field than `keys`. */
-function checkKeys(name: string, fields: object, keys: readonly string[]): void {
-  for (const key of Object.keys(fields)) {
-    if (!keys.includes(key)) fault(`${name}: no field ${key}`, `give only ${keys.join(", ")}`);
-  }
-}
+const CHAPTER_FIELDS: { readonly [F in keyof AulaChapterFields]-?: true } = {
+  id: true,
+  heading: true,
+  ...INTRO_FIELDS,
+};
 
 /** Throws when the fields that the intro and each chapter have are not right. */
 function checkContent(name: string, fields: AulaIntroFields, call: Error): void {
@@ -3760,7 +3764,7 @@ function checkContent(name: string, fields: AulaIntroFields, call: Error): void 
  * call. */
 export function AulaIntro(fields: AulaIntroFields): AulaIntro {
   const call = new Error("AulaIntro");
-  checkKeys("AulaIntro", fields, INTRO_KEYS);
+  checkKeys("AulaIntro", fields, INTRO_FIELDS);
   checkContent("AulaIntro", fields, call);
   return { ...fields, _tag: "AulaIntro", call };
 }
@@ -3770,7 +3774,7 @@ export function AulaIntro(fields: AulaIntroFields): AulaIntro {
 export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   const call = new Error("AulaChapter");
   checkId("AulaChapter", fields.id, call);
-  checkKeys("AulaChapter", fields, CHAPTER_KEYS);
+  checkKeys("AulaChapter", fields, CHAPTER_FIELDS);
   if (fields.id === INTRO_ID) {
     throw new AulaError(
       {
@@ -3958,8 +3962,7 @@ export interface Pronounce {
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const problem = readingProblem(reading);
-  if (problem != null) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
+  checkReading(`pronounce: the reading of ${JSON.stringify(written)}`, reading);
   return { [PRONOUNCE]: true, written, reading };
 }
 
@@ -3969,19 +3972,26 @@ function isPronounce(v: unknown): v is Pronounce {
 }
 
 /** The parts of an item tag's text: each piece of the template, and the written word and the
- * reading of each `pronounce` between them. Every other `${…}` is an error. */
+ * reading of each `pronounce` between them. Every other `${…}` is an error. A backslash in the source escapes only a
+ * backtick, a backslash and `$`, and the text has no control character. */
 function tagParts(name: string, strings: TemplateStringsArray, values: readonly unknown[]): SayPart[] {
   if (strings.length !== values.length + 1) {
     fault(`${name}: write the text as it is, with no \${…}`, "the text in the source is the text that is spoken");
   }
+  for (const source of strings.raw) {
+    // `\theta` is one escape here: the error names all that the author wrote.
+    const escaped = [...source.matchAll(/\\(?:\w+|[^])/gu)]
+      .map(([escape]) => escape)
+      .find((escape) => !/^\\[`\\$]/u.test(escape));
+    if (escaped != null) {
+      fault(
+        `${name}: the text has the escape ${escaped}`,
+        `write a backslash as two (\\${escaped}), or write the character itself; one backslash goes only before a backtick, a backslash or $`,
+      );
+    }
+  }
   const parts: SayPart[] = [];
   strings.forEach((text, i) => {
-    if (text == null) {
-      fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
-    }
-    if (/[\r\n]/.test(text)) {
-      fault(`${name}: write the text on one line`, "an item's text stays on the line of its call");
-    }
     if (text !== "") parts.push({ text });
     if (i === values.length) return;
     const value = values[i];
@@ -3993,11 +4003,18 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
     }
     parts.push({ text: value.written, ipa: value.reading.ipa });
   });
+  const control = /\p{Cc}/u.exec(parts.map((part) => part.text).join(""))?.[0];
+  if (control != null) {
+    fault(
+      `${name}: the text has the control character ${JSON.stringify(control)}`,
+      "write the text on one line, with no tab",
+    );
+  }
   return parts;
 }
 
-/** The text of an item tag (`name` is the tag), as written: one template with no invalid escape
- * and no line break. A `${…}` can only be the value of `pronounce`, and its written word is in
+/** The text of an item tag (`name` is the tag), as written: one template. A backslash in it
+ * escapes only a backtick, a backslash and `$`, and the text has no control character, such as a line break or a tab. A `${…}` can only be the value of `pronounce`, and its written word is in
  * the text. Throws a AulaError at the item. A kit's own item tag calls it with the values of its
  * template. */
 export function tagText(name: string, strings: TemplateStringsArray, ...values: readonly unknown[]): string {
@@ -4070,6 +4087,9 @@ export interface EmbedOptions {
   readonly image?: Asset | null | undefined;
 }
 
+/** The fields of `EmbedOptions`. */
+const EMBED_FIELDS: { readonly [F in keyof EmbedOptions]-?: true } = { image: true };
+
 /** ``embed`note`(file)``: a prepared clip that plays between two `say` items, while the narration
  * is silent. The note says what the clip shows. `file` is an imported file (`import demo from
  * "./clips/demo.mp4"`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills
@@ -4090,12 +4110,10 @@ export function embed(
       const { message, hint } = notAsset("embed", file);
       fault(message, hint);
     }
-    const given: unknown = options;
-    if (given != null && (typeof given !== "object" || given == null)) {
-      fault("embed: the options are an object", usage);
+    if (options != null) {
+      if (!isObject(options)) fault("embed: the options are an object", usage);
+      checkKeys("embed: the options", options, EMBED_FIELDS);
     }
-    const unknown = given == null ? undefined : Object.keys(given).find((k) => k !== "image");
-    if (unknown != null) fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
     if (image != null && !isAsset(image)) {
       const { message, hint } = notAsset("embed image", image);

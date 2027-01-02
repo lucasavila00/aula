@@ -101,7 +101,7 @@ A title and a heading are one sentence each. With no mark at its end, each is re
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
-aula does not read mathematics or chemistry. Write the formula as words in `say`, and draw it with `m.MathTex`. A `say` with a formula or with LaTeX is an error.
+aula does not read mathematics or chemistry. Write the formula as words in `say`, and draw it with `m.MathTex`. A `say` with a formula or with LaTeX is an error. In the source of a `say`, a backslash goes only before a backtick, a backslash or `$`.
 
 ## Requirements
 
@@ -187,6 +187,7 @@ These forms are not read:
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
+| `C:\\Users`, `\\n`, `\\frac{a}{b}`: a backslash | No form has one | the words: "the folder Users", "a over b" |
 | `$.50`, `5$`, `$P_t$`: a `$` in no form of a price | A price, or a formula | "50 cents", "P at time t" |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
