@@ -9,7 +9,7 @@ use crate::forms;
 /// Why a text has no words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// It has these readings, each with the words of the whole text. They are all that it can be.
+    /// It has these readings, each with the words of the whole text.
     Readings(Vec<String>),
     /// It has no reading that the step can write.
     Unread {
@@ -39,7 +39,8 @@ pub(crate) enum No {
     Refused(Refusal),
 }
 
-/// A reason, and what to write in each language. Each text between quotation marks is a form that has a row.
+/// A reason, and what to write in each language. Each text between quotation marks, but not the mark "—", is a
+/// form that has a row.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Refusal {
     pub(crate) reason: &'static str,

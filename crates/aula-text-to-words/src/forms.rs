@@ -1,8 +1,8 @@
 //! The table of the forms: all that the step reads.
 //!
 //! A pattern has named parts: `{N}` is a number, `{I}` a whole number, `{W}` a word, `{Y}` a year. [`expand`] has them all.
-//! A row gives all the readings of its text, and it never picks one. The order of the rows has no meaning: `decide` of
-//! `lib.rs` has the readings of each row that matches the longest text. A rule cannot see the words beside its text.
+//! A row gives the readings of its text. The order of the rows has no meaning: `decide` of `lib.rs` has the readings of each row
+//! that matches the longest text, and `roman.rs` then reads their Roman numbers. A rule cannot see the words beside its text.
 
 use std::sync::OnceLock;
 
@@ -12,7 +12,7 @@ use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find};
 use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
-use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal, roman};
+use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal};
 use crate::short::Short;
 use crate::unclear::No::{self, OtherForm};
 use crate::unclear::{self, REFUSED, Refusal, Refused};
@@ -20,6 +20,7 @@ use crate::units::{self, unit};
 
 /// One form of a written text.
 pub(crate) struct Form {
+    #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) name: &'static str,
     pattern: &'static str,
     pub(crate) languages: &'static [Language],
@@ -110,13 +111,11 @@ pub(crate) const FORMS: &[Form] = &[
     form("compound", r"(?P<w>{W})-(?P<n>[0-9]{1,2})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "mid-19th-century", "mid nineteenth century")),
     form("version", r"(?P<v>v?)(?P<n>[0-9]{1,2}(?:\.[0-9]{1,3}){0,3})", ALL, version, (English, "v1.4", "version one point four")),
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
-    form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "R&D", "R and D")),
+    form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "Q&A", "Q and A")),
     form("Latin words", r"[Ee]t al", ALL, |found| reading(found.text), (English, "et al", "et al")),
     form("and, or", r"{AND_OR}", ALL, |found| reading(found.facts.joined.1), (English, "and/or", "and or")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| reading("número"), (Portuguese, "nº", "número")),
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N})(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
-    form(ROMAN, r"{W}(?:{PAUSE}{W})*-?", ALL, roman_numbers, (English, "VI", "six | the sixth | vee eye")),
-    form("number or the word I", r#"(?P<word>[^ ]*[{A}0-9]["”’')»]*) I(?P<rest>(?:(?:['’-]|{PAUSE}){W})*)"#, EN, after_capital, (English, "George I", "George one | George the first | George, I")),
     form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
     form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
@@ -369,24 +368,6 @@ fn spell(digits: &str, language: Language) -> String {
         .filter_map(|c| c.to_digit(10))
         .map(|digit| cardinal(digit.into(), language, Itself));
     words.collect::<Vec<_>>().join(" ")
-}
-
-/// The name of the one row that reads a text with a Roman number (`matches` of `lib.rs`).
-pub(crate) const ROMAN: &str = "Roman number";
-
-/// Between two words with no space.
-const DASHES: [char; 3] = ['-', '–', '—'];
-
-/// The value of `word` and its letters, which go up to the first apostrophe. The English `I` has its own row.
-fn roman_word(word: &str, language: Language) -> Option<(u64, &str)> {
-    let letters = word.trim_matches(|c: char| !c.is_alphanumeric()).split(['\'', '’']).next()?;
-    let value = roman(letters).filter(|_| letters != "I" || language != English)?;
-    Some((value, letters))
-}
-
-/// A word of `text` is a correct Roman number in capital letters. A hyphen or a dash separates two words.
-pub(crate) fn has_roman(text: &str, language: Language) -> bool {
-    text.split(DASHES).any(|word| roman_word(word, language).is_some())
 }
 
 fn words(found: &Found<'_>) -> Readings {
@@ -1235,50 +1216,6 @@ fn label(found: &Found<'_>) -> Readings {
     } else {
         unclear::DOWN.refuse()
     }
-}
-
-/// `George I`, `World War I`, `Then I`: the English `I` directly after a word with a capital letter.
-fn after_capital(found: &Found<'_>) -> Readings {
-    let (word, rest) = (found.part("word"), found.part("rest"));
-    if !word.contains(char::is_uppercase) {
-        return Err(OtherForm);
-    }
-    either([
-        &format!("{word} one{rest}"),
-        &format!("{word} the first{rest}"),
-        &format!("{word}, I{rest}"),
-    ])
-}
-
-/// `VI`, `V`, `X-ray`: the number, the ordinal, and the letters as a person spells them.
-fn roman_numbers(found: &Found<'_>) -> Readings {
-    let language = found.facts.language;
-    let text = found.text.replace("--", "—");
-    // The text with the words of each Roman number.
-    let with = |words: &dyn Fn(u64, &str) -> String| {
-        let parts = text.split_inclusive(DASHES).map(|word| match roman_word(word, language) {
-            Some((value, letters)) => word.replacen(letters, &words(value, letters), 1),
-            None => word.to_string(),
-        });
-        Ok(parts.collect::<String>().replace('—', " — "))
-    };
-    let mut all = vec![with(&|value, _| cardinal(value, language, Itself))];
-    if language == English {
-        // A year: "twenty twenty".
-        all.push(with(&|value, _| {
-            if value < 1000 { english(value) } else { english_pairs(value) }
-        }));
-        all.push(with(&|value, _| format!("the {}", english_ordinal(value))));
-    } else {
-        all.extend([false, true].map(|last| with(&|value, _| ordinal(value, language, last))));
-    }
-    all.push(with(&|_, letters| {
-        let names = found.facts.letters.iter();
-        let name =
-            |one: char| names.clone().find(|(letter, _)| *letter == one).map(|(_, name)| *name);
-        letters.chars().filter_map(name).collect::<Vec<_>>().join(" ")
-    }));
-    Ok(all)
 }
 
 /// The names of a law, and the words between its name and its number.

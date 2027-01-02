@@ -4,7 +4,9 @@
 "@beff/aula-method": patch
 ---
 
-A word in capital letters that is a correct Roman number asks. A hyphen or a dash separates two words. The English `I` asks directly after a word with a capital letter. The question is the error `say-unclear`, with a line for each reading.
+A word in capital letters that is a correct Roman number is the error `say-unclear`, with a line for each reading that aula knows: the number, the ordinal, a year from 1000 in English, the letters, and the word as it is. The English `I` is this error only directly after a word with a capital letter, with no pause between them.
+
+Each `say-unclear` with readings now also says how to give another reading.
 
 | The author writes | Before | Now |
 | --- | --- | --- |

@@ -22,7 +22,7 @@
 //!
 //! It does not know the text better than its author. It writes only what has one meaning, so that the author can write `5%`
 //! and the caption shows `5%`. It leaves each other choice to the author. The words beside a form do not
-//! change it, with one exception: the English `I` asks directly after a word with a capital letter.
+//! change it, with one exception: the English `I` asks only directly after a word with a capital letter.
 //!
 //! It is one crate because the forms of a text and its marks are one set of rules: a point is a part of `3.14`, and it ends the
 //! sentence after `3.`. It needs no model.
@@ -30,9 +30,8 @@
 //! # What it refuses
 //!
 //! - **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
-//!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. A rule of the table gives
-//!   all the readings of its form. One function, `decide`, takes those of all the rules that match, and no rule comes before
-//!   another one: one reading is the words, and two are an error.
+//!   probable one: it gives an error, with the words of each reading (`2/5/2020`) or the forms to write. One
+//!   function, `decide`, takes the readings of all the rules that match: one reading is the words, and two are an error.
 //! - **The end of a sentence inside a text.** To cut a text into sentences looks right here, but a point also belongs to a short
 //!   word (`Sta.`, `min.`), and no list has them all. The author gives one sentence
 //!   ([ADR 86](../../docs/adr/86-unclear-text-is-an-error-an-unsure-sound-is-a-warning.md)). A final mark with more text after it is an error.
@@ -118,13 +117,11 @@
 //! | compound | en | `mid-19th-century` | mid nineteenth century |
 //! | version | all | `v1.4` | version one point four |
 //! | name with a dot | all | `package.json` | package dot json |
-//! | and | all | `R&D` | R and D |
+//! | and | all | `Q&A` | Q and A |
 //! | Latin words | all | `et al` | et al |
 //! | and, or | all | `and/or` | and or |
 //! | number sign | pt es | `nº` | número |
 //! | label | all | `§ 5–7` | section five to seven |
-//! | Roman number | all | `VI` | six; or the sixth; or vee eye |
-//! | number or the word I | en | `George I` | George one; or George the first; or George, I |
 //! | law | pt es | `Lei 8.078/1990` | Lei oito mil e setenta e oito de mil novecentos e noventa |
 //! | Greek letter | all | `β-lactam` | beta lactam |
 //!
@@ -173,8 +170,10 @@
 //! - A round number of millions in Portuguese and Spanish: "quatro milhões" or "quatro milhões de".
 //! - The Spanish `1.º` and `3.º`: "primer" or "primero".
 //! - A whole number and a fraction in Portuguese and Spanish: `2½`.
-//! - A word in capital letters that is a correct Roman number asks: `George V`, `século XIX`, `CD`. A hyphen or a dash separates two
-//!   words: `X-ray`. The English `I` asks directly after a word with a capital letter: `World War I`, `Then I left`.
+//! - A word in capital letters that is a correct Roman number: `George V`, `século XIX`, `CD`. A word is a run of letters and
+//!   digits, and each other mark separates two words: `X-ray`, `DC-10` and `V&VI` ask, and `V8` does not. The word as it is, in small
+//!   letters, is one of the readings: "mix" for `MIX`. The English `I` asks only directly after a word with a capital letter, with no
+//!   pause between them: `World War I`, `Then I left`.
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
 
@@ -185,6 +184,7 @@ mod forms;
 mod marks;
 mod numbers;
 mod pt;
+mod roman;
 mod short;
 #[cfg(test)]
 mod tests;
@@ -197,7 +197,7 @@ use std::ops::Range;
 pub use marks::{CLAUSE, FINAL, OPENING, ends_sentence, is_end_mark, lower_first, without_closing};
 
 use facts::Full;
-use forms::{Found, ROMAN, Reading, Row, Rule, Table, has_roman};
+use forms::{Found, Reading, Row, Rule, Table};
 pub use unclear::Why;
 use unclear::{NO_FORM, No};
 
@@ -268,7 +268,7 @@ pub fn text_to_words(
     while at < words.len() {
         let mut count = 1;
         if !is_given(at) {
-            let answer = decide(table, &line[start..], &words, at, is_given);
+            let answer = decide(table, &line, start, &words, at, is_given);
             count = answer.count;
             let place = places[at].start..places[at + count - 1].end;
             match answer.words {
@@ -371,9 +371,6 @@ fn matches<'a>(
         let count = line[..lead.len() + text.len() + trail.len()].split(' ').count();
         let said = match row.rule {
             _ if text.is_empty() => return None,
-            Rule::Read(form) if (form.name == ROMAN) != has_roman(text, row.facts.language) => {
-                return None;
-            }
             Rule::Read(form) => {
                 let mut readings = match (form.words)(&Found { facts: row.facts, parts, text }) {
                     Ok(readings) => readings,
@@ -400,17 +397,19 @@ fn matches<'a>(
     table.rows.iter().filter_map(of_row).collect()
 }
 
-/// The one function that decides. It takes the longest form at the word `first`, with the readings of all the rules that match it:
-/// no rule comes before another one. One reading gives the words. With more, the author picks.
+/// The one function that decides. It takes the longest form at the word `first`, which starts at the byte `start` of `line`, with the
+/// readings of all the rules that match it. One reading gives the words. With more, the author picks. A short form, and then a
+/// reading that is not written, is an error before the readings.
 fn decide(
     table: &'static Table,
     line: &str,
+    start: usize,
     words: &[&str],
     first: usize,
     is_given: impl Fn(usize) -> bool,
 ) -> Answer {
     let language = table.facts.language;
-    let mut matches = matches(table, line, words, first);
+    let mut matches = matches(table, &line[start..], words, first);
     matches.retain(|one| !(first..first + one.count).any(&is_given));
     let longest = matches.iter().map(Match::length).max().unwrap_or(0);
     matches.retain(|one| one.length() == longest);
@@ -427,7 +426,7 @@ fn decide(
     if let Some(why) = short {
         return Answer { count, has_point: text.ends_with('.'), words: Err(why) };
     }
-    let mut readings: Vec<(&str, &String)> = vec![];
+    let mut readings: Vec<(&str, String)> = vec![];
     // A reading with no words, and the message of a row that reads nothing.
     let (mut unwritten, mut message) = (None, None);
     for one in &matches {
@@ -435,9 +434,14 @@ fn decide(
             Said::Message(why) => message = message.or(Some(why)),
             Said::Short(_) => {}
             Said::Readings(all) => {
+                let form = start + one.lead.len()..start + one.length();
+                let that_ask = roman::that_ask(line, form, table.facts);
                 for reading in all {
                     match reading {
-                        Ok(words) => readings.push((one.lead, words)),
+                        Ok(words) => {
+                            let all = roman::readings(words, &that_ask, table.facts);
+                            readings.extend(all.into_iter().map(|words| (one.lead, words)));
+                        }
                         Err(refusal) => unwritten = unwritten.or(Some(refusal)),
                     }
                 }
@@ -445,12 +449,12 @@ fn decide(
         }
     }
     let mut seen = HashSet::new();
-    readings.retain(|one| seen.insert(*one));
+    readings.retain(|one| seen.insert(one.clone()));
     let words = match (unwritten, &readings[..]) {
         (Some(refusal), _) => Err(refusal.why(language)),
         (None, [(lead, words)]) => Ok(format!("{lead}{words}{trail}")),
         (None, []) => Err(message.cloned().unwrap_or_else(|| NO_FORM.why(language))),
-        (None, all) => Err(Why::Readings(all.iter().map(|(_, words)| (*words).clone()).collect())),
+        (None, all) => Err(Why::Readings(all.iter().map(|(_, words)| words.clone()).collect())),
     };
     Answer { count, has_point: text.ends_with('.'), words }
 }

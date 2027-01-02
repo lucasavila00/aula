@@ -349,6 +349,7 @@ test(
       error[say-unclear]: "Dr." is a short form of more than one word. Pick one:
         1. write "Doctor"
         2. write "Drive"
+      fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("Dr.", { ipa: "…" })
       error[say-unclear]: "$.50" is not clear: \`$\` is not in a price that aula reads
       fix: write a price as words, for example "50 cents", and a formula as the words that the voice says, and draw the formula with m.MathTex; or keep it in the captions with pronounce("$.50", { ipa: "…" })
       exit 1
