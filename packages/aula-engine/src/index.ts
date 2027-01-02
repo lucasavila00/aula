@@ -128,6 +128,7 @@ export type {
   RuleFindings,
   RulesStep,
   SceneDrawn,
+  SlideTextsStep,
   DrawingAnswer,
   FilePlace,
   RunProject,

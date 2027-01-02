@@ -9,7 +9,7 @@
         - link "Simple interest":
           - /url: /acme/projects/video-link/changes/evoKXS6Y3vghkpg-KHSpAw/feature/add-docs
         - button "Show Simple interest"
-        - text: Added 3 chapters · 21 s
+        - text: Added 3 chapters · 22 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-link/revisions/1/videos/simple-interest/feature/add-docs
   - region "Removed":
@@ -20,7 +20,7 @@
         - link "Simple interest":
           - /url: /acme/projects/video-link/changes/C5uzLzKyOzsuweuFQGxTDQ/feature/add-docs
         - button "Show Simple interest"
-        - text: Removed 3 chapters · 21 s
+        - text: Removed 3 chapters · 22 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-link/history/1/videos/simple-interest
   - region "Unchanged":

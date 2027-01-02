@@ -83,11 +83,11 @@ pub(crate) enum FileSizeUnit {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
 pub struct FileSize {
     /// How many of the unit.
-    pub(crate) amount: f64,
+    amount: f64,
     /// How many digits `amount` has after the point: 1 from 1 MB to below 10 MB, else 0.
-    pub(crate) decimals: u8,
+    decimals: u8,
     /// The unit of `amount`.
-    pub(crate) unit: FileSizeUnit,
+    unit: FileSizeUnit,
 }
 
 /// The size of a file of `bytes` bytes. It is always rounded up, so a file over a limit never has the number of the limit.

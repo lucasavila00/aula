@@ -473,8 +473,8 @@ mod tests {
             start: time(0.0),
             end: time(1.5),
             lines: vec!["Hello there".into()],
-            // One line of one word with one glyph.
-            shape: vec![1, 1, 1500, 0, 0, 1, 0, 0, 0],
+            // One line of one word with one glyph, and the usual end of a line (4) after the word.
+            shape: vec![1, 1, 1500, 0, 4, 1, 0, 0, 0],
             words: Vec::new(),
         }
     }

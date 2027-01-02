@@ -95,7 +95,7 @@ each one.
 | range | all | `10–20` | ten to twenty; or ten twenty |
 | money | all | `$3.50` | three dollar fifty; or three dollars and fifty cents |
 | money | pt es | `20,50 €` | veinte euros con cincuenta céntimos |
-| money | all | `50¢` | fifty cents |
+| money | all | `50¢` | fifty cent; or fifty cents |
 | quantity | all | `9.81 m/s²` | nine point eight one metre per second squared; or nine point eight one metres per second squared |
 | quantity | all | `10%–20%` | ten to twenty percent |
 | quantity | all | `1 1/2 km` | one and a half kilometre; or one and a half kilometres |

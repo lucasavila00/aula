@@ -64,7 +64,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 }
 
 /** The frames of an export at 30 frames each second. The voice gives the length of the video. */
-const FRAMES = 279;
+const FRAMES = 278;
 /** The streams of that export. */
 const VIDEO = {
   video: {
@@ -138,19 +138,19 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,440
+      00:00:00,150 --> 00:00:01,420
       One Frame Streak.
 
       2
-      00:00:02,416 --> 00:00:03,546
+      00:00:02,383 --> 00:00:03,513
       A cup shrinks.
 
       3
-      00:00:04,846 --> 00:00:07,406
+      00:00:04,813 --> 00:00:07,363
       A cup appears and waits.
 
       4
-      00:00:07,406 --> 00:00:09,296
+      00:00:07,363 --> 00:00:09,253
       Then it shrinks to the upper right.
 
       "
@@ -177,7 +177,7 @@ test("the caption track has each character that ffmpeg reads as a tag", LIMITS, 
     "42",
     "A Vec<T> holds it.",
     "So a < b and c > d.",
-    "The set {1, 2} is R&D text.",
+    "The set {1, 2} is Q&A text.",
     String.raw`The mark {\1} is a number.`,
   ];
   // No rule of aula reads these words, so each one has its sounds.

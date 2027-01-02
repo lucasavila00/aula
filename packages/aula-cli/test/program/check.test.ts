@@ -1231,7 +1231,7 @@ test(
     );
     expect(said(await memory.run(["check"])).replace(/it holds \d\.\d GB/, "it holds <n> GB")).toMatchInlineSnapshot(`
       "chapter.ts
-        11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> GB, and the limit is 4 GB
+        11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> GB, and the limit is 4.0 GB
                fix: make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters
       stops: 1 error, 0 warnings
       project: 1 video, 1 error, 0 warnings

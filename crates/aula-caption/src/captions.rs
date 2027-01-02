@@ -3,9 +3,9 @@
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
 //! sentence, which the narration gives ([`aula_timing::narration::NarrationCue::sentences`]),
 //! or before a word that would not fit on two lines. A block is one or two lines
-//! (`first_line`). The times are on the video timeline: a block from the start of its first
-//! word to the start of the word after its last (the end of the cue for the last). An estimate
-//! has no word times: the speech of a cue is shared by its words. A cue with no speech has no block.
+//! ([`first_line`]). The times are on the video timeline: a block from the start of its first
+//! word to the start of the word after its last (the end of the cue for the last). A word starts at
+//! [`sample_at`], as for the picture. A cue with no speech has no block.
 //!
 //! The words of the blocks are shaped here ([`shape`]), and [`crate::picture`] draws a block from that.
 
@@ -16,13 +16,12 @@ use std::rc::Rc;
 
 use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::{Chosen, house_normal};
-use aula_text_to_words::without_closing;
 use aula_timing::Clock;
-use aula_timing::narration::{Narration, NarrationCue};
+use aula_timing::narration::{Narration, NarrationCue, sample_at};
 use aula_timing::timeline::{ChapterTimeline, Time, VideoChapter, VideoTimeline, video};
 
-use crate::grammar::{Grammar, grammar};
-use crate::words::{Outlines, Span, Word, longest, shape, spans, width};
+use crate::grammar::Rank;
+use crate::words::{Outlines, Span, Word, first_line, fits, longest, shape, spans, width};
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 const LINE_EMS: f64 = 21.0;
@@ -76,84 +75,20 @@ pub fn captioned(
 /// in two lines, with the line break of the captions. `language` is the language of the text.
 ///
 /// A text that does not fit on two lines has the widest line that it needs for two: the caller makes
-/// its letters smaller.
+/// its letters smaller. The text is one sentence.
 #[must_use]
 pub fn two_lines(text: &str, language: NarrationLanguage, face: Chosen, limit: f64) -> Vec<String> {
     let words = aula_timing::words(text);
-    let spans = spans(&words, face);
-    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
+    let spans = spans(&shape(&words, &[0], language, face));
     let limit = if fits(&spans, limit) {
         limit
     } else {
         let widest = |i| width(&spans[..i]).max(width(&spans[i..]));
         limit.max((1..words.len()).map(widest).reduce(f64::min).unwrap_or(limit))
     };
-    let (one, two) = words.split_at(first_line(&words, &spans, &grammar, limit));
+    let (one, two) = words.split_at(first_line(&spans, limit));
     let two = Some(two).filter(|line| !line.is_empty());
     std::iter::once(one).chain(two).map(|line| line.join(" ")).collect()
-}
-
-/// The number of words of the first line of `words`: all of them when they fit on one line of `limit`
-/// ems, else those before the best split where both lines fit, else as many as fit. The only line-break
-/// rule of the captions and of the chapter cards.
-///
-/// With the grammar of the words (`grammar`, indexed as `words`), the best split is the best
-/// grammatical boundary. A split is forbidden after a word that holds the next
-/// ([`Grammar::holds`]), and between two capitalized words of which none is the first of the
-/// block and that have no mark between them. The rank of a split: 1 after a mark (`,` `;` `:`
-/// or a dash); 2 before a verb or its negation; 3 before a link; 4 any other, and 2 or 3 whose
-/// shorter line has less than half of the characters of the longer. The best rank wins, then
-/// the smallest difference of the widths of the lines, then the shorter first line; a forbidden
-/// split only when each split that fits is forbidden.
-fn first_line(words: &[&str], spans: &[Span], g: &[Grammar], limit: f64) -> usize {
-    if fits(spans, limit) {
-        return words.len();
-    }
-    let capital =
-        |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
-    let dash = |word: &str| {
-        let word = without_closing(word);
-        word == "-" || word.ends_with(['—', '–'])
-    };
-    // The best split: (forbidden, rank, difference, first line) and its index.
-    let mut best: Option<((bool, u8, f64, f64), usize)> = None;
-    for i in 1..words.len() {
-        let (one, two) = spans.split_at(i);
-        if !fits(one, limit) || !fits(two, limit) {
-            continue;
-        }
-        let mark = spans[i - 1].soft || dash(words[i - 1]);
-        let names = i > 1 && capital(words[i - 1]) && capital(words[i]);
-        let forbidden = g[i - 1].holds(mark) || (names && !mark);
-        let (one, two) = (width(one), width(two));
-        let rank = if mark {
-            1
-        } else if g[i].starts_verb() {
-            2
-        } else if g[i].starts_link() {
-            3
-        } else {
-            4
-        };
-        // The half rule counts characters, as the line limit of the guidelines does.
-        let chars = |range: Range<usize>| words[range].join(" ").chars().count();
-        let (a, b) = (chars(0..i), chars(i..words.len()));
-        let rank = if (rank == 2 || rank == 3) && 2 * a.min(b) < a.max(b) { 4 } else { rank };
-        let key = (forbidden, rank, (one - two).abs(), one);
-        let better = best.is_none_or(|(b, _)| {
-            (key.0, key.1).cmp(&(b.0, b.1)).then(key.2.total_cmp(&b.2)).then(key.3.total_cmp(&b.3))
-                == std::cmp::Ordering::Less
-        });
-        if better {
-            best = Some((key, i));
-        }
-    }
-    best.map_or_else(|| longest(spans, limit), |(_, i)| i)
-}
-
-/// True when the words `spans` fit on one line of `limit` ems.
-fn fits(spans: &[Span], limit: f64) -> bool {
-    width(spans) <= limit
 }
 
 /// True when the words `spans` fit on one line, or on two: on two when the longest first line that
@@ -164,7 +99,7 @@ fn fit_two(spans: &[Span]) -> bool {
 }
 
 /// The words of one cue in caption blocks, with the first word of each sentence in `starts`: a block ends at a sentence end, and before a word
-/// that would not fit on two lines (at the last soft break when there is one).
+/// that would not fit on two lines (after the last comma, semicolon, colon or dash when there is one).
 fn group(words: &[&str], spans: &[Span], starts: &[usize]) -> Vec<Range<usize>> {
     let mut blocks = Vec::new();
     let mut from = 0;
@@ -173,8 +108,8 @@ fn group(words: &[&str], spans: &[Span], starts: &[usize]) -> Vec<Range<usize>> 
             blocks.push(from..i);
             from = i;
         } else if i > from && !fit_two(&spans[from..=i]) {
-            let soft = (from..i).rev().find(|&k| spans[k].soft);
-            match soft {
+            let mark = (from..i).rev().find(|&k| spans[k].line_end.rank == Rank::MARK);
+            match mark {
                 Some(k) if k + 1 < i => {
                     blocks.push(from..k + 1);
                     from = k + 1;
@@ -207,7 +142,7 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
-/// The blocks of the words of the cue `cue` and their lines (`group`, `first_line`), laid
+/// The blocks of the words of the cue `cue` and their lines (`group`, [`first_line`]), laid
 /// out once for each text, its sentences and its language.
 fn layout(cue: &NarrationCue, words: &[&str], language: NarrationLanguage) -> Layout {
     let starts: Vec<usize> = cue.sentences.iter().map(|sentence| sentence.word).collect();
@@ -215,13 +150,10 @@ fn layout(cue: &NarrationCue, words: &[&str], language: NarrationLanguage) -> La
     if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(&key).cloned()) {
         return found;
     }
-    let shaped = shape(words, house_normal());
-    let spans: Vec<Span> = shaped.iter().map(|word| word.span).collect();
-    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
+    let shaped = shape(words, &key.2, language, house_normal());
+    let spans = spans(&shaped);
     let lines = |block: Range<usize>| {
-        let (words, spans) = (&words[block.clone()], &spans[block.clone()]);
-        let one = first_line(words, spans, &grammar[block.clone()], LINE_EMS);
-        let at = block.start + one;
+        let at = block.start + first_line(&spans[block.clone()], LINE_EMS);
         let lines = [block.start..at, at..block.end];
         lines.into_iter().filter(|line| !line.is_empty()).collect()
     };
@@ -250,26 +182,20 @@ fn blocks(
     let mut out: Vec<Block> = Vec::new();
     for cue in narration.cues.iter().filter(|cue| cue.has_speech()) {
         let words = aula_timing::words(&cue.text);
-        let n = words.len() as i64;
-        // The start of each word: its time, or in an estimate the speech shared by the words.
-        let timed = cue.words.len() == words.len();
-        let at = |k: usize| match cue.words.get(k) {
-            Some(word) if timed => word.start,
-            _ if k as i64 >= n => cue.end,
-            _ => cue.speech_start + (cue.end - cue.speech_start) * k as i64 / n,
-        };
+        let at = |k: usize| time(sample_at(cue, k));
+        let timed = !cue.words.is_empty();
         let laid = layout(cue, &words, language);
         let (shaped, blocks) = &*laid;
         for lines in blocks {
             let range = lines[0].start..lines[lines.len() - 1].end;
-            let (start, end) = (time(at(range.start)), time(at(range.end)));
+            let (start, end) = (at(range.start), at(range.end));
             out.push(Block {
                 start,
                 end,
                 lines: lines.iter().map(|line| words[line.clone()].join(" ")).collect(),
                 shape: outlines
                     .block(&lines.iter().map(|line| &shaped[line.clone()]).collect::<Vec<_>>()),
-                words: range.map(|k| (words[k].to_string(), timed.then(|| time(at(k))))).collect(),
+                words: range.map(|k| (words[k].to_string(), timed.then(|| at(k)))).collect(),
             });
         }
     }
@@ -287,7 +213,7 @@ fn blocks(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grammar::Class;
+    use crate::grammar::{Class, grammar};
     use NarrationLanguage::{En, Es, PtBr};
     use aula_timing::narration::Sentence;
 
@@ -348,20 +274,19 @@ mod tests {
         assert_eq!((blocks[2].start.seconds, blocks[2].end.seconds), (15.0, 17.0));
         assert_eq!(blocks[1].words[0].0, "Wait…");
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
-        // An estimate has no word times: the same lines, the speech shared by the words.
+        // An estimate has no word times: the same lines, at the times of `sample_at`.
         let estimate = of(&[], 60);
         let alone = super::blocks(&estimate, &c, &clock, En, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
-        assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
+        assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 147));
         assert_eq!(alone[1].words[0].1, None);
     }
 
     /// The lines of `text` in `language`, as one block.
     fn broken(language: NarrationLanguage, text: &str) -> Vec<String> {
         let words = aula_timing::words(text);
-        let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
-        let spans = spans(&words, house_normal());
-        let (one, two) = words.split_at(first_line(&words, &spans, &grammar, LINE_EMS));
+        let spans = spans(&shape(&words, &[0], language, house_normal()));
+        let (one, two) = words.split_at(first_line(&spans, LINE_EMS));
         vec![one.join(" "), two.join(" ")]
     }
 
@@ -383,6 +308,7 @@ mod tests {
             (Es, "Cuando el ángulo crece,", "el lado opuesto crece con él."),
             // A mark ends the phrase of a word that holds the next.
             (En, "When a square gets to it,", "the circle turns red slowly."),
+            (En, "Move the debts across,", "and equity is the difference."),
             // A first name and a last name stay on one line.
             (En, "This whole program was written", "one winter by Ada Lovelace"),
         ] {
@@ -437,10 +363,10 @@ mod tests {
         let of = |word| grammar(En, word);
         assert_eq!(of("“The"), of("the"));
         assert_eq!(of("don’t,"), of("don't"));
-        assert!(of("don't").starts_verb() && of("don't").holds(false));
-        assert!(!of("it's").starts_verb() && of("it's").holds(false));
-        assert!(!of("circle's").holds(false));
-        assert!(of("3.5").holds(false));
+        assert!(of("don't").starts_verb() && of("don't").holds());
+        assert!(!of("it's").starts_verb() && of("it's").holds());
+        assert!(!of("circle's").holds());
+        assert!(of("3.5").holds());
     }
 
     #[test]
@@ -453,10 +379,8 @@ mod tests {
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
-                assert!(
-                    fits(&spans(&aula_timing::words(line), house_normal()), LINE_EMS),
-                    "{line}"
-                );
+                let shaped = shape(&aula_timing::words(line), &[], En, house_normal());
+                assert!(fits(&spans(&shaped), LINE_EMS), "{line}");
             }
         }
         assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);

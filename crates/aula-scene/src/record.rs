@@ -113,7 +113,7 @@ pub(crate) struct Look {
     /// The line cap and the line join (`cap` and `join`).
     ends: [u8; 2],
     /// The file of a picture: its path has the four corners that place it.
-    pub(crate) image: Option<Rc<ImageFile>>,
+    image: Option<Rc<ImageFile>>,
     /// The letter of a glyph ([`Mob::letter`]).
     pub(crate) letter: u64,
 }

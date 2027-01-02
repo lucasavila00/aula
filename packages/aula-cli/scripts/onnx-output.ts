@@ -16,9 +16,9 @@ import * as ort from "onnxruntime-web";
 
 import { levels } from "../test/voice/mel.ts";
 
-const RELEASE = "v0.0.26-george";
+const RELEASE = "v0.0.27-george";
 /** The SHA-256 of the ONNX export of the release. */
-const MODEL = "41ca14585503d3ac230b8b5fcfb1ec638788d69b36dc689b2116a45324fc959d";
+const MODEL = "d52e2c7de597a3dd53e486af403c4e5e3611013f24ec5b97b96749802c5dcb9f";
 
 /** The phonemes of "Why does the move wait? It starts on the first word of its say, and not before.", the cue of the test. */
 const PHONEMES = "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.";
