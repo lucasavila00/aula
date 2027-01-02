@@ -48,9 +48,7 @@ const findNumber: Find = (value) =>
   Number.isFinite(value) ? undefined : { at: "", message: `must be a finite number; got ${given(value)}` };
 
 const findPoint: Find = (value) =>
-  isPoint(value)
-    ? undefined
-    : { at: "", message: `must be a point [x, y] of two finite numbers; got ${given(value)}` };
+  isPoint(value) ? undefined : { at: "", message: `must be a point [x, y] of two finite numbers; got ${given(value)}` };
 
 const findWhole: Find = (value) =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= LARGEST

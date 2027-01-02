@@ -41,38 +41,38 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 }
 ```
 
-| Field | Required | Value |
-| --- | --- | --- |
-| `language` | Yes | The language of the narration: `en`, `pt-BR` or `es`. |
-| `theme` | Yes | The path of the theme module ([The theme](./kits.md#the-theme-of-the-project-and-the-two-contracts)). |
-| `title` | Yes | The title of the project, on the first page of the site. |
-| `description` | No | What the project is about. |
-| `playlists` | Yes | One playlist or more, in the order of the site. |
-| `warningsAreErrors` | No | `true` makes each warning of `check`, `export` and `build` an error ([Exit codes](#exit-codes)). |
-| `cloud` | No | The address of an aula-cloud install, for example `"https://videos.example.com"`. aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. |
+| Field               | Required | Value                                                                                                                                                                                                                                           |
+| ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language`          | Yes      | The language of the narration: `en`, `pt-BR` or `es`.                                                                                                                                                                                           |
+| `theme`             | Yes      | The path of the theme module ([The theme](./kits.md#the-theme-of-the-project-and-the-two-contracts)).                                                                                                                                           |
+| `title`             | Yes      | The title of the project, on the first page of the site.                                                                                                                                                                                        |
+| `description`       | No       | What the project is about.                                                                                                                                                                                                                      |
+| `playlists`         | Yes      | One playlist or more, in the order of the site.                                                                                                                                                                                                 |
+| `warningsAreErrors` | No       | `true` makes each warning of `check`, `export` and `build` an error ([Exit codes](#exit-codes)).                                                                                                                                                |
+| `cloud`             | No       | The address of an aula-cloud install, for example `"https://videos.example.com"`. aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. |
 
 A playlist:
 
-| Field | Required | Value |
-| --- | --- | --- |
-| `id` | Yes | Its URL. |
-| `title` | Yes | Its title. |
-| `description` | No | What the playlist is about. |
-| `theme` | No | The path of a theme module for the videos of this playlist ([Themes](./kits.md#themes)). |
-| `videos` | Yes | One video or more, in the order of the playlist. |
+| Field         | Required | Value                                                                                    |
+| ------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `id`          | Yes      | Its URL.                                                                                 |
+| `title`       | Yes      | Its title.                                                                               |
+| `description` | No       | What the playlist is about.                                                              |
+| `theme`       | No       | The path of a theme module for the videos of this playlist ([Themes](./kits.md#themes)). |
+| `videos`      | Yes      | One video or more, in the order of the playlist.                                         |
 
 ### A video
 
-| Field | Required | Value |
-| --- | --- | --- |
-| `localId` | Yes | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
-| `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
-| `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
-| `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
-| `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaDrawing`](./api.md#the-thumbnail). |
-| `intro` | No | The path of the module of its intro. The default export is an [`AulaIntro`](./chapters.md#the-intro). Without it, the intro is only the title. |
-| `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
-| `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
+| Field       | Required      | Value                                                                                                                                                                                 |
+| ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localId`   | Yes           | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
+| `title`     | Yes           | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme.                                      |
+| `music`     | Yes           | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)).                                                                                        |
+| `theme`     | No            | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)).                                                                                 |
+| `thumbnail` | Yes           | The path of the module of its picture. The default export is an [`AulaDrawing`](./api.md#the-thumbnail).                                                                              |
+| `intro`     | No            | The path of the module of its intro. The default export is an [`AulaIntro`](./chapters.md#the-intro). Without it, the intro is only the title.                                        |
+| `chapters`  | Yes           | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module).                                             |
+| `linkId`    | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)).                                                                                                                 |
 
 - The `id` of a playlist and the `localId` of a video have lowercase letters and digits, in words joined by one `-`. Each one is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail`, `intro` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
@@ -83,14 +83,14 @@ A playlist:
 
 A command stops only for an error in a part that it uses. So you can check a chapter while another chapter or another video is not written yet.
 
-| Part | The commands that use it |
-| --- | --- |
-| `aula.json`: its fields and its names | Each command that runs the code of a project |
-| The theme of the project | The same commands, `draw` too |
-| The theme of the playlist and of the video | Each command on the video |
-| A chapter, or the intro | A command on this chapter, or on the whole video |
-| The thumbnail | `check`, `preview`, `export` and `build` of the whole video, and `preview <out> thumbnail` |
-| `linkId` | `check` and `export` of the whole video, and `build` |
+| Part                                       | The commands that use it                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `aula.json`: its fields and its names      | Each command that runs the code of a project                                               |
+| The theme of the project                   | The same commands, `draw` too                                                              |
+| The theme of the playlist and of the video | Each command on the video                                                                  |
+| A chapter, or the intro                    | A command on this chapter, or on the whole video                                           |
+| The thumbnail                              | `check`, `preview`, `export` and `build` of the whole video, and `preview <out> thumbnail` |
+| `linkId`                                   | `check` and `export` of the whole video, and `build`                                       |
 
 - A file that one of these modules imports has the same rule.
 - `check` and `build` with no `--video` use all the parts of all the videos. A video whose theme or chapter does not load does not hide the findings of the other videos.
@@ -107,11 +107,11 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 `check`, `timeline`, `preview`, `speak`, `draw`, `build` and `export` run the code of a video. The option `--isolation <level>` says in which process:
 
-| Level | The command runs in |
-| --- | --- |
-| `none` (the default) | The background process, which all commands share |
-| `process` | A process of its own, which ends with the command |
-| `sandbox` | A process of its own, which ends with the command. The code of the video gets only its folders and one address. |
+| Level                | The command runs in                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `none` (the default) | The background process, which all commands share                                                                |
+| `process`            | A process of its own, which ends with the command                                                               |
+| `sandbox`            | A process of its own, which ends with the command. The code of the video gets only its folders and one address. |
 
 The result is the same:
 
@@ -125,14 +125,14 @@ Each other command takes no `--isolation`. `build-cloud` always runs in the sand
 
 It is for a project that you do not trust. The code gets this:
 
-| What | What the code can use |
-| --- | --- |
-| Files | The current folder, and a new folder for temporary files, which the command makes and removes. The code reads the asset cache of aula, and only aula itself writes it. Each other path is the error `EACCES`, also through a link. |
-| Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
-| Environment variables | None |
-| Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
-| Time | 60 minutes. Then the command ends. |
+| What                  | What the code can use                                                                                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files                 | The current folder, and a new folder for temporary files, which the command makes and removes. The code reads the asset cache of aula, and only aula itself writes it. Each other path is the error `EACCES`, also through a link. |
+| Addresses             | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files.                                                                                                                                                        |
+| Environment variables | None                                                                                                                                                                                                                               |
+| Other programs        | None. `export` needs ffmpeg, so it ends with an error.                                                                                                                                                                             |
+| Memory                | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more.                                                                                              |
+| Time                  | 60 minutes. Then the command ends.                                                                                                                                                                                                 |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
 - The packages of the project must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
@@ -153,10 +153,10 @@ The commands that run the code of a video get the voice files from this aula-clo
 
 The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. It also keeps the type checker of the 10 projects used last open: each one until 10 minutes after the last command of its project. Each command runs the code of the video new: nothing that the code made stays.
 
-| Command | What it does | Exit code |
-| --- | --- | --- |
+| Command              | What it does                                                                                                                                                                                          | Exit code                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `aula daemon status` | It prints the build and the version of TypeScript. Then it prints the process id (`pid`), the path of the log (`log`), and one line `running: <folder>: aula <arguments>` for each command that runs. | 0, or 1 when no background process runs |
-| `aula daemon stop` | It ends the background process and the commands that run in it. | 0 |
+| `aula daemon stop`   | It ends the background process and the commands that run in it.                                                                                                                                       | 0                                       |
 
 ## Exit codes
 
@@ -176,11 +176,11 @@ The first command starts the background process. It ends 10 minutes after the la
 
 Each file that a video uses is in the folder of `aula.json`, or in a folder below it: the videos, the chapters, the shared code, the theme, the pictures and the other files.
 
-| Import | Result |
-| --- | --- |
-| `"../shared/names.ts"` in `compound-interest/assets.ts` | Correct: the file is in the folder. |
-| `"../other/names.ts"` in `theme.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
-| `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
+| Import                                                  | Result                                                       |
+| ------------------------------------------------------- | ------------------------------------------------------------ |
+| `"../shared/names.ts"` in `compound-interest/assets.ts` | Correct: the file is in the folder.                          |
+| `"../other/names.ts"` in `theme.ts` beside `aula.json`  | The error `import-outside`: the path goes out of the folder. |
+| `"/home/me/names.ts"`                                   | The error `import-outside`: an absolute path.                |
 
 An import of a package gives a kit or a method. [What an import finds](./runtime.md#what-an-import-finds) gives each kind of import.
 
@@ -201,7 +201,6 @@ finance/
     ├── what-interest-is.ts     a chapter
     └── assets.ts  chart.svg    the other files of the video
 ```
-
 
 ## check
 
@@ -264,14 +263,14 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 - A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - The sound is that of the final video, with no music. It is in the asset cache, so `export` and `build` do not speak the sentence again.
 
-| File | What it is |
-| --- | --- |
-| `L0131.wav` | The sentence that starts on line 131. The next sentence of the same line is `L0131-2.wav`. |
-| `title.wav` | The title of the video. |
-| `text.wav` | The sentence of `--text`. |
-| `<chapter id>/…` | The files of a chapter, when the command speaks more than one chapter. |
-| `<voice>/…` | The files of a voice, when the command has more than one `--narrator`. |
-| `index.html` | The page that plays the files. A person opens it from the disk. |
+| File             | What it is                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `L0131.wav`      | The sentence that starts on line 131. The next sentence of the same line is `L0131-2.wav`. |
+| `title.wav`      | The title of the video.                                                                    |
+| `text.wav`       | The sentence of `--text`.                                                                  |
+| `<chapter id>/…` | The files of a chapter, when the command speaks more than one chapter.                     |
+| `<voice>/…`      | The files of a voice, when the command has more than one `--narrator`.                     |
+| `index.html`     | The page that plays the files. A person opens it from the disk.                            |
 
 It prints one line for each file: its path, the line of the source, its seconds and its text. The next line is the path of the page. With `--speech-server`, the last line can be [the cost of the new sentences](#a-voice-that-is-not-of-aula).
 
@@ -428,11 +427,11 @@ A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in t
 aula build-cloud <out> --cloud <origin> --speech-server <url>
 ```
 
-| Argument | Meaning |
-| --- | --- |
-| `<out>` | A new or an empty folder outside the project. |
+| Argument                | Meaning                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `<out>`                 | A new or an empty folder outside the project.                                                                 |
 | `--speech-server <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
-| `--cloud <origin>` | The address of the server. The files that aula downloads come from it, also when `aula.json` has no `cloud`. |
+| `--cloud <origin>`      | The address of the server. The files that aula downloads come from it, also when `aula.json` has no `cloud`.  |
 
 - It always runs in the sandbox.
 - It checks the videos as `aula build` does. Each video must also have a [`linkId`](#the-link-of-a-video) that no other video has. With an error, the build fails and `<out>` has no video.
@@ -458,15 +457,15 @@ aula build-cloud <out> --cloud <origin> --speech-server <url>
 
 The background process removes old results from the asset cache. It does this when it starts, and then every 10 minutes. First it removes each file that no command used for `unusedDays`. When a folder is still larger than `maxGigabytes`, it removes the files with the oldest last use. aula makes a file again when a command needs it.
 
-| Folder | Setting | What it has | `unusedDays` | `maxGigabytes` |
-| --- | --- | --- | --- | --- |
-| `aula-speech/` | `speech` | The speech of each sentence | 90 | 10 |
-| `aula-measured/` | `measured` | The word times and the loudness of the speech of each sentence | 30 | 0.5 |
-| `aula-check/` | `check` | The check of each chapter, how the voice says each text, and the predicted time of each sentence | 30 | 0.5 |
-| `aula-draw/` | `draw` | The drawing of each chapter | 30 | 5 |
-| `aula-mix/` | `mix` | The final sound of each chapter in each prebuilt voice | 30 | 5 |
-| `aula-render/` | `render` | The video of each chapter of an MP4 file | 30 | 5 |
-| `aula-sound/` | `sound` | The sound of each MP4 file | 30 | 1 |
+| Folder           | Setting    | What it has                                                                                      | `unusedDays` | `maxGigabytes` |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------------ | ------------ | -------------- |
+| `aula-speech/`   | `speech`   | The speech of each sentence                                                                      | 90           | 10             |
+| `aula-measured/` | `measured` | The word times and the loudness of the speech of each sentence                                   | 30           | 0.5            |
+| `aula-check/`    | `check`    | The check of each chapter, how the voice says each text, and the predicted time of each sentence | 30           | 0.5            |
+| `aula-draw/`     | `draw`     | The drawing of each chapter                                                                      | 30           | 5              |
+| `aula-mix/`      | `mix`      | The final sound of each chapter in each prebuilt voice                                           | 30           | 5              |
+| `aula-render/`   | `render`   | The video of each chapter of an MP4 file                                                         | 30           | 5              |
+| `aula-sound/`    | `sound`    | The sound of each MP4 file                                                                       | 30           | 1              |
 
 - A file with a use in the last 2 days always stays, also when its folder is too large.
 - The files of `cdn/` always stay. To remove them, delete the folder: the next command downloads what it needs.
@@ -492,11 +491,11 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 }
 ```
 
-| Setting | What it is | Without it |
-| --- | --- | --- |
-| `cache.<setting>` | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
-| `limits.speechRequestsAtOnce` | The sentences that a command asks of [the speech server](#a-voice-that-is-not-of-aula) at the same time. It is a whole number of 1 or more. | 8 |
-| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. When the computer or its container has less memory, that number is the limit. | 4 |
+| Setting                       | What it is                                                                                                                                                                               | Without it                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `cache.<setting>`             | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
+| `limits.speechRequestsAtOnce` | The sentences that a command asks of [the speech server](#a-voice-that-is-not-of-aula) at the same time. It is a whole number of 1 or more.                                              | 8                                           |
+| `limits.maxMemoryGigabytes`   | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. When the computer or its container has less memory, that number is the limit.     | 4                                           |
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
 - With less memory, aula does less work at the same time, and is slower. Work that is larger than the limit is the error `not-enough-memory`, for example a video at 2160 in 1 GB. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
@@ -536,11 +535,11 @@ error: the aula daemon ended while it ran this command
 
 `check`, `timeline`, `preview`, `speak`, `export` and `build` check the types of the files that they use. The code runs with a type error too, and the command gives all its results.
 
-| Command | A type error is |
-| --- | --- |
+| Command                                            | A type error is                                                                           |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `check`, `build` (with `--prebuilt` too), `export` | An error `TS<number>`: the exit code is 1, and the command writes no site and no MP4 file |
-| `build-cloud` | An error `TS<number>`: the [build fails](#build-cloud) |
-| `preview`, `timeline`, `speak`, `draw` | A warning `TS<number>` |
+| `build-cloud`                                      | An error `TS<number>`: the [build fails](#build-cloud)                                    |
+| `preview`, `timeline`, `speak`, `draw`             | A warning `TS<number>`                                                                    |
 
 An example of `aula preview`:
 
@@ -566,16 +565,16 @@ bridges/the-bridge.ts
 
 A code that is not in this list is a rule of the theme. The rules of the method are in [Editorial rules](./kits.md#editorial-rules).
 
-| Group | Codes |
-| --- | --- |
-| Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading` |
-| The API | `camera-frame-shape`, `camera-frame-child`, `zoomed-display-fixed`, `loop-no-formula`, `loop-shape`, `loop-in-function`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-not-on-path`, `mobject-zero-axis`, `group-cycle`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-path` |
-| Types | `TS<number>`: an error of the TypeScript compiler, for example `TS2322` ([The types](#the-types)) |
-| JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
-| Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
-| Slides | `slide-empty` |
-| Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
+| Group               | Codes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chapter items       | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-ambient-motion`, `chapter-bad-ambient-motion`, `empty-heading`                                                                                                                                                                                                                                       |
+| The API             | `camera-frame-shape`, `camera-frame-child`, `zoomed-display-fixed`, `loop-no-formula`, `loop-shape`, `loop-in-function`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-not-on-path`, `mobject-zero-axis`, `group-cycle`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-path` |
+| Types               | `TS<number>`: an error of the TypeScript compiler, for example `TS2322` ([The types](#the-types))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| JavaScript errors   | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Engine limits       | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Slides              | `slide-empty`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Narration           | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `say-unclear`, `sound-unclear` (a warning), `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `narration-too-long`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic`                                                                                                                                                                                        |
+| Commands            | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.
