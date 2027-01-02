@@ -12,12 +12,9 @@ import { press } from "../controls.ts";
 //   over a white and over a black picture;
 // - the place and the colour of the captions (#1159), drawn on the picture by the render worker:
 //   by default 8 % of the picture above its bottom edge, and above the bar while the controls
-//   show; the settings menu makes them yellow;
-// - its cost while it plays, from the performance metrics of Chromium (the DevTools protocol): 2
-//   layouts a second or fewer while it plays, none while it is paused, and none when the settings
-//   menu opens or closes.
+//   show; the settings menu makes them yellow.
 // The voice is a fake (fake-voice.ts), so CI downloads no
-// model. The colors are the same in each browser, and only Chromium has the metrics.
+// model. The colors are the same in each browser.
 
 /** The long fixture video of `fixtures/pages/`, with chapters and captions. */
 const VIDEO = "A Long Music Video";
