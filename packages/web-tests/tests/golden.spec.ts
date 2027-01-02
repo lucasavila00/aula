@@ -181,6 +181,13 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 
 /** The frames of each example, in the order of frames.json. */
+/** The golden frame `name` of frames.json. */
+function goldenNamed(name: string): Golden {
+  const golden = FRAMES.find((one) => one.name === name);
+  if (golden == null) throw new Error(`frames.json has no frame ${name}`);
+  return golden;
+}
+
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
 /** The paint worker of the page. */
@@ -339,8 +346,7 @@ for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
     page,
   }) => {
     test.setTimeout(4 * 60_000);
-    const golden = FRAMES.find((one) => one.name === of);
-    if (golden == null) throw new Error(`frames.json has no frame ${of}`);
+    const golden = goldenNamed(of);
     await page.setViewportSize({ width, height });
     await using server = await goldenServer([golden.example]);
     await openStage(page, server.url, golden.example, width, height);
@@ -356,7 +362,7 @@ for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
 }
 
 /** The captions with the spoken word (#3824): the render worker draws it bold and in the other colour. Each still is
- * the canvas of the caption alone, at the size that a viewer sees. */
+ * the canvas of the caption alone, at the size that a viewer sees, at the moment of the golden frame `chart`. */
 for (const colors of ["white-on-dark", "yellow-on-dark"]) {
   for (const size of ["small", "medium", "large"]) {
     test(`the player draws the spoken word in the ${size} captions, ${colors}`, async ({ page }) => {
@@ -371,9 +377,10 @@ for (const colors of ["white-on-dark", "yellow-on-dark"]) {
           ["aula.captionWords", JSON.stringify({ on: true })],
         ] as const,
       );
-      await using server = await goldenServer(["two-columns"]);
-      await openStage(page, server.url, "two-columns", 854, 480);
-      await showFrame(page, 1, 675);
+      const golden = goldenNamed("chart");
+      await using server = await goldenServer([golden.example]);
+      await openStage(page, server.url, golden.example, 854, 480);
+      await showFrame(page, golden.chapter, golden.frame);
       await expect(page.locator("main .caption-text")).toHaveText(/\S/u);
       const caption = page.locator(".stage > canvas.caption");
       await expect(caption).toBeVisible();
