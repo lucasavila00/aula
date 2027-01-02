@@ -192,8 +192,9 @@ test(
       # The video one
 
       ## intro
+      Ambient motion: off
       The video one  aula.json
-                   - The video one (card)
+          1        - The video one (card)
 
       ## 1
                     kit/box.ts
@@ -460,8 +461,9 @@ test(
                       1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
 
       ## intro
+      Ambient motion: off
       The video one  aula.json
-                   - The video one (card)
+          1        - The video one (card)
 
       ## 1
 

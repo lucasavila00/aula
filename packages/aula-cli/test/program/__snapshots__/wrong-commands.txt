@@ -18,8 +18,8 @@ exit 1
 
 $ aula check --project not-chapter
 not-chapter/chapter.ts
-  1 error[bad-module]: the default export of the module is not an AulaChapter
-    fix: write `export default AulaChapter(…)` in the module: aula.json lists it
+  1:1 error[bad-module]: the default export of the module is not an AulaChapter
+      fix: write `export default AulaChapter({ … })` in the module
 one: 1 error, 0 warnings
 not-chapter: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video one
@@ -28,7 +28,7 @@ exit 1
 $ aula check --project no-default
 no-default/chapter.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
-    fix: write `export default AulaChapter(…)` in the module: aula.json lists it
+    fix: write `export default AulaChapter({ … })` in the module
 one: 1 error, 0 warnings
 no-default: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video one
@@ -36,14 +36,14 @@ exit 1
 
 $ aula check --project no-default-theme
 no-default-theme/theme.ts
-  1 error[bad-module]: the theme no-default-theme/theme.ts has no default export
-    fix: write `export default { ... }` with the fields of the theme, or `export default {}`
+  1 error[bad-module]: the default export of the module is not a theme
+    fix: write `export default { picture: { background: "#0F1318" } }` in the module
 exit 1
 
 $ aula check --project not-theme
 not-theme/theme.ts
-  1 error[bad-module]: the theme must be an object of groups
-    fix: theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }
+  1:1 error[bad-module]: the default export of the module is not a theme
+      fix: write `export default { picture: { background: "#0F1318" } }` in the module
 exit 1
 
 $ aula check 1 --project <findings>

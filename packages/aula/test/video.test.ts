@@ -120,23 +120,11 @@ test("a pause that is below the smallest one or not a finite number is pause-inv
   }
 });
 
-test("an id is lowercase letters and digits in words joined by one -, for a chapter; a chapter is not intro", async () => {
+test("the id of a chapter is lowercase letters and digits in words joined by one -", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>
     AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [] }),
   ).toThrow("AulaChapter: the id");
-  const intro = runUserCode(() =>
-    AulaChapter({ id: "intro", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
-  );
-  const thrown = intro._tag === "Left" ? intro.left : undefined;
-  expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(tested, thrown, "", {
-    frames: (made: Error) => stackFrames(tested, made),
-    name: (file) => file,
-    exists: () => true,
-  });
-  expect(diagnostic.code).toBe("id-invalid");
-  expect(diagnostic.message).toBe('AulaChapter: the id "intro" is the name of chapter 0');
 });
 
 test("a chapter has no field but its own: `rows` is not accepted (#1419)", async () => {
@@ -172,7 +160,20 @@ test("two chapters with one id are an error", async () => {
         AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", ambientMotion: "off", timeline }),
       ],
     }),
-  ).rejects.toThrow('two chapters of the video have the id "same": "One" and "Two"');
+  ).rejects.toThrow('two chapters of the video have the id "same": chapter 1 "One" and chapter 2 "Two"');
+  // The intro is a chapter with the id `intro`, also when only the other chapter loads.
+  const banks = lazyVideo({
+    title: "Banks",
+    chapters: [AulaChapter({ id: "intro", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline })],
+  });
+  for (const only of [null, [1]]) {
+    const resolved = resolveChapters(banks, { defaultExport: () => [3, 1] }, only);
+    await expect(resolved).rejects.toMatchObject({
+      message: 'two chapters of the video have the id "intro": chapter 0 "Banks" and chapter 1 "One"',
+      hint: "give chapter 1 another id",
+      at: { line: 3, col: 1 },
+    });
+  }
 });
 
 test("resolveChapters loads only the chapters that it is asked for; a chapter that does not load keeps its place", async () => {
@@ -192,11 +193,11 @@ test("resolveChapters loads only the chapters that it is asked for; a chapter th
     ...lazyVideo({}),
     chapters: [chapter(1), { file: "c2.ts", load: () => Promise.reject(broken) }, partOf({ id: "c3" }), chapter(4)],
   };
-  const fourth = await resolveChapters(video, [4]);
+  const fourth = await resolveChapters(video, {}, [4]);
   expect(called).toEqual([4]);
   expect(fourth.chapters.map((c) => c.id)).toEqual(["intro", "1", "2", "3", "c4"]);
   expect([...fourth.unloaded]).toEqual([0, 1, 2, 3]);
-  const all = await resolveChapters(video);
+  const all = await resolveChapters(video, {});
   expect(all.chapters.map((c) => c.id)).toEqual(["intro", "c1", "2", "3", "c4"]);
   expect([...all.unloaded]).toEqual([2, 3]);
   expect(() => all.chapters[2]?.timeline()).toThrow(broken);

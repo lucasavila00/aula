@@ -176,11 +176,28 @@ fn a_command_line_with_no_command() {
     for version in ["--version", "-V"] {
         assert_eq!(line(&[version]), Ok(CommandLine::Version));
     }
+    assert_eq!(line(&["--commit"]), Ok(CommandLine::Commit));
+    assert_eq!(line(&["--host", "clip"]), Ok(CommandLine::Host("clip".to_owned())));
+    assert_eq!(line(&["daemon", "run", "--once"]), Ok(CommandLine::DaemonOnce));
+    let daemon = CommandLine::Daemon { socket: "/a/s".to_owned(), max_memory: 9 };
+    assert_eq!(line(&["daemon", "run", "/a/s", "9"]), Ok(daemon));
+    for (args, message) in [
+        (&["daemon", "run"][..], "missing <socket>"),
+        (&["daemon", "run", "/a/s"], "missing <max memory>"),
+        (&["daemon", "run", "/a/s", "x"], "<max memory> takes a number of bytes, and it is x"),
+        (&["daemon", "run", "/a/s", "9", "x"], "unexpected argument x"),
+        (&["daemon", "run", "--once", "x"], "unexpected argument x"),
+    ] {
+        assert_eq!(error(args), (message.to_owned(), "run `aula daemon --help`".to_owned()));
+    }
     for (args, message) in [
         (&["script", "."][..], "unknown command script"),
         (&["help", "script"], "unknown command script"),
         (&["help", "check", "x"], "unexpected argument x"),
         (&["--version", "x"], "unexpected argument x"),
+        (&["--commit", "1"], "unexpected argument 1"),
+        (&["--host"], "missing <function> after --host"),
+        (&["--host", "clip", "x"], "unexpected argument x"),
         (&["-j"], "unknown option -j"),
     ] {
         assert_eq!(error(args), (message.to_owned(), "run `aula --help`".to_owned()));

@@ -1,7 +1,7 @@
 // The scene of a drawing (`AulaDrawing`): the thumbnail of a video, or the code on stdin of `aula draw`.
 
 import type { AulaDrawing, LazyVideo, VideoPart } from "@beff/aula";
-import { invalidDrawing, isAulaDrawing, renderDrawing, resolveVideo } from "@beff/aula/commands";
+import { isAulaDrawing, renderDrawing, resolveVideo, wrongDefaultExport } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import {
   type Diagnostic,
@@ -26,13 +26,7 @@ async function loadedDrawing(
   const loaded = await importUserModule(part.load);
   const drawing = loaded._tag === "Left" ? null : propertyOf(loaded.right, "default");
   if (isAulaDrawing(drawing)) return { _tag: "Right", right: drawing };
-  const invalid = (): unknown => {
-    const message =
-      drawing == null ? "the module has no default export" : "the default export of the module is not an AulaDrawing";
-    const [line, col] = host.defaultExport?.(part.file) ?? [1, 0];
-    return invalidDrawing(message, null, { id: part.file, line, col });
-  };
-  const error = loaded._tag === "Left" ? loaded.left : invalid();
+  const error = loaded._tag === "Left" ? loaded.left : wrongDefaultExport("drawing", part.file, host);
   return { _tag: "Left", left: [diagnosticOf(capabilities, error, part.file, host)] };
 }
 

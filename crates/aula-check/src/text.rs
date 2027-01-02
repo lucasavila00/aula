@@ -57,11 +57,11 @@ fn card_text(text: &str, card: CheckedCard) -> String {
 
 /// The row of a card in a timeline, which has times when it is `timed`.
 fn card_row(text: &str, card: CheckedCard, timed: bool) -> String {
-    let line = card.line.map_or(String::new(), |line| line.to_string());
+    let line = card.line;
     format!("{line:>5} {} {}", seconds_text(timed.then_some(0.0)), card_text(text, card))
 }
 
-/// The view of one chapter: `## name`, its metaphor, its ambient motion (not for an intro that is only the title), the chapter line (its
+/// The view of one chapter: `## name`, its metaphor and its ambient motion when it has them, the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings of the chapter, the row of its card, and each item with its findings under it. A
 /// chapter that did not load has only its `##` line and its findings.
@@ -72,9 +72,10 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
         let start = c.start.map_or(String::new(), |s| format!(", starts at {}", position_text(s)));
         let length =
             c.seconds.map_or(String::new(), |s| format!(" ({}{start})", duration_text(s, 1)));
-        if !title_only(c) {
-            lines.push(format!("Metaphor: {}", c.metaphor));
-            lines.push(format!("Ambient motion: {}", c.ambient_motion));
+        for (name, value) in [("Metaphor", &c.metaphor), ("Ambient motion", &c.ambient_motion)] {
+            if !value.is_empty() {
+                lines.push(format!("{name}: {value}"));
+            }
         }
         lines.push(format!("{}{length}  {}", c.heading, c.file));
     }
@@ -114,10 +115,7 @@ fn length_text(length: &VideoLength) -> String {
 }
 
 /// The pace report of a chapter or of the video.
-fn pace_text(pace: Option<&Pace>) -> String {
-    let Some(p) = pace else {
-        return "Pace: none (the narrator did not count the words)\n".into();
-    };
+fn pace_text(p: &Pace) -> String {
     let longest = p.longest_paragraph.as_ref().map_or("none".into(), |l| {
         let (words, length) = (plural(l.words, "word", "words"), duration_text(l.seconds, 1));
         format!("{words}, {length}{}", place_text(l.place.as_ref()))
@@ -167,20 +165,14 @@ pub fn words_text(v: &CheckedVideo) -> Option<String> {
     Some(blocks.join("\n\n"))
 }
 
-/// Whether the chapter is an intro that is only the title.
-fn title_only(c: &ChapterCheck) -> bool {
-    c.number == 0 && c.items.is_empty()
-}
-
 /// Whether the chapter of the model has its text.
 fn loaded(c: &ChapterCheck) -> bool {
     !c.file.is_empty() || !c.items.is_empty()
 }
 
 /// `aula timeline`: the title with the findings of the video, then each
-/// chapter with its items, the findings under them, and its pace; then the pace of the video
-/// when the video has more than one timed chapter, the length of the video, and `count_line`. With no timing or with
-/// only one paragraph, there is no pace. `types` are the findings of the types of the command: they are first.
+/// chapter with its items, the findings under them, and its pace when it has one; then the pace of the video
+/// when it has one, the length of the video, and `count_line`. `types` are the findings of the types of the command: they are first.
 pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: &str) -> String {
     let mut printer = Printer::default();
     let mut head = printer.lines(&entries(types), Under::default(), None);
@@ -188,18 +180,17 @@ pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: 
     let under = Under { indent: UNDER, ..Under::default() };
     head.extend(printer.lines(&entries(&v.findings), under, None));
     let mut out = format!("{}\n", head.join("\n"));
-    let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none() && !title_only(c);
     for c in &v.chapters {
         out.push('\n');
         out.push_str(&chapter_text(c, &mut printer));
-        if has_pace(c) {
+        if let Some(pace) = &c.pace {
             out.push('\n');
-            out.push_str(&pace_text(c.pace.as_ref()));
+            out.push_str(&pace_text(pace));
         }
     }
-    if v.chapters.iter().filter(|c| has_pace(c)).count() > 1 {
+    if let Some(pace) = &v.video {
         out.push_str("\n## Pace of the video\n");
-        out.push_str(&pace_text(v.video.as_ref()));
+        out.push_str(&pace_text(pace));
     }
     out.push('\n');
     if let Some(length) = &v.length {

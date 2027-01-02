@@ -1,6 +1,7 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
 // (`theme.narration.lexicon`, issue #483), in the form of the narrator. The narrator
 // (crates/aula-narration/src/lexicon.rs) finds the words of the lexicon in each `say`.
+import { isObject } from "./errors.ts";
 import type { LexiconEntry } from "./generated/narration.ts";
 
 /** How the voices say a word: `ipa` is all its sounds in the International Phonetic Alphabet, with a stress mark before
@@ -16,9 +17,6 @@ export type Lexicon = Readonly<Record<string, Reading>>;
 
 /** The form of a reading, for the hints. */
 export const READING_FORM = '{ ipa: "its sounds" }';
-
-/** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 /** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
  * when it is a reading: a key that is not `ipa`, and an `ipa` that is not there or not a string. */

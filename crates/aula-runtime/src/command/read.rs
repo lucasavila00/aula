@@ -18,6 +18,19 @@ pub enum CommandLine {
     Version,
     /// A command to run.
     Run(Box<Command>),
+    /// `aula --commit`: the commit that the program is made from.
+    Commit,
+    /// `aula --host <function>`: a call of a function of the host.
+    Host(String),
+    /// `aula daemon run --once`: a daemon for one command.
+    DaemonOnce,
+    /// `aula daemon run <socket> <max memory>`: the daemon.
+    Daemon {
+        /// The path of its socket.
+        socket: String,
+        /// The most memory of its work, in bytes.
+        max_memory: u64,
+    },
 }
 
 /// An argument error, with the hint of `row`, or of `aula` for a command line with no known command.
@@ -34,9 +47,14 @@ fn named(name: &str) -> Result<&'static CommandRow, Diagnostic> {
     })
 }
 
-/// The error of an argument after the last one.
-fn no_more(rest: &[String]) -> Result<(), Diagnostic> {
-    rest.first().map_or(Ok(()), |extra| Err(wrong(None, format!("unexpected argument {extra}"))))
+/// The error of an argument `rest` of `row` after the last one.
+fn no_more(row: Option<&CommandRow>, rest: &[String]) -> Result<(), Diagnostic> {
+    rest.first().map_or(Ok(()), |extra| Err(wrong(row, format!("unexpected argument {extra}"))))
+}
+
+/// The error of the argument `what` of `row`, which is not there.
+fn missing(row: Option<&CommandRow>, what: &str) -> Diagnostic {
+    wrong(row, format!("missing {what}"))
 }
 
 /// Reads the command line: the arguments after `aula`.
@@ -53,21 +71,52 @@ pub fn read(args: &[String]) -> Result<CommandLine, Diagnostic> {
             let Some((name, more)) = rest.split_first() else {
                 return Ok(CommandLine::Help(command_list()));
             };
-            no_more(more)?;
+            no_more(None, more)?;
             Ok(CommandLine::Help(command_help(named(name)?.name)))
         }
         "--version" | "-V" => {
-            no_more(rest)?;
+            no_more(None, rest)?;
             Ok(CommandLine::Version)
+        }
+        "--commit" => {
+            no_more(None, rest)?;
+            Ok(CommandLine::Commit)
+        }
+        "--host" => {
+            let (function, more) =
+                rest.split_first().ok_or_else(|| missing(None, "<function> after --host"))?;
+            no_more(None, more)?;
+            Ok(CommandLine::Host(function.clone()))
         }
         name => {
             let row = named(name)?;
             if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
                 return Ok(CommandLine::Help(command_help(row.name)));
             }
+            if let (CommandName::Daemon, Some((action, rest))) = (row.name, rest.split_first())
+                && action == "run"
+            {
+                return daemon_run(row, rest);
+            }
             command(row, rest).map(|command| CommandLine::Run(Box::new(command)))
         }
     }
+}
+
+/// Reads the arguments `args` of `aula daemon run`.
+fn daemon_run(row: &CommandRow, args: &[String]) -> Result<CommandLine, Diagnostic> {
+    let row = Some(row);
+    let (socket, rest) = args.split_first().ok_or_else(|| missing(row, "<socket>"))?;
+    if socket == "--once" {
+        no_more(row, rest)?;
+        return Ok(CommandLine::DaemonOnce);
+    }
+    let (max_memory, rest) = rest.split_first().ok_or_else(|| missing(row, "<max memory>"))?;
+    no_more(row, rest)?;
+    let max_memory = max_memory.parse().map_err(|_| {
+        wrong(row, format!("<max memory> takes a number of bytes, and it is {max_memory}"))
+    })?;
+    Ok(CommandLine::Daemon { socket: socket.clone(), max_memory })
 }
 
 /// Reads the arguments `args` of the command `row`.
@@ -95,13 +144,13 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
             None => String::new(),
             Some(name) => {
                 let value = args.next();
-                value.ok_or_else(|| error(format!("missing {name} after {arg}")))?.clone()
+                value.ok_or_else(|| missing(Some(row), &format!("{name} after {arg}")))?.clone()
             }
         };
         set(&mut command, option, value).map_err(|why| error(format!("{arg} {why}")))?;
     }
-    if let Some(missing) = row.required.iter().find(|name| !given.contains(name)) {
-        return Err(error(format!("missing {missing}")));
+    if let Some(name) = row.required.iter().find(|name| !given.contains(name)) {
+        return Err(missing(Some(row), name));
     }
     if row.name == CommandName::Build && command.speech_server.is_some() && !command.prebuilt {
         let message = "aula build takes --speech-server only with --prebuilt";
@@ -118,13 +167,11 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         _ => {}
     }
     let mut required = row.arguments.iter().filter(|argument| argument.count == Count::One);
-    if let Some(missing) = required.nth(command.positional.len()) {
-        return Err(error(format!("missing {}", missing.name)));
+    if let Some(argument) = required.nth(command.positional.len()) {
+        return Err(missing(Some(row), argument.name));
     }
-    if !row.arguments.iter().any(|argument| argument.count == Count::Any)
-        && let Some(extra) = command.positional.get(row.arguments.len())
-    {
-        return Err(error(format!("unexpected argument {extra}")));
+    if !row.arguments.iter().any(|argument| argument.count == Count::Any) {
+        no_more(Some(row), command.positional.get(row.arguments.len()..).unwrap_or_default())?;
     }
     if row.name == CommandName::Daemon
         && let [action] = &*command.positional

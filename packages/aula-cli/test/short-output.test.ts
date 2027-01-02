@@ -44,8 +44,9 @@ test(
       stdout: `# Two Columns
 
 ## intro
+Ambient motion: off
 Two Columns (1.9 s, starts at 0.0 s)  aula.json
-         0.0 s Two Columns (card)
+   95    0.0 s Two Columns (card)
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
@@ -63,7 +64,16 @@ A bank in two columns (12.4 s, starts at 1.9 s)  two-columns/a-bank-in-two-colum
    36   10.4 s   say  the gap between them is equity.
    37   10.4 s   show the gold equity block pulses (25%)
 
-Pace: 123 words a minute (18 words in 8.8 s of narration)
+Pace: 124 words a minute (18 words in 8.7 s of narration)
+  Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
+  Silence: 21% (1.8 s)
+  Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.6 s at 0.0 s  two-columns/a-bank-in-two-columns.ts:6
+  Mean shot length: 3.4 s (2 shots)
+  Waits: 0 (0.0 s)
+
+## Pace of the video
+Pace: 124 words a minute (18 words in 8.7 s of narration)
   Longest paragraph: 11 words, 4.9 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 21% (1.8 s)
   Longest silence: 1.8 s at 8.4 s  two-columns/a-bank-in-two-columns.ts:22
@@ -80,7 +90,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves
     const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
     expect(chapter.stdout).toBe(
       timeline.stdout
-        .replace(/^## intro\n.*\n.*\n\n/mu, "")
+        .replace(/^## intro\n.*\n.*\n.*\n\n/mu, "")
         .replace(", starts at 1.9 s", "")
         .replace(/^Length: .*\n/mu, ""),
     );

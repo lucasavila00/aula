@@ -236,23 +236,6 @@ fn end_over(limits: ProcessLimits) {
 
 /// Runs `aula <args>`: the exit code.
 fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
-    // Those that only other programs of aula use.
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["--commit"] => {
-            println!("{}", env!("AULA_COMMIT"));
-            return Ok(0);
-        }
-        ["--host", name] => {
-            let given = serde_json::from_reader(io::stdin().lock())?;
-            println!("{}", host_call(&this_process(environment()?), name, given)?);
-            return Ok(0);
-        }
-        ["daemon", "run", "--once"] => return daemon::once(),
-        ["daemon", "run", socket, max_memory] => {
-            return daemon::run(Path::new(socket), max_memory.parse()?);
-        }
-        _ => {}
-    }
     let line = aula_runtime::command::read(&args)
         .map_err(|error| report::text(&[error]).trim_end().to_owned())?;
     let command = match line {
@@ -265,6 +248,19 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         CommandLine::Version => {
             print(io::stdout().lock(), &format!("{}\n", release::version()?))?;
             return Ok(0);
+        }
+        CommandLine::Commit => {
+            println!("{}", env!("AULA_COMMIT"));
+            return Ok(0);
+        }
+        CommandLine::Host(function) => {
+            let given = serde_json::from_reader(io::stdin().lock())?;
+            println!("{}", host_call(&this_process(environment()?), &function, given)?);
+            return Ok(0);
+        }
+        CommandLine::DaemonOnce => return daemon::once(),
+        CommandLine::Daemon { socket, max_memory } => {
+            return daemon::run(Path::new(&socket), max_memory);
         }
         CommandLine::Run(command) => *command,
     };

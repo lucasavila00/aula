@@ -80,6 +80,7 @@ const mergedPart = (theme: unknown): unknown => Reflect.apply(m.mergeTheme, unde
 
 test("a group, a field or a value that a theme does not have is an error at the call", async () => {
   await using _run = await videoRun(await pageEngine());
+  for (const value of [3, null, []]) expect(() => mergedPart(value)).toThrow("m.mergeTheme: the value is not a theme");
   expect(() => mergedPart({ colours: {} })).toThrow("m.mergeTheme: a theme has no group colours");
   expect(() => mergedPart({ picture: { glow: "#FFFFFF" } })).toThrow("m.mergeTheme: theme.picture has no field glow");
   expect(() => mergedPart({ picture: { ink: "black" } })).toThrow(
@@ -87,6 +88,9 @@ test("a group, a field or a value that a theme does not have is an error at the 
   );
   expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
     "m.mergeTheme: theme.picture.ink must be a colour",
+  );
+  expect(() => mergedPart({ picture: { accent: "black" } })).toThrow(
+    'm.mergeTheme: theme.picture.accent must be a colour "#RRGGBB"; it is "black"',
   );
   expect(() => mergedPart({ picture: "dark" })).toThrow("m.mergeTheme: theme.picture must be an object of fields");
   expect(() => mergedPart({ picture: { background: 1 } })).toThrow(

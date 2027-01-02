@@ -6,7 +6,8 @@
 export { videoRun } from "./run-engine.ts";
 export { resolveChapters, resolveVideo } from "./video.ts";
 export { isAulaChapter, noticeText } from "./engine.ts";
-export { invalidDrawing, isAulaDrawing } from "./drawing.ts";
+export { isAulaDrawing } from "./drawing.ts";
+export { wrongDefaultExport } from "./default-export.ts";
 export {
   checkChapter,
   checkFonts,
@@ -20,4 +21,4 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { playlistFindings, projectFindings, rulesOf } from "./rules.ts";
-export { themePartProblems } from "./theme.ts";
+export { isTheme, themePartProblems } from "./theme.ts";

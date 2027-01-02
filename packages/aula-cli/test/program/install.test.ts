@@ -65,9 +65,8 @@ interface Case {
   none?: boolean | null | undefined;
   mode?: number | null | undefined;
   args?: readonly string[] | null | undefined;
-  /** The exit code of the install, and of the dry run. */
+  /** The exit code of the install. */
   code: number;
-  dryCode?: number | null | undefined;
 }
 
 const file =
@@ -107,7 +106,7 @@ const CASES: readonly Case[] = [
     code: 0,
   },
   { name: "an old link", make: withOldLink, code: 0 },
-  { name: "skills of the person", make: withOwnSkills, code: 1, dryCode: 1 },
+  { name: "skills of the person", make: withOwnSkills, code: 1 },
   {
     name: "a package manager that fails",
     make: writeSkills,
@@ -205,7 +204,7 @@ async function installs(one: Case): Promise<void> {
   };
   const before = await treeOf(folder);
   const dry = run("--dry-run");
-  expect(dry.status).toBe(one.dryCode ?? 0);
+  expect(dry.status).toBe(0);
   expect(await treeOf(folder)).toEqual(before);
   const done = run();
   expect(done.status).toBe(one.code);

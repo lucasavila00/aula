@@ -104,8 +104,8 @@ fn split_line(target: &str) -> (&str, Option<u32>) {
 
 /// The chapter index of `name` in a video whose last chapter is `count`: 0 for the intro, and `k` for chapter `k`.
 fn chapter_index(count: u32, name: &str) -> Result<u32, Diagnostic> {
-    let number = (name == "0" || (!name.starts_with('0') && !name.is_empty()))
-        && name.bytes().all(|b| b.is_ascii_digit());
+    // `parse` also takes a `+`.
+    let number = name.bytes().all(|b| b.is_ascii_digit());
     match name.parse::<u32>() {
         Ok(at) if number && at <= count => Ok(at),
         _ if count == 0 => Err(wrong_argument(format!(
@@ -174,11 +174,12 @@ mod tests {
         let some = vec![(2, Some(14)), (1, None), (2, None)];
         assert_eq!(plan(&["2:14", "1", "2"]), (some, Some(vec![2, 1])));
         assert_eq!(plan(&["0", "0:9"]), (vec![(0, None), (0, Some(9))], Some(vec![0])));
+        assert_eq!(plan(&["00", "01", "1", "02:09"]), plan(&["0", "1", "2:9"]));
     }
 
     #[test]
     fn a_chapter_that_is_not_a_number_of_the_video_is_an_error() {
-        for wrong in ["3", "intro", "01", "-1", "", "thumbnail"] {
+        for wrong in ["3", "03", "intro", "+1", "-1", "", "thumbnail"] {
             let d = run_targets(2, &given(&[wrong])).unwrap_err();
             assert_eq!(d.code.as_deref(), Some("wrong-argument"));
             assert_eq!(

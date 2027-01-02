@@ -13,10 +13,12 @@ import {
   DEFAULT_TRACK,
   DEFAULT_VOICES,
   fault,
+  isObject,
   runUserCode,
   TRACKS,
 } from "aula-engine";
 import { card } from "./card.ts";
+import { DEFAULT_EXPORTS } from "./default-export.ts";
 import { type Card, checkPause, type Notice, type Weight, weightNumber } from "./engine.ts";
 import type { Rule, RuleOptions, RuleSeverity, RuleSetting } from "./rules.ts";
 import type { FontFile } from "./video.ts";
@@ -202,14 +204,7 @@ export const theme: Theme = {
  * not a value of the field. `at` names the field (`m.mergeTheme: theme.picture.fonts`). */
 type FieldCheck = (at: string, value: unknown, call: Error) => void;
 
-/** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
-
 const color: FieldCheck = (at, value) => {
-  if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
-};
-
-const hexColor: FieldCheck = (at, value) => {
   if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
     fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
   }
@@ -306,8 +301,8 @@ const oneOf =
 /** The check of each field of each group: the groups and the fields of a theme are the keys of this table. */
 const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } = {
   picture: {
-    background: hexColor,
-    ink: hexColor,
+    background: color,
+    ink: color,
     heading: color,
     accent: color,
     noticeColor: color,
@@ -352,10 +347,6 @@ const isSeverity = (v: unknown): v is RuleSeverity => v === "off" || v === "warn
 export const isRule = (v: unknown): v is Rule =>
   isObject(v) && isObject(Reflect.get(v, "options")) && typeof Reflect.get(v, "create") === "function";
 
-/** True for an object, as a record of keys to values. */
-const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
-  typeof v === "object" && v != null && !Array.isArray(v);
-
 /** The setting of one rule: its severity and the options it gives. */
 interface RuleSettingValue {
   readonly severity: RuleSeverity;
@@ -382,7 +373,7 @@ function settingOf(at: string, id: string, value: unknown): RuleSettingValue {
   }
   let given: Readonly<Record<string, unknown>> | undefined | null;
   if (options != null) {
-    if (!isRecord(options)) fault(`${at}: ${rule}: its options must be an object`);
+    if (!isObject(options)) fault(`${at}: ${rule}: its options must be an object`);
     given = options;
   }
   return {
@@ -477,14 +468,16 @@ const rules: FieldCheck = (at, value) => {
   }
 };
 
+/** True for a theme or a part of one. `checkThemePart` checks its groups. */
+export const isTheme = (v: unknown): v is object => isObject(v);
+
 /** Throws at the call `call` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`), after `at`. */
 function checkThemePart(at: string, part: unknown, call: Error, field: string): void {
-  if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
-  if (!isObject(part)) fault(`${at}the ${field} must be an object of groups`, usage);
+  if (!isTheme(part)) fault(`${at}the value is not ${DEFAULT_EXPORTS.theme.what}`, usage);
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks;
   for (const [group, fields] of Object.entries(part)) {
     if (group === "rules") {
@@ -510,7 +503,7 @@ function checkThemePart(at: string, part: unknown, call: Error, field: string): 
 }
 
 /** The problems of `part` (from JavaScript with no types) as a part of a theme, as diagnostics:
- * empty when `part` is a valid part (or absent). The messages do not name the file of the part. */
+ * empty when `part` is a valid part. The messages do not name the file of the part. */
 export function themePartProblems(part: unknown): Diagnostic[] {
   const checked = runUserCode(() => {
     checkThemePart("", part, new Error("theme"), "theme");

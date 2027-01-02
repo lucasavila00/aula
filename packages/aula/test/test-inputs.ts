@@ -66,7 +66,7 @@ export const lazyVideo = ({ theme: own, themes, intro, chapters, ...video }: Tes
 /** `video` in an aula run, with its chapters. */
 export async function resolvedVideo(video: TestVideo): Promise<ResolvedVideo> {
   await using _run = await videoRun(await pageEngine());
-  return await resolveChapters(lazyVideo(video));
+  return await resolveChapters(lazyVideo(video), {});
 }
 
 /** The text of chapter `index` of `project` (0 is the intro). */

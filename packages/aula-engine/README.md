@@ -21,6 +21,7 @@ The main entry:
 | `getEngineMemoized`, `getEngine`, `EngineClient` | The engine, loaded one time for a run |
 | `stackHost`, `engineCall`, `diagnosticOf`, `runUserCode` and the rest of `run.ts` and `user-code.ts` | The run of the code of a chapter. An error of this code becomes a problem at its line |
 | `AulaError`, `Problems`, `fault` | An error with its fix |
+| `isObject` | The check of an object that a video gives |
 | `resolveAsset` | A file that a video imports: a picture, a clip or a font |
 | `getTexMemoized`, `texClientOf` | A formula as outlines. MathJax makes them |
 | `videoText`, `badReadings` | The text that the narrator reads, and the rules of a lexicon |

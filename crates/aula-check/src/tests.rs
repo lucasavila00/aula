@@ -103,7 +103,7 @@ fn model() -> CheckedVideo {
         name: "intro".into(),
         heading: "Squares".into(),
         file: "aula.json".into(),
-        card: Some(CheckedCard { line: None, spoken: true }),
+        card: Some(CheckedCard { line: 2, spoken: true }),
         metaphor: String::new(),
         ambient_motion: "off".into(),
         start: Some(0.0),
@@ -129,7 +129,7 @@ fn model() -> CheckedVideo {
                 name: "01-a".into(),
                 heading: "Double the side".into(),
                 file: "a.ts".into(),
-                card: Some(CheckedCard { line: Some(4), spoken: false }),
+                card: Some(CheckedCard { line: 4, spoken: false }),
                 metaphor: "a square".into(),
                 ambient_motion: "off".into(),
                 start: Some(4.9),
@@ -157,9 +157,10 @@ fn the_text_of_a_timeline() {
         "# Squares
 
 ## intro
+Ambient motion: off
 Squares (4.9 s, starts at 0.0 s)  aula.json
               warning[sound-unclear]: \"Manim\": aula guesses
-         0.0 s Squares (card)
+    2    0.0 s Squares (card)
 
 ## 01-a
 Metaphor: a square
@@ -175,6 +176,15 @@ Double the side (1 min 15 s, starts at 4.9 s)  a.ts
               8:5 error[show-x]: a move fails
     9    4.5 s   embed the demo (clips/demo.mp4, 1.5 s)
 
+Pace: 120 words a minute (150 words in 1 min 15 s of narration)
+  Longest paragraph: 60 words, 24.1 s  a.ts:4
+  Silence: 16% (12.3 s)
+  Longest silence: 2.5 s at 10.0 s
+  Longest still picture: none
+  Mean shot length: 7.5 s (4 shots)
+  Waits: 1 (0.4 s)
+
+## Pace of the video
 Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
   Silence: 16% (12.3 s)

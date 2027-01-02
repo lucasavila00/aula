@@ -163,7 +163,7 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_
   });
   expect((await preview()).stdout).toBe(`thumbnail.ts
   3:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
-      fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+      fix: write \`export default AulaDrawing((theme) => m.Circle())\` in the module
 image-scene: 1 error, 0 warnings, 0 open moves
 `);
 });
@@ -242,11 +242,11 @@ test(
 
       <stdin>.ts
         4:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
-            fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+            fix: write \`export default AulaDrawing((theme) => m.Circle())\` in the module
 
       <stdin>.ts
-        1 error[drawing-invalid]: the module has no default export
-          fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+        1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
+          fix: write \`export default AulaDrawing((theme) => m.Circle())\` in the module
 
       <stdin>.ts
         4:41 error[import-dynamic]: \`import()\` loads a file while the code runs: aula must know all the files before
@@ -492,6 +492,12 @@ test(
     const { code, stderr } = await good.run(["check"], "");
     expect(code).toBe(0);
     expect(stderr).toMatch(/^aula \S+ is out of date: 999\.0\.0 is the latest\..*\n$/s);
+    // A run that a limit ends has it too, after its error.
+    const ended = await good.run(["draw", path.join(good.out, "one.png")], 'console.log("x".repeat(16_000_001));');
+    expect(ended.code).toBe(1);
+    expect(ended.stderr).toMatch(
+      /error: the code of the project printed more than [^\n]*\n[^\n]*\naula \S+ is out of date: [^\n]*\n$/,
+    );
   },
 );
 

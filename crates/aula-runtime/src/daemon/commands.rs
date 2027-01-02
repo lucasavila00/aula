@@ -4,7 +4,7 @@ use std::any::Any;
 use std::io::{self, ErrorKind, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use std::{process, thread};
 
@@ -80,21 +80,28 @@ impl Commands {
             gone();
         })?;
         let _ = answer(&client, &Answer::Started);
+        let notice = Arc::default();
         // The panic hook wrote the place of a panic to stderr.
-        let ran = catch_unwind(AssertUnwindSafe(|| self.execute(kept, run, &client, stop)));
+        let ran =
+            catch_unwind(AssertUnwindSafe(|| self.execute(kept, run, &client, stop, &notice)));
         let ran = ran.unwrap_or_else(|panic| {
             let log = log.map(|log| format!("\nthe log: {}", log.display())).unwrap_or_default();
             Err(RunError::Code(format!("a defect of aula: {}{log}", text_of_panic(&*panic))))
         });
+        let message = |text: String| {
+            let _ = answer(&client, &Answer::Out { to: Stream::Stderr, text });
+        };
         let code = match ran {
             Ok(code) => code,
             Err(RunError::Stopped) => return Ok(None),
             Err(error) => {
-                let text = format!("{error}\n");
-                let _ = answer(&client, &Answer::Out { to: Stream::Stderr, text });
+                message(format!("{error}\n"));
                 1
             }
         };
+        if let Some(notice) = notice.get() {
+            message(format!("{notice}\n"));
+        }
         let _ = answer(&client, &Answer::End { code });
         Ok(Some(code))
     }
@@ -105,6 +112,7 @@ impl Commands {
         run: CommandRun,
         client: &Writer,
         stop: &RunStop,
+        notice: &Arc<OnceLock<String>>,
     ) -> Result<i32, RunError> {
         let command = run.command.clone();
         let speech_requests_at_once = run.speech_requests_at_once;
@@ -125,6 +133,7 @@ impl Commands {
             speech_requests_at_once,
             kept,
             stop,
+            notice: Arc::clone(notice),
         };
         program.run(&command, remote)
     }

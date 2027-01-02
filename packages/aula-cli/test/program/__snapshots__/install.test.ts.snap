@@ -29,10 +29,7 @@ done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version>
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -72,10 +69,7 @@ done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -854,10 +848,7 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -991,11 +982,7 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     "status": 0,
     "stderr": "",
     "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
-would remove .claude/skills/aula-video
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -1043,11 +1030,7 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     "status": 0,
     "stderr": "",
     "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
-would remove .claude/skills/aula-video
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -1102,10 +1085,7 @@ done: write tsconfig.json
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -1170,10 +1150,7 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
-would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
@@ -1286,18 +1263,13 @@ done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/
 ",
   },
   "dry": {
-    "status": 1,
-    "stderr": "error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: .claude/skills/aula-video is a folder, not a link
-fix: remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link
-fix: remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again
-",
+    "status": 0,
+    "stderr": "",
     "stdout": "would write package.json
 would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would write .gitignore
 would write tsconfig.json
-would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
-would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {

@@ -214,6 +214,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
             speech_requests_at_once: 8.try_into().expect("not 0"),
             kept: Arc::clone(&kept),
             stop: RunStop::default(),
+            notice: Arc::default(),
         };
         let ran = program.run(command, host);
         assert_eq!(ran, Ok(0), "{}{}", stdout.take(), stderr.take());

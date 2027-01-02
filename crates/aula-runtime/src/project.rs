@@ -249,7 +249,7 @@ pub fn open(
     if State::of(scope).project.get().is_some() {
         return Err("a run opens one project".to_owned().into());
     }
-    if let Err(problem) = check_version(scope, command.name, folder) {
+    if let Err(problem) = check_version(scope, folder) {
         return Ok(Err(vec![problem]));
     }
     let provided = modules::provided(scope)?;
