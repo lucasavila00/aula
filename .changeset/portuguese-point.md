@@ -4,8 +4,8 @@
 "@beff/aula-method": patch
 ---
 
-A Portuguese number with a point and two digits, such as `3.14`, is the error `say-unclear` with all its readings.
+A number with a point and two digits asks when more than one of its readings is correct: each digit, the two digits as a number, a time. This is now the same in English, Portuguese and Spanish.
 
-**Before:** the voice said "três ponto catorze".
+**Before:** for `3.14`, the Portuguese voice said "três ponto catorze", and the Spanish error did not have "tres punto uno cuatro". The Spanish voice said "tres punto setenta y cinco" for `3.75`.
 
-**Now:** the author picks "três ponto um quatro", "três ponto catorze" or "três e catorze", as in English. `3.5` and `3,14` do not change.
+**Now:** the author picks "três ponto um quatro", "três ponto catorze" or "três e catorze" for `3.14`, and "tres punto siete cinco" or "tres punto setenta y cinco" for `3.75`. `3.5` and `3,14` do not change.

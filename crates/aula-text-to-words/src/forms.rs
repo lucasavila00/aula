@@ -69,7 +69,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("whole number", r"{I}", ALL, integer, (English, "4,500", "four thousand five hundred")),
     form("digits", r"0[0-9]+", ALL, digits, (English, "007", "zero zero seven | oh oh seven")),
     form("decimal", r"{N}", ALL, decimal, (English, "3.14", "three point one four | three point fourteen | three fourteen")),
-    form("decimal with a point", r"(?P<a>[0-9]{1,3})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
+    form("decimal with a point", r"(?P<a>0|[1-9][0-9]{0,2})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
     form("number and scale", r"(?P<n>{N}) (?P<scale>{LONG_SCALE})", PT_ES, scaled, (Portuguese, "200 mil", "duzentos mil | duzentas mil")),
     form("number with a sign", r"(?P<sign>[<>≤≥≈~±+−-])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
     form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "22nd", "twenty second")),
@@ -498,33 +498,31 @@ fn day_or_month_first(found: &Found<'_>) -> Readings {
 fn decimal(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, Number::of(found.text, found.facts)?);
     let Some(decimals) = &number.decimals else { return Err(OtherForm) };
-    let mut all = reading(number.words(facts, Itself))?;
     if found.text.contains('.') && decimals.len() == 2 {
-        all.extend(with_point(number.whole, decimals, number.mark, facts));
+        return Ok(with_point(number.whole, decimals, number.mark, facts));
     }
-    Ok(all)
+    reading(number.words(facts, Itself))
 }
 
 /// The Portuguese `3.5` and `3.14`. The mark of a decimal is the comma, and a person also writes the point.
 fn decimal_point(found: &Found<'_>) -> Readings {
     let (facts, decimals) = (found.facts, found.part("b"));
     let whole = found.part("a").parse().map_err(|_| OtherForm)?;
-    let digits = spell(decimals, facts.language);
-    let mut all = reading(format!("{} ponto {digits}", cardinal(whole, facts.language, Itself)))?;
     if decimals.len() == 2 {
-        all.extend(with_point(whole, decimals, "ponto", facts));
+        return Ok(with_point(whole, decimals, "ponto", facts));
     }
-    Ok(all)
+    let digits = spell(decimals, facts.language);
+    reading(format!("{} ponto {digits}", cardinal(whole, facts.language, Itself)))
 }
 
-/// The other readings of a number with a point and two digits after it: `3.10` is also a version, and `9.30` a time.
+/// The readings of a number with a point and two digits that are correct: each digit, the two digits as a number, and a time.
 fn with_point(number: u64, decimals: &str, mark: &str, facts: &Facts) -> Vec<Reading> {
-    let mut all = vec![];
+    let whole = cardinal(number, facts.language, Itself);
+    let mut all = vec![Ok(format!("{whole} {mark} {}", spell(decimals, facts.language)))];
     let minutes = decimals.parse().unwrap_or(0);
     let hour = cardinal(number, facts.language, Feminine);
     let after = cardinal(minutes, facts.language, Itself);
     if !decimals.starts_with('0') {
-        let whole = cardinal(number, facts.language, Itself);
         all.push(Ok(format!("{whole} {mark} {after}")));
     }
     if (1..24).contains(&number) && minutes < 60 {
