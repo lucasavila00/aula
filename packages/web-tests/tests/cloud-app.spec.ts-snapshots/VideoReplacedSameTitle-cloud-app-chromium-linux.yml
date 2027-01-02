@@ -9,7 +9,7 @@
         - link "The old tour":
           - /url: /acme/projects/video-replaced-same-title/changes/IQeGwsdMeBkX7vc9w11Mvw/feature/add-docs
         - button "Show The old tour"
-        - text: Added 7 chapters · 46 s
+        - text: Added 7 chapters · 47 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs
   - region "Removed":
@@ -20,6 +20,6 @@
         - link "The old tour":
           - /url: /acme/projects/video-replaced-same-title/changes/T1PnoDMBFCNXa43gNNkOxw/feature/add-docs
         - button "Show The old tour"
-        - text: Removed 7 chapters · 46 s
+        - text: Removed 7 chapters · 47 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-replaced-same-title/history/1/videos/the-old-tour

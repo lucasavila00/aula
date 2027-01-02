@@ -177,7 +177,7 @@ test("the caption track has each character that ffmpeg reads as a tag", LIMITS, 
     "42",
     "A Vec<T> holds it.",
     "So a < b and c > d.",
-    "The set {1, 2} is R&D text.",
+    "The set {1, 2} is Q&A text.",
     String.raw`The mark {\1} is a number.`,
   ];
   // No rule of aula reads these words, so each one has its sounds.

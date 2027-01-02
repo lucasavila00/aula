@@ -1193,7 +1193,7 @@ describe("the player", () => {
     expect(player.tick(0, 0)).toMatchObject({ waiting: true });
     expect(() => {
       publish([4, 4], [done(4), null], { working: false });
-    }).toThrow("the paint worker stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
+    }).toThrow("the paint worker stopped with 0 s ready after its place (0:05 of 0:08)");
   });
 
   test("a late voice: playback holds when less than 2 s are ready, and it goes on when the next sentence is spoken", async () => {
