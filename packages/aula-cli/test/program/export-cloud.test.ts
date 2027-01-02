@@ -107,7 +107,7 @@ function layersOf(file: string): string[] {
   );
 }
 
-/** The captions of the subtitle track of `file`, with their times: none with no track. */
+/** The captions in the caption track of `file`, with their times: none with no track. */
 const captionsOf = (file: string): string =>
   outputOf("ffprobe", [
     "-v",

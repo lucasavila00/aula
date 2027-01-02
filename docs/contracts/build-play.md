@@ -171,7 +171,7 @@ The host runs the program of the version that built the video. `<video>` is a fo
 | `--narrator` | One of the prebuilt voices of the video | The narrator of the video |
 | `--resolution` | The height in pixels: `720`, `1080`, `1440` or `2160` | `1080` |
 | `--fps` | `30` or `60` frames each second | `60` |
-| `--captions` | `track`: a subtitle track. `picture`: in the picture. `srt`: an SRT file next to the MP4 file. `off`: none. | `track` |
+| `--captions` | `track`: a caption track. `picture`: in the picture. `srt`: an SRT file next to the MP4 file. `off`: none. | `track` |
 
 - The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3. It needs no project and no network.
 - It keeps the video of each chapter and the sound of the file in [the asset cache](#the-asset-cache). The next export of the same video makes only the parts that changed, and `ffmpeg` copies the others.

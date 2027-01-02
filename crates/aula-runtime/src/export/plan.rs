@@ -141,8 +141,8 @@ pub struct ExportPlan {
     pub srt: Option<(String, String)>,
 }
 
-/// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
-fn subtitle_language(language: NarrationLanguage) -> String {
+/// The ISO 639-2 code of `language`, for the caption track of an MP4: `en` is `eng`.
+fn caption_language(language: NarrationLanguage) -> String {
     match language {
         NarrationLanguage::En => "eng",
         NarrationLanguage::PtBr => "por",
@@ -311,7 +311,7 @@ pub fn mp4_file(cwd: &str, out: &str) -> Result<String, Diagnostic> {
 pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportPlan {
     let CaptionedVideo { video, captions: blocks, outlines } = all;
     let theme = options.theme;
-    let language = subtitle_language(options.language);
+    let language = caption_language(options.language);
     let captions_mode = options.captions.unwrap_or(ExportCaptions::Track);
     let burn = captions_mode == ExportCaptions::Picture;
     let track = captions_mode == ExportCaptions::Track;
