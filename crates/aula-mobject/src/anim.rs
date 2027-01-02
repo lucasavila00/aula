@@ -1544,7 +1544,7 @@ pub fn transform_matching(
     target_keys: &[String],
     key_map: &[(String, String)],
     mismatches: Mismatches,
-) -> Anim {
+) -> Result<Anim, String> {
     let children = (source.children(), target.children());
     matching(
         source,
@@ -1565,10 +1565,12 @@ pub enum Mismatches {
     /// The source parts move to the centre of the target parts while they fade out; the
     /// target parts fade in where they are.
     Fade,
-    /// The source parts, as one group, morph into the target parts.
+    /// The source parts, as one group, morph into the target parts. With no parts on one side,
+    /// the other parts shrink to the origin, or grow from it.
     Transform,
     /// Manim's `FadeTransformPieces`: each source part stretches onto the target part at its
-    /// place while it fades out, and the target part fades in from its box.
+    /// place while it fades out, and the target part fades in from its box. Parts on one side
+    /// only are an error, as in Manim.
     FadeTransform,
 }
 
@@ -1582,7 +1584,7 @@ pub fn transform_matching_shapes(
     target: &Mob,
     key_map: &[(String, String)],
     mismatches: Mismatches,
-) -> Anim {
+) -> Result<Anim, String> {
     let (sources, targets) = (source.family_with_points(), target.family_with_points());
     let keys = |parts: &[Mob]| parts.iter().map(shape_key).collect::<Vec<String>>();
     let (source_keys, target_keys) = (keys(&sources), keys(&targets));
@@ -1632,7 +1634,7 @@ fn matching(
     target_keys: &[String],
     key_map: &[(String, String)],
     mismatches: Mismatches,
-) -> Anim {
+) -> Result<Anim, String> {
     let (mut source_groups, mut target_groups) =
         (by_key(sources, source_keys), by_key(targets, target_keys));
     let mut groups = HashSet::new();
@@ -1687,12 +1689,17 @@ fn matching(
         .filter(|(k, _)| !source_groups.iter().any(|(s, _)| s == k))
         .map(|(_, ts)| copies(ts))
         .collect();
-    let both = !outgoing.is_empty() && !incoming.is_empty();
+    let one_side = match (outgoing.is_empty(), incoming.is_empty()) {
+        (false, true) => Some(("first", "second")),
+        (true, false) => Some(("second", "first")),
+        _ => None,
+    };
     let mut incoming = Mob::group(incoming);
     match mismatches {
         // Manim's `Transform(fade_source, fade_target)`: no copy of the target parts fades
-        // in; they show only at the end, with the target.
-        Mismatches::Transform if both => {
+        // in; they show only at the end, with the target. With no parts on one side, the morph
+        // gives this side points at the centre of an empty group, which is the origin.
+        Mismatches::Transform => {
             let to = incoming.copy();
             morphs.push(Morph::new(
                 &group(&mut groups, outgoing),
@@ -1703,13 +1710,18 @@ fn matching(
         }
         // Manim's `FadeTransformPieces(fade_source, fade_target)`: it draws a copy of the
         // target parts, so they are not on the stage themselves. With no parts on one side,
-        // Manim's pieces do not line up and it fails; here they fade.
-        Mismatches::FadeTransform if both => {
+        // Manim's pieces do not line up and it fails.
+        Mismatches::FadeTransform => {
+            if let Some((with, without)) = one_side {
+                return Err(format!(
+                    "fadeTransformMismatches needs parts with no match in the two objects: the {with} one has some, and the {without} one has none"
+                ));
+            }
             let from = group(&mut groups, outgoing);
             morphs.push(pieces(&mut groups, &from, &incoming));
             incoming = Mob::group([]);
         }
-        _ => {
+        Mismatches::Fade => {
             // Manim's `FadeOut(fade_source, target_position=fade_target)`: the source parts
             // move to the centre of the target parts (the origin when there are none).
             // `FadeIn(fade_target_copy, target_position=fade_target)` starts at the centre
@@ -1729,14 +1741,14 @@ fn matching(
             ));
         }
     }
-    Anim::new(Box::new(TransformMatching {
+    Ok(Anim::new(Box::new(TransformMatching {
         source: source.clone(),
         target: target.clone(),
         incoming,
         morphs,
         groups,
         extras: Mob::group([]),
-    }))
+    })))
 }
 
 /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial` of
@@ -2323,7 +2335,8 @@ mod tests {
             &keys(&["x", "z"]),
             &[],
             Mismatches::Fade,
-        );
+        )
+        .unwrap();
         stage.add(&a);
         anim.0.begin(&mut stage);
         anim.0.interpolate(0.0, &mut stage);
@@ -2349,7 +2362,8 @@ mod tests {
         let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 1.0])]);
         let b = Mob::group([rectangle(1.0, 1.0).move_to([0.0, -2.0])]);
         let mut anim =
-            transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["x"]), &[], Mismatches::Fade);
+            transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["x"]), &[], Mismatches::Fade)
+                .unwrap();
         to_end(&mut anim, &mut stage);
         assert!(centre_of(&a.child(1), [0.0, 0.0]));
         assert!(centre_of(&a.child(0), [0.0, -2.0]));
@@ -2369,11 +2383,49 @@ mod tests {
             &keys(&["z"]),
             &[],
             Mismatches::Transform,
-        );
+        )
+        .unwrap();
         to_end(&mut anim, &mut stage);
         for part in a.children() {
             assert!(centre_of(&part, [4.0, 4.0]) && (part.width() - 3.0).abs() < 1e-9);
         }
+    }
+
+    // Manim gives the empty side of its `Transform` points at the centre of an empty group, the
+    // origin.
+    #[test]
+    fn transform_mismatches_with_one_side_goes_to_the_origin_or_comes_from_it() {
+        let (one, two) = (
+            || Mob::group([rectangle(1.0, 1.0)]),
+            || Mob::group([rectangle(1.0, 1.0), rectangle(3.0, 1.0).move_to([4.0, 2.0])]),
+        );
+        let (x, xy) = (keys(&["x"]), keys(&["x", "y"]));
+        let matched = |a: &Mob, b: &Mob, of_a: &[String], of_b: &[String], mismatches| {
+            transform_matching(a, b, of_a, of_b, &[], mismatches)
+        };
+        let halfway = |a: &Mob, b: &Mob, of_a: &[String], of_b: &[String]| {
+            let mut stage = Stage::default();
+            let mut anim = matched(a, b, of_a, of_b, Mismatches::Transform).unwrap().rate(linear);
+            stage.add(a);
+            anim.0.begin(&mut stage);
+            anim.0.interpolate(0.5, &mut stage);
+            let drawn = stage.mobjects();
+            let parts = drawn.iter().flat_map(Mob::family_with_points);
+            let part = parts.filter(|m| centre_of(m, [2.0, 1.0])).map(|m| m.width());
+            part.collect::<Vec<f64>>()
+        };
+        assert_eq!(halfway(&two(), &one(), &xy, &x), [1.5]);
+        assert_eq!(halfway(&one(), &two(), &x, &xy), [1.5]);
+        // Manim's `FadeTransformPieces` fails there.
+        let problem = |a: &Mob, b: &Mob, of_a: &[String], of_b: &[String]| {
+            matched(a, b, of_a, of_b, Mismatches::FadeTransform).err()
+        };
+        let needs = "fadeTransformMismatches needs parts with no match in the two objects";
+        let first = format!("{needs}: the first one has some, and the second one has none");
+        let second = format!("{needs}: the second one has some, and the first one has none");
+        assert_eq!(problem(&two(), &one(), &xy, &x), Some(first));
+        assert_eq!(problem(&one(), &two(), &x, &xy), Some(second));
+        assert_eq!(problem(&one(), &one(), &x, &x), None);
     }
 
     // Manim's `transform_mismatches` adds no fade-in copy of the target parts with no match:
@@ -2385,6 +2437,7 @@ mod tests {
         let b = Mob::group([rectangle(3.0, 1.0).move_to([4.0, 4.0])]);
         let mut anim =
             transform_matching(&a, &b, &keys(&["y"]), &keys(&["z"]), &[], Mismatches::Transform)
+                .unwrap()
                 .rate(linear);
         stage.add(&a);
         anim.0.begin(&mut stage);
@@ -2412,7 +2465,8 @@ mod tests {
             &keys(&["x", "z"]),
             &[],
             Mismatches::FadeTransform,
-        );
+        )
+        .unwrap();
         to_end(&mut anim, &mut stage);
         let y = a.child(1);
         assert!(centre_of(&y, [5.0, 3.0]) && (y.width() - 2.0).abs() < 1e-9);
@@ -2436,7 +2490,8 @@ mod tests {
             &keys(&["r", "s"]),
             &[],
             Mismatches::FadeTransform,
-        );
+        )
+        .unwrap();
         to_end(&mut anim, &mut stage);
         let (p, q) = (a.child(0), a.child(1));
         assert!(centre_of(&p, [4.0, 4.0]) && (p.width() - 3.0).abs() < 1e-9);

@@ -86,7 +86,7 @@ fn entry<'a>(json: &'a AulaJson, link: &str) -> Option<Entry<'a>> {
         playlist_theme: playlist.theme.as_deref(),
         project_theme: &json.theme,
         language: json.language,
-        warnings_are_errors: json.warnings_are_errors,
+        warnings_are_errors: json.warnings_are_errors(),
     })
 }
 

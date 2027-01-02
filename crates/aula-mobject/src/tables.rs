@@ -2,7 +2,7 @@
 //! direction), `Table` and `Matrix`.
 
 use crate::geometry::{P, Vec2Ext, js_number};
-use crate::mobject::Mob;
+use crate::mobject::{GRID_COLUMNS, GRID_ROWS, Mob, grid_sizes};
 use crate::shapes::{StyleArgs, line};
 use crate::{LEFT, ORIGIN, RIGHT};
 
@@ -34,60 +34,35 @@ fn measure(m: &Mob, f: impl FnOnce(&Mob) -> f64) -> f64 {
     if m.has_points() || length(m) > 0 { f(m) } else { 0.0 }
 }
 
-fn char_at(s: Option<&String>, i: usize) -> Option<char> {
-    s.and_then(|s| s.chars().nth(i))
-}
-
 /// Manim's `arrange_in_grid` with a buff for each direction: each cell as wide as its column
 /// and as high as its row; an entry goes to the `cellAlignment` of its cell.
-fn grid(table: &[Vec<Mob>], h_buff: f64, v_buff: f64, config: &TableGridOptions) {
+fn grid(
+    table: &[Vec<Mob>],
+    h_buff: f64,
+    v_buff: f64,
+    config: &TableGridOptions,
+) -> Result<(), String> {
     let rows = table.len();
     let cols = table.first().map_or(0, Vec::len);
-    let heights: Vec<f64> = (0..rows)
-        .map(|i| {
-            config.row_heights.as_ref().and_then(|v| v.get(i).copied().flatten()).unwrap_or_else(
-                || {
-                    table
-                        .get(i)
-                        .map(|row| {
-                            row.iter().map(|m| measure(m, |x| x.height())).fold(0.0, f64::max)
-                        })
-                        .unwrap_or(0.0)
-                },
-            )
-        })
-        .collect();
-    let widths: Vec<f64> = (0..cols)
-        .map(|j| {
-            config.col_widths.as_ref().and_then(|v| v.get(j).copied().flatten()).unwrap_or_else(
-                || {
-                    table
-                        .iter()
-                        .map(|r| r.get(j).map_or(0.0, |m| measure(m, |x| x.width())))
-                        .fold(0.0, f64::max)
-                },
-            )
-        })
-        .collect();
+    let tallest = |row: &Vec<Mob>| row.iter().map(|m| measure(m, Mob::height)).fold(0.0, f64::max);
+    let widest = |j: usize| {
+        let column = table.iter().filter_map(|row| row.get(j));
+        column.map(|m| measure(m, Mob::width)).fold(0.0, f64::max)
+    };
+    let heights: Vec<f64> = table.iter().map(tallest).collect();
+    let heights = grid_sizes(config.row_heights.as_deref(), rows, &heights, "rowHeights")?;
+    let widths: Vec<f64> = (0..cols).map(widest).collect();
+    let widths = grid_sizes(config.col_widths.as_deref(), cols, &widths, "colWidths")?;
     let cell = config.cell_alignment;
+    let row_alignments = GRID_ROWS.alignments(config.row_alignments.as_deref(), rows, cell)?;
+    let col_alignments = GRID_COLUMNS.alignments(config.col_alignments.as_deref(), cols, cell)?;
     let mut y = 0.0;
     for (i, row) in table.iter().enumerate() {
         let h = heights[i];
         let mut x = 0.0;
         for (j, mob) in row.iter().enumerate() {
             let w = widths[j];
-            let ax = match char_at(config.col_alignments.as_ref(), j) {
-                Some('l') => -1.0,
-                Some('c') => 0.0,
-                Some('r') => 1.0,
-                _ => cell[0],
-            };
-            let ay = match char_at(config.row_alignments.as_ref(), i) {
-                Some('u') => 1.0,
-                Some('c') => 0.0,
-                Some('d') => -1.0,
-                _ => cell[1],
-            };
+            let (ax, ay) = (col_alignments[j][0], row_alignments[i][1]);
             let anchor: P = [x + w / 2.0 + (ax * w) / 2.0, y - h / 2.0 + (ay * h) / 2.0];
             if mob.has_points() || length(mob) > 0 {
                 mob.shift(anchor.sub(mob.critical([ax, ay])));
@@ -96,6 +71,7 @@ fn grid(table: &[Vec<Mob>], h_buff: f64, v_buff: f64, config: &TableGridOptions)
         }
         y -= h + v_buff;
     }
+    Ok(())
 }
 
 /// The parts of a table made by [`table`].
@@ -131,7 +107,7 @@ pub fn table(
         return Err("not all rows of the table have the same length".into());
     }
     let elements_without_labels = Mob::group(without_labels.iter().cloned());
-    grid(table, h_buff, v_buff, grid_options);
+    grid(table, h_buff, v_buff, grid_options)?;
     let all: Vec<Mob> = table.iter().flat_map(|row| row.iter().cloned()).collect();
     let drop_first = all.first().is_some_and(|m| !m.has_points() && length(m) == 0);
     let elements = Mob::group(if drop_first { all[1..].to_vec() } else { all });

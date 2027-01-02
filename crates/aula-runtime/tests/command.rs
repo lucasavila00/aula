@@ -191,9 +191,9 @@ fn a_command_line_with_no_command() {
 fn a_value_is_one_of_the_choices_of_its_option() {
     for (args, message) in [
         (&["--fps"][..], "missing <30|60> after --fps"),
-        (&["--fps", "x"], "--fps x is not a number"),
         (&["--fps", "24"], "--fps 24 must be one of 30, 60"),
-        (&["--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160"),
+        (&["--fps", "60.0"], "--fps 60.0 must be one of 30, 60"),
+        (&["--resolution", "1080p"], "--resolution 1080p must be one of 720, 1080, 1440, 2160"),
         (&["--isolation"], "missing <none|process|sandbox> after --isolation"),
         (&["--isolation", "no"], "--isolation no must be one of none, process, sandbox"),
         (&["--captions", "x"], "--captions x must be one of picture, track, srt, off"),

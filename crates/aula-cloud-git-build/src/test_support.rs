@@ -151,8 +151,12 @@ export default AulaChapter({
 /// The `aula.json` of a project with the videos `videos`.
 pub fn aula_json(cloud: Option<&str>, videos: serde_json::Value) -> String {
     let playlists = json!([{ "id": "all", "title": "All", "videos": videos }]);
-    json!({ "theme": "./theme.ts", "language": "en", "title": "All", "playlists": playlists, "cloud": cloud })
-        .to_string()
+    let mut json =
+        json!({ "theme": "./theme.ts", "language": "en", "title": "All", "playlists": playlists });
+    if let Some(cloud) = cloud {
+        json["cloud"] = cloud.into();
+    }
+    json.to_string()
 }
 
 /// A project of one video.

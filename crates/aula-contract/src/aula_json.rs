@@ -27,9 +27,7 @@ pub struct AulaJson {
     pub description: Option<String>,
     /// The playlists, in order. There is one or more.
     pub playlists: Vec<DeclaredPlaylist>,
-    /// Whether each warning is an error: false when the file does not say it.
-    #[serde(default, deserialize_with = "or_false")]
-    pub warnings_are_errors: bool,
+    warnings_are_errors: Option<bool>,
     /// The URL of the aula-cloud install that the hosted files come from, with no `/` at its end.
     #[serde(default, deserialize_with = "cloud")]
     pub cloud: Option<String>,
@@ -75,6 +73,12 @@ pub struct DeclaredVideo {
 }
 
 impl AulaJson {
+    /// Whether each warning is an error: false when the file does not say it.
+    #[must_use]
+    pub fn warnings_are_errors(&self) -> bool {
+        self.warnings_are_errors.unwrap_or_default()
+    }
+
     /// Each playlist with its path in the file (`playlists/0`), in order.
     pub fn playlists(&self) -> impl Iterator<Item = (&DeclaredPlaylist, String)> {
         let one = |(at, playlist)| (playlist, format!("playlists/{at}"));
@@ -119,7 +123,7 @@ pub struct PartProblem {
 ///
 /// # Errors
 ///
-/// `bad-aula-json` for the first value of a wrong type. Else each value that is wrong, and each `id-duplicate`: an id, or a
+/// `bad-aula-json` for the first value of a wrong type. Else each value that is wrong, with each `null`, and each `id-duplicate`: an id, or a
 /// chapter of a video, that is there two times. Each one has its line, the field and the fix.
 pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJson, Vec<Diagnostic>> {
     let text = text.ok_or_else(|| {
@@ -218,11 +222,38 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
         let message = format!("{}: the title is empty", field(&path));
         bad(place(&path), message).hint("write the title that people read, like \"Basics\"")
     }));
+    // Each other field refuses `null` by its type.
+    problems.extend(nulls(text).into_iter().map(|path| {
+        bad(place(&path), format!("{}: null is not a value", field(&path)))
+            .hint("write a value, or delete the field")
+    }));
     problems.extend(lists.into_iter().filter(|(_, empty)| *empty).map(|(path, _)| {
         bad(place(&path), format!("{}: the list is empty: it needs one or more", field(&path)))
     }));
     problems.sort_by(|a, b| a.location.cmp(&b.location));
     problems
+}
+
+/// The path of each `null` in the JSON `text`.
+fn nulls(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut waiting: Vec<(String, serde_json::Value)> =
+        serde_json::from_str(text).map(|all| (String::new(), all)).into_iter().collect();
+    while let Some((path, value)) = waiting.pop() {
+        let inside = |part: &str| format!("{path}/{part}").trim_start_matches('/').to_owned();
+        match value {
+            serde_json::Value::Null => found.push(path),
+            serde_json::Value::Array(all) => {
+                let all = all.into_iter().enumerate();
+                waiting.extend(all.map(|(at, one)| (inside(&at.to_string()), one)));
+            }
+            serde_json::Value::Object(all) => {
+                waiting.extend(all.into_iter().map(|(name, one)| (inside(&name), one)));
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 /// `path` as the messages name it: `playlists[0].id`.
@@ -268,11 +299,6 @@ fn bad(place: Location, message: String) -> Diagnostic {
     ))
 }
 
-/// A boolean: false for null.
-fn or_false<'de, D: Deserializer<'de>>(field: D) -> Result<bool, D::Error> {
-    Ok(Option::deserialize(field)?.unwrap_or_default())
-}
-
 /// The music of a video: `false`, or `{"seed": "…"}`.
 fn seed<'de, D: Deserializer<'de>>(field: D) -> Result<Option<String>, D::Error> {
     let given = serde_json::Value::deserialize(field)?;
@@ -312,16 +338,44 @@ mod tests {
     }
 
     #[test]
-    fn a_field_that_is_null_or_not_there_has_its_default() {
+    fn a_field_that_is_not_there_has_its_default_and_null_is_an_error() {
         let fields = with("").unwrap();
         assert_eq!(fields.language, NarrationLanguage::PtBr);
-        assert_eq!((fields.warnings_are_errors, &fields.cloud), (false, &None));
-        let null = r#", "description": null, "warningsAreErrors": null, "cloud": null"#;
-        assert_eq!(with(null).unwrap(), fields);
+        assert_eq!((fields.warnings_are_errors(), &fields.cloud), (false, &None));
+        let problems = |text: &str| -> Vec<String> {
+            let each = |problem: Diagnostic| {
+                assert_eq!(problem.code.as_deref(), Some("bad-aula-json"));
+                assert_eq!(problem.hint.unwrap(), "write a value, or delete the field");
+                let at = problem.location.unwrap();
+                format!("{}:{} {}", at.line, at.col, problem.message)
+            };
+            read("aula.json", Some(text)).unwrap_err().into_iter().map(each).collect()
+        };
+        let null = ",\n\"description\": null,\n\"warningsAreErrors\": null,\n\"cloud\": null";
+        assert_eq!(
+            problems(&format!("{{{GOOD}{null}}}")),
+            [
+                "3:16 description: null is not a value",
+                "4:22 warningsAreErrors: null is not a value",
+                "5:10 cloud: null is not a value",
+            ]
+        );
+        let of_video = format!("{{{GOOD}}}").replace(
+            "\"chapters\"",
+            "\n\"linkId\": null, \"theme\": null, \"intro\": null, \"chapters\"",
+        );
+        assert_eq!(
+            problems(&of_video),
+            [
+                "3:11 playlists[0].videos[0].linkId: null is not a value",
+                "3:26 playlists[0].videos[0].theme: null is not a value",
+                "3:41 playlists[0].videos[0].intro: null is not a value",
+            ]
+        );
 
         let set = r#", "warningsAreErrors": true, "cloud": "https://videos.example.com/""#;
         let set = with(set).unwrap();
-        assert!(set.warnings_are_errors);
+        assert!(set.warnings_are_errors());
         assert_eq!(set.cloud.as_deref(), Some("https://videos.example.com"));
     }
 

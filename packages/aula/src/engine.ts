@@ -474,9 +474,9 @@ export interface GridOptions {
   /** The gap between cells, or `[horizontal, vertical]`. */
   buff?: number | readonly [number, number] | null | undefined;
   cellAlignment?: Point | null | undefined;
-  /** One character for each row, top to bottom: `u` up, `c` centre, `d` down. */
+  /** One letter for each row, top to bottom: `u` up, `c` centre, `d` down. */
   rowAlignments?: string | null | undefined;
-  /** One character for each column, left to right: `l` left, `c` centre, `r` right. */
+  /** One letter for each column, left to right: `l` left, `c` centre, `r` right. */
   colAlignments?: string | null | undefined;
   /** A height for each row, top to bottom; undefined fits the row. */
   rowHeights?: readonly (number | undefined | null)[] | null | undefined;

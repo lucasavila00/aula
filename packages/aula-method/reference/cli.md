@@ -76,7 +76,7 @@ A playlist:
 
 - The `id` of a playlist and the `localId` of a video have lowercase letters and digits, in words joined by one `-`. Each one is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail`, `intro` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
-- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal names (the `id` of a playlist or the `localId` of a video), or one module two times in a video, are `id-duplicate`.
+- A missing field, an unknown field or a wrong value is `bad-aula-json`. An optional field with `null` is also an error: write a value, or delete the field. Two equal names (the `id` of a playlist or the `localId` of a video), or one module two times in a video, are `id-duplicate`.
 - A path with no file, or a module of an intro, a chapter or a theme with the wrong default export, is `bad-module`. For the module of `thumbnail`, a wrong default export is [`drawing-invalid`](./api.md#a-drawing).
 
 ### What a command needs

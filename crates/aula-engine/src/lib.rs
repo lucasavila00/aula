@@ -356,6 +356,17 @@ fn nested(label: &str, anims: &[AnimationHandleBorrow<'_>]) -> Result<Vec<Anim>,
     Ok(anims)
 }
 
+/// The animation of `label`, or the error of its `fadeTransformMismatches`.
+fn matched(
+    label: &str,
+    made: Result<aula_mobject::anim::Anim, String>,
+) -> Result<AnimationHandle, Diagnostic> {
+    made.map(AnimationRes::handle).map_err(|e| {
+        let fix = "delete fadeTransformMismatches: the parts with no match then fade";
+        crate::convert::err_code(format!("{label}: {e}"), Some(fix), "bad-argument")
+    })
+}
+
 fn mismatches_of(m: Mismatches) -> aula_mobject::anim::Mismatches {
     match m {
         Mismatches::Fade => aula_mobject::anim::Mismatches::Fade,
@@ -2018,14 +2029,18 @@ impl Guest for Component {
                 ));
             }
         }
-        Ok(AnimationRes::handle(aula_mobject::anim::transform_matching(
-            &s,
-            &t,
-            &source_keys,
-            &target_keys,
-            &key_map,
-            mismatches_of(mismatches),
-        )))
+        let mismatches = mismatches_of(mismatches);
+        matched(
+            "TransformMatchingTex",
+            aula_mobject::anim::transform_matching(
+                &s,
+                &t,
+                &source_keys,
+                &target_keys,
+                &key_map,
+                mismatches,
+            ),
+        )
     }
     fn fade_in(m: MobjectHandleBorrow<'_>) -> AnimationHandle {
         AnimationRes::handle(aula_mobject::anim::fade_in(&mobject::of(&m)))
@@ -2107,13 +2122,16 @@ impl Guest for Component {
         target: MobjectHandleBorrow<'_>,
         key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
-    ) -> AnimationHandle {
-        AnimationRes::handle(aula_mobject::anim::transform_matching_shapes(
-            &mobject::of(&source),
-            &mobject::of(&target),
-            &key_map.unwrap_or_default(),
-            mismatches_of(mismatches),
-        ))
+    ) -> Result<AnimationHandle, Diagnostic> {
+        matched(
+            "TransformMatchingShapes",
+            aula_mobject::anim::transform_matching_shapes(
+                &mobject::of(&source),
+                &mobject::of(&target),
+                &key_map.unwrap_or_default(),
+                mismatches_of(mismatches),
+            ),
+        )
     }
     fn rate_at(name: RateName, t: f64, argument: Option<f64>) -> Result<f64, Diagnostic> {
         named(name)

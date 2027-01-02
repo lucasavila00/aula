@@ -1137,7 +1137,7 @@ interface engine {
   transform-matching: func(source: borrow<mobject-handle>, target: borrow<mobject-handle>, source-keys: list<string>, target-keys: list<string>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> result<animation-handle, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
   /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
-  transform-matching-shapes: func(source: borrow<mobject-handle>, target: borrow<mobject-handle>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> animation-handle;
+  transform-matching-shapes: func(source: borrow<mobject-handle>, target: borrow<mobject-handle>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> result<animation-handle, diagnostic>;
   /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
   /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
   /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,

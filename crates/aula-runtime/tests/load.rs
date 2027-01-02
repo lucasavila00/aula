@@ -108,7 +108,7 @@ fn a_module_loads_when_the_program_asks_for_it() {
 #[test]
 fn the_types_go_and_each_kind_of_file_has_its_value() {
     let index = "import { m } from \"@beff/aula\";
-import { twice } from \"./shared/twice\";
+import { twice } from \"./shared/twice.ts\";
 import type { Gone } from \"./gone.ts\";
 import logo from \"./pictures/logo.svg\";
 import font from \"./a font.ttf\";
@@ -451,7 +451,6 @@ const FILES: [(&str, &str); 38] = [
 const IMPORTS: &[(&str, &str)] = &[
     // A module of the project.
     ("import a, { x, type T } from \"./x.ts\"", "loads"),
-    ("import a from \"./x\"", "loads"),
     ("import * as a from \"./x.ts\"", "loads"),
     ("import \"./x.ts\"", "loads"),
     ("import { x } from \"./x.ts\" with {}", "loads"),
@@ -590,6 +589,10 @@ const IMPORTS: &[(&str, &str)] = &[
         "1:15 import-missing: no file \"./gone.png\" (looked for gone.png). add the file, or correct the path: it starts at the folder of this file, like \"./pictures/shot.png\"",
     ),
     (
+        "import a from \"./x\"",
+        "1:15 import-missing: no file \"./x\" (looked for x). write \"./x.ts\"",
+    ),
+    (
         "import a from \"./x.js\"",
         "1:15 import-missing: no file \"./x.js\" (looked for x.js). write \"./x.ts\"",
     ),
@@ -615,7 +618,7 @@ const IMPORTS: &[(&str, &str)] = &[
     ),
     (
         "import a from \"./empty/\"",
-        "1:15 import-missing: \"./empty/\" is a folder, and an import names a file. write the path of a file in it",
+        "1:15 import-missing: \"./empty/\" is a folder, and an import names a file. write the path of a file in it, such as \"./empty/index.ts\"",
     ),
     (
         "import a from \"x.ts\"",

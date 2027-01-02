@@ -31,7 +31,13 @@ const names = new Map<string, Color>([
 /** The hex string of a colour string: a palette name gives its colour. */
 function hexOfString(value: string): string {
   if (/^(#|0x)/i.test(value)) return value;
-  return names.get(value.toUpperCase()) ?? fault(`ManimColor: no colour is named ${JSON.stringify(value)}`);
+  return (
+    names.get(value.toUpperCase()) ??
+    fault(
+      `ManimColor: no colour is named ${JSON.stringify(value)}`,
+      'write "#RRGGBB", 0xRRGGBB, a list of 3 or 4 numbers such as [0.5, 0, 1], or the name of a colour of m such as "blue_c"',
+    )
+  );
 }
 
 function parse(value: ParsableManimColor | undefined | null, alpha: number): Rgba {

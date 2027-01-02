@@ -97,7 +97,12 @@ test("ManimColor parses as CE does and converts", async () => {
       "#0000FF",
     ]
   `);
-  expect(() => m.ManimColor("no such colour")).toThrow('no colour is named "no such colour"');
+  expect(() => m.ManimColor("violet")).toThrow(
+    expect.objectContaining({
+      message: 'ManimColor: no colour is named "violet"',
+      hint: 'write "#RRGGBB", 0xRRGGBB, a list of 3 or 4 numbers such as [0.5, 0, 1], or the name of a colour of m such as "blue_c"',
+    }),
+  );
 });
 
 test("HSV keeps hue, saturation and value", async () => {

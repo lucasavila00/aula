@@ -563,7 +563,7 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
   const cloud = "https://videos.example.com";
   const [copied, wrongId] = [LINK_ID, "my-first-video"];
   await using written = await writtenProject({
-    "aula.json": linkedJson({ missing: null, wrong: wrongId, first: copied, copy: copied }, { cloud }),
+    "aula.json": linkedJson({ missing: undefined, wrong: wrongId, first: copied, copy: copied }, { cloud }),
     "theme.ts": NO_THEME,
   });
   const given: string[] = [];
@@ -574,8 +574,8 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
     });
   expect(await check()).toMatchInlineSnapshot(`
     "aula.json
-      3:73 error[link-id-missing]: the video missing has no linkId: each video of a project of aula-cloud needs one for its link
-           fix: write in the video missing of aula.json: "linkId": "<new>"
+      3:1 error[link-id-missing]: the video missing has no linkId: each video of a project of aula-cloud needs one for its link
+          fix: write in the video missing of aula.json: "linkId": "<new>"
       4:69 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
            fix: write in the video wrong of aula.json: "linkId": "<new>"
       6:67 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
@@ -589,7 +589,7 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
   const [missing = "", wrong = "", copy = ""] = given;
   await written.write({ "aula.json": linkedJson({ missing, wrong, first: copied, copy }, { cloud }) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
-  await written.write({ "aula.json": linkedJson({ missing: null, wrong, first: copied, copy }, {}) });
+  await written.write({ "aula.json": linkedJson({ missing: undefined, wrong, first: copied, copy }, {}) });
   expect(await written.run(["check"])).toMatchObject({ code: 0 });
 });
 
