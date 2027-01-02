@@ -14,7 +14,7 @@ import type { Timer } from "./timer.ts";
 /** The visits and the actions of the web app. */
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 
-/** The network: the `fetch` of the browser. The log of a build reads the server with it. */
+/** The network: the `fetch` of the browser. With it a page asks the server for JSON, with no visit. */
 export type FetchCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */

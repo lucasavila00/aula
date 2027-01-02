@@ -171,10 +171,6 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   moreJsonEntries: (count: number) => `${countOf(count)} more`,
   showingLines: (shown: number, total: number) =>
     `Showing the first ${countOf(shown)} of ${countOf(total)} lines.`,
-  openAsPlainText: "Open as plain text",
-  largeFileHint:
-    "This file is too large for a highlighted preview. Read it in a new tab or save a copy.",
-  viewRaw: "View raw",
   showAllLines: (count: number) =>
     "Show all " + countOf(count) + " lines",
   pdfTooLarge: "PDF too large to preview",
@@ -273,9 +269,6 @@ export const ARTIFACTS_DEFAULT_LABELS = {
     `File mode changed from ${from} to ${to}.`,
   diffRenameOnly: "File renamed without changes.",
   diffEmpty: "No content changes.",
-  approximateDiff: "Approximate",
-  approximateDiffNote:
-    "This change spans too many lines to compare exactly, so it shows as removed and re-added lines.",
   diffTruncated: (shown: number, omitted?: number) =>
     omitted
       ? `Showing ${countOf(shown)} changed files. ${countOf(omitted)} more were left out.`

@@ -865,10 +865,6 @@ export const SPANISH_CATALOG: CloudCatalog = {
       binaryFile: "Este es un archivo binario",
       binaryFileHint: "Descárgalo para ver el contenido.",
       binaryNoDownload: "No se puede mostrar aquí.",
-      openAsPlainText: "Abrir como texto sin formato",
-      largeFileHint:
-        "Este archivo es demasiado grande para una vista previa con colores. Léelo en una pestaña nueva o guarda una copia.",
-      viewRaw: "Ver el archivo original",
       pdfTooLarge: "PDF demasiado grande para la vista previa",
       showAnyway: "Mostrar de todos modos",
       loadingPreview: "Cargando la vista previa…",
@@ -901,9 +897,6 @@ export const SPANISH_CATALOG: CloudCatalog = {
       loadDiffFailed: "No se pudieron cargar los cambios",
       diffRenameOnly: "Archivo renombrado sin cambios.",
       diffEmpty: "Sin cambios en el contenido.",
-      approximateDiff: "Aproximado",
-      approximateDiffNote:
-        "Este cambio tiene demasiadas líneas para compararlo con exactitud, así que aparece como líneas quitadas y agregadas.",
       collapseAllFiles: "Contraer todo",
       expandAllFiles: "Abrir todo",
     },

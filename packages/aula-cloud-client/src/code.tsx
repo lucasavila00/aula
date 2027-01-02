@@ -18,7 +18,12 @@ import { jsonAt } from "./json-answer.ts";
 import { ArtifactsProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { LabelsContext } from "./kumo/artifacts/artifacts-labels.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { ArtifactsDiffFile, ArtifactsDiffFileLines, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
+import type {
+  ArtifactsDiffFile,
+  ArtifactsDiffFileHashes,
+  ArtifactsDiffFileLines,
+  ArtifactsFile,
+} from "./kumo/artifacts/artifacts-types.ts";
 import {
   ArtifactsDiffBrowser,
   ArtifactsLayout,
@@ -29,6 +34,7 @@ import {
 import { kumoLabels } from "./kumo-labels.ts";
 import { codeLink } from "./page-texts.ts";
 import type { CloudStrings } from "./ui-catalog/index.ts";
+import { withQuery } from "./use-list-search.ts";
 
 /** A changed file as the block takes it. */
 function diffFile({ path, oldPath, status, oldMode, newMode, diff }: ChangedFile): ArtifactsDiffFile {
@@ -56,18 +62,16 @@ function diffOf({ files }: CodeChanges) {
 async function linesAt(
   capabilities: Capabilities<FetchCapability>,
   link: string,
-  { oldHash, newHash }: ArtifactsDiffFile,
+  { oldHash, newHash }: ArtifactsDiffFileHashes,
 ): Promise<ArtifactsDiffFileLines> {
-  const ids = new URLSearchParams();
-  if (oldHash != null) ids.set("old", oldHash);
-  if (newHash != null) ids.set("new", newHash);
-  const got = await jsonAt(capabilities, `${link}?${ids.toString()}`);
+  const got = await jsonAt(capabilities, withQuery(link, { old: oldHash, new: newHash }));
   if (got._tag === "Left") throw new Error(got.left);
   const lines = fileLinesParser.parse(got.right);
   return { patch: lines.patch, oldFile: { contents: lines.old }, newFile: { contents: lines.new } };
 }
 
-/** The changed files between two commits. Each file asks for its own lines when a person gets to it. */
+/** The changed files between two commits. Each file starts open, and asks for its lines when it is open and near
+ * the screen. */
 export function CodeDiff({
   capabilities,
   strings,
@@ -80,7 +84,10 @@ export function CodeDiff({
   return (
     <LabelsContext.Provider value={kumoLabels(strings)}>
       <div className="@container/artifacts flex flex-col">
-        <ArtifactsDiffBrowser {...diffOf(changes)} loadLines={(file) => linesAt(capabilities, changes.lines, file)} />
+        <ArtifactsDiffBrowser
+          {...diffOf(changes)}
+          loadLines={(hashes) => linesAt(capabilities, changes.lines, hashes)}
+        />
       </div>
     </LabelsContext.Provider>
   );
@@ -97,7 +104,6 @@ function fileOf({ tree, file }: CodeData, path: string): ArtifactsFile {
   if (tree == null) throw noRef();
   if (file == null || file.kind === "missing") throw refusal("NOT_FOUND");
   if (file.kind === "folder") throw refusal("IS_DIRECTORY");
-  if (file.kind === "tooLarge") throw Object.assign(new Error("the file is too large"), { status: 413 });
   const { size, fileSize, url } = file;
   if (file.kind === "binary") return { path, file: { contents: "" }, isBinary: true, size, fileSize, url };
   return { path, file: { contents: file.text }, isBinary: false, size, fileSize, url };

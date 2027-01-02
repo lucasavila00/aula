@@ -64,11 +64,11 @@ async fn the_code_of_a_project() {
         json!([[entry("notes.txt", "blob")], null])
     );
 
-    // A file that is binary, large or not there, a folder at the link of a file, and the other way.
+    // A large file, and a file that is binary or not there, a folder at the link of a file, and the other way.
     let data = json!({ "kind": "binary", "size": 3, "fileSize": { "amount": 1.0, "decimals": 0, "unit": "KB" }, "url": raw(&main, "docs/data.png") });
     assert_eq!(code("blob/main/docs/data.png").await["file"], data);
     for (path, kind) in [
-        ("docs/large.txt", "tooLarge"),
+        ("docs/large.txt", "text"),
         ("docs/old", "folder"),
         ("docs/none", "missing"),
         ("README.md/none", "missing"),
@@ -94,7 +94,7 @@ async fn the_code_of_a_project() {
     assert_eq!(headers[header::CONTENT_TYPE], "text/plain;charset=utf-8");
     assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
-    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], "default-src 'none'; sandbox");
+    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], "sandbox; default-src 'none'");
     assert_eq!(to_bytes(answer.into_body(), 100).await.unwrap(), "one\nthree\n");
     assert_eq!(
         bytes(&raw("main", "docs/data.png")).await.headers()[header::CONTENT_TYPE],
@@ -158,7 +158,7 @@ async fn the_code_of_a_project() {
         assert!(!calls.is_empty());
         (page, calls.iter().filter(|call| call.ends_with("/changes")).count())
     };
-    let key = |to: &str| format!("code:{main}:{to}");
+    let key = |to: &str| format!("code:/acme/projects/finance/lines:{main}:{to}");
     for page in &pages[..2] {
         let (page, made) = again(page, &format!("other,{}", key(&second))).await;
         assert!(!page["props"].as_object().unwrap().contains_key("codeChanges"), "{page}");

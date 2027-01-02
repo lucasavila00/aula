@@ -45,9 +45,12 @@ pub const OPEN: [(HeaderName, HeaderValue); 2] = [
 /// No search engine lists the answers to a stranger.
 pub const UNLISTED: (HeaderName, HeaderValue) =
     (HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex"));
-/// The headers of an answer at a path of a build. When a browser opens the file, it runs no script and has no origin.
-const GUARD: [(HeaderName, HeaderValue); 2] = [
-    (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
+/// A browser keeps the type that the answer names.
+pub const NO_SNIFF: (HeaderName, HeaderValue) =
+    (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+/// The headers of a file of a build or of a repository. When a browser opens the file, it runs no script and has no origin.
+pub const GUARD: [(HeaderName, HeaderValue); 2] = [
+    NO_SNIFF,
     (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("sandbox; default-src 'none'")),
 ];
 /// The policy of the page of a video, which the server writes. Only the app shows it in a frame.

@@ -1,18 +1,16 @@
 //! The changes of the files between two commits.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
-use std::io;
-use std::time::Duration;
+use std::{fmt, io};
 
 use aula_cloud_rules::git::{
     ChangedFile, CodeEntryKind, CommitId, FileDiff, FileLines, FileStatus, text_of,
 };
-use similar::{ChangeTag, TextDiff};
+use gix_imara_diff::{
+    Algorithm, Diff, InternedInput, Interner, Token, UnifiedDiffConfig, UnifiedDiffPrinter,
+};
 
 use crate::read::Repository;
-
-/// The longest search for the smallest diff of a file. After it, the diff is right but longer.
-const SEARCH: Duration = Duration::from_millis(50);
 
 /// The files of a commit that another commit has not, by path.
 type Files = BTreeMap<String, File>;
@@ -80,14 +78,16 @@ impl Repository {
     /// text file.
     pub fn lines(&self, old: Option<&str>, new: Option<&str>) -> io::Result<Option<FileLines>> {
         let (Some(old), Some(new)) = (self.text(old)?, self.text(new)?) else { return Ok(None) };
-        let patch = compared(&old, &new, |diff| diff.unified_diff().context_radius(3).to_string());
+        let input = InternedInput::new(&*old, &*new);
+        let (diff, hunks) = (compared(&input), Hunks(&input.interner));
+        let patch = diff.unified_diff(&hunks, UnifiedDiffConfig::default(), &input).to_string();
         Ok(Some(FileLines { patch, old, new }))
     }
 
     /// The text of the file with the object `id`: empty with no `id`. `None` when it is no text file.
     fn text(&self, id: Option<&str>) -> io::Result<Option<String>> {
         let Some(id) = id else { return Ok(Some(String::new())) };
-        Ok(self.blob(id)?.and_then(|bytes| text_of(&bytes)))
+        Ok(self.blob(id)?.and_then(|bytes| text_of(&bytes).map(str::to_owned)))
     }
 
     /// Adds the files of the folders `old` and `new` that are not the same in the two. A folder with the same id is the
@@ -141,10 +141,9 @@ impl Repository {
         let (Some(before), Some(after)) = (self.text(old)?, self.text(new)?) else {
             return Ok(FileDiff::Binary);
         };
-        let [additions, deletions] = compared(&before, &after, |diff| {
-            [ChangeTag::Insert, ChangeTag::Delete]
-                .map(|tag| diff.iter_all_changes().filter(|change| change.tag() == tag).count())
-        });
+        let diff = compared(&InternedInput::new(&*before, &*after));
+        let [additions, deletions] =
+            [diff.count_additions(), diff.count_removals()].map(|lines| lines as usize);
         let [old, new] = [old, new].map(|id| id.map(str::to_owned));
         Ok(FileDiff::Text { additions, deletions, old, new })
     }
@@ -172,12 +171,52 @@ fn pairs(old: Files, mut new: Files) -> Vec<Change> {
     changes
 }
 
-/// What `read` reads of the diff of two texts, by line.
-fn compared<T>(old: &str, new: &str, read: impl FnOnce(&TextDiff<'_, '_, str>) -> T) -> T {
-    let before: Vec<_> = old.split_inclusive('\n').collect();
-    let after: Vec<_> = new.split_inclusive('\n').collect();
-    let mut config = TextDiff::configure();
-    read(&config.timeout(SEARCH).newline_terminated(true).diff_slices(&before, &after))
+/// The diff of two texts, by line. The counts of the changed lines and the patch both come from it.
+fn compared(input: &InternedInput<&str>) -> Diff {
+    let mut diff = Diff::compute(Algorithm::Histogram, input);
+    diff.postprocess_lines(input);
+    diff
+}
+
+/// Writes the hunks of a diff as git does.
+struct Hunks<'a>(&'a Interner<&'a str>);
+
+impl Hunks<'_> {
+    fn write(&self, mut f: impl fmt::Write, sign: char, lines: &[Token]) -> fmt::Result {
+        for &line in lines {
+            let line = self.0[line];
+            write!(f, "{sign}{line}")?;
+            if !line.ends_with('\n') {
+                f.write_str("\n\\ No newline at end of file\n")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl UnifiedDiffPrinter for Hunks<'_> {
+    fn display_header(
+        &self,
+        mut f: impl fmt::Write,
+        old_start: u32,
+        new_start: u32,
+        old: u32,
+        new: u32,
+    ) -> fmt::Result {
+        // An empty side starts at the line 0.
+        let [old_start, new_start] =
+            [(old_start, old), (new_start, new)].map(|(start, lines)| start + lines.min(1));
+        writeln!(f, "@@ -{old_start},{old} +{new_start},{new} @@")
+    }
+
+    fn display_context_token(&self, f: impl fmt::Write, token: Token) -> fmt::Result {
+        self.write(f, ' ', &[token])
+    }
+
+    fn display_hunk(&self, mut f: impl fmt::Write, old: &[Token], new: &[Token]) -> fmt::Result {
+        self.write(&mut f, '-', old)?;
+        self.write(f, '+', new)
+    }
 }
 
 /// The mode of an entry, as git writes it.

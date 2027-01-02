@@ -46,9 +46,9 @@ export type { ArtifactsPreview, ArtifactsPreviewInput, ArtifactsPreviewMatch };
 // =============================================================================
 
 /** The inline source limit and the default limit for text previews. */
-export const MAX_PREVIEW_BYTES = 1_000_000;
+const MAX_PREVIEW_BYTES = 1_000_000;
 
-export function previewByteLimit(
+function previewByteLimit(
   preview: ArtifactsPreview | undefined,
 ): number {
   return (

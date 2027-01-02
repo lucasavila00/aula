@@ -6,7 +6,8 @@ import { ARTIFACTS_DEFAULT_LABELS, type ArtifactsLabels } from "./kumo/artifacts
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
 /** The texts of the features that the web app does not show: the list of the repositories, a new repository, the clone, the fork,
- * the tokens, the commits and the comparison. They stay in English. A new text of the block that is not here is a type error below. */
+ * the tokens, the commits, the comparison, and a diff that is too large or not complete. They stay in English. A new text of the
+ * block that is not here is a type error below. */
 type NotShown =
   | "actionUnavailable"
   | "searchFailed"

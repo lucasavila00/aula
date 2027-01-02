@@ -8,8 +8,8 @@ use aula_cloud_contract::{Refusal, RunLog, RunPath};
 use aula_inertia::{failure, fault};
 use axum::Json;
 use axum::extract::Request;
+use axum::http::StatusCode;
 use axum::http::request::Parts;
-use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use chrono::Utc;
 
@@ -18,6 +18,7 @@ use super::runs;
 use super::view::View;
 use crate::answer::{Failure, text};
 use crate::log::plain;
+use crate::media::NO_SNIFF;
 use crate::session::parameter;
 
 /// The lines after `?after=<next>`, or from the first one.
@@ -68,7 +69,5 @@ pub async fn only_text(
     parts: &Parts,
     answer: Result<Response, Reply>,
 ) -> Result<Response, Failure> {
-    const KEPT: [(HeaderName, HeaderValue); 1] =
-        [(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"))];
-    app.answer_of(parts, answer.map(|answer| (KEPT, answer).into_response())).await
+    app.answer_of(parts, answer.map(|answer| ([NO_SNIFF], answer).into_response())).await
 }

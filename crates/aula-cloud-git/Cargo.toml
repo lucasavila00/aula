@@ -14,7 +14,8 @@ async-compression = { version = "0.4", features = ["tokio", "gzip"] }
 axum = { version = "0.8", default-features = false }
 futures-util = { version = "0.3", default-features = false }
 gix = { version = "0.91", default-features = false, features = ["parallel", "sha1"] }
-similar.workspace = true
+# The diff of gix, without the filters and the processes that `gix/blob-diff` adds.
+gix-imara-diff = { version = "0.3", features = ["unified_diff"] }
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "process", "rt", "sync"] }
 tokio-util = { version = "0.7", features = ["io"] }

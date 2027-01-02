@@ -77,7 +77,7 @@ export function PageStory<P extends object>({
   readonly name: string;
   readonly props: P;
   readonly url?: string | null | undefined;
-  /** The network: by default, none. */
+  /** The network: by default, it has only the changed lines of a file. */
   readonly http?: typeof storyCapabilities.http | null | undefined;
   /** What a visit does: by default, nothing. */
   readonly visit?: typeof storyCapabilities.inertia.visit | null | undefined;

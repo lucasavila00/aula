@@ -179,6 +179,12 @@ export interface ArtifactsDiffFileContents {
   readonly lang?: string | undefined;
 }
 
+/** The objects of one changed file. The same two objects have the same lines. */
+export type ArtifactsDiffFileHashes = Pick<
+  ArtifactsDiffFile,
+  "oldHash" | "newHash"
+>;
+
 /** The lines of one changed file. */
 export type ArtifactsDiffFileLines = Pick<
   ArtifactsDiffFile,
@@ -193,7 +199,7 @@ export interface ArtifactsDiffFile {
   kind: ArtifactsDiffFileKind;
   additions: number;
   deletions: number;
-  /** Standard unified diff patch string. */
+  /** The hunks of a unified diff. Empty until the lines load, and when no line changed. */
   patch: string;
   /** Full decoded text of each side when available (enables context expansion and full-file highlighting). */
   oldFile?: ArtifactsDiffFileContents | undefined;
@@ -203,8 +209,6 @@ export interface ArtifactsDiffFile {
   oldMode?: string | null | undefined;
   newMode?: string | null | undefined;
   isBinary?: boolean | undefined;
-  /** True when the diff fell back to a coarse delete+insert hunk (e.g. >2,500-line changed span). */
-  approximate?: boolean | undefined;
 }
 
 export interface ArtifactsDiffStats {
@@ -271,8 +275,6 @@ export interface ArtifactsRenderDiffInput {
   newMode?: string | null | undefined;
   additions?: number | undefined;
   deletions?: number | undefined;
-  /** The patch is a coarse delete+insert span, not an exact line diff. */
-  approximate?: boolean | undefined;
   mode: ArtifactsDiffMode;
   onModeChange?: ((mode: ArtifactsDiffMode) => void) | undefined;
 }

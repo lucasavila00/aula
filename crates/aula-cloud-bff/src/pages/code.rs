@@ -12,17 +12,15 @@ use aula_diagnostic::file_size;
 use aula_inertia::Request;
 use axum::Json;
 use axum::extract;
-use axum::http::{HeaderName, HeaderValue, header};
+use axum::http::header;
 use axum::response::{IntoResponse as _, Response};
 
 use super::WebApp;
 use super::run_log::only_text;
 use super::view::{View, missing, page_head, path_of};
 use crate::answer::Failure;
+use crate::media::GUARD;
 use crate::session::parameter;
-
-/// The most bytes of a file that the page shows.
-const FILE_BYTES: usize = 4_000_000;
 
 /// What the link of a page of the code names.
 struct Place {
@@ -140,14 +138,15 @@ impl View {
         base: Option<CommitId>,
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
-        let key = code_key(base.as_ref().map(CommitId::as_str), head.as_str());
+        let path = path_of(project);
+        let key = code_key(&path, base.as_ref().map(CommitId::as_str), head.as_str());
         if request.keeps(&key) {
             return Ok(None);
         }
         let repository = project.id.repository().clone();
         let call = ChangesOf { repository, base, head: head.clone() };
         let files = self.server.git.call(call).await?;
-        Ok(Some(CodeChanges { files, lines: CHANGED_LINES.href(&path_of(project)) }))
+        Ok(Some(CodeChanges { files, lines: CHANGED_LINES.href(&path) }))
     }
 
     /// The changes of the code from the version `base`, for a draft or a version. `None` also with code mode off, and with no
@@ -207,11 +206,7 @@ async fn raw_of(view: &View, link: &CodePath) -> Result<Response, Reply> {
     let Some(Found::File(id)) = files.find(&path).await? else { return Err(none()) };
     let bytes = view.server.git.file(&project.id, &id).await?.ok_or_else(none)?;
     // A file of a repository never runs on the origin of the app.
-    const SAFE: [(HeaderName, HeaderValue); 2] = [
-        (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
-        (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; sandbox")),
-    ];
-    Ok(([(header::CONTENT_TYPE, type_of(&path, &bytes))], SAFE, bytes).into_response())
+    Ok(([(header::CONTENT_TYPE, type_of(&path, &bytes))], GUARD, bytes).into_response())
 }
 
 fn type_of(path: &str, bytes: &[u8]) -> &'static str {
@@ -271,15 +266,12 @@ impl Files<'_> {
         let bytes = self.view.server.git.file(&self.project.id, &id).await?;
         let Some(bytes) = bytes else { return Ok(CodeFile::Missing) };
         let size = bytes.len();
-        if size > FILE_BYTES {
-            return Ok(CodeFile::TooLarge);
-        }
         let ProjectPath { org, address } = path_of(self.project);
         let url =
             RAW_CODE.href(&CodePath { org, address, path: format!("{}/{path}", self.commit) });
         let file_size = file_size(size as u64);
         Ok(match text_of(&bytes) {
-            Some(text) => CodeFile::Text { text, size, file_size, url },
+            Some(text) => CodeFile::Text { text: text.to_owned(), size, file_size, url },
             None => CodeFile::Binary { size, file_size, url },
         })
     }

@@ -1468,7 +1468,7 @@ fn the_pages_read_a_repository() {
     // The lines of one file.
     let lines = |old: Option<&str>, new: Option<&str>| read().lines(old, new).unwrap();
     let expected = FileLines {
-        patch: "@@ -0,0 +1 @@\n+0\n\\ No newline at end of file\n".to_owned(),
+        patch: "@@ -0,0 +1,1 @@\n+0\n\\ No newline at end of file\n".to_owned(),
         old: String::new(),
         new: "0".to_owned(),
     };

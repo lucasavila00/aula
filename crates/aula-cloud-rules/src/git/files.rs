@@ -14,13 +14,9 @@ pub struct FolderEntry {
     pub kind: CodeEntryKind,
 }
 
-/// The text of a file, or `None` when it is binary: as git does, a zero byte in the first 8000 bytes says so, and also
-/// too many control characters.
-pub fn text_of(bytes: &[u8]) -> Option<String> {
-    let start = &bytes[..bytes.len().min(8000)];
-    let controls = start.iter().filter(|byte| matches!(byte, 1..=6 | 15..=31)).count();
-    let binary = start.contains(&0) || controls * 10 > start.len() * 3;
-    (!binary).then(|| String::from_utf8_lossy(bytes).into_owned())
+/// The text of a file, or `None` when it is binary. A text file is UTF-8 with no NUL.
+pub fn text_of(bytes: &[u8]) -> Option<&str> {
+    str::from_utf8(bytes).ok().filter(|text| !text.contains('\0'))
 }
 
 /// What an entry of a folder is: a folder, a file, a program, a symbolic link, or a commit of another repository.
@@ -74,7 +70,7 @@ pub enum FileDiff {
     Binary,
 }
 
-/// The changed lines of one text file. A page asks for them when a person gets to the file.
+/// The changed lines of one text file. A page asks for them when the file is open and near the screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileLines {
     /// The hunks of the unified diff, with no header.
