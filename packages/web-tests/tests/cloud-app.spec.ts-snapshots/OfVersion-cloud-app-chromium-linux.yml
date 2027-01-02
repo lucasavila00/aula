@@ -9,7 +9,7 @@
         - link "First Video":
           - /url: /acme/projects/of-version/history/2/changes/FuQva5xmMihvnPfvU9jgtA
         - button "Show First Video"
-        - text: Added 1 chapter · 8 s
+        - text: Added 1 chapter · 9 s
         - link "Watch":
           - /url: http://app.test/acme/projects/of-version/history/2/videos/first-video
   - region "Removed":

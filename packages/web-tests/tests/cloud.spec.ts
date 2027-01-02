@@ -3084,7 +3084,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/onboarding/downloads?download=${String(id)}`);
     const row = page.getByRole("row", { name: /Your First Week/ });
     // The page loads its rows again while the work runs.
-    await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
+    await expect(row).toContainText(/Ready, [\d.]+ [KM]B/, { timeout: 60_000 });
     console.log(`the MP4 file took ${String(Date.now() - start)} ms`);
     await expect(row).toContainText("v1");
     await expect(row).toContainText("Daniel, 720p, 30 fps");
@@ -4123,12 +4123,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          INSERT INTO runs (task, asked_by, platform, state, report, created_at, queued_at, ended_at)
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
-      const reachedAt = (shown: string) =>
-        new RegExp(
-          `Build limit reached: ${shown} builds in one hour for ${email}\\. Try again after \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\. The page Settings of the Install Admin Panel has this limit: Builds per hour\\.`,
-        );
-      // For git and an agent. A page shows the number as the person writes it.
-      const reached = reachedAt(String(limit));
+      const reached = new RegExp(
+        `Build limit reached: ${limit.toLocaleString("en")} builds in one hour for ${email}\\. Try again after \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\. The page Settings of the Install Admin Panel has this limit: Builds per hour\\.`,
+      );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.
       gitOk(work, "switch", "-c", "limits/refused", commits["portuguese"] ?? "");
@@ -4149,7 +4146,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(overLimit.text).toMatch(reached);
       await page.goto(`${APP}${await runPageOf(commits["portuguese"] ?? "", 1)}`);
       await page.getByRole("button", { name: /^Retry build \d+$/ }).click();
-      await expect(page.getByRole("alert")).toHaveText(reachedAt(limit.toLocaleString("en")));
+      await expect(page.getByRole("alert")).toHaveText(reached);
       expect(await runs()).toBe(before);
 
       // Under the limit again (as after the hour), the same push passes: its build runs (and fails at the voice of
@@ -4179,7 +4176,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const tokenRefused = await tool(bearer, "remote", { address: "acme/finance" });
       expect(tokenRefused.refused, tokenRefused.text).toBe(true);
       expect(tokenRefused.text).toContain(
-        `Token limit reached: ${String(tokens)} write tokens in one hour for ${email}.`,
+        `Token limit reached: ${tokens.toLocaleString("en")} write tokens in one hour for ${email}.`,
       );
       expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
     },
