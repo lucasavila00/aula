@@ -58,8 +58,8 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
 
   end.resolve(undefined);
   await twiceSpeed(page);
-  // After the first 4 seconds of the answer: the rest of it plays. At 2×, this takes 2.5 seconds after the sound is there.
-  await expect.poll(at, { timeout: 10_000 }).toBeGreaterThan(place + 5);
+  // After the first 4 seconds of the answer: the rest of it plays.
+  await expect.poll(at).toBeGreaterThan(place + 5);
   await expect(page.getByRole("alert")).toBeHidden();
   for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(10 * SECOND);
 });
