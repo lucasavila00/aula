@@ -374,7 +374,7 @@ their files and in what they make of them. There are no stages:
 | The check of a video | The load of the project. |
 | The speech of a sentence, by each voice | The script of its video. [It does not wait for the checks](../../docs/adr/79-speech-never-waits-for-the-checks.md). |
 | The picture of a chapter | The speech of that chapter. |
-| The saved files of a chapter | Its picture, its speech and the music. |
+| The saved files of a chapter | The pictures of all the chapters by its voice, and the music. When nobody speaks the next card, the music of a chapter goes on to the first word after it. |
 | The site, `build.json` or the MP4 file | The checks with no error, and all the chapters. |
 
 When more pieces wait than can run, the one that is first by these rules starts (`VideoNode::layer`, then `Place`):

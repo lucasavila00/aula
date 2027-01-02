@@ -108,8 +108,8 @@
 //! - `DUCK_LEAD` seconds before the first word, it goes down to the duck, and it is there at the first word;
 //! - the title has `CARD_DUCK` already, spoken or silent. When no hook comes after it, the level stays there to the card of
 //!   chapter 1;
-//! - two chapters are made apart, and their levels are the same where they meet. So each chapter takes the usual pauses for
-//!   its side of the other one: `CARD_RISE`, and the length of the card ([`ChapterPlace::silent_next`]);
+//! - two chapters are made apart, and their levels are the same where they meet. So each chapter takes, for
+//!   its side of the other one, the usual pause `CARD_RISE` or the first word of the next chapter ([`silent_card`]);
 //! - the tail of a chapter follows the card of the next one, and goes down before its first word;
 //! - at another speed, both ramps take as long in real time. At a fast speed they meet: the music rises less, and it is
 //!   low at the first word.
@@ -489,8 +489,17 @@ pub struct ChapterPlace {
     /// Whether the chapter before has a paragraph. False for the first chapter, and for one after an intro that is only the
     /// title.
     pub paragraph_before: bool,
-    /// The sample of the next chapter where its first speech starts, when nobody speaks its card. None for the last chapter.
+    /// The [`silent_card`] of the next chapter. None for the last chapter.
     pub silent_next: Option<u32>,
+}
+
+/// The sample where the first speech of a chapter of `samples` samples starts, when nobody speaks its card. Each of `cues` is
+/// the pieces of its speech, and the first one is the card. With no speech, it is the end of the chapter.
+pub fn silent_card<'a>(samples: u32, cues: impl IntoIterator<Item = &'a [Piece]>) -> Option<u32> {
+    let mut cues = cues.into_iter();
+    let card = cues.next()?;
+    let word = cues.find_map(<[Piece]>::first);
+    card.is_empty().then(|| word.map_or(samples, |piece| piece.at as u32))
 }
 
 impl BedChapter {

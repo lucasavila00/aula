@@ -184,9 +184,9 @@ struct Levels {
     swell: f64,
 }
 
-/// The music knows the usual pause before a silent card, and the first word after it.
+/// The music knows the usual pause before a silent card.
 #[test]
-fn the_times_of_a_silent_card_are_those_of_a_narration() {
+fn the_rise_before_a_silent_card_is_the_pause_of_a_narration() {
     let heading = Text { read_seconds: 1.2345, ..Text::written("A") };
     let text = || Texts { heading: heading.clone(), paragraphs: vec![Text::written("Yes.")] };
     let options = ScriptOptions { speak_headings: false, ..ScriptOptions::DEFAULT };
@@ -196,8 +196,6 @@ fn the_times_of_a_silent_card_are_those_of_a_narration() {
     let made = placed(&chapters[1], &[speech.clone(), speech], SAMPLE_RATE).unwrap();
     let paragraph = &made.cues[1];
     assert_eq!((made.end - paragraph.end) as f64 / SAMPLE_RATE, CARD_RISE);
-    assert_eq!(chapters[1][0].silent_card(SAMPLE_RATE), Some(paragraph.speech_start));
-    assert_eq!(chapters[1][1].silent_card(SAMPLE_RATE), None);
 }
 
 /// A paragraph has no file: its times and its levels come from the measures of its sentences. They must be those of its sound,

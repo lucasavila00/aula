@@ -25,6 +25,7 @@ use aula_narration::cue::{CueTime, MeasuredCue, joined};
 use aula_narration::script::{ScriptCue, SpokenSentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
+use aula_sound::music::{ChapterPlace, silent_card};
 use aula_timing::timeline::{SceneTimeline, Time, VideoChapter};
 use aula_timing::{EmbedKind, FPS};
 use cached_dag::{both, in_order};
@@ -356,6 +357,13 @@ enum Heard {
     Measured(Vec<MeasuredCue>),
 }
 
+/// A chapter with its speech and its picture.
+struct DrawnChapter {
+    heard: Heard,
+    timeline: SceneTimeline,
+    scene: Scene,
+}
+
 /// The sound of a chapter that is saved.
 pub enum SoundToSave {
     Final(FinalSound),
@@ -414,17 +422,16 @@ impl Checking {
         Ok(one.texts.iter().map(scene).collect::<Result<_, _>>()?)
     }
 
-    /// Saves a chapter of a video: its speech by the voice `voice`, its picture on the times of the speech, and its final
-    /// sound. Its place in the project is `place`. It gives the problems of the picture, so that the other chapters go on.
-    async fn chapter(
+    /// Speaks a chapter of a video by the voice `voice`, and draws it on the times of the speech. Its place in the project is
+    /// `place`. It gives the problems of the picture, so that the other chapters go on.
+    async fn drawn(
         &self,
         saving: &Saving<'_>,
         one: &OfVideo<'_>,
         voice: &ServerVoice,
         place: Place,
-    ) -> Result<Result<SavedChapter, Vec<Diagnostic>>, Failed> {
-        let OfVideo { video, own, mixed_music, .. } = one;
-        let (index, count) = (place.chapter, video.cues.len());
+    ) -> Result<Result<DrawnChapter, Vec<Diagnostic>>, Failed> {
+        let (video, index) = (one.video, place.chapter);
         let language = self.project.declared.json.language;
         let Saving { progress, texts, .. } = saving;
         let cues = &video.cues[index];
@@ -460,7 +467,19 @@ impl Checking {
         let Some((timeline, scene)) = timeline.zip(Scene::of(bytes, pictures)) else {
             return Ok(Err(diagnostics));
         };
+        Ok(Ok(DrawnChapter { heard, timeline, scene }))
+    }
 
+    /// Saves a chapter of a video, with its final sound: `at` is its place in the video, and `place` that in the project.
+    async fn chapter(
+        &self,
+        saving: &Saving<'_>,
+        one: &OfVideo<'_>,
+        DrawnChapter { heard, timeline, scene }: DrawnChapter,
+        at: ChapterPlace,
+        place: Place,
+    ) -> Result<SavedChapter, Failed> {
+        let OfVideo { video, own, mixed_music, .. } = one;
         let sound = match heard {
             Heard::Stored(voice, speech) => {
                 let music = match &video.loaded.look.music {
@@ -469,15 +488,15 @@ impl Checking {
                 };
                 let (timeline, music) = (timeline.chapter.clone(), music.map(Arc::clone));
                 let cues = Arc::clone(&video.cues);
-                let chapter = ChapterToMix { voice, speech, timeline, music, cues, index, count };
+                let chapter = ChapterToMix { voice, speech, timeline, music, cues, place: at };
                 SoundToSave::Final(run!(self.runner, place, Mix { chapter: Box::new(chapter) })?)
             }
             Heard::Measured(cues) => SoundToSave::Spoken(cues),
         };
         let chapter = ChapterToSave { timeline, scene, sound, own: Arc::clone(own) };
         let saved = run!(self.runner, place, Save { chapter: Box::new(chapter) })?;
-        progress.saved();
-        Ok(Ok(*saved))
+        saving.progress.saved();
+        Ok(*saved)
     }
 
     /// The clips of `chapter`, copied into the files `own`.
@@ -510,23 +529,45 @@ impl Checking {
         let OfVideo { video, own, titles, texts, slide_texts, markdown, music, .. } = one;
         let Written { loaded, .. } = video;
         let (look, language) = (&loaded.look, self.project.declared.json.language);
-        let chapters = (0..video.cues.len()).map(async |chapter| {
-            let place = Place { chapter, ..place };
-            saving.texts.ended(place, self.chapter(saving, one, known, place).await)
-        });
-        let (mut made, mut problems) = (Vec::new(), Vec::new());
+        let count = video.cues.len();
+        let chapters = async {
+            let drawn = in_order((0..count).map(async |chapter| {
+                let place = Place { chapter, ..place };
+                saving.texts.ended(place, self.drawn(saving, one, known, place).await)
+            }));
+            let (mut made, mut problems) = (Vec::new(), Vec::new());
+            for one in drawn.await? {
+                match one {
+                    Ok(chapter) => made.push(chapter),
+                    Err(own) => problems.push(own),
+                }
+            }
+            if !problems.is_empty() {
+                return Err(Failed::Problems(problems.concat()));
+            }
+            // The music of a chapter needs the first word of the next one.
+            let silent = |DrawnChapter { timeline, .. }: &DrawnChapter| {
+                let chapter = &timeline.chapter;
+                silent_card(chapter.samples as u32, chapter.cues.iter().map(|cue| &*cue.pieces))
+            };
+            let at = |index: usize| ChapterPlace {
+                index: index as u32,
+                count: count as u32,
+                paragraph_before: index > 0 && video.cues[index - 1].len() > 1,
+                silent_next: made.get(index + 1).and_then(silent),
+            };
+            let places: Vec<_> = (0..count).map(at).collect();
+            in_order(made.into_iter().zip(places).enumerate().map(
+                async |(chapter, (drawn, at))| {
+                    let place = Place { chapter, ..place };
+                    saving.texts.ended(place, self.chapter(saving, one, drawn, at, place).await)
+                },
+            ))
+            .await
+        };
         // The speech of the chapters does not wait for this drawing.
         let slide_texts = slide_texts.get_or_try_init(|| self.slide_texts(one, place));
-        let (slide_texts, all) = both(slide_texts, in_order(chapters)).await?;
-        for one in all {
-            match one {
-                Ok(chapter) => made.push(chapter),
-                Err(own) => problems.push(own),
-            }
-        }
-        if !problems.is_empty() {
-            return Err(Failed::Problems(problems.concat()));
-        }
+        let (slide_texts, made) = both(slide_texts, chapters).await?;
         let timed: Vec<_> = made.iter().map(|(one, ..)| one.chapter.clone()).collect();
         let timed = captioned(&timed, FPS, language);
         let of_video = timed.video.chapters.iter().zip(timed.captions);

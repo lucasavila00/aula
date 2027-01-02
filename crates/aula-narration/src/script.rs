@@ -187,12 +187,6 @@ pub struct CueSentence {
 }
 
 impl ScriptCue {
-    /// The sample where the first speech after this card starts in its chapter, when nobody speaks the card.
-    #[must_use]
-    pub fn silent_card(&self) -> Option<u32> {
-        self.line().silent_card(SAMPLE_RATE).map(|sample| sample as u32)
-    }
-
     /// Its line, for the clock of its chapter.
     fn line(&self) -> ScriptLine {
         ScriptLine {

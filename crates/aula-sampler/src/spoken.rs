@@ -15,7 +15,7 @@ use std::ops::Range;
 
 use aula_diagnostic::count;
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, BedChapter, ChapterPlace};
+use aula_sound::music::{Bed, BedChapter, ChapterPlace, silent_card};
 use aula_sound::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
@@ -44,16 +44,6 @@ pub struct Script {
     pub clips: Vec<(u32, u32)>,
     /// The first sample of each span in which the light or the focus of the camera is on, and the sample after its last one.
     pub lights: Vec<(u32, u32)>,
-}
-
-impl Script {
-    /// The sample where its first speech starts, when nobody speaks its card, the first cue. With no speech, its last sample.
-    fn silent_card(&self) -> Option<u32> {
-        let (card, others) = self.cues.split_first()?;
-        let word = others.iter().find_map(|cue| cue.pieces.first());
-        let word = word.map_or(self.samples as i64, |piece| piece.at);
-        card.pieces.is_empty().then_some(word as u32)
-    }
 }
 
 /// A sentence: the indexes of its chapter, of its cue and of itself in the cue.
@@ -259,13 +249,16 @@ impl Spoken {
     /// The chapter `index` for the music.
     fn chapter(&self, index: usize) -> BedChapter {
         let chapter = &self.chapters[index];
+        let silent = |next: &Script| {
+            silent_card(next.samples as u32, next.cues.iter().map(|cue| &*cue.pieces))
+        };
         BedChapter::new(
             chapter.samples as u32,
             ChapterPlace {
                 index: index as u32,
                 count: self.chapters.len() as u32,
                 paragraph_before: index > 0 && self.chapters[index - 1].cues.len() > 1,
-                silent_next: self.chapters.get(index + 1).and_then(Script::silent_card),
+                silent_next: self.chapters.get(index + 1).and_then(silent),
             },
             chapter.cues.iter().map(|cue| (&*cue.pieces, cue.levels)),
             chapter.clips.iter().copied(),

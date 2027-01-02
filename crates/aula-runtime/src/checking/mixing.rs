@@ -83,8 +83,7 @@ pub struct ChapterToMix {
     pub(super) music: Option<Arc<Music>>,
     /// Those of the video.
     pub(super) cues: Arc<Vec<Vec<ScriptCue>>>,
-    pub(super) index: usize,
-    pub(super) count: usize,
+    pub(super) place: ChapterPlace,
 }
 
 impl ChapterToMix {
@@ -92,34 +91,22 @@ impl ChapterToMix {
         self.timeline.samples as u32
     }
 
-    /// Its place in the video.
-    fn place(&self) -> ChapterPlace {
-        let next = self.cues.get(self.index + 1).and_then(|cues| cues.first());
-        let before = self.index.checked_sub(1).and_then(|before| self.cues.get(before));
-        ChapterPlace {
-            index: self.index as u32,
-            count: self.count as u32,
-            paragraph_before: before.is_some_and(|cues| cues.len() > 1),
-            silent_next: next.and_then(ScriptCue::silent_card),
-        }
-    }
-
     /// What the name of its file in the asset cache is made from.
     pub fn key<'a>(&'a self, build: Build<'a>) -> impl Serialize + use<'a> {
-        let Self { speech, timeline, music, .. } = self;
+        let Self { speech, timeline, music, place, .. } = self;
         let music = music.as_ref().map(|music| {
             let stems = music.stems.iter().map(|(file, _)| file.sha256);
             (&*music.track, stems.collect())
         });
-        MixKey { build, speech: *speech, timeline, music, place: self.place() }
+        MixKey { build, speech: *speech, timeline, music, place: *place }
     }
 
     /// Makes the final sound.
     pub fn mix(&self) -> Result<FinalSound, Failed> {
-        let Self { voice, timeline, music, cues, index, .. } = self;
-        let speech = voice.speech(&cues[*index])?;
+        let Self { voice, timeline, music, cues, place, .. } = self;
+        let speech = voice.speech(&cues[place.index as usize])?;
         let bed = music.as_ref().map(|music| music.bed()).transpose()?;
-        let sound = chapter_sound(bed, timeline, &speech, self.place()).map_err(no_music)?;
+        let sound = chapter_sound(bed, timeline, &speech, *place).map_err(no_music)?;
         let bytes = aula_sound::opus::encode(&sound).map_err(no_music)?;
         Ok(FinalSound { tail: sound.len() as u32 - self.samples(), bytes })
     }
