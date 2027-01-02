@@ -204,8 +204,9 @@ A command gives the error `version-mismatch` when `@beff/aula` or `@beff/aula-me
 version than `Program::version` ([ADR 15](../../docs/adr/15-one-version-of-aula.md)).
 
 It also asks npm for the latest version of aula, at most one time in 24 hours, and keeps the answer in
-`node_modules/.cache/aula/update.json` of the project. The run does not wait for npm. When the kept version is higher
-than `Program::version`, the last line on stderr says so, also after an error.
+`node_modules/.cache/aula/update.json` of the project. The run does not wait for npm, so the first command only asks. When
+the version that an earlier command kept is higher than `Program::version`, the last line on stderr says so, also after an
+error. The process that runs the command writes this line at its end: a process that is ended from outside writes none.
 
 #### The hosted files
 

@@ -136,7 +136,8 @@ pub struct VideoLength {
 /// The card of a chapter: the first row of its timeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CheckedCard {
-    /// The line of its chapter in `ChapterCheck::file`.
+    /// Its line in `ChapterCheck::file`: that of the `heading` of its chapter. For the intro, it is the line of `AulaIntro`, or of
+    /// the `title` in `aula.json` with no module.
     pub(crate) line: u32,
     /// Whether the narrator speaks it ([`ScriptCue::spoken`](aula_narration::script::ScriptCue::spoken)).
     pub(crate) spoken: bool,

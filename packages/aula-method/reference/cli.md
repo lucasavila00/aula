@@ -9,7 +9,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the intro. A command loads only the chapters that it names.
 - `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`: the `localId` of the video.
 
-When a newer aula is on npm, each command that opens a project prints one line at the end of stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
+When a newer aula is on npm, a command that opens a project prints one line at the end of stderr, also after an error: `aula <version> is out of date`. Two conditions: an earlier command got the answer of npm, and nothing outside the process of the command ended it. Refer to [Update aula](../METHOD.md#update-aula).
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `speak`, `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
@@ -170,7 +170,7 @@ The first command starts the background process. It ends 10 minutes after the la
 - Run it as `npx -y @beff/aula-cli@latest install`. It installs and updates. It saves the exact version of the three aula packages.
 - The skills are links to `node_modules/@beff/aula-method/skills/`, never copies. It replaces a link that is there. It does not touch a file or a folder at that path: that step fails.
 - A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
-- `--dry-run` prints each step that it would do, and changes nothing. It does no step, so it finds no error of a step: the exit code is 0.
+- `--dry-run` prints the steps that it would do, and changes nothing: each step has one line; the links of the skills are one step. It does no step, so it finds no error of a step: the exit code is 0.
 
 ## Project layout
 
@@ -221,7 +221,7 @@ finance/
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title and no silent card. A video with one chapter and no hook does not print the pace of the video: it is that of the chapter.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title and no silent card. The pace of the video is below `## Pace of the video`.
 - The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 75.0 s)`.
 - `Length: 4 min 52 s (intro 15.0 s)` is the length of the video, and that of its intro. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
