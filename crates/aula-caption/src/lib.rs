@@ -56,7 +56,8 @@
 //!
 //! A player of any height shows the caption at the size of a player that is `REFERENCE_HEIGHT` (1080) CSS pixels high. So
 //! small is about 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When a line is
-//! wider than 90 % of a small player, the words of the block break into more lines, with the same line break.
+//! wider than 90 % of a small player, the words of the block break into more lines: the last two
+//! break at the best place, and the lines before them are full.
 
 use aula_contract::{CaptionColors, CaptionSize};
 use aula_mobject::color::{BLACK, Color};

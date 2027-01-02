@@ -108,7 +108,7 @@ fn group(words: &[&str], spans: &[Span], starts: &[usize]) -> Vec<Range<usize>> 
             blocks.push(from..i);
             from = i;
         } else if i > from && !fit_two(&spans[from..=i]) {
-            let mark = (from..i).rev().find(|&k| spans[k].line_end.rank == Rank::Mark);
+            let mark = (from..i).rev().find(|&k| spans[k].line_end.rank == Rank::MARK);
             match mark {
                 Some(k) if k + 1 < i => {
                     blocks.push(from..k + 1);

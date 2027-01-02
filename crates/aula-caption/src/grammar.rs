@@ -55,17 +55,19 @@ impl Grammar {
     }
 }
 
-/// How good the end of a line is between two words, the best first.
+/// How good the end of a line is between two words: 1 is the best. A saved caption has this number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Rank {
+pub(crate) struct Rank(i32);
+
+impl Rank {
     /// After a comma, a semicolon, a colon, a dash, or the end of a sentence.
-    Mark = 1,
+    pub(crate) const MARK: Self = Self(1);
     /// Before a verb or its negation.
-    Verb = 2,
+    const VERB: Self = Self(2);
     /// Before a link.
-    Link = 3,
+    const LINK: Self = Self(3);
     /// Any other place.
-    Other = 4,
+    pub(crate) const OTHER: Self = Self(4);
 }
 
 /// The end of a line between two words. The smallest is the best.
@@ -97,24 +99,22 @@ impl Break {
             !starts.contains(&i) && is_capital(word) && next.is_some_and(|next| is_capital(next));
         let after = next.map(|next| grammar(language, next));
         let rank = match after {
-            _ if mark => Rank::Mark,
-            Some(next) if next.starts_verb() => Rank::Verb,
-            Some(next) if next.starts_link() => Rank::Link,
-            _ => Rank::Other,
+            _ if mark => Rank::MARK,
+            Some(next) if next.starts_verb() => Rank::VERB,
+            Some(next) if next.starts_link() => Rank::LINK,
+            _ => Rank::OTHER,
         };
         Self { held: !mark && (names || grammar(language, word).holds()), rank }
     }
 
     /// The break as the number of a saved caption: the number of its rank, below zero when the two words stay together.
     pub(crate) fn number(self) -> i32 {
-        let rank = self.rank as i32;
-        if self.held { -rank } else { rank }
+        if self.held { -self.rank.0 } else { self.rank.0 }
     }
 
     /// The break of the number `number` ([`Break::number`]).
     pub(crate) fn of_number(number: i32) -> Self {
-        let ranks = [Rank::Mark, Rank::Verb, Rank::Link, Rank::Other];
-        Self { held: number < 0, rank: ranks[number.unsigned_abs() as usize - 1] }
+        Self { held: number < 0, rank: Rank(number.abs()) }
     }
 }
 

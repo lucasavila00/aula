@@ -409,16 +409,17 @@ impl Checking {
         // Cue 0 of a chapter is its card.
         let paragraphs = |cues: &Vec<ScriptCue>| cues.iter().skip(1).map(paragraph).collect();
         let local_id = one.video.listed.local_id.clone();
-        let chapters = one.video.cues.iter().map(paragraphs).collect();
+        let chapters: Vec<Vec<_>> = one.video.cues.iter().map(paragraphs).collect();
+        let has_scene: Vec<bool> = chapters.iter().map(|own| !own.is_empty()).collect();
         let step = SlideTextsStep { local_id, chapters, seconds: TEXT_SECONDS };
         let Answer { value, bytes, .. } = run!(self.runner, place, SlideTexts { step })?;
         of_json::<()>(&value)?;
         let mut scenes = bytes.into_iter();
-        let scene = |own: &Vec<String>| {
-            let bytes = if own.is_empty() { None } else { scenes.next() };
+        let scene = |has_scene: bool| {
+            let bytes = if has_scene { scenes.next() } else { None };
             bytes.map(|bytes| one.own.scene(&Scene { bytes, pictures: vec![] })).transpose()
         };
-        Ok(one.texts.iter().map(scene).collect::<Result<_, _>>()?)
+        Ok(has_scene.into_iter().map(scene).collect::<Result<_, _>>()?)
     }
 
     /// Saves a chapter of a video: its speech by the voice `voice`, its picture on the times of the speech, and its final

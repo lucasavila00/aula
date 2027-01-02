@@ -66,8 +66,8 @@ pub fn fill_lines(spans: &[Span], limit: f64) -> Vec<Range<usize>> {
 }
 
 /// The number of words of the first line of `spans`: all of them when they fit on one line of `limit`
-/// ems, else those before the best split where both lines fit, else as many as fit. The only line-break
-/// rule of the captions, of the chapter cards and of the slides.
+/// ems, else those before the best split where both lines fit, else as many as fit. It breaks the lines
+/// of a caption block, of a chapter card and of a slide. The place where a caption block ends is another rule (`captions`).
 ///
 /// The best split is the one with the best [`Break`], then with the smallest difference of the widths of the lines, then with
 /// the shorter first line. A split before a verb or a link whose shorter line has less than half of the characters
@@ -82,11 +82,11 @@ pub fn first_line(spans: &[Span], limit: f64) -> usize {
             return None;
         }
         let Break { held, rank } = spans[i - 1].line_end;
-        // The half rule counts characters, as the line limit of the guidelines does.
+        // Characters, and not widths: narrow letters do not make a line short.
         let (a, b) = (characters(one), characters(two));
         let short = 2 * a.min(b) < a.max(b);
         let (one, two) = (width(one), width(two));
-        let rank = if short && rank != Rank::Mark { Rank::Other } else { rank };
+        let rank = if short && rank != Rank::MARK { Rank::OTHER } else { rank };
         Some((Break { held, rank }, (one - two).abs(), one, i))
     };
     let best = (1..spans.len())
@@ -98,7 +98,7 @@ pub fn first_line(spans: &[Span], limit: f64) -> usize {
 /// A shaped word: its width, and its glyphs.
 #[derive(Clone, Debug)]
 pub struct Word {
-    /// The width of the word.
+    /// What the line break needs of the word.
     pub span: Span,
     /// The outline of each glyph from its own origin, and the place of that origin from the start
     /// of the word on the baseline (y up), in units.

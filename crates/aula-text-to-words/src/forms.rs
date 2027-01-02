@@ -81,7 +81,7 @@ pub(crate) const FORMS: &[Form] = &[
     // Money and quantities
     form("money", r"(?P<sign>[{BEFORE}])?(?P<money>{MONEY}) ?(?P<a>{N})(?:[-–](?:{MONEY})?(?P<b>{N}))?(?: ?(?P<scale>{SCALE}))?(?P<per>/[{A}]+)?", ALL, money, (English, "$3.50", "three dollar fifty | three dollars and fifty cents")),
     form("money", r"(?P<sign>[{BEFORE}])?(?P<a>{N})(?:–(?P<b>{N}))? ?(?P<money>{MONEY})(?P<per>/[{A}]+)?", PT_ES, money, (Spanish, "20,50 €", "veinte euros con cincuenta céntimos")),
-    form("money", r"(?P<sign>[{BEFORE}])?(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cents")),
+    form("money", r"(?P<sign>[{BEFORE}])?(?P<n>{N})¢", ALL, cents, (English, "50¢", "fifty cent | fifty cents")),
     form("quantity", r"(?P<sign>[{BEFORE}])?(?P<a>{N})(?:[-–](?P<b>{N}))?(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "9.81 m/s²", "nine point eight one metre per second squared | nine point eight one metres per second squared")),
     form("quantity", r"(?P<sign>[{BEFORE}])?(?P<a>{N}) ?(?P<first>[%°a-zA-Z]{1,2})[-–](?P<b>{N})(?P<space> ?)(?P<unit>{UNIT})", ALL, quantity, (English, "10%–20%", "ten to twenty percent")),
     form("quantity", r"(?P<sign>[{BEFORE}])?(?P<n>[1-9][0-9]?) (?P<x>{SLASHED}) ?(?P<unit>{UNIT})", ALL, mixed_quantity, (English, "1 1/2 km", "one and a half kilometre | one and a half kilometres")),
@@ -912,9 +912,15 @@ fn money(found: &Found<'_>) -> Readings {
 fn cents(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, found.number("n")?);
     let name = if facts.language == English { "cent" } else { "centavo" };
-    let end = if number.is_one(facts.language) { "" } else { "s" };
-    let sign = facts.sign_before(found.part("sign"));
-    reading(format!("{sign}{} {name}{end}", number.words(facts, Masculine)))
+    let say = |singular| {
+        let end = if number.is_one(facts.language) || singular { "" } else { "s" };
+        let sign = facts.sign_before(found.part("sign"));
+        format!("{sign}{} {name}{end}", number.words(facts, Masculine))
+    };
+    if facts.language == English {
+        return one_or_many(|singular| Some(say(singular)));
+    }
+    reading(say(false))
 }
 
 /// A year as people say it, from the part `name`.

@@ -594,7 +594,7 @@ fn a_plain_number_has_pairs_or_is_a_quantity() {
 #[test]
 fn a_sign_is_before_each_form_of_a_price() {
     for (text, language, words) in [
-        ("≤50¢", English, "at most fifty cents"),
+        ("≤50¢", Spanish, "como máximo cincuenta centavos"),
         ("~20 €", Spanish, "cerca de veinte euros"),
         ("≤US$ 20", Portuguese, "no máximo vinte dólares"),
     ] {
@@ -628,6 +628,7 @@ fn a_measure_is_singular_or_plural() {
         ("Place point a 5 cm from point b.", "five centimetre | five centimetres"),
         ("It costs $5.", "five dollar | five dollars"),
         ("It costs ≤$5.", "at most five dollar | at most five dollars"),
+        ("It is a 50¢ stamp.", "fifty cent | fifty cents"),
         ("It costs $3.50.", "three dollar fifty | three dollars and fifty cents"),
         ("The $5 million deal.", "five million dollar | five million dollars"),
         ("Write the kg.", "kilogram | kilograms"),
