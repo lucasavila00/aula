@@ -54,6 +54,24 @@ fn the_example_of_each_row() {
     }
 }
 
+/// Each digit, the two digits as a number, and a time.
+#[test]
+fn a_number_with_a_point_and_two_digits_has_all_its_correct_readings() {
+    for (text, language, readings) in [
+        ("Es 3.14.", Spanish, "tres punto uno cuatro | tres punto catorce | tres y catorce"),
+        ("Es 3.75.", Spanish, "tres punto siete cinco | tres punto setenta y cinco"),
+        ("Es 30.14.", Spanish, "treinta punto uno cuatro | treinta punto catorce"),
+        ("É 3.14.", Portuguese, "três ponto um quatro | três ponto catorze | três e catorze"),
+        ("É 3.05.", Portuguese, "três ponto zero cinco | três e cinco"),
+        ("É 30.75.", Portuguese, "trinta ponto sete cinco | trinta ponto setenta e cinco"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), readings, "{text}");
+    }
+    assert_eq!(says("Es 30.05.", Spanish), "Es treinta punto cero cinco.");
+    assert_eq!(says("Es 3,14.", Spanish), "Es tres coma catorce.");
+    assert_eq!(says("É 3.5.", Portuguese), "É três ponto cinco.");
+}
+
 /// All the numbers to 9,999 have words, and two numbers never have the same ones.
 #[test]
 fn each_number() {
