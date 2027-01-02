@@ -76,7 +76,7 @@ function DownloadStateCell({
         <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
           <StateIcon state={state.kind === "ready" ? "passed" : "none"} size={16} />
           {state.kind === "ready"
-            ? fill(strings.downloads.ready, { size: fileSizeText(state.megabytes, strings) })
+            ? fill(strings.downloads.ready, { size: fileSizeText(state.size, strings) })
             : strings.downloads.expired}
         </span>
       )}

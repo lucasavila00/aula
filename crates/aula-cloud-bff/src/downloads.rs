@@ -11,7 +11,7 @@ use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskInput, ask};
 use aula_cloud_store::{Store, iso};
 use aula_contract::SiteVideo;
-use aula_diagnostic::megabytes;
+use aula_diagnostic::file_size;
 use chrono::{DateTime, Utc};
 use sha2::{Digest as _, Sha256};
 
@@ -233,7 +233,7 @@ impl Server {
         }
         Ok(match self.ready(download).await? {
             Some((size, until)) => DownloadState::Ready {
-                megabytes: megabytes(size.try_into()?),
+                size: file_size(size.try_into()?),
                 until: iso(until),
                 href: file_href(project, download.id),
             },
@@ -252,8 +252,7 @@ impl Server {
         let task = Task::read(&mut change, id).await?;
         let task = task.ok_or_else(|| format!("there is no download {id}"))?;
         let on = on_task(&mut *change, &task).await?;
-        let megabytes = megabytes(size.try_into()?);
-        record(&mut change, by, &Action::FileDownloaded { on, megabytes }).await?;
+        record(&mut change, by, &Action::FileDownloaded { on, size }).await?;
         change.commit().await?;
         Ok(())
     }

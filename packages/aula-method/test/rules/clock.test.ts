@@ -295,7 +295,7 @@ test.each([
       play(s, t.animate.setValue(1));
     },
   ],
-])("a line whose objects are more than 0.25 MB of the scene: %s", async (_name, cause, fix, move) => {
+])("a line whose objects are more than 250 KB of the scene: %s", async (_name, cause, fix, move) => {
   await using _run = await videoRun(await pageEngine());
   expect(await sizes(move)).toEqual([
     expect.objectContaining({
@@ -303,7 +303,7 @@ test.each([
       code: "heavy-object",
       message: expect.stringMatching(
         new RegExp(
-          `^the objects of this line take \\d\\.\\d MB of the scene after gzip, and a chapter can have 1 MB: ${cause}$`,
+          `^the objects of this line take (\\d+ KB|\\d\\.\\d MB) of the scene after gzip, and a chapter can have 1 MB: ${cause}$`,
         ),
       ),
       hint: expect.stringContaining(fix),
@@ -318,7 +318,7 @@ test("a scene of more than 1 MB after gzip is an error", async () => {
     severity: "error",
     code: "limit-scene",
     message: expect.stringMatching(
-      /^this scene takes \d\.\d MB after gzip, and the limit is 1\.0 MB\. The objects of this line take \d\.\d MB: code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
+      /^this scene takes \d\.\d MB after gzip, and the limit is 1\.0 MB\. The objects of this line take (\d+ KB|\d\.\d MB): code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
     ),
     location: { line: played },
   });

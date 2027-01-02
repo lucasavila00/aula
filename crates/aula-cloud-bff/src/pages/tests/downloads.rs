@@ -177,13 +177,13 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(ready, says);
     assert!(link.starts_with("http://app.test/acme/download/"), "{link}");
     let ready = json!({
-        "kind": "ready", "megabytes": 84.0, "until": "2255-01-03T10:00:00.000Z",
+        "kind": "ready", "size": { "amount": 84.0, "unit": "MB" }, "until": "2255-01-03T10:00:00.000Z",
         "href": format!("{DOWNLOADS}/{id}"),
     });
     assert_eq!(install.files("").await[0]["state"], ready);
     let made = install.newest_action().await;
     assert_eq!(action_of(&made), request);
-    let outcome = json!({ "kind": "made", "milliseconds": 125_000, "megabytes": 84.0 });
+    let outcome = json!({ "kind": "made", "milliseconds": 125_000, "size": { "amount": 84.0, "unit": "MB" } });
     assert_eq!((&made["outcome"], &asked["outcome"]), (&outcome, &json!(null)));
 
     // Another person downloads it.
@@ -198,6 +198,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let shown = json!([action_of(&downloaded), downloaded["person"], downloaded["platform"]]);
     let download = format!("fileDownloaded: {file}, finance");
     assert_eq!(shown, json!([download, BRUNO, "web"]));
+    assert_eq!(downloaded["fileSize"], json!({ "amount": 84.0, "unit": "MB" }));
 
     // A file after its last day.
     install.sql("UPDATE downloads SET expires_at = now() - interval '1 second'").await;

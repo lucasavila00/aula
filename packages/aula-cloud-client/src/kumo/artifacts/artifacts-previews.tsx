@@ -63,13 +63,13 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
   const labels = useLabels();
   const size =
     file.size && file.size > MAX_PDF_BYTES
-      ? labels.fileSize(file.megabytes)
+      ? labels.fileSize(file.fileSize)
       : undefined;
   return (
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={file.path} className="size-8" />}
       title={labels.pdfTooLarge}
-      description={labels.pdfLimit(labels.fileSize(MAX_PDF_MB), size)}
+      description={labels.pdfLimit(labels.fileSize({ amount: MAX_PDF_MB, unit: "MB" }), size)}
       contents={
         <LinkButton
           size="sm"
@@ -85,7 +85,7 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
 }
 
 function TooLargeToPreview({
-  file: { path, megabytes },
+  file: { path, fileSize },
   onShowAnyway,
 }: {
   file: ArtifactsFile;
@@ -95,7 +95,7 @@ function TooLargeToPreview({
   return (
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={path} className="size-8" />}
-      title={labels.tooLargeToPreview(labels.fileSize(megabytes))}
+      title={labels.tooLargeToPreview(labels.fileSize(fileSize))}
       contents={
         <Button size="sm" onClick={onShowAnyway}>
           {labels.showAnyway}

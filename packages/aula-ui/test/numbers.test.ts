@@ -19,13 +19,19 @@ test("each kind of number has one form, with the separators of the language", ()
     "1 h 2 min 3 s",
   ]);
 
-  const sizes = [0.1, 5, 9.9, 10, 1240];
-  expect(sizes.map((megabytes) => fileSizeText(megabytes, en))).toEqual([
-    "0.1 MB",
-    "5.0 MB",
-    "9.9 MB",
-    "10 MB",
-    "1,240 MB",
-  ]);
-  expect([countText(12_345, pt), fileSizeText(0.4, pt)]).toEqual(["12.345", "0,4 MB"]);
+  const sizes = [
+    [0, "KB", "0 KB"],
+    [1, "KB", "1 KB"],
+    [2, "KB", "2 KB"],
+    [999, "KB", "999 KB"],
+    [1, "MB", "1.0 MB"],
+    [1.2, "MB", "1.2 MB"],
+    [9.9, "MB", "9.9 MB"],
+    [10, "MB", "10 MB"],
+    [11, "MB", "11 MB"],
+    [84, "MB", "84 MB"],
+    [1240, "MB", "1,240 MB"],
+  ] as const;
+  for (const [amount, unit, text] of sizes) expect(fileSizeText({ amount, unit }, en)).toBe(text);
+  expect([countText(12_345, pt), fileSizeText({ amount: 1.2, unit: "MB" }, pt)]).toEqual(["12.345", "1,2 MB"]);
 });

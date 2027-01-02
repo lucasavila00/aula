@@ -99,8 +99,8 @@ pub enum Action {
         /// The download.
         #[serde(flatten)]
         on: OnTask,
-        /// The size of the file in MB, rounded for a person.
-        megabytes: f64,
+        /// The bytes of the file.
+        size: i64,
     },
     /// A new issue on a video.
     IssueCreated(OnVideo),

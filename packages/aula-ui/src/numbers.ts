@@ -22,6 +22,11 @@ export function durationText(milliseconds: number, strings: Language): string {
   return whole < 3600 ? minutes : `${countText(Math.floor(whole / 3600), strings)} h ${minutes}`;
 }
 
-/** The size of a file: `0.4 MB` or `84 MB`. `megabytes` is the number that the server gives. */
-export const fileSizeText = (megabytes: number, { language }: Language): string =>
-  `${megabytes.toLocaleString(language, { minimumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
+/** The size of a file: `2 KB`, `1.2 MB` or `84 MB`. The server gives the amount, which is rounded, and the unit. */
+export const fileSizeText = (
+  { amount, unit }: { readonly amount: number; readonly unit: "KB" | "MB" },
+  { language }: Language,
+): string => {
+  const digits = unit === "MB" && amount < 10 ? 1 : 0;
+  return `${amount.toLocaleString(language, { minimumFractionDigits: digits })} ${unit}`;
+};

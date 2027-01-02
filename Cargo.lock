@@ -427,6 +427,7 @@ name = "aula-diagnostic"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "ts-rs",
 ]
 
 [[package]]

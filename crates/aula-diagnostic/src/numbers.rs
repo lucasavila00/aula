@@ -6,6 +6,11 @@
 //! binary: 1 GB is 1024³ bytes, as in the limit of a container and in the setting `limits.maxMemoryGigabytes`. So a limit of memory has
 //! the number that the person wrote.
 
+use std::fmt::{self, Display, Formatter};
+
+use serde::Serialize;
+use ts_rs::TS;
+
 /// The whole number `number`, with a comma between the groups of three digits: `1,000`.
 #[must_use]
 pub fn count(number: impl ToString) -> String {
@@ -50,22 +55,48 @@ pub fn position_text(seconds: f64) -> String {
     format!("{seconds:.1} s")
 }
 
-/// The number of MB of a file of `bytes` bytes, for [`file_size`] and for the web pages. It has one decimal below 10. It is always
-/// rounded up, so a file over a limit never has the number of the limit.
-#[must_use]
-pub fn megabytes(bytes: u64) -> f64 {
-    let tenths = bytes.div_ceil(100_000);
-    if tenths < 100 { tenths as f64 / 10.0 } else { bytes.div_ceil(1_000_000) as f64 }
+/// The unit of the size of a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+pub enum FileSizeUnit {
+    /// 1,000 bytes.
+    #[serde(rename = "KB")]
+    Kilobytes,
+    /// 1,000,000 bytes.
+    #[serde(rename = "MB")]
+    Megabytes,
 }
 
-/// The size of a file: `0.4 MB`, `9.9 MB` or `84 MB`.
+/// The size of a file, rounded for a person: `2 KB`, `1.2 MB` or `84 MB`. It makes the text with `Display`. The web pages get its
+/// fields, and write them in the language.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct FileSize {
+    /// How many of the unit. It has one decimal below 10 MB, and is whole in the other sizes.
+    pub amount: f64,
+    /// The unit of `amount`.
+    pub unit: FileSizeUnit,
+}
+
+/// The size of a file of `bytes` bytes. It is always rounded up, so a file over a limit never has the number of the limit.
 #[must_use]
-pub fn file_size(bytes: u64) -> String {
-    let megabytes = megabytes(bytes);
-    if megabytes < 10.0 {
-        return format!("{megabytes:.1} MB");
+pub fn file_size(bytes: u64) -> FileSize {
+    // One byte more is `1.0 MB`, not `1,000 KB`.
+    if bytes <= 999_000 {
+        return FileSize { amount: bytes.div_ceil(1000) as f64, unit: FileSizeUnit::Kilobytes };
     }
-    format!("{} MB", count(megabytes as u64))
+    let tenths = bytes.div_ceil(100_000);
+    let amount = if tenths < 100 { tenths as f64 / 10.0 } else { bytes.div_ceil(1_000_000) as f64 };
+    FileSize { amount, unit: FileSizeUnit::Megabytes }
+}
+
+impl Display for FileSize {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        let Self { amount, unit } = *self;
+        match unit {
+            FileSizeUnit::Kilobytes => write!(text, "{} KB", count(amount as u64)),
+            FileSizeUnit::Megabytes if amount < 10.0 => write!(text, "{amount:.1} MB"),
+            FileSizeUnit::Megabytes => write!(text, "{} MB", count(amount as u64)),
+        }
+    }
 }
 
 /// What an amount of memory is. It decides how [`memory`] rounds it, so an error never says "needs 4.0 GB, has 4.0 GB".
@@ -110,14 +141,23 @@ mod tests {
         assert_eq!(of_pages, ["0 s", "45 s", "1 min 0 s", "1 min 4 s", "1 h 2 min 3 s"]);
         assert_eq!(position_text(64.46), "64.5 s");
 
-        let sizes = [0, 1, 400_000, 9_900_000, 9_900_001, 10_000_000, 10_000_001, 84_000_000];
-        assert_eq!(
-            sizes.map(file_size),
-            ["0.0 MB", "0.1 MB", "0.4 MB", "9.9 MB", "10 MB", "10 MB", "11 MB", "84 MB"]
-        );
-
-        let of_pages = [100_000, 5_000_000, 9_900_000, 10_000_000, 1_240_000_000];
-        assert_eq!(of_pages.map(file_size), ["0.1 MB", "5.0 MB", "9.9 MB", "10 MB", "1,240 MB"]);
+        let sizes = [
+            (0, "0 KB"),
+            (1, "1 KB"),
+            (1200, "2 KB"),
+            (999_000, "999 KB"),
+            (999_001, "1.0 MB"),
+            (1_200_000, "1.2 MB"),
+            (9_900_000, "9.9 MB"),
+            (9_900_001, "10 MB"),
+            (10_000_000, "10 MB"),
+            (10_000_001, "11 MB"),
+            (84_000_000, "84 MB"),
+            (1_240_000_000, "1,240 MB"),
+        ];
+        for (bytes, text) in sizes {
+            assert_eq!(file_size(bytes).to_string(), text);
+        }
 
         for (bytes, has, needs) in
             [(4 << 30, "4.0 GB", "4.0 GB"), ((4 << 30) + 1, "4.0 GB", "4.1 GB")]

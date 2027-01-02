@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { FileSize } from "../../generated/contract.ts";
 
 /**
  * Structural types for the fields the Artifacts block reads. Loaders can return
@@ -116,8 +117,8 @@ export interface ArtifactsFile {
   isBinary?: boolean;
   /** File size in bytes. Supply this and lineCount to avoid measuring large files. */
   size?: number;
-  /** The size for a person, in MB. */
-  megabytes: number;
+  /** The same size for a person, rounded. */
+  fileSize: FileSize;
   lineCount?: number;
   /**
    * Where the raw bytes can be fetched, for image previews and Download.

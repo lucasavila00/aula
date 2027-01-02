@@ -8,7 +8,7 @@ use aula_cloud_contract::{
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, FolderEntry, text_of};
 use aula_cloud_rules::s2s::{ChangesOf, Paths, Tree};
 use aula_cloud_store::projects::Project;
-use aula_diagnostic::megabytes;
+use aula_diagnostic::file_size;
 use aula_inertia::Request;
 use axum::extract;
 use axum::http::{HeaderName, HeaderValue, header};
@@ -253,10 +253,10 @@ impl Files<'_> {
         let ProjectPath { org, address } = path_of(self.project);
         let url =
             RAW_CODE.href(&CodePath { org, address, path: format!("{}/{path}", self.commit) });
-        let megabytes = megabytes(size as u64);
+        let file_size = file_size(size as u64);
         Ok(match text_of(&bytes) {
-            Some(text) => CodeFile::Text { text, size, megabytes, url },
-            None => CodeFile::Binary { size, megabytes, url },
+            Some(text) => CodeFile::Text { text, size, file_size, url },
+            None => CodeFile::Binary { size, file_size, url },
         })
     }
 }

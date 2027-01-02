@@ -7,7 +7,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::TaskId;
-use aula_diagnostic::megabytes;
+use aula_diagnostic::file_size;
 use sqlx::Result;
 use sqlx::types::Json;
 
@@ -184,6 +184,10 @@ impl Server {
                 person: row.email,
                 platform: platform(&row.platform),
                 outcome: self.outcome_of(&action, code_mode).await?,
+                file_size: match action {
+                    Action::FileDownloaded { size, .. } => Some(file_size(size.try_into()?)),
+                    _ => None,
+                },
                 action,
                 href,
                 times: usize::try_from(row.times)?,
@@ -210,7 +214,7 @@ impl Server {
             (Some(why), ..) => Some(DownloadOutcome::NotMade { why: code_mode.then_some(why) }),
             (None, Some((size, _)), Some((start, end))) => {
                 let milliseconds = (end - start).num_milliseconds();
-                Some(DownloadOutcome::Made { milliseconds, megabytes: megabytes(size.try_into()?) })
+                Some(DownloadOutcome::Made { milliseconds, size: file_size(size.try_into()?) })
             }
             _ => None,
         })

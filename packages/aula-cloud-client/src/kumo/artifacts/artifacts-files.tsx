@@ -507,7 +507,7 @@ export function FileDetails({ file }: { file: ArtifactsFile }) {
   return (
     <>
       {count !== undefined && `${labels.lines(count)} · `}
-      {labels.fileSize(file.megabytes)}
+      {labels.fileSize(file.fileSize)}
     </>
   );
 }
@@ -521,7 +521,7 @@ function LargeTextFile({ file }: { file: ArtifactsFile }) {
       className="gap-5 px-4 py-12 text-center @min-[640px]/artifacts:py-20"
       icon={<ArtifactsFileIcon path={file.path} className="size-9" />}
       title={labels.openAsPlainText}
-      description={`${labels.fileSize(file.megabytes)} · ${labels.lines(count ?? 0)}`}
+      description={`${labels.fileSize(file.fileSize)} · ${labels.lines(count ?? 0)}`}
       contents={
         <>
           <p className="m-0 -mt-2 max-w-72 text-sm text-kumo-subtle">

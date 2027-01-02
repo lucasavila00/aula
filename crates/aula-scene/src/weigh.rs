@@ -52,7 +52,7 @@ pub struct LineWeight {
     pub place: Location,
     /// Their bytes after gzip.
     pub bytes: usize,
-    /// These bytes for a person: `0.4 MB`.
+    /// These bytes for a person: `400 KB`.
     pub size: String,
     /// What takes the most of these bytes.
     pub cause: String,
@@ -134,7 +134,7 @@ impl Line {
             (cause, ONE_GROUP)
         };
         let bytes = again + once + moves;
-        LineWeight { place, bytes, size: file_size(bytes as u64), cause, fix }
+        LineWeight { place, bytes, size: file_size(bytes as u64).to_string(), cause, fix }
     }
 }
 

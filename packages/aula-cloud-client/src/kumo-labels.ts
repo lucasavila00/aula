@@ -153,7 +153,7 @@ export const kumoLabels = (strings: CloudStrings): ArtifactsLabels => {
     showAllLines: (total) => fill(of.showAllLines, { count: number(total) }),
     pdfLimit: (limit, size) => (size == null ? fill(of.pdfOver, { limit }) : fill(of.pdfSize, { limit, size })),
     count: number,
-    fileSize: (megabytes) => fileSizeText(megabytes, strings),
+    fileSize: (size) => fileSizeText(size, strings),
     tooLargeToPreview: (size) => fill(of.tooLargeToPreview, { size }),
     readmeFailed: (name) => fill(of.readmeFailed, { name }),
     revealInTree: (name) => fill(of.revealInTree, { name }),

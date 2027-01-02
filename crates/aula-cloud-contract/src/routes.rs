@@ -12,7 +12,7 @@ use aula_cloud_rules::Right;
 use crate::*;
 use aula_inertia::{RouteKind, UNLIMITED};
 
-const KIB: usize = 1 << 10;
+const KB: usize = 1000;
 const MB: usize = 1_000_000;
 
 aula_inertia::routes! {
@@ -28,7 +28,7 @@ aula_inertia::routes! {
         get | options "/.well-known/oauth-protected-resource/mcp" => OAUTH_RESOURCE();
         get | post "/authorize" => AUTHORIZE(), max_body: MB;
         // The refusal of a wrong method is an error of OAuth.
-        any "/register" => REGISTER(), max_body: 16 * KIB;
+        any "/register" => REGISTER(), max_body: 16 * KB;
     }
 
     // The files of the web app, of the CDN of aula and of the player.
@@ -193,7 +193,7 @@ aula_inertia::routes! {
         // The speech server of a narration URL (docs/contracts/speech-server.md).
         get "/{org}/speech/{token}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
         post "/{org}/speech/{token}/speech"
-            => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KIB;
+            => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KB;
         // The MP4 file of a video, with the link that the tool `export` gives.
         get "/{org}/download/{token}" => DOWNLOAD_LINK(path: DownloadLinkPath), needs: Credential::DownloadToken;
         get "/{org}/embed/{linkId}" => EMBED(path: WatchPath), needs: Credential::LinkId;

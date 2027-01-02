@@ -43,7 +43,7 @@ const outcomeText = (strings: CloudStrings, outcome: DownloadOutcome): Said["out
   if (outcome.kind === "made") {
     return {
       text: made,
-      parts: { time: durationText(outcome.milliseconds, strings), size: fileSizeText(outcome.megabytes, strings) },
+      parts: { time: durationText(outcome.milliseconds, strings), size: fileSizeText(outcome.size, strings) },
     };
   }
   if (outcome.why == null) return { text: notMade, parts: {} };
@@ -53,7 +53,7 @@ const outcomeText = (strings: CloudStrings, outcome: DownloadOutcome): Said["out
 /** What the person or their agent did. */
 export function saidOf(
   strings: CloudStrings,
-  { action, outcome }: Pick<ActivityRow, "action" | "outcome">,
+  { action, outcome, fileSize }: Pick<ActivityRow, "action" | "outcome" | "fileSize">,
   codeMode: boolean,
 ): Said {
   const { did, visibility, run } = strings.activity;
@@ -98,7 +98,8 @@ export function saidOf(
     }
     case "fileDownloaded": {
       const parts = { task: taskText(strings, action.task, action.makes, false), project: action.projectName };
-      return said(text, { ...parts, size: fileSizeText(action.megabytes, strings) }, "task");
+      const size = fileSize == null ? "" : fileSizeText(fileSize, strings);
+      return said(text, { ...parts, size }, "task");
     }
     case "runStopped":
     case "runMovedToTop":
