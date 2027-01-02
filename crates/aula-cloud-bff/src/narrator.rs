@@ -13,7 +13,7 @@ use axum::response::Response;
 
 use crate::answer::{Down, Failure, text};
 use crate::grants::{Speaker, speaker};
-use crate::limits::{count_sentence, no_speech};
+use crate::limits::{Counted, count_one, no_speech};
 use crate::pages::WebApp;
 use crate::roles::Member;
 use crate::server::Server;
@@ -109,7 +109,7 @@ pub async fn speech(
     {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
-    if let Some(why) = count_sentence(server, &settings, &person).await? {
+    if let Some(why) = count_one(server, &settings, &person, Counted::Sentence).await? {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
     let (org, person) = (org.id.key().to_owned(), person.id.key().to_owned());

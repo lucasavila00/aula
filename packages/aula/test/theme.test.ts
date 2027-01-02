@@ -282,7 +282,7 @@ test("a rule setting checks its severity, options and option types at the comple
   const projectTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
   const atRoot = (theme: m.ThemePart) => lazyVideo({ themes: [projectTheme], theme });
   expect(() => atRoot({ rules: { "slow-move": ["warn", { speed: 4 }] } })).toThrow(
-    'the rule "slow-move" has no option "speed"; its options are "factor"',
+    'the rule "slow-move" has no field speed',
   );
   expect(() => atRoot({ rules: { "slow-move": ["warn", { factor: "4" }] } })).toThrow(
     'the rule "slow-move": the option "factor" must be a number; it is "4"',
@@ -305,7 +305,7 @@ test("a rule setting checks its severity, options and option types at the comple
   expect(rule({ severty: "error" })).toThrow('m.mergeTheme: theme.rules["slow-move"] has no field severty');
   expect(rule({ languages: { "pt-br": {} } })).toThrow('theme.rules["slow-move"].languages has no field pt-br');
   expect(rule({ languages: { es: { speed: 4 } } })).toThrow(
-    'theme.rules["slow-move"].languages["es"]: the rule "slow-move" has no option "speed"; its options are "factor"',
+    'theme.rules["slow-move"].languages["es"]: the rule "slow-move" has no field speed',
   );
   expect(rule({ languages: { es: { factor: "4" } } })).toThrow('the option "factor" must be a number; it is "4"');
   expect(rule({ languages: { es: 4 } })).toThrow('the rule "slow-move": its options must be an object');
@@ -313,6 +313,6 @@ test("a rule setting checks its severity, options and option types at the comple
   const noOptions: Rule = { summary: "A rule reports a finding.", options: {}, create: () => ({}) };
   const rootNo = { rules: { "layout-brief": noOptions } };
   expect(() => lazyVideo({ themes: [rootNo], theme: { rules: { "layout-brief": ["warn", { gap: 1 }] } } })).toThrow(
-    'the rule "layout-brief" has no option "gap"; it has no options',
+    'the rule "layout-brief" has no field gap',
   );
 });

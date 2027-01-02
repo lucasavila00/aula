@@ -132,7 +132,7 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 | Limit | Value |
 | --- | --- |
-| The memory of the process | 4 GB, or `limits.maxMemoryGigabytes` of the settings file in `HOME` |
+| The memory of the process | [`limits.maxMemoryGigabytes`](../../packages/aula-method/reference/cli.md#the-settings-of-the-computer) of the settings file in `HOME` |
 | The time of the command | 60 minutes |
 
 The program ends a run that goes over a limit, with an exit code that is not `0`. aula-cloud also gives a whole build 60 minutes.

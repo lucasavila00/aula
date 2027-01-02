@@ -235,7 +235,7 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
     problems
 }
 
-/// What is wrong with a `null` in a file that a person writes.
+/// What is wrong with a `null` in a JSON file that a person writes.
 pub(crate) const NULL: &str = "null is not a value";
 
 /// The path of each `null` in the value `all` of a file that a person writes.

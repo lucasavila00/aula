@@ -33,7 +33,7 @@
 //!
 //! Only a daemon for one command takes `CommandRun::sandbox`: its memory is the memory of that command.
 //!
-//! `CommandRun::max_memory` is the setting `limits.maxMemoryGigabytes`, or 4 GB. The daemon shares it between the work of all its
+//! `CommandRun::max_memory` is the setting `limits.maxMemoryGigabytes`, or its default. The daemon shares it between the work of all its
 //! commands. When the computer or its container has less memory, that number counts. It gets the number at its start and keeps it: a command with another number ends this daemon and starts a new
 //! one. Only `watch` ends a process that goes over the number.
 //!

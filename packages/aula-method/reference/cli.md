@@ -131,7 +131,7 @@ It is for a project that you do not trust. The code gets this:
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
+| Memory | [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 60 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
@@ -363,7 +363,7 @@ Open the picture with your image tool.
 
 ## export
 
-- [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
+- For a video on aula-cloud, the text of the MCP tool `export` says when to use this command, and when that tool makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed. With `--speech-server`, the last line can be [the cost of the new sentences](#a-voice-that-is-not-of-aula).
@@ -376,7 +376,7 @@ Open the picture with your image tool.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
 - `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
-A 4K export (`--resolution 2160`) needs more memory than aula uses when no file sets it. With too little, it stops at once with the error `not-enough-memory`, which gives the memory that it needs: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
+A 4K export (`--resolution 2160`) needs more memory than the default of [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). With too little, it stops at once with the error `not-enough-memory`, which gives the memory that it needs: aula could make only one or two chapters at a time, and the export would be very slow, or fail. To export in 4K, do one of these:
 
 - On your computer, set `limits.maxMemoryGigabytes` in `~/.config/aula/config.jsonc` to the number that the error gives.
 - Use `--resolution 1440`.

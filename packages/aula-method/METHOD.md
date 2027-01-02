@@ -191,28 +191,7 @@ The person watches the video, and approves it or asks for changes. A change goes
 
 Make a file only when the person asks for one. An MP4 file plays in browsers, chat apps and video players.
 
-For a video that is not on aula-cloud, run `aula export <file.mp4>`. A video on aula-cloud has two ways:
-
-| | On your computer: `aula export <file.mp4>` | On aula-cloud: the MCP tool `export` |
-| --- | --- | --- |
-| Size | Up to 4K (`--resolution 2160`) | Up to 1080p, 60 fps |
-| Needs | `ffmpeg` and the source of the project (the MCP tool `remote`). 4K needs more memory | Nothing |
-| Voices | Each voice of the video. A voice of the server needs `--speech-server <url>` | Each voice of the video |
-| Captions in an SRT file | Yes (`--captions srt`) | No |
-
-Choose in this order:
-
-1. Look at your computer: its memory, and if `ffmpeg` is there.
-2. With `ffmpeg`: run `aula export` on your computer. When it needs more memory, its error `not-enough-memory` gives how much, and the setting.
-3. When your computer has less memory than that, or no `ffmpeg`: use aula-cloud.
-4. For 4K, 1440p or an SRT file, only your computer can do it. When it cannot, say why, and ask before you make a different file.
-5. Say which of the two you used, and give the file or its link.
-
-aula-cloud makes the file after the tool `export` answers: call the MCP tool `download` until it gives the link.
-
-The link of a file of aula-cloud needs no sign-in and works for 15 minutes: call the MCP tool `download` for a new one. The file is also on the page **Downloads** of the project, until the time that the answer gives.
-
-The `<url>` for a voice of the server is a narration URL of aula-cloud: make it with the MCP tool `make_narration_url`. It works for one hour.
+For a video that is not on aula-cloud, run `aula export <file.mp4>`. It needs `ffmpeg`. For a video on aula-cloud, follow the text of the MCP tool `export`: it says where to make the file.
 
 Do not make a smaller file, or a file with a different voice, in place of the one that the person wants. Ask first. [export](reference/cli.md#export) has the options.
 

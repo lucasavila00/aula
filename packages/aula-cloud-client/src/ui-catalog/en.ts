@@ -170,21 +170,6 @@ export const ENGLISH_CATALOG = {
       other:
         "Build limit reached: {most} builds in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
     },
-    toolCallLimit: {
-      one: "Tool call limit reached: {most} MCP tool call in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-      other:
-        "Tool call limit reached: {most} MCP tool calls in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-    },
-    sentenceLimit: {
-      one: "Sentence limit reached: {most} sentence in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-      other:
-        "Sentence limit reached: {most} sentences in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-    },
-    tokenLimit: {
-      one: "Token limit reached: {most} write token in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-      other:
-        "Token limit reached: {most} write tokens in one hour for {email}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
-    },
     speechLimit:
       "Speech limit reached: {most} in {period}. {email} used {used}. Try again after {again}. The page Settings of the Install Admin Panel has this limit: {setting}.",
     periods: { hour: "one hour", day: "one day", week: "one week" },

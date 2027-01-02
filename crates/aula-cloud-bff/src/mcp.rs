@@ -43,6 +43,7 @@ use crate::comments::{CommentOn, Write};
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, SPEECH, download_url, narration_url};
 use crate::issues::{Named, NewIssue, Sentence, WrittenText, paragraph, voice_of};
+use crate::limits::Counted;
 use crate::log::plain;
 use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::root;
@@ -438,10 +439,11 @@ impl ServerHandler for Tools {
         };
         let text = |text: String| vec![ContentBlock::text(text)];
         let settings = self.server.store.settings.now();
-        if let Some(why) =
-            limits::count_call(&self.server, &settings, person).await.map_err(failed)?
+        if let Some(why) = limits::count_one(&self.server, &settings, person, Counted::ToolCall)
+            .await
+            .map_err(failed)?
         {
-            return Ok(CallToolResult::error(text(why.to_string())).into());
+            return Ok(CallToolResult::error(text(why)).into());
         }
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
@@ -1276,9 +1278,10 @@ impl Tools {
             return Ok(Err(exists()));
         }
         // A refused address uses no token, and a call over the limit makes no project.
-        if let Some(why) = limits::count_token(server, &server.store.settings.now(), person).await?
+        if let Some(why) =
+            limits::count_one(server, &server.store.settings.now(), person, Counted::Token).await?
         {
-            return Ok(Err(why.to_string()));
+            return Ok(Err(why));
         }
         if owner.is_none() {
             let maker = match member.allow(Right::MakeProject) {

@@ -399,16 +399,9 @@ function optionsOf(where: string, given: unknown): Readonly<Record<string, unkno
  * (its default values): they are an object, each key exists, and each value has the type of its default. */
 function checkOptions(at: string, id: string, rule: Rule, given: unknown): Readonly<Record<string, unknown>> {
   const where = `${at}: the rule ${JSON.stringify(id)}`;
-  const allowed = Object.keys(rule.options);
   const options = optionsOf(where, given);
+  checkKeys(where, options, rule.options);
   for (const [key, value] of Object.entries(options)) {
-    if (!Object.hasOwn(rule.options, key)) {
-      fault(
-        allowed.length === 0
-          ? `${where} has no option ${JSON.stringify(key)}; it has no options`
-          : `${where} has no option ${JSON.stringify(key)}; its options are ${allowed.map((k) => JSON.stringify(k)).join(", ")}`,
-      );
-    }
     const expected = Reflect.get(rule.options, key);
     if (typeof value !== typeof expected || (typeof value === "number" && !Number.isFinite(value))) {
       fault(`${where}: the option ${JSON.stringify(key)} must be a ${typeof expected}; it is ${JSON.stringify(value)}`);
@@ -496,7 +489,7 @@ const rules: FieldCheck = (at, value) => {
   }
 };
 
-/** `value` without the keys that are `null` or `undefined`, at each depth. A value with no such key is the same value. */
+/** `value` without the keys that are `null` or `undefined`, at each depth. A `null` in a list stays. A value with no such key is the same value. */
 function withoutMissing(value: unknown): unknown {
   if (Array.isArray(value)) {
     const items = value.map(withoutMissing);
@@ -516,7 +509,7 @@ function withoutMissing(value: unknown): unknown {
 }
 
 /** `part` (from JavaScript with no types) as a part of a theme, without its missing keys: a theme reads `null` and
- * `undefined` as a key that is not there, at each depth, and only here. Throws at the call `call` for a group or a field
+ * `undefined` as a key that is not there, at each depth. Throws at the call `call` for a group or a field
  * that a theme does not have, or a value that is not a value of its field. The messages name the part `theme`, after `at`. */
 function readThemePart(at: string, part: unknown, call: Error): ThemePart {
   const read = withoutMissing(part) ?? {};

@@ -76,19 +76,33 @@ test("the tags take only a template", async () => {
   expect(() => show("a note", () => {})).toThrow("show: write the text as it is");
 });
 
-test("a control character in the text is an error at the item", async () => {
+test("a backslash in the source escapes only a backtick, a backslash and $", async () => {
   await using _run = await videoRun(await pageEngine());
   const sayLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toBe(
-    `timeline.test.ts:${String(sayLine)}: say: the text has the control character "\\n"`,
+    `timeline.test.ts:${String(sayLine)}: say: the text has the escape \\ntwo`,
   );
-  // `\t` and `\b` of a formula are a tab and a backspace.
-  expect(await failure(() => [paragraph({}, {}), say`the \theta`])).toContain('the control character "\\t"');
-  expect(await failure(() => [paragraph({}, {}), say`the \beta`])).toContain('the control character "\\b"');
   const showLine = here() + 1;
-  expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toBe(
-    `timeline.test.ts:${String(showLine)}: show: the text has the control character "\\r"`,
+  expect(await failure(() => [paragraph({}, {}), say`ok`, show`the \alpha``25%`])).toBe(
+    `timeline.test.ts:${String(showLine)}: show: the text has the escape \\alpha`,
   );
+  for (const [text, escape] of [
+    [() => tag`the \theta grows`, "\\theta"],
+    [() => tag`and\or`, "\\or"],
+    [() => tag`caf\u00e9`, "\\u00e9"],
+    [() => tag`\\ and \-`, "\\-"],
+  ] as const) {
+    expect(text).toThrow(`note: the text has the escape ${escape}`);
+  }
+  expect(tag`a \`b\`, \\alpha and \$5`).toBe("a `b`, \\alpha and $5");
+});
+
+test("a control character in the text is an error, also in the written word of pronounce", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const typed = (text: string) => () => tag(Object.assign([text], { raw: [text] }));
+  expect(typed("one\ntwo")).toThrow('note: the text has the control character "\\n"');
+  expect(typed("one\ttwo")).toThrow('note: the text has the control character "\\t"');
+  expect(() => tag`the ${pronounce("\beta", { ipa: "ˈbiːtə" })}`).toThrow('the text has the control character "\\b"');
 });
 
 test("reading the text runs no move, and each item has the line of its call", async () => {

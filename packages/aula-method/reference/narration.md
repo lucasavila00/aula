@@ -101,7 +101,7 @@ A title and a heading are one sentence each. With no mark at its end, each is re
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
-aula does not read mathematics or chemistry. Write the formula as words in `say`, and draw it with `m.MathTex`. A `say` with a formula or with LaTeX is an error.
+aula does not read mathematics or chemistry. Write the formula as words in `say`, and draw it with `m.MathTex`. A `say` with a formula or with LaTeX is an error. In the source of a `say`, a backslash goes only before a backtick, a backslash or `$`.
 
 ## Requirements
 

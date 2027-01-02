@@ -64,7 +64,7 @@ macro_rules! gigabytes_of_4k {
 }
 
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
-pub const GIGABYTES_OF_4K: u64 = gigabytes_of_4k!();
+pub(crate) const GIGABYTES_OF_4K: u64 = gigabytes_of_4k!();
 
 const CHAPTER_LINE: Argument = Argument {
     name: "<chapter>[:<line>]",

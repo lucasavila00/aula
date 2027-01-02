@@ -138,30 +138,6 @@ pub enum Refusal {
         again: String,
         setting: InstallSetting,
     },
-    /// The agents of the person called as many tools as they can in an hour.
-    ToolCallLimit {
-        most: u32,
-        email: String,
-        /// The time when they can call one: `2026-12-18T14:05:00.000Z`.
-        again: String,
-        setting: InstallSetting,
-    },
-    /// The narration URLs of the person gave as many sentences as they can in an hour.
-    SentenceLimit {
-        most: u32,
-        email: String,
-        /// The time when they can give one: `2026-12-18T14:05:00.000Z`.
-        again: String,
-        setting: InstallSetting,
-    },
-    /// The agents of the person made as many write tokens as they can in an hour.
-    TokenLimit {
-        most: u32,
-        email: String,
-        /// The time when they can make one: `2026-12-18T14:05:00.000Z`.
-        again: String,
-        setting: InstallSetting,
-    },
     /// The person used as much speech as one person can in the period.
     SpeechLimit {
         most: Dollars,
@@ -289,24 +265,7 @@ impl Display for Refusal {
             Self::BuildLimit { most, email, again, setting } => {
                 let builds = plural(*most as usize, "build", "builds");
                 let reached = format_args!("Build limit reached: {builds} in one hour for {email}");
-                return limit(text, reached, again, *setting);
-            }
-            Self::ToolCallLimit { most, email, again, setting } => {
-                let calls = plural(*most as usize, "MCP tool call", "MCP tool calls");
-                let reached =
-                    format_args!("Tool call limit reached: {calls} in one hour for {email}");
-                return limit(text, reached, again, *setting);
-            }
-            Self::SentenceLimit { most, email, again, setting } => {
-                let sentences = plural(*most as usize, "sentence", "sentences");
-                let reached =
-                    format_args!("Sentence limit reached: {sentences} in one hour for {email}");
-                return limit(text, reached, again, *setting);
-            }
-            Self::TokenLimit { most, email, again, setting } => {
-                let tokens = plural(*most as usize, "write token", "write tokens");
-                let reached = format_args!("Token limit reached: {tokens} in one hour for {email}");
-                return limit(text, reached, again, *setting);
+                return text.write_str(&limit_text(reached, again, *setting));
             }
             Self::SpeechLimit { most, used, period, email, again, setting } => {
                 let period = match period {
@@ -317,20 +276,17 @@ impl Display for Refusal {
                 let (most, used) = (most.for_person(), used.for_person());
                 let reached =
                     format_args!("Speech limit reached: {most} in {period}. {email} used {used}");
-                return limit(text, reached, again, *setting);
+                return text.write_str(&limit_text(reached, again, *setting));
             }
         })
     }
 }
 
-/// Writes that a limit is reached, when the person can try again, and the setting of the limit.
-fn limit(
-    text: &mut Formatter<'_>,
-    reached: fmt::Arguments<'_>,
-    again: &str,
-    setting: InstallSetting,
-) -> fmt::Result {
-    write!(text, "{reached}. Try again after {}. {}", minute(again), setting.place())
+/// The text of each limit that is reached, for an agent: `reached` says which, then when the person can try again and the
+/// setting of the limit.
+#[must_use]
+pub fn limit_text(reached: fmt::Arguments<'_>, again: &str, setting: InstallSetting) -> String {
+    format!("{reached}. Try again after {}. {}", minute(again), setting.place())
 }
 
 /// The time `time` (ISO 8601) in each text for an agent: `2026-12-18 14:05 UTC`.

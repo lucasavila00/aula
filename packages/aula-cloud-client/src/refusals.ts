@@ -19,10 +19,7 @@ export function textOfRefusal(strings: CloudStrings, why: Refusal): string {
     case "textTooLong":
       return fill(refused.textTooLong, { most: countText(why.most, strings) });
     case "buildLimit":
-    case "toolCallLimit":
-    case "sentenceLimit":
-    case "tokenLimit":
-      return fill(plural(refused[why.code], why.most, language), {
+      return fill(plural(refused.buildLimit, why.most, language), {
         most: countText(why.most, strings),
         email: why.email,
         again: shortTime(why.again),

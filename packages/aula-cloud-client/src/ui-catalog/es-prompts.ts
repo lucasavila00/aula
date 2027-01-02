@@ -92,14 +92,7 @@ export const SPANISH_PROMPTS: CatalogStrings<typeof ENGLISH_PROMPTS> = {
       "Un archivo más pequeño: 720p, o 30 cuadros por segundo",
       "Otra voz del video",
     ],
-    text: [
-      "En el proyecto {project} de aula-cloud, exporta {it} como archivo MP4. Elige dónde crear el archivo:",
-      "1. Mira tu computadora: cuánta memoria tiene, y si tiene ffmpeg.",
-      "2. Con ffmpeg: clona el proyecto y ejecuta aula export. Cuando necesita más memoria, su error not-enough-memory dice cuánta, y qué configuración cambiar. Para una voz del servidor, crea una URL de narración con la herramienta make_narration_url, y ejecuta aula export con ella.",
-      "3. Si tu computadora tiene menos memoria que esa, o no tiene ffmpeg: usa la herramienta export de aula-cloud.",
-      "4. Solo tu computadora puede crear 4K, con --resolution 2160. Si tu computadora no puede crear 4K, dime por qué, y pregúntame antes de crear un archivo más pequeño.",
-      "5. Dime cuál de las dos formas usaste, y dame el archivo o su enlace.",
-    ].join("\n"),
+    text: "En el proyecto {project} de aula-cloud, crea el archivo MP4 de {it}. Sigue el texto de la herramienta export de aula-cloud: dice dónde crear el archivo.",
   },
   sounds: {
     voices: {
