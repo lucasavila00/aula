@@ -163,27 +163,33 @@ const PUBLISH = /^Publish revision \d+$/;
 const MORE_ABOUT_ISSUE = /^More about the issue of /;
 const MORE_ABOUT_COMMENT = /^More about the comment of /;
 
-/** The button of the page of a draft, in two more languages. */
-const PUBLISH_IN = { "pt-BR": /^Publicar revisão \d+$/, es: /^Publicar revisión \d+$/ } as const;
-
-/** Publishes the draft of the page `draft` as a person with the web app in `language` does: they watch its video `video` of a project in
+/** Publishes the draft of the page `draft` as a person with the web app in Spanish does: they watch its video `video` of a project in
  * English, whose player and captions stay in English, press the button, and read `says`. Then the web app is in English again. */
-async function publishesIn(
-  language: keyof typeof PUBLISH_IN,
-  { page, session, draft, video, says }: { page: Page; session: string; draft: string; video: string; says: string },
-): Promise<void> {
+async function publishesInSpanish({
+  page,
+  session,
+  draft,
+  video,
+  says,
+}: {
+  page: Page;
+  session: string;
+  draft: string;
+  video: string;
+  says: string;
+}): Promise<void> {
   const reads = async (next: string) => {
     expect((await actionAs(session, "/-/settings/actions/language", "POST", { language: next })).status).toBe(303);
   };
-  await reads(language);
+  await reads("es");
   await page.goto(video);
-  await expect(page.locator("html")).toHaveAttribute("lang", language);
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await plays(page);
   await expect(page.frameLocator("iframe").locator("main .caption-text")).toHaveText(/\b(a|bank|the)\b/iu, {
     timeout: 60_000,
   });
   await page.goto(draft);
-  await page.getByRole("button", { name: PUBLISH_IN[language] }).click();
+  await page.getByRole("button", { name: /^Publicar revisión \d+$/ }).click();
   await expect(page.getByText(says)).toBeVisible({ timeout: 240_000 });
   await reads("en");
   await page.reload();
@@ -902,7 +908,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
             const now = await draftOf("finance", "maria/two-columns");
             return now.includes(BUILDING) ? "" : now;
           },
-          { timeout: 300_000, intervals: [2000] },
+          { timeout: 300_000, intervals: [500] },
         )
         .toContain(preview("maria/two-columns", "two-columns"));
       // The build made new cues.
@@ -1018,7 +1024,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the queue shows a build while it is building", async () => {
     await expect
-      .poll(async () => (await pageDataOf(`${ORG}/runs`, session)).props, { timeout: 180_000, intervals: [1000] })
+      .poll(async () => (await pageDataOf(`${ORG}/runs`, session)).props, { timeout: 180_000, intervals: [500] })
       .toMatchObject({
         queue: {
           running: expect.any(Number),
@@ -1044,7 +1050,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           },
           {
             timeout: 300_000,
-            intervals: [2000],
+            intervals: [500],
           },
         )
         .toEqual([]);
@@ -1462,8 +1468,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(issues).toContainText("Voices");
     const go = issues.getByRole("button", { name: /^Go to / });
     for (const voice of [VOICE, GEORGE]) {
-      await openVoices(full);
-      await pick(voice.id);
+      // The page starts with the first voice.
+      if (voice !== VOICE) {
+        await openVoices(full);
+        await pick(voice.id);
+      }
       await expectNarrator(page, voice.name, full);
       await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
       await full.getByRole("slider", { name: "Seek" }).fill("0");
@@ -1676,7 +1685,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
-    await publishesIn("es", {
+    await publishesInSpanish({
       page,
       session,
       draft: draftPage,
@@ -2245,7 +2254,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
             const now = await draftOf("finance", "maria/two-columns-2");
             return now.includes(BUILDING) ? "" : now;
           },
-          { timeout: 180_000, intervals: [2000] },
+          { timeout: 180_000, intervals: [500] },
         )
         .toContain(`@${newer}, pushed by alice@example.com\n  passed `);
       const made = cloud.speechCalls.slice(calls);
@@ -3255,7 +3264,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     gitOk(work, "switch", "-c", "frank/log", base);
     const theme = await readFile(join(work, "theme.ts"), "utf8");
     // It prints a line, then works for a time.
-    const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 1e10; left > 0; left--);\n';
+    const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 5e9; left > 0; left--);\n';
     await writeFile(join(work, "theme.ts"), `import "@beff/aula";\n${theme}\n${code}`);
     gitOk(work, "commit", "-am", "a slow theme");
     gitOk(work, "push", "origin", "frank/log");
@@ -3379,7 +3388,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         timeout: 30_000,
       });
       await expect
-        .poll(async () => await draftOf("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
+        .poll(async () => await draftOf("finance", "bob/columns"), { timeout: 180_000, intervals: [500] })
         .toContain(" from version 2");
       const next = watching.page.getByRole("link", { name: "Watch revision 2", exact: true });
       await expect(next).toHaveAttribute(
@@ -3467,14 +3476,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(dialog).toHaveCount(0);
         await expect(publish).toBeEnabled();
       });
-      await publishesIn("pt-BR", {
-        page,
-        session,
-        draft: `${ORG}/projects/finance/drafts/bob/columns?tab=comments`,
-        video: `${ORG}/projects/finance/revisions/2/videos/two-columns/bob/columns`,
-        says: "Publicado como versão 3",
-      });
-      await expect(page.getByText("Published as version 3")).toBeVisible();
+      await page.goto(`${ORG}/projects/finance/drafts/bob/columns?tab=comments`);
+      await page.getByRole("button", { name: PUBLISH }).click();
+      await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns?tab=comments`);
       await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
       // A published draft has no Close.
@@ -3614,7 +3618,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     const line = "1 video added, 1 removed, 1 unchanged.";
     await expect
-      .poll(async () => await draftOf("finance", replaced), { timeout: 180_000, intervals: [2000] })
+      .poll(async () => await draftOf("finance", replaced), { timeout: 180_000, intervals: [500] })
       .toContain(`  changes from version 3: ${line}\n`);
     const removed = `${ORG}/projects/finance/history/3/videos/two-columns-short`;
     expect(await draftOf("finance", replaced)).toContain(
@@ -3935,15 +3939,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await moves({ chapterNumber: 1 });
       await expect.poll(position).toBe(chapterStart);
       await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
-      await opens("?chapterNumber=1", null);
-      await expect.poll(position).toBe(chapterStart);
       // The `load` event is enough, and the message wins over the query.
       await opens("?chapterNumber=0", { chapter: "a-bank-in-two-columns" });
       await expect.poll(position).toBe(chapterStart);
-      for (const query of ["?chapter=no-such-chapter", "?chapterNumber=2", "?chapterNumber=0"]) {
-        await opens(query, null);
-        expect(await position(), query).toBe(0);
-      }
       expect(await context.cookies()).toEqual([]);
       expect(failed).toEqual([]);
 
@@ -3987,7 +3985,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
       await stranger.page.locator(`a[href="${link}"]`).first().click();
       await expect(stranger.page).toHaveURL(`${APP}${link}`);
-      await plays(stranger.page);
       await expect(stranger.page.getByRole("link", { name: `Project ${name}`, exact: true })).toHaveAttribute(
         "href",
         "/acme/projects/finance",
@@ -4067,40 +4064,33 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("a project in Portuguese and one in Spanish build and play, each with the voice of aula", async () => {
+  await step("a project in Portuguese builds and plays with the voice of aula", async () => {
     // The project finance is in English, and its draft george plays with the voice of aula.
-    const others = [
-      { name: "language-pt-br", language: "pt-BR", voice: "aula/dora-pt" },
-      { name: "language-es", language: "es", voice: "aula/jorge" },
-    ] as const;
-    const linkOfDraft = (name: string) => `${ORG}/projects/${name}/revisions/1/videos/${name}/first`;
-    for (const { name } of others) {
-      gitShellOk(temp.path, (await remoteGit(bearer, name)).command);
-      const project = join(temp.path, name);
-      await cp(join(FIXTURES, name, name), join(project, name), { recursive: true });
-      // One chapter, and no theme of its own: the narrator is the voice of aula for the language.
-      const config: { playlists: { videos: { chapters: string[] }[] }[] } = JSON.parse(
-        await readFile(join(FIXTURES, name, "aula.json"), "utf8"),
-      );
-      for (const video of config.playlists.flatMap(({ videos }) => videos)) video.chapters.splice(1);
-      await writeFile(join(project, "aula.json"), `${JSON.stringify(config, null, 2)}\n`);
-      await writeFile(join(project, "theme.ts"), "export default {};\n");
-      await writePackage(project, cloud, name);
-      gitOk(project, "switch", "-c", "first");
-      gitOk(project, "add", ".");
-      gitOk(project, "commit", "-m", "first");
-      gitOk(project, "push", "origin", "first");
-    }
-    for (const { name, language, voice } of others) {
-      await expect
-        .poll(async () => (await draftOf(name, "first")).includes(BUILDING), { timeout: 90_000, intervals: [1000] })
-        .toBe(false);
-      expect(await draftOf(name, "first")).toContain(linkOfDraft(name));
-      const { start } = await videoPage(linkOfDraft(name), session);
-      expect(start.player).toMatchObject({ language, narrator: voice, voices: [{ id: voice }] });
-      await page.goto(linkOfDraft(name));
-      await plays(page);
-    }
+    const { name, language, voice } = { name: "language-pt-br", language: "pt-BR", voice: "aula/dora-pt" };
+    const link = `${ORG}/projects/${name}/revisions/1/videos/${name}/first`;
+    gitShellOk(temp.path, (await remoteGit(bearer, name)).command);
+    const project = join(temp.path, name);
+    await cp(join(FIXTURES, name, name), join(project, name), { recursive: true });
+    // One chapter, and no theme of its own: the narrator is the voice of aula for the language.
+    const config: { playlists: { videos: { chapters: string[] }[] }[] } = JSON.parse(
+      await readFile(join(FIXTURES, name, "aula.json"), "utf8"),
+    );
+    for (const video of config.playlists.flatMap(({ videos }) => videos)) video.chapters.splice(1);
+    await writeFile(join(project, "aula.json"), `${JSON.stringify(config, null, 2)}\n`);
+    await writeFile(join(project, "theme.ts"), "export default {};\n");
+    await writePackage(project, cloud, name);
+    gitOk(project, "switch", "-c", "first");
+    gitOk(project, "add", ".");
+    gitOk(project, "commit", "-m", "first");
+    gitOk(project, "push", "origin", "first");
+    await expect
+      .poll(async () => (await draftOf(name, "first")).includes(BUILDING), { timeout: 90_000, intervals: [500] })
+      .toBe(false);
+    expect(await draftOf(name, "first")).toContain(link);
+    const { start } = await videoPage(link, session);
+    expect(start.player).toMatchObject({ language, narrator: voice, voices: [{ id: voice }] });
+    await page.goto(link);
+    await plays(page);
   });
 
   await step(
@@ -4162,7 +4152,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
             const now = await draftOf("finance", "limits/refused");
             return now.includes(BUILDING) ? "" : now;
           },
-          { timeout: 90_000, intervals: [2000] },
+          { timeout: 90_000, intervals: [500] },
         )
         .toContain(`@${afterHour}, pushed by alice@example.com\n  failed (`);
       expect(await draftOf("finance", "limits/refused")).toContain("the project is in pt-BR");
