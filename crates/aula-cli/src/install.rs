@@ -40,7 +40,7 @@ pub struct StepResult {
 }
 
 /// Installs aula at `version` in `folder`, an absolute path: the lines and the errors of the steps. A step that fails
-/// does not stop the others. With `dry_run`, it changes nothing and gives what it would do.
+/// does not stop the others. With `dry_run`, it changes nothing and gives what it would do: it finds no error.
 pub fn install(folder: &str, version: &str, dry_run: bool) -> StepResult {
     let done = StepResult { lines: Vec::new(), failed: Vec::new() };
     let mut install = Install { folder: Path::new(folder), dry_run, done };
@@ -117,18 +117,18 @@ impl Install<'_> {
         self.step(&text, hint, || start(manager, &args, folder));
     }
 
-    /// Links each skill of the installed `@beff/aula-method`.
+    /// Links each skill of the installed `@beff/aula-method`. A dry run does not know them: the packages bring them.
     fn skills(&mut self) {
+        if self.dry_run {
+            let folders = SKILL_FOLDERS.join(" and ");
+            self.done.lines.push(format!(
+                "would link each skill of {SKILLS} into {folders}, after the steps above"
+            ));
+            return;
+        }
         let skills = self.folder.join(SKILLS);
         let mut skills = match folders_in(&skills) {
             Ok(skills) => skills,
-            Err(_) if self.dry_run => {
-                let folders = SKILL_FOLDERS.join(" and ");
-                self.done.lines.push(format!(
-                    "would link each skill of {SKILLS} into {folders}, after the steps above"
-                ));
-                return;
-            }
             Err(error) => {
                 let hint = format!(
                     "@beff/aula-method is not installed: fix the errors above and run {INSTALL_COMMAND} again"
