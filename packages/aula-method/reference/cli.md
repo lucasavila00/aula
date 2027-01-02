@@ -9,7 +9,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the intro. A command loads only the chapters that it names.
 - `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`: the `localId` of the video.
 
-When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
+When a newer aula is on npm, each command that opens a project prints one line at the end of stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `speak`, `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 

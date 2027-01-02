@@ -205,7 +205,7 @@ version than `Program::version` ([ADR 15](../../docs/adr/15-one-version-of-aula.
 
 It also asks npm for the latest version of aula, at most one time in 24 hours, and keeps the answer in
 `node_modules/.cache/aula/update.json` of the project. The run does not wait for npm. When the kept version is higher
-than `Program::version`, the last line that the run writes to stderr says so, after a command that a person reads.
+than `Program::version`, the last line on stderr says so, also after an error.
 
 #### The hosted files
 

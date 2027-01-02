@@ -36,6 +36,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
         speech_requests_at_once: 8.try_into().unwrap(),
         kept: new_kept(),
         stop: RunStop::default(),
+        notice: Arc::default(),
     }
 }
 

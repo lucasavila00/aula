@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
-use crate::command::CommandName;
 use crate::host::{Scope, is_there, write_whole};
 use crate::network::Request;
 use crate::outside;
@@ -128,13 +127,8 @@ fn ask(scope: Scope<'_, '_, '_>, file: PathBuf, now: f64) {
 }
 
 /// The error of the project `folder` when its aula packages have another version than this program. When npm has a later
-/// version, the run of a command that a person reads ends with a notice.
-pub fn check_version(
-    scope: Scope<'_, '_, '_>,
-    command: CommandName,
-    folder: &str,
-) -> Result<(), Diagnostic> {
-    use CommandName::{Build, Check, Export, Preview, Timeline};
+/// version, the run ends with a notice (`Program::notice`).
+pub fn check_version(scope: Scope<'_, '_, '_>, folder: &str) -> Result<(), Diagnostic> {
     let State { files, version, .. } = State::of(scope);
     let (files, own) = (Arc::clone(files), Arc::clone(version));
     let Some(folder) = packages(&*files, Path::new(folder)) else { return Ok(()) };
@@ -143,8 +137,8 @@ pub fn check_version(
         .as_ref()
         .and_then(|file| files.read(file).ok())
         .and_then(|json| serde_json::from_slice(&json).ok());
-    if matches!(command, Check | Timeline | Preview | Export | Build) {
-        State::of(scope).notice = kept.as_ref().and_then(|kept| notice(&own, &kept.latest));
+    if let Some(notice) = kept.as_ref().and_then(|kept| notice(&own, &kept.latest)) {
+        State::of(scope).own.notice.get_or_init(|| notice);
     }
     one_version(&*files, &folder, &own)?;
     if let Some(file) = file {

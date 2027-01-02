@@ -492,6 +492,12 @@ test(
     const { code, stderr } = await good.run(["check"], "");
     expect(code).toBe(0);
     expect(stderr).toMatch(/^aula \S+ is out of date: 999\.0\.0 is the latest\..*\n$/s);
+    // A run that a limit ends has it too, after its error.
+    const ended = await good.run(["draw", path.join(good.out, "one.png")], 'console.log("x".repeat(16_000_001));');
+    expect(ended.code).toBe(1);
+    expect(ended.stderr).toMatch(
+      /error: the code of the project printed more than [^\n]*\n[^\n]*\naula \S+ is out of date: [^\n]*\n$/,
+    );
   },
 );
 

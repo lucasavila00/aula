@@ -59,8 +59,6 @@ pub struct State {
     pub progress: ProgressLine,
     /// The version of aula.
     pub version: Arc<str>,
-    /// The last line of the run, for the messages.
-    pub notice: Option<String>,
     pub modules: Modules,
     /// The open project: the same one in all the isolates of the run.
     pub project: Arc<OnceLock<Arc<Project>>>,
@@ -186,7 +184,6 @@ pub fn in_isolate<T>(
             hosted: Hosted::new(host.env().cache, host.own_files()),
             progress: ProgressLine::new(Reader::Nobody),
             version,
-            notice: None,
             host,
             modules,
             project,
@@ -229,15 +226,10 @@ pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Res
     };
     in_isolate(&own, first, |scope| {
         State::of(scope).step.start();
-        let made = match command.name {
+        match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
             _ => checking::run(scope, program.entry, command),
-        }?;
-        let state = State::of(scope);
-        if let Some(notice) = state.notice.take() {
-            state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
         }
-        Ok(made)
     })
 }
 

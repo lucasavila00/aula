@@ -43,6 +43,8 @@ pub struct Own {
     printed: Arc<AtomicUsize>,
     /// What the check of the types found.
     pub types: Arc<Found>,
+    /// `Program::notice`.
+    pub notice: Arc<OnceLock<String>>,
     /// The caller of the run uses it to end the code of all its isolates.
     run_stop: RunStop,
 }
@@ -59,6 +61,7 @@ impl Own {
             stop: Arc::default(),
             printed: Arc::default(),
             types: Arc::new(Found::of(name)),
+            notice: Arc::clone(&program.notice),
             run_stop: program.stop.clone(),
         }
     }

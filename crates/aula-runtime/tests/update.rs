@@ -41,7 +41,7 @@ fn serve_npm() -> (String, Arc<AtomicU32>, String) {
     (url, count, authority)
 }
 
-/// The first command asks npm. The next one says that the program is out of date, after its other output, and does not ask.
+/// The first command asks npm. Each next one has the notice that the program is out of date, and does not ask.
 #[test]
 fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let folder = env::temp_dir().join(format!("aula-runtime-update-{}", process::id()));
@@ -79,29 +79,36 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         host.variables.insert("HTTPS_PROXY".to_owned(), proxy.clone());
         host.extra_certificates = Some(own.clone());
         let mut command = Command::new(name);
-        if name == CommandName::BuildCloud {
-            command.positional.push(out.to_string_lossy().into_owned());
-        }
-        (support::program(&modules).run(&command, host), output.stderr.take())
+        let first = match name {
+            CommandName::Draw => Some("a.png".into()),
+            CommandName::BuildCloud | CommandName::Speak => {
+                Some(out.to_string_lossy().into_owned())
+            }
+            _ => None,
+        };
+        command.positional.extend(first);
+        let program = support::program(&modules);
+        let code = program.run(&command, host);
+        (code, output.stderr.take(), program.notice.get().cloned())
     };
-    let ran = |name: CommandName| {
-        let (code, messages) = ended(name);
-        assert_eq!(code, Ok(1));
-        messages
-    };
-    let own = "error: the command\n";
-    let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
-    let messages = ran(CommandName::Check);
-    assert!(messages.ends_with(own), "{messages}");
-    let messages = ran(CommandName::Check);
-    assert!(messages.ends_with(&format!("{own}{outdated}")), "{messages}");
+    let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.";
+    for notice in [None, Some(outdated)] {
+        let (code, messages, said) = ended(CommandName::Check);
+        assert_eq!((code, said.as_deref()), (Ok(1), notice));
+        assert!(messages.ends_with("error: the command\n"), "{messages}");
+    }
     fs::remove_file(folder.join("aula.json")).expect("the file goes");
-    let messages = ran(CommandName::Check);
-    assert!(messages.contains("no-aula-json") && messages.ends_with(outdated), "{messages}");
-    // The output of `build-cloud` is for a server, and its result has the error.
-    let (code, messages) = ended(CommandName::BuildCloud);
-    assert_eq!(code, Ok(0));
-    assert!(messages.contains("no-aula-json") && !messages.contains(outdated), "{messages}");
+    for (name, code) in [
+        (CommandName::Check, 1),
+        (CommandName::Speak, 1),
+        (CommandName::Draw, 1),
+        // Its result has the error.
+        (CommandName::BuildCloud, 0),
+    ] {
+        let (ran, messages, said) = ended(name);
+        assert_eq!((ran, said.as_deref()), (Ok(code), Some(outdated)), "{name:?}");
+        assert!(messages.contains("no-aula-json"), "{messages}");
+    }
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");
     fs::remove_dir_all(out).expect("the folder goes");

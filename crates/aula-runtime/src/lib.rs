@@ -204,7 +204,7 @@
 //!
 //! It also asks npm for the latest version of aula, at most one time in 24 hours, and keeps the answer in
 //! `node_modules/.cache/aula/update.json` of the project. The run does not wait for npm. When the kept version is higher
-//! than `Program::version`, the last line that the run writes to stderr says so, after a command that a person reads.
+//! than `Program::version`, the last line on stderr says so, also after an error.
 //!
 //! ### The hosted files
 //!
@@ -471,7 +471,7 @@ use std::io;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::process;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 pub use alone::host_call;
@@ -515,6 +515,9 @@ pub struct Program<'a> {
     pub kept: Arc<Kept>,
     /// Stops the run from another thread.
     pub stop: RunStop,
+    /// The run sets it when npm has a later version of aula. The caller writes it as the last line of the messages, after the
+    /// error of a run that gave no exit code.
+    pub notice: Arc<OnceLock<String>>,
 }
 
 /// A JavaScript module of a program.
