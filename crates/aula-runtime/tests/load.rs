@@ -108,7 +108,7 @@ fn a_module_loads_when_the_program_asks_for_it() {
 #[test]
 fn the_types_go_and_each_kind_of_file_has_its_value() {
     let index = "import { m } from \"@beff/aula\";
-import { twice } from \"./shared/twice\";
+import { twice } from \"./shared/twice.ts\";
 import type { Gone } from \"./gone.ts\";
 import logo from \"./pictures/logo.svg\";
 import font from \"./a font.ttf\";

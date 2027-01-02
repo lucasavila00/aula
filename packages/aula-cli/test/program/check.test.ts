@@ -552,7 +552,7 @@ test(
 
 /** An `aula.json` with a line for each video, with these link ids. */
 const linkedJson = (
-  linkIds: Readonly<Record<string, string | undefined>>,
+  linkIds: Readonly<Record<string, string | null | undefined>>,
   fields: Readonly<Record<string, unknown>>,
 ): string => {
   const videos = Object.entries(linkIds).map(([localId, linkId]) => [localId, { linkId, ...videoIn(localId) }]);
