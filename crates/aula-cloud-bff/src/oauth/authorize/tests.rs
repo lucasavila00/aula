@@ -339,6 +339,36 @@ async fn a_client_in_a_browser_registers() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_client_keeps_each_redirect_uri_and_a_code_goes_only_to_the_computer_of_the_person_or_through_tls()
+ {
+    const OTHERS: [&str; 4] =
+        ["myapp://callback", "javascript:alert(1)", "http://client.test/", "no URL"];
+    let issuer = Provider::start().await;
+    let install = install(&issuer).await;
+    let server = &install.server;
+    let register = |uris: Vec<&str>| {
+        let metadata = json!({ "redirect_uris": uris, "token_endpoint_auth_method": "none" });
+        give(server, "/register", "", metadata.to_string())
+    };
+    let refused = register(OTHERS.to_vec()).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    assert!(refused.body.contains("Redirect URI must use https"), "{}", refused.body);
+
+    let all = [&OTHERS[..], &[CALLBACK]].concat();
+    let answer = register(all.clone()).await;
+    assert_eq!(answer.status, StatusCode::CREATED, "{}", answer.body);
+    let client: Value = serde_json::from_str(&answer.body).unwrap();
+    assert_eq!(client["redirect_uris"], json!(all));
+    let url = authorize_url(client["client_id"].as_str().unwrap(), "s");
+    assert_eq!(open(server, &url, "").await.status, StatusCode::OK);
+    for uri in OTHERS {
+        let of = |uri| form(&[("redirect_uri", uri)]);
+        let got = open(server, &url.replace(&of(CALLBACK), &of(uri)), "").await;
+        assert_eq!((got.status, got.location), (StatusCode::BAD_REQUEST, None), "{uri}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_time() {
     let issuer = Provider::start().await;
     let install = install(&issuer).await;
