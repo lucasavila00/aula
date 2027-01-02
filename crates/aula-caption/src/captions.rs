@@ -4,8 +4,8 @@
 //! sentence, which the narration gives ([`aula_timing::narration::NarrationCue::sentences`]),
 //! or before a word that would not fit on two lines. A block is one or two lines
 //! (`first_line`). The times are on the video timeline: a block from the start of its first
-//! word to the start of the word after its last (the end of the cue for the last). An estimate
-//! has no word times: the speech of a cue is shared by its words. A cue with no speech has no block.
+//! word to the start of the word after its last (the end of the cue for the last). A word starts at
+//! [`sample_at`], as for the picture. A cue with no speech has no block.
 //!
 //! The words of the blocks are shaped here ([`shape`]), and [`crate::picture`] draws a block from that.
 
@@ -18,7 +18,7 @@ use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::{Chosen, house_normal};
 use aula_text_to_words::without_closing;
 use aula_timing::Clock;
-use aula_timing::narration::{Narration, NarrationCue};
+use aula_timing::narration::{Narration, NarrationCue, sample_at};
 use aula_timing::timeline::{ChapterTimeline, Time, VideoChapter, VideoTimeline, video};
 
 use crate::grammar::{Grammar, grammar};
@@ -250,26 +250,20 @@ fn blocks(
     let mut out: Vec<Block> = Vec::new();
     for cue in narration.cues.iter().filter(|cue| cue.has_speech()) {
         let words = aula_timing::words(&cue.text);
-        let n = words.len() as i64;
-        // The start of each word: its time, or in an estimate the speech shared by the words.
-        let timed = cue.words.len() == words.len();
-        let at = |k: usize| match cue.words.get(k) {
-            Some(word) if timed => word.start,
-            _ if k as i64 >= n => cue.end,
-            _ => cue.speech_start + (cue.end - cue.speech_start) * k as i64 / n,
-        };
+        let at = |k: usize| time(sample_at(cue, k));
+        let timed = !cue.words.is_empty();
         let laid = layout(cue, &words, language);
         let (shaped, blocks) = &*laid;
         for lines in blocks {
             let range = lines[0].start..lines[lines.len() - 1].end;
-            let (start, end) = (time(at(range.start)), time(at(range.end)));
+            let (start, end) = (at(range.start), at(range.end));
             out.push(Block {
                 start,
                 end,
                 lines: lines.iter().map(|line| words[line.clone()].join(" ")).collect(),
                 shape: outlines
                     .block(&lines.iter().map(|line| &shaped[line.clone()]).collect::<Vec<_>>()),
-                words: range.map(|k| (words[k].to_string(), timed.then(|| time(at(k))))).collect(),
+                words: range.map(|k| (words[k].to_string(), timed.then(|| at(k)))).collect(),
             });
         }
     }
@@ -348,11 +342,11 @@ mod tests {
         assert_eq!((blocks[2].start.seconds, blocks[2].end.seconds), (15.0, 17.0));
         assert_eq!(blocks[1].words[0].0, "Wait…");
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
-        // An estimate has no word times: the same lines, the speech shared by the words.
+        // An estimate has no word times: the same lines, at the times of `sample_at`.
         let estimate = of(&[], 60);
         let alone = super::blocks(&estimate, &c, &clock, En, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
-        assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
+        assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 147));
         assert_eq!(alone[1].words[0].1, None);
     }
 
