@@ -9,7 +9,7 @@
         - 'link "First Video: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"':
           - /url: /acme/projects/long-titles/changes/PwIG9_olavH4FO_50XLNLw/feature/add-docs
         - 'button "Show First Video: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"'
-        - text: Added 1 chapter · 8 s
+        - text: Added 1 chapter · 9 s
         - link "Watch":
           - /url: http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs
   - region "Removed":

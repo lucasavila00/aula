@@ -69,8 +69,6 @@ const HINTS: Readonly<Record<string, string>> = {
   arrow: "move the arrow or the text",
   overlap: "move one of the texts",
   shape: "move the text clear of the box, or fade the box before the caption",
-  contrast:
-    "use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity",
   picture: "show the picture smaller: aula draws it at the limit, so it is less sharp than the frame",
 };
 
@@ -383,6 +381,7 @@ export const layoutContrast: Rule<{ minContrast: number; seenOpacity: number }> 
               `contrast|${t.content}`,
               out,
               `low contrast: ${quote(t.content)} has ${low.toFixed(1)}:1 on its background`,
+              `use a colour with a contrast of ${String(minContrast)}:1 or more on its background; to dim a text, change its colour to a grey, not its opacity`,
             );
         }
       },

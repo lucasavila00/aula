@@ -4,7 +4,8 @@
 //! Alignment (`Path::align`) gives two paths the same number of subpaths and curves,
 //! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
-use crate::geometry::{P, Vec2Ext, choose, lerp_point, rotate_vector_about};
+use crate::anim::along_arc;
+use crate::geometry::{P, POINT_TOLERANCE, Vec2Ext, choose, is_closed, points_equal};
 use crate::limits::{Count, place};
 
 /// One connected run of cubic curves.
@@ -207,11 +208,10 @@ impl Subpath {
     /// as the closing curve of a boolean shape), keeping at least one: Manim's `align_points`
     /// (`get_nth_subpath`, with `np.allclose` at `atol = 1e-6`).
     fn drop_closing_points(&mut self) {
-        let close = |p: P, q: P| (0..2).all(|i| (p[i] - q[i]).abs() <= 1e-6 + 1e-5 * q[i].abs());
         while self.curves.len() > 1 {
             let n = self.curves.len();
             let before = self.curves[n - 2][2];
-            if self.curves[n - 1].iter().all(|&p| close(p, before)) {
+            if self.curves[n - 1].iter().all(|&p| points_equal(p, before, POINT_TOLERANCE)) {
                 self.curves.pop();
             } else {
                 break;
@@ -314,10 +314,8 @@ impl Path {
 
     /// Manim's `is_closed`: the first and last points coincide.
     pub(crate) fn is_closed(&self) -> bool {
-        match (self.first_point(), self.last_point()) {
-            (Some(a), Some(b)) => a.sub(b).norm() < 1e-6,
-            _ => false,
-        }
+        let ends: Vec<P> = self.first_point().into_iter().chain(self.last_point()).collect();
+        is_closed(&ends)
     }
 
     /// Applies `f` to every point.
@@ -566,25 +564,12 @@ pub fn proportions_along_bezier_curve_for_point(
 }
 
 /// The points at progress `alpha` between `starts` and `ends` on arcs of `arc_angle`
-/// (counter-clockwise for a positive angle; a straight line below 0.01 radians).
+/// ([`along_arc`]).
 pub fn arc_path(starts: &[P], ends: &[P], alpha: f64, arc_angle: f64) -> Vec<P> {
-    let straight = arc_angle.abs() < 0.01;
     starts
         .iter()
         .enumerate()
-        .map(|(i, &p)| {
-            let q = ends.get(i).copied().unwrap_or(p);
-            if straight {
-                return lerp_point(p, q, alpha);
-            }
-            let v = [q[0] - p[0], q[1] - p[1]];
-            let mut center = [p[0] + v[0] / 2.0, p[1] + v[1] / 2.0];
-            if arc_angle != std::f64::consts::PI {
-                let k = 1.0 / (arc_angle / 2.0).tan();
-                center = [center[0] - (v[1] / 2.0) * k, center[1] + (v[0] / 2.0) * k];
-            }
-            rotate_vector_about(p, alpha * arc_angle, center)
-        })
+        .map(|(i, &p)| along_arc(p, ends.get(i).copied().unwrap_or(p), alpha, arc_angle))
         .collect()
 }
 

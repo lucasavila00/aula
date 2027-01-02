@@ -173,7 +173,7 @@ test("a rate function that throws or returns no number fails the render with its
   );
   expect(nan.errors).toMatchInlineSnapshot(`
     [
-      "rateFunc: returned NaN for t = 0",
+      "rateFunc: returned the number NaN for t = 0",
     ]
   `);
 });

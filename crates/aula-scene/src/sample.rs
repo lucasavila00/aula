@@ -779,7 +779,7 @@ pub(crate) fn zoomed_at(
     out: &mut Out,
 ) -> Option<ZoomedNow> {
     let (drawn, _) = drawn_in_loop(scene, layer, t, out)?;
-    let opacity = drawn.paint[3].min(1.0);
+    let opacity = drawn.paint[3];
     let [id, at] = drawn.path;
     let points = if id == 0 { out.geometry[at as usize + 1] } else { scene.word(at + 1) };
     if opacity < SHOWN || points < 7 {
@@ -852,8 +852,8 @@ fn round_at(scene: &SceneView, id: u32, t: f64, out: &mut Out) -> Option<Round> 
             o[1] - across[1] * origin[0] - down[1] * origin[1],
         ];
         let (place, opacity) = match outer {
-            Some(outer) => (compose(outer.place, place), outer.opacity * opacity.min(1.0)),
-            None => (place, opacity.min(1.0)),
+            Some(outer) => (compose(outer.place, place), outer.opacity * opacity),
+            None => (place, opacity),
         };
         Some(Round { place, opacity, done: out.clocks.at(scene, layer.extra, t) })
     })();
@@ -861,7 +861,8 @@ fn round_at(scene: &SceneView, id: u32, t: f64, out: &mut Out) -> Option<Round> 
     round
 }
 
-/// What `layer` draws at time `t`, in its loop, and where the loop is.
+/// What `layer` draws at time `t`, in its loop, and where the loop is. An opacity above 1 is 1 here, for each
+/// thing that reads it.
 fn drawn_in_loop(
     scene: &SceneView,
     layer: &LayerRef,
@@ -873,7 +874,11 @@ fn drawn_in_loop(
         id => Some(round_at(scene, id, t, out)?),
     };
     let seg = segment_at(scene, (layer.first, layer.segments), round.map_or(t - NEAR, |r| r.done));
-    Some((drawn(scene, &seg, t, out)?, round))
+    let mut drawn = drawn(scene, &seg, t, out)?;
+    for opacity in [3, 7] {
+        drawn.paint[opacity] = drawn.paint[opacity].min(1.0);
+    }
+    Some((drawn, round))
 }
 
 /// The first three vertices of the first path of `drawn`, in pixels.
@@ -898,7 +903,7 @@ fn corners(scene: &SceneView, drawn: &Drawn, out: &Out) -> [[f64; 2]; 3] {
 /// right, its top left and its bottom left corner.
 fn picture_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Option<(Affine, f64)> {
     let (drawn, round) = drawn_in_loop(scene, layer, t, out)?;
-    let opacity = drawn.paint[3].min(1.0) * round.map_or(1.0, |r| r.opacity);
+    let opacity = drawn.paint[3] * round.map_or(1.0, |r| r.opacity);
     if opacity < SHOWN {
         return None;
     }
@@ -1066,12 +1071,12 @@ fn draw(layer: &LayerRef, path: [u32; 2], m: Affine, p: &Paint, commands: &mut V
     if p[3] >= SHOWN {
         commands.extend([op::FILL, path[0], path[1]]);
         push_transform(commands, m);
-        commands.extend([bits(p[0]), bits(p[1]), bits(p[2]), bits(p[3].min(1.0))]);
+        commands.extend([bits(p[0]), bits(p[1]), bits(p[2]), bits(p[3])]);
     }
     if p[7] >= SHOWN && p[8] >= THINNEST {
         commands.extend([op::STROKE, path[0], path[1]]);
         push_transform(commands, m);
-        commands.extend([bits(p[4]), bits(p[5]), bits(p[6]), bits(p[7].min(1.0)), bits(p[8])]);
+        commands.extend([bits(p[4]), bits(p[5]), bits(p[6]), bits(p[7]), bits(p[8])]);
         commands.push(layer.extra);
     }
 }
@@ -1096,8 +1101,8 @@ fn shape(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64),
         None => drawn,
     };
     if by < 1.0 {
-        paint[3] = paint[3].min(1.0) * by;
-        paint[7] = paint[7].min(1.0) * by;
+        paint[3] *= by;
+        paint[7] *= by;
     }
     draw(layer, path, compose(view, place), &paint, out.commands);
 }
@@ -1107,8 +1112,8 @@ fn shape(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64),
 /// this: the outline of a stroke is made again at its place.
 fn in_round(scene: &SceneView, drawn: Drawn, round: &Round, geometry: &mut Vec<u32>) -> Drawn {
     let Drawn { path, place, mut paint } = drawn;
-    paint[3] = paint[3].min(1.0) * round.opacity;
-    paint[7] = paint[7].min(1.0) * round.opacity;
+    paint[3] *= round.opacity;
+    paint[7] *= round.opacity;
     let m = compose(round.place, place);
     let [a, b, c, d, ..] = round.place;
     let scale = (a * d - b * c).abs().sqrt();
@@ -1342,7 +1347,7 @@ fn morph(
     out: &mut Out,
 ) -> Drawn {
     let of_pool = |id: u32, at: [f64; 2]| Drawn { path: pool(scene, id), place: moved(at), paint };
-    let line = |p: [f64; 2], q: [f64; 2]| [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+    let moved_on = |p: [f64; 2], q: [f64; 2]| aula_mobject::anim::along_arc(p, q, u, arc);
     if u == 0.0 {
         return of_pool(ia, at_a);
     }
@@ -1350,13 +1355,10 @@ fn morph(
         return of_pool(ib, at_b);
     }
     if ia == ib && arc == 0.0 {
-        return of_pool(ia, line(at_a, at_b));
+        return of_pool(ia, moved_on(at_a, at_b));
     }
     let (wa, wb) = (scene.outline(ia), scene.outline(ib));
-    let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, |p, q| match arc {
-        0.0 => line(p, q),
-        _ => aula_mobject::anim::along_arc(p, q, u, arc),
-    });
+    let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, moved_on);
     match path {
         Some(path) => Drawn { path, place: IDENTITY, paint },
         None => of_pool(ia, at_a),

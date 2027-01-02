@@ -345,9 +345,8 @@ export function raw(m: Mobject): MobjectHandle {
   return m[RAW];
 }
 
-function isPoint(v: unknown): v is Point {
-  return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
-}
+/** The dimension `dim` of the call `Mobject.<method>`: 0 (x) or 1 (y). */
+const axisOf = (method: string, dim: number): 0 | 1 => (engine().axis(`Mobject.${method}`, "dim", dim) === 0 ? 0 : 1);
 
 /** An argument error with Manim's name of the function. */
 export function wrong(label: string, message: string, hint?: string | null | undefined): never {
@@ -474,6 +473,9 @@ export interface GridOptions {
   cols?: number | null | undefined;
   /** The gap between cells, or `[horizontal, vertical]`. */
   buff?: number | readonly [number, number] | null | undefined;
+  /** The edge or corner of each cell that its submobject goes to (default the center). As in Manim, with only
+   * `rowAlignments` its x has no effect and its y is added to the direction of the letter; with only `colAlignments`,
+   * its y has no effect and its x is added. With both, it has no effect. */
   cellAlignment?: Point | null | undefined;
   /** One letter for each row, top to bottom: `u` up, `c` centre, `d` down. */
   rowAlignments?: string | null | undefined;
@@ -801,14 +803,15 @@ export class Mobject {
   /** The anchors of the family: the points that set the bounds (Manim
    * `get_points_defining_boundary`). */
   getPointsDefiningBoundary(): Point[] {
-    return this.getFamily().flatMap((m) => curvesOf(m.getPoints()).flatMap((c) => [c[0] ?? ORIGIN, c[3] ?? ORIGIN]));
+    return this.getFamily().flatMap((m) => m.getAnchors());
   }
   /** `reduceFunc` of the coordinates `dim` of the boundary points; 0 without points (Manim
    * `reduce_across_dimension`). */
   reduceAcrossDimension(reduceFunc: (values: number[]) => number, dim: number): number {
+    const axis = axisOf("reduceAcrossDimension", dim);
     const boundary = this.getPointsDefiningBoundary();
     if (boundary.length === 0) return 0;
-    return reduceFunc(boundary.map((p) => p[dim === 0 ? 0 : 1]));
+    return reduceFunc(boundary.map((p) => p[axis]));
   }
   copy(): Mobject {
     const c = wrap(raw(this).copy());
@@ -850,7 +853,7 @@ export class Mobject {
   }
   /** Coordinate `dim` (0 x, 1 y) of the critical point in `direction` (Manim `get_coord`). */
   getCoord(dim: number, direction: Point = ORIGIN): number {
-    return this.getExtremumAlongDim({ dim, key: direction[dim === 0 ? 0 : 1] });
+    return this.getExtremumAlongDim({ dim, key: direction[axisOf("getCoord", dim)] });
   }
   /** The min (`key` < 0), the middle (0) or the max (> 0) of coordinate `dim` of `points`
    * (default: the boundary points) (Manim `get_extremum_along_dim`). */
@@ -862,20 +865,20 @@ export class Mobject {
     } = {},
   ): number {
     const { points: given, dim: dimValue, key: keyValue } = opts;
-    const dim = dimValue ?? 0;
+    const axis = axisOf("getExtremumAlongDim", dimValue ?? 0);
     const key = keyValue ?? 0;
     if (given == null) {
-      const c = this.getCriticalPoint(dim === 0 ? [key, 0] : [0, key]);
-      return c[dim === 0 ? 0 : 1];
+      return this.getCriticalPoint([key, key])[axis];
     }
-    const values = given.map((p) => p[dim === 0 ? 0 : 1]);
+    const values = given.map((p) => p[axis]);
     const lo = Math.min(...values);
     const hi = Math.max(...values);
     return key < 0 ? lo : key === 0 ? (lo + hi) / 2 : hi;
   }
   /** The size along `dim`: 0 the width, 1 the height (Manim `length_over_dim`). */
   lengthOverDim(dim: number): number {
-    return dim === 0 ? this.width : this.height;
+    const size: [number, number] = [this.width, this.height];
+    return size[axisOf("lengthOverDim", dim)];
   }
   /** The mean of the points of the family (Manim `get_center_of_mass`). */
   getCenterOfMass(): Point {
@@ -986,7 +989,10 @@ export class Mobject {
     return raw(this).end();
   }
   isClosed(): boolean {
-    return raw(this).isClosed();
+    const own = this.getPoints();
+    const first = own[0];
+    const last = own.at(-1);
+    return first != null && last != null && this.considerPointsEquals(first, last);
   }
   getCubicBezierTuples(): [Point, Point, Point, Point][] {
     return raw(this).bezierTuples();
@@ -1030,8 +1036,9 @@ export class Mobject {
   /** Moves along `dim` (0 x, 1 y) so that the critical point in `direction` has coordinate
    * `value` (Manim `set_coord`). */
   setCoord(value: number, dim: number, direction: Point = ORIGIN): this {
-    const d = value - this.getCoord(dim, direction);
-    return this.shift(dim === 0 ? [d, 0] : [0, d]);
+    const d: [number, number] = [0, 0];
+    d[axisOf("setCoord", dim)] = value - this.getCoord(dim, direction);
+    return this.shift(d);
   }
   /** Moves along x so that the critical point in `direction` has x `x` (Manim `set_x`). */
   setX(x: number, direction: Point = ORIGIN): this {
@@ -1142,10 +1149,9 @@ export class Mobject {
   }
   /** Stretches axis `dim` by `factor` about `point` (Manim `stretch_about_point`). */
   stretchAboutPoint(factor: number, dim: number, point: Point): this {
-    return this.applyPointsFunctionAboutPoint(
-      (ps) => ps.map(([x, y]) => (dim === 0 ? [x * factor, y] : [x, y * factor])),
-      { aboutPoint: point },
-    );
+    const k: [number, number] = [1, 1];
+    k[axisOf("stretchAboutPoint", dim)] = factor;
+    return this.applyPointsFunctionAboutPoint((ps) => ps.map(([x, y]) => [x * k[0], y * k[1]]), { aboutPoint: point });
   }
   /** Scales (or with `stretch`, stretches) so that the size along `dim` is `length` (Manim
    * `rescale_to_fit`). A mobject with no size there does not change. */
@@ -1869,10 +1875,7 @@ export class Mobject {
   /** Adds a line back to the start of the last subpath, if the path is not closed (Manim
    * `close_path`). */
   closePath(): this {
-    const own = this.getPoints();
-    const first = own[0];
-    const last = own.at(-1);
-    if (first != null && last != null && this.considerPointsEquals(first, last)) return this;
+    if (this.isClosed()) return this;
     const start = this.getSubpaths().at(-1)?.[0];
     return start == null ? this : this.addLineTo(start);
   }
@@ -1964,8 +1967,7 @@ export class Mobject {
   /** True when the points are equal up to `toleranceForPointEquality` (Manim
    * `consider_points_equals`). */
   considerPointsEquals(p0: Point, p1: Point): boolean {
-    const atol = this.toleranceForPointEquality;
-    return [0, 1].every((k) => Math.abs((p0[k] ?? 0) - (p1[k] ?? 0)) <= atol + 1e-5 * Math.abs(p1[k] ?? 0));
+    return engine().pointsEqual(p0, p1, this.toleranceForPointEquality);
   }
   /** `considerPointsEquals` (Manim `consider_points_equals_2d`: points have two numbers here). */
   considerPointsEquals2d(p0: Point, p1: Point): boolean {
@@ -2042,8 +2044,8 @@ export class Mobject {
   /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
    * `get_anchors_and_handles`). */
   getAnchorsAndHandles(): [Point[], Point[], Point[], Point[]] {
-    const curves = curvesOf(this.getPoints());
-    const at = (k: number): Point[] => curves.map((c) => c[k] ?? ORIGIN);
+    const own = raw(this).getPoints();
+    const at = (k: number): Point[] => own.filter((_p, i) => i % 4 === k);
     return [at(0), at(1), at(2), at(3)];
   }
   /** The start anchor of each own curve (Manim `get_start_anchors`). */
@@ -2054,10 +2056,13 @@ export class Mobject {
   getEndAnchors(): Point[] {
     return this.getAnchorsAndHandles()[3];
   }
-  /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). */
+  /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). A path of one point gives that point. */
   getAnchors(): Point[] {
-    const [a1, , , a2] = this.getAnchorsAndHandles();
-    return a1.flatMap((a, i) => [a, a2[i] ?? a]);
+    const ends = this.getEndAnchors();
+    return this.getStartAnchors().flatMap((start, i) => {
+      const end = ends[i];
+      return end == null ? [start] : [start, end];
+    });
   }
   /** The length of the own path (Manim `get_arc_length`). */
   getArcLength(samplePointsPerCurve?: number | null | undefined): number {
@@ -2740,16 +2745,6 @@ export function animationList(items: readonly Animations[]): Animation[] {
   return items.flatMap((v) => (v instanceof Animation ? [v] : animationList(v)));
 }
 
-function animationOf(label: string, v: Animation, at: string): AnimationHandle {
-  if (v[ANIMATION].used()) {
-    fault(
-      `${label}: ${at} was already played or put in another animation`,
-      "an Animation plays once: make a new one for each play",
-    );
-  }
-  return v[ANIMATION];
-}
-
 function isOptions(v: unknown): v is Record<string, unknown> {
   return (
     typeof v === "object" && v != null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
@@ -2763,21 +2758,9 @@ export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined | nul
   return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
 }
 
-/** The engine animations of rest arguments (arrays flatten), each checked. */
-export function animations(label: string, items: readonly Animations[]): AnimationHandle[] {
-  const out: AnimationHandle[] = [];
-  const walk = (v: Animations, at: string): void => {
-    if (v instanceof Animation) out.push(animationOf(label, v, at));
-    else
-      v.forEach((x, i) => {
-        walk(x, `${at}[${String(i)}]`);
-      });
-  };
-  items.forEach((v, i) => {
-    walk(v, `animations[${String(i)}]`);
-  });
-  return out;
-}
+/** The engine animations of rest arguments (arrays flatten). */
+export const animations = (items: readonly Animations[]): AnimationHandle[] =>
+  animationList(items).map((v) => v[ANIMATION]);
 
 /** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
 export const circleFrames = new WeakSet<object>();
@@ -3501,14 +3484,11 @@ export function VGroup(...items: Mobjects[]): Mobject {
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
 
+/** A list that starts with a number is a point. The engine refuses one that is not two finite numbers. */
+const isPoint = (v: Points): v is Point => typeof v[0] === "number";
+
 export function flatPoints(items: readonly Points[]): Point[] {
-  const out: Point[] = [];
-  const walk = (v: Points): void => {
-    if (isPoint(v)) out.push(v);
-    else for (const x of v) walk(x);
-  };
-  items.forEach(walk);
-  return out;
+  return items.flatMap((v) => (isPoint(v) ? [v] : flatPoints(v)));
 }
 
 /** An open polyline through `points`: the shapes of `m` use it. A chapter writes
@@ -4603,7 +4583,7 @@ export class Scene {
       if (o?.rateFunc != null) a.setRateFunc(o.rateFunc);
       if (o?.lagRatio != null) a.setLagRatio(o.lagRatio);
     }
-    const list = animations("s.play", items);
+    const list = animations(items);
     this.#raw.play(at, list, o?.runTime);
     this.#rules?.play(at);
   }

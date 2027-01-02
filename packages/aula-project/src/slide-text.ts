@@ -6,7 +6,7 @@
 import { type LazyVideo, m } from "@beff/aula";
 import { renderScene, withProjectFonts } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
-import { getEngine, type Host, type RunStorageCapability, type SceneFile } from "aula-engine";
+import { getEngine, type Host, type RunStorageCapability, type SceneFile, type SlideTextsStep } from "aula-engine";
 
 /** What the texts of the slides take from a video: its fonts and its colours. */
 type TextVideo = Pick<LazyVideo, "theme" | "place" | "language">;
@@ -33,18 +33,19 @@ function slideTextScene(
   return renderScene(draw, video.theme.picture.background, { project: video, host }).scene;
 }
 
-/** The scene of the texts of each chapter of `video` that has a paragraph. `chapters` has the text of each paragraph of each
+/** The scene of the texts of each chapter of `video` that has a paragraph. `chapters` has the paragraphs of each
  * chapter. A scene shows each paragraph for `seconds`. */
 export function slideTextScenes(
   capabilities: Capabilities<RunStorageCapability>,
   video: TextVideo,
-  chapters: readonly (readonly string[])[],
+  chapters: SlideTextsStep["chapters"],
   seconds: number,
   host: Host,
 ): SceneFile[] {
   const { engine } = getEngine(capabilities);
+  const paragraphs = chapters.flat().map(({ text, sentences }) => ({ text, sentences: new Uint32Array(sentences) }));
   const { size, lines } = withProjectFonts(video, host, () =>
-    engine.slideLayout(chapters.flat(), { role: "body", slant: "upright" }),
+    engine.slideLayout(paragraphs, video.language, { role: "body", slant: "upright" }),
   );
   let at = 0;
   return chapters.flatMap((own) => {

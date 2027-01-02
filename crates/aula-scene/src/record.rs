@@ -64,7 +64,7 @@ use aula_stage::FrameSink;
 use aula_stage::ambient_motion::Key;
 
 use crate::ids::{IdMap, IdSet};
-use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, paint_of};
+use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, stored};
 use crate::scene::{Layer, RATE_TABLE, SegmentKind, ShapeKey, Timing};
 
 /// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
@@ -108,14 +108,12 @@ impl Bez {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Look {
     pub(crate) paths: Vec<Bez>,
-    /// r, g, b, opacity.
-    pub(crate) fill: [f64; 4],
-    /// r, g, b, opacity, width in pixels.
-    pub(crate) stroke: [f64; 5],
+    /// Its paint ([`paint_of_style`]).
+    pub(crate) paint: [f64; 9],
     /// The line cap and the line join (`cap` and `join`).
-    pub(crate) ends: [u8; 2],
+    ends: [u8; 2],
     /// The file of a picture: its path has the four corners that place it.
-    pub(crate) image: Option<Rc<ImageFile>>,
+    image: Option<Rc<ImageFile>>,
     /// The letter of a glyph ([`Mob::letter`]).
     pub(crate) letter: u64,
 }
@@ -141,9 +139,7 @@ fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
     let s = n.style;
     let image = m.image_file();
     let camera = m.is_camera_frame();
-    let fill = s.fill_opacity > 0.0;
-    let stroke = image.is_none() && s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    if !fill && !stroke && !camera {
+    if s.fill_opacity <= 0.0 && !strokes(&s, image.is_some()) && !camera {
         return None;
     }
     let mut paths = pool.paths();
@@ -159,26 +155,32 @@ fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
     }
     if camera {
         // It draws nothing: only its corners count.
-        let (fill, stroke) = ([0.0; 4], [0.0; 5]);
-        return Some(Look { paths, fill, stroke, ends: [1, 1], image: None, letter: 0 });
+        return Some(Look { paths, paint: [0.0; 9], ends: [1, 1], image: None, letter: 0 });
     }
-    let c = |c: aula_mobject::Color| [c.r, c.g, c.b];
-    let [fr, fg, fb] = c(s.fill);
-    let [sr, sg, sb] = c(s.stroke);
-    Some(Look {
-        paths,
-        fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
-        stroke: [
-            sr,
-            sg,
-            sb,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
-            s.stroke_width * 0.01 * SCALE,
-        ],
-        ends: [cap(s.cap), join(s.joint)],
-        image,
-        letter: m.letter(),
-    })
+    Some(look_of_style(m, paths, &s))
+}
+
+/// Whether a leaf with style `s` has a stroke. A picture (`image`) has none.
+pub(crate) fn strokes(s: &aula_mobject::Style, image: bool) -> bool {
+    !image && s.stroke_width > 0.0 && s.stroke_opacity > 0.0
+}
+
+/// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of `s`, with the
+/// opacities of the author: the sampler draws an opacity above 1 as 1, and says what shows.
+pub(crate) fn paint_of_style(s: &aula_mobject::Style) -> [f64; 9] {
+    let (fill, stroke, width) = (s.fill, s.stroke, s.stroke_width * 0.01 * SCALE);
+    [fill.r, fill.g, fill.b, s.fill_opacity, stroke.r, stroke.g, stroke.b, s.stroke_opacity, width]
+}
+
+/// The look of leaf `m` with paths `paths` and style `s`. With no stroke ([`strokes`]), the stroke has
+/// the opacity 0: a change of a stroke that nobody sees is then no change of the scene.
+pub(crate) fn look_of_style(m: &Mob, paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
+    let image = m.image_file();
+    let mut paint = paint_of_style(s);
+    if !strokes(s, image.is_some()) {
+        paint[7] = 0.0;
+    }
+    Look { paths, paint, ends: [cap(s.cap), join(s.joint)], image, letter: m.letter() }
 }
 
 /// The paths of `subpaths` in pixels, after `out`: a subpath with no curve draws nothing, and the
@@ -832,7 +834,7 @@ impl Recording {
 
     /// What draws one look.
     fn hold(&mut self, look: &Look) -> SegmentKind {
-        SegmentKind::Hold { outline: self.outlines.add(&look.paths), paint: paint_of(look) }
+        SegmentKind::Hold { outline: self.outlines.add(&look.paths), paint: stored(look.paint) }
     }
 
     /// The leaf of open span `s` has look `l` at recorded step `f`.
@@ -1247,7 +1249,7 @@ impl FrameSink for Recorder {
 }
 
 /// The line cap: 1 butt, 2 round, 3 square.
-pub(crate) fn cap(c: aula_mobject::CapStyle) -> u8 {
+fn cap(c: aula_mobject::CapStyle) -> u8 {
     match c {
         aula_mobject::CapStyle::Auto | aula_mobject::CapStyle::Butt => 1,
         aula_mobject::CapStyle::Round => 2,
@@ -1256,7 +1258,7 @@ pub(crate) fn cap(c: aula_mobject::CapStyle) -> u8 {
 }
 
 /// The line join: 1 miter, 2 round, 3 bevel.
-pub(crate) fn join(j: aula_mobject::JointType) -> u8 {
+fn join(j: aula_mobject::JointType) -> u8 {
     match j {
         aula_mobject::JointType::Auto | aula_mobject::JointType::Miter => 1,
         aula_mobject::JointType::Round => 2,

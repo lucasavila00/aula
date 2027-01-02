@@ -1,7 +1,9 @@
 // The check of each number that enters the engine. WebAssembly takes NaN and infinity with no error, and changes a
 // number to a whole number when it asks for one (-1 is 4294967295, 2.5 is 2). The object then has a wrong place and
-// nothing says why. So a wrong number is an error here, in one place, before the call. The table comes from
-// engine.wit: scripts/number-arguments.ts.
+// nothing says why. So a wrong number is an error here, before the call. A number that the engine takes as f64 to
+// check more of it (a count, a dimension) has here only the check that it is finite. The table comes from engine.wit:
+// scripts/number-arguments.ts.
+import { given, isPoint } from "./host.ts";
 
 /** The numbers in a value for the engine. */
 export type NumberShape =
@@ -37,13 +39,6 @@ const LARGEST = 2 ** 32 - 1;
 const inside = (outer: string, inner: string): string =>
   outer === "" || inner === "" || inner.startsWith("[") ? outer + inner : `${outer}.${inner}`;
 
-const given = (value: unknown): string =>
-  typeof value === "number"
-    ? `the number ${String(value)}`
-    : typeof value === "string"
-      ? `the string ${JSON.stringify(value)}`
-      : String(value);
-
 /** Finds the first wrong number of a value. */
 type Find = (value: unknown) => Wrong | null | undefined;
 
@@ -52,12 +47,8 @@ const under = (at: string, wrong: Wrong): Wrong => ({ at: inside(at, wrong.at), 
 const findNumber: Find = (value) =>
   Number.isFinite(value) ? undefined : { at: "", message: `must be a finite number; got ${given(value)}` };
 
-const findPoint: Find = (value) => {
-  const list = Array.isArray(value);
-  if (list && Number.isFinite(value[0]) && Number.isFinite(value[1])) return undefined;
-  const got = list ? `[${value.map(String).join(", ")}]` : given(value);
-  return { at: "", message: `must be a point [x, y] of two finite numbers; got ${got}` };
-};
+const findPoint: Find = (value) =>
+  isPoint(value) ? undefined : { at: "", message: `must be a point [x, y] of two finite numbers; got ${given(value)}` };
 
 const findWhole: Find = (value) =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= LARGEST

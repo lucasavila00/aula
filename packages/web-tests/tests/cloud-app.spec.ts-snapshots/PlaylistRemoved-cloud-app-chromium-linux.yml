@@ -9,14 +9,14 @@
         - link "What a bond is":
           - /url: /acme/projects/playlist-removed/changes/8QKCQiWiUGDCMUd6erQeXA/feature/add-docs
         - button "Show What a bond is"
-        - text: Removed 2 chapters · 14 s
+        - text: Removed 2 chapters · 15 s
         - link "Watch":
           - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-bond-is
       - listitem "What a share is":
         - link "What a share is":
           - /url: /acme/projects/playlist-removed/changes/CREySbi5iuhls0RfmS2XDg/feature/add-docs
         - button "Show What a share is"
-        - text: Removed 2 chapters · 14 s
+        - text: Removed 2 chapters · 15 s
         - link "Watch":
           - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-share-is
   - region "Unchanged":

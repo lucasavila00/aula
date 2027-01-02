@@ -16,7 +16,7 @@
 
 use valo_pathops::{SkPath, SkPathBuilder, SkPathFillType, SkPathOp, SkPathVerb, SkPoint};
 
-use crate::geometry::P;
+use crate::geometry::{P, POINT_TOLERANCE, is_closed, points_equal};
 
 /// One of Manim's boolean operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -709,14 +709,6 @@ fn restore_starting_points(path: &Raw, mut points: Vec<SkPoint>) -> Raw {
     out
 }
 
-/// Manim's `consider_points_equals_2d`.
-fn manim_equal(p0: P, p1: P) -> bool {
-    let (rtol, atol) = (1.0e-5, 1.0e-8);
-    let close =
-        |a: f64, b: f64| a == b || ((a - b).abs() <= atol + rtol * b.abs() && (a - b).is_finite());
-    close(p0[0], p1[0]) && close(p0[1], p1[1])
-}
-
 fn sk(p: P) -> SkPoint {
     SkPoint::new(p[0] as f32, p[1] as f32)
 }
@@ -736,7 +728,7 @@ fn skia_path(shapes: &[Vec<P>]) -> Raw {
         let mut starts = vec![0];
         let mut n = 4;
         while n < points.len() {
-            if !manim_equal(points[n - 1], points[n]) {
+            if !points_equal(points[n - 1], points[n], POINT_TOLERANCE) {
                 starts.push(n);
             }
             n += 4;
@@ -748,7 +740,7 @@ fn skia_path(shapes: &[Vec<P>]) -> Raw {
             for c in sub.as_chunks::<4>().0 {
                 path.cubic_to(sk(c[1]), sk(c[2]), sk(c[3]));
             }
-            if manim_equal(sub[0], sub[sub.len() - 1]) {
+            if is_closed(sub) {
                 path.close();
             }
         }

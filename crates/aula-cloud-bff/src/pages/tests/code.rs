@@ -53,7 +53,7 @@ async fn the_code_of_a_project() {
     let entries = [entry("docs", "tree"), entry("videos", "tree"), entry("README.md", "blob")];
     assert_eq!(root["tree"]["folder"], json!(entries));
     let raw = |commit: &str, path: &str| format!("/acme/projects/finance/raw/{commit}/{path}");
-    let readme = |url: String| json!({ "kind": "text", "text": "# Finance\n", "size": 10, "fileSize": { "amount": 1.0, "unit": "KB" }, "url": url });
+    let readme = |url: String| json!({ "kind": "text", "text": "# Finance\n", "size": 10, "fileSize": { "amount": 1.0, "decimals": 0, "unit": "KB" }, "url": url });
     assert_eq!(root["file"], readme(raw(&main, "README.md")));
     let docs = code(&format!("tree/{DRAFT}/docs")).await;
     assert_eq!(docs["file"], readme(raw(&second, "docs/README.md")));
@@ -65,7 +65,7 @@ async fn the_code_of_a_project() {
     );
 
     // A file that is binary, large or not there, a folder at the link of a file, and the other way.
-    let data = json!({ "kind": "binary", "size": 3, "fileSize": { "amount": 1.0, "unit": "KB" }, "url": raw(&main, "docs/data.png") });
+    let data = json!({ "kind": "binary", "size": 3, "fileSize": { "amount": 1.0, "decimals": 0, "unit": "KB" }, "url": raw(&main, "docs/data.png") });
     assert_eq!(code("blob/main/docs/data.png").await["file"], data);
     for (path, kind) in [
         ("docs/large.txt", "tooLarge"),

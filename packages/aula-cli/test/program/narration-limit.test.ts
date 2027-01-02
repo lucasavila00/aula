@@ -58,7 +58,7 @@ test(
     );
     const built = await made.run(...made.site);
     expect(said(built)).toContain("error[narration-too-long]: the narration of this video is about ");
-    expect(said(built)).toContain(" s; the limit is 1 hour\n");
+    expect(said(built)).toContain(" s; the limit is 1 h 0 min 0 s\n");
     expect([built.code, [...built.files.keys()], made.server.spoken()]).toEqual([1, [], 0]);
     // Each command has the error.
     for (const args of [
