@@ -18,6 +18,19 @@ pub enum CommandLine {
     Version,
     /// A command to run.
     Run(Box<Command>),
+    /// `aula --commit`: the commit that the program is made from.
+    Commit,
+    /// `aula --host <function>`: a call of a function of the host.
+    Host(String),
+    /// `aula daemon run --once`: a daemon for one command.
+    DaemonOnce,
+    /// `aula daemon run <socket> <max memory>`: the daemon.
+    Daemon {
+        /// The path of its socket.
+        socket: String,
+        /// The most memory of its work, in bytes.
+        max_memory: u64,
+    },
 }
 
 /// An argument error, with the hint of `row`, or of `aula` for a command line with no known command.
@@ -60,14 +73,45 @@ pub fn read(args: &[String]) -> Result<CommandLine, Diagnostic> {
             no_more(rest)?;
             Ok(CommandLine::Version)
         }
+        "--commit" => {
+            no_more(rest)?;
+            Ok(CommandLine::Commit)
+        }
+        "--host" => {
+            let missing = || wrong(None, "missing <function> after --host".to_owned());
+            let (function, more) = rest.split_first().ok_or_else(missing)?;
+            no_more(more)?;
+            Ok(CommandLine::Host(function.clone()))
+        }
         name => {
             let row = named(name)?;
             if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
                 return Ok(CommandLine::Help(command_help(row.name)));
             }
+            if let (CommandName::Daemon, Some((action, rest))) = (row.name, rest.split_first())
+                && action == "run"
+            {
+                return daemon_run(row, rest);
+            }
             command(row, rest).map(|command| CommandLine::Run(Box::new(command)))
         }
     }
+}
+
+/// Reads the arguments `args` of `aula daemon run`.
+fn daemon_run(row: &CommandRow, args: &[String]) -> Result<CommandLine, Diagnostic> {
+    let missing = |name: &str| wrong(Some(row), format!("missing {name}"));
+    let (socket, rest) = args.split_first().ok_or_else(|| missing("<socket>"))?;
+    if socket == "--once" {
+        no_more(rest)?;
+        return Ok(CommandLine::DaemonOnce);
+    }
+    let (max_memory, rest) = rest.split_first().ok_or_else(|| missing("<max memory>"))?;
+    no_more(rest)?;
+    let max_memory = max_memory.parse().map_err(|_| {
+        wrong(Some(row), format!("<max memory> takes a number of bytes, and it is {max_memory}"))
+    })?;
+    Ok(CommandLine::Daemon { socket: socket.clone(), max_memory })
 }
 
 /// Reads the arguments `args` of the command `row`.

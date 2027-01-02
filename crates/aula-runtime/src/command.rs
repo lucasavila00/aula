@@ -1,12 +1,13 @@
 //! The command line of aula: the table of the commands and their options, the help, and the parser.
 //!
-//! `read` makes a `CommandLine` from the arguments after `aula`: a text to print, the version, or a `Command` to run. It does
-//! no I/O. The `aula` program reads its command line one time, before it starts a command. The code of the command gets the
+//! `read` makes a `CommandLine` from the arguments after `aula`: a text to print, the version, a `Command` to run, or a form
+//! that only other programs of aula use. It does no I/O. The `aula` program reads its command line one time, before it starts a command. The code of the command gets the
 //! `Command` as data.
 //!
 //! The parser, the list of the commands and the help of each command come from one table (`src/command/table.rs`). So each
 //! argument error has one form and one hint: ``run `aula <command> --help` ``. The `aula` program looks at no
-//! argument before `read`, but for those that only other programs of aula use.
+//! argument before `read`. The help does not have the forms that only other programs of aula use: the README of `aula-cli`
+//! has them.
 
 mod help;
 mod read;
