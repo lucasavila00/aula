@@ -108,197 +108,171 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const change of ["player", "video"] as const) {
-  test(
-    `a new version of the ${change}: the page of another video loads in full`,
-    { tag: "@chromium" },
-    async ({ page }) => {
-      await using site = await versions(change, noFile);
-      const loads = countLoads(page);
-      await page.goto(`${site.url}${VIDEO}/`);
-      await built(page);
-      // With the same version, a move is no load.
-      await views(page).getByRole("tab", { name: "Slides" }).click();
-      await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
-      await views(page).getByRole("tab", { name: "Video" }).click();
-      await expect(page.locator("main > .player")).toBeVisible();
-      // The page of the playlist asks for its version before the new version comes.
-      const asked = page.waitForResponse(`${site.url}pages/`);
-      await openPlaylist(page);
-      await (await asked).finished();
-      expect(loads()).toBe(1);
-      site.deploy();
-      await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
-      await expect.poll(loads, { timeout: 30_000 }).toBe(2);
-      await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
-      await built(page);
-      expect(await versionOf(page)).toBe(NEW_VERSION);
-      // The click on the video plays it, also after the load.
-      await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
-      await expect(page.getByRole("alert")).toHaveCount(0);
-      expect(loads()).toBe(2);
-    },
-  );
-}
-
-test(
-  "a click on a video while the page of the playlist loads again: the page of the video loads",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    await using site = await versions("player", noFile);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await built(page);
-    // The question of the page of the playlist waits until the page shows, and its load until the click.
-    const shown = Promise.withResolvers<void>();
-    const clicked = Promise.withResolvers<void>();
-    await page.route(`${site.url}pages/`, async (route) => {
-      await (route.request().isNavigationRequest() ? clicked.promise : shown.promise);
-      await route.continue();
-    });
-    await openPlaylist(page);
-    // The page clicks by itself when its load starts: Playwright waits for the load in Chromium.
-    await playlistItems(page)
-      .filter({ hasText: "A Second Music Video" })
-      .first()
-      .evaluate((item: HTMLElement) => {
-        new MutationObserver((_changes, observer) => {
-          observer.disconnect();
-          item.click();
-        }).observe(document.documentElement, { attributeFilter: ["data-aula-reload"] });
-      });
-    const video = page.waitForRequest((request) => new URL(request.url()).pathname === `/${OTHER}/`);
-    site.deploy();
-    shown.resolve();
-    await video;
-    clicked.resolve();
-    await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe(NEW_VERSION);
-    await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
-    await built(page);
-    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  },
-);
-
-test(
-  "a new version of the player: a file that the page needs loads the page again, and the video plays",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    // The new version comes just before the page asks for its paint worker.
-    let asked = 0;
-    let worker = false;
-    await using site = await versions(
-      "player",
-      () => worker,
-      (path, deploy) => {
-        worker = path.includes("paint-worker") && asked++ === 0;
-        if (worker) deploy();
-      },
-    );
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await page.locator(".center-play").click();
-    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
-    await expect(page).toHaveURL(`${site.url}${VIDEO}/`);
-    await built(page);
-    expect(await versionOf(page)).toBe(NEW_VERSION);
-    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  },
-);
-
-test(
-  "a new version of a video: a file of it that the page needs loads the page again, and the video plays",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    // The new version comes between the page and the times of its video.
-    let files = 0;
-    await using site = await versions("video", noFile, (path, deploy) => {
-      if (path.includes("/aula-mix/") && files++ === 0) deploy();
-    });
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await page.locator(".center-play").click();
-    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
-    await built(page);
-    expect(await versionOf(page)).toBe(NEW_VERSION);
-    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  },
-);
-
-test(
-  "a new version of the player: a file that a worker needs loads the page again",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    let scripts = 0;
-    await using site = await versions("player", noFile, (path, deploy) => {
-      if (path.endsWith(playerChunk("paint-worker")) && scripts++ === 0) deploy();
-    });
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
-    await built(page);
-    expect(await versionOf(page)).toBe(NEW_VERSION);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  },
-);
-
-test(
-  "a video that is paused is paused at its start when the page loads again",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    await using site = await versions("player", noFile);
+  test(`a new version of the ${change}: the page of another video loads in full`, async ({ page }) => {
+    await using site = await versions(change, noFile);
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
     await built(page);
-    await page.getByRole("slider", { name: "Seek" }).fill("5");
-    await expect.poll(() => seconds(page)).toBe(5);
-    site.deploy();
+    // With the same version, a move is no load.
     await views(page).getByRole("tab", { name: "Slides" }).click();
-    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
     await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
     await views(page).getByRole("tab", { name: "Video" }).click();
-    await built(page);
-    await expect.poll(() => seconds(page)).toBe(0);
-    await expect(main(page)).toHaveAttribute("data-playback", "paused");
-  },
-);
-
-test(
-  "a file that is missing in the same version: the error screen names it, and the page does not load again",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    await using site = await versions("player", (path) => path.endsWith(playerChunk("paint-worker")));
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    const alert = page.getByRole("alert");
-    await expect(alert.locator(".message")).toHaveText(`${site.url}${playerChunk("paint-worker")} did not load`);
-    await expect(alert).not.toContainText("window");
+    await expect(page.locator("main > .player")).toBeVisible();
+    // The page of the playlist asks for its version before the new version comes.
+    const asked = page.waitForResponse(`${site.url}pages/`);
+    await openPlaylist(page);
+    await (await asked).finished();
     expect(loads()).toBe(1);
-  },
-);
-
-test(
-  "a cache that gives the old page again: the page loads again one time, then shows the error",
-  { tag: "@chromium" },
-  async ({ page }) => {
-    // A load of the page always gets the old page, and the question of the page the new one.
-    await using site = await siteServer(PAGES_SITE, (path, response, request) => {
-      if (path.endsWith(playerChunk("paint-worker"))) {
-        response.writeHead(404);
-        response.end();
-        return true;
-      }
-      if (!path.endsWith("/") || request.headers["sec-fetch-dest"] === "document") return false;
-      const html = readFileSync(join(PAGES_SITE, path, "index.html"), "utf8");
-      response.writeHead(200, fileHeaders("index.html"));
-      response.end(html.replace(/"version":"[\da-f]+"/, `"version":"${NEW_VERSION}"`));
-      return true;
-    });
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await expect(page.getByRole("alert")).toContainText(`/${playerChunk("paint-worker")} did not load`, {
-      timeout: 30_000,
-    });
+    site.deploy();
+    await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
+    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+    await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
+    await built(page);
+    expect(await versionOf(page)).toBe(NEW_VERSION);
+    // The click on the video plays it, also after the load.
+    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+    await expect(page.getByRole("alert")).toHaveCount(0);
     expect(loads()).toBe(2);
-  },
-);
+  });
+}
+
+test("a click on a video while the page of the playlist loads again: the page of the video loads", async ({ page }) => {
+  await using site = await versions("player", noFile);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await built(page);
+  // The question of the page of the playlist waits until the page shows, and its load until the click.
+  const shown = Promise.withResolvers<void>();
+  const clicked = Promise.withResolvers<void>();
+  await page.route(`${site.url}pages/`, async (route) => {
+    await (route.request().isNavigationRequest() ? clicked.promise : shown.promise);
+    await route.continue();
+  });
+  await openPlaylist(page);
+  // The page clicks by itself when its load starts: Playwright waits for the load in Chromium.
+  await playlistItems(page)
+    .filter({ hasText: "A Second Music Video" })
+    .first()
+    .evaluate((item: HTMLElement) => {
+      new MutationObserver((_changes, observer) => {
+        observer.disconnect();
+        item.click();
+      }).observe(document.documentElement, { attributeFilter: ["data-aula-reload"] });
+    });
+  const video = page.waitForRequest((request) => new URL(request.url()).pathname === `/${OTHER}/`);
+  site.deploy();
+  shown.resolve();
+  await video;
+  clicked.resolve();
+  await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe(NEW_VERSION);
+  await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
+  await built(page);
+  await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new version of the player: a file that the page needs loads the page again, and the video plays", async ({
+  page,
+}) => {
+  // The new version comes just before the page asks for its paint worker.
+  let asked = 0;
+  let worker = false;
+  await using site = await versions(
+    "player",
+    () => worker,
+    (path, deploy) => {
+      worker = path.includes("paint-worker") && asked++ === 0;
+      if (worker) deploy();
+    },
+  );
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await page.locator(".center-play").click();
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await expect(page).toHaveURL(`${site.url}${VIDEO}/`);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new version of a video: a file of it that the page needs loads the page again, and the video plays", async ({
+  page,
+}) => {
+  // The new version comes between the page and the times of its video.
+  let files = 0;
+  await using site = await versions("video", noFile, (path, deploy) => {
+    if (path.includes("/aula-mix/") && files++ === 0) deploy();
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await page.locator(".center-play").click();
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new version of the player: a file that a worker needs loads the page again", async ({ page }) => {
+  let scripts = 0;
+  await using site = await versions("player", noFile, (path, deploy) => {
+    if (path.endsWith(playerChunk("paint-worker")) && scripts++ === 0) deploy();
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a video that is paused is paused at its start when the page loads again", async ({ page }) => {
+  await using site = await versions("player", noFile);
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await built(page);
+  await page.getByRole("slider", { name: "Seek" }).fill("5");
+  await expect.poll(() => seconds(page)).toBe(5);
+  site.deploy();
+  await views(page).getByRole("tab", { name: "Slides" }).click();
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
+  await views(page).getByRole("tab", { name: "Video" }).click();
+  await built(page);
+  await expect.poll(() => seconds(page)).toBe(0);
+  await expect(main(page)).toHaveAttribute("data-playback", "paused");
+});
+
+test("a file that is missing in the same version: the error screen names it, and the page does not load again", async ({
+  page,
+}) => {
+  await using site = await versions("player", (path) => path.endsWith(playerChunk("paint-worker")));
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  const alert = page.getByRole("alert");
+  await expect(alert.locator(".message")).toHaveText(`${site.url}${playerChunk("paint-worker")} did not load`);
+  await expect(alert).not.toContainText("window");
+  expect(loads()).toBe(1);
+});
+
+test("a cache that gives the old page again: the page loads again one time, then shows the error", async ({ page }) => {
+  // A load of the page always gets the old page, and the question of the page the new one.
+  await using site = await siteServer(PAGES_SITE, (path, response, request) => {
+    if (path.endsWith(playerChunk("paint-worker"))) {
+      response.writeHead(404);
+      response.end();
+      return true;
+    }
+    if (!path.endsWith("/") || request.headers["sec-fetch-dest"] === "document") return false;
+    const html = readFileSync(join(PAGES_SITE, path, "index.html"), "utf8");
+    response.writeHead(200, fileHeaders("index.html"));
+    response.end(html.replace(/"version":"[\da-f]+"/, `"version":"${NEW_VERSION}"`));
+    return true;
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await expect(page.getByRole("alert")).toContainText(`/${playerChunk("paint-worker")} did not load`, {
+    timeout: 30_000,
+  });
+  expect(loads()).toBe(2);
+});
