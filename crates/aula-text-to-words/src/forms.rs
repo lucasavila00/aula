@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use regex_lite::{Captures, Regex};
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
+use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find};
 use crate::marks::{CLAUSE, CLOSING, FINAL, OPENING};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english, english_ordinal, english_pairs, ordinal, roman};
@@ -20,7 +20,6 @@ use crate::units::{self, unit};
 
 /// One form of a written text.
 pub(crate) struct Form {
-    #[cfg_attr(not(test), expect(dead_code, reason = "The tests and the README have it."))]
     pub(crate) name: &'static str,
     pattern: &'static str,
     pub(crate) languages: &'static [Language],
@@ -69,7 +68,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("whole number", r"{I}", ALL, integer, (English, "4,500", "four thousand five hundred")),
     form("digits", r"0[0-9]+", ALL, digits, (English, "007", "zero zero seven | oh oh seven")),
     form("decimal", r"{N}", ALL, decimal, (English, "3.14", "three point one four | three point fourteen | three fourteen")),
-    form("decimal with a point", r"(?P<a>[0-9]{1,3})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
+    form("decimal with a point", r"(?P<a>0|[1-9][0-9]{0,2})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
     form("number and scale", r"(?P<n>{N}) (?P<scale>{LONG_SCALE})", PT_ES, scaled, (Portuguese, "200 mil", "duzentos mil | duzentas mil")),
     form("number with a sign", r"(?P<sign>[<>≤≥≈~±+−-])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
     form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "22nd", "twenty second")),
@@ -115,9 +114,9 @@ pub(crate) const FORMS: &[Form] = &[
     form("Latin words", r"[Ee]t al", ALL, |found| reading(found.text), (English, "et al", "et al")),
     form("and, or", r"{AND_OR}", ALL, |found| reading(found.facts.joined.1), (English, "and/or", "and or")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| reading("número"), (Portuguese, "nº", "número")),
-    form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
-    form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
-    form("Roman number", r"World War (?P<r>I{1,3})", EN, world_war, (English, "World War II", "World War two")),
+    form("label", r"(?P<label>{LABEL}) ?(?P<n>{N})(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "§ 5–7", "section five to seven")),
+    form(ROMAN, r"{W}(?:{PAUSE}{W})*-?", ALL, roman_numbers, (English, "VI", "six | the sixth | vee eye")),
+    form("number or the word I", r#"(?P<word>[^ ]*[{A}0-9]["”’')»]*) I(?P<rest>(?:(?:['’-]|{PAUSE}){W})*)"#, EN, after_capital, (English, "George I", "George one | George the first | George, I")),
     form("law", r"(?P<law>(?:{LAW} ){1,3})(?:(?P<label>n\.?º|nº|Nº|N\.º|n°|N°) ?)?(?P<n>{I})/(?P<y>{Y}|[0-9]{2})", PT_ES, law, (Portuguese, "Lei 8.078/1990", "Lei oito mil e setenta e oito de mil novecentos e noventa")),
     form("Greek letter", r"(?P<letter>[{GREEK}])(?:-(?P<word>{W}))?", ALL, greek, (English, "β-lactam", "beta lactam")),
 ];
@@ -225,10 +224,6 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{POINTED}", ways_of(facts.pointed)),
         ("{LABEL}", first(facts.labels)),
         ("{LAW}", with_capitals(LAWS.split_whitespace().collect())),
-        (
-            "{NUMBERED}",
-            with_capitals(facts.numbered.split(' ').chain(facts.lettered.split(' ')).collect()),
-        ),
     ];
     parts.iter().fold(pattern.to_string(), |pattern, (name, part)| pattern.replace(name, part))
 }
@@ -376,16 +371,22 @@ fn spell(digits: &str, language: Language) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// A Roman number that is no word: `XIX`, and not `CD` or `MD`.
-fn looks_roman(text: &str) -> bool {
-    let least = if text.contains(['C', 'D', 'M']) {
-        4
-    } else if text.contains('L') {
-        3
-    } else {
-        2
-    };
-    text.len() >= least && roman(text).is_some()
+/// The name of the one row that reads a text with a Roman number (`matches` of `lib.rs`).
+pub(crate) const ROMAN: &str = "Roman number";
+
+/// Between two words with no space.
+const DASHES: [char; 3] = ['-', '–', '—'];
+
+/// The value of `word` and its letters, which go up to the first apostrophe. The English `I` has its own row.
+fn roman_word(word: &str, language: Language) -> Option<(u64, &str)> {
+    let letters = word.trim_matches(|c: char| !c.is_alphanumeric()).split(['\'', '’']).next()?;
+    let value = roman(letters).filter(|_| letters != "I" || language != English)?;
+    Some((value, letters))
+}
+
+/// A word of `text` is a correct Roman number in capital letters. A hyphen or a dash separates two words.
+pub(crate) fn has_roman(text: &str, language: Language) -> bool {
+    text.split(DASHES).any(|word| roman_word(word, language).is_some())
 }
 
 fn words(found: &Found<'_>) -> Readings {
@@ -405,13 +406,6 @@ fn words(found: &Found<'_>) -> Readings {
     };
     if parts().any(is_sign) {
         return Err(OtherForm);
-    }
-    if parts().flat_map(|part| part.split('-')).any(looks_roman) {
-        return unclear::ROMAN.refuse();
-    }
-    // "Carlos I" and "vitamina I": Portuguese and Spanish have no word "I".
-    if text == "I" && facts.language != English {
-        return unclear::ROMAN.refuse();
     }
     reading(text.trim_end_matches('-').replace('—', " — "))
 }
@@ -498,40 +492,44 @@ fn day_or_month_first(found: &Found<'_>) -> Readings {
 fn decimal(found: &Found<'_>) -> Readings {
     let (facts, number) = (found.facts, Number::of(found.text, found.facts)?);
     let Some(decimals) = &number.decimals else { return Err(OtherForm) };
-    let mut all = reading(number.words(facts, Itself))?;
-    // `3.10` is also a version, and `9.30` a time.
     if found.text.contains('.') && decimals.len() == 2 {
-        let minutes = decimals.parse().unwrap_or(0);
-        let hour = cardinal(number.whole, facts.language, Feminine);
-        let after = cardinal(minutes, facts.language, Itself);
-        if !decimals.starts_with('0') {
-            let whole = cardinal(number.whole, facts.language, Itself);
-            all.push(Ok(format!("{whole} {} {after}", number.mark)));
-        }
-        if (1..24).contains(&number.whole) && minutes < 60 {
-            let time = match (facts.language, minutes) {
-                (English, 0) => format!("{hour} o'clock"),
-                (English, 1..10) => format!("{hour} oh {after}"),
-                (English, _) => format!("{hour} {after}"),
-                (language, 0) => format!("{hour} {}", hour_noun(number.whole, language)),
-                _ => format!("{hour} {} {after}", facts.and),
-            };
-            all.push(Ok(time));
-        }
+        return Ok(with_point(number.whole, decimals, number.mark, facts));
     }
-    Ok(all)
+    reading(number.words(facts, Itself))
 }
 
+/// The Portuguese `3.5` and `3.14`. The mark of a decimal is the comma, and a person also writes the point.
 fn decimal_point(found: &Found<'_>) -> Readings {
-    let words = |name| {
-        let digits = found.part(name);
-        if digits.len() > 1 && digits.starts_with('0') {
-            spell(digits, Portuguese)
-        } else {
-            cardinal(digits.parse().unwrap_or_default(), Portuguese, Itself)
-        }
-    };
-    reading(format!("{} ponto {}", words("a"), words("b")))
+    let (facts, decimals) = (found.facts, found.part("b"));
+    let whole = found.part("a").parse().map_err(|_| OtherForm)?;
+    if decimals.len() == 2 {
+        return Ok(with_point(whole, decimals, "ponto", facts));
+    }
+    let digits = spell(decimals, facts.language);
+    reading(format!("{} ponto {digits}", cardinal(whole, facts.language, Itself)))
+}
+
+/// The readings of a number with a point and two digits that are correct: each digit, the two digits as a number, and a time.
+fn with_point(number: u64, decimals: &str, mark: &str, facts: &Facts) -> Vec<Reading> {
+    let whole = cardinal(number, facts.language, Itself);
+    let mut all = vec![Ok(format!("{whole} {mark} {}", spell(decimals, facts.language)))];
+    let minutes = decimals.parse().unwrap_or(0);
+    let hour = cardinal(number, facts.language, Feminine);
+    let after = cardinal(minutes, facts.language, Itself);
+    if !decimals.starts_with('0') {
+        all.push(Ok(format!("{whole} {mark} {after}")));
+    }
+    if (1..24).contains(&number) && minutes < 60 {
+        let time = match (facts.language, minutes) {
+            (English, 0) => format!("{hour} o'clock"),
+            (English, 1..10) => format!("{hour} oh {after}"),
+            (English, _) => format!("{hour} {after}"),
+            (language, 0) => format!("{hour} {}", hour_noun(number, language)),
+            _ => format!("{hour} {} {after}", facts.and),
+        };
+        all.push(Ok(time));
+    }
+    all
 }
 
 fn digits(found: &Found<'_>) -> Readings {
@@ -1214,21 +1212,9 @@ pub(crate) fn initials(text: &str, _: &Facts) -> Option<String> {
 }
 
 fn label(found: &Found<'_>) -> Readings {
-    let (facts, text) = (found.facts, found.part("n"));
+    let facts = found.facts;
     let noun = find(facts.labels, found.part("label")).ok_or(OtherForm)?;
     let second = found.part("n2");
-    if let Some(value) = roman(text) {
-        return if !second.is_empty() {
-            Err(OtherForm)
-        } else if text.len() == 1 {
-            unclear::ROMAN_LETTER.refuse()
-        } else {
-            reading(format!("{noun} {}", cardinal(value, facts.language, Itself)))
-        };
-    }
-    if !text.starts_with(|c: char| c.is_ascii_digit()) {
-        return Err(OtherForm);
-    }
     let first = found.number("n")?;
     if !found.part("o").is_empty() {
         let small = first.decimals.is_none()
@@ -1255,41 +1241,48 @@ fn label(found: &Found<'_>) -> Readings {
     }
 }
 
-fn world_war(found: &Found<'_>) -> Readings {
-    // "After the World War I left."
-    if found.part("r") == "I" {
-        return unclear::WORLD_WAR.refuse();
+/// `George I`, `World War I`, `Then I`: the English `I` directly after a word with a capital letter.
+fn after_capital(found: &Found<'_>) -> Readings {
+    let (word, rest) = (found.part("word"), found.part("rest"));
+    if !word.contains(char::is_uppercase) {
+        return Err(OtherForm);
     }
-    reading(format!("World War {}", cardinal(found.part("r").len() as u64, English, Itself)))
+    either([
+        &format!("{word} one{rest}"),
+        &format!("{word} the first{rest}"),
+        &format!("{word}, I{rest}"),
+    ])
 }
 
+/// `VI`, `V`, `X-ray`: the number, the ordinal, and the letters as a person spells them.
 fn roman_numbers(found: &Found<'_>) -> Readings {
-    let (facts, noun, text) = (found.facts, found.part("noun"), found.part("r"));
-    let surely = has(facts.numbered, &noun.to_lowercase());
-    let mut out = noun.to_string() + " ";
-    let mut last = 0;
-    let mut rest = text;
-    let mut dash = false;
-    while !rest.is_empty() {
-        let end = rest.find(|c| !"IVXLCDM".contains(c)).unwrap_or(rest.len());
-        let number = &rest[..end];
-        let value = roman(number).ok_or(OtherForm)?;
-        if number.len() == 1
-            && (!surely || !"VXI".contains(number) || facts.language == English && number == "I")
-        {
-            return unclear::ROMAN_LETTER.refuse();
-        }
-        if dash && value <= last {
-            return unclear::DOWN.refuse();
-        }
-        out.push_str(&cardinal(value, facts.language, Itself));
-        let next = rest[end..].find(|c| "IVXLCDM".contains(c)).map_or(rest.len(), |at| end + at);
-        let between = &rest[end..next];
-        dash = matches!(between, "-" | "–");
-        out.push_str(&if dash { format!(" {} ", facts.to) } else { between.to_string() });
-        (last, rest) = (value, &rest[next..]);
+    let language = found.facts.language;
+    let text = found.text.replace("--", "—");
+    // The text with the words of each Roman number.
+    let with = |words: &dyn Fn(u64, &str) -> String| {
+        let parts = text.split_inclusive(DASHES).map(|word| match roman_word(word, language) {
+            Some((value, letters)) => word.replacen(letters, &words(value, letters), 1),
+            None => word.to_string(),
+        });
+        Ok(parts.collect::<String>().replace('—', " — "))
+    };
+    let mut all = vec![with(&|value, _| cardinal(value, language, Itself))];
+    if language == English {
+        // A year: "twenty twenty".
+        all.push(with(&|value, _| {
+            if value < 1000 { english(value) } else { english_pairs(value) }
+        }));
+        all.push(with(&|value, _| format!("the {}", english_ordinal(value))));
+    } else {
+        all.extend([false, true].map(|last| with(&|value, _| ordinal(value, language, last))));
     }
-    reading(out)
+    all.push(with(&|_, letters| {
+        let names = found.facts.letters.iter();
+        let name =
+            |one: char| names.clone().find(|(letter, _)| *letter == one).map(|(_, name)| *name);
+        letters.chars().filter_map(name).collect::<Vec<_>>().join(" ")
+    }));
+    Ok(all)
 }
 
 /// The names of a law, and the words between its name and its number.
