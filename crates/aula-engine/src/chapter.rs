@@ -456,7 +456,7 @@ impl GuestFinishedChapter for FinishedRes {
     }
 
     fn timeline(&self) -> crate::bindings::exports::aula::engine::engine::DrawnTimeline {
-        crate::plan::stills::drawn_timeline(&self.chapter)
+        crate::convert::timeline_record(crate::plan::stills::drawn_timeline(&self.chapter))
     }
 
     fn pace(&self) -> Option<crate::bindings::exports::aula::engine::engine::Pace> {

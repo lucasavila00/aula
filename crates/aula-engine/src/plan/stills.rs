@@ -3,23 +3,21 @@
 
 use aula_stage::Chapter;
 use aula_timing::narration::Narration;
-use aula_timing::timeline::ChapterTimeline;
+use aula_timing::timeline::{ChapterTimeline, ParagraphView, SceneTimeline, Still, StillEmbed};
 use aula_timing::{ChapterText, embed_name, line_name};
 
-use crate::bindings::exports::aula::engine::engine::{
-    DrawnTimeline, ParagraphView, Still, StillEmbed,
-};
-use crate::convert::{kind, timeline_record};
-
 /// The timeline of a drawn chapter, with its card frame, its stills and its paragraphs.
-pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
+pub(crate) fn drawn_timeline(chapter: &Chapter) -> SceneTimeline {
     let timeline = chapter.timeline();
     let text = chapter.text();
-    DrawnTimeline {
+    SceneTimeline {
+        // The size of every scene of the engine (`Recording::scene`).
+        width: aula_mobject::PIXEL_WIDTH,
+        height: aula_mobject::PIXEL_HEIGHT,
         card_frame: card_frame(&timeline) as u32,
         stills: stills(text, &timeline, chapter.full_frames()),
         paragraphs: paragraphs(text, &timeline, chapter.full_frames()),
-        ..timeline_record(timeline)
+        chapter: timeline,
     }
 }
 
@@ -81,7 +79,7 @@ fn stills(text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Stil
             embed: Some(StillEmbed {
                 path: clip.path.clone(),
                 image: clip.image.clone(),
-                kind: kind(clip.kind),
+                kind: clip.kind,
                 length: format!("{:.1} s", clip.seconds),
             }),
         });
