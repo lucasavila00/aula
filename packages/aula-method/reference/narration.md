@@ -129,7 +129,6 @@ The step is only for convenience: you write `5%`, and the caption shows `5%`. It
 | Date | `2020-05-02`, `May 2, 2020`, `May 1968` | "May the second, twenty twenty" |
 | Time | `9:30 am`, `2:30 pm` (`14h30` in Portuguese and Spanish) | "nine thirty AM" |
 | Ordinal | `22nd`, `2ª` | "twenty second" |
-| Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
 | Number with a sign | `~40`, `-5`, `12×` | "about forty", "minus five", "twelve times" |
 | Fraction in English | `½`, `2½` | "half", "two and a half" |
@@ -159,7 +158,7 @@ When aula knows no reading, the error says what to write:
 
 ```text
 error[say-unclear]: "x²" is not clear: it is a formula, or it has a sign of one, and aula does not read it
-  fix: write the words, for example "x squared" or "Control C", and draw a formula with m.MathTex; or keep it in the captions with pronounce("x²", { ipa: "…" })
+  fix: write the words, for example "x squared" or "Control S", and draw a formula with m.MathTex; or keep it in the captions with pronounce("x²", { ipa: "…" })
 ```
 
 These forms are not read:
@@ -181,7 +180,7 @@ These forms are not read:
 | `the kg` | "kilogram" or "kilograms" | the word |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
-| `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+C` | A formula, or a text with a sign of a formula | the words: "x squared", "Control C" |
+| `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
@@ -189,9 +188,8 @@ These forms are not read:
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
-| `George VI`, `Louis XIV` | "six" or "the sixth" | "George the Sixth" |
-| `George V`, `Malcolm X`, and `I` in Portuguese and Spanish | "five", "the fifth" or the letter | the words, or the letter with its sounds |
-| `King George I`, `In Paris I saw` in English: an `I` directly after a word with a capital letter that is not the first word of the sentence | "one", "the first" or the word "I" | "George the First", or a comma: `In Paris, I saw` |
+| `George V`, `século XIX`, `X-ray`, `vitamin C`: a correct Roman number in capital letters | The number, the ordinal or the letters | the words, or the letters with their sounds |
+| `World War I`, `Then I left` in English: an `I` directly after a word with a capital letter | "one", "the first" or the word "I" | "World War One", or a comma: `Then, I left` |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |

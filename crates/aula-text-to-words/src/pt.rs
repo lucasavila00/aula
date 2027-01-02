@@ -86,8 +86,15 @@ pub(crate) const FACTS: Facts = Facts {
         ("§", "parágrafo"),
         ("§§", "parágrafos"),
     ],
-    numbered: "artigo ato canto capítulo capítulos cena inciso incisos livro século séculos tomo título volume",
-    lettered: "anexo apêndice classe fase figura grau grupo nível parte seção tabela tipo",
+    letters: [
+        ('C', "cê"),
+        ('D', "dê"),
+        ('I', "i"),
+        ('L', "ele"),
+        ('M', "eme"),
+        ('V', "vê"),
+        ('X', "xis"),
+    ],
     before: [
         "menos de",
         "no máximo",

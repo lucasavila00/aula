@@ -84,8 +84,15 @@ pub(crate) const FACTS: Facts = Facts {
     short: ENGLISH_SHORT,
     pointed: ENGLISH_POINTED,
     labels: &[("#", "number"), ("§", "section")],
-    numbered: "act article book canto chapter psalm scene title volume",
-    lettered: "annex appendix class figure grade group level part phase section stage table type",
+    letters: [
+        ('C', "see"),
+        ('D', "dee"),
+        ('I', "eye"),
+        ('L', "ell"),
+        ('M', "em"),
+        ('V', "vee"),
+        ('X', "ex"),
+    ],
     before: [
         "less than",
         "at most",

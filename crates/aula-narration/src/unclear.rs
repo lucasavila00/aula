@@ -91,10 +91,7 @@ fn with_pauses<'a>(
         let why = unclear(at);
         let said = match why {
             Some(
-                words::Why::Readings(_)
-                | words::Why::Unread { .. }
-                | words::Why::Short { .. }
-                | words::Why::Letter { .. },
+                words::Why::Readings(_) | words::Why::Unread { .. } | words::Why::Short { .. },
             ) => String::new(),
             Some(words::Why::InnerEnd) => without_end(word, |c| FINAL.contains(c)),
             None if is_due && !has_letter(word) => String::new(),
@@ -257,34 +254,6 @@ pub(crate) fn of_text(
                 format!("{text:?} {what}. Pick one:{lines}")
             };
             Diagnostic::error(message).code(CODE)
-        }
-        words::Why::Letter { number, letter, after } => {
-            // An entry of the lexicon is for each `V` of the video, so a title has the words of the number.
-            let has_sounds = !matches!(source, Source::Title | Source::Request);
-            let mut lines: Vec<String> = Vec::new();
-            for words in &number {
-                let ipa = reader.as_mut().and_then(|one| one.sounds(words));
-                lines.push(match ipa.filter(|_| has_sounds) {
-                    Some(ipa) => format!("{} for {words:?}", to_copy(source, &letter, &ipa)),
-                    None => format!("write {words:?}"),
-                });
-            }
-            let ipa = reader.as_mut().and_then(|one| one.letters(&letter));
-            let ipa = ipa.unwrap_or_else(|| "…".to_owned());
-            let itself = letters_to_copy(source, &letter, &ipa, false, false);
-            let what = match after {
-                None => {
-                    lines.push(format!("{itself}, the letter"));
-                    format!("{letter:?} is a Roman number or a letter")
-                }
-                Some(before) => {
-                    lines.push(format!("{itself}, the word; or write \"{before}, {letter}\""));
-                    format!("{letter:?} after {before:?} is a Roman number or the word {letter:?}")
-                }
-            };
-            let lines = lines.iter().enumerate();
-            let lines: String = lines.map(|(at, line)| format!("\n  {}. {line}", at + 1)).collect();
-            Diagnostic::error(format!("{what}. Pick one:{lines}")).code(CODE)
         }
         words::Why::InnerEnd => {
             let end = match source {
