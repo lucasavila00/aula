@@ -272,7 +272,7 @@ The page of a video is not a file of a build. It has `Content-Security-Policy: f
 
 ### The `Cache-Control` of each answer
 
-Each answer of aula-cloud has one of three values. The answer must have the status `200`, `206` or `304`, and a hash in the name of its file, to get one of the first two. [ADR 44](../adr/44-each-name-has-a-hash.md#who-can-keep-an-answer-of-aula-cloud) has the reason.
+Each answer of aula-cloud has one of three values. The answer must have the status `200`, `206` or `304`, and a file that never changes, to get one of the first two. Such a file has a hash in its name, or is [a file of aula's CDN](cdn.md). [ADR 44](../adr/44-each-name-has-a-hash.md#who-can-keep-an-answer-of-aula-cloud) has the reason.
 
 | Path | `Cache-Control` |
 | --- | --- |

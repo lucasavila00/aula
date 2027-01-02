@@ -79,13 +79,13 @@ The origin returns the following response for a file.
 | --- | --- |
 | Status | `200` |
 | `Content-Type` | The `type` of the row. |
-| `Cache-Control` | `public, max-age=31536000, immutable`, for each key with a `<hash>`. |
+| `Cache-Control` | `public, max-age=31536000, immutable`. |
 | Body | The bytes of the file. Its size is `bytes`, and its SHA-256 is `sha256`. |
 
 | Server | Response headers |
 | --- | --- |
-| Origin | The manifest specifies the file's `Content-Type`. A key with a `<hash>` has `Cache-Control: public, max-age=31536000, immutable`. |
-| Cloud mirror | The mirror permits cross-origin reads. A key with a `<hash>` has the same `Cache-Control` as on the origin. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
+| Origin | The manifest specifies the file's `Content-Type`. Each file at `aula-cdn/<key>` has `Cache-Control: public, max-age=31536000, immutable`, also when its key has no hash: a file never changes. |
+| Cloud mirror | The mirror permits cross-origin reads. Each file has the same `Cache-Control` as on the origin. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
 | Site with copied files | The site supplies the bytes. Its web server sets the headers. |
 
 [The README of `aula-cdn`](../../crates/aula-cdn/README.md) has the checks and the upload.
