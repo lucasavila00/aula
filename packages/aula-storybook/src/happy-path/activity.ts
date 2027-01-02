@@ -32,6 +32,7 @@ const rowOf = ([time, by, did, times]: Done): ActivityRow => ({
   ...(typeof by === "string" ? { person: by, platform: "web" } : { person: by.agentOf, platform: "mcp" }),
   ...did,
   outcome: null,
+  fileSize: null,
   times: times ?? 1,
   time: `2026-12-${time}:00.000Z`,
 });

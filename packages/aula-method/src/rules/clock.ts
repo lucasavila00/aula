@@ -98,7 +98,7 @@ export const heavyObject: Rule<{ maxBytes: number }> = {
       for (const line of chapter.scene?.lines ?? []) {
         if (line.bytes <= maxBytes) continue;
         report({
-          message: `the objects of this line take ${(line.bytes / 1000).toFixed(0)} KB of the scene after gzip, and a chapter can have 1 MB: ${line.cause}`,
+          message: `the objects of this line take ${line.size} of the scene after gzip, and a chapter can have 1 MB: ${line.cause}`,
           at: line.place,
           hint: line.fix,
         });

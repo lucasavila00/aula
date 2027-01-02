@@ -12,13 +12,14 @@ import {
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
+import { counted } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 
 import { Marked } from "./marked.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { Check, RunRow, RunState } from "./generated/contract.ts";
 import { PageLink } from "./page-link.tsx";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 type Look = {
   /** The color of the icon. */

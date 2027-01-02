@@ -283,7 +283,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-inertia",
  "aula-site",
- "aula-timing",
  "aula-voices",
  "aws-lc-rs",
  "axum",
@@ -317,6 +316,7 @@ version = "0.1.0"
 dependencies = [
  "aula-cloud-rules",
  "aula-contract",
+ "aula-diagnostic",
  "aula-inertia",
  "schemars 1.2.3",
  "serde",
@@ -427,6 +427,7 @@ name = "aula-diagnostic"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "ts-rs",
 ]
 
 [[package]]
@@ -477,6 +478,7 @@ dependencies = [
 name = "aula-media"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "roxmltree",
 ]
 
@@ -484,6 +486,7 @@ dependencies = [
 name = "aula-mobject"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "i_overlay",
  "rustybuzz",
  "valo-pathops",

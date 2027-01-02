@@ -460,7 +460,7 @@ fn the_warnings_of_the_types_are_there_when_a_limit_ends_the_code() {
     let index = "declare const console: { log(text: string): void };
 export const side: number = \"a\";\nconsole.log(\"a\".repeat(2 ** 24 + 1));\n";
     let ran = run(&project("limit", &[("index.ts", index)]), "await load()", Disk::default());
-    assert_eq!(ran, (Err(RunError::Printed(16 << 20)), "warning TS2322 index.ts:2".to_owned()));
+    assert_eq!(ran, (Err(RunError::Printed(16_000_000)), "warning TS2322 index.ts:2".to_owned()));
 }
 
 const TWICE: &str = "import { side } from \"./kit.ts\";

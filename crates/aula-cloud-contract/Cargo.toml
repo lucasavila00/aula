@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-cloud-rules.workspace = true
+aula-diagnostic.workspace = true
 aula-contract = { workspace = true, features = ["schemars"] }
 aula-inertia.workspace = true
 schemars = "1"

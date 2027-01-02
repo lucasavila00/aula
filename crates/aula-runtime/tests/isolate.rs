@@ -109,7 +109,7 @@ fn a_printed_text_has_no_control_characters_and_a_limit() {
     assert!(thrown.starts_with("Error: no\\u{1b}[2J\n"), "{thrown}");
 
     let error = run("for (;;) console.log('a'.repeat(1e6));").expect_err("the run ends");
-    assert_eq!(error, RunError::Printed(16 << 20));
+    assert_eq!(error, RunError::Printed(16_000_000));
     assert!(error.to_string().contains("more than 16 MB"), "{error}");
 }
 

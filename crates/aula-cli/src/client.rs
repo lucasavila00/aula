@@ -100,7 +100,7 @@ pub fn message(
         umask: own_umask(),
         stdin: if reads { Some(read_stdin()?) } else { None },
         sandbox: false,
-        max_memory: config.max_memory(),
+        max_memory: config.max_memory().bytes(),
         speech_requests_at_once: config.speech_requests_at_once(),
     })
 }

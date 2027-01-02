@@ -217,7 +217,7 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
-- The first row of a chapter is its card: `4    0.0s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
+- The first row of a chapter is its card: `4    0.0 s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
@@ -519,7 +519,7 @@ double-the-side.ts
 - A chapter whose code runs for 60 s ends the command. Only this text prints, with no place, and the exit code is 1:
 
 ```text
-error: a chapter ran for 60 s and did not end
+error: a chapter ran for 1 min 0 s and did not end
   fix: look for a loop with no end in the code of the chapter
 ```
 

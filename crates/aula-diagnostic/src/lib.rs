@@ -1,13 +1,17 @@
 //! # What it is
 //!
-//! The one form of a problem in aula, and its text for a terminal: the place, the severity, the code, what is wrong and the fix.
-//! Agents read these reports and act on them, so each part of aula uses this form.
+//! The one form of what a program of aula says to a person or to an agent: a problem, the report of many problems, and each number
+//! in a message. A problem has the place, the severity, the code, what is wrong and the fix. A number is a count, a length of time,
+//! the size of a file or an amount of memory. Each program and each server of aula uses this form, so the same problem and the same
+//! number look the same at each place.
 //!
 //! # What it refuses
 //!
 //! - **How a problem is found.** Which problem it is, and its fix, is in the crate that finds it.
 //! - **The stack of a JavaScript error.** To read it looks right here, because the result is a problem. But then each program
 //!   has code for V8, and only the engine gets such a stack.
+//! - **A number that a program reads**, such as a setting, a time in a file of captions or a position in the progress of a download.
+//!   The comma of a count would break it.
 //! - **The name of a command.** The caller of a report gives the command that shows all the findings.
 //!
 //! # What it exports
@@ -17,7 +21,11 @@
 //! | `Diagnostic` | One problem. The crates `miette` and `codespan` have the same |
 //! | `Location`, `CallFrame`, `Severity` | The parts of a problem |
 //! | `report` | The text of a list of problems: each file and each fix one time, and a limit for each code if the caller wants one |
-//! | `plural` | A count and its word |
+//! | `count`, `plural` | A count, and a count with its word: `1,000 files` |
+//! | `duration_text` | A length of time: `12.4 s` or `1 h 2 min 3 s` |
+//! | `position_text` | The place of a line in a chapter: `64.5 s` |
+//! | `file_size`, `FileSize`, `FileSizeUnit` | The size of a file, rounded up: `2 KB`, `1.2 MB` or `84 MB`. 1 KB is 1,000 bytes. The pages of aula-cloud get the amount and the unit, and write them in the language |
+//! | `memory`, `Memory` | A measured amount of memory: `1.3 GB`. 1 GB is 1024³ bytes, as in the limit of a container |
 //! | `plain` | A text from the code of a project, safe for a terminal |
 //! | `causes` | A Rust error and its causes, in one line |
 //!
@@ -35,14 +43,13 @@ use std::iter::successors;
 
 use serde::{Deserialize, Serialize};
 
+mod numbers;
 mod related;
 pub mod report;
 
-/// A count and its word: `1 file`, `2 files`.
-#[must_use]
-pub fn plural(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
+pub use numbers::{
+    FileSize, FileSizeUnit, Memory, count, duration_text, file_size, memory, plural, position_text,
+};
 
 /// `text`, which comes from the code of a project, with each control character escaped (`\u{1b}`): only a newline and a tab
 /// stay. A terminal obeys the others.

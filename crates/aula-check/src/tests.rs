@@ -159,21 +159,21 @@ fn the_text_of_a_timeline() {
 ## intro
 Squares (4.9 s, starts at 0.0 s)  aula.json
               warning[sound-unclear]: \"Manim\": aula guesses
-         0.0s Squares (card)
+         0.0 s Squares (card)
 
 ## 01-a
 Metaphor: a square
 Ambient motion: off
-Double the side (75.2 s, starts at 4.9 s)  a.ts
-    4    0.0s Double the side (card, not spoken)
-    4    0.0s paragraph
+Double the side (1 min 15 s, starts at 4.9 s)  a.ts
+    4    0.0 s Double the side (card, not spoken)
+    4    0.0 s paragraph
         sources: a, b
-    5    0.2s   say  The side doubles.
+    5    0.2 s   say  The side doubles.
               warning[narration-waits]: the narration waits
               warning[sound-unclear]: \"side\": aula does not know it
-    6    2.0s   show the square grows (25%)
+    6    2.0 s   show the square grows (25%)
               8:5 error[show-x]: a move fails
-    9    4.5s   embed the demo (clips/demo.mp4, 1.5 s)
+    9    4.5 s   embed the demo (clips/demo.mp4, 1.5 s)
 
 Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
@@ -694,12 +694,12 @@ fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
 Metaphor: a sentence of bars
 Ambient motion: drift
 The teacher  chapter.ts
-    1       - The teacher (card)
-   10       - paragraph
+    1        - The teacher (card)
+   10        - paragraph
         mechanism: the sentence splits into sounds
         sources: notes.txt
-   11       -   say  The narrator reads a sentence as a list of sounds.
-   12       -   show the sentence, then its phonemes under it (25%)
+   11        -   say  The narrator reads a sentence as a list of sounds.
+   12        -   show the sentence, then its phonemes under it (25%)
 "
     ));
     let stills: Vec<_> = video.chapters[0].items.iter().map(|i| i.still.as_deref()).collect();
@@ -719,12 +719,12 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
     let video = check(vec![chapter_of("01-a", sample_text(), &found, None)], vec![fonts]);
     let text = shown(&video);
     assert!(text.contains(
-        "   12       -   show the sentence, then its phonemes under it (25%)
+        "   12        -   show the sentence, then its phonemes under it (25%)
               warning[test]: on the show line
               fix: a hint
               14:3 warning[test]: inside the move function
               13:3 warning[test]: a line after the show
-   20       - paragraph"
+   20        - paragraph"
     ));
     // A finding of the chapter is under the chapter line, one of the video under the header.
     assert!(text.contains(
@@ -789,7 +789,7 @@ fn an_embed_has_its_clip_and_the_name_of_its_still() {
     );
     assert_eq!(items[2].still.as_deref(), Some("E0007"));
     assert!(
-        shown(&video).contains("\n    7       -   embed the demo plays (clips/demo.mp4, 2.0 s)\n")
+        shown(&video).contains("\n    7        -   embed the demo plays (clips/demo.mp4, 2.0 s)\n")
     );
 }
 

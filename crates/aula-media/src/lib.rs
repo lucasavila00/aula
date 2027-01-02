@@ -49,23 +49,3 @@ pub use clip::{Clip, probe_clip};
 pub use picture::{DrawablePicture, PictureFormat, probe_picture};
 pub use uses::{FileUse, extension, is_asset_file};
 pub use wav::{Pcm, float_wav, pcm_samples, pcm_wav, speech_samples};
-
-/// `bytes` in MB (1024² bytes), with one decimal, rounded up: a file that is over a limit never has the number of the
-/// limit.
-fn megabytes(bytes: u64) -> String {
-    let tenths = (bytes * 10).div_ceil(1024 * 1024);
-    format!("{}.{}", tenths / 10, tenths % 10)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::megabytes;
-
-    #[test]
-    fn megabytes_have_one_decimal_rounded_up() {
-        assert_eq!(megabytes(1024 * 1024), "1.0");
-        assert_eq!(megabytes(1024 * 1024 + 1), "1.1");
-        assert_eq!(megabytes(9_960_000), "9.5");
-        assert_eq!(megabytes(10 * 1024 * 1024), "10.0");
-    }
-}

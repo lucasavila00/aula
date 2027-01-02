@@ -80,7 +80,7 @@ Then sign in with an email of `installAdmins`, and look at [the settings](#the-s
 At its start, each server waits for Postgres, for 5 minutes at most. The frontend server then waits for the bucket, for 5 minutes at most. The git + build server waits for the frontend server for the same time: it gets a part of its config from it, through the database. It then waits for the bucket for only 30 seconds. After a stop, `--restart` starts it again, and it reads this config again. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
 
 ```text
-aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 minutes at most: HTTP 503
+aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 min 0 s at most: HTTP 503
 ```
 
 A wrong host in `databaseUrl`, a wrong `s3.endpointUrl` or a wrong `s3.bucketName` makes the server wait too: the reason is in this line. After this time, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.

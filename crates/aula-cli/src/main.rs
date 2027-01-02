@@ -224,11 +224,11 @@ fn install(command: &Command) -> Result<i32, Box<dyn Error>> {
     Ok(i32::from(!done.failed.is_empty()))
 }
 
-/// Ends this process when it uses more than `max_memory` with the programs that it starts.
-fn end_over(max_memory: u64) {
+/// Ends this process when it goes over one of `limits` with the programs that it starts.
+fn end_over(limits: ProcessLimits) {
     thread::spawn(move || {
         let (_runs, ended) = channel();
-        let over = until_over(process::id(), ProcessLimits::new(max_memory), &ended);
+        let over = until_over(process::id(), limits, &ended);
         eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
         process::exit(1);
     });
@@ -283,9 +283,9 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         CommandName::ExportCloud => {
             lower_priority()?;
             let max_memory = config.max_memory();
-            end_over(max_memory);
+            end_over(ProcessLimits::new(max_memory));
             let build_id = build_id(&daemon::program()?)?;
-            finish(export_cloud(&this_process(env), &command, &build_id, max_memory))
+            finish(export_cloud(&this_process(env), &command, &build_id, max_memory.bytes()))
         }
         // A server runs the code of other people: no option changes this.
         CommandName::BuildCloud => sandbox::run(command, args, &config, env),
@@ -297,7 +297,7 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         | CommandName::Export
         | CommandName::Build => match command.isolation.unwrap_or(Isolation::None) {
             Isolation::None => {
-                let daemon = SharedDaemon::new(&env, config.max_memory())?;
+                let daemon = SharedDaemon::new(&env, config.max_memory().bytes())?;
                 client::run(command, args, &config, env, &daemon)
             }
             Isolation::Process => client::run(command, args, &config, env, &OwnDaemon),

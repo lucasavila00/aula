@@ -37,9 +37,13 @@ export function stringsOf<Catalog extends object>(
   return { ...catalogs.en, language: "en" };
 }
 
+/** The params of a text. A number is a name, such as the 3 of "Revision 3". A count is a text of `numbers.ts`, so the compiler
+ * refuses a number as `count`. */
+type Params = Readonly<Record<string, string | number>> & { readonly count?: string | null | undefined };
+
 /** `template` with each `{param}` filled from `params`, in the template's own word order. A
  * param the template names and the caller lacks is an error, never a silent hole. */
-export function fill(template: string, params: Readonly<Record<string, string | number>>): string {
+export function fill(template: string, params: Params): string {
   return template.replace(/\{(\w+)\}/g, (_found, key: string) => {
     const value = params[key];
     if (value == null) throw new Error(`missing {${key}} for "${template}"`);

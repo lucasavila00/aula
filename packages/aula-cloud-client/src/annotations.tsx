@@ -3,6 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
+import { counted, countText } from "aula-ui/numbers";
 import { fill } from "aula-ui/ui-catalog";
 import type { ReactNode } from "react";
 
@@ -15,7 +16,7 @@ import { codeLink, findingFile, findingPlace } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { PageLink } from "./page-link.tsx";
 import { useServerList } from "./use-list-search.ts";
-import { type CloudStrings, counted } from "./ui-catalog/index.ts";
+import type { CloudStrings } from "./ui-catalog/index.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -158,7 +159,7 @@ function Warnings({
                   <span className="font-mono text-[13px] text-kumo-strong">{rule}</span>{" "}
                   <span className="text-kumo-subtle">{video ?? strings.states.ofProject}</span>
                 </span>
-                <span className="flex-none text-kumo-subtle tabular-nums">{count}</span>
+                <span className="flex-none text-kumo-subtle tabular-nums">{countText(count, strings)}</span>
               </Collapsible.Trigger>
               <Collapsible.Panel>
                 <div className="border-t border-kumo-hairline bg-kumo-elevated">
@@ -237,7 +238,7 @@ export function DraftErrors({
             to="/{org}/projects/{address}/runs/{run}"
             params={{ org, address, run: run.run }}
           >
-            {fill(strings.states.allErrors, { count: errors.length })}
+            {fill(strings.states.allErrors, { count: countText(errors.length, strings) })}
           </PageLink>
         </p>
       )}

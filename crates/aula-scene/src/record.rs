@@ -53,10 +53,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use aula_diagnostic::Location;
+use aula_diagnostic::{Location, count, plural};
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::{DeclaredClock, DeclaredSegment, Parent};
-use aula_mobject::limits::{Breach, grouped};
+use aula_mobject::limits::Breach;
 use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::zoomed::Zoomed;
 use aula_mobject::{ImageFile, Mob, P, SCALE};
@@ -596,7 +596,7 @@ impl Recording {
         if self.bytes + self.outlines.bytes() > RECORDING_BYTES {
             self.stop(Breach {
                 message: format!(
-                    "the recording of this chapter is over 1 GiB at this move: {}",
+                    "the recording of this chapter is over 1 GB at this move: {}",
                     self.stored()
                 ),
                 hint: "use fewer objects or fewer points in this move, or make the move shorter; an animation of `m` stores no outline for each step",
@@ -612,16 +612,16 @@ impl Recording {
         let (shapes, outlines) = changed
             .filter(|&keys| keys > 1)
             .fold((0, 0), |(shapes, outlines), keys| (shapes + 1, outlines + keys));
-        let of = |count: usize, what: &str| {
-            format!("{} {what}{}", grouped(count), if count == 1 { "" } else { "s" })
-        };
         if shapes == 0 {
-            return format!("the chapter has {}", of(self.outlines.len(), "outline"));
+            return format!(
+                "the chapter has {}",
+                plural(self.outlines.len(), "outline", "outlines")
+            );
         }
         format!(
             "code changes {}, and the move keeps {}",
-            of(shapes, "shape"),
-            of(outlines, "outline")
+            plural(shapes, "shape", "shapes"),
+            plural(outlines, "outline", "outlines")
         )
     }
 
@@ -726,8 +726,8 @@ impl Recording {
             self.stop(Breach {
                 message: format!(
                     "this move shows {} shapes at one time; the limit is {}",
-                    grouped(shapes),
-                    grouped(SHAPES)
+                    count(shapes),
+                    count(SHAPES)
                 ),
                 hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
                 code: "limit-shapes",
@@ -1296,7 +1296,7 @@ mod tests {
         let breach = over.breach.clone().unwrap();
         assert_eq!(
             breach.message,
-            "this move shows 20 001 shapes at one time; the limit is 20 000"
+            "this move shows 20,001 shapes at one time; the limit is 20,000"
         );
         assert_eq!(breach.code, "limit-shapes");
         assert!(over.spans.is_empty());
@@ -1313,7 +1313,7 @@ mod tests {
         let breach = r.breach.take().unwrap();
         assert_eq!(
             breach.message,
-            "the recording of this chapter is over 1 GiB at this move: the chapter has 1 outline"
+            "the recording of this chapter is over 1 GB at this move: the chapter has 1 outline"
         );
         assert_eq!(breach.code, "limit-recording");
         let spans = r.spans.len();
@@ -1339,7 +1339,7 @@ mod tests {
             r.record(&stage, None);
         }
         let breach = r.breach.take().unwrap();
-        let start = "the recording of this chapter is over 1 GiB at this move: code changes 1 shape, and the move keeps ";
+        let start = "the recording of this chapter is over 1 GB at this move: code changes 1 shape, and the move keeps ";
         let outlines =
             breach.message.strip_prefix(start).and_then(|rest| rest.strip_suffix(" outlines"));
         assert!(

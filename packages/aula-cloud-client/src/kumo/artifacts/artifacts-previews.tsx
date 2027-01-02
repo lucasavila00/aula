@@ -35,7 +35,6 @@ import type {
 import {
   baseName,
   fileByteSize,
-  formatBytes,
   parentPath,
 } from "./artifacts-utils";
 
@@ -46,7 +45,7 @@ export type { ArtifactsPreview, ArtifactsPreviewInput, ArtifactsPreviewMatch };
 // =============================================================================
 
 /** The inline source limit and the default limit for text previews. */
-export const MAX_PREVIEW_BYTES = 1024 * 1024;
+export const MAX_PREVIEW_BYTES = 1_000_000;
 
 export function previewByteLimit(
   preview: ArtifactsPreview | undefined,
@@ -57,21 +56,20 @@ export function previewByteLimit(
   );
 }
 
-const MAX_PDF_MIB = 50;
-const MAX_PDF_BYTES = MAX_PDF_MIB * 1024 * 1024;
+const MAX_PDF_MB = 50;
+const MAX_PDF_BYTES = MAX_PDF_MB * 1_000_000;
 
 function PdfDownload({ file }: { file: ArtifactsFile }) {
   const labels = useLabels();
   const size =
-    file.size && file.size > MAX_PDF_BYTES ? formatBytes(file.size) : undefined;
+    file.size && file.size > MAX_PDF_BYTES
+      ? labels.fileSize(file.fileSize)
+      : undefined;
   return (
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={file.path} className="size-8" />}
       title={labels.pdfTooLarge}
-      description={labels.pdfLimit(
-        MAX_PDF_MIB,
-        size === formatBytes(MAX_PDF_BYTES) ? undefined : size,
-      )}
+      description={labels.pdfLimit(labels.fileSize({ amount: MAX_PDF_MB, unit: "MB" }), size)}
       contents={
         <LinkButton
           size="sm"
@@ -87,19 +85,17 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
 }
 
 function TooLargeToPreview({
-  path,
-  size,
+  file: { path, fileSize },
   onShowAnyway,
 }: {
-  path: string;
-  size: number;
+  file: ArtifactsFile;
   onShowAnyway: () => void;
 }) {
   const labels = useLabels();
   return (
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={path} className="size-8" />}
-      title={labels.tooLargeToPreview(formatBytes(size))}
+      title={labels.tooLargeToPreview(labels.fileSize(fileSize))}
       contents={
         <Button size="sm" onClick={onShowAnyway}>
           {labels.showAnyway}
@@ -1079,7 +1075,7 @@ export const builtins = {
   csv: {
     id: "csv",
     match: { extensions: ["csv", "tsv"] },
-    maxBytes: 2 * 1024 * 1024,
+    maxBytes: 2_000_000,
     render: (input) => <DelimitedTable {...input} />,
   },
   json: {
@@ -1222,8 +1218,7 @@ export function PreviewSlot({
   if (size > previewByteLimit(preview) && shownKey !== consentKey) {
     return (
       <TooLargeToPreview
-        path={file.path}
-        size={size}
+        file={file}
         onShowAnyway={() => setShownKey(consentKey)}
       />
     );

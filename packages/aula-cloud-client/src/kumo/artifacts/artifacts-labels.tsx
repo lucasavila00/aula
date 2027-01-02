@@ -1,4 +1,6 @@
+import { countText, fileSizeText } from "aula-ui/numbers";
 import { createContext, useContext } from "react";
+import type { FileSize } from "../../generated/contract.ts";
 import { timeAgo } from "./artifacts-utils";
 
 /** Edit the copy here, or provide a translated set around a browser. */
@@ -173,10 +175,12 @@ export const ARTIFACTS_DEFAULT_LABELS = {
   showAllLines: (count: number) =>
     "Show all " + count.toLocaleString() + " lines",
   pdfTooLarge: "PDF too large to preview",
-  pdfLimit: (limit: number, size?: string) =>
+  pdfLimit: (limit: string, size?: string) =>
     size
-      ? `This PDF is ${size}. The limit is ${limit} MB.`
-      : `This PDF exceeds the ${limit} MB preview limit.`,
+      ? `This PDF is ${size}. The limit is ${limit}.`
+      : `This PDF exceeds the ${limit} preview limit.`,
+  count: (count: number) => countText(count, { language: "en" }),
+  fileSize: (size: FileSize) => fileSizeText(size, { language: "en" }),
   tooLargeToPreview: (size: string) =>
     `This file is too large to preview (${size}).`,
   showAnyway: "Show anyway",

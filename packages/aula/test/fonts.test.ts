@@ -48,7 +48,7 @@ const host: Host = {
   media: (file) => {
     if (file.endsWith("fonts/big.ttf"))
       return {
-        size: 10.5 * 1024 * 1024,
+        size: 10_500_000,
         read: () => {
           throw new Error("the host read a font that is too large");
         },
@@ -307,10 +307,10 @@ describe("aula check of the font files", () => {
     ).toEqual([
       'fonts: no file "fonts/missing.ttf"',
       'fonts: "fonts/notes.txt" is not a font: TTF or OTF',
-      'fonts: "fonts/big.ttf" is 10.5 MB, and the limit is 10.0 MB',
+      'fonts: "fonts/big.ttf" is 11 MB, and the limit is 10 MB',
       'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF; "fonts/big.ttf" is 10.5 MB, and the limit is 10.0 MB',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF; "fonts/big.ttf" is 11 MB, and the limit is 10 MB',
     ]);
   });
 

@@ -1,6 +1,7 @@
 //! The stills of a drawn chapter: its card frame, its review stills and the view of each
 //! paragraph (`drawn-timeline`).
 
+use aula_diagnostic::duration_text;
 use aula_stage::Chapter;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, ParagraphView, SceneTimeline, Still, StillEmbed};
@@ -80,7 +81,7 @@ fn stills(text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Stil
                 path: clip.path.clone(),
                 image: clip.image.clone(),
                 kind: clip.kind,
-                length: format!("{:.1} s", clip.seconds),
+                length: duration_text(clip.seconds, 1),
             }),
         });
     let mut all: Vec<Still> = std::iter::once(card).chain(of_moves).chain(of_embeds).collect();

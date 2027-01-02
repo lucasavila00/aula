@@ -68,8 +68,10 @@ function SearchField({
 }
 
 function Choice<Id extends string>({
+  strings,
   choice: { name, value, options, long, onChange },
 }: {
+  readonly strings: CloudStrings;
   readonly choice: ListChoice<Id>;
 }) {
   if (long === true)
@@ -96,7 +98,7 @@ function Choice<Id extends string>({
       }}
       tabs={options.map(({ id, word, count }) => ({
         value: id,
-        label: count == null ? word : <WordCount word={word} count={count} />,
+        label: count == null ? word : <WordCount strings={strings} word={word} count={count} />,
       }))}
     />
   );
@@ -127,7 +129,7 @@ export function ListHead<Id extends string>({
       )}
       <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {search != null && <SearchField strings={strings} search={search} />}
-        {choice != null && <Choice choice={choice} />}
+        {choice != null && <Choice strings={strings} choice={choice} />}
         {children != null && <div className="ml-auto flex items-center gap-3">{children}</div>}
       </div>
     </div>

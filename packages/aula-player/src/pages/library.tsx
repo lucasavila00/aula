@@ -22,7 +22,8 @@ import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
-import { fill, plural } from "aula-ui/ui-catalog";
+import { counted } from "aula-ui/numbers";
+import { fill } from "aula-ui/ui-catalog";
 import type { UiStrings } from "../ui-catalog/index.ts";
 
 import { PAGE_PART } from "../focus.ts";
@@ -31,17 +32,12 @@ import type { Shell } from "../shell.ts";
 import { ListPageHead, PlaylistPage, type PlaylistPageVideo } from "./playlist-page.tsx";
 import { RouterUpLink } from "./up-link.tsx";
 
-/** A plural string of the list with its count: "3 videos". */
-function counted(strings: UiStrings, forms: UiStrings["library"]["videosCount"], count: number): string {
-  return fill(plural(forms, count, strings.language), { count });
-}
-
 /** The strings of the playlist, from the catalog of the page in its language. */
 function playlistStrings(strings: UiStrings): PlaylistStrings {
   const count =
     (forms: UiStrings["library"]["videosCount"]) =>
     (value: number): string =>
-      counted(strings, forms, value);
+      counted(forms, value, strings);
   return {
     previousVideos: (playlist) => fill(strings.library.previousVideos, { playlist }),
     moreVideos: (playlist) => fill(strings.library.moreVideos, { playlist }),
@@ -113,8 +109,8 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
         description={listing.description}
         stacked
         counts={[
-          counted(shell.strings, library.playlistsCount, listing.playlists.length),
-          counted(shell.strings, library.videosCount, videos.length),
+          counted(library.playlistsCount, listing.playlists.length, shell.strings),
+          counted(library.videosCount, videos.length, shell.strings),
         ]}
         video={videos[0] == null ? null : playlistVideo(videos[0], href)}
         play={library.playFirst}

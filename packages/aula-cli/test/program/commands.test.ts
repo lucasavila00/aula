@@ -603,7 +603,7 @@ test(
     const refused = await run("--resolution", "2160");
     expect([refused.code, refused.stdout]).toEqual([1, ""]);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "error[not-enough-memory]: a 4K export needs 8 GB of memory, and aula can use 4 GB here. It would be very slow, or fail
+      "error[not-enough-memory]: a 4K export needs 8 GB of memory, and aula can use 4.0 GB here. It would be very slow, or fail
         The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less.
       fix: on your computer, set "limits": { "maxMemoryGigabytes": 8 } in ~/.config/aula/config.jsonc
            in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud-git-build.jsonc

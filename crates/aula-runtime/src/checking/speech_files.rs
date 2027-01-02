@@ -14,7 +14,7 @@ use aula_check::run::CheckEnd;
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::video::CheckedPasses;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
-use aula_diagnostic::{Diagnostic, Location, report};
+use aula_diagnostic::{Diagnostic, Location, duration_text, report};
 use aula_narration::script::{CueSentence, Script, ScriptCue, VideoText};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE, line_name};
@@ -147,7 +147,7 @@ impl Speaker {
                 let from = place.as_ref().map(Location::to_string);
                 let path = out.join(&file).display().to_string();
                 let line =
-                    [Some(path), from.clone(), Some(format!("{seconds:.1} s")), Some(text.clone())];
+                    [Some(path), from.clone(), Some(duration_text(seconds, 1)), Some(text.clone())];
                 printed.push(line.into_iter().flatten().collect::<Vec<_>>().join("  "));
                 sounds.push(SoundFile {
                     file,

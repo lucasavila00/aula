@@ -1371,7 +1371,7 @@ test("an organization admin chooses the archived projects, and the search counts
 
   // The choice does not change by itself, also when only an archived project matches.
   await field.fill("banking");
-  await expect(options).toHaveText(["Active0", "Archived1"]);
+  await expect(options).toHaveText(["Active", "Archived1"]);
   await expect(page.getByRole("status")).toContainText("Nothing matches “banking”");
   await options.last().click();
   await expect(names).toHaveText(["Banking basics 2025"]);
@@ -1422,7 +1422,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(options("Which drafts")).toHaveText(["Open3", "Published5", "Closed1"]);
   await expect(rows).toHaveCount(3);
   await field.fill("EQUITY ben");
-  await expect(options("Which drafts")).toHaveText(["Open0", "Published1", "Closed0"]);
+  await expect(options("Which drafts")).toHaveText(["Open", "Published1", "Closed"]);
   await expect(page.getByRole("status")).toContainText("Nothing matches “EQUITY ben”");
   await options("Which drafts").nth(1).click();
   await expect(rows).toHaveCount(1);
@@ -1736,7 +1736,13 @@ const LARGE_FILE = "/acme/projects/demo-videos/blob/main/src/large.tsx";
 const RAW_FILE = "/acme/projects/demo-videos/raw/8831a6c/src/pages.tsx";
 const codeLargeFile: CodeProps = {
   ...codeFileWriter,
-  file: { kind: "text", text: "export const one = 1;\n", size: 2_000_000, url: RAW_FILE },
+  file: {
+    kind: "text",
+    text: "export const one = 1;\n",
+    size: 2_000_000,
+    fileSize: { amount: 2, unit: "MB" },
+    url: RAW_FILE,
+  },
 };
 
 /** What a person can press that is no link. */
@@ -3547,6 +3553,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
           action: { kind: "projectCreated", project: "finance", name: "Finance" },
           href: null,
           outcome: null,
+          fileSize: null,
           times: 1,
           time: `2026-12-${time}:00.000Z`,
         })),
@@ -4980,7 +4987,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(issues.locator("mark")).toHaveText(["slowly"]);
   await expect(page).toHaveURL(/\?q=slowly$/);
   const options = issues.getByRole("tab");
-  await expect(options).toHaveText(["Open1", "Closed0"]);
+  await expect(options).toHaveText(["Open1", "Closed"]);
   await options.last().click();
   await expect(issues.getByRole("status")).toContainText("Nothing matches “slowly”");
   await options.first().click();
