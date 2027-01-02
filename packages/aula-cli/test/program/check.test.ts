@@ -346,12 +346,12 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.5 s)  chapter.ts
+      Two dots (9.3 s)  chapter.ts
           8    2.2s paragraph
-          9    2.4s   say  A dot named Vrelkin comes in.
+          9    2.3s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.4s   show a dot comes in (25%)
+         10    2.3s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 2 warnings, 0 open moves
@@ -411,22 +411,22 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.5 s)  dots.ts
+      Two dots (9.3 s)  dots.ts
                     4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
           8    2.2s paragraph
-          9    2.4s   say  A dot named Vrelkin comes in.
+          9    2.3s   say  A dot named Vrelkin comes in.
                     warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
                     fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
-         10    2.4s   show a dot comes in (25%)
+         10    2.3s   show a dot comes in (25%)
                     warning[first]: the first dot
          11    6.0s paragraph
-         12    6.2s   say  Then a square comes in.
-         13    6.2s   show a square comes in (25%)
+         12    6.1s   say  Then a square comes in.
+         13    6.1s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.5s   say  It stays.
-         15    8.5s   open it stays (25%)
+         14    8.4s   say  It stays.
+         15    8.4s   open it stays (25%)
 
       one: 0 errors, 4 warnings, 1 open move
       exit 0
@@ -1418,7 +1418,7 @@ test(
     });
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
-        "at the end of a paragraph": "3.23",
+        "at the end of a paragraph": "3.25",
         "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }

@@ -16,8 +16,8 @@ pub(crate) const GEORGE: Voice = Voice {
     name: "George",
     gender: Gender::Male,
     description: "aula's own voice.",
-    weights: hosted("1b20c1fddbc8c383f7845c2e08c9c23de231b0ed430b30cc9e27ba7ce5b2dbc0"),
-    version: "0.0.25-george",
+    weights: hosted("685eabd233fdf0dd166b58a174370159b9d15504d9bb6e8be1b1ec806eab974e"),
+    version: "0.0.26-george",
 };
 
 pub(crate) const DORA: Voice = Voice {
