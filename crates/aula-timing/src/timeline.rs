@@ -99,6 +99,67 @@ pub struct ChapterTimeline {
     pub lights: Vec<(i64, i64)>,
 }
 
+/// The timeline of a drawn chapter with its scene, its stills and its paragraphs.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneTimeline {
+    /// Its narration, its waits, its moves and its clips.
+    #[serde(flatten)]
+    pub chapter: ChapterTimeline,
+    /// The width of the frame of the scene in pixels.
+    pub width: u32,
+    /// The height of the frame of the scene in pixels.
+    pub height: u32,
+    /// The frame of the scene that shows its card.
+    pub card_frame: u32,
+    /// Its stills, in the order of their frames.
+    pub stills: Vec<Still>,
+    /// Its paragraphs.
+    pub paragraphs: Vec<ParagraphView>,
+}
+
+/// One still of a drawn chapter.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Still {
+    /// Its name.
+    pub name: String,
+    /// The paragraph that it shows (1 is the first one), or 0 for the heading.
+    pub cue: u32,
+    /// The note of its move or its clip.
+    pub note: String,
+    /// The frame of the scene.
+    pub frame: u32,
+    /// The clip that it shows.
+    pub embed: Option<StillEmbed>,
+}
+
+/// The clip of a still.
+#[derive(Clone, Debug, Deserialize)]
+pub struct StillEmbed {
+    /// Its file, as written.
+    pub path: String,
+    /// The picture of a sound.
+    pub image: Option<String>,
+    /// Its kind.
+    pub kind: EmbedKind,
+    /// Its length (`2.0 s`).
+    pub length: String,
+}
+
+/// A paragraph of a drawn chapter.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParagraphView {
+    /// The frame that shows its complete picture.
+    pub still: u32,
+    /// Its first frame, and the one after its last.
+    pub window: (u32, u32),
+    /// The text of its picture.
+    pub alt: String,
+    /// Whether it has an `embed`.
+    pub has_embed: bool,
+}
+
 /// A time of the video: its sample at the rate of the video, and its seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Time {

@@ -418,15 +418,15 @@ pub(crate) fn pace_record(
 }
 
 /// The WIT form of a chapter timeline.
-pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
+pub(crate) fn timeline_record(x: tl::SceneTimeline) -> w::DrawnTimeline {
+    let tl::SceneTimeline { chapter: x, width, height, card_frame, stills, paragraphs } = x;
     let u = |v: i64| v as u32;
     w::DrawnTimeline {
         sample_rate: x.clock.rate,
         samples: u(x.samples),
         frames: u(x.frames),
-        // The size of every scene of the engine (`Recording::scene`).
-        width: aula_mobject::PIXEL_WIDTH,
-        height: aula_mobject::PIXEL_HEIGHT,
+        width,
+        height,
         narration: narration_record(x.narration),
         cues: x
             .cues
@@ -457,10 +457,31 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
             .collect(),
         moves: x.moves.into_iter().map(u).collect(),
         lights: x.lights.into_iter().map(|(start, end)| (u(start), u(end))).collect(),
-        // The stills of the text of the chapter (`plan::stills::drawn_timeline`).
-        card_frame: 0,
-        stills: vec![],
-        paragraphs: vec![],
+        card_frame,
+        stills: stills
+            .into_iter()
+            .map(|s| w::Still {
+                name: s.name,
+                cue: s.cue,
+                note: s.note,
+                frame: s.frame,
+                embed: s.embed.map(|e| w::StillEmbed {
+                    path: e.path,
+                    image: e.image,
+                    kind: kind(e.kind),
+                    length: e.length,
+                }),
+            })
+            .collect(),
+        paragraphs: paragraphs
+            .into_iter()
+            .map(|p| w::ParagraphView {
+                window: p.window,
+                still: p.still,
+                alt: p.alt,
+                has_embed: p.has_embed,
+            })
+            .collect(),
     }
 }
 

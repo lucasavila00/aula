@@ -1,8 +1,8 @@
 //! The plan of `aula preview`: the chapters that its arguments name, its pictures, and the contact sheets that tile them.
 
-use aula_check::steps::{SceneTimeline, Still};
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_diagnostic::Diagnostic;
+use aula_timing::timeline::{SceneTimeline, Still};
 use aula_timing::{ChapterText, Clock, EmbedKind, FPS};
 
 /// The target that draws the thumbnail of the video: `<out>/thumbnail.png`.
@@ -203,10 +203,9 @@ fn tile_embed(still: &Still) -> Option<TileEmbed> {
 
 #[cfg(test)]
 mod tests {
-    use aula_check::steps::{ParagraphView, StillEmbed};
     use aula_diagnostic::Location;
     use aula_timing::narration::Narration;
-    use aula_timing::timeline::ChapterTimeline;
+    use aula_timing::timeline::{ChapterTimeline, ParagraphView, StillEmbed};
     use aula_timing::{ParagraphText, SAMPLE_RATE};
 
     use super::*;
