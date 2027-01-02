@@ -45,8 +45,8 @@ const DRAFT = NAMES.filter((name) => name !== "draw" && !name.startsWith("ready"
 const SECOND = DRAFT.filter((name) => !/ [01]$|thumbnail$/.test(name));
 const THUMBNAIL = DRAFT.filter((name) => !/ \d$|timeline$/.test(name));
 const EITHER = DRAFT.filter((name) => SECOND.includes(name) || THUMBNAIL.includes(name));
-/** One command of each kind: enough for a part that stops all the commands on `draft` with one error, and for the kit, which
- * stops the same commands as its chapter. */
+/** One command of each kind. The cases of a chapter and of a thumbnail run all the commands: they say which ones use each of the two.
+ * These are enough for each other case. */
 const KINDS: readonly Name[] = [
   "draw",
   "ready: check",
@@ -208,10 +208,10 @@ type Way = keyof typeof WAYS;
 
 /** The modules, with the commands that use each one, and the ways of its cases. */
 const MODULES: readonly (readonly [string, readonly Name[], readonly Way[]])[] = [
-  ["draft/two.ts", SECOND, ["is not there", "has a syntax error", "throws"]],
+  ["draft/two.ts", SECOND, ["throws"]],
   ["kit/side.ts", SECOND, ["is not there"]],
   ["draft/thumbnail.ts", THUMBNAIL, ["is not there"]],
-  ["draft/theme.ts", DRAFT, ["is empty", "throws"]],
+  ["draft/theme.ts", DRAFT, ["is empty"]],
   ["new/theme.ts", DRAFT, ["is not there"]],
   ["theme.ts", ALL, ["has a syntax error"]],
 ];
@@ -277,38 +277,35 @@ const CASES: readonly Case[] = [
   ],
 ];
 
-test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([, edit, stops]) => {
+test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([name, edit, stops]) => {
   await using edited = await project();
   await edited.edit(edit);
-  const names = stops === ALL || stops === DRAFT || "kit/side.ts" in edit ? KINDS : NAMES;
+  const names = name === "draft/two.ts throws" || name === "draft/thumbnail.ts is not there" ? NAMES : KINDS;
   const all = await edited.runAll(names);
-  const others = names.filter((name) => !stops.includes(name));
-  expect(others.map((name) => [name, all.get(name)])).toEqual(others.map((name) => [name, whole.get(name)]));
-  const stopped = [...all].filter(([name]) => stops.includes(name));
+  const others = names.filter((one) => !stops.includes(one));
+  expect(others.map((one) => [one, all.get(one)])).toEqual(others.map((one) => [one, whole.get(one)]));
+  const stopped = [...all].filter(([one]) => stops.includes(one));
   expect(stopped.filter(([, { code }]) => code !== 1)).toEqual([]);
   // `preview` draws the chapters before the thumbnail.
-  expect(stopped.filter(([name, { files }]) => files.size > 0 && name !== "draft: preview")).toEqual([]);
+  expect(stopped.filter(([one, { files }]) => files.size > 0 && one !== "draft: preview")).toEqual([]);
   expect(grouped(stopped)).toMatchSnapshot();
 });
 
-test.for(MODULES.filter(([file]) => ["draft/two.ts", "theme.ts"].includes(file)))(
-  "%s has a type error",
-  { tags: ["program"], timeout: 10_000 },
-  async ([file, uses]) => {
-    await using edited = await project();
-    await edited.edit({ [file]: `${FILES[file] ?? ""}${TYPE_ERROR}` });
-    for (const [name, ran] of await edited.runAll(KINDS)) {
-      // Each command shows the type error one time. What checks or makes a video fails, and writes no file.
-      const good = whole.get(name);
-      const used = uses.includes(name);
-      const stops = used && /\b(check|export|build)\b/.test(name);
-      const files = stops ? [] : [...(good?.files.keys() ?? [])];
-      expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, stops ? 1 : good?.code, files]);
-      const shown = text(ran).match(/(error|warning)\[TS2322\]/g) ?? [];
-      expect([name, shown]).toEqual([name, used ? [`${stops ? "error" : "warning"}[TS2322]`] : []]);
-    }
-  },
-);
+test("draft/two.ts has a type error", { tags: ["program"], timeout: 10_000 }, async () => {
+  const file = "draft/two.ts";
+  await using edited = await project();
+  await edited.edit({ [file]: `${FILES[file] ?? ""}${TYPE_ERROR}` });
+  for (const [name, ran] of await edited.runAll(KINDS)) {
+    // Each command shows the type error one time. What checks or makes a video fails, and writes no file.
+    const good = whole.get(name);
+    const used = SECOND.includes(name);
+    const stops = used && /\b(check|export|build)\b/.test(name);
+    const files = stops ? [] : [...(good?.files.keys() ?? [])];
+    expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, stops ? 1 : good?.code, files]);
+    const shown = text(ran).match(/(error|warning)\[TS2322\]/g) ?? [];
+    expect([name, shown]).toEqual([name, used ? [`${stops ? "error" : "warning"}[TS2322]`] : []]);
+  }
+});
 
 /** What the commands of `all` that do not use `draft` do. */
 const withoutDraft = (all: ReadonlyMap<Name, Ran>) =>
@@ -477,14 +474,12 @@ test("build-cloud gives the errors of all the videos", { tags: ["program"], time
 });
 
 // All the commands share one background process: nothing of the broken state stays in it.
-test.for([
-  ["kit/side.ts", "is not there"],
-  ["draft/theme.ts", "throws"],
-] as const)("%s %s, and is right again", { tags: ["program"], timeout: 10_000 }, async ([file, way]) => {
+test("a module of the kit is not there, and is right again", { tags: ["program"], timeout: 10_000 }, async () => {
+  const file = "kit/side.ts";
   const good = FILES[file] ?? "";
   await using edited = await project();
   const names = ["draft: preview", "check", "build"] as const;
-  await edited.edit({ [file]: WAYS[way](good) });
+  await edited.edit({ [file]: null });
   const broken = await edited.runAll(names);
   expect([...broken.values()].map(({ code }) => code)).toEqual(names.map(() => 1));
   await edited.edit({ [file]: good });

@@ -388,11 +388,12 @@ test(
     const run = async (command: readonly string[], ...targets: string[]): Promise<string> =>
       said(await written.run([...command, "--video", "one", ...targets]));
     for (const command of [["check"], ["preview", written.out]]) {
-      const [chapter, line] = [await run(command, "2"), await run(command, "2:9")];
-      expect(await run(command, "2", "2")).toBe(chapter);
+      const line = await run(command, "2:9");
       expect(await run(command, "2:9", "2:9")).toBe(line);
       // The pictures of a line have their own folder.
       if (command[0] === "preview") continue;
+      const chapter = await run(command, "2");
+      expect(await run(command, "2", "2")).toBe(chapter);
       expect(await run(command, "2", "2:9")).toBe(chapter);
       expect(await run(command, "2:9", "2:10")).toBe(line);
     }

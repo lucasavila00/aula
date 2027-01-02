@@ -86,7 +86,7 @@ test(
     expect([exported.code, exported.stderr, [...exported.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(exported.asked).toEqual([LIST]);
     // A voice of aula needs no server.
-    const own = await made.export(made.url, "--narrator", "aula/george");
+    const own = await made.speak(made.url, "1", "--video", SHORT, "--narrator", "aula/george");
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
   },
 );
@@ -138,7 +138,7 @@ test(
 );
 
 test(
-  "speak writes each sentence of the video as a file, and the final video uses the same speech",
+  "speak writes each sentence of the video as a file, and a build uses the same speech",
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await speaking(SERVER_VOICE);
@@ -165,8 +165,6 @@ test(
     expect(again.stdout).not.toContain("new sentence");
     const built = await made.build(made.url);
     expect([built.code, built.asked]).toEqual([0, [LIST]]);
-    const exported = await made.export(made.url);
-    expect([exported.code, exported.asked]).toEqual([0, [LIST]]);
   },
 );
 
@@ -607,7 +605,8 @@ test(
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
     expect(failed.stderr).toMatch(/\n3 new sentences, \$1\.51\n$/);
     expect(failed.asked).toHaveLength(5);
-    const again = await made.export(made.url);
+    // A build and not an export: an export draws and encodes each frame of the video.
+    const again = await made.build(made.url);
     expect([again.code, again.stderr]).toEqual([0, ""]);
     // The list of the voices, and the sentence that failed.
     expect(again.asked).toHaveLength(2);

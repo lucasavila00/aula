@@ -19,7 +19,7 @@ import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { predictedWords, programSpeech, savedSentences, spokenList } from "@beff/aula-cli/test/program-voice";
+import { predictedWords, speechAndSaved, spokenList } from "@beff/aula-cli/test/program-voice";
 import { resolvedVideo, textOf } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {
@@ -29,7 +29,6 @@ import {
   narratedChapters,
   narrationScript,
   pageEngine,
-  type Speak,
   voiceWeights,
 } from "aula-engine/test";
 
@@ -161,23 +160,19 @@ function cueOf(sentences: readonly string[]): ScriptCue {
   };
 }
 
-/** The speech of each language, from one build for all the tests of this file. */
-const speeches = new Map<NarrationLanguage, Promise<Speak>>();
+/** The speech of each language, from one project for all the tests of this file. */
+const speeches = new Map<NarrationLanguage, ReturnType<typeof speechAndSaved>>();
 
-/** The speech of all the sentences of this file in `language`. The first test that needs it runs the build. */
-function speechOf(language: NarrationLanguage): Promise<Speak> {
+/** The speech of all the sentences of this file in `language`, and the sentences of `SENTENCES` as a build saves them. The first
+ * test that needs them runs the builds. */
+function speechOf(language: NarrationLanguage): ReturnType<typeof speechAndSaved> {
   const texts = [
+    ...SENTENCES[language],
     `${HEADING[language].plain}.`,
     BEFORE[language],
-    ...SENTENCES[language],
     ...SAID[language].map(({ plain }) => plain),
   ];
-  const made =
-    speeches.get(language) ??
-    programSpeech(
-      language,
-      texts.map((text) => cueOf([text])),
-    );
+  const made = speeches.get(language) ?? speechAndSaved(language, texts, SENTENCES[language].length);
   speeches.set(language, made);
   return made;
 }
@@ -187,8 +182,7 @@ test.for(["en", "pt-BR", "es"] as const)(
   { tags: ["program"], timeout: 30_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
-    const speak = await speechOf(language);
-    const saved = await savedSentences(language, SENTENCES[language]);
+    const { speak, saved } = await speechOf(language);
     // One more sentence: its start gives the end of the last one.
     const predicted = await predictedWords(language, [...SENTENCES[language], "Um."]);
     const voice = await plainVoice(language);
@@ -226,7 +220,7 @@ test(
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
     const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf([BEFORE.en, second]));
-    const speak = await speechOf("en");
+    const { speak } = await speechOf("en");
     const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(cue, speak)] }));
     for (const narrated of narratedChapters(await Promise.all(said))) {
       const { narration } = narrated;
@@ -294,7 +288,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
     const cues = narrationScript(language, videoText(project, [textOf(project, 0), text], host))[1] ?? [];
-    const speak = await speechOf(language);
+    const { speak } = await speechOf(language);
     const said = [];
     for (const cue of cues) said.push(await cueSpeech(cue, speak));
     const narrated = narratedChapter(cues, said);

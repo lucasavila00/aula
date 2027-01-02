@@ -26,7 +26,7 @@ export default AulaChapter({
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, { paragraphPauseSeconds: 0.35 }),
     say\`Look.\`,
     show\`a square\`\`25%\`((s) => {
       s.addFixedInFrameMobjects(m.Rectangle({ width: 2, height: 1 }).setFill(m.PURE_RED, { opacity: 1 }).shift([-5, 2]));
@@ -52,7 +52,7 @@ export default AulaChapter({
   metaphor: "a square",
   ambientMotion: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, { paragraphPauseSeconds: 0.35 }),
     say\`Go.\`,
     show\`a square\`\`25%\`((s) => s.play(m.FadeIn(m.Square()))),
     embed\`a test pattern with a tone\`(demo),
@@ -82,9 +82,9 @@ const power = (samples: Float32Array): number =>
 const distance = (one: Float32Array, other: Float32Array): number =>
   10 * Math.log10(power(one) / power(one.map((sample, at) => sample - (other[at] ?? 0))));
 
-/** The SHA-256 of the frames of `file`, with the time of each one. */
+/** A hash of each frame of `file`, with its time. MurmurHash3 takes a third of the time of SHA-256. */
 const framesOf = (file: string): string =>
-  outputOf("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-f", "framehash", "-"]);
+  outputOf("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-f", "framehash", "-hash", "murmur3", "-"]);
 
 /** The colours of the logo of `CLIPS`, of the middle of the picture and of the notice band in each frame of `file`: each
  * channel is 0 (dark), 1 or 2 (bright). */
@@ -130,6 +130,7 @@ async function building() {
   // A title of one word: an export draws and encodes each frame of the intro.
   const json = path.join(cwd, "aula.json");
   await fs.writeFile(json, (await fs.readFile(json, "utf8")).replace("One Frame Streak", "Clip"));
+  await fs.writeFile(path.join(cwd, "theme.ts"), "export default { narration: { sentencePauseSeconds: 0.35 } };\n");
   const exportWith = (variables: Readonly<Record<string, string>>, ...options: string[]) =>
     aula(["export", at("exported/a.mp4"), "--video", SHORT, ...options], {
       cwd,

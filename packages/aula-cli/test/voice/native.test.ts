@@ -7,14 +7,11 @@ import { textVoice } from "@beff/aula-voice/test";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { programSpeech, savedSentences, spokenList, writtenSpeech } from "../support/program-voice.ts";
+import { speechAndSaved, spokenList, writtenSpeech } from "../support/program-voice.ts";
 import { GATES, medianFrameSnr, wholeSnr } from "./distance.ts";
 import { logMelDifference } from "./mel.ts";
 
-const TEXTS = [
-  "One request, three layers.",
-  "Why does the move wait until the first word of its paragraph, and not start before?",
-];
+const TEXTS = ["One request, three layers.", "Why does the move wait, and not start before?"];
 
 /** Checks that `spoken`, the samples of a page, and `native`, the stored speech of the program, are the same speech. */
 function sameSpeech(name: string, spoken: Float32Array, native: Float32Array): void {
@@ -39,9 +36,7 @@ test("the program speaks as a page does", { tags: ["program"], timeout: 30_000 }
   const language = "en";
   const tested = await pageEngine();
   const sentences = TEXTS.map((plain) => ({ words: plain.split(" "), plain, ipa: [] }));
-  const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
-  const speak = await programSpeech(language, cues);
-  const saved = await savedSentences(language, TEXTS);
+  const { speak, saved } = await speechAndSaved(language, TEXTS, TEXTS.length);
   const voice = await PreparedVoice.load((url) => tested.assets.wasm(url), await voiceWeights(language));
   for (const [index, one] of saved.entries()) {
     const sentence = sentences[index];

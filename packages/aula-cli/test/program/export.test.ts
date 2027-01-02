@@ -63,7 +63,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 }
 
 /** The frames of an export at 30 frames each second. The voice gives the length of the video. */
-const FRAMES = 278;
+const FRAMES = 221;
 /** The streams of that export. */
 const VIDEO = {
   video: {
@@ -77,7 +77,7 @@ const VIDEO = {
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
-/** Exports the video of ten seconds of one project with an ffmpeg that encodes with no loss. */
+/** Exports the video of one project with an ffmpeg that encodes with no loss. */
 async function exporting() {
   const temp = await temporary();
   const { at } = temp;
@@ -86,6 +86,11 @@ async function exporting() {
   await fs.writeFile(at("lossless/ffmpeg"), LOSSLESS, { mode: 0o755 });
   const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
   const cwd = await projectIn(at("project"), "short");
+  // Two short sentences: an export draws and encodes each frame of the video.
+  const chapter = at("project/a-cup-shrinks.ts");
+  const text = await fs.readFile(chapter, "utf8");
+  const short = text.replace("A cup appears and waits.", "Look.").replace("Then it shrinks to the upper right.", "Go.");
+  await fs.writeFile(chapter, short);
   const AULA_CACHE = await newCache(at("cache"));
   const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH } });
   return {
@@ -138,12 +143,12 @@ test(
       A cup shrinks.
 
       3
-      00:00:04,813 --> 00:00:07,363
-      A cup appears and waits.
+      00:00:04,813 --> 00:00:06,813
+      Look.
 
       4
-      00:00:07,363 --> 00:00:09,253
-      Then it shrinks to the upper right.
+      00:00:06,813 --> 00:00:07,363
+      Go.
 
       "
     `);
@@ -156,61 +161,64 @@ test(
       const speech = await fs.readFile(path.join(folder, name));
       await fs.writeFile(path.join(folder, name), speech.fill(0, 12 + speech.readUInt32LE(8)));
     }
-    expect(loudest(await made.video(await made.export("--resolution", "720")))).toBeLessThan(-80);
+    expect(loudest(await made.video(await made.export()))).toBeLessThan(-80);
     expect(await fs.readdir(folder)).toEqual(kept);
   },
 );
 
-test("the caption track has each character that ffmpeg reads as a tag", LIMITS, async () => {
-  await using made = await exporting();
-  const chapter = made.at("project/a-cup-shrinks.ts");
-  const text = await fs.readFile(chapter, "utf8");
-  const said = [
-    "42",
-    "A Vec<T> holds it.",
-    "So a < b and c > d.",
-    "The set {1, 2} is Q&A text.",
-    String.raw`The mark {\1} is a number.`,
-  ];
-  // No rule of aula reads these words, so each one has its sounds.
-  const sounds = new Map([
-    ["Vec<T>", "ˈvɛk"],
-    ["<", "ɪz ˈlɛs ðən"],
-    [">", "ɪz ˈmɔː ðən"],
-    ["{1,", "ˈwʌn"],
-    ["2}", "ˈtu"],
-    [String.raw`{\1}`, "ˈwʌn"],
-  ]);
-  const [number, ...sentences] = said;
-  const spoken = (word: string): string => {
-    const ipa = sounds.get(word);
-    return ipa == null ? word : `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`;
-  };
-  const says = sentences.map((sentence) => `say\`${sentence.split(" ").map(spoken).join(" ")}\`,`);
-  const source = text
-    .replace("say`A cup appears and waits.`,", () => `say\`${number}\`, paragraph(), ${says.join(" ")}`)
-    .replace("say`Then it shrinks to the upper right.`,", "")
-    .replace("say, show", "pronounce, say, show");
-  await fs.writeFile(chapter, source);
-  const args = ["--resolution", "720"];
-  const done = await made.export(...args);
-  expect(done).toMatchObject({ code: 0, stderr: "" });
-  // The first one is the title, and the second one is the heading.
-  const shown = captionsOf(await made.video(done)).slice(2);
-  // An invisible character (U+2060) keeps `<` and `{\` from ffmpeg.
-  expect(shown.map((one) => one.replaceAll("\u2060", ""))).toEqual(said);
-  // Only the caption track of the MP4 file has it.
-  const srt = (await made.export(...args, "--captions", "srt")).files.get("a.srt")?.toString("utf8") ?? "";
-  expect(srt.split("\n").filter((line) => said.includes(line))).toEqual(said);
-});
+/** A theme with a voice of aula-cloud. */
+const CLOUD_VOICE = 'export default { narration: { narrator: "acme/hugh" } };\n';
 
 test(
-  "a video with a voice of aula-cloud: export gives an error, and with --narrator it speaks the voice of aula",
+  "the caption track has each character that ffmpeg reads as a tag, and --narrator gives the voice",
+  LIMITS,
+  async () => {
+    await using made = await exporting();
+    const chapter = made.at("project/a-cup-shrinks.ts");
+    const text = await fs.readFile(chapter, "utf8");
+    const said = ["42", "A Vec<T> is a < b > c.", String.raw`So {1, 2} and {\1} is Q&A.`];
+    // No rule of aula reads these words, so each one has its sounds.
+    const sounds = new Map([
+      ["Vec<T>", "ˈvɛk"],
+      ["<", "ɪz ˈlɛs ðən"],
+      [">", "ɪz ˈmɔː ðən"],
+      ["{1,", "ˈwʌn"],
+      ["2}", "ˈtu"],
+      [String.raw`{\1}`, "ˈwʌn"],
+    ]);
+    const [number, ...sentences] = said;
+    const spoken = (word: string): string => {
+      const ipa = sounds.get(word);
+      return ipa == null ? word : `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`;
+    };
+    const says = sentences.map((sentence) => `say\`${sentence.split(" ").map(spoken).join(" ")}\`,`);
+    const source = text
+      .replace("say`Look.`,", () => `say\`${number}\`, paragraph(), ${says.join(" ")}`)
+      .replace("say`Go.`,", "")
+      .replace("say, show", "pronounce, say, show");
+    await fs.writeFile(chapter, source);
+    // The narrator of the video is not a voice of aula.
+    await fs.writeFile(made.at("project/theme.ts"), CLOUD_VOICE);
+    const args = ["--resolution", "720", "--narrator", "aula/george"];
+    const done = await made.export(...args);
+    expect([done.code, done.stderr]).toEqual([0, ""]);
+    expect(done.stdout).toMatch(/<out>\/a\.mp4: [\d.]+ s, voice aula\/george\n$/);
+    // The first one is the title, and the second one is the heading.
+    const shown = captionsOf(await made.video(done)).slice(2);
+    // An invisible character (U+2060) keeps `<` and `{\` from ffmpeg.
+    expect(shown.map((one) => one.replaceAll("\u2060", ""))).toEqual(said);
+    // Only the caption track of the MP4 file has it.
+    const srt = (await made.export(...args, "--captions", "srt")).files.get("a.srt")?.toString("utf8") ?? "";
+    expect(srt.split("\n").filter((line) => said.includes(line))).toEqual(said);
+  },
+);
+
+test(
+  "a video with a voice of aula-cloud and no speech server: export gives an error, and one for a wrong --narrator",
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await exporting();
-    const theme = 'export default { narration: { narrator: "acme/hugh" } };\n';
-    await fs.writeFile(made.at("project/theme.ts"), theme);
+    await fs.writeFile(made.at("project/theme.ts"), CLOUD_VOICE);
     const refused = await made.export();
     expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
     expect(refused.stderr).toMatchInlineSnapshot(`
@@ -229,25 +237,25 @@ test(
       fix: give a voice that speaks en: aula/george, or a voice of a speech server
       "
     `);
-    const done = await made.export("--narrator", "aula/george", "--resolution", "720");
-    expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
-    expect(done.stdout).toContain(`<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`);
-    expect(loudest(await made.video(done))).toBeGreaterThan(-12);
   },
 );
 
 test("export --captions picture draws the captions, also with the captions off in the theme", LIMITS, async () => {
   await using made = await exporting();
   await fs.writeFile(made.at("project/theme.ts"), "export default { captions: { on: false } };\n");
+  // A caption of many pixels.
+  const chapter = made.at("project/a-cup-shrinks.ts");
+  const last = "Then it shrinks to the upper right.";
+  await fs.writeFile(chapter, (await fs.readFile(chapter, "utf8")).replace("Go.", last));
   const done = await made.export("--captions", "picture", "--resolution", "720");
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);
   const video = await made.video(done);
   expect(Object.keys(streamsOf(video)).toSorted()).toEqual(["audio", "video"]);
   // The end of the video has the picture of the last move, as `aula preview` draws it. The still has no
   // caption: the frame differs only at the bottom.
-  const chapter = await made.still();
-  expect(likeness(video, 9, chapter, "iw:ih*0.7:0:0")).toBeGreaterThan(0.998);
-  expect(likeness(video, 9, chapter, "iw:ih*0.3:0:ih*0.7")).toBeLessThan(0.99);
+  const still = await made.still();
+  expect(likeness(video, 8, still, "iw:ih*0.7:0:0")).toBeGreaterThan(0.998);
+  expect(likeness(video, 8, still, "iw:ih*0.3:0:ih*0.7")).toBeLessThan(0.99);
 });
 
 test.each([

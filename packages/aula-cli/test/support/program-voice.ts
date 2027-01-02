@@ -32,6 +32,36 @@ export const programSpeech = (language: NarrationLanguage, cues: readonly CueTex
     {},
   );
 
+/** A project in a temporary folder, with an asset cache of its own. */
+async function speaking(language: NarrationLanguage) {
+  const temp = await temporary();
+  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
+  return {
+    /** Builds the site of the project with a chapter that says `texts`, and gives its files. */
+    build: async (texts: readonly string[], lexicon: Lexicon, ...options: string[]): Promise<Map<string, Buffer>> => {
+      await writeFiles(temp.at("project"), project(language, texts, lexicon));
+      const at = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
+      const { code, stdout, stderr, files } = await aula(["build", temp.at("out", "site"), ...options], at);
+      if (code !== 0) throw new Error(`${stdout}${stderr}`);
+      return files;
+    },
+    /** The speech in the asset cache. */
+    speech: async (): Promise<Speak> => {
+      const folder = temp.at("cache", "aula-speech");
+      const names = await fs.readdir(folder);
+      const speech = new Map(
+        await Promise.all(names.map(async (name) => [name, await fs.readFile(path.join(folder, name))] as const)),
+      );
+      return (sentence) => {
+        const bytes = speech.get(speechName(language, sentence));
+        if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
+        return Promise.resolve(storedSpeech(bytes));
+      };
+    },
+    [Symbol.asyncDispose]: () => temp[Symbol.asyncDispose](),
+  };
+}
+
 /** The speech of the sentences `texts`, as an author writes them, with the readings of `lexicon`: by the default voice of
  * `language`, which `aula build --prebuilt` keeps in the asset cache. */
 export async function writtenSpeech(
@@ -39,22 +69,9 @@ export async function writtenSpeech(
   texts: readonly string[],
   lexicon: Lexicon,
 ): Promise<Speak> {
-  await using temp = await temporary();
-  await writeFiles(temp.at("project"), project(language, texts, lexicon));
-  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
-  const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
-  const { code, stdout, stderr } = await aula(["build", temp.at("out", "site"), "--prebuilt"], options);
-  if (code !== 0) throw new Error(`${stdout}${stderr}`);
-  const folder = temp.at("cache", "aula-speech");
-  const names = await fs.readdir(folder);
-  const speech = new Map(
-    await Promise.all(names.map(async (name) => [name, await fs.readFile(path.join(folder, name))] as const)),
-  );
-  return (sentence) => {
-    const bytes = speech.get(speechName(language, sentence));
-    if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
-    return Promise.resolve(storedSpeech(bytes));
-  };
+  await using made = await speaking(language);
+  await made.build(texts, lexicon, "--prebuilt");
+  return await made.speech();
 }
 
 /** The second where each word of each of `texts` starts, as `aula timeline` predicts it. Each text is one sentence. Each word
@@ -85,14 +102,16 @@ export const spokenList = (
     ...Array.from(text, (character) => character.codePointAt(0) ?? 0),
   ]);
 
-/** The sentences `texts` as `aula build` saves them. */
-export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
-  await using temp = await temporary();
-  await writeFiles(temp.at("project"), project(language, texts, {}));
-  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
-  const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
-  const { code, files, stderr } = await aula(["build", temp.at("out", "site")], options);
-  if (code !== 0) throw new Error(stderr);
+/** The speech of the sentences `texts`, and the first `count` of them as `aula build` saves them for a page. The second build finds
+ * the speech of the first one. */
+export async function speechAndSaved(
+  language: NarrationLanguage,
+  texts: readonly string[],
+  count: number,
+): Promise<{ speak: Speak; saved: SpeechSentence[] }> {
+  await using made = await speaking(language);
+  await made.build(texts, {}, "--prebuilt");
+  const files = await made.build(texts.slice(0, count), {});
   const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/su.exec(
     String(files.get("site/index.html")),
   );
@@ -103,5 +122,5 @@ export async function savedSentences(language: NarrationLanguage, texts: readonl
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
   );
   // The first sentence is the heading.
-  return sentences.slice(-texts.length);
+  return { speak: await made.speech(), saved: sentences.slice(-count) };
 }

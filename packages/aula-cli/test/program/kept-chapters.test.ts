@@ -246,7 +246,7 @@ test(
     // The first round has no edit. Each other one has some of the edits, in a random order. The music goes away in the
     // last round: until then, each edit is in a project with music.
     const rounds: (typeof edits)[] = [[]];
-    while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
+    while (edits.length > 0) rounds.push(Array.from({ length: 7 }, () => edits.splice(random(edits.length), 1)).flat());
     const last = rounds.at(-1) ?? [];
     last.splice(random(last.length + 1), 0, noMusic);
     const done: string[] = [];
