@@ -50,7 +50,7 @@ impl Grammar {
     }
 
     /// True when a link starts at the word.
-    pub(crate) fn starts_link(self) -> bool {
+    fn starts_link(self) -> bool {
         self.first == Class::Link
     }
 }
