@@ -26,23 +26,32 @@ fn a_line_is_only_text() {
 }
 
 #[test]
-fn a_log_does_not_grow_over_its_limit() {
-    let mut log = Log::new();
-    log.step("check");
-    for _ in 0..20_000 {
-        log.line(&"\"".repeat(100));
+fn a_full_log_takes_no_more_lines() {
+    let full = "the log has 1.0 MB: the next lines are not kept";
+    let more = |log: &mut Log| {
+        log.step("store");
+        log.line("short");
+        log.failed();
+        log.errors("why");
+    };
+    let of_lines = |log: &mut Log| log.line(&"\"".repeat(100));
+    let of_errors = |log: &mut Log| log.errors(&"\"".repeat(100));
+    let of_steps = |log: &mut Log| log.step(&"s".repeat(100));
+    for fill in [of_lines as fn(&mut Log), of_errors, of_steps] {
+        let mut log = Log::new();
+        more(&mut log);
+        assert_eq!(texts(&log), ["-- store", "short", "! store failed:", "! why"]);
+        for _ in 0..20_000 {
+            fill(&mut log);
+        }
+        more(&mut log);
+        let lines = log.news().lines();
+        assert_eq!(lines.last().unwrap().text.as_deref(), Some(full));
+        let size: usize = lines.iter().map(StoredLogLine::size).sum();
+        assert!((FULL..FULL + 1000).contains(&size), "{size}");
+        // The log of a run that goes on after a stop of the server.
+        let mut log = Log::after(&lines);
+        more(&mut log);
+        assert_eq!(texts(&log), [""; 0]);
     }
-    log.step("store");
-    log.line("short");
-    log.errors("store failed:\nwhy");
-    let texts = texts(&log);
-    let end = &texts[texts.len() - 4..];
-    let full = "the log has more than 1.0 MB: the next lines are not kept";
-    assert_eq!(end, [full, "-- store", "! store failed:", "! why"]);
-    log.errors(&"a\n".repeat(100_000));
-    let lines = log.news().lines();
-    let size =
-        lines.iter().map(|line| ROW + line.step.len() + line.text.as_ref().map_or(0, String::len));
-    let size: usize = size.sum();
-    assert!((900_000..=MOST).contains(&size), "{size}");
 }
