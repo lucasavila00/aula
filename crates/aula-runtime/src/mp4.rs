@@ -7,11 +7,10 @@ use std::process;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_caption::CaptionedVideo;
-use aula_check::numbers::duration_text;
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_sound::mix::{ChapterAudio, join};
-use aula_timing::SAMPLE_RATE;
+use aula_timing::{SAMPLE_RATE, duration_text};
 use cached_dag::{both, in_order};
 use serde::Serialize;
 
@@ -282,7 +281,7 @@ pub fn stopped_line(local_id: &str) -> String {
 /// The result of an export: the MP4 file, its length in seconds, its voice and the track of its music.
 pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
     let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}, voice {voice}{music}", duration_text(seconds))
+    format!("{file}: {}, voice {voice}{music}", duration_text(seconds, 1))
 }
 
 /// The file to write.

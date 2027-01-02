@@ -35,7 +35,6 @@ In the order of a command:
 | `text` | The view of `aula timeline` |
 | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
 | `project` | The facts of a project that a rule of a theme reads |
-| `numbers` | A length of time as the commands print it |
 
 The program `check-types` writes the types of a project and of the steps as TypeScript.
 

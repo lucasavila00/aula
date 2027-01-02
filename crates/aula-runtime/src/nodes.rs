@@ -22,11 +22,11 @@ use aula_narration::script::{ChapterScript, ScriptCue, SpokenSentence, VideoText
 use aula_narration::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
 use aula_narration::stored;
 use aula_narration::voice::{LiveVoice, SENTENCE_MEMORY};
+use aula_timing::ChapterText;
 use cached_dag::{NodeError, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::Files;
 use crate::chapters::{Failed, of_json};
@@ -110,7 +110,7 @@ nodes! {
     /// Runs the code of `chapter` to read its text. An isolate does it, as the three next ones.
     ReadChapter { local_id: String, chapter: u32 } -> Answer,
     /// Runs the moves of `chapter` in order, with no clock. `text` is that of the read.
-    OrderChapter { local_id: String, chapter: u32, text: Option<Value> } -> Answer,
+    OrderChapter { local_id: String, chapter: u32, text: Option<ChapterText> } -> Answer,
     /// Draws `chapter` on its narration. The asset cache keeps the drawing of a scene.
     DrawChapter { local_id: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
     /// Draws the texts of the slides of a video.

@@ -10,7 +10,6 @@ use aula_check::steps::{DrawKeeps, SceneDrawn};
 use aula_check::types::{ChapterDrawn, CheckedVideo};
 use aula_check::video::{ChaptersToCheck, VideoToCheck};
 use aula_diagnostic::Diagnostic;
-use aula_timing::ChapterText;
 use cached_dag::in_order;
 
 use super::Checking;
@@ -86,8 +85,6 @@ impl Checking {
         let mut texts = HashMap::new();
         for one in &passes.chapters {
             if let Some(text) = one.text.clone() {
-                let text: ChapterText = serde_json::from_value(text)
-                    .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))?;
                 texts.insert(one.chapter, text);
             }
         }

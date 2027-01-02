@@ -2,9 +2,9 @@
 //! paragraph (`drawn-timeline`).
 
 use aula_stage::Chapter;
-use aula_timing::ChapterText;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::ChapterTimeline;
+use aula_timing::{ChapterText, embed_name, line_name};
 
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
@@ -60,7 +60,7 @@ fn stills(text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Stil
     let of_moves = moves.iter().enumerate().map(|(i, &((cue, m), &start))| {
         let next = moves.get(i + 1).map_or(full, |&(_, &s)| s);
         Still {
-            name: format!("L{:04}", m.place.line),
+            name: line_name(m.place.line),
             cue: cue as u32,
             note: m.note.clone(),
             frame: start.max(next - 1) as u32,
@@ -74,7 +74,7 @@ fn stills(text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Stil
         .flat_map(|(k, p)| p.embeds.iter().map(move |e| (k + 1, e)))
         .zip(&timeline.clips)
         .map(|((cue, e), clip)| Still {
-            name: format!("E{:04}", e.place.line),
+            name: embed_name(e.place.line),
             cue: cue as u32,
             note: format!("embed: {}", e.note),
             frame: clip.frame.min((frames - 1).max(0)) as u32,

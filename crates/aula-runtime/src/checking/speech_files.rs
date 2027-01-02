@@ -17,7 +17,7 @@ use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::{CueSentence, Lexicon, ScriptCue, Source, sentences_of};
 use aula_narration::stored;
-use aula_timing::{ChapterText, SAMPLE_RATE};
+use aula_timing::{ChapterText, SAMPLE_RATE, line_name};
 use aula_voices::{language_of_locale, live_voice, own_voices};
 use futures_util::future::join_all;
 
@@ -83,7 +83,7 @@ fn end_of(errors: Vec<Diagnostic>) -> Result<CheckEnd, Failed> {
 /// The name of the file of a sentence at `place`: `L0131`, or `other` with no place. `used` has the names of the ones before,
 /// and the next sentence of a line gets `-2`.
 fn file_name(place: Option<&Location>, other: &str, used: &mut HashSet<String>) -> String {
-    let name = place.map_or_else(|| other.to_owned(), |place| format!("L{:04}", place.line));
+    let name = place.map_or_else(|| other.to_owned(), |place| line_name(place.line));
     let mut names = std::iter::once(name.clone()).chain((2..).map(|at| format!("{name}-{at}")));
     let free = names.find(|name| !used.contains(name)).expect("one is free");
     used.insert(free.clone());
@@ -246,10 +246,6 @@ impl Checking {
         let mut lines = Vec::new();
         for CheckedPasses { chapter, text, .. } in passes {
             let name = loaded.names.get(chapter as usize).map_or("", String::as_str);
-            let text = text.map(serde_json::from_value);
-            let text = text
-                .transpose()
-                .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))?;
             let cues = script.cues.get(chapter as usize).map_or(&[][..], Vec::as_slice);
             for mut line in lines_of(chapter, &targets, cues, text.as_ref(), name)? {
                 if chapters.len() > 1 {
