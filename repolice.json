@@ -10,5 +10,15 @@
     "packages/aula-storybook",
     "packages/dev-scripts",
     "packages/web-tests"
-  ]
+  ],
+  "batching": {
+    "packages": {
+      "language": ["crates/aula-cli", "crates/aula-diagnostic", "crates/aula-script", "crates/aula-typescript"],
+      "voices": ["crates/aula-browser-voice", "crates/aula-text-voice", "crates/aula-timing", "crates/aula-voices"],
+      "web": ["packages/aula-contract", "packages/aula-homepage", "packages/aula-inertia", "packages/aula-project"]
+    },
+    "rules": {
+      "who-decides": ["the-role-decides", "the-author-decides"]
+    }
+  }
 }
