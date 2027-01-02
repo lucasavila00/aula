@@ -159,12 +159,10 @@ pub fn declared(
     };
     let theme = module("theme".to_owned(), &json.theme);
     let mut videos = Vec::new();
-    for (at, playlist) in json.playlists.iter().enumerate() {
-        let path = format!("playlists/{at}");
+    for (playlist, path) in json.playlists() {
         let theme = playlist.theme.as_deref();
         let theme = theme.map(|written| module(format!("{path}/theme"), written));
-        videos.extend(playlist.videos.iter().enumerate().map(|(at, video)| {
-            let path = format!("{path}/videos/{at}");
+        videos.extend(playlist.videos_at(path).map(|(video, path)| {
             let chapters = video.chapters.iter().enumerate();
             RunVideo {
                 local_id: video.local_id.clone(),

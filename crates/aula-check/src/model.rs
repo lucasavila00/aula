@@ -9,9 +9,10 @@ use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::ScriptCue;
 use aula_narration::unclear::UnclearWord;
+use aula_text_to_words::lower_first;
 use aula_timing::pace::Pace;
 use aula_timing::timeline::{self, ChapterTimeline};
-use aula_timing::{ChapterText, FPS, Move};
+use aula_timing::{ChapterText, FPS, Move, embed_name, line_name};
 
 use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
@@ -79,8 +80,8 @@ pub(crate) fn item_at(items: &[TimelineEntry], at: Option<&Location>) -> Option<
 fn still_name(item: &TimelineEntry) -> Option<String> {
     let line = item.place.as_ref().map_or(0, |p| p.line);
     match item.kind {
-        ItemKind::Show | ItemKind::Open => Some(format!("L{line:04}")),
-        ItemKind::Embed => Some(format!("E{line:04}")),
+        ItemKind::Show | ItemKind::Open => Some(line_name(line)),
+        ItemKind::Embed => Some(embed_name(line)),
         _ => None,
     }
 }
@@ -119,12 +120,6 @@ fn whole_video(chapters: &[CheckedChapter], o: &CheckOptions) -> Option<timeline
 /// True when chapter `index` of the script is in `scope`.
 fn in_scope(scope: Option<&[u32]>, index: usize) -> bool {
     scope.is_none_or(|s| s.contains(&(index as u32)))
-}
-
-/// `word` with its first letter in lower case.
-fn lower_first(word: &str) -> String {
-    let mut chars = word.chars();
-    chars.next().map_or(String::new(), |c| c.to_lowercase().chain(chars).collect())
 }
 
 /// The warnings of `unclear`, the words of each chapter of the script whose sounds can be wrong, for the chapters in `scope`. A

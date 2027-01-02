@@ -191,7 +191,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
 }
 
 /// The WIT form of a clip kind.
-pub(crate) fn kind(x: t::EmbedKind) -> EmbedKind {
+fn kind(x: t::EmbedKind) -> EmbedKind {
     match x {
         t::EmbedKind::Video => EmbedKind::Video,
         t::EmbedKind::Sound => EmbedKind::Sound,

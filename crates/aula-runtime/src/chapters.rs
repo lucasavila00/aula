@@ -11,10 +11,10 @@ use aula_check::video::{ChaptersToCheck, CheckedChapters, CheckedPasses};
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
+use aula_timing::ChapterText;
 use cached_dag::both;
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::Answer;
@@ -165,15 +165,10 @@ fn timed_parts(done: usize, count: usize) -> String {
     format!("timed {done}/{count} parts of the narration")
 }
 
-fn text_of(read: &Value) -> Result<SpokenChapter, Failed> {
-    serde_json::from_value(read.clone())
-        .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
-}
-
 /// The passes of `chapter` before its run in order.
 fn passes_of(
     chapter: u32,
-    text: Option<Value>,
+    text: Option<ChapterText>,
     read: Vec<Diagnostic>,
     script: &Script,
 ) -> CheckedPasses {
@@ -209,7 +204,7 @@ async fn script_read(
     for (&chapter, read) in chapters.iter().zip(&reads) {
         let place = text.chapters.get_mut(chapter as usize);
         if let (Some(place), Some(read)) = (place, &read.text) {
-            *place = text_of(read)?;
+            *place = SpokenChapter::of(read);
         }
     }
     let text = Arc::new(text);
@@ -332,7 +327,7 @@ pub async fn checked(
     }
     passes.extend(unread);
     passes.sort_by_key(|one| one.chapter);
-    Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn })
+    Ok(Checked { chapters: CheckedChapters { chapters: passes, text, script, timed }, drawn })
 }
 
 /// The voice of the open project.

@@ -15,7 +15,7 @@ use aula_script::narration::{
 };
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::written;
-use aula_timing::{SAMPLE_RATE, SayPart};
+use aula_timing::{ChapterText, ParagraphText, SAMPLE_RATE, SayPart};
 use aula_voice_g2p::capital::{TextKind, TwoReadings};
 use aula_voice_g2p::neural::{Doubt, Guess};
 use aula_voice_tts::tokens::{self, Tokens};
@@ -575,6 +575,12 @@ impl VideoText {
         self.chapters.iter().map(texts).collect()
     }
 
+    /// The written text of its first paragraph: the description of the video.
+    #[must_use]
+    pub fn first_paragraph(&self) -> Option<String> {
+        self.chapters.iter().flat_map(|one| &one.paragraphs).next().map(SpokenParagraph::text)
+    }
+
     /// The number of parts: one for each chapter, with the intro.
     #[must_use]
     pub fn parts(&self) -> usize {
@@ -856,6 +862,22 @@ struct Card<'a> {
 }
 
 impl SpokenChapter {
+    /// What the narrator says in the chapter with the text `text`.
+    #[must_use]
+    pub fn of(text: &ChapterText) -> Self {
+        let paragraph = |one: &ParagraphText| {
+            let says = one.says.iter();
+            let says =
+                says.map(|say| SayText { place: say.place.clone(), parts: say.parts.clone() });
+            SpokenParagraph { place: one.place.clone(), pause: one.pause, says: says.collect() }
+        };
+        Self {
+            place: text.place.clone(),
+            heading_parts: text.heading_parts.clone(),
+            paragraphs: text.paragraphs.iter().map(paragraph).collect(),
+        }
+    }
+
     /// The card, then each paragraph. A card that is not `spoken` needs no words that the narrator can say: `of_card` has the
     /// error of another one.
     fn read(

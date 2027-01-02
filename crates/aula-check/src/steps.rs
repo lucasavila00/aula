@@ -4,11 +4,10 @@
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
 use aula_narration::script::{ScriptCue, VideoText, narration};
-use aula_timing::SAMPLE_RATE;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::SceneTimeline;
+use aula_timing::{ChapterText, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use ts_rs::TS;
 
 use crate::project::ProjectFacts;
@@ -105,7 +104,7 @@ pub enum StepWork {
     Order {
         /// The text of the read.
         #[ts(type = "ChapterText | null")]
-        text: Option<Value>,
+        text: Option<ChapterText>,
     },
     /// Draws the chapter on its narration.
     Draw(ChapterDrawing),
@@ -156,7 +155,7 @@ pub enum DrawKeeps {
 pub struct ChapterRead {
     /// Its text, or none when it did not load.
     #[ts(type = "ChapterText | null")]
-    pub text: Option<Value>,
+    pub text: Option<ChapterText>,
     /// The findings.
     #[ts(type = "Array<Diagnostic>")]
     pub diagnostics: Vec<Diagnostic>,

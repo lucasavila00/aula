@@ -48,7 +48,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/cached-dag"],
   },
   "crates/aula-check": {
-    why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters, finds the words with an unclear reading, and puts the predicted times of a chapter together. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command. So it also has the paths of a project, with the other rules of one: the modules that its `aula.json` declares, and the files that its code can import. aula-contract has the form of `aula.json`, because a host reads it too, and aula-media knows a picture, a clip or a font by its name. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter, and aula-scene makes the hash of a scene. The rules and the steps in JavaScript get and give parts of the model, so it writes their types as a TypeScript file, which aula-contract starts: the file imports the types of aula-contract.",
+    why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters, finds the words with an unclear reading, and puts the predicted times of a chapter together. aula-script says which text is a heading, and aula-timing has the times and the pace. A word at the start of a sentence and the same word inside one get one warning, and aula-text-to-words makes its first letter small. A problem is a report of aula-diagnostic, and it names a file from the folder of the command. So it also has the paths of a project, with the other rules of one: the modules that its `aula.json` declares, and the files that its code can import. aula-contract has the form of `aula.json`, because a host reads it too, and aula-media knows a picture, a clip or a font by its name. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter, and aula-scene makes the hash of a scene. The rules and the steps in JavaScript get and give parts of the model, so it writes their types as a TypeScript file, which aula-contract starts: the file imports the types of aula-contract.",
     imports: [
       "crates/aula-contract",
       "crates/aula-diagnostic",
@@ -56,6 +56,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-narration",
       "crates/aula-scene",
       "crates/aula-script",
+      "crates/aula-text-to-words",
       "crates/aula-timing",
     ],
   },
@@ -64,7 +65,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-check", "crates/aula-diagnostic", "crates/aula-runtime"],
   },
   "crates/aula-cloud-bff": {
-    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. aula-inertia finds the page of a request, and gives the forms of a handler and of its answer. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-rules, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-rules has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows which video and which view a path shows, and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-cloud-git). Its tests build a video with the clips of a fixture video.",
+    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and sends them to the browser. aula-inertia finds the page of a request, and gives the forms of a handler and of its answer. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-rules, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-rules has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows which video and which view a path shows, and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. It also asks how long a build took, and aula-timing writes a length of time as the commands of aula do. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did, and compare an error with its text. They push as git does (aula-cloud-git). Its tests build a video with the clips of a fixture video.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-contract",
@@ -74,6 +75,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-diagnostic",
       "crates/aula-inertia",
       "crates/aula-site",
+      "crates/aula-timing",
       "crates/aula-voices",
     ],
     tests: ["crates/aula-cloud-git", "crates/aula-cloud-git-build", "fixtures"],

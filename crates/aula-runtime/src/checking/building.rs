@@ -13,7 +13,6 @@ use aula_check::project_rules::paths::resolve;
 use aula_check::run::CheckEnd;
 use aula_check::types::MusicPick;
 use aula_diagnostic::{Diagnostic, plural};
-use aula_narration::script::VideoText;
 use aula_site::{
     SiteContent, SiteFilesOptions, SiteSourceVideo, earlier_site, is_list_name, site_files,
 };
@@ -33,11 +32,6 @@ enum Content {
     /// The bytes of the saved file with this name. The site gets a copy: the scenes, the sounds and the clips of a site are
     /// large.
     Saved(String),
-}
-
-/// The description of the video with the text `text`: its first paragraph.
-pub(super) fn first_paragraph(text: &VideoText) -> Option<String> {
-    text.paragraphs().into_iter().flatten().next()
 }
 
 /// The error when the output folder and the project folder hold each other. Both are absolute, with no `..`.
@@ -76,7 +70,7 @@ impl Checking {
             let music = loaded.look.music.clone();
             SiteSourceVideo {
                 local_id: listed.local_id.clone(),
-                description: first_paragraph(text),
+                description: text.first_paragraph(),
                 notice: loaded.look.notice.clone(),
                 music: music.map(|MusicPick { track, seed }| (track, seed)),
                 player: saved.player,

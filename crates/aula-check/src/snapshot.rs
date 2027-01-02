@@ -2,7 +2,7 @@
 
 use aula_contract::{SiteSettings, SnapshotChapter, SnapshotItem, SnapshotVideo, ThemeCaptions};
 use aula_narration::script::ScriptCue;
-use aula_scene::hash::{Hashed, hash_scene};
+use aula_scene::hash::{Hashed, hash_f64, hash_scene, hash_u32};
 use aula_script::narration::CueKind;
 use aula_timing::FPS;
 use aula_timing::timeline::ChapterClip;
@@ -30,14 +30,6 @@ fn hash_opt_str(hash: &mut Sha256, text: Option<&str>) {
         }
         None => hash.update([0]),
     }
-}
-
-fn hash_u32(hash: &mut Sha256, n: u32) {
-    hash.update(n.to_le_bytes());
-}
-
-fn hash_f64(hash: &mut Sha256, x: f64) {
-    hash.update(x.to_bits().to_le_bytes());
 }
 
 fn hash_bool(hash: &mut Sha256, value: bool) {

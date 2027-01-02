@@ -63,6 +63,7 @@ Its API has no phoneme, no voice, no time, no file and no setting.
 | `Unclear`, `Why` | A part that is refused: its place, and its readings, or why it has none and what to write, or that the sentence ends inside the text | An error of a parser |
 | `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
 | `ends_sentence` | True for a text with a final mark at its end. The caller has the texts of the author, and this says which of them end a sentence | |
+| `lower_first` | A word with a small first letter. The start of a sentence has a capital letter: without it, the word is the same one as inside a sentence | |
 
 ## What it does not do
 

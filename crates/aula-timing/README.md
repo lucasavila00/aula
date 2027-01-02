@@ -27,6 +27,8 @@ Its API has no picture, no voice and no file.
 | `ChapterText`, with `ParagraphText`, `Say`, `Move` and `Embed` | What a chapter says and shows: its heading, its spoken lines, its moves and its clips. `written` joins the parts of a line to its text |
 | `words`, with `inline_form` and `has_inline_form` | It is the one function that splits a text into words: a word has no name, only its number |
 | `Clock`, `FPS`, `SAMPLE_RATE` | The one conversion between seconds, audio samples and frames, and the two rates of a video. Two crates that round in different ways put a word and its picture at different places |
+| `line_name`, `embed_name` | The name that a report and a file give to a line of a chapter: `L0012`, or `E0012` for an `embed`. A person finds the picture or the sound of a line by this name |
+| `duration_text` | A length of time for a person: `12.4 s`, or `4 min 12 s` |
 | Module `narration` | When each word and each sentence of the speech starts, in audio samples. `sample_at` is also the estimate of a word when no voice spoke |
 | Module `timeline` | Where each speech, each clip and each chapter is. `video` puts the chapters one after the other: its users have the same start of each one. `SceneTimeline` adds the stills and the paragraphs of a drawn chapter: the engine writes them, and the commands read them |
 | Module `pace` | How fast the narrator speaks, and how long the silences and the still pictures are. A report and a rule of a kit have the same numbers |

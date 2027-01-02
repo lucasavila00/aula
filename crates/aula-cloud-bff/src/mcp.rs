@@ -20,6 +20,7 @@ use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskInput};
 use aula_contract::{Dollars, Finding, NarrationLanguage, ServerVoice};
 use aula_diagnostic::plural;
+use aula_timing::duration_text;
 use axum::http::request::Parts;
 use chrono::Utc;
 use rmcp::model::{
@@ -723,7 +724,7 @@ impl Tools {
         }
         if let Some(start) = run.started_at {
             let took = run.ended_at.unwrap_or_else(Utc::now) - start;
-            write!(text, ", {}", duration_text(took.num_seconds()))?;
+            write!(text, ", {}", duration_text(took.num_seconds() as f64, 0))?;
         }
         write!(text, ". {} asked for it.", run.person)?;
         if let Some(why) = why(run.stopped_by.as_deref(), run.error.as_deref()) {
@@ -1363,12 +1364,4 @@ fn double_quote(value: &str) -> String {
     }
     quoted.push('"');
     quoted
-}
-
-/// A time for a person: `45 s`, or `2 min 5 s`.
-fn duration_text(seconds: i64) -> String {
-    match (seconds / 60, seconds % 60) {
-        (0, seconds) => format!("{seconds} s"),
-        (minutes, seconds) => format!("{minutes} min {seconds} s"),
-    }
 }

@@ -183,7 +183,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
-Length: 1 min 20 s (intro 5 s)
+Length: 1 min 20 s (intro 4.9 s)
 v: 1 error, 3 warnings, 0 open moves"
     );
 }
