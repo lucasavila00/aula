@@ -7,7 +7,7 @@ import { countStarts } from "../sound-starts.ts";
 import { fakeVoice } from "../fake-voice.ts";
 
 // The paths of the player that need the real paint worker and audio, as a viewer sees them (#773):
-// the first play, a reload, an error and a slow network. The other paths (a click on a chapter, a
+// the first play, an error and a slow network. The other paths (a click on a chapter, a
 // pause, a seek, the end) are rules of the player: player.test.ts and playback.test.ts check them,
 // and view.dom.test.ts checks the render of the indicator and the spinner. The page is
 // the site of the fixtures (`aula build` in fixtures), with the real paint worker and a fake voice
