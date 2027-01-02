@@ -178,6 +178,7 @@
 //!   digits, and each other mark separates two words: `X-ray`, `DC-10` and `V&VI` ask, and `V8` does not. The word as it is, in small
 //!   letters, is one of the readings: "mix" for `MIX`. The English `I` asks only directly after a word with a capital letter, with no
 //!   pause between them: `World War I`, `Then I left`.
+//! - A law with a year of two digits: `Lei 200/67`. Its century is not in the text.
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A number and a sign with more than one reading. A sign has the reading of each list that has it, the units and the scales, and
 //!   a sign of one letter is also that letter: `5 m` is "five metres", "five million", or "five m" as in "item 5 m". In Spanish, `ha`

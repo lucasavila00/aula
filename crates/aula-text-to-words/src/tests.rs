@@ -805,7 +805,11 @@ fn a_law_has_its_name_beside_its_number() {
             Portuguese,
             "Lei Complementar número cento e um de dois mil",
         ),
-        ("Decreto-Lei 200/67", Portuguese, "Decreto-Lei duzentos de sessenta e sete"),
+        (
+            "Decreto-Lei 200/1967",
+            Portuguese,
+            "Decreto-Lei duzentos de mil novecentos e sessenta e sete",
+        ),
         ("Ley Orgánica 3/2018", Spanish, "Ley Orgánica tres de dos mil dieciocho"),
     ] {
         assert_eq!(says(text, language), words);
@@ -814,6 +818,12 @@ fn a_law_has_its_name_beside_its_number() {
         [("O decreto de ontem 200/1967.", Portuguese), ("La ley de ayer 200/1967.", Spanish)]
     {
         assert_eq!(read(text, language).unwrap_err()[0].text, "200/1967", "{text}");
+    }
+    for year in ["00", "29", "30", "67", "99"] {
+        for (law, language) in [("Decreto-Lei", Portuguese), ("Ley", Spanish)] {
+            let why = told(&read(&format!("{law} 200/{year}"), language).unwrap_err()[0]);
+            assert!(why.starts_with("a year of two digits"), "{law} {year}: {why}");
+        }
     }
 }
 

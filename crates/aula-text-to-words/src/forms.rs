@@ -1289,7 +1289,7 @@ const LAWS: &str = "lei decreto decreto-lei Decreto-Lei portaria resolução eme
 
 fn law(found: &Found<'_>) -> Readings {
     let facts = found.facts;
-    if found.part("y").len() == 2 && found.part("y") < "30" {
+    if found.part("y").len() == 2 {
         return unclear::SHORT_YEAR.refuse();
     }
     let label = if found.part("label").is_empty() { "" } else { "número " };

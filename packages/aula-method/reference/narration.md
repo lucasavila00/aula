@@ -182,6 +182,7 @@ These forms are not read:
 | `2020 ha` in Spanish | "hectáreas", or the verb "ha" | the words |
 | `16 GB`, `$5`, `$5 million` in English | "gigabyte" or "gigabytes" | `16 gigabytes`, `a 16 gigabyte stick`, `5 dollars` |
 | `the kg` | "kilogram" or "kilograms" | the word |
+| `Lei 200/67`, `Ley 3/18` in Portuguese and Spanish | A year of two digits has more than one century | `Lei 200/1967` |
 | `24/7` | A fraction, a date or a choice | the words |
 | `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
 | `y = 3x + 2`, `x²`, `f(x)`, `H₂O`, `Ctrl+S` | A formula, or a text with a sign of a formula | the words: "x squared", "Control S" |
