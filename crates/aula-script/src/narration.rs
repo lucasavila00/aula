@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use aula_contract::NarrationLanguage;
+use aula_diagnostic::plural;
 use aula_timing::narration::{Narration, NarrationCue, Sentence, Spoken, Word, sample_at};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
@@ -311,9 +312,9 @@ pub fn narration(
             let written = aula_timing::words(&line.text);
             if starts.len() != line.words.len() || written.len() != line.words.len() {
                 return Err(format!(
-                    "the narrator gave {} word starts for the {} words of {:?}",
-                    starts.len(),
-                    written.len(),
+                    "the narrator gave {} for the {} of {:?}",
+                    plural(starts.len(), "word start", "word starts"),
+                    plural(written.len(), "word", "words"),
                     line.text
                 ));
             }
@@ -337,9 +338,9 @@ pub fn narration(
         cue.sentences = match &speech.sentences {
             Some(starts) if starts.len() != line.sentences.len() => {
                 return Err(format!(
-                    "the narrator gave {} sentence starts for the {} sentences of {:?}",
-                    starts.len(),
-                    line.sentences.len(),
+                    "the narrator gave {} for the {} of {:?}",
+                    plural(starts.len(), "sentence start", "sentence starts"),
+                    plural(line.sentences.len(), "sentence", "sentences"),
                     line.text
                 ));
             }
@@ -724,7 +725,7 @@ mod tests {
         );
         assert_eq!(
             made(4, 1).unwrap_err(),
-            r#"the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops.""#
+            r#"the narrator gave 1 sentence start for the 2 sentences of "It runs. Then stops.""#
         );
     }
 

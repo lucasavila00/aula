@@ -6,6 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts) and AulaChapter.
 
+import { count as countText } from "./numbers.ts";
 import { currentEngine, currentRun, engine, register, runTex, runShuffled } from "./run-engine.ts";
 import {
   AulaError,
@@ -908,11 +909,13 @@ export class Mobject {
   /** `nPieces` copies of the own path, each one piece of it, as a VGroup (Manim
    * `get_pieces`). */
   getPieces(nPieces: number): Mobject {
-    const count = engine().count("Mobject.getPieces", "nPieces", nPieces, 0);
+    const pieces = engine().count("Mobject.getPieces", "nPieces", nPieces, 0);
     const template = this.copy();
     setSubmobjects(template, []);
     return VGroup(
-      Array.from({ length: count }, (_, i) => template.copy().pointwiseBecomePartial(this, i / count, (i + 1) / count)),
+      Array.from({ length: pieces }, (_, i) =>
+        template.copy().pointwiseBecomePartial(this, i / pieces, (i + 1) / pieces),
+      ),
     );
   }
   /** The own path becomes the part of `mobject`'s own path from proportion `a` to `b`
@@ -1562,7 +1565,7 @@ export class Mobject {
     if (a.length !== b.length) {
       wrong(
         "interpolate",
-        `the mobjects have ${String(a.length)} and ${String(b.length)} points`,
+        `the mobjects have ${countText(a.length)} and ${countText(b.length)} points`,
         "call mobject1.alignData(mobject2) first",
       );
     }
@@ -1769,8 +1772,8 @@ export class Mobject {
       ps.length === 0 ? [] : Array.from({ length: n }, (_v, i) => ps[i % ps.length] ?? ORIGIN),
   ): this {
     const own = this.getPoints();
-    const count = engine().count("Mobject.resizePoints", "newLength", newLength, 0);
-    return own.length === count ? this : this.setPoints(resizeFunc(own, count));
+    const length = engine().count("Mobject.resizePoints", "newLength", newLength, 0);
+    return own.length === length ? this : this.setPoints(resizeFunc(own, length));
   }
   /** Sets the own curves from four lists: start anchors, first handles, second handles and end
    * anchors (Manim `set_anchors_and_handles`). */
@@ -1831,7 +1834,7 @@ export class Mobject {
    * `addSmoothCurveTo(handle2, anchor)` (Manim `add_smooth_curve_to`). */
   addSmoothCurveTo(...points: Point[]): this {
     if (points.length !== 1 && points.length !== 2) {
-      return wrong("addSmoothCurveTo", `give 1 or 2 points; got ${String(points.length)}`);
+      return wrong("addSmoothCurveTo", `give 1 or 2 points; got ${countText(points.length)}`);
     }
     const anchor = points.at(-1) ?? ORIGIN;
     if (this.hasNewPathStarted()) return this.addLineTo(anchor);
@@ -1934,7 +1937,7 @@ export class Mobject {
   /** Adds a subpath of whole curves (Manim `add_subpath`). */
   addSubpath(points: readonly Point[]): this {
     if (points.length % 4 !== 0) {
-      wrong("addSubpath", `points must have four points for each curve; got ${String(points.length)}`);
+      wrong("addSubpath", `points must have four points for each curve; got ${countText(points.length)}`);
     }
     return this.appendPoints(points);
   }
@@ -2008,8 +2011,8 @@ export class Mobject {
    * (Manim `get_nth_curve_length_pieces`). */
   getNthCurveLengthPieces(n: number, samplePoints = 10): number[] {
     const f = this.getNthCurveFunction(n);
-    const count = engine().count("Mobject.getNthCurveLengthPieces", "samplePoints", samplePoints, 1);
-    const ps = Array.from({ length: count }, (_v, i) => f(count === 1 ? 0 : i / (count - 1)));
+    const samples = engine().count("Mobject.getNthCurveLengthPieces", "samplePoints", samplePoints, 1);
+    const ps = Array.from({ length: samples }, (_v, i) => f(samples === 1 ? 0 : i / (samples - 1)));
     return ps.slice(1).map((p, i) => norm(sub(p, ps[i] ?? p)));
   }
   /** The length of curve `n` (Manim `get_nth_curve_length`). */

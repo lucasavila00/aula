@@ -1,7 +1,6 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import type { PageLink } from "aula-inertia";
-import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
@@ -21,7 +20,7 @@ import type {
   VideoChange,
 } from "./generated/contract.ts";
 import type { Finding } from "aula-contract";
-import { counted, countText } from "aula-ui/numbers";
+import { counted, countText, durationText } from "aula-ui/numbers";
 import { fill, plural } from "aula-ui/ui-catalog";
 import type { CloudStrings } from "./ui-catalog/index.ts";
 
@@ -196,9 +195,10 @@ export function changesLine(strings: CloudStrings, base: Base, { videos, project
   });
 }
 
-/** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
+/** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3 min 10 s". */
 export function videoRowLine(strings: CloudStrings, video: VideoChange): string {
-  if (video.state !== "changed") return `${chapterCount(strings, video.chapters)} · ${clockOf(video.seconds)}`;
+  if (video.state !== "changed")
+    return `${chapterCount(strings, video.chapters)} · ${durationText(video.seconds * 1000, strings)}`;
   const chapters = (state: ChangeState) => video.chapters.filter((chapter) => chapter.state === state);
   const counts = countsLine(
     strings,

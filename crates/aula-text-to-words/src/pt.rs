@@ -8,7 +8,7 @@ use crate::short::{PORTUGUESE_POINTED, PORTUGUESE_SHORT};
 pub(crate) const FACTS: Facts = Facts {
     language: Language::Portuguese,
     whole: r"(?:[1-9][0-9]{0,2}(?:\.[0-9]{3})+|0|[1-9][0-9]{0,3})",
-    number: r"(?:{I}(?:,[0-9]+)?)",
+    number: r"(?:{I}(?:,[0-9]+)?|[0-9]+\.[0-9]+)",
     money: &[
         Money {
             sign: "R$",

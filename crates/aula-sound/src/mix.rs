@@ -12,6 +12,7 @@
 //! Each sample is a sum of `f32` values in a fixed order, times the gain, so every machine gives
 //! the same bits.
 
+use aula_diagnostic::count;
 use aula_kernels::decibels;
 use aula_timing::SAMPLE_RATE;
 use aula_timing::timeline::{ChapterTimeline, CuePlace};
@@ -49,8 +50,9 @@ pub fn chapter_sound(
     let mut out = match bed {
         Some(_) if timeline.clock.rate != SAMPLE_RATE => {
             return Err(format!(
-                "the narration has {} samples a second, and the music bed {SAMPLE_RATE}",
-                timeline.clock.rate
+                "the narration has {} samples a second, and the music bed {}",
+                count(timeline.clock.rate),
+                count(SAMPLE_RATE)
             ));
         }
         Some(bed) => {
@@ -70,7 +72,8 @@ pub fn chapter_sound(
         let end = at + samples.len();
         if end > length {
             return Err(format!(
-                "a sound of samples {at} to {end} is not in the chapter of {length} samples"
+                "a sound of samples {at} to {end} is not in the chapter of {} samples",
+                count(length)
             ));
         }
         for (value, sample) in out[at..end].iter_mut().zip(samples) {
@@ -90,8 +93,9 @@ fn sounds(places: &[CuePlace], speeches: &[Vec<f32>]) -> Result<Vec<(usize, Vec<
         let length: i64 = place.pieces.iter().map(|p| p.samples).sum();
         if speech.len() as i64 != length {
             return Err(format!(
-                "the speech of cue {i} has {} samples, and its place {length}",
-                speech.len()
+                "the speech of cue {i} has {} samples, and its place {}",
+                count(speech.len()),
+                count(length)
             ));
         }
         let mut samples = vec![0.0; place.samples as usize];

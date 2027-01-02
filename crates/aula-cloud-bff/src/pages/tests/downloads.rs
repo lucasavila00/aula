@@ -172,7 +172,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let given = install.link(id).await;
     let (ready, link) = text(&given).split_once('\n').unwrap();
     let says = format!(
-        "download {id} (\"Bonds\", v1, Nova, 1080p, 60 fps), 84 MB. Give this link to the person in the chat. It downloads the file with no sign-in, and works for 15 minutes. For a new link, call download again: the file is there until 2255-01-03 10:00 UTC."
+        "download {id} (\"Bonds\", v1, Nova, 1080p, 60 fps), 84 MB. Give this link to the person in the chat. It downloads the file with no sign-in, and works for 15 min 0 s. For a new link, call download again: the file is there until 2255-01-03 10:00 UTC."
     );
     assert_eq!(ready, says);
     assert!(link.starts_with("http://app.test/acme/download/"), "{link}");

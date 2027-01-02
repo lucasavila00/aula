@@ -9,7 +9,7 @@
         - link "What a bond is":
           - /url: /acme/projects/playlist-added/changes/oSiuX8d-De9YrAYxGuM_DA/feature/add-docs
         - button "Show What a bond is"
-        - text: Added 2 chapters · 0:14
+        - text: Added 2 chapters · 14 s
         - link "Watch":
           - /url: http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs
   - region "Unchanged":

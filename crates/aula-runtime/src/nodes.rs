@@ -500,7 +500,7 @@ mod tests {
         let error = too_large(&error.expect_err("it never fits"), "use less");
         assert_eq!(
             error.message,
-            "a chapter at --resolution 2160 needs about 1.3 GB of memory, and aula can use 1.0 GB here"
+            "a chapter at --resolution 2160 needs about 1.4 GB of memory, and aula can use 1.0 GB here"
         );
         let runtime = new_runtime().map_err(|failure| failure.message).expect("a runtime");
         let made = runtime.block_on(guarded::<()>(async { panic!("no video") }));

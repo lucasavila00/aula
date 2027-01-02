@@ -3,7 +3,16 @@
 // cannot read. Each finding is reported one time for each chapter: at the first play that
 // shows it.
 
-import type { NoOptions, Rect, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
+import {
+  count,
+  type NoOptions,
+  type Rect,
+  type RegionFact,
+  type Report,
+  type Rule,
+  type Stage,
+  type TextFact,
+} from "@beff/aula";
 
 import { bottom, bx, type Bx, covers, inside, moved, overlap, quote, top, within } from "./box.ts";
 
@@ -280,7 +289,7 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
             report(
               `picture|${p.file}`,
               out,
-              `picture too large: ${quote(p.file)} shows ${w.toFixed(0)}×${h.toFixed(0)} pixels in the 1080p export, more than ${String(maxSide)} pixels for a side`,
+              `picture too large: ${quote(p.file)} shows ${count(Math.round(w))}×${count(Math.round(h))} pixels in the 1080p export, more than ${count(maxSide)} pixels for a side`,
             );
         }
       },

@@ -9,7 +9,7 @@
         - link "Bank runs":
           - /url: /acme/projects/video-replaced/changes/dATXbRM6k0anANaX7K_t5A/feature/add-docs
         - button "Show Bank runs"
-        - text: Added 7 chapters · 0:46
+        - text: Added 7 chapters · 46 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs
   - region "Removed":
@@ -20,6 +20,6 @@
         - link "The old tour":
           - /url: /acme/projects/video-replaced/changes/nqKvNSbBnLg5mMNZYLwEIg/feature/add-docs
         - button "Show The old tour"
-        - text: Removed 7 chapters · 0:46
+        - text: Removed 7 chapters · 46 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-replaced/history/1/videos/the-old-tour

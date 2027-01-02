@@ -26,7 +26,7 @@ export function ListedRows({
       playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: one.title,
-        videos: one.videos.map((video) => videoOfList(video, true)),
+        videos: one.videos.map((video) => videoOfList(strings, video, true)),
       }))}
       strings={playlistStrings(strings)}
       headingLevel={headingLevel}

@@ -1,5 +1,6 @@
 //! Contact sheets: review stills tiled with their names.
 
+use aula_diagnostic::count;
 use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
 use aula_scene::texture::Level;
 use vello_cpu::color::{AlphaColor, Srgb};
@@ -51,7 +52,7 @@ pub fn tile(
         return Err("no stills".into());
     }
     if tiles.len() > (cols * rows) as usize {
-        return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));
+        return Err(format!("{} stills do not fit in {cols}×{rows}", count(tiles.len())));
     }
     let (w, h) = (width as usize, height as usize);
     // The black strip of a name gets smaller as its picture does, so it covers no heading. The

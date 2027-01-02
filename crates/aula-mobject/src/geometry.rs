@@ -4,6 +4,7 @@ use std::f64::consts::{PI, TAU};
 
 use crate::limits::Count;
 use crate::mobject::Mob;
+use aula_diagnostic::count;
 
 /// A point or vector in frame units.
 pub type P = [f64; 2];
@@ -255,10 +256,10 @@ pub fn find_intersection(
     if [v0s, p1s, v1s].iter().any(|list| list.len() != p0s.len()) {
         return Err(format!(
             "the lists have {}, {}, {} and {} items: give four lists of the same length",
-            p0s.len(),
-            v0s.len(),
-            p1s.len(),
-            v1s.len()
+            count(p0s.len()),
+            count(v0s.len()),
+            count(p1s.len()),
+            count(v1s.len())
         ));
     }
     Ok((0..p0s.len())

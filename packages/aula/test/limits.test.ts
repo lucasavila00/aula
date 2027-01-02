@@ -312,15 +312,15 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     [() => axes.plotImplicitCurve((x) => x, { maxQuads: 100_001 }), `ImplicitFunction: maxQuads ${over}`],
     [
       () => m.StreamLines(() => [1, 1], { dt: 1e-9 }),
-      "StreamLines: virtualTime has a step of 1e-9, which gives 3,000,000,001 values; the limit is 100,000",
+      "StreamLines: virtualTime has a step of 1e-9, which gives more than 100,000 values",
     ],
     [
       () => m.Rectangle({ gridXstep: 1e-6 }),
-      "Rectangle: gridXstep has a step of 0.000001, which gives 4,000,000 values; the limit is 100,000",
+      "Rectangle: gridXstep has a step of 0.000001, which gives more than 100,000 values",
     ],
     [
       () => m.NumberLine({ xRange: [2, 3, 1e-6], includeTip: true }),
-      "NumberLine: xRange has a step of 0.000001, which gives 1,000,000 values; the limit is 100,000",
+      "NumberLine: xRange has a step of 0.000001, which gives more than 100,000 values",
     ],
     [() => axes.plot((x) => x, { xRange: [0, 1, 0] }), "plot: xRange must have a step > 0; got the number 0"],
     [
@@ -329,7 +329,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     ],
     [
       () => m.PointCloudDot({ density: 1000 }),
-      "PointCloudDot: radius (in steps of 1 / density) has a step of 0.001, which gives 12,571,640 values; the limit is 100,000",
+      "PointCloudDot: radius (in steps of 1 / density) has a step of 0.001, which gives more than 100,000 values",
     ],
     [
       () => m.ParametricFunction((t) => [t, t], { tRange: [0, 1, -1] }),
@@ -337,7 +337,7 @@ test("a count or a step that gives too much, or nothing, is an error before the 
     ],
     [
       () => m.FunctionGraph((x) => x, { xRange: [0, 1, 1e-9] }),
-      "FunctionGraph: xRange has a step of 1e-9, which gives 1,000,000,000 values; the limit is 100,000",
+      "FunctionGraph: xRange has a step of 1e-9, which gives more than 100,000 values",
     ],
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));

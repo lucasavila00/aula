@@ -18,6 +18,7 @@ import {
   parseUnifiedPatch,
 } from "./artifacts-diff";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
+import type { FileSize } from "../../generated/contract.ts";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
 import {
   ArtifactsEmpty,
@@ -56,8 +57,8 @@ export function previewByteLimit(
   );
 }
 
-const MAX_PDF_MB = 50;
-const MAX_PDF_BYTES = MAX_PDF_MB * 1_000_000;
+const MAX_PDF: FileSize = { amount: 50, decimals: 0, unit: "MB" };
+const MAX_PDF_BYTES = MAX_PDF.amount * 1_000_000;
 
 function PdfDownload({ file }: { file: ArtifactsFile }) {
   const labels = useLabels();
@@ -69,7 +70,7 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={file.path} className="size-8" />}
       title={labels.pdfTooLarge}
-      description={labels.pdfLimit(labels.fileSize({ amount: MAX_PDF_MB, unit: "MB" }), size)}
+      description={labels.pdfLimit(labels.fileSize(MAX_PDF), size)}
       contents={
         <LinkButton
           size="sm"

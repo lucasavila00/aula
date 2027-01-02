@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use aula_cdn::HostedFile;
 use aula_check::run::CheckEnd;
-use aula_diagnostic::{Diagnostic, Memory};
+use aula_contract::MaxMemoryGigabytes;
+use aula_diagnostic::{Diagnostic, GIGABYTE, Memory, memory};
 
 use super::running::NotSaved;
 use super::saving::Folder;
@@ -21,21 +22,21 @@ use crate::mp4::{Made, Mp4, WorkFolder, result_line, stopped_line};
 use crate::run::State;
 
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
-const GIGABYTES_OF_4K: u64 = 8;
-/// A computer that is sold with 8 GB gives a program a little less, for example 7.7 GB. It passes.
-const LEAST_OF_4K: u64 = 7 << 30;
+const GIGABYTES_OF_4K: u64 = 7;
 
 /// An error for a 4K export when the process can use only `memory` bytes. A person can start it on a small server, and it then
 /// takes hours.
-fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
+fn enough_memory(command: &Command, has: u64) -> Result<(), Diagnostic> {
+    let needs = GIGABYTES_OF_4K * GIGABYTE;
     let large = command.resolution.is_some_and(|height| height > 1440);
-    if command.ignore_memory || !large || memory >= LEAST_OF_4K {
+    if command.ignore_memory || !large || has >= needs {
         return Ok(());
     }
-    let has = aula_diagnostic::memory(memory, Memory::Has);
+    let (needs, has) = (memory(needs, Memory::Needs), memory(has, Memory::Has));
+    let default = memory(MaxMemoryGigabytes::OF_A_COMPUTER.bytes(), Memory::Has);
     let error = format!(
-        "a 4K export needs {GIGABYTES_OF_4K} GB of memory, and aula can use {has} here. It would be very slow, or fail
-  The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less."
+        "a 4K export needs {needs} of memory, and aula can use {has} here. It would be very slow, or fail
+  The limit is limits.maxMemoryGigabytes ({default} when no file sets it), or the memory of the computer or container when that is less."
     );
     let fix = format!(
         "on your computer, set \"limits\": {{ \"maxMemoryGigabytes\": {GIGABYTES_OF_4K} }} in ~/.config/aula/config.jsonc

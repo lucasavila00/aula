@@ -148,9 +148,11 @@ When aula knows the readings, the error gives a line for each one. Copy a line i
 error[say-unclear]: "200" has 2 readings
   1. pronounce("200", { ipa: "duˈzẽtʊs" }) for "duzentos"
   2. pronounce("200", { ipa: "duˈzẽtɐs" }) for "duzentas"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("200", { ipa: "…" })
 ```
 
 - The captions keep the written word. aula does not look for another reading of a word with `pronounce`. So `pronounce("Dr.", { ipa: "ˈdɒktə" })` keeps a short word with its point, also in the middle of a `say`.
+- The line `fix` is for a reading that is not in the lines.
 - For the title, each line is an entry of the [video lexicon](#the-video-lexicon).
 - `pronounce` takes one word. For a form of more words (`200 mil caixas`), a line gives the words to write.
 
@@ -172,7 +174,8 @@ These forms are not read:
 | `in 1945`, `1024 files`, `room 110` in English | A year, a code or a quantity | `1,024 files`, "nineteen forty five", "one ten" |
 | `404` in Portuguese and Spanish | A quantity, or digit by digit | the words |
 | `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
-| `3.14`, `3.75` | Each digit, the two digits as a number, or a time | the words |
+| `3.14` in English and Spanish | A decimal, a version or a time | the words |
+| `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
 | `5 m` in English | Metres or million | the words |
@@ -188,8 +191,8 @@ These forms are not read:
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |
-| `George V`, `século XIX`, `vitamin C`, `X-ray`: a word in capital letters that is a correct Roman number. A hyphen or a dash separates two words | The number, the ordinal, the letters, or a year from 1000 in English | the words, or the letters with their sounds |
-| `World War I`, `Then I left` in English: the `I` directly after a word with a capital letter | "one", "the first" or the word "I" | "World War One", or a comma: `Then, I left` |
+| `George V`, `século XIX`, `DC-10`, `V&VI`: a word in capital letters that is a correct Roman number | The number, the ordinal, a year from 1000 in English, the letters, or the word as it is ("mix" for `MIX`) | the words, or the word with its sounds |
+| `World War I`, `Then I left` in English: the `I` directly after a word with a capital letter, with no comma or other pause between them | "one", "the first" or the word "I" | "World War One", `Then, I left`, or `I` with its sounds |
 | `U.S.`, `J. Smith` | The points of initials | `US`, `J Smith` or the full name |
 | `50000` | A number or a code | `50,000`, or the digits as words |
 | `200`, `21`, `1938`, `½` in Portuguese and Spanish | "duzentos" or "duzentas" | the words |
@@ -206,9 +209,11 @@ The short form of a word or of a phrase is an error. The error asks with each me
 "Dr" is a short form of more than one word. Pick one:
   1. write "Doctor"
   2. write "Drive"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("Dr", { ipa: "…" })
 "art." is a short form, or the word "art" and the end of the sentence. Pick one:
   1. write "article"
   2. pronounce("art", { ipa: "ˈɑːt" }) and then the point, for "art"
+  fix: for another reading, write the words that a person says; or keep it in the captions with pronounce("art.", { ipa: "…" })
 ```
 
 | The short form | It is an error |

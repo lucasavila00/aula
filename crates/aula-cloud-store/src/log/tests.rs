@@ -37,7 +37,7 @@ fn a_log_does_not_grow_over_its_limit() {
     log.errors("store failed:\nwhy");
     let texts = texts(&log);
     let end = &texts[texts.len() - 4..];
-    let full = "the log has more than 1 MB: the next lines are not kept";
+    let full = "the log has more than 1.0 MB: the next lines are not kept";
     assert_eq!(end, [full, "-- store", "! store failed:", "! why"]);
     log.errors(&"a\n".repeat(100_000));
     let lines = log.news().lines();

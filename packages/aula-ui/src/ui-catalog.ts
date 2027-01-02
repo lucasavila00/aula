@@ -37,8 +37,8 @@ export function stringsOf<Catalog extends object>(
   return { ...catalogs.en, language: "en" };
 }
 
-/** The params of a text. A number is a name, such as the 3 of "Revision 3". A count is a text of `numbers.ts`, so the compiler
- * refuses a number as `count`. */
+/** The params of a text. A number is a name, such as the 3 of "Revision 3". The compiler refuses a number as `count`:
+ * `countText` of `numbers.ts` writes it. */
 type Params = Readonly<Record<string, string | number>> & { readonly count?: string | null | undefined };
 
 /** `template` with each `{param}` filled from `params`, in the template's own word order. A

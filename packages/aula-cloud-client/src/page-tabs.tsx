@@ -18,7 +18,7 @@ export type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
   readonly link: Target<CloudDecl>;
-  /** How many things its page has, or how many of them are open. With none, the tab has no number. */
+  /** How many things its page has, or how many of them are open. */
   readonly counter?: { readonly count: number; readonly of: "all" | "open" } | null | undefined;
   /** The tag of a tab of the page on the screen. That of a page comes from its path (page-tag.tsx). */
   readonly kind?: PageKind | null | undefined;
@@ -28,14 +28,14 @@ export type TabItem<Id extends string> = {
 const tagOf = ({ link, kind }: TabItem<string>): PageKind | null | undefined =>
   link.to == null ? kind : kindOf(link.to);
 
-/** What a screen reader reads for a tab with a number: the label with the number, and the words of the tag. With no number it
+/** What a screen reader reads for a tab with a number: the label with the number, and the words of the tag. With no counter it
  * reads what is on the screen. */
 const nameOfTab = (
   strings: CloudStrings,
   tab: TabItem<string>,
 ): { readonly "aria-label": string } | null | undefined => {
   const { label, counter } = tab;
-  if (counter == null || counter.count === 0) return null;
+  if (counter == null) return null;
   const text = counter.of === "open" ? strings.home.openOf : strings.draft.countOf;
   const name = fill(text, { tab: label, count: countText(counter.count, strings) });
   const tag = tagOf(tab);

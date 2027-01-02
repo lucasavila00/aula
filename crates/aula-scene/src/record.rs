@@ -53,7 +53,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use aula_diagnostic::{Location, count, plural};
+use aula_diagnostic::{GIGABYTE, Location, Memory, count, memory, plural};
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::{DeclaredClock, DeclaredSegment, Parent};
 use aula_mobject::limits::Breach;
@@ -72,7 +72,7 @@ use crate::scene::{Layer, RATE_TABLE, SegmentKind, ShapeKey, Timing};
 const SHAPES: usize = 20_000;
 /// The most bytes that the recording of one chapter keeps. The engine is wasm32: 4 GB for the
 /// recording, the scene and its copy.
-const RECORDING_BYTES: usize = 1 << 30;
+const RECORDING_BYTES: usize = GIGABYTE as usize;
 
 /// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).
@@ -596,7 +596,8 @@ impl Recording {
         if self.bytes + self.outlines.bytes() > RECORDING_BYTES {
             self.stop(Breach {
                 message: format!(
-                    "the recording of this chapter is over 1 GB at this move: {}",
+                    "the recording of this chapter is over {} at this move: {}",
+                    memory(RECORDING_BYTES as u64, Memory::Has),
                     self.stored()
                 ),
                 hint: "use fewer objects or fewer points in this move, or make the move shorter; an animation of `m` stores no outline for each step",
@@ -1313,7 +1314,7 @@ mod tests {
         let breach = r.breach.take().unwrap();
         assert_eq!(
             breach.message,
-            "the recording of this chapter is over 1 GB at this move: the chapter has 1 outline"
+            "the recording of this chapter is over 1.0 GB at this move: the chapter has 1 outline"
         );
         assert_eq!(breach.code, "limit-recording");
         let spans = r.spans.len();
@@ -1339,7 +1340,7 @@ mod tests {
             r.record(&stage, None);
         }
         let breach = r.breach.take().unwrap();
-        let start = "the recording of this chapter is over 1 GB at this move: code changes 1 shape, and the move keeps ";
+        let start = "the recording of this chapter is over 1.0 GB at this move: code changes 1 shape, and the move keeps ";
         let outlines =
             breach.message.strip_prefix(start).and_then(|rest| rest.strip_suffix(" outlines"));
         assert!(

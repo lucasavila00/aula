@@ -9,7 +9,7 @@
         - link "What inflation is":
           - /url: /acme/projects/video-added/changes/P2IfQoiaKGUeKggKKn7lGg/feature/add-docs
         - button "Show What inflation is"
-        - text: Added 3 chapters · 0:23
+        - text: Added 3 chapters · 23 s
         - link "Watch":
           - /url: http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs
   - region "Unchanged":

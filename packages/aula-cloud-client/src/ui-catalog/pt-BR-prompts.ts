@@ -81,7 +81,7 @@ export const PORTUGUESE_PROMPTS: CatalogStrings<typeof ENGLISH_PROMPTS> = {
     size: { name: "Tamanho", onComputer: "Até 4K", onCloud: "Até 1080p, 60 quadros por segundo" },
     needs: {
       name: "Precisa de",
-      onComputer: "ffmpeg e o código do projeto. Para 4K, 8 GB de memória ou mais",
+      onComputer: "ffmpeg e o código do projeto. Para 4K, 7 GB de memória ou mais",
       onCloud: "Nada",
     },
     voices: { name: "Vozes", onComputer: "Todas as vozes do vídeo", onCloud: "Todas as vozes do vídeo" },
@@ -95,7 +95,7 @@ export const PORTUGUESE_PROMPTS: CatalogStrings<typeof ENGLISH_PROMPTS> = {
     text: [
       "No projeto {project} do aula-cloud, exporte {it} como arquivo MP4. Escolha onde fazer o arquivo:",
       "1. Veja o seu computador: quanta memória ele tem, e se tem o ffmpeg.",
-      "2. Com 8 GB de memória ou mais, e com ffmpeg: clone o projeto e execute aula export. Para uma voz do servidor, crie uma URL de narração com a ferramenta make_narration_url, e execute aula export com ela.",
+      "2. Com 7 GB de memória ou mais, e com ffmpeg: clone o projeto e execute aula export. Para uma voz do servidor, crie uma URL de narração com a ferramenta make_narration_url, e execute aula export com ela.",
       "3. Com menos memória, ou sem ffmpeg: use a ferramenta export do aula-cloud.",
       "4. Só o seu computador consegue fazer 4K, com --resolution 2160. Em ~/.config/aula/config.jsonc, defina limits.maxMemoryGigabytes como 8 ou mais, de acordo com a memória do seu computador: sem essa configuração, o aula usa 4. Se o seu computador não conseguir fazer 4K, me diga por quê, e me pergunte antes de fazer um arquivo menor.",
       "5. Me diga qual das duas formas você usou, e me dê o arquivo ou o link dele.",

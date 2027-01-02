@@ -12,6 +12,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
+aula-diagnostic.workspace = true
 sha2.workspace = true
 
 # A page downloads its files itself.
