@@ -217,7 +217,7 @@ finance/
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
-- The first row of a chapter is its card: `4    0.0 s Double the side (card, not spoken)`. The card with the title is the first row of the intro. A card that the narrator speaks has only `(card)`.
+- The first row of a chapter is its card: `4    0.0 s Double the side (card, not spoken)`. The card with the title is the first row of the intro: its line is that of `AulaIntro`, or that of the `title` in `aula.json` for a video with no `intro`. A card that the narrator speaks has only `(card)`.
 - A finding in the file of its chapter has only its line. A finding in another file, or of a chapter that did not load, is below a line with its file.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.

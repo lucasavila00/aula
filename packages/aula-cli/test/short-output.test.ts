@@ -45,7 +45,7 @@ test(
 
 ## intro
 Two Columns (1.9 s, starts at 0.0 s)  aula.json
-         0.0 s Two Columns (card)
+   95    0.0 s Two Columns (card)
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.

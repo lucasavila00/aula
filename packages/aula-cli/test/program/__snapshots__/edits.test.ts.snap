@@ -6,7 +6,7 @@ exports[`a chapter imports a package that is not there 1`] = `
 
 ## intro
 Draft  aula.json
-             - Draft (card)
+   26        - Draft (card)
 
 ## one
 Metaphor: a square
@@ -83,7 +83,7 @@ exports[`a chapter imports a picture that is not there 1`] = `
 
 ## intro
 Draft  aula.json
-             - Draft (card)
+   26        - Draft (card)
 
 ## one
 Metaphor: a square
@@ -348,7 +348,7 @@ exit 1
 
 ## intro
 Draft (1.7 s, starts at 0.0 s)  aula.json
-         0.0 s Draft (card)
+   26    0.0 s Draft (card)
 
 Length: 1.7 s (intro 1.7 s)
 draft: 0 errors, 0 warnings, 0 open moves
@@ -590,7 +590,7 @@ exit 1
 
 ## intro
 Draft  aula.json
-             - Draft (card)
+   26        - Draft (card)
 
 ## one
 Metaphor: a square
@@ -694,7 +694,7 @@ exports[`kit/side.ts is not there 1`] = `
 
 ## intro
 Draft  aula.json
-             - Draft (card)
+   26        - Draft (card)
 
 ## one
 Metaphor: a square

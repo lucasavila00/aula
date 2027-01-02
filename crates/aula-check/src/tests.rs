@@ -103,7 +103,7 @@ fn model() -> CheckedVideo {
         name: "intro".into(),
         heading: "Squares".into(),
         file: "aula.json".into(),
-        card: Some(CheckedCard { line: None, spoken: true }),
+        card: Some(CheckedCard { line: 2, spoken: true }),
         metaphor: String::new(),
         ambient_motion: "off".into(),
         start: Some(0.0),
@@ -129,7 +129,7 @@ fn model() -> CheckedVideo {
                 name: "01-a".into(),
                 heading: "Double the side".into(),
                 file: "a.ts".into(),
-                card: Some(CheckedCard { line: Some(4), spoken: false }),
+                card: Some(CheckedCard { line: 4, spoken: false }),
                 metaphor: "a square".into(),
                 ambient_motion: "off".into(),
                 start: Some(4.9),
@@ -159,7 +159,7 @@ fn the_text_of_a_timeline() {
 ## intro
 Squares (4.9 s, starts at 0.0 s)  aula.json
               warning[sound-unclear]: \"Manim\": aula guesses
-         0.0 s Squares (card)
+    2    0.0 s Squares (card)
 
 ## 01-a
 Metaphor: a square

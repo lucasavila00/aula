@@ -2,7 +2,7 @@
 
 ## intro
 Unloaded  aula.json
-             - Unloaded (card)
+   44        - Unloaded (card)
 
 ## good
 Metaphor: a square
@@ -25,7 +25,7 @@ exit 1
 
 ## intro
 Ambient motions  aula.json
-             - Ambient motions (card)
+   65        - Ambient motions (card)
 
 ## ambient-motion-breathe
 Metaphor: a square for breathe
@@ -72,7 +72,7 @@ exit 1
 
 ## intro
 Held picture (2.0 s, starts at 0.0 s)  aula.json
-         0.0 s Held picture (card)
+   77    0.0 s Held picture (card)
 
 ## held-picture
 Metaphor: a square

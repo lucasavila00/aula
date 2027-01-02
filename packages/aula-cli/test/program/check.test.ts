@@ -193,7 +193,7 @@ test(
 
       ## intro
       The video one  aula.json
-                   - The video one (card)
+          1        - The video one (card)
 
       ## 1
                     kit/box.ts
@@ -461,7 +461,7 @@ test(
 
       ## intro
       The video one  aula.json
-                   - The video one (card)
+          1        - The video one (card)
 
       ## 1
 

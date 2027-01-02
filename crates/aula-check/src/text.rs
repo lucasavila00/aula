@@ -57,7 +57,7 @@ fn card_text(text: &str, card: CheckedCard) -> String {
 
 /// The row of a card in a timeline, which has times when it is `timed`.
 fn card_row(text: &str, card: CheckedCard, timed: bool) -> String {
-    let line = card.line.map_or(String::new(), |line| line.to_string());
+    let line = card.line;
     format!("{line:>5} {} {}", seconds_text(timed.then_some(0.0)), card_text(text, card))
 }
 

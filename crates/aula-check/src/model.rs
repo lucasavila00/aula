@@ -212,11 +212,9 @@ pub(crate) fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> Che
             name: c.name.clone(),
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
-            card: text.and_then(|t| t.place.as_ref()).map(|p| CheckedCard {
-                // The title is in `aula.json`, and not in the module of the intro.
-                line: (c.number > 0).then_some(p.line),
-                spoken: spoken_card(&o.script, c.number),
-            }),
+            card: text
+                .and_then(|t| t.place.as_ref())
+                .map(|p| CheckedCard { line: p.line, spoken: spoken_card(&o.script, c.number) }),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
             ambient_motion: c.ambient_motion.clone(),
             start: whole.as_ref().map(|v| v.chapters[i].start.seconds),
