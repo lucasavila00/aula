@@ -161,6 +161,7 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `x = 5` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `x²` | all | it is a formula, or it has a sign of one, and aula does not read it |
 | `f(x)` | all | it is a formula, or it has a sign of one, and aula does not read it |
+| `$P_t$` | all | `$` is not in a price that aula reads |
 | `U.S.` | all | its point belongs to the short word, or it also ends the sentence |
 
 There are eleven more cases:

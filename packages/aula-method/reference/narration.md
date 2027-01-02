@@ -159,7 +159,7 @@ When aula knows no reading, the error says what to write:
 
 ```text
 error[say-unclear]: "x²" is not clear: it is a formula, or it has a sign of one, and aula does not read it
-  fix: write the words, for example "x squared" or "Control C"; or keep it in the captions with pronounce("x²", { ipa: "…" })
+  fix: write the words, for example "x squared" or "Control C", and draw a formula with m.MathTex; or keep it in the captions with pronounce("x²", { ipa: "…" })
 ```
 
 These forms are not read:
@@ -185,6 +185,7 @@ These forms are not read:
 | `3 × 4`, `3 x 4` | "times" or "by" | the words |
 | `5m`, `12x` | A unit, a name or a short word | "five metres", "five million", `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
+| `$.50`, `5$`, `$P_t$`: a `$` in no form of a price | A price, or a formula | "50 cents", "P at time t" |
 | `It ends. It starts.` | A point is at the end of a sentence or of a short word | [Two `say` texts](#a-sentence) |
 | `Mr`, `etc`, `eg`, `Dr`, `Gen`, `approx`, `a.m.` | [A short form](#a-short-form), with or without its point | the full word: "Mister", "et cetera", "for example" |
 | `art.`, `no.`, `fig.`, `mar.` | [A short form](#a-short-form), or the last word of a sentence | the full word, or the word with its sounds |

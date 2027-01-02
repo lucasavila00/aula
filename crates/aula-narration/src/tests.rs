@@ -21,11 +21,10 @@ use tokio::runtime;
 
 use crate::lexicon::{self, FrontEnd};
 use crate::script::{
-    Lexicon, OnUnclear, Script, ScriptCue, Source, SpokenSentence, VideoText, page_sentences,
-    sentences_of,
+    Lexicon, OnUnclear, Script, ScriptCue, SpokenSentence, VideoText, page_sentences,
 };
 use crate::stored::SpeechKey;
-use crate::unclear::{UnclearWord, of_text, to_copy};
+use crate::unclear::{Source, UnclearWord, of_text, to_copy};
 use crate::voice::{LiveVoice, Models};
 
 const EN: NarrationLanguage = NarrationLanguage::En;
@@ -672,7 +671,7 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
     );
     // The errors of a request have the words of its caller.
     let request =
-        |text| sentences_of(&[text], &[], &Lexicon::default(), EN, Source::Request).unwrap_err();
+        |text| page_sentences(&[text], &[], &Lexicon::default(), EN, OnUnclear::Error).unwrap_err();
     let refused = request("Write to __init__ now.");
     assert_eq!(refused.code.as_deref(), Some("say-unclear"));
     assert_eq!(

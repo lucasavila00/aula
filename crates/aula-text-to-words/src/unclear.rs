@@ -126,6 +126,10 @@ refusals! {
          r#"write the word of the unit, for example "5 amperios", "16 kelvins" or "5 bytes""#];
     DOLLAR: "`$` is the sign of more than one currency",
         ["", r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
+    DOLLAR_SIGN: "`$` is not in a price that aula reads",
+        [r#"write a price as words, for example "50 cents", and a formula as the words that the voice says, and draw the formula with m.MathTex"#,
+         r#"write a price as words, for example "50 centavos", and a formula as the words that the voice says, and draw the formula with m.MathTex"#,
+         r#"write a price as words, for example "50 centavos", and a formula as the words that the voice says, and draw the formula with m.MathTex"#];
     TWICE: "the money is written twice, as a sign and as a word",
         [r#"write "5 million dollars""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
     TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 h""#, r#"write "14h30" or "14,5 h""#];
@@ -165,9 +169,9 @@ refusals! {
     HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
         [r#"write the words, for example "half a kilometre", or "0.5 kilometres""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
     FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
-        [r#"write the words, for example "x squared" or "Control C""#,
-         r#"write the words, for example "x ao quadrado" or "Control C""#,
-         r#"write the words, for example "x al cuadrado" or "Control C""#];
+        [r#"write the words, for example "x squared" or "Control C", and draw a formula with m.MathTex"#,
+         r#"write the words, for example "x ao quadrado" or "Control C", and draw a formula with m.MathTex"#,
+         r#"write the words, for example "x al cuadrado" or "Control C", and draw a formula with m.MathTex"#];
     DASH: "a hyphen or an en dash between spaces is a pause, a range or a minus",
         [r#"write "—" for a pause, "10 to 20" for a range, or the words"#,
          r#"write "—" for a pause, "10–20" for a range, or the words"#,
@@ -235,6 +239,8 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{SIGN}]|[^ ]+(?: [{SIGN}] {PART})+", ALL, FORMULA, "x = 5"),
     refused(r"[^ ]+[{SIGN}]{PART}|[^ ]*[⁰¹²³⁴-⁹⁻ⁿˣ₀-₉√∞∅{GREEK}](?:{PART})?", ALL, FORMULA, "x²"),
     refused(r"[f-hA-Z]\([^()]*\)", ALL, FORMULA, "f(x)"),
+    // After the other rows: the message of a row that reads the same text is used.
+    refused(r"[^ ]*\$(?:{PART})?", ALL, DOLLAR_SIGN, "$P_t$"),
     refused(r"(?:[A-Z]\.)+[A-Z]\.", ALL, SHORT_WORD, "U.S.").write(forms::initials),
 ];
 

@@ -260,7 +260,7 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 - When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.
 - A sentence is always whole. When a sentence starts on one line and ends on another, each of the two lines gives its file.
 - The voice is the narrator of the video. For `--text`, it is `aula/george`. `--narrator <voice>` gives another voice. Give the option more than one time to hear the same sentences in more than one voice.
-- `--text` takes one language: its voices must all speak it. The text is one sentence, and it gets no reading of a lexicon of a project.
+- `--text` takes one language: its voices must all speak it. The text is one sentence, and it gets no reading of a lexicon of a project. It has the errors and the warnings of a [heading](./narration.md#pronunciation), with no project.
 - A voice that is not of aula needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - The sound is that of the final video, with no music. It is in the asset cache, so `export` and `build` do not speak the sentence again.
 

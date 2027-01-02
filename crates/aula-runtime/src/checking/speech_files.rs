@@ -14,8 +14,8 @@ use aula_check::run::CheckEnd;
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::video::CheckedPasses;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
-use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::{CueSentence, Lexicon, ScriptCue, Source, sentences_of};
+use aula_diagnostic::{Diagnostic, Location, report};
+use aula_narration::script::{CueSentence, Script, ScriptCue, VideoText};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE, line_name};
 use aula_voices::{language_of_locale, live_voice, own_voices};
@@ -320,20 +320,7 @@ pub(super) fn of_phrase(
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
         };
         let language = language_of(&voices.all)?;
-        let sentences =
-            sentences_of(&[&phrase], &[], &Lexicon::default(), language, Source::Heading).map_err(
-                |mut problem| {
-                    // The phrase is one of a video that a person writes. A word that no rule reads has the error of a heading.
-                    if problem.code.is_some() {
-                        return problem;
-                    }
-                    problem.message = format!("--text: {}", problem.message);
-                    problem.code("wrong-argument")
-                },
-            )?;
-        let mut used = HashSet::new();
-        let line = |sentence| Line { file: file_name(None, "text", &mut used), sentence };
-        let lines = sentences.into_iter().map(line).collect();
+        let text = Arc::new(VideoText::of_phrase(&phrase)?);
         let speaker = first.ask(move |scope| {
             let state = State::of(scope);
             let call = VoiceCall { language, cloud: command.cloud };
@@ -341,6 +328,21 @@ pub(super) fn of_phrase(
             Ok::<_, Failure>(Speaker::new(state, narrator, language))
         });
         let speaker = speaker.await?;
+        let Script { cues, texts, unclear, .. } =
+            speaker.narrator.script(Place::default(), &text).await?;
+        let errors = texts.concat();
+        if !errors.is_empty() {
+            return Err(Failed::Problems(errors));
+        }
+        let warnings: Vec<_> = unclear.into_iter().flatten().map(|one| one.warning).collect();
+        let warnings = report::text(&warnings);
+        first.ask(move |scope| say(State::of(scope), vec![], &warnings, true)).await?;
+        let mut used = HashSet::new();
+        let mut lines = Vec::new();
+        for cue in cues.concat() {
+            let line = |sentence| Line { file: file_name(None, "text", &mut used), sentence };
+            lines.extend(cue.sentences()?.into_iter().map(line));
+        }
         let sounds = Sounds { out, title: "Speech".to_owned(), lines };
         let (lines, errors) = speaker.write(sounds, voices, &*files, &page).await?;
         first.ask(move |scope| say(State::of(scope), vec![], &text_of(&lines), false)).await?;

@@ -304,12 +304,25 @@ test(
     expect(spoken.stdout).toMatch(
       /^<out>\/text\.wav {2}\d\.\d s {2}A bank owes deposits\.\n<out>\/index\.html\n1 new sentence, \$0\.0041\n$/,
     );
+    // The warnings of a `say`, and the phrase is spoken.
+    const unsure = await made.speak(made.url, "--text", "Nice is near Vrelkin.", "--narrator", SERVER_VOICE);
+    expect(said(unsure)).toMatchInlineSnapshot(`
+      "<out>/text.wav  1.6 s  Nice is near Vrelkin.
+      <out>/index.html
+      1 new sentence, $0.0041
+      warning[sound-unclear]: "Nice" can be a name or another word, and its capital letter does not say which one: the voice of aula says pronounce("Nice", { ipa: "ˈnaɪs" }); the name is pronounce("Nice", { ipa: "ˈniːs" })
+      fix: aula gives this warning whatever the narrator is, and a word that is hard for aula is usually hard for other voices too: listen to it with aula speak, then give its right sounds with pronounce or in the video lexicon, and each voice is likely to say it right the first time
+      warning[sound-unclear]: "Vrelkin": aula does not know it, and guesses how it sounds: pronounce("Vrelkin", { ipa: "ˈvɹɛlkɪn" })
+      exit 0
+      "
+    `);
     const wrong = [
       await made.speak(null, ...phrase, "--narrator", SERVER_VOICE),
       await made.speak(made.url, ...phrase, "--narrator", "acme/nobody"),
       await made.speak(null, ...phrase, "--narrator", "aula/george", "--narrator", "aula/dora-pt"),
       await made.speak(null, ...phrase, "--video", SHORT),
       await made.speak(null, "--text", "..."),
+      await made.speak(null, "--text", "Dr. Lee paid $.50."),
     ];
     expect(wrong.map((ran) => said(ran)).join("\n")).toMatchInlineSnapshot(`
       "error[voice-not-live]: --narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server
@@ -329,8 +342,15 @@ test(
       fix: remove --text to speak the video, or remove --video and the chapters to speak the phrase
       exit 1
 
-      error[speech-no-sound]: Nothing to say: "..." has no spoken sounds
+      error[wrong-argument]: --text "..." has no spoken words
       fix: give words that the narrator can say
+      exit 1
+
+      error[say-unclear]: "Dr." is a short form of more than one word. Pick one:
+        1. write "Doctor"
+        2. write "Drive"
+      error[say-unclear]: "$.50" is not clear: \`$\` is not in a price that aula reads
+      fix: write a price as words, for example "50 cents", and a formula as the words that the voice says, and draw the formula with m.MathTex; or keep it in the captions with pronounce("$.50", { ipa: "…" })
       exit 1
       "
     `);
