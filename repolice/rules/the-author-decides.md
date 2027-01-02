@@ -12,6 +12,8 @@ These break the rule, when the place gives the fact:
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, and the other thing that the video says or shows, with no error.
 - Code that corrects, completes or changes what the author wrote, and does not say it.
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, the value in it that aula changes or ignores, and what the video has in its place, with no error.
+- A `null` that aula accepts in a public file that an author writes, such as `aula.json`. It is a mistake of the author, and not another way to leave a setting out.
+  - **The fact:** the file with the `null`, and what aula does with it, with no error.
 - A choice between two meanings that the author sees only as a warning or a note, or does not see.
   - **The fact:** a full sentence, a scene or a setting that an author writes in a real video, what the author means with it, the other thing that the video says or shows, and the warning that the author sees.
 - An error that does not say what is not clear, or does not give the forms that the author can write.
@@ -29,10 +31,13 @@ These do not break the rule:
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.
 - A behaviour that the reference of the API, Manim or a library of Manim defines, such as an index of a slice that is larger than the text, as in Python.
 - A difference that no person can see or hear, such as a size that is rounded to a whole pixel.
+- `null` in the data between two programs of aula. There, `null` and a missing key are the same.
 - An input that no author gives: a value that other code of aula makes, a case that exists only in a comment or in a test, or a file that somebody must write byte by byte.
 - A setting that a command does not use, because it has no effect on what this command makes.
 - A value that another part of aula refuses before or after this code, with an error that is clear.
 - An error that names the wrong value, when only the scene of the author has the right one, such as the name of a vertex of their graph.
+
+**For the one who corrects it.** A report has none of this. Ask which one check would refuse this for each setting of this kind. For example, a grid refuses a letter that it does not know, and a table ignores the same letter: one check for the two is the correction, and not a second one in the table.
 
 **Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."
 
