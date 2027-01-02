@@ -408,7 +408,7 @@
       "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
-      "message": "22 words in 9 s, word times true, says at 2.4 7.4 11.6",
+      "message": "22 words in 9 s, word times true, says at 2.5 7.4 11.6",
       "location": {
         "file": "held-picture/held.ts",
         "line": 9,
@@ -421,7 +421,7 @@
       "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
-      "message": "the move runs 1.3 s, 1.0 s in Manim",
+      "message": "the move runs 1.2 s, 1.0 s in Manim",
       "location": {
         "file": "held-picture/held.ts",
         "line": 13,

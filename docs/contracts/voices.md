@@ -14,7 +14,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |
 | live voice | The one voice of a language that the engine of aula speaks, on the computer of the viewer or of the author. | `aula/george` |
 | speech server | A server that speaks voices for aula and for other programs: [the contract](speech-server.md). aula asks it only for the voices that are not of aula. | [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) |
-| version | A text of a voice. When it changes, all the speech of the voice is made again. For a voice of aula, it is the release of aula-voice. | `1`, `0.0.28-george` |
+| version | A text of a voice. When it changes, all the speech of the voice is made again. For a voice of aula, it is the release of aula-voice. | `1`, `0.0.29-george` |
 
 ## The voice id
 

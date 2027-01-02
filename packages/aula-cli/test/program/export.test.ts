@@ -63,7 +63,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 }
 
 /** The frames of an export at 30 frames each second. The voice gives the length of the video. */
-const FRAMES = 222;
+const FRAMES = 221;
 /** The streams of that export. */
 const VIDEO = {
   video: {
@@ -139,15 +139,15 @@ test(
       One Frame Streak.
 
       2
-      00:00:02,416 --> 00:00:03,536
+      00:00:02,416 --> 00:00:03,516
       A cup shrinks.
 
       3
-      00:00:04,836 --> 00:00:06,840
+      00:00:04,816 --> 00:00:06,810
       Look.
 
       4
-      00:00:06,840 --> 00:00:07,380
+      00:00:06,810 --> 00:00:07,340
       Go.
 
       "
