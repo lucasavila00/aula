@@ -174,7 +174,8 @@ These forms are not read:
 | `in 1945`, `1024 files`, `room 110` in English | A year, a code or a quantity | `1,024 files`, "nineteen forty five", "one ten" |
 | `404` in Portuguese and Spanish | A quantity, or digit by digit | the words |
 | `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
-| `3.14` in English | A decimal, a version or a time | the words |
+| `3.14` in English and Spanish | A decimal, a version or a time | the words |
+| `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
 | `5 m` in English | Metres or million | the words |

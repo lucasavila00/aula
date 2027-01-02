@@ -21,11 +21,12 @@ These break the rule, when the place gives the fact:
 
 These do not break the rule:
 
+- A list of words or names, a limit or a look at a neighbour word that changes the answer of a rule: the rule `a-rule-has-no-special-case` finds it, and needs no sentence that is read wrong. The next line is not for it.
 - A list or a pattern that takes the meaning of the author in each sentence that you can think of. Code that guesses has a sentence where it is wrong: find it, or there is no place. One word alone, such as `m`, is no sentence. A sentence that nobody writes in a script, such as "He rose to the rank of Gen. Then he retired.", does not count.
 - A form that has one meaning in each text, such as `5%`. Two forms that have the same meaning, such as `#FFF` and `#FFFFFF`, are no guess.
 - A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
 - How a word sounds: the model of the voice, its note when it is not sure, and the table of words with their sounds. The author gives another sound with `pronounce`.
-- A case that the README of the package names, and for which it says why aula accepts it.
+- A case for which the README of the package says why aula accepts it. A row of a table that only prints the case says no reason.
 - **CAPTIONS ARE UNDER OUR CONTROL.** aula decides where a line breaks, the spacing and the timing.
 - How a text looks, and not what it means.
 - A default that the reference of the API describes, such as the pause between two sentences. An absent setting is not a mistake of the author.

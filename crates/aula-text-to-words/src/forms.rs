@@ -32,7 +32,6 @@ pub(crate) struct Form {
 
 const ALL: &[Language] = &[English, Portuguese, Spanish];
 const EN: &[Language] = &[English];
-const PT: &[Language] = &[Portuguese];
 const ES: &[Language] = &[Spanish];
 const PT_ES: &[Language] = &[Portuguese, Spanish];
 
@@ -69,7 +68,6 @@ pub(crate) const FORMS: &[Form] = &[
     form("whole number", r"{I}", ALL, integer, (English, "4,500", "four thousand five hundred")),
     form("digits", r"0[0-9]+", ALL, digits, (English, "007", "zero zero seven | oh oh seven")),
     form("decimal", r"{N}", ALL, decimal, (English, "3.14", "three point one four | three point fourteen | three fourteen")),
-    form("decimal with a point", r"(?P<a>[0-9]{1,3})\.(?P<b>[0-9]{1,2})", PT, decimal_point, (Portuguese, "3.5", "três ponto cinco")),
     form("number and scale", r"(?P<n>{N}) (?P<scale>{LONG_SCALE})", PT_ES, scaled, (Portuguese, "200 mil", "duzentos mil | duzentas mil")),
     form("number with a sign", r"(?P<sign>[<>≤≥≈~±+−-])(?P<n>{N})", ALL, signed, (English, "~40", "about forty")),
     form("ordinal", r"(?P<n>{I})(?P<end>st|nd|rd|th)(?P<more>(?:-{W})?)", EN, english_ordinals, (English, "22nd", "twenty second")),
@@ -483,7 +481,7 @@ fn decimal(found: &Found<'_>) -> Readings {
             let whole = cardinal(number.whole, facts.language, Itself);
             all.push(Ok(format!("{whole} {} {after}", number.mark)));
         }
-        if (1..24).contains(&number.whole) && minutes < 60 {
+        if number.whole < 24 && minutes < 60 {
             let time = match (facts.language, minutes) {
                 (English, 0) => format!("{hour} o'clock"),
                 (English, 1..10) => format!("{hour} oh {after}"),
@@ -495,18 +493,6 @@ fn decimal(found: &Found<'_>) -> Readings {
         }
     }
     Ok(all)
-}
-
-fn decimal_point(found: &Found<'_>) -> Readings {
-    let words = |name| {
-        let digits = found.part(name);
-        if digits.len() > 1 && digits.starts_with('0') {
-            spell(digits, Portuguese)
-        } else {
-            cardinal(digits.parse().unwrap_or_default(), Portuguese, Itself)
-        }
-    };
-    reading(format!("{} ponto {}", words("a"), words("b")))
 }
 
 fn digits(found: &Found<'_>) -> Readings {

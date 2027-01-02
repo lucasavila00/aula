@@ -82,7 +82,6 @@ each one.
 | whole number | all | `4,500` | four thousand five hundred |
 | digits | all | `007` | zero zero seven; or oh oh seven |
 | decimal | all | `3.14` | three point one four; or three point fourteen; or three fourteen |
-| decimal with a point | pt | `3.5` | três ponto cinco |
 | number and scale | pt es | `200 mil` | duzentos mil; or duzentas mil |
 | number with a sign | all | `~40` | about forty |
 | ordinal | en | `22nd` | twenty second |
@@ -146,6 +145,7 @@ A rule sees only the characters of its form, and the marks that touch it. A mark
 | `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
 | `F-16` | all | the number of a name or a code is read as one number or digit by digit |
 | `50000` | all | a number of five digits or more with no groups is a number or a code |
+| `3.14` | pt | in Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits |
 | `10 000` | en pt | a space can be inside one number or between two |
 | `No 5` | en | it is the word "no" or "number" |
 | `2020 $20` | all | the sign can belong to each of the two numbers |

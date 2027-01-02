@@ -108,6 +108,9 @@ refusals! {
     // Only Spanish refuses it.
     GROUPS: "three digits after a point or a comma are a thousand or a decimal",
         ["", "", r#"write "3000" for a thousand, or "3,14" for a decimal"#];
+    // Only Portuguese refuses it.
+    POINT: "in Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits",
+        ["", r#"write "3,14" for the number, or "3h14" for a time"#, ""];
     ONE_THOUSAND: "a person says only the word of the thousand",
         [r#"write "one thousand""#, r#"write "mil""#, r#"write "mil""#];
     NO: "it is the word \"no\" or \"number\"", [r#"write "number five""#, r#"write "nº 5""#, r#"write "n.º 5""#];
@@ -217,6 +220,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"[{A}]+-?[0-9]{3,}[{A}]*", ALL, CODE, "MC-1000"),
     refused(r"[{A}]-[0-9]+", ALL, CODE, "F-16"),
     refused(r"[0-9]{5,}", ALL, LONG, "50000"),
+    refused(r"[0-9]+\.[0-9]+", &[Portuguese], POINT, "3.14"),
     refused(r"[1-9][0-9]{0,2}(?: [0-9]{3})+", &[English, Portuguese], SPACED_NUMBER, "10 000"),
     refused(r"(?:No|no)\.? {N}", &[English], NO, "No 5"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
