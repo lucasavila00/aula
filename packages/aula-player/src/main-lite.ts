@@ -30,9 +30,9 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
+import { fileBytes } from "@beff/aula-voice/prepared";
 import { fault } from "aula-engine";
-import { settled } from "aula-contract/either";
-import { crashOf, FileError, placeText } from "aula-ui/crash";
+import { crashOf, placeText } from "aula-ui/crash";
 
 import { BUILD_FACTS } from "./build-facts.ts";
 import { chapterAtLoad, onChapter } from "./embed-chapter.ts";
@@ -93,17 +93,10 @@ addEventListener("unhandledrejection", earlyRejection);
 const start = hostStart(document) ?? fault("the page has no start of the player", "report it");
 const { player } = start;
 document.documentElement.lang = start.language;
-/** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
-const download = async (url: URL): Promise<Response> => {
-  const got = await settled(fetch(url));
-  if (got._tag === "Left") throw new FileError(url.href, got.left);
-  if (!got.right.ok)
-    throw new FileError(url.href, new Error(`HTTP ${String(got.right.status)}: ${(await got.right.text()).trim()}`));
-  return got.right;
-};
 
 const files = siteFiles(
-  async (url) => new Uint8Array(await (await download(new URL(url))).arrayBuffer()),
+  // The link of the site can expire: the file is then a `FileError`.
+  (url) => fileBytes(url, fetch),
   hostedPage(start),
   null,
 );

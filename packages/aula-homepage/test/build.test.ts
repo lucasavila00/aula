@@ -38,7 +38,7 @@ test("each link and each picture of the pages is in the site", async () => {
   await using site = await build();
   for (const page of PAGES) {
     const html = await site.read(page);
-    expect(html).not.toMatch(/<!-- aula:|{{|<say/);
+    expect(html).not.toMatch(/<!-- aula:|{{|<say|<icon/);
     for (const href of values(html, "href")) {
       if (/^(https:|data:)/.test(href) || VIDEOS.test(href)) continue;
       const [path = "", anchor] = href.split("#");

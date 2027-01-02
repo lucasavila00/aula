@@ -1,7 +1,6 @@
 //! The effects on a picture that is drawn: [`Effects::blur`], [`Effects::soft_mask`] and
-//! [`Effects::mix`], and [`Effects::lay`] puts the result over the picture. A light with no blur is only
-//! [`Effects::soft_mask`] and [`Effects::light`]. The player does the same steps with Canvas 2D
-//! (`packages/aula-player/src/render/effects.ts`): a change here is a change there.
+//! [`Effects::mix`], and [`Effects::lay`] puts the result over the picture. The player does the
+//! same steps with Canvas 2D (`packages/aula-player/src/render/effects.ts`): a change here is a change there.
 //!
 //! It is the blur of a game: a small copy of the picture gets smaller and larger again. A strong blur
 //! has no detail, so its copy has about 480×270 pixels, at each size of the video. The pixels of that
@@ -89,8 +88,8 @@ pub(crate) struct Effects {
     columns: Vec<[usize; 2]>,
     back: Vec<usize>,
     rows: [Vec<[u8; 4]>; 3],
-    /// Two rows of the mask at two times its size, for a weak blur and for a light with no blur.
-    masks: [Vec<[u8; 1]>; 2],
+    /// A row of the mask at two times its size, for a weak blur.
+    mask_row: Vec<[u8; 1]>,
 }
 
 /// `a` with `part` of 256 of `b`.
@@ -481,7 +480,7 @@ impl Effects {
             What::Blur => Vec::new(),
         };
         let large = self.over.width > self.mask.width;
-        let [_, row] = &mut self.masks;
+        let row = &mut self.mask_row;
         row.resize(2 * self.mask.width, [0]);
         for (y, over) in self.over.pixels.chunks_exact_mut(self.over.width).enumerate() {
             let mask = if large {
@@ -492,38 +491,6 @@ impl Effects {
             };
             let what = if color.is_empty() { self.copy.row(y as isize) } else { &color };
             mix_row(level, over, what, mask, strength);
-        }
-    }
-
-    /// Puts `strength` of `color` over `picture` where the last mask is 0, and none of it where the mask is
-    /// 1. It is for a light with no blur, and needs no [`Effects::lay`]. The last step is as there.
-    pub(crate) fn light(&mut self, picture: &mut [[u8; 4]], [r, g, b]: [u8; 3], strength: f64) {
-        let level = Level::new();
-        let ([_, over, keep], [now, next]) = (&mut self.rows, &mut self.masks);
-        over.resize(self.width, [0; 4]);
-        keep.resize(self.width, [0; 4]);
-        // What each value of the mask gives.
-        let pixels: [_; 256] = std::array::from_fn(|mask| {
-            let share = (strength * (255 - mask) as f64).round() as u8;
-            ([r, g, b, 255].map(|channel| times(channel, share)), [255 - share; 4])
-        });
-        // The light on a row is that on the row before it when the mask is the same: outside the areas.
-        now.clear();
-        next.resize(2 * self.mask.width, [0]);
-        let mut last = usize::MAX;
-        for (y, line) in picture.chunks_exact_mut(self.width).enumerate() {
-            let row = (2 * y + 1) * self.mask.height / self.height;
-            if row != last {
-                last = row;
-                doubled(level, &self.mask, row as isize, next);
-                if next != now {
-                    now.clone_from(next);
-                    for ((over, keep), &column) in over.iter_mut().zip(&mut *keep).zip(&self.back) {
-                        (*over, *keep) = pixels[usize::from(now[column][0])];
-                    }
-                }
-            }
-            lay_row(level, line.as_flattened_mut(), over.as_flattened(), keep.as_flattened());
         }
     }
 

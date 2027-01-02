@@ -1,12 +1,12 @@
 // The effects on a picture that is on a canvas: `focus` blurs it and `light` darkens it, each where its mask is 0, and
-// `lay` puts the blurred picture over it. The export does the same steps (crates/aula-render/src/effects.rs): a change
+// `lay` puts the two over it. The export does the same steps (crates/aula-render/src/effects.rs): a change
 // here is a change there.
 //
 // It is the blur of a game: a small copy of the picture gets smaller, soft, and larger again. A strong blur has no
 // detail, so its copy has about 480×270 pixels, at each size of the screen. The pixels of that copy show in a weak blur,
 // for example at the start of a transition: its copy has about 960×540 pixels. A mask is always soft, and it has the
 // small size. The large picture is read by two draws, and written one time for all the effects together. A mask changes
-// nothing outside a box around its areas. A light alone is one flat colour there, and it reads and stretches nothing.
+// nothing outside a box around its areas.
 //
 // There is no `filter`: Safari does not have it. The canvas of the picture gets only rectangles and copies of another
 // canvas. No shape is drawn on it, so it can be as large as the screen (docs/adr/73-a-slow-computer-gets-fewer-pixels.md).
@@ -24,8 +24,8 @@ export const CANVAS = {
   LIGHT: 3,
   /** What goes over the picture, at two times its small size. */
   MIDDLE: 4,
-  /** The small blurred copy of the picture, and then the light on it. */
-  BLURRED: 5,
+  /** All the effects together: the small blurred copy of the picture, and the light on it. */
+  OVER: 5,
   /** Half the small copy, and a pass on it. */
   HALF: 6,
   PASSED: 7,
@@ -82,7 +82,16 @@ export function effectsOf<P extends PathLike, I>(
   const small = (size: number): number => BLOCK * Math.ceil((size * ROWS) / rows / BLOCK);
   // The large copy takes each blur that its two passes can make.
   const weak = blur > 0 && ((blur * 2 * ROWS) / rows) ** 2 <= OWN + HALF + PASSES;
-  return { canvases, width, height, small: { width: small(width), height: small(height) }, times: weak ? 2 : 1 };
+  const effects: Effects<P, I> = {
+    canvases,
+    width,
+    height,
+    small: { width: small(width), height: small(height) },
+    times: weak ? 2 : 1,
+  };
+  const copy = copyOf(effects);
+  clear(canvases(CANVAS.OVER, copy.width, copy.height).context, copy);
+  return effects;
 }
 
 /** One shape of a mask: `fill` fills it on a context that has `transform`, its own pixels to those of the picture. */
@@ -114,7 +123,7 @@ const times = ({ x, y, width, height }: Box, by: number): Box => ({
   height: height * by,
 });
 
-/** All of the copy of the picture for the blur. */
+/** All of the small picture that has the effects. */
 const copyOf = <P extends PathLike, I>({ small, times: by }: Effects<P, I>): Box =>
   whole(small.width * by, small.height * by);
 
@@ -236,7 +245,7 @@ export function focus<P extends PathLike, I>(effects: Effects<P, I>, picture: I,
   const { canvases, width, height } = effects;
   const { width: w, height: h } = copyOf(effects);
   const half = whole(w / 2, h / 2);
-  const copy = canvases(CANVAS.BLURRED, w, h);
+  const copy = canvases(CANVAS.OVER, w, h);
   const smaller = canvases(CANVAS.HALF, half.width, half.height);
   const passed = canvases(CANVAS.PASSED, half.width, half.height);
   // Each mean is across the other diagonal, so the blur is as wide in each direction.
@@ -261,83 +270,44 @@ export function focus<P extends PathLike, I>(effects: Effects<P, I>, picture: I,
   put(copy.context, mask.image, mask.box, times(mask.box, effects.times), 1, "destination-out");
 }
 
-/** Puts `strength` of `color` over the picture where `mask` is 0. With `blurred`, it goes over the `focus`, and `lay` puts
- * the two over the picture. */
+/** Puts `strength` of `color` over the picture where `mask` is 0. It is not yet over the picture: see `lay`. */
 export function light<P extends PathLike, I>(
   effects: Effects<P, I>,
-  picture: ContextLike<P, I>,
   mask: Mask<I>,
   color: string,
   strength: number,
-  blurred: boolean,
 ): void {
-  const { canvases, width, height, small } = effects;
+  const { canvases, small } = effects;
   const { box } = mask;
   const part = canvases(CANVAS.LIGHT, small.width, small.height);
   const more = bordered(box);
   clear(part.context, more);
   flat(part.context, color, strength, more.x, more.y, more.width, more.height);
   put(part.context, mask.image, box, box, 1, "destination-out");
-  if (blurred) {
-    const copy = copyOf(effects);
-    const { context } = canvases(CANVAS.BLURRED, copy.width, copy.height);
-    const large = times(box, effects.times);
-    around(context, color, strength, copy.width, copy.height, large);
-    put(context, part.image, box, large, 1, "source-over");
-  } else {
-    around(picture, color, strength, width, height, pixelsOf(width, height, small, box));
-    stretch(effects, picture, part.image, small, box);
-  }
+  const copy = copyOf(effects);
+  const { context } = canvases(CANVAS.OVER, copy.width, copy.height);
+  const large = times(box, effects.times);
+  around(context, color, strength, copy.width, copy.height, large);
+  put(context, part.image, box, large, 1, "source-over");
 }
 
-/** Lays the `focus`, and the `light` on it, over `picture`. A picture of two times the copy or less needs only the smooth
- * step of `stretch`. */
+/** Lays all the effects over `picture`. The smooth step ends at two times the size of their copy, and each pixel of it is
+ * then a square: nobody sees it in a soft picture, and it takes a third of the time with no graphics card. A picture of two
+ * times the copy or less needs only the smooth step. */
 export function lay<P extends PathLike, I>(effects: Effects<P, I>, picture: ContextLike<P, I>): void {
   const copy = copyOf(effects);
-  const { image } = effects.canvases(CANVAS.BLURRED, copy.width, copy.height);
-  const { width, height } = effects;
-  if (height <= 2 * copy.height) put(picture, image, copy, whole(width, height), 1, "source-over");
-  else stretch(effects, picture, image, copy, copy);
-}
-
-/** Draws the box of `image`, a small copy of the size `size`, over `picture`. The smooth step ends at two times that
- * size, and each pixel of it is then a square: nobody sees it in a soft picture, and it takes a third of the time with
- * no graphics card. */
-function stretch<P extends PathLike, I>(
-  { canvases, width, height }: Effects<P, I>,
-  picture: ContextLike<P, I>,
-  image: I,
-  size: Size,
-  box: Box,
-): void {
-  const onto = pixelsOf(width, height, size, box);
-  // A copy of no pixel is an error.
-  if (onto.width === 0 || onto.height === 0) return;
-  const middle = canvases(CANVAS.MIDDLE, 2 * size.width, 2 * size.height);
-  const more = bordered(box);
-  const large = times(more, 2);
-  clear(middle.context, large);
-  put(middle.context, image, more, large, 1, "source-over");
-  const across = (2 * size.width) / width;
-  const down = (2 * size.height) / height;
-  const from = { x: onto.x * across, y: onto.y * down, width: onto.width * across, height: onto.height * down };
+  const { image } = effects.canvases(CANVAS.OVER, copy.width, copy.height);
+  const all = whole(effects.width, effects.height);
+  if (all.height <= 2 * copy.height) {
+    put(picture, image, copy, all, 1, "source-over");
+    return;
+  }
+  const large = times(copy, 2);
+  const middle = effects.canvases(CANVAS.MIDDLE, large.width, large.height);
+  put(middle.context, image, copy, large, 1, "copy");
   picture.imageSmoothingEnabled = false;
-  put(picture, middle.image, from, onto, 1, "source-over");
+  put(picture, middle.image, large, all, 1, "source-over");
   picture.imageSmoothingEnabled = true;
-}
-
-/** A box of a small copy of the size `size` in whole pixels of a picture of `width`×`height` pixels. */
-function pixelsOf(width: number, height: number, size: Size, box: Box): Box {
-  const across = width / size.width;
-  const down = height / size.height;
-  const x = Math.round(box.x * across);
-  const y = Math.round(box.y * down);
-  return {
-    x,
-    y,
-    width: Math.round((box.x + box.width) * across) - x,
-    height: Math.round((box.y + box.height) * down) - y,
-  };
 }
 
 /** Makes the box of the mask `from` soft by the variance `left`, in its pixels: it gets half the size, and then its own

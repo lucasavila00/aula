@@ -4,7 +4,7 @@
 // its content, and the build puts it in place of its constant. The form `new URL(<name>, import.meta.url)` is the one that a bundler
 // copies a file for, and a browser with no bundler reads it too.
 
-import { loadFile } from "./load-file.ts";
+import { fileResponse, loadFile } from "./load-file.ts";
 import { pageVoice } from "./page-voice.ts";
 import type { loadVoice as declared } from "./public.ts";
 import { type AudioBrowser, SOUND_RATE, soundOutput } from "./sound-output.ts";
@@ -15,11 +15,7 @@ const MOST_THREADS = 4;
 export const loadVoice: typeof declared = async (options) => {
   const script = new URL(AULA_VOICE_WORKER, import.meta.url).href;
   // A browser starts no worker from the script of another origin, for example of a CDN, but a page can read the script.
-  const code = await loadFile(script, async () => {
-    const answer = await fetch(script);
-    if (!answer.ok) throw new Error(`HTTP ${String(answer.status)}`);
-    return answer.text();
-  });
+  const code = await loadFile(script, async () => fileResponse(await fetch(script)).text());
   const own = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the DOM types have no `ManagedMediaSource`
   const browser = window as unknown as AudioBrowser;

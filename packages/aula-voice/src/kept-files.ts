@@ -9,7 +9,7 @@
 
 import { FileError } from "aula-ui/crash";
 
-import { loadFile } from "./load-file.ts";
+import { fileBytes } from "./load-file.ts";
 
 /** The name of the page's cache of these files. */
 const CACHE = "aula-assets";
@@ -51,11 +51,7 @@ export async function keptFile(
   { url, sha256 }: HostedFile,
   response: Promise<Response>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const bytes = await loadFile(url, async () => {
-    const answer = await response;
-    if (!answer.ok) throw new Error(`HTTP ${String(answer.status)}`);
-    return new Uint8Array(await answer.arrayBuffer());
-  });
+  const bytes = await fileBytes(url, () => response);
   if (!store.subtle) return bytes;
   const got = hex(await store.subtle.digest("SHA-256", bytes));
   const cache = store.caches ? await store.caches.open(CACHE) : null;

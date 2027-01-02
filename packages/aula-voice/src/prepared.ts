@@ -15,6 +15,7 @@
 // | `PreparedVoice` | The voice with no worker, for a program that is no page | `InferenceSession` of ONNX Runtime Web |
 // | `compiledWasm` | The compiled module of a response, also from a server that sends no type of WebAssembly | |
 // | `keptFile`, `keptResponse`, `FileStore` | The weights are about 30 MB: the page keeps them, checks their SHA-256, and drops the older versions of the file | `env.useBrowserCache` of Transformers.js |
+// | `loadFile`, `fileResponse`, `fileBytes` | The load of each other file: an error names the file and has the HTTP status | |
 // | `soundOutput`, `SoundOutput`, `AudioBrowser` | The one audio element of a page, and what it uses of the browser | `Tone.Player` of Tone.js |
 // | `placeOfSound`, `SOUND_RATE` | The place of the sound of the output now, and the samples in a second of each sound | |
 // | `ToOutput`, `FromOutput`, `SoundPiece` | The messages of the page and of the output. `src/sound-output.ts` says what each one does. | |
@@ -55,6 +56,7 @@
 // ```
 export { compiledWasm } from "./compiled-wasm.ts";
 export { keptFile, keptResponse } from "./kept-files.ts";
+export { fileBytes, fileResponse, loadFile } from "./load-file.ts";
 export { openVoice } from "./open-voice.ts";
 export { PreparedVoice } from "./prepared-voice.ts";
 export { placeOfSound, SOUND_RATE, soundOutput } from "./sound-output.ts";
