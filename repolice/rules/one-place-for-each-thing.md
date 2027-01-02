@@ -24,9 +24,7 @@ These break the rule, when the place gives the fact:
 
 - **Where**: the path and the line of each other place, from a search of the full repository.
 - **What goes wrong**: one change that a person asks for one time, and what stays wrong when only one place gets it.
-- **Is the result the same?** Read what each place gets and what it gives, and not only its text. When they differ, give one input and the two results: the correction must choose one of them.
-- **Why are there two?** Name the cause in the code: a type or a function that is missing, a value that loses its type on its way, or two packages with no common place. The correction takes the cause away, and not only the copy. For example, four places have the text of the same error. One constant for the text is the weak correction. The four places read the same JSON, because nobody gave it a type: with a type at the start, the four go away.
-- **The one place that keeps the thing.** Read the dependencies of the packages, in `Cargo.toml` or `package.json`, and name one that each of them uses now or can use. Say that there is none only after you read them, and then say which kind of package it needs.
+- **Is the result the same?** Read what each place gets and what it gives, and not only its text. When they differ, give one input and the two results.
 
 Copies break the rule also when they are private, have five lines, or are in one package.
 
@@ -37,6 +35,12 @@ These do not break the rule:
 - A small thing that is written two times, when a test fails if the two are different, and when one place for it costs much more than the thing: a new step of the build, or a megabyte of WebAssembly in the web app to ask Rust for one value. Name the test, and what the one place needs. A test alone is not enough, because it does not guarantee that the two stay the same: when one place is cheap, such as an import, the copy breaks the rule. It breaks the rule also when the thing is large or grows, such as a list that gets new lines: then a program makes one from the other, such as a macro or a `build.rs`.
 - A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.
 - A call, an import, a `pub use` or an `export … from` of the one place.
+
+**For the one who corrects it.** A report has none of this:
+
+- Ask why there are two: a type or a function that is missing, a value that loses its type on its way, or two packages with no common place. The correction takes the cause away, and not only the copy. For example, four places have the text of the same error. One constant for the text is the weak correction. The four places read the same JSON, because nobody gave it a type: with a type at the start, the four go away.
+- When the two results are different, choose one of them.
+- The dependencies in `Cargo.toml` and `package.json` say which package can have the one place.
 
 **Example.** The server has `Dollars::for_person`, which writes `$4.00`. The web app has `dollars`, which writes `$4`. Each one is correct alone, and no test fails. But the owner asks for one change of how money looks, and a part of the screens keeps the old form. The cause is that the server sends a number, so each side writes the text. The server sends the text, and `dollars` goes away.
 
