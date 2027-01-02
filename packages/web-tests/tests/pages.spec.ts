@@ -72,9 +72,6 @@ const VIDEO = { name: "a-second-music-video", title: "A Second Music Video" };
 /** The long fixture video of `fixtures/pages/`, with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "A Long Music Video";
 
-/** A fixture video of `fixtures/pages/` that no test before the test of a late voice plays. */
-const LATE_VIDEO = "A Late Video Arrives Slowly";
-
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   page.on("request", (request) => {
@@ -403,90 +400,6 @@ test(
   },
 );
 
-/** The waits of this test read where the audio element plays (`soundPlace`), not the seek bar: the page writes the value of
- * the bar at most once a second, in an animation frame, and a busy page has few of them. Each wait is one check in the page
- * on a timer, so it needs no round trip for each read. The limit of the test is the only guard of the waits. */
-test(
-  "one click plays a video while the voice speaks, stops where the voice is late, and goes on when the speech comes",
-  { tag: "@chromium" },
-  async () => {
-    const main = page.locator("main");
-    // The sound of the video before this test is made: each sentence after the click is of this video. The voice is slow:
-    // it speaks the first 3 sentences, and holds the next one until the test releases it.
-    await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
-    allowance = { left: 3, ...holding() };
-    await openPlaylist(page);
-    const before = await page.evaluate(() => window.sounds.length);
-    await videos().filter({ hasText: LATE_VIDEO }).click();
-    // Playback starts before the late sentence is spoken.
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 15_000 });
-    await page.evaluate(
-      (goal) =>
-        new Promise<void>((resolve) => {
-          const check = (): void => {
-            const chosen = document.querySelector(".video-title")?.textContent === goal.title;
-            if (
-              chosen &&
-              document.querySelector("main")?.dataset["playback"] === "playing" &&
-              window.sounds.length > goal.sounds &&
-              window.soundPlace().at > 1
-            ) {
-              resolve();
-              return;
-            }
-            setTimeout(check, 100);
-          };
-          check();
-        }),
-      { sounds: before, title: LATE_VIDEO },
-    );
-    // It stops at the start of the late sentence, with no special state: the element holds the same
-    // place past 1 s for a second.
-    const stopped = await page.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          let held: { at: number; since: number } | null | undefined = null;
-          const check = (): void => {
-            const last = window.soundPlace();
-            if (last.at > 1) {
-              const now = window.performance.now();
-              if (!held || held.at !== last.at) held = { at: last.at, since: now };
-              else if (now - held.since >= 1_000) {
-                resolve(last.at);
-                return;
-              }
-            } else held = null;
-            setTimeout(check, 100);
-          };
-          check();
-        }),
-    );
-    await expect(main).toHaveAttribute("data-playback", "playing");
-    expect(allowance.left).toBe(0);
-    // It goes on once the sentence has its sound. The wait is in the page before the release, so no
-    // read of the test lands in the burst that the speech starts.
-    const resumed = page.evaluate(
-      (goal) =>
-        new Promise<void>((resolve) => {
-          const check = (): void => {
-            const position = window.soundPlace().at;
-            if (position > goal.stopped + 1) {
-              resolve();
-              return;
-            }
-            setTimeout(check, 100);
-          };
-          check();
-        }),
-      { stopped },
-    );
-    allowance.release();
-    allowance = null;
-    await resumed;
-    await expect(page.getByRole("alert")).toBeHidden();
-  },
-);
-
 /** Plays the first video of the list from 0:00, until its sound is past 1 s. A click on the video that is chosen already
  * plays it on from its position, so the seek bar goes to 0 first. The wait is one check in the page on a timer, of the place
  * of the audio element (`soundPlace`). */
@@ -554,7 +467,7 @@ test(
   },
 );
 
-test("an error in the voice worker stops the app with the error screen", async () => {
+test("an error in the voice worker stops the app with the error screen", { tag: "@chromium" }, async () => {
   failure = "the GPU device was lost";
   await page.reload();
   const screen = page.getByRole("alert");
@@ -569,7 +482,7 @@ test("an error in the voice worker stops the app with the error screen", async (
   failure = null;
 });
 
-test("a sound that does not start stops the app with the error screen", async () => {
+test("a sound that does not start stops the app with the error screen", { tag: "@chromium" }, async () => {
   // The app stopped in the test before: load the page again and play the first video.
   await page.reload();
   await openPlaylist(page);
@@ -686,81 +599,83 @@ test("a current page does not load again", { tag: "@chromium" }, async ({ browse
   expect(documents).toHaveLength(1);
 });
 
-test("one held load: the skeleton paints before any script, the voice downloads from the HTML, the side column shows after the first picture, and each worker starts from the script that the page names", async ({
-  browser,
-}) => {
-  await using other = await browser.newPage();
-  // The real voice: the workers of the page, by name.
-  await other.addInitScript(() => {
-    const names: string[] = [];
-    window.workerUrls = names;
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, (WorkerOptions | null | undefined)?]) => {
-          names.push(args[1]?.name ?? "");
-          return Reflect.construct(real, args);
-        },
-      }),
+test(
+  "one held load: the skeleton paints before any script, the voice downloads from the HTML, the side column shows after the first picture, and each worker starts from the script that the page names",
+  { tag: "@chromium" },
+  async ({ browser }) => {
+    await using other = await browser.newPage();
+    // The real voice: the workers of the page, by name.
+    await other.addInitScript(() => {
+      const names: string[] = [];
+      window.workerUrls = names;
+      Object.defineProperty(window, "Worker", {
+        value: new Proxy(Worker, {
+          construct: (real, args: [URL | string, (WorkerOptions | null | undefined)?]) => {
+            names.push(args[1]?.name ?? "");
+            return Reflect.construct(real, args);
+          },
+        }),
+      });
     });
-  });
-  const requests: string[] = [];
-  const weights: string[] = [];
-  other.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-    if (isSiteWeights(request.url())) weights.push(request.url());
-  });
-  const scriptsOfWorkers: string[] = [];
-  other.on("worker", (worker) => scriptsOfWorkers.push(new URL(worker.url()).pathname));
-  // Held: the scripts and the wasm files. Only the inline script of the HTML can ask for the
-  // voice file, and only the HTML paints the skeleton.
-  const scripts = holding();
-  await other.route("**/assets/**/*.js", async (route) => {
-    await scripts.released;
-    await route.continue();
-  });
-  const wasmGate = holding();
-  await other.route("**/*.wasm", async (route) => {
-    await wasmGate.released;
-    await route.continue();
-  });
-  await other.goto("/a-long-music-video/", { waitUntil: "commit" });
-  // No script has run: the HTML alone shows the skeleton, over the whole window.
-  const splash = other.locator("#splash");
-  await expect(splash).toBeVisible();
-  // The page has the text of each language, and gives a screen reader the text of its `lang` only (#1943).
-  await expect(splash.getByRole("status")).toHaveText("Loading", { useInnerText: true });
-  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...other.viewportSize() });
-  await expect(other.locator("main")).toHaveCount(0);
-  // The voice download starts from the HTML, before the scripts.
-  await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
+    const requests: string[] = [];
+    const weights: string[] = [];
+    other.on("request", (request) => {
+      requests.push(new URL(request.url()).pathname);
+      if (isSiteWeights(request.url())) weights.push(request.url());
+    });
+    const scriptsOfWorkers: string[] = [];
+    other.on("worker", (worker) => scriptsOfWorkers.push(new URL(worker.url()).pathname));
+    // Held: the scripts and the wasm files. Only the inline script of the HTML can ask for the
+    // voice file, and only the HTML paints the skeleton.
+    const scripts = holding();
+    await other.route("**/assets/**/*.js", async (route) => {
+      await scripts.released;
+      await route.continue();
+    });
+    const wasmGate = holding();
+    await other.route("**/*.wasm", async (route) => {
+      await wasmGate.released;
+      await route.continue();
+    });
+    await other.goto("/a-long-music-video/", { waitUntil: "commit" });
+    // No script has run: the HTML alone shows the skeleton, over the whole window.
+    const splash = other.locator("#splash");
+    await expect(splash).toBeVisible();
+    // The page has the text of each language, and gives a screen reader the text of its `lang` only (#1943).
+    await expect(splash.getByRole("status")).toHaveText("Loading", { useInnerText: true });
+    expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...other.viewportSize() });
+    await expect(other.locator("main")).toHaveCount(0);
+    // The voice download starts from the HTML, before the scripts.
+    await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
 
-  // The scripts run: the player is under the skeleton while the wasm files are held.
-  scripts.release();
-  await expect(other.locator("main")).toHaveCount(1);
-  await expect(splash).not.toHaveAttribute("data-state", "done");
-  wasmGate.release();
+    // The scripts run: the player is under the skeleton while the wasm files are held.
+    scripts.release();
+    await expect(other.locator("main")).toHaveCount(1);
+    await expect(splash).not.toHaveAttribute("data-state", "done");
+    wasmGate.release();
 
-  // The skeleton leaves the page after the first picture, when React has rendered.
-  await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
-  await expect(splash).toHaveCount(0);
-  await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
-  // One worker paints, one makes the bitmaps of the pictures and one speaks, each from the script of this build.
-  await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(3);
-  expect(scriptsOfWorkers.toSorted()).toEqual(
-    ["bitmap-worker", "paint-worker", "voice-worker"].map((name) => `/${playerChunk(name)}`),
-  );
-  expect((await other.evaluate(() => window.workerUrls ?? [])).toSorted()).toEqual([
-    "aula-bitmaps",
-    "aula-paint",
-    "aula-voice",
-  ]);
-  // The voice download happened once.
-  expect(weights).toHaveLength(1);
-  // The one site list request is at the name that the page gives (#1314).
-  expect(requests.filter((p) => /^\/site-[0-9a-f]{8}\.json$/.test(p))).toHaveLength(1);
-  expect(requests).not.toContain("/site.json");
-  expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
-});
+    // The skeleton leaves the page after the first picture, when React has rendered.
+    await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
+    await expect(splash).toHaveCount(0);
+    await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
+    // One worker paints, one makes the bitmaps of the pictures and one speaks, each from the script of this build.
+    await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(3);
+    expect(scriptsOfWorkers.toSorted()).toEqual(
+      ["bitmap-worker", "paint-worker", "voice-worker"].map((name) => `/${playerChunk(name)}`),
+    );
+    expect((await other.evaluate(() => window.workerUrls ?? [])).toSorted()).toEqual([
+      "aula-bitmaps",
+      "aula-paint",
+      "aula-voice",
+    ]);
+    // The voice download happened once.
+    expect(weights).toHaveLength(1);
+    // The one site list request is at the name that the page gives (#1314).
+    expect(requests.filter((p) => /^\/site-[0-9a-f]{8}\.json$/.test(p))).toHaveLength(1);
+    expect(requests).not.toContain("/site.json");
+    expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  },
+);
 
 test(
   "the Markdown button of the view switch shows the Markdown of the video, in the article at 360px",

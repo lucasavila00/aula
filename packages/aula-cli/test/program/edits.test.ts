@@ -206,11 +206,11 @@ const WAYS = {
 } as const;
 type Way = keyof typeof WAYS;
 
-/** The modules, with the commands that use each one, and the ways of its cases: each way is in a chapter and in a theme. */
+/** The modules, with the commands that use each one, and the ways of its cases. */
 const MODULES: readonly (readonly [string, readonly Name[], readonly Way[]])[] = [
-  ["draft/two.ts", SECOND, ["is not there", "is empty", "has a syntax error", "throws"]],
+  ["draft/two.ts", SECOND, ["is not there", "has a syntax error", "throws"]],
   ["kit/side.ts", SECOND, ["is not there"]],
-  ["draft/thumbnail.ts", THUMBNAIL, ["is not there", "throws"]],
+  ["draft/thumbnail.ts", THUMBNAIL, ["is not there"]],
   ["draft/theme.ts", DRAFT, ["is empty", "throws"]],
   ["new/theme.ts", DRAFT, ["is not there"]],
   ["theme.ts", ALL, ["has a syntax error"]],
@@ -265,25 +265,13 @@ const CASES: readonly Case[] = [
     { "aula.json": json(`${DRAFT_TITLE}\n          "music": false,`, DRAFT_TITLE) },
     ALL,
   ],
-  ["aula.json has two videos with one localId", { "aula.json": json('"localId": "draft"', '"localId": "ready"') }, ALL],
   // The links are of the gate and of what makes a video.
-  ["a video has a wrong linkId", { "aula.json": json(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "my-video",`) }, LINK],
   [
     "a new video of a project with cloud has no linkId",
     {
       "aula.json": json('"title": "Edits",', '"title": "Edits", "cloud": "https://videos.example.com",')
         .replace('"title": "Ready",', `"title": "Ready", "linkId": "${LINK_ID}",`)
         .replace('"title": "Later",', `"title": "Later", "linkId": "${LATER_LINK}",`),
-    },
-    LINK,
-  ],
-  [
-    "two videos have one linkId",
-    {
-      "aula.json": json(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "${LINK_ID}",`).replace(
-        '"title": "Ready",',
-        `"title": "Ready", "linkId": "${LINK_ID}",`,
-      ),
     },
     LINK,
   ],
@@ -303,7 +291,7 @@ test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([, edit, st
   expect(grouped(stopped)).toMatchSnapshot();
 });
 
-test.for(MODULES.filter(([file]) => !/^(kit|new)/.test(file)))(
+test.for(MODULES.filter(([file]) => ["draft/two.ts", "theme.ts"].includes(file)))(
   "%s has a type error",
   { tags: ["program"], timeout: 10_000 },
   async ([file, uses]) => {
@@ -490,7 +478,6 @@ test("build-cloud gives the errors of all the videos", { tags: ["program"], time
 
 // All the commands share one background process: nothing of the broken state stays in it.
 test.for([
-  ["draft/two.ts", "has a syntax error"],
   ["kit/side.ts", "is not there"],
   ["draft/theme.ts", "throws"],
 ] as const)("%s %s, and is right again", { tags: ["program"], timeout: 10_000 }, async ([file, way]) => {

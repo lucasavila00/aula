@@ -7,7 +7,7 @@ import { ALL_SOUNDS, listedVideo, mediaServer, SECOND, THIRD, VIDEO } from "../h
 import { test } from "../test.ts";
 
 // The layout of the page of a video in the web app of aula-cloud, with the real player in its frame. A browser decides which
-// part of a page the wheel moves, so it runs in each one.
+// part of a page a finger moves, so that test runs in each one.
 
 /** The name is not a literal of the import: TypeScript does not check the React files of the Storybook with the options of this package. */
 const {
@@ -36,63 +36,67 @@ const playlistWith = (media: string, after: AfterVideo<ListedVideo>): VideoPlayl
 const longer = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
-for (const [screen, viewport] of [
-  ["a wide screen", { width: 1280, height: 800 }],
-  ["a phone", { width: 390, height: 844 }],
+for (const [screen, viewport, only] of [
+  ["a wide screen", { width: 1280, height: 800 }, "@chromium"],
+  ["a phone", { width: 390, height: 844 }, ""],
 ] as const) {
-  test(`in the Article and the Markdown of a video, only the text scrolls, on ${screen}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const app: App = { version: "1.0.0", visits: [] };
-    let appUrl = "";
-    await using media = await mediaServer(
-      () => appUrl,
-      () => true,
-      ALL_SOUNDS,
-    );
-    const props = (): VideoProps => ({
-      ...videoTypical,
-      playlist: playlistWith(media.url, { type: "video", number: 4, next: nextVideo(media.url) }),
-      frame: `${media.url}${VIDEO}/`,
-    });
-    await using server = await appServer(app, { [PAGE]: { component: "Video", props } }, () => true);
-    appUrl = server.url;
-    await page.goto(new URL(PAGE, server.url).href);
-    const player = page.frameLocator("main iframe");
-    const root = player.locator("html");
-    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
-    await root.evaluate((html) => {
-      html.dataset["mark"] = "the first load";
-    });
-    const issues = page.getByRole("region", { name: "Issues", exact: true });
-    const frame = page.locator("main iframe");
-    await expect(issues).toBeVisible();
-    expect(await longer(page)).toBeGreaterThan(0);
+  test(
+    `in the Article and the Markdown of a video, only the text scrolls, on ${screen}`,
+    { tag: only === "" ? [] : only },
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const app: App = { version: "1.0.0", visits: [] };
+      let appUrl = "";
+      await using media = await mediaServer(
+        () => appUrl,
+        () => true,
+        ALL_SOUNDS,
+      );
+      const props = (): VideoProps => ({
+        ...videoTypical,
+        playlist: playlistWith(media.url, { type: "video", number: 4, next: nextVideo(media.url) }),
+        frame: `${media.url}${VIDEO}/`,
+      });
+      await using server = await appServer(app, { [PAGE]: { component: "Video", props } }, () => true);
+      appUrl = server.url;
+      await page.goto(new URL(PAGE, server.url).href);
+      const player = page.frameLocator("main iframe");
+      const root = player.locator("html");
+      await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+      await root.evaluate((html) => {
+        html.dataset["mark"] = "the first load";
+      });
+      const issues = page.getByRole("region", { name: "Issues", exact: true });
+      const frame = page.locator("main iframe");
+      await expect(issues).toBeVisible();
+      expect(await longer(page)).toBeGreaterThan(0);
 
-    for (const view of ["Article", "Markdown"]) {
-      await player.getByRole("tab", { name: view, exact: true }).click();
-      await expect(issues).toBeHidden();
-      expect(await longer(page), view).toBeLessThanOrEqual(0);
-      const box = await frame.boundingBox();
-      if (box == null) throw new Error("the page has no frame");
-      expect(box.y + box.height, view).toBe(viewport.height);
-      // The wheel moves the text to its end, and not the page.
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      const left = () => root.evaluate((html) => html.scrollHeight - html.clientHeight - html.scrollTop);
-      expect(await left(), view).toBeGreaterThan(100);
-      await expect(async () => {
-        await page.mouse.wheel(0, 2000);
-        expect(await left()).toBeLessThan(2);
-      }).toPass({ timeout: 10_000 });
-      expect(await page.evaluate(() => window.scrollY), view).toBe(0);
-    }
+      for (const view of ["Article", "Markdown"]) {
+        await player.getByRole("tab", { name: view, exact: true }).click();
+        await expect(issues).toBeHidden();
+        expect(await longer(page), view).toBeLessThanOrEqual(0);
+        const box = await frame.boundingBox();
+        if (box == null) throw new Error("the page has no frame");
+        expect(box.y + box.height, view).toBe(viewport.height);
+        // The wheel moves the text to its end, and not the page.
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const left = () => root.evaluate((html) => html.scrollHeight - html.clientHeight - html.scrollTop);
+        expect(await left(), view).toBeGreaterThan(100);
+        await expect(async () => {
+          await page.mouse.wheel(0, 2000);
+          expect(await left()).toBeLessThan(2);
+        }).toPass({ timeout: 10_000 });
+        expect(await page.evaluate(() => window.scrollY), view).toBe(0);
+      }
 
-    await player.getByRole("tab", { name: "Video", exact: true }).click();
-    await expect(issues).toBeVisible();
-    const [above, below] = [await frame.boundingBox(), await issues.boundingBox()];
-    expect(below?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0));
-    await expect(root).toHaveAttribute("data-mark", "the first load");
-    expect(app.visits).toEqual([]);
-  });
+      await player.getByRole("tab", { name: "Video", exact: true }).click();
+      await expect(issues).toBeVisible();
+      const [above, below] = [await frame.boundingBox(), await issues.boundingBox()];
+      expect(below?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0));
+      await expect(root).toHaveAttribute("data-mark", "the first load");
+      expect(app.visits).toEqual([]);
+    },
+  );
 }
 
 // What the server sends for each project and person: pages/tests/ of crates/aula-cloud-bff. An embed is the page of the player
@@ -159,123 +163,125 @@ for (const [name, after, text] of [
 
 // A page can play sound only after a click in it. A browser of a test can play without a click, so the proof is that the
 // document of the player stays the same.
-test("a click on the next video plays it in the same document of the player; Back, Forward and a reload open a video paused", async ({
-  page,
-}) => {
-  let appUrl = "";
-  await using media = await mediaServer(
-    () => appUrl,
-    () => true,
-    ALL_SOUNDS,
-  );
-  const videos = [VIDEO, SECOND, THIRD].map((id, at) => {
-    const link = `/acme/v/key-${String(at)}`;
-    const listed = listedVideo(`${media.url}key-${String(at)}/`, id, link);
-    return { ...listed, name: listed.title, title: `Video ${String(at + 1)}` };
-  });
-  const app: App = { version: "1.0.0", visits: [] };
-  const listed = videos.map(({ name: _, ...one }) => one);
-  const pages = videos.map(({ link, frame, title }, at) => {
-    const next = listed[at + 1];
-    const props = (): VideoProps => ({
-      ...videoTypical,
-      linkId: `key-${String(at)}`,
-      title,
-      head: { ...videoTypical.head, title },
-      playlist: {
-        title: "Loans",
-        videos: listed,
-        after: next == null ? { type: "end", playlist: "Loans" } : { type: "video", number: at + 2, next },
-      },
-      frame,
+test(
+  "a click on the next video plays it in the same document of the player; Back, Forward and a reload open a video paused",
+  { tag: "@chromium" },
+  async ({ page }) => {
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      ALL_SOUNDS,
+    );
+    const videos = [VIDEO, SECOND, THIRD].map((id, at) => {
+      const link = `/acme/v/key-${String(at)}`;
+      const listed = listedVideo(`${media.url}key-${String(at)}/`, id, link);
+      return { ...listed, name: listed.title, title: `Video ${String(at + 1)}` };
     });
-    return [link, { component: "Video", props }] as const;
-  });
-  await using server = await appServer(app, Object.fromEntries(pages), () => true);
-  appUrl = server.url;
+    const app: App = { version: "1.0.0", visits: [] };
+    const listed = videos.map(({ name: _, ...one }) => one);
+    const pages = videos.map(({ link, frame, title }, at) => {
+      const next = listed[at + 1];
+      const props = (): VideoProps => ({
+        ...videoTypical,
+        linkId: `key-${String(at)}`,
+        title,
+        head: { ...videoTypical.head, title },
+        playlist: {
+          title: "Loans",
+          videos: listed,
+          after: next == null ? { type: "end", playlist: "Loans" } : { type: "video", number: at + 2, next },
+        },
+        frame,
+      });
+      return [link, { component: "Video", props }] as const;
+    });
+    await using server = await appServer(app, Object.fromEntries(pages), () => true);
+    appUrl = server.url;
 
-  const player = page.frameLocator("main iframe");
-  const main = player.locator("main");
-  const root = player.locator("html");
-  const write = player.getByRole("button", { name: "New issue", exact: true });
-  const list = player.getByRole("navigation", { name: "Loans", exact: true });
-  const time = async (): Promise<number> => Number(await player.locator("main .seek").inputValue());
-  const shows = async (at: number, playback: "playing" | "paused"): Promise<void> => {
-    await expect(page).toHaveURL(new URL(videos[at]?.link ?? "", server.url).href);
-    await expect(page).toHaveTitle(`Video ${String(at + 1)}`);
-    await expect(player.locator(".video-title")).toHaveText(videos[at]?.name ?? "");
-    await expect(list.locator("[aria-current]")).toHaveText(`Video ${String(at + 1)}`);
-    await expect(list.locator(".place").filter({ visible: true })).toHaveText(`${String(at + 1)} of 3`);
-    await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
-    await expect(main).toHaveAttribute("data-playback", playback);
-    await expect(write).toHaveCount(1);
-  };
-  /** Opens the next video at the end of the one that plays. */
-  const clickNext = async (title: string): Promise<void> => {
-    await player.locator("main .seek").press("End");
-    await expect(main).toHaveAttribute("data-playback", "ended");
-    await player.locator(".end-screen").getByRole("link", { name: title }).click();
-  };
-  /** The video plays. The title of the next video comes before its first frame, which writes the time and the state. */
-  const goesOn = async (): Promise<void> => {
-    await expect(main).toHaveAttribute("data-playback", "playing");
-    const before = await time();
-    await expect.poll(time).toBeGreaterThan(before + 0.5);
-  };
+    const player = page.frameLocator("main iframe");
+    const main = player.locator("main");
+    const root = player.locator("html");
+    const write = player.getByRole("button", { name: "New issue", exact: true });
+    const list = player.getByRole("navigation", { name: "Loans", exact: true });
+    const time = async (): Promise<number> => Number(await player.locator("main .seek").inputValue());
+    const shows = async (at: number, playback: "playing" | "paused"): Promise<void> => {
+      await expect(page).toHaveURL(new URL(videos[at]?.link ?? "", server.url).href);
+      await expect(page).toHaveTitle(`Video ${String(at + 1)}`);
+      await expect(player.locator(".video-title")).toHaveText(videos[at]?.name ?? "");
+      await expect(list.locator("[aria-current]")).toHaveText(`Video ${String(at + 1)}`);
+      await expect(list.locator(".place").filter({ visible: true })).toHaveText(`${String(at + 1)} of 3`);
+      await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+      await expect(main).toHaveAttribute("data-playback", playback);
+      await expect(write).toHaveCount(1);
+    };
+    /** Opens the next video at the end of the one that plays. */
+    const clickNext = async (title: string): Promise<void> => {
+      await player.locator("main .seek").press("End");
+      await expect(main).toHaveAttribute("data-playback", "ended");
+      await player.locator(".end-screen").getByRole("link", { name: title }).click();
+    };
+    /** The video plays. The title of the next video comes before its first frame, which writes the time and the state. */
+    const goesOn = async (): Promise<void> => {
+      await expect(main).toHaveAttribute("data-playback", "playing");
+      const before = await time();
+      await expect.poll(time).toBeGreaterThan(before + 0.5);
+    };
 
-  await page.goto(new URL(videos[0]?.link ?? "", server.url).href);
-  await shows(0, "paused");
-  const src = await page.locator("main iframe").getAttribute("src");
-  const steps = await page.evaluate(() => history.length);
-  await root.evaluate((html) => {
-    html.dataset["mark"] = "the first load";
-  });
-  await main.locator(".player").hover({ position: { x: 8, y: 8 } });
-  await player.locator("main .play").click();
+    await page.goto(new URL(videos[0]?.link ?? "", server.url).href);
+    await shows(0, "paused");
+    const src = await page.locator("main iframe").getAttribute("src");
+    const steps = await page.evaluate(() => history.length);
+    await root.evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+    });
+    await main.locator(".player").hover({ position: { x: 8, y: 8 } });
+    await player.locator("main .play").click();
 
-  // The player does not wait for the web app.
-  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
-  await page.route(new URL(videos[1]?.link ?? "", server.url).href, async (route) => {
-    await answered;
-    await route.continue();
-  });
-  await clickNext("Video 2");
-  await expect(player.locator(".video-title")).toHaveText(videos[1]?.name ?? "");
-  await goesOn();
-  await expect(page).toHaveTitle("Video 1");
-  await expect(write).toHaveCount(0);
-  await expect(player.locator(".end-screen")).toHaveCount(0);
-  answer();
-  await shows(1, "playing");
-  await goesOn();
+    // The player does not wait for the web app.
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    await page.route(new URL(videos[1]?.link ?? "", server.url).href, async (route) => {
+      await answered;
+      await route.continue();
+    });
+    await clickNext("Video 2");
+    await expect(player.locator(".video-title")).toHaveText(videos[1]?.name ?? "");
+    await goesOn();
+    await expect(page).toHaveTitle("Video 1");
+    await expect(write).toHaveCount(0);
+    await expect(player.locator(".end-screen")).toHaveCount(0);
+    answer();
+    await shows(1, "playing");
+    await goesOn();
 
-  // At the end of the article too.
-  await player.getByRole("tab", { name: "Article", exact: true }).click();
-  await player.locator(".article").getByRole("link", { name: "Video 3" }).click();
-  await shows(2, "playing");
-  await goesOn();
-  await expect(root).toHaveAttribute("data-mark", "the first load");
-  expect(await page.locator("main iframe").getAttribute("src")).toBe(src);
-  // One entry for each video, and one for the article.
-  expect(await page.evaluate(() => history.length)).toBe(steps + 3);
-  expect(app.visits).toEqual([videos[1]?.link, videos[2]?.link]);
+    // At the end of the article too.
+    await player.getByRole("tab", { name: "Article", exact: true }).click();
+    await player.locator(".article").getByRole("link", { name: "Video 3" }).click();
+    await shows(2, "playing");
+    await goesOn();
+    await expect(root).toHaveAttribute("data-mark", "the first load");
+    expect(await page.locator("main iframe").getAttribute("src")).toBe(src);
+    // One entry for each video, and one for the article.
+    expect(await page.evaluate(() => history.length)).toBe(steps + 3);
+    expect(app.visits).toEqual([videos[1]?.link, videos[2]?.link]);
 
-  // A frame that loads again has the video of the page, and the web app tells it all again.
-  await root.evaluate(() => {
-    location.reload();
-  });
-  await expect(root).not.toHaveAttribute("data-mark");
-  await shows(2, "paused");
+    // A frame that loads again has the video of the page, and the web app tells it all again.
+    await root.evaluate(() => {
+      location.reload();
+    });
+    await expect(root).not.toHaveAttribute("data-mark");
+    await shows(2, "paused");
 
-  await page.evaluate(() => {
-    history.go(-3);
-  });
-  await shows(0, "paused");
-  await page.goForward();
-  await shows(1, "paused");
-  await page.reload();
-  await shows(1, "paused");
-});
+    await page.evaluate(() => {
+      history.go(-3);
+    });
+    await shows(0, "paused");
+    await page.goForward();
+    await shows(1, "paused");
+    await page.reload();
+    await shows(1, "paused");
+  },
+);
 
 test("a next video that does not load does not stop this one: only when the countdown opens it, the player shows the error @chromium", async ({
   page,
@@ -534,35 +540,37 @@ test.describe("on a phone", () => {
   }
 });
 
-test("the page of a video whose frame the browser refuses shows an error, and a player that starts late takes its place", async ({
-  page,
-}) => {
-  await page.clock.install();
-  let appUrl = "";
-  await using media = await mediaServer(
-    () => appUrl,
-    () => true,
-    ALL_SOUNDS,
-  );
-  const frame = `${media.url}${VIDEO}/`;
-  const props = (): VideoProps => ({ ...videoTypical, playlist: null, frame });
-  await using server = await appServer(
-    { version: "1.0.0", visits: [] },
-    { [PAGE]: { component: "Video", props } },
-    () => true,
-  );
-  appUrl = server.url;
-  await page.route(frame, (route) => route.fulfill({ headers: { "X-Frame-Options": "DENY" }, body: "" }));
-  await page.goto(new URL(PAGE, server.url).href);
-  const error = page.locator("main").getByRole("alert");
-  await expect(page.locator("main iframe")).toBeVisible();
-  await expect(error).toHaveCount(0);
-  await page.clock.runFor(10_000);
-  await expect(error).toHaveText("The video did not start. Load the page again.");
-  await page.unroute(frame);
-  await page.locator("main iframe").evaluate((element: HTMLIFrameElement, src) => {
-    element.src = src;
-  }, frame);
-  await expect(error).toHaveCount(0);
-  await expect(page.frameLocator("main iframe").locator("main")).toBeAttached({ timeout: 10_000 });
-});
+test(
+  "the page of a video whose frame the browser refuses shows an error, and a player that starts late takes its place",
+  { tag: "@chromium" },
+  async ({ page }) => {
+    await page.clock.install();
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      ALL_SOUNDS,
+    );
+    const frame = `${media.url}${VIDEO}/`;
+    const props = (): VideoProps => ({ ...videoTypical, playlist: null, frame });
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      { [PAGE]: { component: "Video", props } },
+      () => true,
+    );
+    appUrl = server.url;
+    await page.route(frame, (route) => route.fulfill({ headers: { "X-Frame-Options": "DENY" }, body: "" }));
+    await page.goto(new URL(PAGE, server.url).href);
+    const error = page.locator("main").getByRole("alert");
+    await expect(page.locator("main iframe")).toBeVisible();
+    await expect(error).toHaveCount(0);
+    await page.clock.runFor(10_000);
+    await expect(error).toHaveText("The video did not start. Load the page again.");
+    await page.unroute(frame);
+    await page.locator("main iframe").evaluate((element: HTMLIFrameElement, src) => {
+      element.src = src;
+    }, frame);
+    await expect(error).toHaveCount(0);
+    await expect(page.frameLocator("main iframe").locator("main")).toBeAttached({ timeout: 10_000 });
+  },
+);

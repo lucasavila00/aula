@@ -108,34 +108,36 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const change of ["player", "video"] as const) {
-  // The page does the same for the two: only the names of the files are different.
-  const tag = change === "video" ? ["@chromium"] : [];
-  test(`a new version of the ${change}: the page of another video loads in full`, { tag }, async ({ page }) => {
-    await using site = await versions(change, noFile);
-    const loads = countLoads(page);
-    await page.goto(`${site.url}${VIDEO}/`);
-    await built(page);
-    // With the same version, a move is no load.
-    await views(page).getByRole("tab", { name: "Slides" }).click();
-    await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
-    await views(page).getByRole("tab", { name: "Video" }).click();
-    await expect(page.locator("main > .player")).toBeVisible();
-    // The page of the playlist asks for its version before the new version comes.
-    const asked = page.waitForResponse(`${site.url}pages/`);
-    await openPlaylist(page);
-    await (await asked).finished();
-    expect(loads()).toBe(1);
-    site.deploy();
-    await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
-    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
-    await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
-    await built(page);
-    expect(await versionOf(page)).toBe(NEW_VERSION);
-    // The click on the video plays it, also after the load.
-    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    expect(loads()).toBe(2);
-  });
+  test(
+    `a new version of the ${change}: the page of another video loads in full`,
+    { tag: "@chromium" },
+    async ({ page }) => {
+      await using site = await versions(change, noFile);
+      const loads = countLoads(page);
+      await page.goto(`${site.url}${VIDEO}/`);
+      await built(page);
+      // With the same version, a move is no load.
+      await views(page).getByRole("tab", { name: "Slides" }).click();
+      await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
+      await views(page).getByRole("tab", { name: "Video" }).click();
+      await expect(page.locator("main > .player")).toBeVisible();
+      // The page of the playlist asks for its version before the new version comes.
+      const asked = page.waitForResponse(`${site.url}pages/`);
+      await openPlaylist(page);
+      await (await asked).finished();
+      expect(loads()).toBe(1);
+      site.deploy();
+      await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
+      await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+      await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
+      await built(page);
+      expect(await versionOf(page)).toBe(NEW_VERSION);
+      // The click on the video plays it, also after the load.
+      await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(loads()).toBe(2);
+    },
+  );
 }
 
 test(

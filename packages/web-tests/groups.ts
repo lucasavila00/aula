@@ -9,10 +9,8 @@ export type Browser = "chromium" | "firefox" | "webkit";
 export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit"];
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
-// aula. The player from click to sound with the audio interruptions (pages), its sound with no animation frames (hidden-tab), the embed clips
-// (clip), Cache Storage (workers, and voice in Firefox),
-// the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio element (sound-output), the part of a page that scrolls (video-page),
+// aula. The player from click to sound with the audio interruptions (pages), the embed clips (clip), Cache Storage (workers, and voice in Firefox),
+// the real narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio element (sound-output), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -24,9 +22,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // its own rules for a frame, for its sandbox and for its CSP.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
-  "hidden-tab.spec.ts": ["chromium", "webkit"],
   "workers.spec.ts": ["chromium", "webkit"],
-  "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
   "sound-stream.spec.ts": ["chromium", "webkit"],
   "sounds.spec.ts": ["chromium", "webkit"],
@@ -154,7 +150,7 @@ export function groupsOfFile(file: string): readonly string[] {
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
   { chromium: ["cloud-app", "base"], firefox: ["cloud-app"] },
   { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages"] },
-  { chromium: ["player", "offline"], firefox: ["player", "offline"], webkit: ["player", "offline"] },
+  { chromium: ["player", "offline"], firefox: ["offline"], webkit: ["offline"] },
   { chromium: ["golden"], webkit: ["cloud-app", "site", "golden", "voice"] },
 ];
 

@@ -94,9 +94,7 @@ export default defineConfig({
   workers: 1,
   // Each step with its time: the log of CI shows where a slow test spends it.
   reporter: [["list", { printSteps: true }]],
-  // A failed test keeps its trace, and a picture of its end. The trace has no film: to record it takes a large part of the time
-  // of a test on a computer with no GPU, also of a test that passes.
-  use: { trace: { mode: "retain-on-failure", screenshots: false }, screenshot: "only-on-failure" },
+  use: { trace: "retain-on-failure" },
   projects: BROWSERS.flatMap(([browser, device]) =>
     GROUPS.flatMap(({ name, testMatch, workers: limit, fullyParallel }) => {
       const server = SERVERS[name];

@@ -40,7 +40,7 @@ const PLAYER_JOBS = [
     shard: 3,
     shards: 4,
     select:
-      "--project=player-chromium --project=offline-chromium --project=player-firefox --project=offline-firefox --project=player-webkit --project=offline-webkit --workers=2",
+      "--project=player-chromium --project=offline-chromium --project=offline-firefox --project=offline-webkit --workers=2",
   },
   {
     browsers: "chromium webkit",

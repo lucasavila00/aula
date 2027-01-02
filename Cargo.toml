@@ -144,7 +144,7 @@ serde_json.opt-level = 3
 # The hash of each model file and of each file of a site.
 sha2.opt-level = 3
 # The requests to the database, to the S3 server and between the servers of aula-cloud: each of the 200 tests of
-# aula-cloud-bff has its own servers, and this code was two thirds of the work of their process.
+# aula-cloud-bff has its own servers, and this takes half of the work of their process away.
 aws-runtime.opt-level = 1
 aws-sigv4.opt-level = 1
 aws-smithy-checksums.opt-level = 1

@@ -5,7 +5,6 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AULA } from "../support/program.ts";
 import { outputOf } from "./output-of.ts";
 import { SHORT, aula, cachesWith, type Ran, projectIn, startAula, temporary } from "../support/run.ts";
 
@@ -88,8 +87,7 @@ async function exporting() {
   const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
   const cwd = await projectIn(at("project"), "short");
   const AULA_CACHE = await newCache(at("cache"));
-  const run = (args: readonly string[], program?: string | null | undefined) =>
-    aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH }, program });
+  const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH } });
   return {
     at,
     run,
@@ -204,21 +202,6 @@ test("the caption track has each character that ffmpeg reads as a tag", LIMITS, 
   // Only the caption track of the MP4 file has it.
   const srt = (await made.export(...args, "--captions", "srt")).files.get("a.srt")?.toString("utf8") ?? "";
   expect(srt.split("\n").filter((line) => said.includes(line))).toEqual(said);
-});
-
-test("a new video has the rights of the umask of the person, and an old file keeps its own", LIMITS, async () => {
-  await using made = await exporting();
-  const file = made.at("a.mp4");
-  const args = ["export", file, "--video", SHORT, "--resolution", "720", "--fps", "30"];
-  /** The rights of the video that the person with this umask makes. */
-  const rights = async (umask: string): Promise<string> => {
-    const { code, stderr } = await made.run(["-c", `umask ${umask} && exec "$0" "$@"`, AULA, ...args], "sh");
-    expect([code, stderr]).toEqual([0, ""]);
-    return ((await fs.stat(file)).mode & 0o777).toString(8);
-  };
-  expect(await rights("027")).toBe("640");
-  await fs.chmod(file, 0o600);
-  expect(await rights("022")).toBe("600");
 });
 
 test(

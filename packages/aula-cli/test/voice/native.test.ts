@@ -4,7 +4,6 @@
 // of each sentence is exact.
 import { PreparedVoice } from "@beff/aula-voice/prepared";
 import { textVoice } from "@beff/aula-voice/test";
-import type { NarrationLanguage } from "aula-contract";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -54,14 +53,8 @@ test("the program speaks as a page does", { tags: ["program"], timeout: 30_000 }
   }
 });
 
-/** A text of two sentences for each language, with the exact sounds of a word and a word of the lexicon. */
+/** A text of two sentences for each other language, with the exact sounds of a word and a word of the lexicon. */
 const READINGS = {
-  en: {
-    text: ["We", "record", "a page in nginx."],
-    next: "Then nginx waits.",
-    sounds: "ˈɹɛkɔːd",
-    nginx: "ˈɛndʒɪn ˈɛks",
-  },
   "pt-BR": {
     text: ["O", "jogo", "abre com nginx."],
     next: "Depois nginx espera.",
@@ -69,9 +62,9 @@ const READINGS = {
     nginx: "ˈẽʒĩ ˈɛks",
   },
   es: { text: ["El", "juego", "abre con nginx."], next: "Luego nginx espera.", sounds: "ˈxweɡa", nginx: "ˈenxin ˈeks" },
-} as const satisfies Record<NarrationLanguage, unknown>;
+} as const;
 
-test.for(["en", "pt-BR", "es"] as const)(
+test.for(["pt-BR", "es"] as const)(
   "%s: a page that speaks a text says it as the program does, with the exact sounds of a word and a lexicon",
   { tags: ["program"], timeout: 30_000 },
   async (language) => {

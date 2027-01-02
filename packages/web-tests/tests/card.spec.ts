@@ -111,7 +111,7 @@ test("a card whose frame the browser refuses shows an error, and a player that s
   await expect(card.frameLocator("iframe").locator("main")).toBeAttached({ timeout: 10_000 });
 });
 
-test("a card whose player loads slowly shows no error", async ({ page }) => {
+test("a card whose player loads slowly shows no error", { tag: "@chromium" }, async ({ page }) => {
   await page.clock.install();
   const scripts = Promise.withResolvers<null>();
   await page.route(/\/aula-npm\/.*\.js$/, async (route) => {

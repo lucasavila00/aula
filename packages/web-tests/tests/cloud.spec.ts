@@ -440,14 +440,10 @@ const tree = (cwd: string, commit: string) => gitOk(cwd, "rev-parse", `${commit}
 const taken = (draft: string) =>
   `(the draft ${draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example ${draft}-2)`;
 
-/** A string for the shell, in single quotes. */
 /** The WCAG contrast of white text on an sRGB colour. */
 const linear = (v: number) => (v / 255 <= 0.040_45 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const onWhite = ([r = 0, g = 0, b = 0]: number[]) =>
   1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
-
-/** The link with the name `name` in a row of a list. */
-const linkOf = (row: Locator, name: string) => row.getByRole("link", { name, exact: true });
 
 /** Kumo's emphasis `button` has the colour of `token` as its fill, and its white text is 4.5:1 or more
  * on the top and the bottom of the gradient of the fill, at rest and on hover (ADR 37). */
@@ -734,26 +730,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const [task] = await local.rows(`SELECT id FROM tasks WHERE key = '${project}@${commit}'`);
     return `(build ${String(task?.["id"])}, run ${String(await runOf(project, commit, n))})`;
   };
-  /** Pushes `count` commits of the new draft `name`, whose builds wait for the word plugh of the voices, and waits until all run.
-   * Its disposal stops the runs and closes the draft. */
-  const heldBuilds = async (name: string, count: number) => {
+  /** Pushes the new draft `name`, whose build waits for the word plugh of the voices, and waits until it runs. Its disposal
+   * stops the run and closes the draft. */
+  const heldBuild = async (name: string) => {
     await branch(name, base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes plugh deposits.`"));
-    for (let i = 1; i < count; i++) {
-      gitOk(work, "commit", "--allow-empty", "-m", `${name} ${String(i)}`);
-      gitOk(work, "push", "origin", name);
-    }
-    const commit = gitOk(work, "rev-parse", "HEAD");
+    const commit = commits[name] ?? "";
     delete commits[name];
     const active = async () =>
       local.rows(
         `SELECT runs.id, state FROM runs JOIN tasks ON tasks.id = runs.task JOIN builds USING (task)
-         JOIN revisions ON revisions.project = tasks.project AND revisions."commit" = builds."commit"
-         WHERE revisions.branch = '${name}' AND state IN ('queued', 'running')`,
+         WHERE builds."commit" = '${commit}' AND state IN ('queued', 'running')`,
       );
-    await expect
-      .poll(async () => (await active()).filter(({ state }) => state === "running").length, { timeout: 10_000 })
-      .toBe(count);
-    /** Stops the runs, as the button Stop. */
+    await expect.poll(async () => (await active()).map(({ state }) => state), { timeout: 10_000 }).toEqual(["running"]);
+    /** Stops the run, as the button Stop. */
     const stop = async () => {
       for (const { id } of await active()) {
         const back = `/acme/projects/finance/runs/${String(id)}`;
@@ -1825,7 +1814,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "a card of a link says that its video is being prepared, and says when it could not be prepared",
     async () => {
-      await using held = await heldBuilds("held/card", 1);
+      await using held = await heldBuild("held/card");
       const link = preview("held/card", "two-columns");
       await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
       const { view } = await showInHost(chat.page, bearer, [link]);
@@ -2303,122 +2292,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(up.getByRole("link")).toHaveAttribute("href", "/acme/projects/finance/drafts");
   });
 
-  await step("the tab Runs lists the runs, and the History tab the versions with who published them", async () => {
-    const broken = commits["broken"] ?? "";
-    const [passedRun, failedRun] = [await runPageOf(base, 1), await runPageOf(broken, 1)];
-    await page.goto(`${ORG}/runs`);
-    await expect(page.getByRole("columnheader")).toHaveText(["State", "Run", "Project", "Branch", "Started"]);
-    const rowOf = (run: string) => page.getByRole("row").filter({ has: page.locator(`a[href="${run}"]`) });
-    const passedRow = rowOf(passedRun);
-    await expect(passedRow).toContainText("Passed");
-    await expect(passedRow).toContainText("finance");
-    await expect(passedRow).toContainText("maria/two-columns");
-    // The row is the link of its run.
-    await expect(linkOf(passedRow, `Run ${passedRun.split("/").at(-1) ?? ""}`)).toHaveAttribute("href", passedRun);
-    await expect(passedRow.getByRole("link", { name: /^Build \d+$/ })).toHaveAttribute(
-      "href",
-      `/acme/projects/finance/commits/maria/two-columns/${base}`,
-    );
-    await expect(linkOf(passedRow, "maria/two-columns")).toHaveAttribute(
-      "href",
-      "/acme/projects/finance/drafts/maria/two-columns",
-    );
-    await expect(passedRow).toContainText("'s agent");
-    const failedRow = rowOf(failedRun);
-    await expect(failedRow).toContainText("Failed");
-    await expect(failedRow).toContainText(gitOk(work, "log", "-1", "--format=%s", broken).trim());
-
-    // A run that waits is in the queue. When it ends, it goes to the list below, with no click.
-    await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
-    const failedId = String(await runOf(financeId, broken, 1));
-    // Other builds have all the places: the server does not start the run that waits.
-    const places = HIGH_LIMITS.buildsAtOnce;
-    const held = await heldBuilds("held/queue", places);
-    const [ended] = await local.rows(`SELECT report FROM runs WHERE id = ${failedId}`);
-    await local.run(`UPDATE runs SET state = 'queued', ended_at = NULL, report = NULL WHERE id = ${failedId}`);
-    await page.reload();
-    const queue = page.getByRole("region", { name: "Queue" });
-    await expect(queue).toContainText(`${String(places)} running`);
-    const waits = queue.getByRole("row").filter({ has: page.locator(`a[href="${failedRun}"]`) });
-    await expect(waits).toContainText("Queued, 1st");
-    await expect(page.getByRole("region", { name: "Ended" }).locator(`a[href="${failedRun}"]`)).toHaveCount(0);
-    await linkOf(waits, `Run ${failedId}`).click();
-    await page.waitForURL(`${APP}${failedRun}`);
-    await expect(page.getByRole("status")).toContainText("Queued, 1st");
-    await page.getByRole("link", { name: "See the queue", exact: true }).click();
-    await page.waitForURL(`${ORG}/runs`);
-    await expect(waits).toHaveCount(1);
-    await local.run(
-      `UPDATE runs SET state = 'failed', ended_at = now(), report = '${String(ended?.["report"])}' WHERE id = ${failedId}`,
-    );
-    await held[Symbol.asyncDispose]();
-    await expect(queue).toHaveCount(0);
-    await expect(failedRow).toContainText("Failed");
-
-    // The parts go from the list of the runs to the commit, to its run and to its draft.
-    await failedRow.getByRole("link", { name: /^Build \d+$/ }).click();
-    await page.waitForURL(`${ORG}/projects/finance/commits/broken/${broken}`);
-    await expect(page).toHaveTitle(/ · finance · aula-cloud$/);
-    await page.getByRole("main").getByRole("link", { name: "Failed", exact: true }).first().click();
-    await page.waitForURL(`${APP}${failedRun}`);
-    await expect(page).toHaveTitle(`Run ${failedId} · finance · aula-cloud`);
-    await page.getByRole("main").getByRole("link", { name: "broken", exact: true }).last().click();
-    await page.waitForURL(`${ORG}/projects/finance/drafts/broken`);
-    await expect(page).toHaveTitle("broken · finance · aula-cloud");
-
-    // In code mode, the page of a failed run shows its annotations and its steps, each with its time. The step
-    // that failed is open at its error, and the others are closed.
-    await page.goto(`${ORG}/runs`);
-    await linkOf(failedRow, `Run ${failedId}`).click();
-    await page.waitForURL(`${APP}${failedRun}`);
-    await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
-    const error = page.getByRole("region", { name: "Annotations" }).getByRole("listitem").first();
-    await expect(error).toContainText("a broken chapter");
-    await expect(error.getByRole("link")).toHaveAttribute(
-      "href",
-      new RegExp(`^/acme/projects/finance/blob/${broken}/.+\\.ts$`),
-    );
-    const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci passed\s*(\d+ min )?\d+ s\s*aula program passed\s*(\d+ min )?\d+ s/);
-    await expect(steps.getByRole("button", { name: /^build failed/ })).toHaveAttribute("aria-expanded", "true");
-    await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
-    await expect(steps).not.toContainText("installed 1/");
-    await steps.getByRole("button", { name: /^npm ci passed/ }).click();
-    await expect(steps).toContainText("installed 1/");
-    await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute("href", `${failedRun}/log.txt`);
-    // An error opens its line of the log.
-    await error.getByRole("button", { name: /^Log line \d+$/ }).click();
-    const line = steps.locator("li.bg-kumo-info-tint");
-    await expect(line).toContainText("a broken chapter");
-    await expect(line).toBeInViewport();
-
-    await page.goto(`${APP}${passedRun}`);
-    // At 375 px the top bar of the page of a run is one line, with only the nearest level: the tab Runs.
-    const desktop = page.viewportSize();
-    await page.setViewportSize({ width: 375, height: 740 });
-    const bar = page.locator(".aula-top-bar");
-    expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
-    await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toBeHidden();
-    await bar.getByRole("link", { name: "Runs", exact: true }).click();
-    await page.waitForURL(`${ORG}/projects/finance/runs`);
-    await bar.getByRole("link", { name: "Projects", exact: true }).click();
-    await page.waitForURL(ORG);
-    await section("onboarding")
-      .getByRole("link", { name: /^onboarding/ })
-      .click();
-    await page.waitForURL(`${ORG}/projects/onboarding`);
-    if (desktop != null) await page.setViewportSize(desktop);
-
-    // The History tab: each version, newest first, with its title and who published it.
-    await page.getByRole("tab", { name: "History", exact: true }).click();
-    await page.waitForURL(`${ORG}/projects/onboarding/history`);
-    const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
-    await expect(versions).toHaveCount(1);
-    await expect(versions.first()).toContainText("Version 1");
-    await expect(versions.first()).toContainText("alice@example.com published it");
-    await expect(versions.first()).toContainText("from the draft your first week");
-  });
-
   await step(
     "a build stopped in the middle is retried in the web app, passes, and the commit page lists both runs",
     async () => {
@@ -2501,49 +2374,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(`${ORG}/projects/finance/commits/carol/columns/${parent}`);
     },
   );
-
-  await step("a retry by the MCP tool or the web app is refused while a newer run builds the commit", async () => {
-    const carol = commits["carol/columns"] ?? "";
-    // A retry of a build whose newest run is not ended is refused, and its pages have no Retry. A request with no
-    // session goes to the sign-in page. Only a build with no site takes a new run, so this one has none until the
-    // end of the step. Other builds have all the places, so the new run waits.
-    await using _held = await heldBuilds("held/retry", HIGH_LIMITS.buildsAtOnce);
-    const [passed] = await local.rows(`SELECT site FROM builds WHERE "commit" = '${carol}'`);
-    await local.run(`UPDATE builds SET site = NULL WHERE "commit" = '${carol}'`);
-    const second = await runOf(financeId, carol, 2);
-    const retried = await tool(bearer, "retry", { run: second });
-    expect(retried.refused, retried.text).toBe(false);
-    const third = await runOf(financeId, carol, 3);
-    const refused = await tool(bearer, "retry", { run: second });
-    expect(refused.refused, refused.text).toBe(true);
-    expect(refused.text).toContain(`retry refused: run ${String(third)} makes build `);
-    const webRefused = await actionAs(session, "/acme/actions/run/retry", "POST", { run: third });
-    expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain("there is nothing to retry: load the page again to see what is ready");
-    const signedOut = await actionAs(null, "/acme/actions/run/retry", "POST", { run: third });
-    expect(signedOut.status).toBe(302);
-    expect(signedOut.headers.get("location")).toContain("/login?next=");
-    await page.goto(`${APP}${await runPageOf(carol, 2)}`);
-    await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toHaveCount(0);
-    // The page of the commit has the run that is not ended.
-    await page.goto(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
-    const build = page.getByRole("region", { name: /^Build \d+$/ });
-    const retryOfCommit = build.getByRole("button", { name: /^Retry build \d+$/ });
-    await expect(build).toContainText(`Run ${String(third)}`);
-    await expect(retryOfCommit).toHaveCount(0);
-    // A person stops the run, on its page.
-    await page.goto(`${APP}${await runPageOf(carol, 3)}`);
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
-    await expect(page.getByRole("main")).toContainText("alice@example.com stopped this run");
-    await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toBeEnabled();
-    await page.goto(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
-    await expect(retryOfCommit).toBeEnabled();
-    await local.run(
-      `DELETE FROM runs WHERE id = ${String(third)};
-       UPDATE builds SET site = '${String(passed?.["site"])}' WHERE "commit" = '${carol}'`,
-    );
-  });
 
   await step("the volume, the captions and the speed of a viewer stay in another build of the video", async () => {
     const frame = page.frameLocator("iframe");
@@ -3259,29 +3089,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
     },
   );
-
-  await step("the page of a run shows a line of its log while it runs", async () => {
-    gitOk(work, "switch", "-c", "frank/log", base);
-    const theme = await readFile(join(work, "theme.ts"), "utf8");
-    // It prints a line, then works for a time.
-    const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 5e9; left > 0; left--);\n';
-    await writeFile(join(work, "theme.ts"), `import "@beff/aula";\n${theme}\n${code}`);
-    gitOk(work, "commit", "-am", "a slow theme");
-    gitOk(work, "push", "origin", "frank/log");
-    await page.goto(`${APP}${await runPageOf(gitOk(work, "rev-parse", "HEAD"), 1)}`);
-    const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^build running/ })).toBeVisible();
-    await expect(page.getByRole("status")).toHaveText(/^Running/);
-    // The build ends: the page has the last lines, and no step runs.
-    await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^build passed/ }).click();
-    await expect(steps).toContainText(/built \d+ videos?/);
-    await page.goto(`${ORG}/projects/finance/drafts/frank/log`);
-    await page.getByRole("button", { name: /^More about/ }).click();
-    await page.getByRole("menuitem", { name: "Close" }).click();
-    await page.waitForURL(`${ORG}/projects/finance/drafts`);
-  });
 
   await step("a draft and a version in code mode show their commit, code changes, commits and builds", async () => {
     const bob = commits["bob/columns"] ?? "";

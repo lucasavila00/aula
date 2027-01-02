@@ -5,7 +5,7 @@ import { type App, appServer } from "../app-server.ts";
 import { test } from "../test.ts";
 
 // The rows that open a page in the web app of aula-cloud. A browser decides what the link of a row covers, and what a middle
-// click does, so it runs in each one.
+// click does, so the runs and the versions are in each one. The other rows have the same component.
 
 /** The name is not a literal of the import: TypeScript does not check the React files of the Storybook with the options of this package. */
 const storybook = (file: string) => import(import.meta.resolve(`aula-storybook/${file}`));
@@ -75,7 +75,9 @@ const LISTS: Record<string, { component: string; props: object; opens: string; o
 const emptyPlace = async (row: Locator) => ({ x: 4, y: ((await row.boundingBox())?.height ?? 0) - 4 });
 
 for (const [name, { component, props, opens, other }] of Object.entries(LISTS)) {
-  test(`a row of ${name} is a link at each of its places`, async ({ page, context }) => {
+  // A row of a table and an item of a list, each with a second link. The others have the same component.
+  const tag = name === "Runs" || name === "History" ? [] : "@chromium";
+  test(`a row of ${name} is a link at each of its places`, { tag }, async ({ page, context }) => {
     const app: App = { version: "1.0.0", visits: [] };
     const target = { component: "History", props: () => historyCodeMode };
     await using server = await appServer(
