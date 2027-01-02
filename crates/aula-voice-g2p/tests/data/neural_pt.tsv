@@ -11,7 +11,7 @@ A imagem ocupa 350 KB no disco.	a imˈaʒẽj̃ okˈupɐ tɾezˈẽtʊz i sĩkw
 O servidor responde em 45 ms.	ʊ servidˈor xespˈõʤɪ ẽj̃ kwaɾˈẽtɐ i sˈĩkʊ miliseɡˈũdʊs.	
 O áudio tem 44,1 kHz e 16 bits.	ʊ ˈawʤjʊ tẽj̃ kwaɾˈẽtɐ i kwˈatɾʊ vˈirɡulɐ ũ kˌilʊxˈɛrʧɪz i dezesˈejz bˈiʧɪs.	
 A GPU tem 8 GB de memória.	a ʒˌepˌeˈu tẽj̃ ˈojtʊ ʒˌiɡɐbˈajʧɪz ʤɪ memˈɔɾjɐ.	
-Os testes passaram em 12,5 s.	ʊs tˈɛsʧɪs pasˈaɾɐ̃w̃ ẽj̃ dˈozɪ vˈirɡulɐ sˈĩkʊ seɡˈũdʊs.	
+Os testes passaram em 12,5 segundos.	ʊs tˈɛsʧɪs pasˈaɾɐ̃w̃ ẽj̃ dˈozɪ vˈirɡulɐ sˈĩkʊ seɡˈũdʊs.	
 Faça um git commit antes do push.	fˈasɐ ũ ɡˈiʧɪ komˈiʧɪ ˈɐ̃ʧɪz dʊ pˈuʃɪ.	
 O pull request precisa de duas aprovações.	ʊ pˈuw xikwˈɛsʧɪ pɾesˈizɐ ʤɪ dˈuɐz apɾovasˈõj̃s.	
 Rode npm install e depois npm run build.	xˈɔʤɪ ˌenɪpˌeˈemɪ ĩstˈɔw i depˈojz ˌenɪpˌeˈemɪ xˈɐ̃ bˈiwʤɪ.	

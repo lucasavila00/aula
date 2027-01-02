@@ -181,6 +181,9 @@ There are twelve more cases:
   letters, is one of the readings: "mix" for `MIX`. The English `I` asks only directly after a word with a capital letter, with no
   pause between them: `World War I`, `Then I left`.
 - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
-- A unit that is also a letter or a word: `5 A`, `16 K`, `Ω` with no number.
+- A number and a sign with more than one reading. A sign has the reading of each list that has it, the units and the scales, and
+  a sign of one letter is also that letter: `5 m` is "five metres", "five million", or "five m" as in "item 5 m". In Spanish, `ha`
+  is also a word: `2020 ha`.
+- `Ω` with no number: the ohm or the letter.
 
 <!-- cargo-rdme end -->

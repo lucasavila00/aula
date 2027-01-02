@@ -20,6 +20,8 @@ struct Row {
     /// Not in this language: `None`.
     portuguese: Option<Name>,
     spanish: Option<Name>,
+    /// The language in which the symbol is also a word.
+    word_of: Option<Language>,
 }
 
 type Name = (&'static str, &'static str, Gender);
@@ -39,11 +41,25 @@ const fn row(
     portuguese: Name,
     spanish: Name,
 ) -> Row {
-    Row { symbol, prefixes, english, portuguese: Some(portuguese), spanish: Some(spanish) }
+    Row {
+        symbol,
+        prefixes,
+        english,
+        portuguese: Some(portuguese),
+        spanish: Some(spanish),
+        word_of: None,
+    }
 }
 
 const fn english(symbol: &'static str, one: &'static str, many: &'static str) -> Row {
-    Row { symbol, prefixes: "", english: (one, many, Masculine), portuguese: None, spanish: None }
+    Row {
+        symbol,
+        prefixes: "",
+        english: (one, many, Masculine),
+        portuguese: None,
+        spanish: None,
+        word_of: None,
+    }
 }
 
 const UNITS: &[Row] = &[
@@ -93,7 +109,10 @@ const UNITS: &[Row] = &[
     row("min", "", m("minute"), m("minuto"), m("minuto")),
     row("h", "", m("hour"), f("hora"), f("hora")),
     row("t", "", m("tonne"), f("tonelada"), f("tonelada")),
-    row("ha", "", m("hectare"), m("hectare"), f("hectárea")),
+    Row {
+        word_of: Some(Language::Spanish),
+        ..row("ha", "", m("hectare"), m("hectare"), f("hectárea"))
+    },
     row("dB", "", m("decibel"), m("decibel"), m("decibelio")),
     row("°", "", m("degree"), ("grau", "graus", Masculine), m("grado")),
     row(
@@ -204,6 +223,12 @@ const JOINED: [(&str, [&str; 3]); 14] = [
     ("MΩ", ["megohm", "megaohm", "megaohmio"]),
     ("ml", ["millilitre", "mililitro", "mililitro"]),
 ];
+
+/// True for a sign that is also said as it is written: a letter ("flat 5 L"), or a word of the language ("En 2020 ha llovido").
+pub(crate) fn is_also_itself(symbol: &str, language: Language) -> bool {
+    let is_letter = symbol.len() == 1 && symbol.starts_with(|c: char| c.is_ascii_alphabetic());
+    is_letter || UNITS.iter().any(|row| row.symbol == symbol && row.word_of == Some(language))
+}
 
 /// A unit that is also a letter, or the short form of a scale: `5 A`, `16 K`. In Spanish, "ha" is also a verb: "2020 ha".
 pub(crate) fn is_letter_or_word(symbol: &str, language: Language) -> bool {

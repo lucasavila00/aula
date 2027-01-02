@@ -89,9 +89,9 @@ refusals! {
     DOWN: "the second number of a range must be larger than the first one: this can be a score or a vote",
         [r#"write the words, for example "four to nil""#, r#"write the words, for example "quatro a zero""#, r#"write the words, for example "cuatro a cero""#];
     TOUCHING: "letters that touch a number have more than one meaning: a unit, a name or a short word",
-        [r#"write the words, for example "five metres", "five million" or "five minutes""#,
-         r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#,
-         r#"write a space before a unit ("5 m"), "3×" for times, or the words, for example "cinco minutos""#];
+        [r#"write the words, for example "five metres", "five million", "five minutes" or "item five g""#,
+         r#"write the words, for example "cinco metros", "nove horas" or "item cinco g", or "3×" for times"#,
+         r#"write the words, for example "cinco metros", "nueve horas" or "punto cinco g", or "3×" for times"#];
     CODE: "the number of a name or a code is read as one number or digit by digit",
         [r#"write the words, for example "seven four seven" or "F sixteen""#,
          r#"write the words, for example "sete quatro sete" or "F dezesseis""#,
@@ -136,7 +136,7 @@ refusals! {
          r#"write a price as words, for example "50 centavos", and a formula as the words that the voice says, and draw the formula with m.MathTex"#];
     TWICE: "the money is written twice, as a sign and as a word",
         [r#"write "5 million dollars""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
-    TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 h""#, r#"write "14h30" or "14,5 h""#];
+    TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 horas""#, r#"write "14h30" or "14,5 horas""#];
     SIDE: "numbers side by side are a telephone number, a list or one number",
         [r#"write each digit as a word, or a comma between two numbers"#, r#"write each digit as a word, or a comma between two numbers"#,
          r#"write each digit as a word, or a comma between two numbers"#];
@@ -160,8 +160,10 @@ refusals! {
         [r#"write the four digits, for example "May 5, 2009""#, r#"write the four digits, for example "Lei nº 57/2009""#, r#"write the four digits, for example "Ley 57/2009""#];
     HALF_NOUN: "the noun goes between the number and the fraction",
         [r#"write the words"#, r#"write the words, for example "uma xícara e meia""#, r#"write the words, for example "una taza y media""#];
-    HALF_UNIT: "a fraction before the sign of a unit is said in more than one way",
-        [r#"write the words, for example "half a kilometre", or "0.5 kilometres""#, r#"write the words, for example "meio quilômetro", or "0,5 km""#, r#"write the words, for example "medio kilómetro", or "0,5 km""#];
+    HALF_UNIT: "a fraction before the sign of a unit or a scale is said in more than one way",
+        [r#"write the words, for example "half a kilometre" or "half a million", or "0.5 kilometres""#,
+         r#"write the words, for example "meio quilômetro" or "meio milhão", or "0,5 km""#,
+         r#"write the words, for example "medio kilómetro" or "medio millón", or "0,5 km""#];
     FORMULA: "it is a formula, or it has a sign of one, and aula does not read it",
         [r#"write the words, for example "x squared" or "Control S", and draw a formula with m.MathTex"#,
          r#"write the words, for example "x ao quadrado" or "Control S", and draw a formula with m.MathTex"#,

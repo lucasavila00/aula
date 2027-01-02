@@ -178,7 +178,8 @@ These forms are not read:
 | `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
-| `5 m` in English | Metres or million | the words |
+| `5 m`, `3 h`, `5 V`, `5 k`: a sign of one letter after a number | The unit, a scale ("thousand", "million"), or the letter itself, as in "flat 5 L" | the words |
+| `2020 ha` in Spanish | "hectáreas", or the verb "ha" | the words |
 | `16 GB`, `$5`, `$5 million` in English | "gigabyte" or "gigabytes" | `16 gigabytes`, `a 16 gigabyte stick`, `5 dollars` |
 | `the kg` | "kilogram" or "kilograms" | the word |
 | `24/7` | A fraction, a date or a choice | the words |

@@ -161,7 +161,8 @@ fn expand(pattern: &str, facts: &Facts) -> String {
     } else {
         with_capitals(facts.months.to_vec())
     };
-    let long = facts.scales.iter().map(|(word, _)| *word).filter(|word| word.len() > 2);
+    // The words, and not the signs: "milhões", and not `mi`.
+    let long = facts.scales.iter().filter(|(word, said)| word == said).map(|(word, _)| *word);
     let short: Vec<String> = facts
         .short_months
         .split(' ')
@@ -515,21 +516,70 @@ fn digits(found: &Found<'_>) -> Readings {
 
 fn scaled(found: &Found<'_>) -> Readings {
     let (facts, number, scale) = (found.facts, found.number("n")?, found.part("scale"));
-    if scale != "mil" {
-        return reading(format!("{} {scale}", number.words(facts, Masculine)));
-    }
-    if number.whole == 1 && number.decimals.is_none() {
+    if scale == "mil" && number.whole == 1 && number.decimals.is_none() {
         return unclear::ONE_THOUSAND.refuse();
     }
-    // "veintiún mil", also before a feminine noun.
-    let words = |gender| {
-        let gender = if gender == Itself { Masculine } else { gender };
-        format!("{} mil", number.words(facts, gender))
-    };
-    if number.whole < 100 && facts.language == Spanish {
-        return reading(words(Masculine));
+    Ok(of_scale(scale, &number, facts, |gender| number.words(facts, gender)))
+}
+
+/// The readings of `number` and the word `scale`. `say` gives the words of the number for a gender.
+fn of_scale(
+    scale: &str,
+    number: &Number,
+    facts: &Facts,
+    say: impl Fn(Gender) -> String,
+) -> Vec<Reading> {
+    if scale != "mil" {
+        return vec![Ok(format!("{} {scale}", say(Masculine)))];
     }
-    Ok(genders(&number, words))
+    // "veintiún mil", also before a feminine noun.
+    let words = |gender| format!("{} mil", say(if gender == Itself { Masculine } else { gender }));
+    if number.whole < 100 && facts.language == Spanish {
+        return vec![Ok(words(Masculine))];
+    }
+    genders(number, words)
+}
+
+/// The words of the scale `sign` after `number`: `mi` is "milhão" after 1, and "milhão" or "milhões" after 1,5. A word of the
+/// author stays itself. Empty when `sign` is no scale.
+fn scale_words(sign: &str, number: &Number, facts: &Facts) -> Vec<String> {
+    let Some(many) = find(facts.scales, sign) else { return vec![] };
+    let one = (number.is_one(facts.language) && many != sign).then(|| {
+        let stem = many.strip_suffix("ões").map(|stem| format!("{stem}ão"));
+        stem.or_else(|| many.strip_suffix("ones").map(|stem| format!("{stem}ón")))
+    });
+    match one.flatten() {
+        Some(one) if number.decimals.is_some() => vec![one, many.to_string()],
+        Some(one) => vec![one],
+        None => vec![many.to_string()],
+    }
+}
+
+/// The readings of the sign `symbol` after a number as a scale: `5 k`. `say` gives the words of the number for a gender.
+/// `is_range`: `number` is the end of a range.
+fn scaled_by_sign(
+    symbol: &str,
+    number: &Number,
+    is_range: bool,
+    facts: &Facts,
+    say: impl Fn(Gender) -> String,
+) -> Vec<Reading> {
+    let is_one = number.whole == 1 && number.decimals.is_none() && !is_range;
+    let mut all = vec![];
+    for scale in scale_words(symbol, number, facts) {
+        if scale == "mil" && is_one {
+            // "mil", and no "um mil".
+            all.push(Ok(say(Masculine).trim_end_matches(char::is_alphabetic).to_string() + "mil"));
+        } else {
+            all.extend(of_scale(&scale, number, facts, &say));
+        }
+    }
+    all
+}
+
+/// True when `symbol` is the sign of a scale, such as `k`, and not its word.
+fn is_scale_sign(symbol: &str, facts: &Facts) -> bool {
+    find(facts.scales, symbol).is_some_and(|word| word != symbol)
 }
 
 fn signed(found: &Found<'_>) -> Readings {
@@ -616,9 +666,8 @@ fn mixed(found: &Found<'_>) -> Result<String, No> {
 /// `2½ km`. In Portuguese and Spanish, and with no number, people say it in more than one way.
 fn mixed_quantity(found: &Found<'_>) -> Readings {
     let (facts, symbol) = (found.facts, found.part("unit"));
-    quantity_unit(symbol, true, facts).ok_or(OtherForm)?;
-    // `½ in` and `½ a` have a word after them.
-    if matches!(symbol, "in" | "a") {
+    let is_unit = quantity_unit(symbol, true, facts).is_some();
+    if !is_unit && !is_scale_sign(symbol, facts) {
         return Err(OtherForm);
     }
     if facts.language != English || found.part("n").is_empty() {
@@ -627,8 +676,17 @@ fn mixed_quantity(found: &Found<'_>) -> Readings {
     if units::is_letter_or_word(symbol, English) {
         return unclear::UNIT_LETTER.refuse();
     }
-    let number = facts.sign_before(found.part("sign")) + &mixed(found)?;
-    one_or_many(|one| Some(format!("{number} {}", quantity_unit(symbol, one, facts)?.0)))
+    let words = facts.sign_before(found.part("sign")) + &mixed(found)?;
+    let mut all = if is_unit {
+        one_or_many(|one| Some(format!("{words} {}", quantity_unit(symbol, one, facts)?.0)))?
+    } else {
+        vec![]
+    };
+    all.extend(scaled_by_sign(symbol, &found.number("n")?, false, facts, |_| words.clone()));
+    if units::is_also_itself(symbol, facts.language) {
+        all.push(Ok(format!("{words} {symbol}")));
+    }
+    Ok(all)
 }
 
 /// The readings of an English measure: "a sixteen gigabyte stick" and "sixteen gigabytes". `say` gives the words with the
@@ -760,7 +818,10 @@ fn quantity_unit(symbol: &str, one: bool, facts: &Facts) -> Option<(String, Gend
 fn quantity(found: &Found<'_>) -> Readings {
     let facts = found.facts;
     let (symbol, spaced) = (found.part("unit"), !found.part("space").is_empty());
-    quantity_unit(symbol, true, facts).ok_or(OtherForm)?;
+    let is_unit = quantity_unit(symbol, true, facts).is_some();
+    if !is_unit && !is_scale_sign(symbol, facts) {
+        return Err(OtherForm);
+    }
     let first = found.part("first");
     if !first.is_empty() && first != symbol {
         return Err(OtherForm);
@@ -797,12 +858,27 @@ fn quantity(found: &Found<'_>) -> Readings {
             reading(say(one).ok_or(OtherForm)?)
         }
     };
-    let mut all = readings(&|one| {
-        let (unit, gender) = quantity_unit(symbol, one, facts)?;
-        Some(format!("{}{of} {unit}", words(gender)))
-    })?;
-    if symbol == "m" && facts.language == English {
-        all.push(Ok(words(Itself) + " million"));
+    let mut all = if is_unit {
+        readings(&|one| {
+            let (unit, gender) = quantity_unit(symbol, one, facts)?;
+            Some(format!("{}{of} {unit}", words(gender)))
+        })?
+    } else {
+        vec![]
+    };
+    all.extend(scaled_by_sign(symbol, number, second.is_some(), facts, words));
+    // "I live in flat 5 L."
+    let itself = |say: &dyn Fn(&Number) -> String| {
+        let to = second.as_ref().map(|second| format!(" {} {}", facts.to, say(second)));
+        let sign = facts.sign_before(found.part("sign"));
+        format!("{sign}{}{} {symbol}", say(&first), to.unwrap_or_default())
+    };
+    if units::is_also_itself(symbol, facts.language) {
+        all.extend(if facts.language == English {
+            pairs_or_quantity(itself)
+        } else {
+            vec![Ok(itself(&|number| number.words(facts, Itself)))]
+        });
     }
     if symbol == "bps" {
         let [point, points] = facts.basis_points;
@@ -847,14 +923,8 @@ fn money(found: &Found<'_>) -> Readings {
         }
         None => first.words(facts, gender),
     };
-    let scale = find(facts.scales, found.part("scale"));
+    let scales = scale_words(found.part("scale"), number, facts);
     // `singular` is the currency before a noun: "a five dollar bill".
-    // `R$ 1 mi` is "um milhão". `R$ 1,5 mi` is "milhão" or "milhões". A word of the author stays itself.
-    let one_scale =
-        scale.filter(|scale| single && *scale != found.part("scale")).and_then(|many| {
-            let stem = many.strip_suffix("ões").map(|stem| format!("{stem}ão"));
-            stem.or_else(|| many.strip_suffix("ones").map(|stem| format!("{stem}ón")))
-        });
     let say = |singular: bool, scale: Option<&str>| match (scale, &number.decimals) {
         (Some(scale), _) => {
             let of = if facts.language == English || scale == "mil" { "" } else { " de" };
@@ -898,15 +968,12 @@ fn money(found: &Found<'_>) -> Readings {
     let say =
         |singular, scale| facts.sign_before(found.part("sign")) + &say(singular, scale) + &per;
     if facts.language == English {
-        return one_or_many(|singular| Some(say(singular, scale)));
+        return one_or_many(|singular| Some(say(singular, scales.first().map(String::as_str))));
     }
-    match &one_scale {
-        Some(one) if number.decimals.is_some() => {
-            either([&say(false, Some(one)), &say(false, scale)])
-        }
-        Some(one) => reading(say(false, Some(one))),
-        None => reading(say(false, scale)),
+    if scales.is_empty() {
+        return reading(say(false, None));
     }
+    Ok(scales.iter().map(|scale| Ok(say(false, Some(scale)))).collect())
 }
 
 fn cents(found: &Found<'_>) -> Readings {

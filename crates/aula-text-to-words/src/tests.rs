@@ -632,7 +632,16 @@ fn a_measure_is_singular_or_plural() {
         ("It costs $3.50.", "three dollar fifty | three dollars and fifty cents"),
         ("The $5 million deal.", "five million dollar | five million dollars"),
         ("Write the kg.", "kilogram | kilograms"),
-        ("It is 5 m.", "five metre | five metres | five million"),
+        ("It is 5 m.", "five metre | five metres | five million | five m"),
+        (
+            "It is 2½ m.",
+            "two and a half metre | two and a half metres | two and a half million | two and a half m",
+        ),
+        ("It has 5–10 k.", "five to ten thousand | five to ten k"),
+        (
+            "Go to room 1945 d.",
+            "one thousand nine hundred and forty five day | one thousand nine hundred and forty five days | nineteen forty five d | one thousand nine hundred and forty five d",
+        ),
         (
             "It rose 25 bps.",
             "twenty five bit per second | twenty five bits per second | twenty five basis point | twenty five basis points",
@@ -642,6 +651,7 @@ fn a_measure_is_singular_or_plural() {
     }
     for (text, words) in [
         ("It is 1 km away.", "It is one kilometre away."),
+        ("It costs 5 bn.", "It costs five billion."),
         ("It is 20% salt.", "It is twenty percent salt."),
         ("It has 16 gigabytes.", "It has sixteen gigabytes."),
     ] {
@@ -653,6 +663,35 @@ fn a_measure_is_singular_or_plural() {
             "quilômetro | quilômetros",
             "{text}"
         );
+    }
+}
+
+/// A sign of one letter after a number is also that letter, in each language: "a turma 5 V". It has the reading of each table
+/// that has the sign.
+#[test]
+fn a_sign_of_one_letter_is_also_the_letter() {
+    for (text, language, doubt) in [
+        (
+            "I live in flat 1 L.",
+            English,
+            "one litre | one fifty | one the fiftieth | one ell | one l",
+        ),
+        ("It is 1 m.", English, "one metre | one million | one m"),
+        ("It has 5 k.", English, "five thousand | five k"),
+        ("Veja o item 5 g do texto.", Portuguese, "cinco gramas | cinco g"),
+        ("Tem 200 k.", Portuguese, "duzentos mil | duzentas mil | duzentos k"),
+        ("Tem ~1 k.", Portuguese, "cerca de mil | cerca de um k"),
+        ("Dura 3 h.", Spanish, "tres horas | tres h"),
+    ] {
+        assert_eq!(told(&read(text, language).unwrap_err()[0]), doubt, "{text}");
+    }
+    for (text, words) in [
+        ("Tem 5 mi.", "Tem cinco milhões."),
+        ("Tem 1 mi.", "Tem um milhão."),
+        ("Tem 5 tri.", "Tem cinco trilhões."),
+        ("Mede 5 kΩ e 5 Ω.", "Mede cinco quiloohms e cinco ohms."),
+    ] {
+        assert_eq!(says(text, Portuguese), words);
     }
 }
 
@@ -1100,5 +1139,7 @@ fn a_roman_number_is_the_choice_of_the_author() {
     }
     // No row reads it.
     assert!(read("The V8-V is here.", English).is_err());
-    assert_eq!(says("Tem 5 V.", Portuguese), "Tem cinco volts.");
+    let unclear = read("A turma 5 V venceu.", Portuguese).unwrap_err();
+    let readings = "cinco volts | cinco cinco | cinco quinto | cinco quinta | cinco vê | cinco v";
+    assert_eq!(told(&unclear[0]), readings);
 }
