@@ -1,13 +1,12 @@
 //! The check of one video: what it asks of the passes of the chapters, and what it makes of their results.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::{Script, VideoText};
-use aula_script::narration::CueKind;
 use aula_timing::ChapterText;
-use serde_json::Value;
 
 use crate::model::video_check;
 use crate::run::has_error;
@@ -64,6 +63,8 @@ pub struct ChaptersToCheck {
 pub struct CheckedChapters {
     /// Each checked chapter, in the order of the chapters.
     pub chapters: Vec<CheckedPasses>,
+    /// The written text of the video. A chapter that did not load or is not checked has none.
+    pub text: Arc<VideoText>,
     /// The narration script of the video. A chapter that did not load or is not checked has only an empty heading.
     pub script: Script,
     /// Whether the chapters have their times: with an error, they have none.
@@ -76,7 +77,7 @@ pub struct CheckedPasses {
     /// The index of the chapter.
     pub chapter: u32,
     /// Its text, or none for a chapter that did not load.
-    pub text: Option<Value>,
+    pub text: Option<ChapterText>,
     /// The findings of the passes that ran. Those of its timed run come with its drawing.
     pub findings: ChapterFindings,
 }
@@ -119,19 +120,16 @@ impl VideoToCheck {
     ///
     /// # Errors
     ///
-    /// The line of a target is in no paragraph, or the text of a chapter is not one.
+    /// The line of a target is in no paragraph.
     pub fn model(
         self,
         checked: CheckedChapters,
         thumbnail: Vec<Diagnostic>,
         mut drawn: HashMap<u32, Drawing>,
     ) -> Result<Made, Diagnostic> {
-        let CheckedChapters { chapters: passes, script, .. } = checked;
+        let CheckedChapters { chapters: passes, text: written, script, .. } = checked;
         let mut findings = HashMap::new();
         for CheckedPasses { chapter, text, findings: own } in passes {
-            let text = text.map(serde_json::from_value).transpose();
-            let text =
-                text.map_err(|error| Diagnostic::error(format!("the text of a chapter: {error}")))?;
             findings.insert(chapter, (own, text));
         }
         let Self { local_id, language, loaded, plan, .. } = self;
@@ -169,7 +167,7 @@ impl VideoToCheck {
             .map(|one| {
                 let Some(drawn) = &one.timeline else { return (vec![], f64::INFINITY) };
                 let first = drawn.moves.first();
-                let first = first.map_or(f64::INFINITY, |&frame| frame as f64 / drawn.clock.fps);
+                let first = first.map_or(f64::INFINITY, |&frame| drawn.clock.frame_seconds(frame));
                 (drawn.clips.clone(), first)
             })
             .collect();
@@ -196,11 +194,9 @@ impl VideoToCheck {
             let Some(scene) = own else { return Ok((model, None)) };
             shown.push(DrawnChapter { script: cues(index), clips, first_move, scene });
         }
-        let mut all = script.cues.iter().flatten();
-        let first = all.find(|cue| matches!(cue.kind, CueKind::Paragraph));
         let snapshot = CheckedSnapshot {
             checked: model.clone(),
-            description: first.map(|cue| cue.text.clone()),
+            description: written.first_paragraph(),
             language,
             look: loaded.look,
             chapters: shown,

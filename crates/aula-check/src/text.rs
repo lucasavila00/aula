@@ -1,9 +1,9 @@
 //! The view of `aula timeline`.
 
-use crate::numbers::duration_text;
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{Printer, ReportEntry, Under};
 use aula_diagnostic::{Diagnostic, Location};
+use aula_timing::duration_text;
 use aula_timing::pace::{Pace, PaceStretch};
 
 use crate::types::{ChapterCheck, CheckedCard, CheckedItem, CheckedVideo, VideoLength};
@@ -70,7 +70,8 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = loaded(c);
     if loaded {
-        let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
+        let start =
+            c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s, 1)));
         let length = c.seconds.map_or(String::new(), |s| format!(" ({s:.1} s{start})"));
         if !title_only(c) {
             lines.push(format!("Metaphor: {}", c.metaphor));
@@ -97,7 +98,7 @@ fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
 
 /// A place of a pace: `  file:line`, or nothing.
 fn place_text(place: Option<&Location>) -> String {
-    place.map_or(String::new(), |p| format!("  {}:{}", p.file, p.line))
+    place.map_or(String::new(), |p| format!("  {p}"))
 }
 
 fn stretch_text(stretch: Option<&PaceStretch>) -> String {
@@ -110,7 +111,7 @@ fn stretch_text(stretch: Option<&PaceStretch>) -> String {
 fn length_text(length: &VideoLength) -> String {
     let digits = if length.seconds < 60.0 { 1 } else { 0 };
     let intro = length.intro;
-    format!("Length: {} (intro {intro:.digits$} s)\n", duration_text(length.seconds))
+    format!("Length: {} (intro {intro:.digits$} s)\n", duration_text(length.seconds, 1))
 }
 
 /// The pace report of a chapter or of the video.
@@ -127,7 +128,7 @@ fn pace_text(pace: Option<&Pace>) -> String {
             "Pace: {:.0} words a minute ({} words in {} of narration)",
             p.words_a_minute,
             p.words,
-            duration_text(p.seconds)
+            duration_text(p.seconds, 1)
         ),
         format!("  Longest paragraph: {longest}"),
         format!("  Silence: {:.0}% ({:.1} s)", p.silence_share * 100.0, p.silence),

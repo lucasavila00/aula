@@ -22,7 +22,7 @@
 
 use std::ops::Range;
 
-use aula_text_to_words::{Language, without_closing};
+use aula_text_to_words::{Language, lower_first, without_closing};
 
 use crate::neural::{Given, NeuralG2p, SentenceTooLarge, TextReading, clean};
 
@@ -154,12 +154,6 @@ fn same(one: &str, other: &str) -> bool {
     sounds(one) == sounds(other)
 }
 
-/// `word` with a small first letter.
-fn small(word: &str) -> String {
-    let mut letters = word.chars();
-    letters.next().map(|c| c.to_lowercase().chain(letters).collect()).unwrap_or_default()
-}
-
 /// The end of the word at the start of `text`: letters, with an apostrophe or a hyphen between two of them.
 fn word_end(text: &str) -> usize {
     let outside = |(at, c): (usize, char)| {
@@ -222,7 +216,7 @@ impl NeuralG2p {
         given: &[Given],
         place: &Range<usize>,
     ) -> Result<Option<String>, SentenceTooLarge> {
-        let (text, given) = replaced(text, given, place, &small(&text[place.clone()]));
+        let (text, given) = replaced(text, given, place, &lower_first(&text[place.clone()]));
         let end = place.start + word_end(&text[place.start..]);
         Ok(phonemes(&self.read(&text, &given)?, &text, &(place.start..end)))
     }
@@ -255,7 +249,7 @@ impl NeuralG2p {
         };
         let word = &text[place.clone()];
         let Some(name) = after(word)?.filter(|name| !same(said, name)) else { return Ok(None) };
-        let other = after(&small(word))?;
+        let other = after(&lower_first(word))?;
         Ok(other.is_some_and(|other| !same(&other, &name)).then_some(name))
     }
 }

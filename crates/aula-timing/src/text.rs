@@ -4,10 +4,10 @@
 //! script and of the storyboard, and every entry knows its `chapter.js` line.
 
 use aula_diagnostic::Location;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 /// One `say` line: the next words of the narration.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Say {
     /// Where it is.
     pub place: Location,
@@ -99,7 +99,7 @@ pub(crate) fn word_spans(text: &str) -> Vec<(usize, &str)> {
 }
 
 /// One move: an open move (no animation yet) or a `show` (animated below it).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Move {
     /// Where it is.
     pub place: Location,
@@ -125,7 +125,7 @@ pub enum EmbedKind {
 }
 
 /// One `embed`: a prepared clip that plays between two `say` items, while the narration is silent.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Embed {
     /// Where it is.
     pub place: Location,
@@ -143,24 +143,38 @@ pub struct Embed {
     pub say: usize,
 }
 
-/// The notes of a paragraph, from the JSON of JavaScript: `{ "key": …, "values": … }` for each one.
-fn notes<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<(String, Vec<String>)>, D::Error> {
-    #[derive(Deserialize)]
-    struct Note {
-        key: String,
-        values: Vec<String>,
+/// The notes of a paragraph as the JSON of JavaScript: `{ "key": …, "values": … }` for each one.
+mod notes {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Note<K, V> {
+        key: K,
+        values: V,
     }
-    let notes = Vec::<Note>::deserialize(from)?;
-    Ok(notes.into_iter().map(|Note { key, values }| (key, values)).collect())
+
+    pub(super) fn serialize<S: Serializer>(
+        notes: &[(String, Vec<String>)],
+        to: S,
+    ) -> Result<S::Ok, S::Error> {
+        to.collect_seq(notes.iter().map(|(key, values)| Note { key, values }))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        from: D,
+    ) -> Result<Vec<(String, Vec<String>)>, D::Error> {
+        let notes = Vec::<Note<String, Vec<String>>>::deserialize(from)?;
+        Ok(notes.into_iter().map(|Note { key, values }| (key, values)).collect())
+    }
 }
 
 /// One paragraph: one narration cue.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Location>,
     /// The notes of its `paragraph` item: each key with its values, in order.
-    #[serde(deserialize_with = "notes")]
+    #[serde(with = "notes")]
     pub notes: Vec<(String, Vec<String>)>,
     /// The seconds of silence after it (`paragraphPauseSeconds` of its `paragraph` item). None:
     /// the pause between paragraphs of the theme.
@@ -194,7 +208,7 @@ impl ParagraphText {
 }
 
 /// The text of one chapter.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterText {
     /// Where its `chapter` call is.

@@ -14,7 +14,7 @@ use aula_contract::{
 use aula_diagnostic::{Diagnostic, plural, report};
 use serde::Serialize;
 
-use super::building::{first_paragraph, site_out};
+use super::building::site_out;
 use super::running::NotSaved;
 use super::saving::{Folder, SavedVideo};
 use super::{Checking, ProjectChecked, Written, say};
@@ -90,7 +90,7 @@ impl Out {
             id: listed.local_id.clone(),
             link_id: link_id.ok_or_else(|| wrong("link id"))?,
             title: loaded.title.clone(),
-            description: first_paragraph(read),
+            description: read.first_paragraph(),
             seconds,
             narrator,
             voices: listed.voices().to_vec(),

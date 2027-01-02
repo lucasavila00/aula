@@ -1,4 +1,4 @@
-//! The marks of a sentence.
+//! The marks of a sentence, and the capital letter at its start.
 
 /// The marks that can come before a word.
 pub const OPENING: &str = "(\"“‘'«¿¡";
@@ -26,6 +26,12 @@ pub fn is_end_mark(c: char) -> bool {
 /// marks after it allowed (`It ends."`).
 pub fn ends_sentence(text: &str) -> bool {
     without_closing(text.trim_end()).ends_with(|c| FINAL.contains(c))
+}
+
+/// `word` with a small first letter: the word inside a sentence of a word that starts one.
+pub fn lower_first(word: &str) -> String {
+    let mut letters = word.chars();
+    letters.next().map(|c| c.to_lowercase().chain(letters).collect()).unwrap_or_default()
 }
 
 /// `word` with one character for each letter and its accent, and with no character that has no width.

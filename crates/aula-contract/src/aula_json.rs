@@ -75,11 +75,16 @@ pub struct DeclaredVideo {
 }
 
 impl AulaJson {
+    /// Each playlist with its path in the file (`playlists/0`), in order.
+    pub fn playlists(&self) -> impl Iterator<Item = (&DeclaredPlaylist, String)> {
+        let one = |(at, playlist)| (playlist, format!("playlists/{at}"));
+        self.playlists.iter().enumerate().map(one)
+    }
+
     /// Each video with its playlist and its path in the file (`playlists/0/videos/1`), in order.
     pub fn videos(&self) -> impl Iterator<Item = (&DeclaredPlaylist, &DeclaredVideo, String)> {
-        self.playlists.iter().enumerate().flat_map(|(of, playlist)| {
-            let video = move |(at, video)| (playlist, video, format!("playlists/{of}/videos/{at}"));
-            playlist.videos.iter().enumerate().map(video)
+        self.playlists().flat_map(|(playlist, path)| {
+            playlist.videos_at(path).map(move |(video, path)| (playlist, video, path))
         })
     }
 
@@ -90,6 +95,14 @@ impl AulaJson {
             .iter()
             .flat_map(|playlist| &playlist.videos)
             .find(|video| video.local_id == local_id)
+    }
+}
+
+impl DeclaredPlaylist {
+    /// Each video with its path in the file (`playlists/0/videos/1`), in order. `path` is that of the playlist.
+    pub fn videos_at(&self, path: String) -> impl Iterator<Item = (&DeclaredVideo, String)> {
+        let one = move |(at, video)| (video, format!("{path}/videos/{at}"));
+        self.videos.iter().enumerate().map(one)
     }
 }
 
@@ -174,8 +187,7 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
             ids.insert(id.to_owned(), path);
         }
     };
-    for (at, playlist) in json.playlists.iter().enumerate() {
-        let path = format!("playlists/{at}");
+    for (playlist, path) in json.playlists() {
         id(format!("{path}/id"), &playlist.id, &mut problems);
         titles.push((format!("{path}/title"), &playlist.title));
         lists.push((format!("{path}/videos"), playlist.videos.is_empty()));

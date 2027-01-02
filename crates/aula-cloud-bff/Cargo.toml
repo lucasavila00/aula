@@ -16,6 +16,7 @@ aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
+aula-timing.workspace = true
 aula-voices.workspace = true
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }

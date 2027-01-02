@@ -68,11 +68,13 @@ pub fn hash_scene(hash: &mut Sha256, scene: &[u8], what: Hashed, from: Option<f6
     of.used();
 }
 
-fn hash_u32(hash: &mut Sha256, n: u32) {
+/// Adds `n` to `hash`.
+pub fn hash_u32(hash: &mut Sha256, n: u32) {
     hash.update(n.to_le_bytes());
 }
 
-fn hash_f64(hash: &mut Sha256, x: f64) {
+/// Adds the bits of `x` to `hash`.
+pub fn hash_f64(hash: &mut Sha256, x: f64) {
     hash.update(x.to_bits().to_le_bytes());
 }
 
