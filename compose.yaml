@@ -62,7 +62,7 @@ services:
 
   # `pnpm version-packages` writes the version of the two images.
   aula-cloud-bff:
-    image: ${AULA_CLOUD_BFF_IMAGE:-ghcr.io/lucasavila00/aula-cloud-bff:0.63.0}
+    image: ${AULA_CLOUD_BFF_IMAGE:-ghcr.io/lucasavila00/aula-cloud-bff:0.64.0}
     network_mode: service:keycloak
     depends_on: &services
       keycloak: { condition: service_healthy }
@@ -78,7 +78,7 @@ services:
     stop_grace_period: 30s
 
   aula-cloud-git-build:
-    image: ${AULA_CLOUD_GIT_BUILD_IMAGE:-ghcr.io/lucasavila00/aula-cloud-git-build:0.63.0}
+    image: ${AULA_CLOUD_GIT_BUILD_IMAGE:-ghcr.io/lucasavila00/aula-cloud-git-build:0.64.0}
     network_mode: service:keycloak
     depends_on: *services
     environment:

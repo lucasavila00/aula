@@ -1,5 +1,122 @@
 # @beff/aula-cli
 
+## 0.64.0
+
+### Minor Changes
+
+- 8d893fa: Each of these mistakes in a video is now an error that says what to write.
+
+  | What the author writes                                                                                                  | Before                             | Now                                                                   |
+  | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+  | `m.Image` with an animated PNG                                                                                          | The video showed the first picture | The error `asset-file`, as for an animated WebP                       |
+  | `null` in an optional field of `aula.json`                                                                              | The same as no field               | The error `bad-aula-json`: write a value, or delete the field         |
+  | `import { x } from "./x"`, with a file `x.ts`                                                                           | The file loaded                    | The error `import-missing`, which says to write `"./x.ts"`            |
+  | A table with a wrong letter in `rowAlignments` or `colAlignments`, or with too few letters, `rowHeights` or `colWidths` | The cells used the default         | An error, as for `arrangeInGrid`. It names the letters                |
+  | `transformMismatches` when only one object has parts with no match                                                      | The parts faded                    | They shrink to the centre of the picture or grow from it, as in Manim |
+  | `fadeTransformMismatches` when only one object has parts with no match                                                  | The parts faded                    | An error, as in Manim: delete the option                              |
+
+  These errors did not say what to write, and now they do: a letter of `arrangeInGrid`, a path of `aula.json` that is a folder, a colour name that `m.ManimColor` does not know, a layout of `m.Graph`, and a value of `--fps` or `--resolution`.
+
+- aba4f6f: A word in capital letters that is a correct Roman number is the error `say-unclear`, with a line for each reading that aula knows: the number, the ordinal, a year from 1000 in English, the letters, and the word as it is. Two Roman numbers of one form (`V&VI`) are of the same kind. The English `I` is this error only directly after a word with a capital letter, with no pause between them.
+
+  Each `say-unclear` with readings now also says how to give another reading.
+
+  | The author writes                                       | Before                          | Now                          |
+  | ------------------------------------------------------- | ------------------------------- | ---------------------------- |
+  | `King George V ruled.`, `Malcolm X spoke.`, `vitamin C` | The voice said the letter       | The error, with its readings |
+  | `século XIX`, `Chapter IV`, `World War II`              | The voice said the number       | The error, with its readings |
+  | `World War I`, `Then I left.`                           | An error for the first one only | The error, with its readings |
+
+- 187e9ca: Each of these things has one rule in aula, and it is the rule of Manim where Manim has one.
+
+  | What                                                                                                                         | Before                                                                                                                                                 | Now                                                                                                                                                                                                    |
+  | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | The hint of the rule `layout-contrast`, when a theme sets `minContrast: 7`                                                   | `use a colour with a contrast of 4.5:1 or more`                                                                                                        | `7:1 or more`                                                                                                                                                                                          |
+  | The end of `m.Line` and `m.Arrow` at an object                                                                               | It could be outside the outline of the object                                                                                                          | It is at `getBoundaryPoint` of the object, as in Manim                                                                                                                                                 |
+  | A vertex of `m.Graph` with a label                                                                                           | A dot that is smaller than `m.LabeledDot`                                                                                                              | An `m.LabeledDot`, as in Manim                                                                                                                                                                         |
+  | `m.isClosed` of a list of points with a gap between 1e-8 and 1e-6                                                            | Open                                                                                                                                                   | Closed, as for a mobject in Manim                                                                                                                                                                      |
+  | `isClosed` of a mobject with its own `toleranceForPointEquality`                                                             | It used 1e-6                                                                                                                                           | It uses the tolerance of the mobject, as `closePath` and Manim do                                                                                                                                      |
+  | `getSubpaths`, `getVertexGroups`, `setPoints`, `alignPoints` and the boolean shapes, for two points that are almost the same | Different tolerances                                                                                                                                   | One test of two equal points, `considerPointsEquals` of Manim                                                                                                                                          |
+  | `getAnchors`, `getPointsDefiningBoundary` and `getBoundaryPoint` of an object with one point                                 | No point, or `[0, 0]`                                                                                                                                  | That point, as in Manim                                                                                                                                                                                |
+  | A third number in a point, for example `[1, 2, 3]`                                                                           | aula ignored it                                                                                                                                        | In an argument that goes to the engine, the error `bad-argument`. In the result of a point function, the error `api-error`. A point is two finite numbers                                              |
+  | A dimension that is not 0 (x) or 1 (y), for example in `stretch`, `getCoord`, `replace` or `m.FadeTransform`                 | The error `mobject-bad-dim` or `bad-argument`, or the value of y                                                                                       | The error `bad-argument`. The code `mobject-bad-dim` does not exist                                                                                                                                    |
+  | The code of an error of `arrangeInGrid`, for example for a wrong letter                                                      | `arrange-in-grid`                                                                                                                                      | `bad-argument`, as for a table                                                                                                                                                                         |
+  | `s.play` with an animation that was already played                                                                           | The error `api-error`                                                                                                                                  | The error `animation-consumed`                                                                                                                                                                         |
+  | `m.ManimBanner().create()`                                                                                                   | Each shape turned about the centre of its box                                                                                                          | It turns about its centre of mass, as in `m.SpiralIn` and in Manim                                                                                                                                     |
+  | `cellAlignment` of a table that has only `rowAlignments` or only `colAlignments`                                             | The letters of `rowAlignments` replaced its y, and its x moved the entries. The letters of `colAlignments` replaced its x, and its y moved the entries | With `rowAlignments`, its x has no effect, and its y is added to the direction of the letter. With `colAlignments`, its y has no effect, and its x is added. This is what `arrangeInGrid` and Manim do |
+
+- 7827797: In Portuguese, the comma is the mark of a decimal, and a point only separates groups of three digits. Each other Portuguese number with a point is the error `say-unclear`, and the message says what to write: `3,14` for the number, `3h14` for a time.
+
+  **Before:** the voice said "três ponto cinco" for `3.5` and "três ponto catorze" for `3.14`.
+
+  **Now:** the two are errors. In English and Spanish, `0.05` is also a time, as `1.05` is, so the author picks.
+
+### Patch Changes
+
+- 0a57aab: A config file of an aula-cloud server that has `canAutoJoin` gets an error that says where this setting is.
+
+  **Before:** the error said only that the field is unknown.
+
+  **Now:** `only the page Settings of the Install Admin Panel has canAutoJoin`, as for each other setting of that page.
+
+- 545c819: The captions, the titles and the paragraph slides have one line break, and the captions use the clock of the picture.
+
+  - With no voice, a caption changes at the same time as the picture. **Before:** each word of a paragraph had the same length in the captions. **Now:** a long word and a comma are longer, as for the moves.
+  - In a small player and on a paragraph slide, the last two lines of a text break at the best place where both fit: after a comma, a semicolon, a colon, a dash or the end of a sentence, then before a verb, then before a small word such as "of". The lines before them are full, as before. **Before:** `The / bright half of the Moon must face the Sun.` **Now:** `The bright half of the Moon / must face the Sun.` The number of lines is the same.
+  - Each sign that can be before a number (`<`, `≤`, `>`, `≥`, `≈`, `~`, `±`, `+`, `−` and the hyphen) can also be before each price and each quantity: `≤$5` has the readings "at most five dollar" and "at most five dollars", and the Spanish `~20 €` is "cerca de veinte euros". **Before:** they were an error with no readings.
+  - In English, `50¢` asks the author, as `$5` does: "fifty cent" (a 50¢ stamp) or "fifty cents". **Before:** the voice always said "fifty cents".
+
+- a176294: An aula-cloud install lets each cache keep each file at `/aula-cdn/<key>`, as aula's CDN does.
+
+  **Before:** a file whose name has no hash got `Cache-Control: private, no-store`, so a browser downloaded it each time. These are the voices, the music and the license texts of older versions of aula.
+
+  **Now:** each file of the CDN gets `Cache-Control: public, max-age=31536000, immutable`.
+
+- 0cfa26f: **Before:** George, the English voice of aula, was even from sentence to sentence but calm, and he often stopped between two words when a vowel meets a vowel, as in "the object" (aula-voice v0.0.25-george).
+
+  **Now:** he is more energetic: his pitch moves more, and he speaks a little higher and about 4% faster. He goes from one word to the next with fewer stops (aula-voice v0.0.27-george). The loudness and the brightness stay even.
+
+- d7a778f: The line `Length:` of `aula timeline` writes the length of the intro in the same form as each other length.
+
+  **Before:** `Length: 4 min 12 s (intro 12 s)`, and `(intro 75 s)` for an intro of more than a minute.
+
+  **Now:** `Length: 4 min 12 s (intro 12.4 s)`, and `(intro 1 min 15 s)`.
+
+- 9c7a881: A `$` in a text of the narration is a part of a price, or the error says what to write. `aula speak --text` has the errors and the warnings of a heading.
+
+  | The author writes                          | Before                                             | Now                                                                                       |
+  | ------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+  | "$.50 for a share, and $.75 for a bond"    | The error `say-latex`, for LaTeX that is not there | `say-unclear` for "$.50" and for "$.75": write a price as words, for example "50 cents"   |
+  | `$P_t$` in a `say`                         | `say-latex`                                        | `say-unclear`: write the words that the voice says, and draw the formula with `m.MathTex` |
+  | `aula speak --text "Lee llegó tarde."`     | Spoken, with no message                            | The same warning `sound-unclear` as `aula check`, and spoken                              |
+  | `aula speak --text` with two unclear parts | The error of the first one, with no sounds         | The error of each one, with the sounds to copy                                            |
+
+- 2c51431: The commands, the tools of an agent and the pages of aula-cloud write a count, a length of time, the size of a file and an amount of memory with the same functions, so each kind of number has one form.
+
+  | Number                              | Before                                                                                | Now                                                                                                                                                        |
+  | ----------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | A length of time                    | `1m 4s`, `64.0 s`, `1 min 4 s` or `1:04`                                              | `45 s`, `1 min 4 s` or `1 h 2 min 3 s`                                                                                                                     |
+  | A count                             | `1000 files`, `100 000 curves`                                                        | `1,000 files`, `100,000 curves`                                                                                                                            |
+  | The size of a file                  | `9.5 MB` or `9.9 MB` for the same file, because 1 MB was 1,000,000 or 1,048,576 bytes | `2 KB`, `1.2 MB` or `84 MB`. 1 MB is 1,000,000 bytes, and the size is rounded up. The limit of a picture (10 MB) and of a clip (50 MB) is a little smaller |
+  | The size of a site or of the player | `312 kB`                                                                              | `320 KB`                                                                                                                                                   |
+  | The size of a scene                 | `1 200 KB`                                                                            | `1.2 MB`                                                                                                                                                   |
+  | An amount of memory                 | `8 GB`, `1.26 GB` or `4096 MB`                                                        | `8.0 GB`, `1.3 GB`                                                                                                                                         |
+  | A zero in a tab of the web app      | `Drafts` in an organization, `Issues 0` in a project                                  | `Drafts 0`, `Issues 0`                                                                                                                                     |
+
+  - A 4K export needs 7.0 GB of memory, and its error says this number. The error said 8 GB.
+  - `count(number)` and `durationText(seconds, digits)` of `@beff/aula` write these two kinds of number in the message of your own rule.
+  - `chapter.scene` of a rule has `limit`, the most that a scene can have. An object of `chapter.scene.lines` has `size`, the text of its `bytes`.
+
+- 15f0d16: - The error screen of a file that does not load in a card of aula-cloud has the HTTP status, as on each other page: `HTTP 403`. Before, it also had the text of the server.
+  - The light of the camera is drawn in one way, with or without a focus. A light with no focus changes by 2 of 255 steps or less.
+  - In `aula build --prebuilt`, `aula build-cloud` and `aula export`, when nobody speaks the card of a chapter, the music of the chapter before it goes down at the first word or clip of that chapter, also when a wait comes before it. Before, the build did not count a wait or a clip, and the player that speaks in the browser did not count a clip.
+- 20e1a13: The step that writes a text as words and the model that reads its sounds use one function for a letter and its mark. The voices of aula use one function for the logarithm of one number.
+
+  | What                                                                        | Before                                                                          | Now                                                                                                  |
+  | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+  | A word that aula does not know, with `š` as two characters (`s` and U+030C) | No warning `sound-unclear`, because the model did not join these two characters | The warning `sound-unclear`                                                                          |
+  | The logarithm of a number in the voices of aula                             | Two functions, with a different last bit for some numbers                       | `libm::logf`. The lengths of five measured sentences are the same, and their samples change a little |
+
 ## 0.63.0
 
 ### Minor Changes
