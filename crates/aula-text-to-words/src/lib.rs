@@ -168,6 +168,7 @@
 //!   quantity. `200` and `1,945` have one reading.
 //! - A number with a point, in English and Spanish: `3.125` is a decimal, or a version whose parts are whole numbers ("three point
 //!   one hundred and twenty five"), and `9.30` is a time too. `3.1` and `0.001` have one reading.
+//! - Three numbers with points that are also a date, with the day or the month first: `19.12.86`. `1.2.3` is only a version.
 //! - `404` in Portuguese and Spanish: a quantity, or digit by digit.
 //! - An English unit or currency: `16 GB` is "sixteen gigabytes", or "sixteen gigabyte" as in "a 16 GB stick". A unit with no number
 //!   is singular or plural too: `the kg`.

@@ -1018,6 +1018,12 @@ fn days_of(month: usize) -> u64 {
     }
 }
 
+/// True when the month `month` has the day `day`.
+fn is_date(day: u64, month: u64) -> bool {
+    let month = usize::try_from(month).unwrap_or(0);
+    (1..=12).contains(&month) && (1..=days_of(month)).contains(&day)
+}
+
 /// The days `d` and `e` of a month, when the month has them.
 fn days(found: &Found<'_>, month: usize) -> Result<String, No> {
     let language = found.facts.language;
@@ -1219,11 +1225,12 @@ fn version(found: &Found<'_>) -> Readings {
     if !marked && (parts.len() < 3 || groups) {
         return Err(OtherForm);
     }
-    if !marked
-        && parts.len() == 3
-        && text.len() - text.rfind('.').unwrap_or(0) == 3
-        && (1..32).contains(&parts[0])
-        && (1..13).contains(&parts[1])
+    // `19.12.86` and `12.19.86`: a day, a month and a year of two digits, when this date exists.
+    let has_year = text.rsplit('.').next().is_some_and(|year| year.len() == 2);
+    if let [one, two, _] = parts[..]
+        && !marked
+        && has_year
+        && (is_date(one, two) || is_date(two, one))
     {
         return unclear::VERSION_DATE.refuse();
     }

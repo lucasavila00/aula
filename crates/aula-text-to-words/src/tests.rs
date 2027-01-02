@@ -721,6 +721,20 @@ fn a_letter_that_touches_a_number_is_an_error() {
     );
 }
 
+/// Three numbers with points are a version, and also a date when this date exists.
+#[test]
+fn a_version_can_be_a_date() {
+    for language in LANGUAGES {
+        for text in ["19.12.86", "12.19.86", "1.2.10", "29.02.24"] {
+            let why = told(&read(text, language).unwrap_err()[0]);
+            assert!(why.starts_with("it is a date or a version"), "{text}: {why}");
+        }
+        for text in ["1.2.3", "31.2.86", "13.13.86", "0.48.10", "1.2.3.10", "v19.12.86"] {
+            says(text, language);
+        }
+    }
+}
+
 /// `2:30` is also a ratio or a score, after "às" too.
 #[test]
 fn an_hour_has_its_mark() {

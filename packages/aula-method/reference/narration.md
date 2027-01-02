@@ -176,6 +176,7 @@ These forms are not read:
 | `10–20` in English | A range or a score | "ten to twenty", "ten twenty" |
 | `3.14`, `3.125` in English and Spanish: two decimals or more after a point. `3.1` and `0.001` are read | A decimal, a version or a time | the words |
 | `3.5`, `3.14` in Portuguese | The comma is the mark of a decimal, and a point only separates groups of three digits | `3,14` for the number, `3h14` for a time |
+| `19.12.86`, `12.19.86` | A date, or a version | `v19.12.86`, or the date with its month as a word |
 | `2 May 2020` in English | "the second of May", or "second of May" after "the" | `May 2, 2020` |
 | `May 2` in English | "May the second", or "May two" before a noun | `May 2nd` |
 | `5 m`, `3 h`, `5 V`, `5 k`: a sign of one letter after a number | The unit, a scale ("thousand", "million"), or the letter itself, as in "flat 5 L" | the words |
