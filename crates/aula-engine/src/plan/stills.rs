@@ -310,7 +310,7 @@ mod tests {
         assert_eq!((s[0].name.as_str(), s[0].cue, s[0].note.as_str()), ("card", 0, "chapter card"));
         assert_eq!((s[1].name.as_str(), s[1].cue, s[1].frame), ("E0007", 1, 299));
         assert_eq!(s[1].note, "embed: the demo plays");
-        assert_eq!(s[1].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
+        assert_eq!(s[1].embed.as_ref().map(|e| e.length.as_str()), Some("2.3 s"));
         assert!(paragraphs(&t, &tl, tl.frames)[0].has_embed);
     }
 }

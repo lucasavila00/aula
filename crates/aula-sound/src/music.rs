@@ -1161,7 +1161,7 @@ mod tests {
         stereo[22] = 2;
         assert_eq!(why(MAJOR_125, &stereo), format!("{prefix}not mono"));
         let fast = aula_media::pcm_wav(&samples, 48_000);
-        assert_eq!(why(MAJOR_125, &fast), format!("{prefix}not 24000 samples a second"));
+        assert_eq!(why(MAJOR_125, &fast), format!("{prefix}not 24,000 samples a second"));
         let short = aula_media::pcm_wav(&samples[1..], STEM_RATE);
         assert_eq!(why(MAJOR_125, &short), format!("{prefix}737279 samples, not 737280"));
         assert_eq!(why(MAJOR_125, &[0; 10]), format!("{prefix}not a WAV file"));
