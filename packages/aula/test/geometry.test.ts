@@ -274,6 +274,11 @@ test("Line methods, DashedLine, TangentLine and Elbow", async () => {
       ],
     ]
   `);
+  const disc = m.Circle();
+  const toRing = m.Line([4, 2], disc);
+  expect(r(toRing.getEnd())).toEqual(r(disc.getBoundaryPoint([2, 1])));
+  const toPoint = m.Line([4, 2], disc.getPointMobject([1, 1]));
+  expect(r(toPoint.getEnd())).toEqual([1, 1]);
   const dashed = m.DashedLine([0, 0], [1, 0], { dashLength: 0.25, dashedRatio: 0.25 });
   expect(dashed.length).toBe(2);
   expect(r([dashed.submobjects[0]?.getEnd(), dashed.getFirstHandle(), dashed.getEnd()])).toMatchInlineSnapshot(`

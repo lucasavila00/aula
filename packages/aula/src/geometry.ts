@@ -69,17 +69,6 @@ function cubics(controlPoints: readonly Point[]): Cubic[] {
   }
   return out;
 }
-/** The points of a node and all its descendants (Manim `get_all_points`). */
-function familyPoints(m: Mobject): Point[] {
-  return m.getFamily().flatMap((x) => x.getPoints());
-}
-/** Manim `get_boundary_point`: the point of the family farthest in `direction`. */
-function boundaryPoint(m: Mobject, direction: Point): Point {
-  const ps = familyPoints(m);
-  let best = ps[0] ?? m.getCenter();
-  for (const p of ps) if (dot(p, direction) > dot(best, direction)) best = p;
-  return best;
-}
 /** A new path node with these control points and the default shape style. */
 function pathNode(controlPoints: readonly Point[]): MobjectHandle {
   const h = engine().polyline([
@@ -759,7 +748,7 @@ export type LineOptions = TipableOptions & { buff?: number | null | undefined; p
  * `Line._pointify`). */
 function pointify(v: Point | Mobject, direction?: Point | null | undefined): Point {
   if (!(v instanceof Mobject)) return v;
-  return direction == null ? v.getCenter() : boundaryPoint(v, direction);
+  return direction == null ? v.getCenter() : v.getBoundaryPoint(direction);
 }
 function ends(start: Point | Mobject, end: Point | Mobject): [Point, Point] {
   const v = normalize(sub(pointify(end), pointify(start)));

@@ -17,7 +17,7 @@ import {
   wrong,
 } from "./engine.ts";
 import type { Color, GraphLayout, Point, MobjectHandle } from "aula-engine";
-import { Dot, Line } from "./geometry.ts";
+import { Dot, LabeledDot, Line } from "./geometry.ts";
 
 /** A vertex name. */
 export type Vertex = string | number;
@@ -110,7 +110,7 @@ export interface GraphOptions extends GraphLayoutOptions {
   /** True: a `MathTex` of each name. An object: the label of each vertex. */
   labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
   labelFillColor?: Color | null | undefined;
-  /** Makes a vertex from its config (default: `m.Dot`, or a labelled dot with a label). */
+  /** Makes a vertex from its config (default: `m.Dot`, or `m.LabeledDot` with a label). */
   vertexType?: ((config: VertexTypeConfig) => Mobject) | null | undefined;
   /** The config of every vertex; a key that is a vertex name gives the config of that vertex. */
   vertexConfig?: VertexConfigs | null | undefined;
@@ -123,15 +123,6 @@ export interface GraphOptions extends GraphLayoutOptions {
 }
 
 const edgeKey = (u: Vertex, v: Vertex): EdgeKey => `${String(u)},${String(v)}`;
-
-/** A dot with a label in its centre (Manim `LabeledDot`), black on white. */
-function labeledDot(config: VertexTypeConfig): Mobject {
-  const { label, radius, ...style } = config;
-  const size = label == null ? 0 : Math.max(label.width, label.height);
-  const dot = Dot(ORIGIN, { radius: radius ?? 0.1 + size / 2, ...style });
-  if (label != null) dot.add(label.moveTo(dot.getCenter()));
-  return dot;
-}
 
 /** The positions `p` that the author gave, by the name of the vertex. Each of `vs` has one, and no other name has one. */
 function positionsOf(
@@ -333,7 +324,7 @@ export class GraphMobject extends Mobject {
         ...vertexConfigOf(o.vertexConfig, v),
         ...(label == null ? {} : { label }),
       };
-      const make = o.vertexType ?? (label == null ? (c: VertexTypeConfig) => Dot(ORIGIN, c) : labeledDot);
+      const make = o.vertexType ?? ((c: VertexTypeConfig) => (label == null ? Dot(ORIGIN, c) : LabeledDot(label, c)));
       const mob = (o.vertexMobjects?.[String(v)] ?? make(config)).moveTo(o.positions?.[String(v)] ?? center);
       this.vertices.set(v, mob);
       this.add(mob);

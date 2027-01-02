@@ -800,7 +800,7 @@ export class Mobject {
   /** The anchors of the family: the points that set the bounds (Manim
    * `get_points_defining_boundary`). */
   getPointsDefiningBoundary(): Point[] {
-    return this.getFamily().flatMap((m) => curvesOf(m.getPoints()).flatMap((c) => [c[0] ?? ORIGIN, c[3] ?? ORIGIN]));
+    return this.getFamily().flatMap((m) => m.getAnchors());
   }
   /** `reduceFunc` of the coordinates `dim` of the boundary points; 0 without points (Manim
    * `reduce_across_dimension`). */
@@ -2051,10 +2051,11 @@ export class Mobject {
   getEndAnchors(): Point[] {
     return this.getAnchorsAndHandles()[3];
   }
-  /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). */
+  /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). A path of one point gives that point. */
   getAnchors(): Point[] {
-    const [a1, , , a2] = this.getAnchorsAndHandles();
-    return a1.flatMap((a, i) => [a, a2[i] ?? a]);
+    return raw(this)
+      .getPoints()
+      .filter((_p, i) => i % 4 === 0 || i % 4 === 3);
   }
   /** The length of the own path (Manim `get_arc_length`). */
   getArcLength(samplePointsPerCurve?: number | null | undefined): number {
