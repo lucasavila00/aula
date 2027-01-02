@@ -8,55 +8,48 @@ argument-hint: "<issue or report>"
 
 The work: $ARGUMENTS
 
-A report proves a problem and proposes no correction, because the code is difficult. **Your first idea for the correction is usually wrong.** It keeps the old code and adds a list, a limit or a branch. Each of these looks reasonable alone, also to you when you review it. So three different agents do the three parts: one writes the rule, one writes the code, and one checks it.
+repolice is a linter. A report that is true is corrected, also when no person sees a difference. A report proves the problem and proposes no correction, because the code is difficult. **Your first idea for the correction is usually wrong**: it keeps the old code and adds a list, a limit or a branch. You cannot see this in your own work. So you decide nothing about your own correction: another agent checks it, and its answer goes to the pull request as it is.
 
-## 1. Read the report
+## 1. Write the sentence, and no code
 
-1. Read the places in the code at the newest `main`.
-2. Use only the facts: the places, the inputs and their results. A sentence such as "an error for each of them is wrong too" is an opinion, also in an issue. Build nothing on it.
-3. Collect what the owner said about the subject, in the owner's words. If there is nothing, write "nothing". Do not guess it.
-
-## 2. Write the rule, and no code
-
-An agent that will not write the code reads each place and its callers. For each report it writes in the issue:
+Read each place of the report, and its callers, at the newest `main`. Then write in the issue, for each report:
 
 | Part | What it says |
 | --- | --- |
-| **Same thing?** | Do the two places do the same thing for the person who uses them? If not, say why in one sentence. The correction is then a better name, or nothing |
-| **The rule** | One sentence, with no "except", "unless", "only when", "stays" or "skips" |
+| **The sentence** | What the code does after the correction, for every input of this kind, in one sentence. For two copies: what the one place gives for the input of the report |
 | **What goes away** | Each function, list, limit and branch that is deleted, with its file and line |
-| **What a person sees change** | One sentence, or "nothing" |
-| **Not proved** | What the code does not show |
+| **What a person loses** | Each thing that aula does today and does not do after the correction, or "nothing" |
 
-- When aula cannot know the answer, it asks the author ([ADR 60](../../../docs/adr/60-the-author-picks-the-words.md)). That a question comes often is no reason against it: do not write it, and do not count it.
-- An exception is in the rule only when the owner said it. Quote the owner beside it.
-- When no such sentence is possible, the rule is wrong: delete the rule.
+- The sentence is for all inputs of the kind, not only for the input of the report.
+- When aula cannot know the answer, the sentence is "aula asks the author" ([ADR 60](../../../docs/adr/60-the-author-picks-the-words.md)). That the question comes often is no reason against it.
+- When no sentence without a special case is possible, the correction deletes the rule ([ADR 84](../../../docs/adr/84-a-rule-has-no-exceptions.md)).
+- For two copies, one place stays and the other goes away. The result that stays is the one that a doc, a test or Manim gives. When none of them gives it, say this in the first line of the pull request.
+- When you think that the report is wrong, you do not correct code and you do not close it. A wrong report is a defect of the rule of repolice: say it to the owner in one line, with the input that shows it.
 
-## 3. Write the code
+## 2. Write the code
 
-- The brief has the sentence of the rule, the list of what goes away, and the words of the owner. It has no idea of yours about a difficult input.
-- The code does the sentence and adds no second mechanism. It uses what the other rules of the same kind use.
-- A correction of a rule usually deletes as many lines as it adds. If it adds many more, stop and go back to part 2.
-- When a difficult input comes up, do not add a case. Go back to part 2 and write the sentence again.
-- Group the reports in small pull requests, each one with one subject.
+- The code does the sentence, with the mechanism that the other rules of the same kind use.
+- When a difficult input comes up, do not add a case. Go back to part 1 and write the sentence again.
+- One pull request has one subject. It stays a draft.
+- A pull request that changes code does not change a file of `repolice/rules/`.
 
-## 4. Check it with an agent that knows nothing
+## 3. The check
 
-Before the pull request is ready, start a new agent. Give it only this text, with the two parts in `<>`:
+After the push, start one new agent. Give it only this text, with the three parts in `<>`:
 
-> Read only: change nothing. Read `repolice/rules/a-rule-has-no-special-case.md` and `<the rule of the report>`, then the complete diff of `<commit>` against `main`, and the code around each change. Do not read the pull request, the issue, the commit messages or a chat. Give each place that breaks one of the two rules, in the lines of the diff or in the code that it keeps for the same rule of aula: the file and line, the two inputs with their results, and the answers to the questions of the rule. Give also each comment and doc that is not true for the code. With no place, say "no place". Do not say if a place is reasonable, and propose nothing.
+> Change no file. Read `repolice/rules/a-rule-has-no-special-case.md` and `repolice/rules/<the rule that the report names>.md`, then the complete diff of `<commit>` against `main`, and the code around each change. Do not read the pull request, the issue, the commit messages or a chat. Give each place that breaks one of the two rules, in the lines of the diff or in the code that it keeps for the same thing: the file and line, the two inputs with their results, and the answers to the questions of the rule. Give also each comment and doc that is not true for the code. With no place, say "no place". Do not say if a place is reasonable, and propose nothing. Then write your complete answer, with the commit, as a comment on the pull request `<number>`.
 
-Do not tell it your reasons: they would convince it.
+Tell it nothing more: your reasons would convince it.
 
-- **It finds a place:** the pull request stays a draft. Correct it with less code, and check again with a new agent.
-- **You think that the place is right:** you do not decide that. Write the sentence of the rule again so that it says this, and check again with a new agent.
-- **The owner said this special case:** quote the owner in the pull request, beside the place.
-- **It finds no place:** write this in the pull request, with the commit that it read.
+| Its answer | What you do |
+| --- | --- |
+| No place | The pull request can be ready |
+| A place | The pull request stays a draft. Correct the code, push, and start the check again for the new commit |
+| A place that you think is right | You do not decide that, and you do not write the sentence again to make it fit. It is a defect of the rule of repolice: say it to the owner in one line. The pull request stays a draft |
+| A place that the owner asked for | Write the owner's words, and where the owner said them, in a comment under the place. Only words about this input count |
 
-A pull request that changes code does not change a file of `repolice/rules/`. If a rule of repolice is wrong, that is another pull request.
+Start the check one time for each commit. Delete no answer of a check.
 
-## 5. Say what you did
+## 4. Tell the owner
 
-Tell the owner in some lines: the rule in its one sentence, what is deleted, what a person sees change, and each special case that stays. Never say "you are right" and then make the rule narrower.
-
-repolice closes its report when a new check finds that the code is correct. You close no report.
+In some short lines: the sentence, what goes away, what a person loses, and each special case that stays with the owner's words for it. repolice closes its report when its next check finds that the code is correct. You close no report.
