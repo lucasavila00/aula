@@ -7,14 +7,13 @@
 import "virtual:polyfills";
 
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
-import { settled } from "aula-contract/either";
-import { FileError } from "aula-ui/crash";
 
 import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";
 import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
+import { fileBytes } from "./player-file.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { placeAt, siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -32,16 +31,8 @@ document.documentElement.lang = start.language;
 /** The place where the first video starts, from the URL that the page opened with. */
 const at = startOf(location.search);
 
-/** The file of the site at `url`: a file that does not load is a `FileError`. */
-const download = async (url: URL): Promise<Response> => {
-  const response = await settled(fetch(url));
-  if (response._tag === "Left") throw new FileError(url.href, response.left);
-  if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
-  return response.right;
-};
-
 const files = siteFiles(
-  async (url) => new Uint8Array(await (await download(new URL(url))).arrayBuffer()),
+  (url) => fileBytes(url, fetch),
   start,
   hosted == null ? new URL(pageData(document).list, root).href : null,
 );

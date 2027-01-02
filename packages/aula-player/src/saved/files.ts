@@ -10,6 +10,8 @@ import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-contract"
 import { FileError } from "aula-ui/crash";
 import { countText } from "aula-ui/numbers";
 
+import { fileBytes } from "../player-file.ts";
+
 /** The request of the bytes `first` to `last` of a file. It does not use the HTTP cache: when the cache has some parts of
  * a file, and the player asks for two parts at one time, Chromium can end an answer too soon, with no error. */
 const partRequest = (first: number, last: number) =>
@@ -49,18 +51,6 @@ export async function readFile(
   if (done._tag === "Left" && signal?.aborted !== true) throw new FileError(url, done.left);
 }
 
-/** The bytes of the full file at `url`. */
-async function wholeFile(capabilities: Capabilities<HttpCapability>, url: string): Promise<ArrayBuffer> {
-  const read = async (): Promise<ArrayBuffer> => {
-    const answer = await capabilities.http(url);
-    if (!answer.ok) throw new Error(`HTTP ${String(answer.status)}`);
-    return answer.arrayBuffer();
-  };
-  const done = await settled(read());
-  if (done._tag === "Left") throw new FileError(url, done.left);
-  return done.right;
-}
-
 /** The scene in its file `bytes`: a scene is saved with gzip. */
 export async function unpacked(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -73,8 +63,7 @@ export async function readScene(
   folder: string,
   { scene, pictures }: SavedScene,
 ): Promise<SceneFile> {
-  const read = async (name: string): Promise<Uint8Array<ArrayBuffer>> =>
-    new Uint8Array(await wholeFile(capabilities, folder + name));
+  const read = (name: string): Promise<Uint8Array<ArrayBuffer>> => fileBytes(folder + name, capabilities.http);
   const [bytes, ...files] = await Promise.all([
     read(scene.name).then(unpacked),
     ...pictures.map(async ({ name }) => ({ name, bytes: await read(name) })),
@@ -95,7 +84,7 @@ export const getTimesMemoized = (
   name: string,
 ): Promise<TimesFile> =>
   once(capabilities, `times:${name}`, async () => {
-    const bytes = new Uint8Array(await wholeFile(capabilities, folder + name));
+    const bytes = await fileBytes(folder + name, capabilities.http);
     const read = readVideoTimes(new TextDecoder().decode(bytes));
     return "refused" in read ? fault(read.refused, "build the site again") : { times: read.value, bytes };
   });
