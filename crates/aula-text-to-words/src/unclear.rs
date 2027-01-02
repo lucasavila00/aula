@@ -3,7 +3,7 @@
 //! The list [`REFUSED`] reads nothing: with no row of it, the same texts are refused with a general message.
 
 use crate::Language::{self, English, Portuguese, Spanish};
-use crate::facts::Facts;
+use crate::facts::{Facts, GREEK};
 use crate::forms;
 
 /// Why a text has no words.
@@ -246,11 +246,12 @@ pub(crate) fn of_marks(before: &[&str], lead: &str, text: &str, trail: &str) -> 
     }
     let mark = trail.chars().next()?;
     let mut letters = text.chars();
-    // "Press Z!" has the name of a key. A factorial has a small letter.
-    let letter = letters
-        .next()
-        .is_some_and(|c| c.is_ascii_lowercase() && !"aeoy".contains(c) && letters.next().is_none());
-    if mark == '!' && !lead.contains('¡') && (letter || text.chars().all(is_digit)) {
+    // A variable: a letter of the alphabet, or a Greek one.
+    let is_letter = letters.next().is_some_and(|c| {
+        c.is_ascii_alphabetic() || GREEK.iter().any(|(greek, _)| greek.contains(c))
+    }) && letters.next().is_none();
+    let is_number = text.chars().all(|c| is_digit(c) || "., ".contains(c));
+    if mark == '!' && (is_letter || is_number) {
         return Some(FACTORIAL);
     }
     (text.ends_with(is_digit) && is_open_quote(before, lead, mark)).then_some(INCHES)

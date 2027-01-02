@@ -318,20 +318,26 @@ fn a_colon_between_numbers_is_no_time_alone() {
     }
 }
 
-/// A factorial has a number or a small letter. After a capital, `!` ends the sentence.
+/// `!` directly after one letter or a number is a factorial or a loud end.
 #[test]
-fn a_loud_end_after_a_capital_is_no_factorial() {
-    for (text, language) in [
-        ("Press Z!", English),
-        ("Look at plan B!", English),
-        ("Aperte Z!", Portuguese),
-        ("Pulsa Z!", Spanish),
-    ] {
-        assert_eq!(says(text, language), text);
+fn a_loud_end_after_a_letter_or_a_number_is_an_error() {
+    for language in LANGUAGES {
+        for part in ["5", "n", "y", "a", "N", "Z", "π"] {
+            for text in [format!("x {part}!"), format!("x ¡{part}!")] {
+                let unclear = read(&text, language).unwrap_err();
+                let one = unclear.iter().find(|one| one.text == part);
+                let why = told(one.unwrap_or_else(|| panic!("{text}: {unclear:?}")));
+                assert!(why.starts_with("`!` is a factorial"), "{text}: {why}");
+            }
+        }
     }
-    for (text, part) in [("It is 5!", "5"), ("It is n!", "n")] {
-        let unclear = read(text, English).unwrap_err();
-        assert_eq!((unclear.len(), &*unclear[0].text), (1, part));
+    assert!(
+        told(&read("It has 1,000!", English).unwrap_err()[0]).starts_with("`!` is a factorial")
+    );
+    for (text, language) in
+        [("It is so!", English), ("Claro que é!", Portuguese), ("¡Ven!", Spanish)]
+    {
+        assert_eq!(says(text, language), text);
     }
 }
 
