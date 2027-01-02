@@ -192,6 +192,7 @@ test(
       # The video one
 
       ## intro
+      Ambient motion: off
       The video one  aula.json
           1        - The video one (card)
 
@@ -460,6 +461,7 @@ test(
                       1:51 error[module-error]: Expected \`,\` or \`}\` but found \`)\`
 
       ## intro
+      Ambient motion: off
       The video one  aula.json
           1        - The video one (card)
 

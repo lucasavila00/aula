@@ -157,6 +157,7 @@ fn the_text_of_a_timeline() {
         "# Squares
 
 ## intro
+Ambient motion: off
 Squares (4.9 s, starts at 0.0 s)  aula.json
               warning[sound-unclear]: \"Manim\": aula guesses
     2    0.0 s Squares (card)

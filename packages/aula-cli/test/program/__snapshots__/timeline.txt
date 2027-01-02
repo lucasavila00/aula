@@ -1,6 +1,7 @@
 # Unloaded
 
 ## intro
+Ambient motion: off
 Unloaded  aula.json
    44        - Unloaded (card)
 
@@ -24,6 +25,7 @@ exit 1
 # Ambient motions
 
 ## intro
+Ambient motion: off
 Ambient motions  aula.json
    65        - Ambient motions (card)
 
@@ -71,6 +73,7 @@ exit 1
 # Held picture
 
 ## intro
+Ambient motion: off
 Held picture (2.0 s, starts at 0.0 s)  aula.json
    77    0.0 s Held picture (card)
 

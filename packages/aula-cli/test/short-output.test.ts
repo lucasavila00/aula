@@ -44,6 +44,7 @@ test(
       stdout: `# Two Columns
 
 ## intro
+Ambient motion: off
 Two Columns (1.9 s, starts at 0.0 s)  aula.json
    95    0.0 s Two Columns (card)
 
@@ -80,7 +81,7 @@ two-columns: 0 errors, 0 warnings, 0 open moves
     const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
     expect(chapter.stdout).toBe(
       timeline.stdout
-        .replace(/^## intro\n.*\n.*\n\n/mu, "")
+        .replace(/^## intro\n.*\n.*\n.*\n\n/mu, "")
         .replace(", starts at 1.9 s", "")
         .replace(/^Length: .*\n/mu, ""),
     );
