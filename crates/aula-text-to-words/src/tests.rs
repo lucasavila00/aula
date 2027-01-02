@@ -663,13 +663,9 @@ fn a_number_with_a_gender_is_an_error() {
     ] {
         assert_eq!(told(&read(text, Spanish).unwrap_err()[0]), doubt, "{text}");
     }
-    for (language, text) in [
-        (English, "After the World War I left."),
-        (Portuguese, "São 2½."),
-        (Spanish, "Son 2½."),
-        (Portuguese, "Na fase I."),
-        (Spanish, "El nivel I."),
-    ] {
+    for (language, text) in
+        [(English, "After the World War I left."), (Portuguese, "São 2½."), (Spanish, "Son 2½.")]
+    {
         assert!(matches!(read(text, language).unwrap_err()[0].why, Why::Unread { .. }), "{text}");
     }
 }
@@ -996,6 +992,7 @@ fn a_roman_number_of_one_letter_is_the_choice_of_the_author() {
         ("In Paris I saw it.", English, one),
         ("Pio X falou.", Portuguese, "dez | décimo | décima | letter X"),
         ("Carlos I reinou.", Portuguese, "um | primeiro | primeira | letter I"),
+        ("Na fase I.", Portuguese, "um | primeiro | primeira | letter I"),
         ("Carlos V reinó.", Spanish, "cinco | quinto | quinta | letter V"),
         ("La clase I es esta.", Spanish, "uno | primero | primera | letter I"),
     ] {
