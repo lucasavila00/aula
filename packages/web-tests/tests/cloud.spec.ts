@@ -2695,7 +2695,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("dialog", { name: "New issue" })).toContainText(
         "“So the gap between them is the equity.”",
       );
-      await local.run("DELETE FROM issues");
+      // No product code deletes an issue: the page Activity needs the issue of each of its rows.
+      await local.run("DELETE FROM issues; DELETE FROM activity WHERE action ->> 'kind' LIKE 'issue%'");
     },
   );
 
