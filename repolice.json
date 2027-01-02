@@ -5,6 +5,10 @@
     "fixtures",
     "projects/en",
     "projects/es",
-    "projects/pt-br"
+    "projects/pt-br",
+    "crates/aula-bench",
+    "packages/aula-storybook",
+    "packages/dev-scripts",
+    "packages/web-tests"
   ]
 }
