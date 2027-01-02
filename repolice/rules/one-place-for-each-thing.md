@@ -20,7 +20,13 @@ These break the rule, when the place gives the fact:
 - Two screens that each build the same part, or that have different rules for the same thing, such as a search, a filter, a dialog, a row or an empty list.
 - Code that does again what a shared part does.
 
-**The fact**, for each of them: the path and the line of each other place, from a search of the full repository; one change that a person asks for one time, and what stays wrong when only one place gets it; and the one place that keeps the thing. When no package that exists now can have it, say which kind of package it needs.
+**The fact**, for each of them:
+
+- **Where**: the path and the line of each other place, from a search of the full repository.
+- **What goes wrong**: one change that a person asks for one time, and what stays wrong when only one place gets it.
+- **Is the result the same?** Read what each place gets and what it gives, and not only its text. When they differ, give one input and the two results: the correction must choose one of them.
+- **Why are there two?** Name the cause in the code: a type or a function that is missing, a value that loses its type on its way, or two packages with no common place. The correction takes the cause away, and not only the copy. For example, four places have the text of the same error. One constant for the text is the weak correction. The four places read the same JSON, because nobody gave it a type: with a type at the start, the four go away.
+- **The one place that keeps the thing.** Read the dependencies of the packages, in `Cargo.toml` or `package.json`, and name one that each of them uses now or can use. Say that there is none only after you read them, and then say which kind of package it needs.
 
 Copies break the rule also when they are private, have five lines, or are in one package.
 
@@ -32,6 +38,6 @@ These do not break the rule:
 - A type of data on its way, such as a form, an answer or a row, when its fields have other types than those of the other definition.
 - A call, an import, a `pub use` or an `export … from` of the one place.
 
-**Example.** The server has `Dollars::for_person`, which writes `$4.00`. The web app has `dollars`, which writes `$4`. Each one is correct alone, and no test fails. But the owner asks for one change of how money looks, and a part of the screens keeps the old form. The server sends the text, and `dollars` goes away.
+**Example.** The server has `Dollars::for_person`, which writes `$4.00`. The web app has `dollars`, which writes `$4`. Each one is correct alone, and no test fails. But the owner asks for one change of how money looks, and a part of the screens keeps the old form. The cause is that the server sends a number, so each side writes the text. The server sends the text, and `dollars` goes away.
 
 A place is the line that starts the definition that goes away.
