@@ -88,6 +88,9 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
     "m.mergeTheme: theme.picture.ink must be a colour",
   );
+  expect(() => mergedPart({ picture: { accent: "black" } })).toThrow(
+    'm.mergeTheme: theme.picture.accent must be a colour "#RRGGBB"; it is "black"',
+  );
   expect(() => mergedPart({ picture: "dark" })).toThrow("m.mergeTheme: theme.picture must be an object of fields");
   expect(() => mergedPart({ picture: { background: 1 } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"; it is 1',

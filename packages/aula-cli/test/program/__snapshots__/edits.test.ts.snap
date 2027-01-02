@@ -219,22 +219,22 @@ exit 1
 exports[`a theme has a wrong field 1`] = `
 "[draft: check 1]
 draft/theme.ts
-  1 error[bad-module]: theme.picture.accent must be a colour string
-    fix: a colour such as "#0F1318"
+  1 error[bad-module]: theme.picture.accent must be a colour "#RRGGBB"; it is 1
+    fix: a colour such as "#1E2630"
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
 exit 1
 
 [draft: timeline, draft: preview thumbnail]
 draft/theme.ts
-  1 error[bad-module]: theme.picture.accent must be a colour string
-    fix: a colour such as "#0F1318"
+  1 error[bad-module]: theme.picture.accent must be a colour "#RRGGBB"; it is 1
+    fix: a colour such as "#1E2630"
 exit 1
 
 [draft: export]
 draft/theme.ts
-  1 error[bad-module]: theme.picture.accent must be a colour string
-    fix: a colour such as "#0F1318"
+  1 error[bad-module]: theme.picture.accent must be a colour "#RRGGBB"; it is 1
+    fix: a colour such as "#1E2630"
 project: 1 video, 1 error, 0 warnings
 next: fix the first error of each file, then run aula check --video draft
 export draft: stopped at check: fix the errors above
@@ -250,8 +250,8 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: theme.picture.accent must be a colour string
-    fix: a colour such as "#0F1318"
+  1 error[bad-module]: theme.picture.accent must be a colour "#RRGGBB"; it is 1
+    fix: a colour such as "#1E2630"
 project: 3 videos, 1 error, 3 warnings
 next: fix the first error of each file, then run aula check
 exit 1
@@ -266,8 +266,8 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning
 draft/theme.ts
-  1 error[bad-module]: theme.picture.accent must be a colour string
-    fix: a colour such as "#0F1318"
+  1 error[bad-module]: theme.picture.accent must be a colour "#RRGGBB"; it is 1
+    fix: a colour such as "#1E2630"
 project: 3 videos, 1 error, 3 warnings
 exit 1
 "

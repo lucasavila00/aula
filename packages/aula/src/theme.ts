@@ -206,10 +206,6 @@ type FieldCheck = (at: string, value: unknown, call: Error) => void;
 const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 const color: FieldCheck = (at, value) => {
-  if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
-};
-
-const hexColor: FieldCheck = (at, value) => {
   if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
     fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
   }
@@ -306,8 +302,8 @@ const oneOf =
 /** The check of each field of each group: the groups and the fields of a theme are the keys of this table. */
 const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } = {
   picture: {
-    background: hexColor,
-    ink: hexColor,
+    background: color,
+    ink: color,
     heading: color,
     accent: color,
     noticeColor: color,
