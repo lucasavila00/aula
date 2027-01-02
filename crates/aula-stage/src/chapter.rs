@@ -1767,25 +1767,13 @@ impl Chapter {
     }
 }
 
-/// The first LaTeX in say text: a backslash command (`\frac`) or `$…$` math (a `$` that a
-/// space or a digit does not follow, up to the next `$`, so "$5" stays prose).
+/// The first LaTeX command in say text: `\frac`. The step that writes a text as words decides what a `$` is.
 fn latex_in(text: &str) -> Option<String> {
-    let chars: Vec<char> = text.chars().collect();
-    for (i, &c) in chars.iter().enumerate() {
-        let next = chars.get(i + 1).copied();
-        if c == '\\' && next.is_some_and(|n| n.is_ascii_alphabetic()) {
-            let name: String =
-                chars[i + 1..].iter().take_while(|n| n.is_ascii_alphabetic()).collect();
-            return Some(format!("\\{name}"));
-        }
-        if c == '$'
-            && next.is_some_and(|n| !n.is_whitespace() && !n.is_ascii_digit() && n != '$')
-            && let Some(end) = chars[i + 1..].iter().position(|&n| n == '$')
-        {
-            return Some(chars[i..i + end + 2].iter().collect());
-        }
-    }
-    None
+    text.match_indices('\\').find_map(|(at, _)| {
+        let name = text[at + 1..].chars().take_while(char::is_ascii_alphabetic);
+        let name: String = name.collect();
+        (!name.is_empty()).then(|| format!("\\{name}"))
+    })
 }
 
 #[cfg(test)]
@@ -1861,8 +1849,7 @@ mod tests {
     #[test]
     fn latex_in_say_text() {
         assert_eq!(latex_in(r"the ratio \frac{a}{b}").as_deref(), Some(r"\frac"));
-        assert_eq!(latex_in("let $P_t$ be the price").as_deref(), Some("$P_t$"));
-        assert_eq!(latex_in("it costs $5, not $10"), None);
+        assert_eq!(latex_in("$.50 for a share, and $.75 for a bond"), None);
         assert_eq!(latex_in("P at time t"), None);
     }
 }

@@ -962,3 +962,19 @@ fn an_apostrophe_beside_a_hyphen_is_in_the_word() {
         assert_eq!(says(text, English), words);
     }
 }
+
+/// Only a form of a price has a `$` with words.
+#[test]
+fn a_dollar_sign_is_in_a_price_or_it_is_an_error() {
+    for text in ["$.50", "$P_t$", "$x$", "$HOME", "$", "5$", "CA$", "$5/$6"] {
+        for language in LANGUAGES {
+            let unclear = read(&format!("({text}),"), language).unwrap_err();
+            let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+            assert_eq!(one.text, text);
+            assert!(told(one).starts_with("`$` is not in a price"), "{text}: {}", told(one));
+        }
+    }
+    // The words beside a `$` decide nothing: each one is an error of its own.
+    let unclear = read("It was $.50, and now it is $.75.", English).unwrap_err();
+    assert_eq!(unclear.iter().map(|one| &*one.text).collect::<Vec<_>>(), ["$.50", "$.75"]);
+}

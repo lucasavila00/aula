@@ -28,10 +28,10 @@ use crate::lexicon::{self, FrontEnd, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech::{self, Frames, ModelInput, SentenceTime};
 use crate::text::Reader;
-use crate::unclear::{self, UnclearWord, has_letter, silenced, unclear};
+use crate::unclear::{self, Source, UnclearWord, has_letter, silenced, unclear};
 
 pub use crate::lexicon::{Lexicon, LexiconEntry};
-pub use crate::unclear::{OnUnclear, Source};
+pub use crate::unclear::OnUnclear;
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -52,6 +52,9 @@ pub struct VideoText {
     sentence_pause_seconds: f64,
     /// The text of each chapter, the intro first. The heading of the intro is the title of the video.
     pub chapters: Vec<SpokenChapter>,
+    /// Whether it is [`VideoText::of_phrase`].
+    #[serde(skip)]
+    is_phrase: bool,
 }
 
 /// A text with its place.
@@ -542,6 +545,29 @@ fn card_seconds(
 }
 
 impl VideoText {
+    /// A video whose one text is `phrase`, a sentence that a person gives to `aula speak --text`: a heading that the narrator speaks.
+    ///
+    /// # Errors
+    ///
+    /// The phrase has no words, or a reading.
+    pub fn of_phrase(phrase: &str) -> Result<Self, Diagnostic> {
+        if phrase.trim().is_empty() {
+            return Err(Diagnostic::error("--text: the text has no words").code("wrong-argument"));
+        }
+        lexicon::no_reading(phrase).map_err(|error| error.hint("write the word alone"))?;
+        let heading_parts = vec![SayPart::plain(phrase)];
+        let heading = SpokenChapter { heading_parts, ..SpokenChapter::default() };
+        Ok(Self {
+            lexicon: LexiconText { place: Location::new("--text", 1, 1), entries: vec![] },
+            speak_title: true,
+            speak_headings: true,
+            paragraph_pause_seconds: 0.0,
+            sentence_pause_seconds: 0.0,
+            chapters: vec![SpokenChapter::default(), heading],
+            is_phrase: true,
+        })
+    }
+
     /// The place of the video.
     #[must_use]
     pub fn place(&self) -> &Location {
@@ -619,6 +645,14 @@ impl VideoText {
                 source: Source::Title,
                 code: "title-no-spoken",
                 hint: "give the title words that the narrator can say",
+            }
+        } else if self.is_phrase {
+            Card {
+                place: None,
+                what: "--text",
+                source: Source::Heading,
+                code: "wrong-argument",
+                hint: "give words that the narrator can say",
             }
         } else {
             Card {
@@ -742,12 +776,11 @@ fn cue(line: ScriptLine, read: &Read, front_end: FrontEnd) -> ScriptCue {
 /// # Errors
 ///
 /// A sentence has no words or a part with no clear words, or `ipa` is not correct.
-pub fn sentences_of(
+fn sentences_of(
     sentences: &[&str],
     ipa: &[WordSounds],
     lexicon: &Lexicon,
     language: NarrationLanguage,
-    source: Source,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     let front_end = FrontEnd::of(language);
     if sentences.is_empty() || sentences.iter().any(|one| one.trim().is_empty()) {
@@ -757,18 +790,18 @@ pub fn sentences_of(
     for words in &sentences {
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         if let Some((_, unread)) = unread_words(&words, front_end).into_iter().next() {
-            return Err(unclear::of_text(unread, source, None));
+            return Err(unclear::of_text(unread, Source::Request, None));
         }
     }
     of_words(&sentences, front_end)
 }
 
-/// The sentences that the voice of a page speaks: as [`sentences_of`] with [`Source::Request`], but the page says what becomes of
+/// The sentences that the voice of a page speaks: as `sentences_of`, but the page says what becomes of
 /// a part with no clear words. With [`OnUnclear::Silence`], a sentence with no word to say is not in the answer.
 ///
 /// # Errors
 ///
-/// `ipa` is not correct. With [`OnUnclear::Error`], also those of [`sentences_of`].
+/// `ipa` is not correct. With [`OnUnclear::Error`], also those of `sentences_of`.
 pub fn page_sentences(
     sentences: &[&str],
     ipa: &[WordSounds],
@@ -777,7 +810,7 @@ pub fn page_sentences(
     on_unclear: OnUnclear,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     match on_unclear {
-        OnUnclear::Error => sentences_of(sentences, ipa, lexicon, language, Source::Request),
+        OnUnclear::Error => sentences_of(sentences, ipa, lexicon, language),
         OnUnclear::Silence => {
             let front_end = FrontEnd::of(language);
             let sentences = with_readings(sentences, ipa, lexicon, front_end)?.into_iter();
@@ -837,7 +870,7 @@ pub fn one_sentence(
     ipa: &[WordSounds],
     language: NarrationLanguage,
 ) -> Result<SpokenSentence, Diagnostic> {
-    let mut sentences = sentences_of(&[text], ipa, &Lexicon::default(), language, Source::Request)?;
+    let mut sentences = sentences_of(&[text], ipa, &Lexicon::default(), language)?;
     Ok(sentences.swap_remove(0).spoken)
 }
 

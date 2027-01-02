@@ -677,6 +677,19 @@ fn apart(text: &str, after: bool, before: bool) -> String {
     format!("{lead}{}{trail}", &text[first..last])
 }
 
+/// Checks that `text` has no inline form.
+///
+/// # Errors
+///
+/// It has one.
+pub(crate) fn no_reading(text: &str) -> Result<(), Diagnostic> {
+    let word = aula_timing::words(text).into_iter().find(|word| has_inline_form(word));
+    word.map_or(Ok(()), |word| {
+        Err(Diagnostic::error(format!("the text has a reading in it: {word:?}"))
+            .code(unclear::CODE))
+    })
+}
+
 /// The words of a text that a program sends to a speech server, in the form of a cue: `text`, with the sounds `ipa`.
 ///
 /// # Errors
@@ -689,11 +702,9 @@ pub(crate) fn of_server(
     front_end: FrontEnd,
 ) -> Result<Vec<String>, Diagnostic> {
     // Only `ipa` gives a reading: an inline form of the text is not one.
-    if let Some(word) = aula_timing::words(text).into_iter().find(|word| has_inline_form(word)) {
-        return Err(Diagnostic::error(format!("the text has a reading in it: {word:?}"))
-            .code(unclear::CODE)
-            .hint("give the sounds of a word in `ipa`, with the number of the word"));
-    }
+    no_reading(text).map_err(|error| {
+        error.hint("give the sounds of a word in `ipa`, with the number of the word")
+    })?;
     let mut words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
     let count = plural(words.len(), "word", "words");
     for WordSounds { word: place, sounds } in ipa {

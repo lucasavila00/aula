@@ -29,7 +29,7 @@ const SOUND_CODE: &str = "sound-unclear";
 
 /// Where a text comes from: its errors say how to give a reading there.
 #[derive(Clone, Copy, Debug)]
-pub enum Source {
+pub(crate) enum Source {
     /// A `say`: `pronounce` gives the reading.
     Say,
     /// A heading, or a text that a person gives to `aula speak`. It is one sentence, and `pronounce` gives the reading.
