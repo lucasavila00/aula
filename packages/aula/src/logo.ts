@@ -18,7 +18,7 @@ import {
   oneOf,
 } from "./engine.ts";
 import type { Point } from "aula-engine";
-import { AnimationGroup, FadeIn } from "./animations.ts";
+import { AnimationGroup, FadeIn, SpiralIn } from "./animations.ts";
 
 import { Circle, Square, Triangle } from "./geometry.ts";
 
@@ -91,7 +91,9 @@ export class ManimBannerMobject extends Mobject {
   }
   /** The shapes spiral in and the M fades in (Manim `create`). */
   create(runTime = 2): Animation {
-    return AnimationGroup(spiralIn(this.shapes, runTime), FadeIn(this.M, { runTime: runTime / 2 }), { lagRatio: 0.1 });
+    return AnimationGroup(SpiralIn(this.shapes, { runTime }), FadeIn(this.M, { runTime: runTime / 2 }), {
+      lagRatio: 0.1,
+    });
   }
   /** The shapes slide away and uncover the letters "anim" (Manim `expand`). `direction` is
    * `"left"`, `"right"` or `"center"`. After it, `anim` is a submobject of the banner. */
@@ -114,12 +116,6 @@ export class ManimBannerMobject extends Mobject {
       {},
     );
   }
-}
-
-/** Manim's `SpiralIn`: each shape flies in on a spiral from 8 times its distance to the
- * centre, and fades in during the first 0.3 of the time. */
-function spiralIn(shapes: Mobject, runTime: number): Animation {
-  return engineAnimation(Animation, engine().bannerSpiralIn(raw(shapes), runTime), shapes, {}, {});
 }
 
 function banner(darkTheme: boolean): ManimBannerMobject {

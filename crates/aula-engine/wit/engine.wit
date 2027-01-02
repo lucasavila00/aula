@@ -1190,9 +1190,6 @@ interface engine {
   /// (two thirds) and the return (one third).
   /// The call of the author is `ManimBanner.expand`.
   banner-expand: func(banner: borrow<mobject-handle>, m: borrow<mobject-handle>, anim: borrow<mobject-handle>, shapes: borrow<mobject-handle>, square: borrow<mobject-handle>, scale-factor: f64, run-time: f64, direction: expand-direction) -> result<animation-handle, diagnostic>;
-  /// Manim's `SpiralIn` of the banner's shapes, with `run-time`.
-  /// The call of the author is `ManimBanner.create`.
-  banner-spiral-in: func(shapes: borrow<mobject-handle>, run-time: f64) -> result<animation-handle, diagnostic>;
   /// The next points of `TracedPath`: a cubic from the last point to `p`.
   /// The call of the author is `TracedPath`.
   traced-path-update: func(points: list<point>, point: point) -> list<point>;

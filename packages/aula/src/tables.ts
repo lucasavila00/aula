@@ -52,7 +52,8 @@ function addBackground(mob: Mobject, color: Color): void {
 
 /** The options of the grid of a Table (Manim's `arrange_in_grid` keyword arguments). */
 export interface GridConfig {
-  /** The edge or corner of each cell that its entry goes to (default the center). */
+  /** The edge or corner of each cell that its entry goes to (default the center). As in Manim, `rowAlignments` replaces
+   * its x and `colAlignments` replaces its y. */
   cellAlignment?: Point | null | undefined;
   /** One letter for each row, with the row of `colLabels`: `"u"` (up), `"c"` (center) or `"d"` (down). */
   rowAlignments?: string | null | undefined;

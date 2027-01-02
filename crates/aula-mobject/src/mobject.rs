@@ -1664,7 +1664,7 @@ impl Mob {
 }
 
 /// The lines of a grid that `rowAlignments` or `colAlignments` aligns, one letter for each line.
-pub(crate) struct GridLines {
+struct GridLines {
     option: &'static str,
     line: &'static str,
     /// Each letter, its name and the direction that it gives.
@@ -1672,14 +1672,14 @@ pub(crate) struct GridLines {
 }
 
 /// The rows of a grid.
-pub(crate) const GRID_ROWS: GridLines = GridLines {
+const GRID_ROWS: GridLines = GridLines {
     option: "rowAlignments",
     line: "row",
     letters: [('u', "up", UP), ('c', "centre", ORIGIN), ('d', "down", DOWN)],
 };
 
 /// The columns of a grid.
-pub(crate) const GRID_COLUMNS: GridLines = GridLines {
+const GRID_COLUMNS: GridLines = GridLines {
     option: "colAlignments",
     line: "column",
     letters: [('l', "left", LEFT), ('c', "centre", ORIGIN), ('r', "right", RIGHT)],
@@ -1687,7 +1687,7 @@ pub(crate) const GRID_COLUMNS: GridLines = GridLines {
 
 impl GridLines {
     /// The direction of each of the `n` lines from the letters that the author gave, or `default` for each one with no letters.
-    pub(crate) fn alignments(
+    fn alignments(
         &self,
         given: Option<&str>,
         n: usize,
@@ -1715,7 +1715,7 @@ impl GridLines {
 }
 
 /// The sizes of each row or column of a grid: given, or measured.
-pub(crate) fn grid_sizes(
+fn grid_sizes(
     given: Option<&[Option<f64>]>,
     n: usize,
     measured: &[f64],

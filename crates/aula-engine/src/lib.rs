@@ -550,22 +550,6 @@ fn wit_line_style(
     })
 }
 
-fn wit_grid_options(
-    o: TableGridOptions,
-    h_buff: f64,
-    v_buff: f64,
-) -> aula_mobject::tables::TableGridOptions {
-    aula_mobject::tables::TableGridOptions {
-        cell_alignment: o.cell_alignment.map_or(aula_mobject::ORIGIN, |p| [p.0, p.1]),
-        row_alignments: o.row_alignments,
-        col_alignments: o.col_alignments,
-        row_heights: o.row_heights,
-        col_widths: o.col_widths,
-        h_buff,
-        v_buff,
-    }
-}
-
 impl Guest for Component {
     type MobjectHandle = mobject::MobjectRes;
     type AnimationHandle = AnimationRes;
@@ -1843,14 +1827,23 @@ impl Guest for Component {
         let v_buff = v_buff.unwrap_or(0.8);
         let rows = grouped(mob_table, &row_lengths)?;
         let without: Vec<Mob> = without_labels.iter().map(mobject::of).collect();
-        let grid = wit_grid_options(grid, h_buff, v_buff);
+        let cols = rows.first().map_or(0, Vec::len);
+        let grid = aula_mobject::mobject::GridSettings {
+            rows: Some(count(l, "rows", rows.len() as f64, 0)?),
+            cols: Some(count(l, "columns", cols as f64, 0)?),
+            buff: [h_buff, v_buff],
+            cell_alignment: grid.cell_alignment.map_or(aula_mobject::ORIGIN, xy),
+            row_alignments: grid.row_alignments,
+            col_alignments: grid.col_alignments,
+            row_heights: grid.row_heights,
+            col_widths: grid.col_widths,
+            flow_order: "rd".into(),
+        };
         let line_style = mobject::style(line_style)?;
         let result = aula_mobject::tables::table(
             &rows,
             &original_row_lengths,
             &without,
-            h_buff,
-            v_buff,
             &grid,
             include_outer_lines.unwrap_or(false),
             include_inner_lines.unwrap_or(true),
@@ -2383,17 +2376,6 @@ impl Guest for Component {
             scale_factor,
             run_time,
             direction,
-        )))
-    }
-    fn banner_spiral_in(
-        shapes: MobjectHandleBorrow<'_>,
-        run_time: f64,
-    ) -> Result<AnimationHandle, Diagnostic> {
-        let run_time =
-            chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
-        Ok(AnimationRes::handle(aula_mobject::effects::banner_spiral_in(
-            &mobject::of(&shapes),
-            run_time,
         )))
     }
     fn traced_path_update(points_: Vec<(f64, f64)>, p: (f64, f64)) -> Vec<(f64, f64)> {

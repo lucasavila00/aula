@@ -1,77 +1,13 @@
-//! Manim CE's tables and matrices: the grid of a table (`arrange_in_grid` with a buff for each
-//! direction), `Table` and `Matrix`.
+//! Manim CE's tables and matrices: `Table` and `Matrix`.
 
 use crate::geometry::{P, Vec2Ext, js_number};
-use crate::mobject::{GRID_COLUMNS, GRID_ROWS, Mob, grid_sizes};
+use crate::mobject::{GridSettings, Mob};
 use crate::shapes::{StyleArgs, line};
 use crate::{LEFT, ORIGIN, RIGHT};
-
-/// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
-pub struct TableGridOptions {
-    /// The edge or corner of each cell that its entry goes to (the centre when it gives none).
-    pub cell_alignment: P,
-    /// One letter for each row: `u` (up), `c` (centre) or `d` (down).
-    pub row_alignments: Option<String>,
-    /// One letter for each column: `l` (left), `c` (centre) or `r` (right).
-    pub col_alignments: Option<String>,
-    /// The height of each row; None gives the tallest entry.
-    pub row_heights: Option<Vec<Option<f64>>>,
-    /// The width of each column; None gives the widest entry.
-    pub col_widths: Option<Vec<Option<f64>>>,
-    /// The gap between columns.
-    pub h_buff: f64,
-    /// The gap between rows.
-    pub v_buff: f64,
-}
 
 /// The number of items of `m.split()`: the node itself when it has points, then its children.
 fn length(m: &Mob) -> usize {
     usize::from(m.has_points()) + m.children().len()
-}
-
-/// `f(m)`, or 0 for a mobject with nothing to measure.
-fn measure(m: &Mob, f: impl FnOnce(&Mob) -> f64) -> f64 {
-    if m.has_points() || length(m) > 0 { f(m) } else { 0.0 }
-}
-
-/// Manim's `arrange_in_grid` with a buff for each direction: each cell as wide as its column
-/// and as high as its row; an entry goes to the `cellAlignment` of its cell.
-fn grid(
-    table: &[Vec<Mob>],
-    h_buff: f64,
-    v_buff: f64,
-    config: &TableGridOptions,
-) -> Result<(), String> {
-    let rows = table.len();
-    let cols = table.first().map_or(0, Vec::len);
-    let tallest = |row: &Vec<Mob>| row.iter().map(|m| measure(m, Mob::height)).fold(0.0, f64::max);
-    let widest = |j: usize| {
-        let column = table.iter().filter_map(|row| row.get(j));
-        column.map(|m| measure(m, Mob::width)).fold(0.0, f64::max)
-    };
-    let heights: Vec<f64> = table.iter().map(tallest).collect();
-    let heights = grid_sizes(config.row_heights.as_deref(), rows, &heights, "rowHeights")?;
-    let widths: Vec<f64> = (0..cols).map(widest).collect();
-    let widths = grid_sizes(config.col_widths.as_deref(), cols, &widths, "colWidths")?;
-    let cell = config.cell_alignment;
-    let row_alignments = GRID_ROWS.alignments(config.row_alignments.as_deref(), rows, cell)?;
-    let col_alignments = GRID_COLUMNS.alignments(config.col_alignments.as_deref(), cols, cell)?;
-    let mut y = 0.0;
-    for (i, row) in table.iter().enumerate() {
-        let h = heights[i];
-        let mut x = 0.0;
-        for (j, mob) in row.iter().enumerate() {
-            let w = widths[j];
-            let (ax, ay) = (col_alignments[j][0], row_alignments[i][1]);
-            let anchor: P = [x + w / 2.0 + (ax * w) / 2.0, y - h / 2.0 + (ay * h) / 2.0];
-            if mob.has_points() || length(mob) > 0 {
-                mob.shift(anchor.sub(mob.critical([ax, ay])));
-            }
-            x += w + h_buff;
-        }
-        y -= h + v_buff;
-    }
-    Ok(())
 }
 
 /// The parts of a table made by [`table`].
@@ -88,15 +24,13 @@ pub struct TableResult {
     pub vertical_lines: Mob,
 }
 
-/// Manim's `Table`: arranges the entries in a grid with lines between the rows and the columns
-/// and returns the table's groups and lines.
+/// Manim's `Table`: arranges the entries in a grid ([`Mob::arrange_in_grid`]) with lines between
+/// the rows and the columns and returns the table's groups and lines.
 pub fn table(
     table: &[Vec<Mob>],
     original_row_lengths: &[u32],
     without_labels: &[Mob],
-    h_buff: f64,
-    v_buff: f64,
-    grid_options: &TableGridOptions,
+    grid: &GridSettings,
     include_outer_lines: bool,
     include_inner_lines: bool,
     line_style: &StyleArgs,
@@ -107,8 +41,9 @@ pub fn table(
         return Err("not all rows of the table have the same length".into());
     }
     let elements_without_labels = Mob::group(without_labels.iter().cloned());
-    grid(table, h_buff, v_buff, grid_options)?;
+    let [h_buff, v_buff] = grid.buff;
     let all: Vec<Mob> = table.iter().flat_map(|row| row.iter().cloned()).collect();
+    Mob::group(all.clone()).arrange_in_grid(grid)?;
     let drop_first = all.first().is_some_and(|m| !m.has_points() && length(m) == 0);
     let elements = Mob::group(if drop_first { all[1..].to_vec() } else { all });
     elements.move_to(ORIGIN);

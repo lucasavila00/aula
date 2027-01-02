@@ -16,3 +16,5 @@ Each of these things has one rule in aula, and it is the rule of Manim where Man
 | A third number in a point, for example `[1, 2, 3]` | aula ignored it | The error `bad-argument`: a point is two finite numbers |
 | A dimension that is not 0 (x) or 1 (y), for example in `stretch`, `getCoord`, `replace` or `m.FadeTransform` | The error `mobject-bad-dim` or `bad-argument`, or the value of y | The error `bad-argument`. The code `mobject-bad-dim` does not exist |
 | `s.play` with an animation that was already played | The error `api-error` | The error `animation-consumed` |
+| `m.ManimBanner().create()` | Each shape turned about the centre of its box | It turns about its centre of mass, as in `m.SpiralIn` and in Manim |
+| `cellAlignment` of a table that has `rowAlignments` or `colAlignments` | It also set the axis that the letters do not set | The letters replace it, as in `arrangeInGrid` and in Manim |

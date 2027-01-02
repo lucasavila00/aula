@@ -279,6 +279,21 @@ test("a letter that is not an alignment, and too few letters or sizes, are an er
   expect(table({ rowAlignments: "ud", colAlignments: "lr", rowHeights: [1, 1] })).not.toThrow();
 });
 
+test("a table puts its entries as arrangeInGrid does", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const squares = () => [m.Square({ sideLength: 1 }), m.Square({ sideLength: 3 })];
+  for (const config of [{ rowAlignments: "cc" }, { colAlignments: "r" }, {}]) {
+    const options = { cellAlignment: m.LEFT, ...config };
+    const t = m.MobjectTable(
+      squares().map((square) => [square]),
+      { arrangeInGridConfig: options, vBuff: 0.5 },
+    );
+    const grid = m.VGroup(squares()).arrangeInGrid({ rows: 2, cols: 1, buff: [1.3, 0.5], ...options });
+    const places = (group: m.Mobject) => group.submobjects.map((square) => rp(square.getCenter()));
+    expect(places(t.getEntries())).toEqual(places(grid));
+  }
+});
+
 test("Matrix, its brackets, rows and columns, and the matrix helpers", async () => {
   await using _run = await videoRun(await pageEngine());
   const matrix = m
